@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -77,7 +78,16 @@ func (s *Handler) servePoster(c *gin.Context, allowRaw bool) {
 	res, err := s.posterResolver.Get(c.Request.Context(), api.GetClaimsFromContext(c), resourceID, c.Param("file"), force, allowRaw)
 	if err != nil {
 		if errors.Is(err, poster_resolver.ErrNotFound) {
-			_ = c.AbortWithError(http.StatusNotFound, err)
+			if errors.Is(err, poster_resolver.ErrNotFoundPublic) {
+				// The same 404 for everyone, and every page of the resource asks for it: let the
+				// edge keep it, for an hour — enrichment may yet find a poster.
+				c.Writer.Header().Del("Set-Cookie")
+				c.Header("Cache-Control", "public, max-age=3600")
+			}
+			// An expected answer, not a failure: the card's placeholder shows through. No c.Error,
+			// so no "request failed" line per 404.
+			log.WithError(err).Debug("poster not found")
+			c.AbortWithStatus(http.StatusNotFound)
 			return
 		}
 		_ = c.AbortWithError(http.StatusInternalServerError, err)

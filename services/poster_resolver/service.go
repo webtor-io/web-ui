@@ -32,6 +32,11 @@ import (
 // internal errors so the HTTP layer can map cleanly to 404.
 var ErrNotFound = errors.New("poster: no source for resource")
 
+// ErrNotFoundPublic is ErrNotFound for a resource rest-api knows and does not call private — the
+// rule a picture is cached by: the answer is the same for every viewer, so the handler lets the 404
+// be cached. Every other ErrNotFound may depend on who asks.
+var ErrNotFoundPublic = fmt.Errorf("%w (public resource)", ErrNotFound)
+
 // defaultOGBannerPath — brand banner shipped under pub/. Used as the
 // last-resort source for OG canvas requests so Telegram & friends
 // never cache a 404. Resize requests get ErrNotFound instead because a
@@ -198,7 +203,11 @@ func (s *Service) miss(ctx context.Context, resourceID string, mode Mode) (*Resu
 		// Resize mode → 404. Caller-side CSS placeholder is a better UX
 		// than a brand banner cropped into a card slot.
 		if !mode.OG {
-			return nil, errors.Wrapf(ErrNotFound, "resource_id=%s", resourceID)
+			notFound := ErrNotFound
+			if r != nil && !private {
+				notFound = ErrNotFoundPublic
+			}
+			return nil, errors.Wrapf(notFound, "resource_id=%s", resourceID)
 		}
 		// OG canvas mode → fall back to brand banner so platforms cache
 		// something durable.
