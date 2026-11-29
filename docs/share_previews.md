@@ -104,7 +104,10 @@ without a session — gets 404. A failure to ask is a 500, never the picture.
   `Cache-Control: private, no-store` and keeps `Set-Cookie`. Only the picture
   of a resource rest-api knows and does not call private, and the brand
   banner, carry `public, max-age=86400` without `Set-Cookie`, on 200 and on
-  304.
+  304; such a resource's miss (404, nothing to show yet) carries
+  `public, max-age=3600` without `Set-Cookie` — every page of it asks for the
+  picture, and enrichment may find one later. A 404 is logged at debug, not
+  as a failed request.
 - **Share card.** `og.jpg` of a private resource is the brand banner for every
   caller: crawlers fetch it without a session.
 - **An upload is private by its ID** (`uploads.Owned`, `docs/uploads.md`),

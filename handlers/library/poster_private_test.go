@@ -19,6 +19,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	uuid "github.com/satori/go.uuid"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/models"
@@ -33,13 +35,17 @@ import (
 // shared cache: the picture, a refusal, a miss and an error all go out with
 // "private, no-store" and keep the session cookie. Only the picture of a
 // resource rest-api knows and does not call private, and the brand banner,
-// are public for a day, on 200 and on 304.
+// are public for a day, on 200 and on 304; such a resource's 404 (nothing to
+// show yet) is public for an hour. A 404 is an expected answer: no gin error,
+// a debug line; a 500 stays an error.
 func TestPosterHeaders(t *testing.T) {
 	const (
 		hp   = "0123456789abcdef0123456789abcdef01234560" // private
 		hq   = "0123456789abcdef0123456789abcdef01234561" // public
 		hu   = "0123456789abcdef0123456789abcdef01234562" // unknown to rest-api, matched to a title
 		hv   = "0123456789abcdef0123456789abcdef01234563" // unknown to rest-api, nothing about it here
+		hn   = "0123456789abcdef0123456789abcdef01234564" // public, nothing about it here
+		hpn  = "0123456789abcdef0123456789abcdef01234565" // private, nothing about it here
 		uidA = "76543210fedcba9876543210fedcba9876543210" // holds a record of hp
 		uidB = "89abcdef0123456789abcdef0123456789abcdef" // holds none
 	)
@@ -108,8 +114,8 @@ func TestPosterHeaders(t *testing.T) {
 		case id == hu || id == hv:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"error":"not found"}`)
-		case id == hq || internal || uid == uidA:
-			_, _ = fmt.Fprintf(w, `{"id":%q,"private":%t}`, id, id == hp)
+		case id == hq || id == hn || internal || uid == uidA:
+			_, _ = fmt.Fprintf(w, `{"id":%q,"private":%t}`, id, id == hp || id == hpn)
 		case uid == "":
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, `{"error":"x","code":"private_torrent","reason":"sign_in"}`)
@@ -144,7 +150,10 @@ func TestPosterHeaders(t *testing.T) {
 	restDown := handler(down, nil)
 
 	gin.SetMode(gin.TestMode)
-	const private, public = "private, no-store", "public, max-age=86400"
+	const private, public, public404 = "private, no-store", "public, max-age=86400", "public, max-age=3600"
+	log.SetLevel(log.DebugLevel)
+	t.Cleanup(func() { log.SetLevel(log.InfoLevel) })
+	hook := logtest.NewGlobal()
 	etags := map[string]string{}
 	for _, c := range []struct {
 		name   string
@@ -159,9 +168,13 @@ func TestPosterHeaders(t *testing.T) {
 	}{
 		{"holder", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{Uid: uidA}, false, "", http.StatusOK, private, "kept"},
 		{"holder, etag", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{Uid: uidA}, false, "holder", http.StatusNotModified, private, "kept"},
-		{"stranger", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{Uid: uidB}, false, "", http.StatusNotFound, private, ""},
-		{"stranger, etag", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{Uid: uidB}, false, "holder", http.StatusNotFound, private, ""},
-		{"anonymous", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, ""},
+		{"stranger", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{Uid: uidB}, false, "", http.StatusNotFound, private, "kept"},
+		{"stranger, etag", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{Uid: uidB}, false, "holder", http.StatusNotFound, private, "kept"},
+		{"anonymous", h, "/lib/poster/" + hp + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, "kept"},
+		{"public, no source", h, "/lib/poster/" + hn + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, public404, "dropped"},
+		{"private, no source, holder", h, "/lib/poster/" + hpn + "/300.jpg", &api.Claims{Uid: uidA}, false, "", http.StatusNotFound, private, "kept"},
+		{"private, no source, anonymous", h, "/lib/poster/" + hpn + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, "kept"},
+		{"unknown, no source", h, "/lib/poster/" + hv + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, "kept"},
 		{"banner", h, "/lib/poster/" + hp + "/og.jpg", &api.Claims{}, false, "", http.StatusOK, public, "dropped"},
 		{"public", h, "/lib/poster/" + hq + "/300.jpg", &api.Claims{}, false, "", http.StatusOK, public, "dropped"},
 		{"public, etag", h, "/lib/poster/" + hq + "/300.jpg", &api.Claims{}, false, "public", http.StatusNotModified, public, "dropped"},
@@ -171,10 +184,11 @@ func TestPosterHeaders(t *testing.T) {
 		{"bad file", h, "/lib/poster/" + hq + "/x.png", &api.Claims{}, false, "", http.StatusInternalServerError, private, ""},
 		{"rest-api down", restDown, "/lib/poster/" + hq + "/300.jpg", &api.Claims{}, false, "", http.StatusInternalServerError, private, ""},
 		{"raw, anonymous", h, "/lib/poster/raw/" + hq + "/300.jpg", &api.Claims{}, false, "", http.StatusUnauthorized, private, ""},
-		{"raw, stranger", h, "/lib/poster/raw/" + hp + "/300.jpg", &api.Claims{Uid: uidB}, true, "", http.StatusNotFound, private, ""},
+		{"raw, stranger", h, "/lib/poster/raw/" + hp + "/300.jpg", &api.Claims{Uid: uidB}, true, "", http.StatusNotFound, private, "kept"},
 		{"raw, holder", h, "/lib/poster/raw/" + hp + "/300.jpg", &api.Claims{Uid: uidA}, true, "", http.StatusOK, private, "kept"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			var errs []*gin.Error
 			r := gin.New()
 			r.Use(func(gc *gin.Context) {
 				ctx := context.WithValue(gc.Request.Context(), api.ClaimsContext{}, c.claims)
@@ -185,6 +199,8 @@ func TestPosterHeaders(t *testing.T) {
 				// As the session middleware sets its cookie before any handler.
 				gc.Header("Set-Cookie", "s=1")
 				gc.Next()
+				// What services/web.ErrorHandler logs as "request failed".
+				errs = gc.Errors
 			})
 			r.GET("/lib/poster/:resource_id/:file", c.h.posterResource)
 			r.GET("/lib/poster/raw/:resource_id/:file", c.h.posterResourceRaw)
@@ -196,6 +212,7 @@ func TestPosterHeaders(t *testing.T) {
 				req.Header.Set("If-None-Match", etags[c.etagOf])
 			}
 			w := httptest.NewRecorder()
+			hook.Reset()
 			r.ServeHTTP(w, req)
 			res := w.Result()
 
@@ -210,6 +227,19 @@ func TestPosterHeaders(t *testing.T) {
 			}
 			if got := res.Header.Get("Cache-Control"); got != c.cc {
 				t.Errorf("Cache-Control %q, want %q", got, c.cc)
+			}
+			switch {
+			case c.code == http.StatusNotFound:
+				if len(errs) != 0 {
+					t.Errorf("404 attached %v: logged as a failed request", errs[0])
+				}
+				if e := hook.LastEntry(); e == nil || e.Level != log.DebugLevel {
+					t.Errorf("404 logged as %v, want one debug line", e)
+				}
+			case c.code >= http.StatusInternalServerError:
+				if len(errs) == 0 {
+					t.Error("500 attached no error: it would not be logged")
+				}
 			}
 			switch cookie := res.Header.Get("Set-Cookie"); c.cookie {
 			case "kept":
