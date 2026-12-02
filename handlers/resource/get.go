@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -598,13 +597,7 @@ func signInFirst(c *gin.Context) {
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return
 	}
-	lang := i18n.GetLang(c)
-	returnURL := i18n.LangPath(lang, c.Request.URL.Path)
-	if rq := c.Request.URL.RawQuery; rq != "" {
-		returnURL += "?" + rq
-	}
-	v := url.Values{"from": {"resource"}, "return-url": {returnURL}}
-	c.Redirect(http.StatusFound, i18n.LangPath(lang, "/login")+"?"+v.Encode())
+	web.RedirectToSignIn(c, "resource")
 }
 
 // noStoreNoIndex keeps a private torrent's page out of every cache and index

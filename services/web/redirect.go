@@ -3,10 +3,27 @@ package web
 import (
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/webtor-io/web-ui/services/i18n"
 )
+
+// RedirectToSignIn sends the visitor to /login and, once signed in, back to
+// this same URL: the path in the page's language, the query kept
+// (/lib/movies?sort=2, /<hash>?file=…). from picks the login page's card
+// (handlers/auth loginCardFor).
+func RedirectToSignIn(c *gin.Context, from string) {
+	lang := i18n.GetLang(c)
+	returnURL := i18n.LangPath(lang, c.Request.URL.Path)
+	if rq := c.Request.URL.RawQuery; rq != "" {
+		returnURL += "?" + rq
+	}
+	v := url.Values{"from": {from}, "return-url": {returnURL}}
+	c.Redirect(http.StatusFound, i18n.LangPath(lang, "/login")+"?"+v.Encode())
+}
 
 // RedirectNonCanonical 302-redirects any request whose Host header does
 // not match the canonical domain to the same URI on redirectDomain.
