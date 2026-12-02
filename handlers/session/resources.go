@@ -30,7 +30,9 @@ func AddResource(c *gin.Context, id string) {
 		ids = ids[len(ids)-50:]
 	}
 	s.Set(resourcesKey, ids)
-	_ = s.Save()
+	if err := s.Save(); err != nil {
+		log.WithError(err).Warn("failed to save the session's own adds")
+	}
 }
 
 // AddedResource says this session added the torrent id itself.
@@ -48,10 +50,13 @@ type ResourceLinks struct {
 	DemoHash string
 }
 
-// NewResourceLinks reads the flag and DEMO_MAGNET. Called once at start: it
-// logs a DEMO_MAGNET without an infohash.
+// NewResourceLinks reads the flag and, with it on, DEMO_MAGNET. Called once at
+// start: it logs a DEMO_MAGNET without an infohash.
 func NewResourceLinks(c *cli.Context) ResourceLinks {
 	l := ResourceLinks{RequireSignIn: c.Bool(common.ResourceLinksRequireSignIn)}
+	if !l.RequireSignIn {
+		return l
+	}
 	if m := c.String(common.DemoMagnetFlag); m != "" {
 		h, _, err := common.ResolveQueryHash(m)
 		if err != nil {
@@ -60,6 +65,17 @@ func NewResourceLinks(c *cli.Context) ResourceLinks {
 		l.DemoHash = h
 	}
 	return l
+}
+
+// LogRefusal records one refusal by MayOpen, the way other refusals are
+// counted ("user error shown"): where (surface: page, action) and what was
+// answered (status). Nothing of the resource.
+func LogRefusal(surface string, status int) {
+	log.WithField("err_key", "error.unauthorized").
+		WithField("reason", "resource_links_require_sign_in").
+		WithField("surface", surface).
+		WithField("status", status).
+		Info("user error shown")
 }
 
 // MayOpen answers whether this visitor may open the resource id and act on

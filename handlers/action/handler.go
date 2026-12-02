@@ -94,8 +94,8 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], jobs *j.
 		api:      apiSvc,
 		verifier: verifier,
 		prefs:    prefs,
+		links:    links,
 	}
-	h.links = links
 	r.POST("/download-file", func(c *gin.Context) {
 		h.post(c, "download")
 	})
@@ -214,6 +214,7 @@ func putTrackChoice(c *gin.Context, kind trackKind, links sess.ResourceLinks) er
 		return err
 	}
 	if !links.MayOpen(c, a.ResourceID) {
+		sess.LogRefusal("action", http.StatusUnauthorized)
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return nil
 	}
@@ -344,6 +345,7 @@ func (s *Handler) post(c *gin.Context, action string) {
 	// a resource they did not add in this session -- the page itself sent
 	// them to sign in. Before Turnstile: no token is spent on a refusal.
 	if !s.links.MayOpen(c, args.ResourceID) {
+		sess.LogRefusal("action", http.StatusUnauthorized)
 		postTpl.HTML(
 			http.StatusUnauthorized,
 			web.NewContext(c).WithData(d).WithErr(web.NewUserError("error.unauthorized", errors.New("resource links require sign-in"))),

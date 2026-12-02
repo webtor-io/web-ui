@@ -12,6 +12,7 @@ import (
 
 	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/handlers/index"
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -594,9 +595,11 @@ func (s *Handler) get(c *gin.Context) {
 func signInFirst(c *gin.Context) {
 	noStoreNoIndex(c)
 	if !auth.IsNavigation(c.Request) {
+		session.LogRefusal("page", http.StatusUnauthorized)
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return
 	}
+	session.LogRefusal("page", http.StatusFound)
 	web.RedirectToSignIn(c, "resource")
 }
 

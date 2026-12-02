@@ -62,8 +62,8 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		secret:         secret,
 		offers:         offers,
 		pics:           pics,
+		links:          links,
 	}
-	h.links = links
 	if v != nil {
 		h.statusVault = v
 	}

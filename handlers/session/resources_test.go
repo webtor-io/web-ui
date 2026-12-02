@@ -16,7 +16,7 @@ import (
 
 // DEMO_MAGNET's torrent is the one exempt from RESOURCE_LINKS_REQUIRE_SIGN_IN,
 // by infohash however the magnet spells it; a value without one exempts
-// nothing.
+// nothing. With the flag off it is not read at all.
 func TestNewResourceLinksDemoHash(t *testing.T) {
 	const h = "fedcba9876543210fedcba9876543210fedcba98"
 	for _, tc := range []struct{ demo, want string }{
@@ -39,6 +39,16 @@ func TestNewResourceLinksDemoHash(t *testing.T) {
 		if l.DemoHash != tc.want || !l.RequireSignIn {
 			t.Errorf("%q: %+v, want DemoHash %q and the flag on", tc.demo, l, tc.want)
 		}
+	}
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	for _, f := range common.RegisterFlags(nil) {
+		f.Apply(fs)
+	}
+	if err := fs.Parse([]string{"--" + common.DemoMagnetFlag, "magnet:?xt=urn:btih:" + h}); err != nil {
+		t.Fatal(err)
+	}
+	if l := NewResourceLinks(cli.NewContext(cli.NewApp(), fs, nil)); l != (ResourceLinks{}) {
+		t.Errorf("flag off: %+v, want the zero value", l)
 	}
 }
 
