@@ -15,6 +15,7 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
+	sess "github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/turnstile"
 	"github.com/webtor-io/web-ui/services/web"
@@ -95,7 +96,7 @@ func TestJobStartRoutesRequireTurnstile(t *testing.T) {
 	r.HTMLRender = re
 	tm := template.NewManager[*web.Context](re)
 	fv := &fakeVerifier{err: errors.New("missing-input-response")}
-	RegisterHandler(r, tm, nil, nil, fv, nil)
+	RegisterHandler(r, tm, nil, nil, fv, nil, sess.ResourceLinks{})
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
 	}

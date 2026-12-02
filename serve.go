@@ -527,8 +527,12 @@ func serve(c *cli.Context) error {
 	// Before ResourceHandler: its /:resource_id would take "trial" as an id.
 	trial.RegisterHandler(r, offers)
 
+	// Who may open a resource page and act on it: RESOURCE_LINKS_REQUIRE_SIGN_IN,
+	// read once for both handlers below.
+	links := sess.NewResourceLinks(c)
+
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics)
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links)
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {
@@ -551,7 +555,7 @@ func serve(c *cli.Context) error {
 	sitemap.RegisterHandler(c, r)
 
 	// Setting ActionHandler
-	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs)
+	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs, links)
 
 	// Setting release subscriptions. One service, two surfaces: the profile
 	// lists them, the Discover app and the resource banner create them.

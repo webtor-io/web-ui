@@ -94,9 +94,13 @@ func TestPerUserRunIsNotKept(t *testing.T) {
 		{"bare magnet, user A", a, &scripts.LoadArgs{Query: "magnet:?xt=urn:btih:" + h}, true, uidA},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			run, err := jobs.Load(context.Background(), c.c, c.args)
+			run, hash, err := jobs.Load(context.Background(), c.c, c.args)
 			if err != nil {
 				t.Fatal(err)
+			}
+			// The infohash, for the session's own-add list: never the id.
+			if hash != h {
+				t.Errorf("hash %s, want the infohash %s", hash, h)
 			}
 			if got, want := st.waitClosed(t, c.name), loadJobID(c.c, c.args, h); got != want {
 				t.Fatalf("closed %s, want %s", got, want)

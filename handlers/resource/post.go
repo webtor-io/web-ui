@@ -11,8 +11,10 @@ import (
 
 	"github.com/pkg/errors"
 	"github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/services/auth"
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/web"
@@ -117,7 +119,7 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
-	loadJob, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), &scripts.LoadArgs{
+	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), &scripts.LoadArgs{
 		Query:       args.Query,
 		File:        args.File,
 		HintVideoID: args.HintVideoID,
@@ -136,8 +138,13 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
-	if !s.useDirectLinks {
-		s.addResourceToSession(c, loadJob.ID)
+	// The visitor's own add, by infohash: what the resource page checks.
+	// Not for a signed-in visitor under RESOURCE_LINKS_REQUIRE_SIGN_IN, who
+	// opens every link anyway: the list is never evicted from the session
+	// (4096 bytes), per-file track choices are, and 50 hashes left room for
+	// three files' choices instead of eight.
+	if !s.useDirectLinks || (s.links.RequireSignIn && !auth.GetUserFromContext(c).HasAuth()) {
+		session.AddResource(c, hash)
 	}
 
 	if c.GetHeader("Accept") == "application/json" {

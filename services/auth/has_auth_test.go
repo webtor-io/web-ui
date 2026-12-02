@@ -110,7 +110,7 @@ func TestHasAuthRedirectsBrowsersButNotAPIClients(t *testing.T) {
 		},
 		// The app's own fetch helpers always pair X-Requested-With with a
 		// non-HTML Accept, so this combination shouldn't occur in practice —
-		// but it pins the ordering in isNavigation: XMLHttpRequest must win
+		// but it pins the ordering in IsNavigation: XMLHttpRequest must win
 		// over an HTML Accept, not the other way around.
 		"xhr that also accepts html still gets 401": {
 			headers:  map[string]string{"Accept": "text/html", "X-Requested-With": "XMLHttpRequest"},

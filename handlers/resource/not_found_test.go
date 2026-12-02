@@ -15,16 +15,22 @@ import (
 	"testing"
 
 	"github.com/gin-contrib/multitemplate"
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 
 	"github.com/webtor-io/web-ui/handlers/index"
+	"github.com/webtor-io/web-ui/handlers/session"
+	j "github.com/webtor-io/web-ui/jobs"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
+	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -101,7 +107,18 @@ func newResourceRouterEn(t *testing.T, restAPI *httptest.Server, v *vault.Vault,
 // newResourceRouterPics is newResourceRouterEn with pics erasing an upload's
 // pictures (nil: no thumbnail bucket).
 func newResourceRouterPics(t *testing.T, restAPI *httptest.Server, v *vault.Vault, user *models.User, pg *cs.PG, en *enrich.Enricher, pics uploads.PictureEraser) *gin.Engine {
+	return newResourceRouterFlags(t, restAPI, v, user, pg, en, pics)
+}
+
+// newResourceRouterFlags is newResourceRouterPics with extra command-line
+// flags. Every router has a cookie session, the language middleware (X-Lang,
+// as the path-prefix middleware sets it) and a load queue, as serve.go does.
+func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vault, user *models.User, pg *cs.PG, en *enrich.Enricher, pics uploads.PictureEraser, flags ...string) *gin.Engine {
 	t.Helper()
+	locales, err := filepath.Abs("../../locales")
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	files := map[string]string{
 		"templates/layouts/main.html": `{{ template "main" . }}`,
@@ -143,24 +160,23 @@ func newResourceRouterPics(t *testing.T, restAPI *httptest.Server, v *vault.Vaul
 	// Explicit values for everything the environment could otherwise fill
 	// in: the flags read their env vars on Apply, and a developer shell with
 	// RAPIDAPI_HOST set would send these requests to the real API.
-	if err := fs.Parse([]string{
+	if err := fs.Parse(append([]string{
 		"--webtor-rest-api-host", host,
 		"--webtor-rest-api-port", port,
 		"--webtor-rest-api-secure=false",
 		"--rapidapi-host", "",
 		"--rapidapi-key", "",
 		"--" + common.SessionSecretFlag, "test-secret",
-	}); err != nil {
+	}, flags...)); err != nil {
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
-	if !c.BoolT(common.UseDirectLinks) {
-		t.Fatal("direct links are expected on by default; the session check would need a session store")
-	}
-
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(web.NoindexDefault(false))
+	r.Use(sessions.Sessions("session", cookie.NewStore([]byte("test secret"))))
+	i18nSvc := i18n.New(os.DirFS(locales))
+	r.Use(i18n.GinMiddleware(i18nSvc))
 	if user != nil {
 		r.Use(func(c *gin.Context) {
 			c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), auth.UserContext{}, user))
@@ -169,7 +185,9 @@ func newResourceRouterPics(t *testing.T, restAPI *httptest.Server, v *vault.Vaul
 	re := multitemplate.NewRenderer()
 	r.HTMLRender = re
 	tm := template.NewManager[*web.Context](re)
-	RegisterHandler(c, r, tm, api.New(c, restAPI.Client()), nil, pg, v, en, nil, pics)
+	apiSvc := api.New(c, restAPI.Client())
+	jobs := j.New(c, job.NewQueues(&job.NilStorage{}), tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil)
+	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c))
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

@@ -87,6 +87,18 @@ func loginCardFor(from string) *LoginCard {
 				"donate.signInCard.feature3",
 			},
 		}
+	case "resource":
+		// A resource link under RESOURCE_LINKS_REQUIRE_SIGN_IN
+		// (handlers/resource signInFirst).
+		return &LoginCard{
+			NoteKey:  "auth.login.resourceNote",
+			IntroKey: "resource.signInCard.intro",
+			FeatureKeys: []string{
+				"resource.signInCard.feature1",
+				"resource.signInCard.feature2",
+				"resource.signInCard.feature3",
+			},
+		}
 	}
 	return nil
 }

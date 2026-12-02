@@ -850,7 +850,7 @@ func IsAdmin(c *gin.Context) bool {
 func HasAuth(c *gin.Context) {
 	u := GetUserFromContext(c)
 	if !u.HasAuth() {
-		if isNavigation(c.Request) {
+		if IsNavigation(c.Request) {
 			target := "/login"
 			if p := c.Request.URL.Path; IsSafeReturnPath(p) {
 				target += "?return-url=" + url.QueryEscape(p)
@@ -880,10 +880,10 @@ func fromScript(r *http.Request) bool {
 	return r.Header.Get("X-Requested-With") == "XMLHttpRequest" || r.Header.Get("Sec-Fetch-Dest") == "empty"
 }
 
-// isNavigation reports whether the request is a browser navigating to a page,
+// IsNavigation reports whether the request is a browser navigating to a page,
 // as opposed to a script fetching data. Sec-Fetch-Mode is authoritative where
 // the browser sends it; the Accept check covers the rest.
-func isNavigation(r *http.Request) bool {
+func IsNavigation(r *http.Request) bool {
 	if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
 		return false
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
+	sess "github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models"
 )
 
@@ -21,12 +22,12 @@ func trackChoiceEngine() *gin.Engine {
 	r := gin.New()
 	r.Use(sessions.Sessions("session", cookie.NewStore([]byte("test secret"))))
 	r.PUT("/stream-video/subtitle", func(c *gin.Context) {
-		if err := putTrackChoice(c, trackSubtitle); err != nil {
+		if err := putTrackChoice(c, trackSubtitle, sess.ResourceLinks{}); err != nil {
 			c.AbortWithStatus(http.StatusBadRequest)
 		}
 	})
 	r.PUT("/stream-video/audio", func(c *gin.Context) {
-		if err := putTrackChoice(c, trackAudio); err != nil {
+		if err := putTrackChoice(c, trackAudio, sess.ResourceLinks{}); err != nil {
 			c.AbortWithStatus(http.StatusBadRequest)
 		}
 	})

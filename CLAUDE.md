@@ -208,6 +208,7 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 - Assets: `ASSETS_PATH` (default `./assets/dist`)
 - DB: PostgreSQL via `common-services` flags (`PG_HOST`, etc.) — migrations auto-apply on startup
 - Redis: for job queues via `common-services`
+- Resource page access: `ONLY_AUTHORIZED`, `RESOURCE_LINKS_REQUIRE_SIGN_IN` (anonymous opens only what this session added, plus the `DEMO_MAGNET` torrent — `handlers/session` `ResourceLinks.MayOpen`, built once in serve.go, checked on the page after the resource is known, so dead links stay 404, and on the action routes; the own-add list is written only where it is read — anonymous under the flag, or `USE_DIRECT_LINKS` off — since it is never evicted from the 4 KB session and crowds out track choices), `USE_DIRECT_LINKS`. Table in README «Who may open a resource page»
 
 ### Library Access
 

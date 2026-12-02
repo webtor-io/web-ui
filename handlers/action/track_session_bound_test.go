@@ -12,6 +12,7 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/redis"
 	"github.com/gin-gonic/gin"
+	sess "github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/tracksession"
 )
@@ -19,7 +20,7 @@ import (
 // redisTrackSession runs the track PUTs on the production session store --
 // redis with tracksession installed -- so the 4096-byte refusal is
 // redistore's own and not a stand-in. /resource appends to the guest
-// resources list the way addResourceToSession does, and /seed writes choices
+// resources list the way session.AddResource does, and /seed writes choices
 // in the pre-bound format, without OrderKey.
 func redisTrackSession(t *testing.T) (*trackSession, *miniredis.Miniredis) {
 	t.Helper()
@@ -36,7 +37,7 @@ func redisTrackSession(t *testing.T) (*trackSession, *miniredis.Miniredis) {
 	r.Use(sessions.Sessions("session", store))
 	for kind, k := range map[string]trackKind{"subtitle": trackSubtitle, "audio": trackAudio} {
 		r.PUT("/stream-video/"+kind, func(c *gin.Context) {
-			if err := putTrackChoice(c, k); err != nil {
+			if err := putTrackChoice(c, k, sess.ResourceLinks{}); err != nil {
 				c.AbortWithStatus(http.StatusInternalServerError)
 			}
 		})

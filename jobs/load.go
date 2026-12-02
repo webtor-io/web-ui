@@ -56,10 +56,11 @@ func (s *Jobs) uploadDone(key string, j *job.Job) {
 	}
 }
 
-// Load queues the load job for args. reqCtx is the request's: a client gone
-// by the time the upload is read and parsed gets no job, since nobody would
-// read its log and the run would still send the whole file to rest-api.
-func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadArgs) (j *job.Job, err error) {
+// Load queues the load job for args and returns it with the torrent's
+// infohash (the job's id is not the hash). reqCtx is the request's: a client
+// gone by the time the upload is read and parsed gets no job, since nobody
+// would read its log and the run would still send the whole file to rest-api.
+func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadArgs) (j *job.Job, hash string, err error) {
 	ls, hash, err := scripts.Load(s.api, s.i18n, c, args)
 	if err != nil {
 		return
@@ -79,7 +80,7 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		s.uploadsMu.Lock()
 		defer s.uploadsMu.Unlock()
 		if j, ok := s.uploads[key]; ok {
-			return j, nil
+			return j, hash, nil
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
