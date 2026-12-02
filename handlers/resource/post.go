@@ -11,6 +11,7 @@ import (
 
 	"github.com/pkg/errors"
 	"github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
 	sv "github.com/webtor-io/web-ui/services/common"
@@ -117,7 +118,7 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
-	loadJob, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), &scripts.LoadArgs{
+	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), &scripts.LoadArgs{
 		Query:       args.Query,
 		File:        args.File,
 		HintVideoID: args.HintVideoID,
@@ -136,8 +137,9 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
+	// The visitor's own add, by infohash: what the resource page checks.
 	if !s.useDirectLinks {
-		s.addResourceToSession(c, loadJob.ID)
+		session.AddResource(c, hash)
 	}
 
 	if c.GetHeader("Accept") == "application/json" {

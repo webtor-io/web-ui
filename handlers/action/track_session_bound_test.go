@@ -19,7 +19,7 @@ import (
 // redisTrackSession runs the track PUTs on the production session store --
 // redis with tracksession installed -- so the 4096-byte refusal is
 // redistore's own and not a stand-in. /resource appends to the guest
-// resources list the way addResourceToSession does, and /seed writes choices
+// resources list the way session.AddResource does, and /seed writes choices
 // in the pre-bound format, without OrderKey.
 func redisTrackSession(t *testing.T) (*trackSession, *miniredis.Miniredis) {
 	t.Helper()

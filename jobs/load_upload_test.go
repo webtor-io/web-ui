@@ -38,7 +38,7 @@ func TestLoadSkipsGoneClient(t *testing.T) {
 		"upload": {File: torrent, Source: "site"},
 		"magnet": {Query: "magnet:?xt=urn:btih:" + h},
 	} {
-		j, err := jobs.Load(gone, a, args)
+		j, _, err := jobs.Load(gone, a, args)
 		if !errors.Is(err, context.Canceled) || j != nil {
 			t.Errorf("%s: Load = %v, %v; want no job and context.Canceled", name, j, err)
 		}
@@ -87,7 +87,7 @@ func TestSameUploadJoinsRunInFlight(t *testing.T) {
 	b := &web.Context{Lang: "en", ApiClaims: &api.Claims{Uid: strings.Repeat("b", 40)}}
 	load := func(c *web.Context, file []byte) *job.Job {
 		t.Helper()
-		j, err := jobs.Load(context.Background(), c, &scripts.LoadArgs{File: bytes.Clone(file), Source: "site"})
+		j, _, err := jobs.Load(context.Background(), c, &scripts.LoadArgs{File: bytes.Clone(file), Source: "site"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,7 +156,7 @@ func TestRefusedUploadRunIsForgotten(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		load := func() *job.Job {
 			t.Helper()
-			j, err := jobs.Load(context.Background(), a, &scripts.LoadArgs{File: bytes.Clone(torrent), Source: "site"})
+			j, _, err := jobs.Load(context.Background(), a, &scripts.LoadArgs{File: bytes.Clone(torrent), Source: "site"})
 			if err != nil {
 				t.Fatal(err)
 			}
