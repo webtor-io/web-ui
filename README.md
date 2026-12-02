@@ -100,6 +100,17 @@ removed rather than kept for convenience.
 Keep it stable: changing it invalidates every existing session and every
 issued S3 credential at once.
 
+### Who may open a resource page
+
+A resource page (`/<infohash>`) opens for anyone holding the link by default.
+Three independent switches narrow that; with several on, the strictest wins:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ONLY_AUTHORIZED` | off | on: every page of the web interface requires signing in |
+| `RESOURCE_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor opens only the torrents they added in this browser session (the form, or a `/magnet:?…` link); any other resource link sends them to `/login?from=resource` and back to the same page, language and query kept (scripts get an empty `401`). The file actions (download, stream, preview, file info, track choices) refuse such a visitor with `401` too. Signed-in users open every link. The demo torrent (`DEMO_MAGNET`, by its infohash) stays open to everyone; an empty or unreadable `DEMO_MAGNET` exempts nothing (logged at start). A link to a torrent that does not exist is still a `404` |
+| `USE_DIRECT_LINKS` | on | off: a resource page opens only if it was added in this session or is in the signed-in user's library; everyone else is sent to the home page |
+
 ## Usage
 
 ```shell
