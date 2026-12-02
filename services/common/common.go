@@ -379,6 +379,10 @@ var (
 	DisableAPIFlag    = "disable-api"
 	APIDomainFlag     = "api-domain"
 	DisableEmbedFlag  = "disable-embed"
+
+	// ResourceLinksRequireSignIn answers "does opening a resource that
+	// someone else added need an account?".
+	ResourceLinksRequireSignIn = "resource-links-require-sign-in"
 )
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
@@ -447,6 +451,18 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Name:   OnlyAuthorized,
 			Usage:  "require an authenticated user for every page of the web interface",
 			EnvVar: "ONLY_AUTHORIZED",
+		},
+		cli.BoolFlag{
+			// Off by default: anyone holding a resource link opens it. On, an
+			// anonymous visitor opens only the torrents they added in this
+			// browser session (POST /, /magnet:?…) and the DEMO_MAGNET one;
+			// any other link asks them to sign in first. Independent of
+			// USE_DIRECT_LINKS, which also refuses signed-in users and sends
+			// everyone home, not to /login. Read by handlers/session
+			// NewResourceLinks.
+			Name:   ResourceLinksRequireSignIn,
+			Usage:  "let an anonymous visitor open only the resources they added in this session; other resource links ask to sign in",
+			EnvVar: "RESOURCE_LINKS_REQUIRE_SIGN_IN",
 		},
 		cli.StringFlag{
 			Name: SessionSecretFlag,

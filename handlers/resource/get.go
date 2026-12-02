@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -500,6 +501,14 @@ func (s *Handler) get(c *gin.Context) {
 		s.notFound(c, errors.New("resource not found"))
 		return
 	}
+	// Only now, with the id known to be a resource: a dead link stays a 404
+	// and leaves the search indexes, a refused one keeps its own answer.
+	// ponytail: the page's data is read before the refusal, as it was before
+	// the flag; split prepareGetData if refused visitors ever cost too much.
+	if !s.links.MayOpen(c, args.ID) {
+		signInFirst(c)
+		return
+	}
 	if d.Resource.Private {
 		noStoreNoIndex(c)
 	}
@@ -575,6 +584,27 @@ func (s *Handler) get(c *gin.Context) {
 	}
 
 	getTpl.HTML(http.StatusOK, web.NewContext(c).WithData(d))
+}
+
+// signInFirst answers a visitor who may not open this resource
+// (RESOURCE_LINKS_REQUIRE_SIGN_IN): a page goes to the login form and comes
+// back to the same URL afterwards, language and query (?file=) kept; a
+// script gets an empty 401, as from auth.HasAuth, which lib/async.js turns
+// into that navigation. Neither carries anything of the resource, and
+// neither is kept by a cache or an index.
+func signInFirst(c *gin.Context) {
+	noStoreNoIndex(c)
+	if !auth.IsNavigation(c.Request) {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	lang := i18n.GetLang(c)
+	returnURL := i18n.LangPath(lang, c.Request.URL.Path)
+	if rq := c.Request.URL.RawQuery; rq != "" {
+		returnURL += "?" + rq
+	}
+	v := url.Values{"from": {"resource"}, "return-url": {returnURL}}
+	c.Redirect(http.StatusFound, i18n.LangPath(lang, "/login")+"?"+v.Encode())
 }
 
 // noStoreNoIndex keeps a private torrent's page out of every cache and index

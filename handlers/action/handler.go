@@ -14,6 +14,7 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/services/turnstile"
 
+	sess "github.com/webtor-io/web-ui/handlers/session"
 	j "github.com/webtor-io/web-ui/jobs"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
@@ -69,6 +70,8 @@ type Handler struct {
 	api      *api.Api
 	verifier ActionVerifier
 	prefs    PreferredLangStore
+	// links is RESOURCE_LINKS_REQUIRE_SIGN_IN: who may act on a resource.
+	links sess.ResourceLinks
 }
 
 // PreferredLangStore keeps an account's preferred language. Satisfied by
@@ -84,7 +87,7 @@ type ActionVerifier interface {
 	Validate(token string, remoteIP string) error
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], jobs *j.Jobs, apiSvc *api.Api, verifier ActionVerifier, prefs PreferredLangStore) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], jobs *j.Jobs, apiSvc *api.Api, verifier ActionVerifier, prefs PreferredLangStore, links sess.ResourceLinks) {
 	h := &Handler{
 		tb:       tm.MustRegisterViews("action/**/*").WithHelper(NewHelper()),
 		jobs:     jobs,
@@ -92,6 +95,7 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], jobs *j.
 		verifier: verifier,
 		prefs:    prefs,
 	}
+	h.links = links
 	r.POST("/download-file", func(c *gin.Context) {
 		h.post(c, "download")
 	})
@@ -113,13 +117,13 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], jobs *j.
 		h.post(c, "file-info")
 	})
 	r.PUT("/stream-video/subtitle", func(c *gin.Context) {
-		if err := putTrackChoice(c, trackSubtitle); err != nil {
+		if err := putTrackChoice(c, trackSubtitle, h.links); err != nil {
 			_ = c.Error(err)
 		}
 	})
 	r.PUT("/stream-video/preferred-lang", h.putPreferredLang)
 	r.PUT("/stream-video/audio", func(c *gin.Context) {
-		if err := putTrackChoice(c, trackAudio); err != nil {
+		if err := putTrackChoice(c, trackAudio, h.links); err != nil {
 			_ = c.Error(err)
 		}
 	})
@@ -201,10 +205,17 @@ const (
 // it also re-arms the audio-switch rule against the viewer. The client's own
 // persistTrackChoice already sequences the two kinds apart so neither can
 // cancel the other's retry; this is the same rule on the server side.
-func putTrackChoice(c *gin.Context, kind trackKind) error {
+//
+// The resource must be one this visitor may open (links,
+// RESOURCE_LINKS_REQUIRE_SIGN_IN), as for a job start: an empty 401 otherwise.
+func putTrackChoice(c *gin.Context, kind trackKind, links sess.ResourceLinks) error {
 	a := TrackPutArgs{}
 	if err := c.BindJSON(&a); err != nil {
 		return err
+	}
+	if !links.MayOpen(c, a.ResourceID) {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return nil
 	}
 	// Settings must be non-nil: FetchSessionData reads UserLang off it.
 	vsud := models.NewVideoStreamUserData(a.ResourceID, a.ItemID, &models.StreamSettings{})
@@ -329,6 +340,16 @@ func (s *Handler) post(c *gin.Context, action string) {
 		return
 	}
 	d.Args = args
+	// RESOURCE_LINKS_REQUIRE_SIGN_IN: an anonymous visitor starts nothing on
+	// a resource they did not add in this session -- the page itself sent
+	// them to sign in. Before Turnstile: no token is spent on a refusal.
+	if !s.links.MayOpen(c, args.ResourceID) {
+		postTpl.HTML(
+			http.StatusUnauthorized,
+			web.NewContext(c).WithData(d).WithErr(web.NewUserError("error.unauthorized", errors.New("resource links require sign-in"))),
+		)
+		return
+	}
 	// Anonymous job starts carry a Turnstile token from the invisible
 	// widget on the page (assets/src/js/lib/turnstileAction.js). A bot
 	// that cannot run the widget gets the card and no seeder is touched;

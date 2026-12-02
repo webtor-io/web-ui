@@ -13,6 +13,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/handlers/session"
 	j "github.com/webtor-io/web-ui/jobs"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
@@ -42,9 +43,12 @@ type Handler struct {
 	offers *offer.Service
 	// pics erases an upload's pictures, nil without a thumbnail bucket.
 	pics uploads.PictureEraser
+	// links is RESOURCE_LINKS_REQUIRE_SIGN_IN: who may open a resource
+	// (get.go).
+	links session.ResourceLinks
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks) {
 	secret := c.String(common.SessionSecretFlag)
 	helper := NewHelper(secret)
 	h := &Handler{
@@ -59,6 +63,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		offers:         offers,
 		pics:           pics,
 	}
+	h.links = links
 	if v != nil {
 		h.statusVault = v
 	}

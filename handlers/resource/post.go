@@ -138,7 +138,7 @@ func (s *Handler) post(c *gin.Context) {
 	}
 
 	// The visitor's own add, by infohash: what the resource page checks.
-	if !s.useDirectLinks {
+	if !s.useDirectLinks || s.links.RequireSignIn {
 		session.AddResource(c, hash)
 	}
 
