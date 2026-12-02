@@ -4,12 +4,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
 	cs "github.com/webtor-io/common-services"
 
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/common"
@@ -55,13 +59,37 @@ func linksRouter(t *testing.T, on bool) http.Handler {
 	return linksRouterPG(t, on, nil, &cs.PG{})
 }
 
-func linksRouterPG(t *testing.T, on bool, user *models.User, pg *cs.PG) http.Handler {
+func linksRouterPG(t *testing.T, on bool, user *models.User, pg *cs.PG, extra ...string) *gin.Engine {
 	t.Helper()
-	flags := []string{"--" + common.DemoMagnetFlag, linksDemoMagnet}
+	flags := append([]string{"--" + common.DemoMagnetFlag, linksDemoMagnet}, extra...)
 	if on {
 		flags = append(flags, "--"+common.ResourceLinksRequireSignIn)
 	}
-	return newResourceRouterFlags(t, linksRestAPI(t), nil, user, pg, nil, nil, flags...)
+	r := newResourceRouterFlags(t, linksRestAPI(t), nil, user, pg, nil, nil, flags...)
+	// What the session's own-add list holds for linkHash.
+	r.GET("/test/added", func(c *gin.Context) { c.String(http.StatusOK, strconv.FormatBool(session.AddedResource(c, linkHash))) })
+	return r
+}
+
+// addedHere says whether the session behind cookie (empty: none) lists
+// linkHash as its own add.
+func addedHere(t *testing.T, r http.Handler, cookie string) bool {
+	t.Helper()
+	return do(r, http.MethodGet, "/test/added", cookie, nil).Body.String() == "true"
+}
+
+// sessionCookie is the session cookie w set, or "" when it set none.
+func sessionCookie(w *httptest.ResponseRecorder) string {
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "session" {
+			return c.Name + "=" + c.Value
+		}
+	}
+	return ""
+}
+
+func postAdd(r http.Handler) *httptest.ResponseRecorder {
+	return do(r, http.MethodPost, "/", "", map[string]string{"form": "resource=" + linkHash})
 }
 
 // do sends one request carrying cookie (empty: none) and the headers h.
@@ -91,13 +119,11 @@ func do(r http.Handler, method, target, cookie string, h map[string]string) *htt
 
 func cookieOf(t *testing.T, w *httptest.ResponseRecorder) string {
 	t.Helper()
-	for _, c := range w.Result().Cookies() {
-		if c.Name == "session" {
-			return c.Name + "=" + c.Value
-		}
+	c := sessionCookie(w)
+	if c == "" {
+		t.Fatalf("no session cookie (status %d)", w.Code)
 	}
-	t.Fatalf("no session cookie (status %d)", w.Code)
-	return ""
+	return c
 }
 
 var page = map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"}
@@ -225,4 +251,68 @@ func TestLinksRequireSignIn_DemoOpensForAnyone(t *testing.T) {
 	if w := do(r, http.MethodGet, "/"+linkHash, "", page); w.Code != http.StatusFound {
 		t.Errorf("another torrent: status %d, want 302 to sign in", w.Code)
 	}
+}
+
+// The own-add list is kept only where something reads it. A signed-in visitor
+// opens every link, and the list would crowd per-file track choices out of
+// the session (4096 bytes, track choices evicted first); with both switches
+// at their defaults nothing reads it at all.
+func TestLinksRequireSignIn_AddRecordedOnlyWhenRead(t *testing.T) {
+	signedIn := linksRouterPG(t, true, &models.User{UserID: uuid.NewV4()}, &cs.PG{})
+	w := postAdd(signedIn)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("signed in: status %d, want 202", w.Code)
+	}
+	if addedHere(t, signedIn, sessionCookie(w)) {
+		t.Error("signed in, flag on: the add was recorded")
+	}
+	off := linksRouterPG(t, false, nil, &cs.PG{})
+	w = postAdd(off)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("flag off: status %d, want 202", w.Code)
+	}
+	if addedHere(t, off, sessionCookie(w)) {
+		t.Error("anonymous, both switches at their defaults: the add was recorded")
+	}
+	// The control: the one case that needs the list records it.
+	on := linksRouter(t, true)
+	if w := postAdd(on); !addedHere(t, on, sessionCookie(w)) {
+		t.Error("anonymous, flag on: the add was not recorded")
+	}
+}
+
+// USE_DIRECT_LINKS=false, unchanged by the flag but fixed in passing: an own
+// add opens (the list held job ids, never hashes), and so does a signed-in
+// user's library row with nothing in the session (it was never consulted).
+// Anyone else still goes home.
+func TestDirectLinksOff(t *testing.T) {
+	db := pgtest.Start(t)
+	off := "--" + common.UseDirectLinks + "=false"
+
+	anon := linksRouterPG(t, false, nil, &cs.PG{}, off)
+	if w := do(anon, http.MethodGet, "/"+linkHash, "", page); w.Code != http.StatusFound || w.Header().Get("Location") != "/" {
+		t.Errorf("anonymous, no add: status %d Location %q, want 302 to /", w.Code, w.Header().Get("Location"))
+	}
+	w := postAdd(anon)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("add: status %d, want 202", w.Code)
+	}
+	assertOpens(t, do(anon, http.MethodGet, "/"+linkHash, sessionCookie(w), page))
+
+	var uid uuid.UUID
+	if _, err := db.QueryOne(pg.Scan(&uid), `INSERT INTO "user" (email) VALUES (?) RETURNING user_id`, uuid.NewV4().String()+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	user := &models.User{UserID: uid}
+	signedIn := linksRouterPG(t, false, user, pgtest.CS(t, db), off)
+	if w := do(signedIn, http.MethodGet, "/"+linkHash, "", page); w.Code != http.StatusFound || w.Header().Get("Location") != "/" {
+		t.Errorf("signed in, no library row: status %d Location %q, want 302 to /", w.Code, w.Header().Get("Location"))
+	}
+	if _, err := db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 1, 1)`, linkHash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO library (user_id, resource_id, name) VALUES (?, ?, 'n')`, uid, linkHash); err != nil {
+		t.Fatal(err)
+	}
+	assertOpens(t, do(signedIn, http.MethodGet, "/"+linkHash, "", page))
 }

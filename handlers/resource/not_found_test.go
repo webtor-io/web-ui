@@ -171,10 +171,6 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
-	if !c.BoolT(common.UseDirectLinks) {
-		t.Fatal("direct links are expected on by default; the session check would need a session store")
-	}
-
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(web.NoindexDefault(false))
