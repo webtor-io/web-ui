@@ -3,6 +3,8 @@ package ext
 import (
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
+	"github.com/webtor-io/web-ui/handlers/session"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/web"
 	"net/http"
@@ -11,11 +13,14 @@ import (
 
 type Handler struct {
 	tb template.Builder[*web.Context]
+	// links is MAGNET_LINKS_REQUIRE_SIGN_IN: who may follow /ext/magnet.
+	links session.ResourceLinks
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context]) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], links session.ResourceLinks) {
 	h := &Handler{
-		tb: tm.MustRegisterViews("ext/*"),
+		tb:    tm.MustRegisterViews("ext/*"),
+		links: links,
 	}
 	r.GET("/ext/download", h.download)
 	r.GET("/ext/magnet", h.magnet)
@@ -43,8 +48,17 @@ type MagnetData struct {
 	Magnet string
 }
 
+// magnet is the page that loads a magnet the browser extension (and /show,
+// which redirects here) caught a click on: it submits it to POST / itself.
 func (s *Handler) magnet(c *gin.Context) {
 	magnet := c.Query("url")
+	// The same rule as the /magnet:?… route, or a change of prefix would get
+	// around it (MAGNET_LINKS_REQUIRE_SIGN_IN). One without a readable
+	// infohash renders as before: POST / answers it.
+	if hash, _, err := common.ResolveQueryHash(magnet); err == nil && !s.links.MayFollowMagnet(c, hash) {
+		web.SignInFirst(c, "magnet", "ext", session.ReasonMagnetLinks)
+		return
+	}
 
 	d := MagnetData{
 		Magnet: magnet,

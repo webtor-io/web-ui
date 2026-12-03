@@ -2284,6 +2284,8 @@
     "resource.signInCard.feature1": "otevřít jakýkoli odkaz, který s vámi někdo sdílí,",
     "resource.signInCard.feature2": "ukládat torrenty do své knihovny,",
     "resource.signInCard.feature3": "pokračovat tam, kde jste skončili — na libovolném zařízení.",
+    "auth.login.magnetNote": "Přihlaste se, abyste otevřeli tento magnet link.",
+    "magnet.signInCard.intro": "Magnet linky z jiných webů a aplikací se otevřou po přihlášení. Vložení magnet linku na úvodní stránce funguje i bez účtu. S účtem můžete:",
     "job.payment.checking": "Kontrolujeme platbu",
     "job.payment.waiting": "Čekáme na vaši platbu",
     "job.payment.confirming": "Platba zjištěna, čekáme na potvrzení sítě",

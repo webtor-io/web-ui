@@ -99,6 +99,19 @@ func loginCardFor(from string) *LoginCard {
 				"resource.signInCard.feature3",
 			},
 		}
+	case "magnet":
+		// A magnet link under MAGNET_LINKS_REQUIRE_SIGN_IN (the /magnet:?…
+		// route and /ext/magnet). What an account brings is the resource
+		// card's.
+		return &LoginCard{
+			NoteKey:  "auth.login.magnetNote",
+			IntroKey: "magnet.signInCard.intro",
+			FeatureKeys: []string{
+				"resource.signInCard.feature1",
+				"resource.signInCard.feature2",
+				"resource.signInCard.feature3",
+			},
+		}
 	}
 	return nil
 }
@@ -280,7 +293,12 @@ func (s *Handler) login(c *gin.Context) {
 	if ru := c.Query("return-url"); ru != "" && auth.IsSafeReturnPath(ru) {
 		session := sessions.Default(c)
 		session.Set("return-url", ru)
-		_ = session.Save()
+		// A failed save (the session is bounded, see web.maxReturnURL)
+		// silently loses the way back after signing in. Not the value: a
+		// magnet's trackers may carry a private tracker's key.
+		if err := session.Save(); err != nil {
+			log.WithError(err).WithField("return_url_len", len(ru)).Warn("failed to keep the return url for after sign-in")
+		}
 	}
 	view, data := s.loginView(c)
 	// No view means no way to sign in exists on this instance -- no local

@@ -527,8 +527,9 @@ func serve(c *cli.Context) error {
 	// Before ResourceHandler: its /:resource_id would take "trial" as an id.
 	trial.RegisterHandler(r, offers)
 
-	// Who may open a resource page and act on it: RESOURCE_LINKS_REQUIRE_SIGN_IN,
-	// read once for both handlers below.
+	// Who may open a resource page and act on it, and follow a magnet link:
+	// RESOURCE_LINKS_REQUIRE_SIGN_IN and MAGNET_LINKS_REQUIRE_SIGN_IN, read
+	// once for the resource, action and ext handlers below.
 	links := sess.NewResourceLinks(c)
 
 	// Setting ResourceHandler
@@ -586,7 +587,7 @@ func serve(c *cli.Context) error {
 	we.RegisterHandler(c, cl, r, tm, jobs, ds, sapi)
 
 	// Setting ExtHandler
-	ext.RegisterHandler(r, tm)
+	ext.RegisterHandler(r, tm, links)
 
 	// Setting Donate (crypto checkout appears when the gateway is configured)
 	donate.RegisterHandler(c, r, tm, payClient, jobs)

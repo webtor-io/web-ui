@@ -39,8 +39,11 @@ var trackerParamEncoded = regexp.MustCompile(`(?i)((?:%3F|%26|%253F|%2526)tr(?:%
 // pasted with a line break or a space is still one magnet, and a magnet
 // page's address runs to its end. Encoded, it ends where the URL it is a
 // value of goes on ("&", "#", whitespace); twice encoded, also at "%26",
-// which redactMagnet cuts (RE2 has no lookahead).
-var magnet = regexp.MustCompile(`(?i)magnet:(?:\?|[a-z][a-z0-9.]*=)[^"<>]*|magnet%3A%3F[^&#\s"<>]*|magnet%253A%253F[^&#\s"<>]*`)
+// which redactMagnet cuts (RE2 has no lookahead). A magnet path re-escaped
+// by url.URL.EscapedPath escapes only its "?" (magnet:%3F…), and that path
+// as a query value has the "?" twice encoded (magnet%3A%253F…: a sign-in
+// return-url).
+var magnet = regexp.MustCompile(`(?i)magnet:(?:\?|%3F|[a-z][a-z0-9.]*=)[^"<>]*|magnet%3A(?:%3F|%253F)[^&#\s"<>]*|magnet%253A%253F[^&#\s"<>]*`)
 
 // magnetKept are the parameters a magnet keeps in the logs: the infohash,
 // the name and the size. Any other one can carry a private tracker's
@@ -64,8 +67,12 @@ func redactMagnet(m string) string {
 		}
 	case hasPrefixFold(m, "magnet%3A%3F"):
 		n = len("magnet%3A%3F")
+	case hasPrefixFold(m, "magnet%3A%253F"):
+		n = len("magnet%3A%253F")
 	case hasPrefixFold(m, "magnet:?"):
 		n = len("magnet:?")
+	case hasPrefixFold(m, "magnet:%3F"):
+		n = len("magnet:%3F")
 	}
 	// Every level's separator, whatever the magnet's own: a magnet can be
 	// encoded in part ("magnet:?xt%3D…%26tr%3D…", which

@@ -2252,6 +2252,8 @@
     "resource.signInCard.feature1": "aprire qualsiasi link condiviso con te,",
     "resource.signInCard.feature2": "salvare i torrent nella tua libreria,",
     "resource.signInCard.feature3": "riprendere da dove avevi lasciato su qualsiasi dispositivo.",
+    "auth.login.magnetNote": "Accedi per aprire questo link magnet.",
+    "magnet.signInCard.intro": "I link magnet da altri siti e app si aprono dopo l'accesso. Incollare un link magnet nella home page funziona anche senza account. Con un account puoi:",
     "job.payment.checking": "Verifica del pagamento",
     "job.payment.waiting": "In attesa del tuo pagamento",
     "job.payment.confirming": "Pagamento rilevato, in attesa delle conferme della rete",

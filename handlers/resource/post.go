@@ -6,7 +6,6 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/pkg/errors"
@@ -38,8 +37,8 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	file, _ := c.FormFile("resource")
 	instruction, _ := c.GetPostForm("instruction")
 	query, _ := c.GetPostForm("resource")
-	if query == "" && strings.HasPrefix(c.Request.URL.Path, "/magnet") {
-		query = strings.TrimPrefix(c.Request.URL.Path, "/") + c.Request.URL.RawQuery
+	if query == "" {
+		query = web.MagnetPathQuery(c.Request.URL)
 	}
 	if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
@@ -138,12 +137,13 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
-	// The visitor's own add, by infohash: what the resource page checks.
-	// Not for a signed-in visitor under RESOURCE_LINKS_REQUIRE_SIGN_IN, who
+	// The visitor's own add, by infohash: what the resource page and the
+	// magnet link check. Not for a signed-in visitor under
+	// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who
 	// opens every link anyway: the list is never evicted from the session
 	// (4096 bytes), per-file track choices are, and 50 hashes left room for
 	// three files' choices instead of eight.
-	if !s.useDirectLinks || (s.links.RequireSignIn && !auth.GetUserFromContext(c).HasAuth()) {
+	if !s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth()) {
 		session.AddResource(c, hash)
 	}
 

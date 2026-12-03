@@ -2224,6 +2224,8 @@
     "resource.signInCard.feature1": "打开别人分享给你的任何链接；",
     "resource.signInCard.feature2": "将种子保存到媒体库；",
     "resource.signInCard.feature3": "在不同设备上继续观看。",
+    "auth.login.magnetNote": "请登录以打开此磁力链接。",
+    "magnet.signInCard.intro": "来自其他网站和应用的磁力链接需登录后才能打开。在首页粘贴磁力链接无需账号。登录后你可以：",
     "job.payment.checking": "正在检查付款",
     "job.payment.waiting": "等待付款",
     "job.payment.confirming": "已检测到付款，等待网络确认",

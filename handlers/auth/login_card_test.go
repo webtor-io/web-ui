@@ -2,9 +2,11 @@ package auth
 
 import (
 	"bytes"
+	"encoding/json"
 	"html/template"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -50,6 +52,40 @@ func TestLoginCardForResourceLink(t *testing.T) {
 		}
 		if strings.Contains(out, "resource.signInCard") || strings.Contains(out, "auth.login.resourceNote") {
 			t.Errorf("%s: a key did not resolve", lang)
+		}
+	}
+}
+
+// A magnet link under MAGNET_LINKS_REQUIRE_SIGN_IN (from=magnet) has its own
+// card, every key of it written in every language. Its note and intro are its
+// own: the resource card speaks of a link someone else added, and a magnet is
+// one the visitor followed themselves.
+func TestLoginCardForMagnetLink(t *testing.T) {
+	card := loginCardFor("magnet")
+	if card == nil {
+		t.Fatal("no card for from=magnet")
+	}
+	if card.NoteKey != "auth.login.magnetNote" || card.IntroKey != "magnet.signInCard.intro" {
+		t.Errorf("note %q, intro %q; want the magnet card's own", card.NoteKey, card.IntroKey)
+	}
+	keys := append([]string{card.NoteKey, card.IntroKey}, card.FeatureKeys...)
+	paths, err := filepath.Glob("../../locales/??.json")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no locales: %v", err)
+	}
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var msgs map[string]any
+		if err := json.Unmarshal(b, &msgs); err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range keys {
+			if s, _ := msgs[k].(string); s == "" {
+				t.Errorf("%s: no %q", filepath.Base(p), k)
+			}
 		}
 	}
 }

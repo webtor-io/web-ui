@@ -106,6 +106,11 @@ test('a magnet page reaches Umami without its magnet', async () => {
         [`https://webtor.io/${encodeURIComponent(MAGNET)}`, '/magnet:'],
         [`https://webtor.io/ru/${MAGNET}`, '/ru/magnet:'],
         [`https://webtor.io/ext/magnet?${new URLSearchParams({ url: MAGNET, utm_source: 'ext' })}`, '/ext/magnet'],
+        // A magnet that asks to sign in first: the login page's return-url
+        // is the magnet page.
+        [`https://webtor.io/login?from=magnet&return-url=${encodeURIComponent('/' + MAGNET)}`, '/login?from=magnet'],
+        [`https://webtor.io/ru/login?from=magnet&return-url=${encodeURIComponent('/ru/' + encodeURIComponent(MAGNET))}`, '/ru/login?from=magnet'],
+        [`https://webtor.io/login?return-url=${encodeURIComponent('/ext/magnet?url=' + encodeURIComponent(MAGNET))}`, '/login'],
     ]) {
         const { umami, sent } = setup({ url: page });
         await umami.track('x');
@@ -137,6 +142,20 @@ test('the page after a magnet page gets it as a bare referrer', async () => {
     const h = setup({ url: `https://webtor.io/${HASH}`, referrer: `https://webtor.io/${MAGNET}` });
     await h.umami.track('x');
     assert.equal(h.sent.at(-1).payload.referrer, 'https://webtor.io/magnet:');
+    const l = setup({ url: `https://webtor.io/${HASH}`, referrer: `https://webtor.io/ru/login?from=magnet&return-url=${encodeURIComponent('/ru/' + MAGNET)}` });
+    await l.umami.track('x');
+    assert.equal(l.sent.at(-1).payload.referrer, 'https://webtor.io/ru/login?from=magnet');
+});
+
+test('the login page after a magnet page drops it on the next async navigation too', async () => {
+    const { window, sent } = setup({ url: `https://webtor.io/login?from=magnet&return-url=${encodeURIComponent('/' + MAGNET)}`, autoTrack: true });
+    await settle();
+    window.history.pushState({}, '', `/${HASH}`);
+    await new Promise(r => setTimeout(r, 400));
+    const { url, referrer } = sent.at(-1).payload;
+    assert.equal(url, `/${HASH}`);
+    assert.equal(referrer, '/login?from=magnet');
+    assert.ok(!JSON.stringify(sent).includes(PASSKEY));
 });
 
 test('every other page keeps its query', async () => {

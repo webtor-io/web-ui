@@ -20,7 +20,10 @@ Generated at `assets/dist/night/manifest.webmanifest`, served at
   installed PWA can register as the OS magnet-link handler. The encoded magnet
   URI lands as a single path segment and is handled by the existing
   `GET /:resource_id` magnet branch (`handlers/resource/handler.go`); no
-  dedicated endpoint exists or is needed.
+  dedicated endpoint exists or is needed. With `MAGNET_LINKS_REQUIRE_SIGN_IN`
+  on, an anonymous visitor is asked to sign in first (once per browser
+  profile) and comes back to the same magnet afterwards; see README, "Who may
+  open a resource page or follow a magnet link".
 - **`share_target`**: `GET /share?title=&text=&url=`. Android only — the
   installed PWA appears in the system share sheet.
 
@@ -32,8 +35,8 @@ Generated at `assets/dist/night/manifest.webmanifest`, served at
 - Level 2 `resolveSharePath()`: pure function; extracts a magnet URI (substring
   scan, cut at whitespace, resolved via `common.ResolveQueryHash`) or a bare
   infohash from any of the three fields. Success → `302` to
-  `/{canonical magnet}` (the existing magnet GET flow); nothing streamable →
-  `302 /`.
+  `/{canonical magnet}` (the existing magnet GET flow, and so under
+  `MAGNET_LINKS_REQUIRE_SIGN_IN` like it); nothing streamable → `302 /`.
 - The bare-infohash fallback matches a **strict standalone 40-hex token**
   (`common.V1HashTokenR`, the rule the search form applies to a pasted URL),
   NOT the lenient `[0-9a-f]{5,40}` first match the search box used until
