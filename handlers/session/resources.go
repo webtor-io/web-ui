@@ -14,7 +14,8 @@ import (
 )
 
 // resourcesKey holds the infohashes this browser session added itself (the
-// form's POST / and the /magnet:?… route), the last 50.
+// form's POST /, and the /magnet:?… route where MayFollowMagnet lets it
+// through), the last 50.
 const resourcesKey = "resources"
 
 // AddResource records that this session added the torrent id.
@@ -41,49 +42,74 @@ func AddedResource(c *gin.Context, id string) bool {
 	return slices.Contains(ids, id)
 }
 
-// ResourceLinks is RESOURCE_LINKS_REQUIRE_SIGN_IN. The zero value is the
-// flag off: every resource opens for everyone.
+// ResourceLinks is RESOURCE_LINKS_REQUIRE_SIGN_IN and
+// MAGNET_LINKS_REQUIRE_SIGN_IN. The zero value is both flags off: every
+// resource opens and every magnet link loads for everyone.
 type ResourceLinks struct {
 	RequireSignIn bool
+	// MagnetRequireSignIn is MAGNET_LINKS_REQUIRE_SIGN_IN: who may follow a
+	// magnet link (MayFollowMagnet). Independent of RequireSignIn.
+	MagnetRequireSignIn bool
 	// DemoHash is DEMO_MAGNET's infohash, open to anyone: the home page's
 	// demo is for visitors without an account. "" exempts nothing.
 	DemoHash string
 }
 
-// NewResourceLinks reads the flag and, with it on, DEMO_MAGNET. Called once at
-// start: it logs a DEMO_MAGNET without an infohash.
+// The reason a refusal is logged with (LogRefusal): the flag behind it.
+const (
+	ReasonResourceLinks = "resource_links_require_sign_in"
+	ReasonMagnetLinks   = "magnet_links_require_sign_in"
+)
+
+// NewResourceLinks reads the flags and, with either on, DEMO_MAGNET. Called
+// once at start: it logs a DEMO_MAGNET without an infohash.
 func NewResourceLinks(c *cli.Context) ResourceLinks {
-	l := ResourceLinks{RequireSignIn: c.Bool(common.ResourceLinksRequireSignIn)}
-	if !l.RequireSignIn {
+	l := ResourceLinks{
+		RequireSignIn:       c.Bool(common.ResourceLinksRequireSignIn),
+		MagnetRequireSignIn: c.Bool(common.MagnetLinksRequireSignIn),
+	}
+	if !l.RequireSignIn && !l.MagnetRequireSignIn {
 		return l
 	}
 	if m := c.String(common.DemoMagnetFlag); m != "" {
 		h, _, err := common.ResolveQueryHash(m)
 		if err != nil {
-			log.WithError(err).Warn("DEMO_MAGNET has no infohash: the demo torrent is not exempt from RESOURCE_LINKS_REQUIRE_SIGN_IN")
+			log.WithError(err).Warn("DEMO_MAGNET has no infohash: the demo torrent is not exempt from RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN")
 		}
 		l.DemoHash = h
 	}
 	return l
 }
 
-// LogRefusal records one refusal by MayOpen, the way other refusals are
-// counted ("user error shown"): where (surface: page, action) and what was
-// answered (status). Nothing of the resource.
-func LogRefusal(surface string, status int) {
+// LogRefusal records one refusal by MayOpen or MayFollowMagnet, the way other
+// refusals are counted ("user error shown"): why (reason: the flag), where
+// (surface: page, action, magnet, ext) and what was answered (status).
+// Nothing of the resource or the magnet.
+func LogRefusal(reason, surface string, status int) {
 	log.WithField("err_key", "error.unauthorized").
-		WithField("reason", "resource_links_require_sign_in").
+		WithField("reason", reason).
 		WithField("surface", surface).
 		WithField("status", status).
 		Info("user error shown")
 }
 
 // MayOpen answers whether this visitor may open the resource id and act on
-// it: with the flag on, anyone signed in, anyone for the demo torrent, and an
-// anonymous visitor who added it in this session.
+// it: with RESOURCE_LINKS_REQUIRE_SIGN_IN on, anyone signed in, anyone for
+// the demo torrent, and an anonymous visitor who added it in this session.
 func (l ResourceLinks) MayOpen(c *gin.Context, id string) bool {
-	return !l.RequireSignIn ||
-		(l.DemoHash != "" && strings.EqualFold(id, l.DemoHash)) ||
+	return !l.RequireSignIn || l.exempt(c, id)
+}
+
+// MayFollowMagnet answers whether this visitor may load the torrent hash
+// from a magnet someone else put in a URL (/magnet:?…, /ext/magnet): with
+// MAGNET_LINKS_REQUIRE_SIGN_IN on, the same visitors MayOpen lets in.
+func (l ResourceLinks) MayFollowMagnet(c *gin.Context, hash string) bool {
+	return !l.MagnetRequireSignIn || l.exempt(c, hash)
+}
+
+// exempt: the demo torrent, anyone signed in, and the session's own add.
+func (l ResourceLinks) exempt(c *gin.Context, id string) bool {
+	return (l.DemoHash != "" && strings.EqualFold(id, l.DemoHash)) ||
 		auth.GetUserFromContext(c).HasAuth() ||
 		AddedResource(c, id)
 }

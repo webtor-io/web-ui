@@ -137,12 +137,13 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
-	// The visitor's own add, by infohash: what the resource page checks.
-	// Not for a signed-in visitor under RESOURCE_LINKS_REQUIRE_SIGN_IN, who
+	// The visitor's own add, by infohash: what the resource page and the
+	// magnet link check. Not for a signed-in visitor under
+	// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who
 	// opens every link anyway: the list is never evicted from the session
 	// (4096 bytes), per-file track choices are, and 50 hashes left room for
 	// three files' choices instead of eight.
-	if !s.useDirectLinks || (s.links.RequireSignIn && !auth.GetUserFromContext(c).HasAuth()) {
+	if !s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth()) {
 		session.AddResource(c, hash)
 	}
 

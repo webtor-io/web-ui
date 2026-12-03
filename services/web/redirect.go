@@ -8,6 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/webtor-io/web-ui/handlers/session"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
 )
 
@@ -20,6 +22,24 @@ func RedirectToSignIn(c *gin.Context, from string) {
 	lang := i18n.GetLang(c)
 	v := url.Values{"from": {from}, "return-url": {signInReturnURL(lang, c.Request.URL)}}
 	c.Redirect(http.StatusFound, i18n.LangPath(lang, "/login")+"?"+v.Encode())
+}
+
+// SignInFirst answers a visitor a flag asks to sign in (handlers/session
+// ResourceLinks): a page goes to the login form, with from's card, and comes
+// back to the same URL afterwards; a script gets an empty 401, as from
+// auth.HasAuth, which lib/async.js turns into that navigation. Neither
+// carries anything of the resource, and neither is kept by a cache or an
+// index. The refusal is logged with reason (the flag) and surface.
+func SignInFirst(c *gin.Context, from, surface, reason string) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("X-Robots-Tag", "noindex")
+	if !auth.IsNavigation(c.Request) {
+		session.LogRefusal(reason, surface, http.StatusUnauthorized)
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	session.LogRefusal(reason, surface, http.StatusFound)
+	RedirectToSignIn(c, from)
 }
 
 // maxReturnURL bounds the return URL /login keeps in the session. The

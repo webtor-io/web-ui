@@ -43,8 +43,9 @@ type Handler struct {
 	offers *offer.Service
 	// pics erases an upload's pictures, nil without a thumbnail bucket.
 	pics uploads.PictureEraser
-	// links is RESOURCE_LINKS_REQUIRE_SIGN_IN: who may open a resource
-	// (get.go).
+	// links is RESOURCE_LINKS_REQUIRE_SIGN_IN and
+	// MAGNET_LINKS_REQUIRE_SIGN_IN: who may open a resource (get.go) and
+	// follow a magnet link (the /:resource_id router).
 	links session.ResourceLinks
 }
 
@@ -73,6 +74,13 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 	r.GET("/:resource_id", func(c *gin.Context) {
 		rid := c.Param("resource_id")
 		if strings.HasPrefix(rid, "magnet") {
+			// A magnet someone else put in a URL: a site, an app, the OS
+			// magnet: handler (MAGNET_LINKS_REQUIRE_SIGN_IN). One without a
+			// readable infohash goes on to post's own error.
+			if hash, _, err := common.ResolveQueryHash(web.MagnetPathQuery(c.Request.URL)); err == nil && !h.links.MayFollowMagnet(c, hash) {
+				web.SignInFirst(c, "magnet", "magnet", session.ReasonMagnetLinks)
+				return
+			}
 			h.post(c)
 			return
 		}

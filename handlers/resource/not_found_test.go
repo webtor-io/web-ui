@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -186,7 +187,13 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	r.HTMLRender = re
 	tm := template.NewManager[*web.Context](re)
 	apiSvc := api.New(c, restAPI.Client())
-	jobs := j.New(c, job.NewQueues(&job.NilStorage{}), tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil)
+	queues := job.NewQueues(&job.NilStorage{})
+	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil)
+	// Whether any load job was ever queued on this router.
+	r.GET("/test/loads", func(c *gin.Context) {
+		_, ok := queues.Get("load")
+		c.String(http.StatusOK, strconv.FormatBool(ok))
+	})
 	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c))
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {

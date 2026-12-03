@@ -383,6 +383,10 @@ var (
 	// ResourceLinksRequireSignIn answers "does opening a resource that
 	// someone else added need an account?".
 	ResourceLinksRequireSignIn = "resource-links-require-sign-in"
+
+	// MagnetLinksRequireSignIn answers "does following a magnet link that
+	// someone else built need an account?".
+	MagnetLinksRequireSignIn = "magnet-links-require-sign-in"
 )
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
@@ -455,14 +459,30 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		cli.BoolFlag{
 			// Off by default: anyone holding a resource link opens it. On, an
 			// anonymous visitor opens only the torrents they added in this
-			// browser session (POST /, /magnet:?…) and the DEMO_MAGNET one;
-			// any other link asks them to sign in first. Independent of
-			// USE_DIRECT_LINKS, which also refuses signed-in users and sends
-			// everyone home, not to /login. Read by handlers/session
-			// NewResourceLinks.
+			// browser session (POST /, and /magnet:?… where
+			// MAGNET_LINKS_REQUIRE_SIGN_IN lets it through) and the
+			// DEMO_MAGNET one; any other link asks them to sign in first.
+			// Independent of USE_DIRECT_LINKS, which also refuses signed-in
+			// users and sends everyone home, not to /login. Read by
+			// handlers/session NewResourceLinks.
 			Name:   ResourceLinksRequireSignIn,
 			Usage:  "let an anonymous visitor open only the resources they added in this session; other resource links ask to sign in",
 			EnvVar: "RESOURCE_LINKS_REQUIRE_SIGN_IN",
+		},
+		cli.BoolFlag{
+			// Off by default: a magnet that arrives in a URL loads for
+			// anyone. On, an anonymous visitor following one — /magnet:?…,
+			// its percent-encoded form from the OS magnet: handler,
+			// /ext/magnet?url=… (and so /show?magnet=… and /share, which
+			// redirect there) — is asked to sign in first, unless it is the
+			// DEMO_MAGNET torrent or one they added in this browser session
+			// through the form. The form itself (POST /) stays open: the flag
+			// asks for an account, it does not hide a torrent. Independent of
+			// RESOURCE_LINKS_REQUIRE_SIGN_IN, so either is turned off without
+			// the other. Read by handlers/session NewResourceLinks.
+			Name:   MagnetLinksRequireSignIn,
+			Usage:  "ask an anonymous visitor following a magnet link (/magnet:?…, /ext/magnet) to sign in; a magnet pasted into the form still loads",
+			EnvVar: "MAGNET_LINKS_REQUIRE_SIGN_IN",
 		},
 		cli.StringFlag{
 			Name: SessionSecretFlag,
