@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/services/i18n"
 )
 
@@ -91,6 +92,41 @@ func TestRedirectToSignIn_ReturnURLCap(t *testing.T) {
 		}
 		if len(got) > 1024 {
 			t.Errorf("%s: return-url is %d bytes", tc.name, len(got))
+		}
+	}
+}
+
+// The /login request a magnet's refusal leads to carries the magnet in its
+// return-url, and its access-log line keeps only the magnet's name and
+// infohash. A magnet path without a usable RawPath (a /<lang>/ prefix
+// stripped, or only its "?" escaped) comes back as /magnet:%3F…, which the
+// login query encodes as magnet%3A%253F….
+func TestRedirectToSignIn_LoginLogLineRedactsTheMagnet(t *testing.T) {
+	const (
+		hash = "0123456789abcdef0123456789abcdef01234567"
+		key  = "SECRETKEY0123456789"
+	)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.UseRawPath = true // as in production (New)
+	r.Use(i18n.GinMiddleware(i18n.New(os.DirFS("../../locales"))))
+	r.GET("/*path", func(c *gin.Context) { RedirectToSignIn(c, "magnet") })
+	h := i18n.HTTPMiddleware(nil)(r)
+	for _, uri := range []string{
+		"/ru/magnet%3A%3Fxt%3Durn%3Abtih%3A" + hash + "%26dn%3Dx%26as%3Dhttps%253A%252F%252Fprivate.example%252Fdl%253Fuk%253D" + key + "%26tr%3Dudp%253A%252F%252Ft.example%253A1337%252F" + key,
+		"/magnet:%3Fxt=urn:btih:" + hash + "&dn=x&as=https%253A%252F%252Fprivate.example%252Fdl%253Fuk%253D" + key + "&tr=udp%253A%252F%252Ft.example%253A1337%252F" + key,
+		"/magnet:?xt=urn:btih:" + hash + "&dn=x&as=https%3A%2F%2Fprivate.example%2Fdl%3Fuk%3D" + key,
+		"/magnet%3A%3Fxt%3Durn%3Abtih%3A" + hash + "%26dn%3Dx%26as%3Dhttps%253A%252F%252Fprivate.example%252Fdl%253Fuk%253D" + key,
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, uri, nil))
+		loc, err := url.Parse(w.Header().Get("Location"))
+		if w.Code != http.StatusFound || err != nil {
+			t.Fatalf("%s: %d %q", uri, w.Code, w.Header().Get("Location"))
+		}
+		line := helpers.RedactURL(loc.Path + "?" + loc.RawQuery)
+		if strings.Contains(line, key) || !strings.Contains(line, hash) {
+			t.Errorf("%s: the /login line logs as %q", uri, line)
 		}
 	}
 }
