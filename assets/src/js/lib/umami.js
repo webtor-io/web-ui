@@ -56,8 +56,18 @@ export function init(window, config) {
     // /ext/magnet?url=<magnet>. The report confirmation page is one more:
     // its t= confirms the report. Umami gets such a page as its bare path;
     // every other page keeps its query (UTM and the like).
+    // The login page is one more when a magnet asked to sign in first: its
+    // return-url is that magnet page. It keeps the rest of its query (from).
     const magnetPage = /^((?:\/[a-z]{2})?\/)(magnet(?::|%3a)|(?:ext\/magnet|support\/confirm)(?=[?#]|$))/i;
+    const loginPage = /^((?:\/[a-z]{2})?\/login)\?([^#]*)/i;
     const dropMagnet = path => {
+        const l = loginPage.exec(path);
+        if (l) {
+            const q = new URLSearchParams(l[2]);
+            q.delete('return-url');
+            const s = q.toString();
+            return l[1] + (s ? '?' + s : '');
+        }
         const m = magnetPage.exec(path);
         if (!m) return path;
         return m[1] + (/^magnet/i.test(m[2]) ? 'magnet:' : m[2].toLowerCase());
