@@ -74,7 +74,16 @@ func TestRedirectToSignIn_ReturnURLCap(t *testing.T) {
 	}
 	long := "magnet:?xt=urn:btih:" + hash + "&dn=x" + trackers
 	short := "/magnet:?xt=urn:btih:" + hash + "&dn=x&tr=udp%3A%2F%2Ft.example%3A1337"
+	// sized is a magnet with five trackers, n bytes long with its name;
+	// named is the same magnet without its trackers.
+	head := "/magnet:?xt=urn:btih:" + hash
+	five := trackers[:5*len(trackers)/30]
+	sized := func(n int) string { return head + five + "&dn=" + strings.Repeat("n", n-len(head+five+"&dn=")) }
+	named := func(n int) string { return head + "&dn=" + strings.Repeat("n", n-len(head+five+"&dn=")) }
 	for _, tc := range []struct{ name, lang, uri, want string }{
+		{"magnet just under the cap", "", sized(1000), sized(1000)},
+		{"magnet at the cap", "", sized(1024), sized(1024)},
+		{"magnet a byte over the cap", "", sized(1025), named(1025)},
 		{"magnet", "", "/" + long, "/magnet:?xt=urn:btih:" + hash + "&dn=x"},
 		{"magnet, lang", "ru", "/" + long, "/ru/magnet:?xt=urn:btih:" + hash + "&dn=x"},
 		{"magnet, long name", "", "/magnet:?xt=urn:btih:" + hash + "&dn=" + strings.Repeat("n", 1100) + trackers, "/magnet:?xt=urn:btih:" + hash},
