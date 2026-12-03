@@ -280,7 +280,12 @@ func (s *Handler) login(c *gin.Context) {
 	if ru := c.Query("return-url"); ru != "" && auth.IsSafeReturnPath(ru) {
 		session := sessions.Default(c)
 		session.Set("return-url", ru)
-		_ = session.Save()
+		// A failed save (the session is bounded, see web.maxReturnURL)
+		// silently loses the way back after signing in. Not the value: a
+		// magnet's trackers may carry a private tracker's key.
+		if err := session.Save(); err != nil {
+			log.WithError(err).WithField("return_url_len", len(ru)).Warn("failed to keep the return url for after sign-in")
+		}
 	}
 	view, data := s.loginView(c)
 	// No view means no way to sign in exists on this instance -- no local

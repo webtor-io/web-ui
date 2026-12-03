@@ -1,9 +1,12 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -31,6 +34,63 @@ func TestRedirectToSignIn(t *testing.T) {
 		r.ServeHTTP(w, req)
 		if w.Code != http.StatusFound || w.Header().Get("Location") != tc.want {
 			t.Errorf("%s %s: %d %q, want 302 %q", tc.lang, tc.uri, w.Code, w.Header().Get("Location"), tc.want)
+		}
+	}
+}
+
+// signInReturn is the return-url RedirectToSignIn hands /login for uri in
+// lang ("": English).
+func signInReturn(t *testing.T, lang, uri string) string {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.UseRawPath = true // as in production (New)
+	r.Use(i18n.GinMiddleware(i18n.New(os.DirFS("../../locales"))))
+	r.GET("/*path", func(c *gin.Context) { RedirectToSignIn(c, "magnet") })
+	req := httptest.NewRequest(http.MethodGet, uri, nil)
+	if lang != "" {
+		req.Header.Set(i18n.LangHeader, lang)
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	loc, err := url.Parse(w.Header().Get("Location"))
+	if w.Code != http.StatusFound || err != nil {
+		t.Fatalf("%s: %d %q", uri, w.Code, w.Header().Get("Location"))
+	}
+	return loc.Query().Get("return-url")
+}
+
+// The return URL rides in the session, which is bounded: past 1024 bytes a
+// magnet drops its trackers, then everything but its infohash, and anything
+// else drops its query. Shorter URLs come back exactly as they were sent.
+func TestRedirectToSignIn_ReturnURLCap(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	var trackers, encTrackers string
+	for i := 0; i < 30; i++ {
+		tr := fmt.Sprintf("udp%%3A%%2F%%2Ftracker-%02d.example.org%%3A1337%%2Fannounce", i)
+		trackers += "&tr=" + tr
+		encTrackers += "%26tr%3D" + strings.ReplaceAll(tr, "%", "%25")
+	}
+	long := "magnet:?xt=urn:btih:" + hash + "&dn=x" + trackers
+	short := "/magnet:?xt=urn:btih:" + hash + "&dn=x&tr=udp%3A%2F%2Ft.example%3A1337"
+	for _, tc := range []struct{ name, lang, uri, want string }{
+		{"magnet", "", "/" + long, "/magnet:?xt=urn:btih:" + hash + "&dn=x"},
+		{"magnet, lang", "ru", "/" + long, "/ru/magnet:?xt=urn:btih:" + hash + "&dn=x"},
+		{"magnet, long name", "", "/magnet:?xt=urn:btih:" + hash + "&dn=" + strings.Repeat("n", 1100) + trackers, "/magnet:?xt=urn:btih:" + hash},
+		{"encoded magnet", "", "/magnet%3A%3Fxt%3Durn%3Abtih%3A" + hash + "%26dn%3Da%2523b" + encTrackers, "/magnet:?xt=urn:btih:" + hash + "&dn=a%23b"},
+		{"encoded magnet, # before xt", "", "/magnet%3A%3Fdn%3Da%23b%26xt%3Durn%3Abtih%3A" + hash + encTrackers, "/magnet:?dn=a%23b&xt=urn:btih:" + hash},
+		{"extension", "", "/ext/magnet?" + url.Values{"url": {long}, "utm_source": {"chrome-ext"}}.Encode(), "/magnet:?xt=urn:btih:" + hash + "&dn=x"},
+		{"resource", "", "/" + hash + "?file=" + strings.Repeat("f", 1100), "/" + hash},
+		{"long path", "", "/" + strings.Repeat("p", 1100), "/"},
+		{"short magnet", "ru", short, "/ru" + short},
+		{"short encoded magnet", "", "/magnet%3A%3Fxt%3Durn%3Abtih%3A" + hash + "%26dn%3Da%2523b", "/magnet%3A%3Fxt%3Durn%3Abtih%3A" + hash + "%26dn%3Da%2523b"},
+	} {
+		got := signInReturn(t, tc.lang, tc.uri)
+		if got != tc.want {
+			t.Errorf("%s: return-url %q, want %q", tc.name, got, tc.want)
+		}
+		if len(got) > 1024 {
+			t.Errorf("%s: return-url is %d bytes", tc.name, len(got))
 		}
 	}
 }

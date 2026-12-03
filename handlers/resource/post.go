@@ -6,7 +6,6 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/pkg/errors"
@@ -38,8 +37,8 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	file, _ := c.FormFile("resource")
 	instruction, _ := c.GetPostForm("instruction")
 	query, _ := c.GetPostForm("resource")
-	if query == "" && strings.HasPrefix(c.Request.URL.Path, "/magnet") {
-		query = strings.TrimPrefix(c.Request.URL.Path, "/") + c.Request.URL.RawQuery
+	if query == "" {
+		query = web.MagnetPathQuery(c.Request.URL)
 	}
 	if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
