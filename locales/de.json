@@ -2244,6 +2244,8 @@
     "resource.signInCard.feature1": "jeden Link öffnen, der mit dir geteilt wird,",
     "resource.signInCard.feature2": "Torrents in deiner Bibliothek speichern,",
     "resource.signInCard.feature3": "auf jedem Gerät dort weitermachen, wo du aufgehört hast.",
+    "auth.login.magnetNote": "Melde dich an, um diesen Magnet-Link zu öffnen.",
+    "magnet.signInCard.intro": "Magnet-Links von anderen Websites und Apps öffnen sich nach der Anmeldung. Einen Magnet-Link auf der Startseite einzufügen, geht auch ohne Konto. Mit einem Konto kannst du:",
     "job.payment.checking": "Zahlung wird geprüft",
     "job.payment.waiting": "Wir warten auf deine Zahlung",
     "job.payment.confirming": "Zahlung erkannt, wir warten auf Bestätigungen im Netzwerk",

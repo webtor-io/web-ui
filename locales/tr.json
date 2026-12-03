@@ -2244,6 +2244,8 @@
     "resource.signInCard.feature1": "seninle paylaşılan her bağlantıyı açmak,",
     "resource.signInCard.feature2": "torrentleri kütüphanene kaydetmek,",
     "resource.signInCard.feature3": "herhangi bir cihazda kaldığın yerden devam etmek.",
+    "auth.login.magnetNote": "Bu magnet linkini açmak için giriş yap.",
+    "magnet.signInCard.intro": "Diğer sitelerden ve uygulamalardan gelen magnet linkleri giriş yaptıktan sonra açılır. Ana sayfaya magnet linki yapıştırmak hesap olmadan da çalışır. Bir hesapla şunları yapabilirsin:",
     "job.payment.checking": "Ödeme kontrol ediliyor",
     "job.payment.waiting": "Ödemen bekleniyor",
     "job.payment.confirming": "Ödeme algılandı, ağ onayları bekleniyor",

@@ -2244,6 +2244,8 @@
     "resource.signInCard.feature1": "elke link openen die met je gedeeld wordt,",
     "resource.signInCard.feature2": "torrents in je bibliotheek bewaren,",
     "resource.signInCard.feature3": "op elk apparaat verdergaan waar je gebleven bent.",
+    "auth.login.magnetNote": "Log in om deze magnetlink te openen.",
+    "magnet.signInCard.intro": "Magnetlinks van andere sites en apps openen na het inloggen. Een magnetlink plakken op de startpagina werkt ook zonder account. Met een account kun je:",
     "job.payment.checking": "Betaling controleren",
     "job.payment.waiting": "Wachten op je betaling",
     "job.payment.confirming": "Betaling gevonden, wachten op bevestigingen van het netwerk",

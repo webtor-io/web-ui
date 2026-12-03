@@ -2284,6 +2284,8 @@
     "resource.signInCard.feature1": "otwierać każdy link, który ktoś Ci udostępni,",
     "resource.signInCard.feature2": "zapisywać torrenty w swojej bibliotece,",
     "resource.signInCard.feature3": "kontynuować oglądanie od miejsca przerwania na dowolnym urządzeniu.",
+    "auth.login.magnetNote": "Zaloguj się, aby otworzyć ten link magnet.",
+    "magnet.signInCard.intro": "Linki magnet z innych stron i aplikacji otwierają się po zalogowaniu. Wklejenie linku magnet na stronie głównej działa bez konta. Z kontem możesz:",
     "job.payment.checking": "Sprawdzamy płatność",
     "job.payment.waiting": "Czekamy na Twoją płatność",
     "job.payment.confirming": "Wykryto płatność, czekamy na potwierdzenia w sieci",

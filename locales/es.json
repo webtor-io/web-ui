@@ -2244,6 +2244,8 @@
     "resource.signInCard.feature1": "abrir cualquier enlace que compartan contigo,",
     "resource.signInCard.feature2": "guardar torrents en tu biblioteca,",
     "resource.signInCard.feature3": "retomar donde lo dejaste desde cualquier dispositivo.",
+    "auth.login.magnetNote": "Inicia sesión para abrir este enlace magnet.",
+    "magnet.signInCard.intro": "Los enlaces magnet de otros sitios y aplicaciones se abren tras iniciar sesión. Pegar un enlace magnet en la página de inicio funciona sin cuenta. Con una cuenta puedes:",
     "job.payment.checking": "Comprobando el pago",
     "job.payment.waiting": "Esperando tu pago",
     "job.payment.confirming": "Pago detectado, esperando las confirmaciones de la red",

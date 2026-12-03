@@ -99,6 +99,19 @@ func loginCardFor(from string) *LoginCard {
 				"resource.signInCard.feature3",
 			},
 		}
+	case "magnet":
+		// A magnet link under MAGNET_LINKS_REQUIRE_SIGN_IN (the /magnet:?…
+		// route and /ext/magnet). What an account brings is the resource
+		// card's.
+		return &LoginCard{
+			NoteKey:  "auth.login.magnetNote",
+			IntroKey: "magnet.signInCard.intro",
+			FeatureKeys: []string{
+				"resource.signInCard.feature1",
+				"resource.signInCard.feature2",
+				"resource.signInCard.feature3",
+			},
+		}
 	}
 	return nil
 }
