@@ -145,7 +145,10 @@ func followMagnet(t *testing.T, target string) string {
 // above.
 func TestMagnetLinks_AnonymousScriptGets401(t *testing.T) {
 	r, h := magnetRouter(t, nil)
+	hook := test.NewGlobal()
+	defer hook.Reset()
 	w := do(h, http.MethodGet, "/magnet:?xt=urn:btih:"+linkHash, "", map[string]string{"X-Requested-With": "XMLHttpRequest", "Accept": "text/html"})
+	assertRefusalLogged(t, hook, "magnet", http.StatusUnauthorized)
 	if w.Code != http.StatusUnauthorized || w.Body.Len() != 0 {
 		t.Errorf("status %d, body %q; want an empty 401", w.Code, w.Body.String())
 	}

@@ -100,17 +100,22 @@ func TestExtMagnet_RequiresSignIn(t *testing.T) {
 	target := extURL("magnet:?xt=urn:btih:" + linkHash + "&dn=x&tr=udp%3A%2F%2Ft.example%3A1337")
 	hook := test.NewGlobal()
 	defer hook.Reset()
-	w := get(h, "/ru"+target, page)
-	logged := false
-	for _, e := range hook.AllEntries() {
-		logged = logged || (e.Message == "user error shown" && e.Data["reason"] == "magnet_links_require_sign_in" && e.Data["surface"] == "ext" && e.Data["status"] == http.StatusFound)
-		if line, _ := e.String(); strings.Contains(line, linkHash) {
-			t.Errorf("a log line carries the magnet: %s", line)
+	assertLogged := func(status int) {
+		t.Helper()
+		logged := false
+		for _, e := range hook.AllEntries() {
+			logged = logged || (e.Message == "user error shown" && e.Data["reason"] == "magnet_links_require_sign_in" && e.Data["surface"] == "ext" && e.Data["status"] == status)
+			if line, _ := e.String(); strings.Contains(line, linkHash) {
+				t.Errorf("a log line carries the magnet: %s", line)
+			}
 		}
+		if !logged {
+			t.Errorf("no refusal logged with surface=ext status=%d", status)
+		}
+		hook.Reset()
 	}
-	if !logged {
-		t.Error("no refusal logged with surface=ext")
-	}
+	w := get(h, "/ru"+target, page)
+	assertLogged(http.StatusFound)
 	if w.Code != http.StatusFound {
 		t.Fatalf("status %d, want 302", w.Code)
 	}
@@ -128,6 +133,7 @@ func TestExtMagnet_RequiresSignIn(t *testing.T) {
 		t.Errorf("Cache-Control %q, X-Robots-Tag %q", w.Header().Get("Cache-Control"), w.Header().Get("X-Robots-Tag"))
 	}
 	w = get(h, target, map[string]string{"X-Requested-With": "XMLHttpRequest"})
+	assertLogged(http.StatusUnauthorized)
 	if w.Code != http.StatusUnauthorized || w.Body.Len() != 0 {
 		t.Errorf("script: status %d, body %q; want an empty 401", w.Code, w.Body.String())
 	}
