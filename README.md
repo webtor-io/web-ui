@@ -110,7 +110,7 @@ with several on, the strictest wins:
 |---|---|---|
 | `ONLY_AUTHORIZED` | off | on: every page of the web interface requires signing in |
 | `RESOURCE_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor opens only the torrents they added themselves and the demo torrent (`DEMO_MAGNET`, by infohash). Any other resource link sends them to `/login?from=resource` and back to the same page, language and query kept; scripts get an empty `401`. The file actions (download, stream, preview, file info) and the player's track choices answer such a visitor `401` too. Signed-in users open every link. A link to a torrent that does not exist is still a `404` |
-| `MAGNET_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor following a magnet link someone else built (a site, an app, the browser extension) is sent to `/login?from=magnet` and back to the same link afterwards; scripts get an empty `401`. Nothing is loaded and nothing counts as their own add. The demo torrent and a torrent they added themselves through the form still load; signed-in users follow every link |
+| `MAGNET_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor following a magnet link in a URL someone else built (a site, an app, the browser extension) is sent to `/login?from=magnet` and back to the same link afterwards; scripts get an empty `401`. Nothing is loaded and nothing counts as their own add. The demo torrent and a torrent they added themselves through the form still load; signed-in users follow every link |
 | `USE_DIRECT_LINKS` | on | off: a resource page opens only if it was added in this session or is in the signed-in user's library; everyone else is sent to the home page |
 
 "Added themselves" means through this site in this browser: the form, and a
@@ -141,7 +141,10 @@ cover:
   page's demo button and the extension's `.torrent` hand-off
   (`/ext/download`) all load without an account. The flag asks for one, it
   does not hide a torrent;
-- a magnet without a readable infohash, which gets the same error as before.
+- a magnet without a readable infohash, which gets the same error as before;
+- `/embed` while embeds are on (`USE_EMBED`): a site embedding the player
+  hands it the magnet in the request body, and it loads without an account;
+- the JSON API, the Stremio addon, WebDAV and S3 have their own authentication.
 
 After signing in, the visitor comes back to the URL they were sent from. It
 is kept in the session, which is bounded, so a return URL over 1024 bytes is
