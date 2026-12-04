@@ -279,11 +279,7 @@ func TestLinkPickKeepsNoMagnet(t *testing.T) {
 	if !hasItem(l, func(i job.LogItem) bool { return i.Template == "load/errors/link_pick" && i.Body == "pick "+h1+" "+h2 }) {
 		t.Errorf("no pick card: %+v", l)
 	}
-	b, _ := json.Marshal(l)
-	out := string(b)
-	for _, e := range hook.AllEntries() {
-		out += e.Message + fmt.Sprint(e.Data)
-	}
+	out := leftBehind(st, id, hook)
 	for _, w := range []string{"magnet:", "tracker.invalid", "KEY0123", "SECRET0"} {
 		if strings.Contains(out, w) {
 			t.Errorf("%q in the job log or the logger:\n%s", w, out)
