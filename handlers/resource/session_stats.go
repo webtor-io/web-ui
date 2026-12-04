@@ -62,13 +62,18 @@ func (t sessionTarget) url(token string) string {
 	return t.base + "?" + q.Encode()
 }
 
+// sessionStatsNamespaces: the path segments thp treats as synonyms of /<id>/.
+var sessionStatsNamespaces = []string{"link", "torrent", "upload"}
+
 // sessionStatsTarget derives the stream's location from an export response
 // rest-api returned for this torrent: scheme and host of the first usable
 // item, its path up to the infohash (a deployment path prefix included) and
 // then session-stats/<infohash>; the api-key from its query. rest-api picks
 // the node by rendezvous over the infohash, and that node's thp holds the
 // counters, so the host is taken, never built. Zero when no item is a URL
-// about this torrent.
+// about this torrent. thp reads /link/, /torrent/ and /upload/ before an ID
+// as the bare ID, so the stream sits beside them: that segment is cut from
+// the prefix.
 func sessionStatsTarget(e *ra.ExportResponse, infohash string) sessionTarget {
 	if e == nil || infohash == "" {
 		return sessionTarget{}
@@ -84,7 +89,15 @@ func sessionStatsTarget(e *ra.ExportResponse, infohash string) sessionTarget {
 			continue
 		}
 		key := u.Query().Get("api-key")
-		u.Path = u.Path[:i+1] + "session-stats/" + infohash
+		prefix := u.Path[:i+1]
+		for _, ns := range sessionStatsNamespaces {
+			// A whole segment only: "/my-torrent/" stays.
+			if strings.HasSuffix(prefix, "/"+ns+"/") {
+				prefix = prefix[:len(prefix)-len(ns)-1]
+				break
+			}
+		}
+		u.Path = prefix + "session-stats/" + infohash
 		u.RawPath, u.RawQuery, u.Fragment = "", "", ""
 		return sessionTarget{base: u.String(), apiKey: key}
 	}
