@@ -118,8 +118,8 @@ with several on, the strictest wins:
 through. A link to a torrent page or a `.torrent` file through the form
 (`LINKS`) counts too: it has no infohash until rest-api answers, so the load
 job's redirect carries a token (`?own=`, ten minutes) signed for a key this
-session holds, and the page records the add from it; in another browser the
-token opens nothing. The list lives in the session cookie, which lasts 30
+session holds, and the page records the add from it, then redirects to the
+same URL without the token; in another browser the token opens nothing. The list lives in the session cookie, which lasts 30
 days from the session's last write, and keeps the last 50 adds. It is kept
 only where something reads it: for anonymous visitors under
 `RESOURCE_LINKS_REQUIRE_SIGN_IN` or `MAGNET_LINKS_REQUIRE_SIGN_IN`, and for

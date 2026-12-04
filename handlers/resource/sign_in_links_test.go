@@ -297,10 +297,32 @@ func TestLinkPostAddsNoEmptyHash(t *testing.T) {
 	}
 }
 
+// followOwn opens target, a page URL carrying an own-add token: it must
+// answer 302 to want, the same URL without the token, and followOwn opens
+// that with the session cookie the 302 set. It returns the page and the
+// cookie.
+func followOwn(t *testing.T, r http.Handler, target, want, cookie string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	w := do(r, http.MethodGet, target, cookie, page)
+	if w.Code != http.StatusFound || w.Header().Get("Location") != want {
+		t.Fatalf("GET %s: status %d Location %q, want 302 to %s", target, w.Code, w.Header().Get("Location"), want)
+	}
+	if c := sessionCookie(w); c != "" {
+		cookie = c
+	}
+	return do(r, http.MethodGet, want, cookie, page), cookie
+}
+
+// toSignIn says w sends the visitor to the login form.
+func toSignIn(w *httptest.ResponseRecorder) bool {
+	return w.Code == http.StatusFound && strings.HasPrefix(w.Header().Get("Location"), "/login?")
+}
+
 // A guest's own add by link: the job that resolved it signs the redirect
-// with the session's own key, and the page takes it as the session's add.
-// The token opens nothing in another browser (№ 3а; the wall is on since
-// 2026-12-02).
+// with the session's own key, and the page takes it as the session's add,
+// then sends the browser to the same URL without the token, so the token
+// stays out of the address bar, history and analytics. The token opens
+// nothing in another browser (№ 3а; the wall is on since 2026-12-02).
 func TestLinksRequireSignIn_LinkAddOpens(t *testing.T) {
 	r := linksRouterPG(t, true, nil, &cs.PG{})
 	r.GET("/test/ownkey", func(c *gin.Context) { c.String(http.StatusOK, session.OwnKey(c)) })
@@ -310,18 +332,21 @@ func TestLinksRequireSignIn_LinkAddOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, cookie, page)
+	opened, cookie := followOwn(t, r, "/"+linkHash+"?own="+tok+"&x=1", "/"+linkHash+"?x=1", cookie)
 	assertOpens(t, opened)
-	if c := sessionCookie(opened); c != "" {
-		cookie = c
-	}
 	assertOpens(t, do(r, http.MethodGet, "/"+linkHash, cookie, page)) // the add stays
-	if w := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, "", page); w.Code != http.StatusFound {
-		t.Errorf("no session: status %d, want the sign-in redirect", w.Code)
+	if w, _ := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, ""); !toSignIn(w) {
+		t.Errorf("no session: status %d Location %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
 	}
 	other := cookieOf(t, do(r, http.MethodGet, "/test/ownkey", "", nil))
-	if w := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, other, page); w.Code != http.StatusFound {
-		t.Errorf("another session: status %d, want the sign-in redirect", w.Code)
+	if w, _ := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, other); !toSignIn(w) {
+		t.Errorf("another session: status %d Location %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
+	}
+	// The page's language stays: it is the path's prefix, gone from the
+	// request's path by the time the handler reads it.
+	ru := map[string]string{"X-Lang": "ru"}
+	if w := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, "", ru); w.Header().Get("Location") != "/ru/"+linkHash {
+		t.Errorf("ru: Location %q, want /ru/%s", w.Header().Get("Location"), linkHash)
 	}
 }
 
@@ -337,11 +362,8 @@ func TestLinkAddNotKeptSignedIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, cookie, page)
+	opened, cookie := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, cookie)
 	assertOpens(t, opened)
-	if c := sessionCookie(opened); c != "" {
-		cookie = c
-	}
 	if addedHere(t, r, cookie) {
 		t.Error("signed in: the token's add was recorded")
 	}

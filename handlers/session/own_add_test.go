@@ -41,6 +41,16 @@ func TestOwnAddToken(t *testing.T) {
 	if CheckOwnAdd("s", other, "k1", h, now) == nil {
 		t.Error("a torrent-file token is accepted as an own add")
 	}
+	// The own add's claims without an expiry (session.CheckToken).
+	forever, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"sub": h, "aud": "own-add", "key": "k1", "iat": now.Unix(),
+	}).SignedString([]byte("s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if CheckOwnAdd("s", forever, "k1", h, now) == nil {
+		t.Error("a token without an expiry is accepted as an own add")
+	}
 	// A key-less token checked against no key: still nothing.
 	keyless, err := SignOwnAdd("s", "", h, now)
 	if err == nil && CheckOwnAdd("s", keyless, "", h, now) == nil {

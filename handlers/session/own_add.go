@@ -3,7 +3,6 @@ package session
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"strings"
 	"time"
 
 	"github.com/gin-contrib/sessions"
@@ -53,42 +52,22 @@ func OwnKey(c *gin.Context) string {
 
 // SignOwnAdd mints the token the load job puts on a link's redirect: the
 // torrent id, for the session holding key, for OwnAddTTL.
-//
-// A copy of handlers/resource signResourceToken plus the key claim: that
-// package imports this one, and its signature has no room for the key.
 func SignOwnAdd(secret, key, id string, now time.Time) (string, error) {
-	if secret == "" {
-		return "", errors.Errorf("cannot sign an %s token without a secret", ownAddAudience)
-	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"sub": strings.ToLower(id),
-		"aud": ownAddAudience,
-		"key": key,
-		"iat": now.Unix(),
-		"exp": now.Add(OwnAddTTL).Unix(),
-	}).SignedString([]byte(secret))
+	return SignToken(secret, ownAddAudience, id, OwnAddTTL, now, jwt.MapClaims{"key": key})
 }
 
 // CheckOwnAdd validates an own-add token for the torrent id and the session
-// key: signature, audience, subject, expiry, and the key, which must not be
-// empty. A copy of handlers/resource checkResourceToken plus the key.
+// key: CheckToken's signature, audience, subject and expiry, and the key,
+// which must not be empty.
 func CheckOwnAdd(secret, raw, key, id string, now time.Time) error {
-	if secret == "" {
-		return errors.Errorf("cannot verify an %s token without a secret", ownAddAudience)
-	}
 	if key == "" {
 		return errors.Errorf("no session key for an %s token", ownAddAudience)
 	}
-	t, err := jwt.Parse(strings.TrimSpace(raw), func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.Errorf("unexpected signing method: %v", t.Header["alg"])
-		}
-		return []byte(secret), nil
-	}, jwt.WithAudience(ownAddAudience), jwt.WithSubject(strings.ToLower(id)), jwt.WithExpirationRequired(), jwt.WithTimeFunc(func() time.Time { return now }))
+	claims, err := CheckToken(secret, ownAddAudience, raw, id, now)
 	if err != nil {
-		return errors.Wrapf(err, "invalid %s token", ownAddAudience)
+		return err
 	}
-	if k, _ := t.Claims.(jwt.MapClaims)["key"].(string); k != key {
+	if k, _ := claims["key"].(string); k != key {
 		return errors.Errorf("%s token of another session", ownAddAudience)
 	}
 	return nil

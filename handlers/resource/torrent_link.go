@@ -1,11 +1,9 @@
 package resource
 
 import (
-	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
-	"github.com/pkg/errors"
+	"github.com/webtor-io/web-ui/handlers/session"
 )
 
 // Audiences keep a token minted for one purpose from being accepted for
@@ -36,53 +34,26 @@ const torrentFileTokenTTL = 6 * time.Hour
 // seeder.
 const statusTokenTTL = time.Hour
 
-func signResourceToken(secret, audience, infohash string, ttl time.Duration, now time.Time) (string, error) {
-	if secret == "" {
-		return "", errors.Errorf("cannot sign a %s token without a secret", audience)
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"sub": strings.ToLower(infohash),
-		"aud": audience,
-		"iat": now.Unix(),
-		"exp": now.Add(ttl).Unix(),
-	})
-	return token.SignedString([]byte(secret))
-}
-
-func checkResourceToken(secret, audience, raw, infohash string, now time.Time) error {
-	if secret == "" {
-		return errors.Errorf("cannot verify a %s token without a secret", audience)
-	}
-	_, err := jwt.Parse(strings.TrimSpace(raw), func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.Errorf("unexpected signing method: %v", t.Header["alg"])
-		}
-		return []byte(secret), nil
-	}, jwt.WithAudience(audience), jwt.WithSubject(strings.ToLower(infohash)), jwt.WithExpirationRequired(), jwt.WithTimeFunc(func() time.Time { return now }))
-	if err != nil {
-		return errors.Wrapf(err, "invalid %s token", audience)
-	}
-	return nil
-}
-
 // SignTorrentFileToken mints the credential that rides in a .torrent link.
 // It is bound to the infohash, so a token lifted from one page cannot fetch
 // another torrent.
 func SignTorrentFileToken(secret, infohash string, now time.Time) (string, error) {
-	return signResourceToken(secret, torrentFileAudience, infohash, torrentFileTokenTTL, now)
+	return session.SignToken(secret, torrentFileAudience, infohash, torrentFileTokenTTL, now, nil)
 }
 
 // CheckTorrentFileToken validates a token against the infohash being fetched.
 func CheckTorrentFileToken(secret, raw, infohash string, now time.Time) error {
-	return checkResourceToken(secret, torrentFileAudience, raw, infohash, now)
+	_, err := session.CheckToken(secret, torrentFileAudience, raw, infohash, now)
+	return err
 }
 
 // SignStatusToken mints the credential the page hands to the status stream.
 func SignStatusToken(secret, infohash string, now time.Time) (string, error) {
-	return signResourceToken(secret, statusAudience, infohash, statusTokenTTL, now)
+	return session.SignToken(secret, statusAudience, infohash, statusTokenTTL, now, nil)
 }
 
 // CheckStatusToken validates a status-stream token for the resource.
 func CheckStatusToken(secret, raw, infohash string, now time.Time) error {
-	return checkResourceToken(secret, statusAudience, raw, infohash, now)
+	_, err := session.CheckToken(secret, statusAudience, raw, infohash, now)
+	return err
 }

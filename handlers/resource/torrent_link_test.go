@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	ra "github.com/webtor-io/rest-api/services"
 )
 
@@ -60,6 +61,29 @@ func TestTorrentFileTokenRejectsOtherAudience(t *testing.T) {
 	}
 	if err := CheckTorrentFileToken(secret, tok, hash, now); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A token with the right claims but no expiry opens neither the .torrent nor
+// the status stream: an expiry is required (session.CheckToken), not just
+// checked when present.
+func TestResourceTokensNeedAnExpiry(t *testing.T) {
+	const secret = "s3cret"
+	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	now := time.Now()
+	for aud, check := range map[string]func(secret, raw, infohash string, now time.Time) error{
+		torrentFileAudience: CheckTorrentFileToken,
+		statusAudience:      CheckStatusToken,
+	} {
+		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+			"sub": hash, "aud": aud, "iat": now.Unix(),
+		}).SignedString([]byte(secret))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if check(secret, tok, hash, now) == nil {
+			t.Errorf("%s: a token without an expiry is accepted", aud)
+		}
 	}
 }
 
