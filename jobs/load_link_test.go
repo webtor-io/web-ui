@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -180,6 +181,18 @@ func TestLinkLeavesNoAddressBehind(t *testing.T) {
 			_, _ = io.ReadAll(r.Body) // else the server never notices the client gone
 			<-r.Context().Done()
 		}, 100 * time.Millisecond},
+		// rest-api's text is kept, the link it quotes is not: as sent and
+		// escaped in an error with no code, and in a body that is not JSON,
+		// which the client prints as decimal bytes.
+		{"500 quoting the link", false, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			b, _ := json.Marshal(map[string]string{"error": "failed to fetch " + link + " (" + url.QueryEscape(link) + ", " + url.PathEscape(link) + ")"})
+			_, _ = w.Write(b)
+		}, 0},
+		{"502 not JSON", false, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte("bad gateway: " + link))
+		}, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			hook := test.NewGlobal()
@@ -191,18 +204,28 @@ func TestLinkLeavesNoAddressBehind(t *testing.T) {
 				t.Fatal(err)
 			}
 			out := leftBehind(st, st.waitClosed(t, c.name), hook)
-			for _, w := range []string{"KEY0123", "SECRET0", "user:pw", "/dl/"} {
-				if strings.Contains(out, w) {
-					t.Errorf("%q is left behind:\n%s", w, out)
-				}
+			words := []string{"KEY0123", "SECRET0", "user:pw", "/dl/"}
+			if !c.hostOK {
+				words = append(words, "tracker.invalid")
 			}
-			if !c.hostOK && strings.Contains(out, "tracker.invalid") {
-				t.Errorf("the host is left behind:\n%s", out)
+			for _, w := range words {
+				// As text, and as the decimal bytes a []byte prints with %v.
+				for _, f := range []string{w, strings.Trim(fmt.Sprint([]byte(w)), "[]")} {
+					if strings.Contains(out, f) {
+						t.Errorf("%q is left behind:\n%s", f, out)
+					}
+				}
 			}
 		})
 	}
-	if d := newMagnetErrorData(&scripts.LoadArgs{Query: link, Link: true}, &scripts.MagnetError{Kind: "dead"}, ""); d.Magnet != "" {
-		t.Errorf("the dead card of a link carries %q, want nothing", d.Magnet)
+	// The ten-minute retry of a chosen torrent sends its pick again, or it
+	// gets the choice card back and the choice its ordinary minute.
+	d := newMagnetErrorData(&scripts.LoadArgs{Query: link, Link: true, Pick: h}, &scripts.MagnetError{Kind: "dead"}, "")
+	if d.Magnet != "" || d.Pick != h {
+		t.Errorf("the dead card of a link carries %q and pick %q, want nothing and %s", d.Magnet, d.Pick, h)
+	}
+	if out := magnetCard(t)("en", d); !strings.Contains(out, `<input type="hidden" name="pick" value="`+h+`" />`) {
+		t.Errorf("the retry sends no pick:\n%s", out)
 	}
 }
 
@@ -220,6 +243,10 @@ func TestLinkLoadsPerPod(t *testing.T) {
 	jobs.linkRuns.Store(linkJobsPerPod)
 	if err := link(); !errors.Is(err, ErrLinkBusy) || web.ClassifyError(err) != "link.busy" {
 		t.Fatalf("over the cap: %v", err)
+	}
+	// A refusal gives its slot back, or each one eats a slot for good.
+	if n := jobs.linkRuns.Load(); n != linkJobsPerPod {
+		t.Fatalf("after a refusal the pod holds %d slots, want %d", n, linkJobsPerPod)
 	}
 	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: "magnet:?xt=urn:btih:" + h, Source: "site"}); err != nil {
 		t.Errorf("a magnet counts against the link cap: %v", err)
@@ -270,11 +297,13 @@ func TestLinkPickKeepsNoMagnet(t *testing.T) {
 			`{"name":"One","size":7516192768,"infohash":"` + h1 + `"},{"name":"Two","size":2576980378,"infohash":"` + h2 + `"}]}`))
 	}), st)()
 	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	counted := loadOutcome(t, metrics.JobRejected)
 	run, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Source: "site"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := st.waitClosed(t, "the pick")
+	counted()
 	l := st.log(id)
 	if !hasItem(l, func(i job.LogItem) bool { return i.Template == "load/errors/link_pick" && i.Body == "pick "+h1+" "+h2 }) {
 		t.Errorf("no pick card: %+v", l)

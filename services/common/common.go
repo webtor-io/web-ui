@@ -98,6 +98,24 @@ func RefusedQuery(err error, query string) error {
 	return errors.Wrapf(err, "wrong resource provided query_len=%d query=%q", len(query), q)
 }
 
+// CutLink is text with link, an http(s) address sent to rest-api, replaced by
+// <link>: as typed (trimmed), escaped as a query value or a path segment, and
+// as the decimal bytes a []byte prints with %v (api.errorFromResponse's
+// body= of an answer that is not JSON). rest-api's error may quote what it
+// was sent, and a link's path and query can hold a private tracker's key.
+// Anything that is not an http(s) link (a magnet, a .torrent's bytes) is left
+// as it is.
+func CutLink(text, link string) string {
+	link = strings.TrimSpace(link)
+	if !hasPrefixFold(link, "http://") && !hasPrefixFold(link, "https://") {
+		return text
+	}
+	for _, f := range []string{link, url.QueryEscape(link), url.PathEscape(link), strings.Trim(fmt.Sprint([]byte(link)), "[]")} {
+		text = strings.ReplaceAll(text, f, "<link>")
+	}
+	return text
+}
+
 // hasSlash reports a "/" as typed, or percent-encoded once or twice, the way
 // a link pasted as a query value arrives.
 func hasSlash(s string) bool {

@@ -69,7 +69,10 @@ path), `/ext/magnet` — as the page and as the next page's referrer: its
 address is the magnet, and a private tracker's passkey is part of a tracker
 URL. The report confirmation page (`/support/confirm?t=…`) goes the same
 way: its token confirms the report (`docs/support.md`). Every other page
-keeps its query. Before 2026-11 these rows carried the whole magnet. See
+keeps its query, less `own=`: the token a link's load signs for the session
+(`/<hash>?own=…`, README «Who may open a resource page»), which the async
+path pushes into the address before the server's 302 drops it. Before
+2026-11 these rows carried the whole magnet. See
 `docs/private_torrent_logs.md`.
 
 The magnet card's own events carry no link either: `magnet-failed-shown`

@@ -270,7 +270,8 @@ func (s *LoadScript) storeLink(ctx context.Context, j *job.Job) (*api.Resource, 
 		return nil, &MagnetError{Kind: "dead", Waited: waited, Long: long, Cause: errors.New("context deadline exceeded")}
 	}
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to load resource by link")
+		// rest-api's text as it came, but for the link: it may quote it.
+		return nil, errors.Errorf("failed to load resource by link: %s", common.CutLink(err.Error(), s.args.Query))
 	}
 	if res == nil {
 		return nil, errors.New("failed to load resource by link: no resource")

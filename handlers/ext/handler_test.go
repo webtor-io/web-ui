@@ -169,10 +169,12 @@ func TestExtMagnet_Renders(t *testing.T) {
 // embeds send, render as before.
 func TestExtMagnetPassesNoWebLink(t *testing.T) {
 	h := extRouter(t, session.ResourceLinks{}, nil)
-	for _, link := range []string{"https://example.org/t/1", "https://example.org/t/1.torrent"} {
+	for link, key := range map[string]string{"https://example.org/t/1": "error.webpage_url", "https://example.org/t/1.torrent": "error.torrent_url"} {
 		w := get(h, "/ext/magnet?url="+url.QueryEscape(link), page)
-		if w.Code != http.StatusFound || w.Header().Get("Location") != "/" || strings.Contains(w.Body.String(), "example.org") {
-			t.Errorf("%s: status %d Location %q body %q, want 302 / without the link", link, w.Code, w.Header().Get("Location"), w.Body.String())
+		loc, _ := url.Parse(w.Header().Get("Location"))
+		if w.Code != http.StatusFound || loc == nil || loc.Path != "/" || loc.Query().Get("err") != key ||
+			strings.Contains(loc.String(), "example.org") || strings.Contains(w.Body.String(), "example.org") {
+			t.Errorf("%s: status %d Location %q body %q, want 302 / with %s, without the link", link, w.Code, w.Header().Get("Location"), w.Body.String(), key)
 		}
 	}
 	for _, m := range []string{"magnet:?xt=urn:btih:" + linkHash, linkHash} {

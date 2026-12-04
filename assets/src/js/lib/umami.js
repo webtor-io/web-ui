@@ -58,18 +58,26 @@ export function init(window, config) {
     // every other page keeps its query (UTM and the like).
     // The login page is one more when a magnet asked to sign in first: its
     // return-url is that magnet page. It keeps the rest of its query (from).
+    // Any other page drops own=, the token a link's load signs for the
+    // session (/<hash>?own=…): the async path pushes it into the address
+    // before the server's 302 drops it.
     const magnetPage = /^((?:\/[a-z]{2})?\/)(magnet(?::|%3a)|(?:ext\/magnet|support\/confirm)(?=[?#]|$))/i;
     const loginPage = /^((?:\/[a-z]{2})?\/login)\?([^#]*)/i;
+    const dropParam = (path, query, name) => {
+        const q = new URLSearchParams(query);
+        if (!q.has(name)) return null;
+        q.delete(name);
+        const s = q.toString();
+        return path + (s ? '?' + s : '');
+    };
     const dropMagnet = path => {
         const l = loginPage.exec(path);
-        if (l) {
-            const q = new URLSearchParams(l[2]);
-            q.delete('return-url');
-            const s = q.toString();
-            return l[1] + (s ? '?' + s : '');
-        }
+        if (l) return dropParam(l[1], l[2], 'return-url') ?? path;
         const m = magnetPage.exec(path);
-        if (!m) return path;
+        if (!m) {
+            const i = path.indexOf('?');
+            return i < 0 ? path : dropParam(path.slice(0, i), path.slice(i + 1), 'own') ?? path;
+        }
         return m[1] + (/^magnet/i.test(m[2]) ? 'magnet:' : m[2].toLowerCase());
     };
     // The same for a whole URL: the referrer.

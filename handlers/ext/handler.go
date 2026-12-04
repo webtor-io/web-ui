@@ -56,9 +56,10 @@ func (s *Handler) magnet(c *gin.Context) {
 	hash, _, err := common.ResolveQueryHash(magnet)
 	// The page submits url to POST / by itself, so any site could send a
 	// visitor here to add a web link (LINKS) in their name: a link goes home
-	// without the page. A magnet and a bare infohash (/show?magnet=) do not.
+	// without the page, with the form's refusal of it (error.webpage_url,
+	// error.torrent_url). A magnet and a bare infohash (/show?magnet=) do not.
 	if errors.Is(err, common.ErrQueryWebPage) || errors.Is(err, common.ErrQueryTorrentURL) {
-		c.Redirect(http.StatusFound, "/")
+		web.RedirectWithErrorAndPath(c, "/", common.RefusedQuery(err, magnet))
 		return
 	}
 	// The same rule as the /magnet:?… route, or a change of prefix would get

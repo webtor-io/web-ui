@@ -60,6 +60,9 @@
     <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="#log-load" data-async-push-state="false">
         <input type="hidden" name="resource" value="{{ .Data.Magnet }}" data-load-query />
         <input type="hidden" name="magnet-wait" value="long" />
+        {{- if .Data.Pick }}
+        <input type="hidden" name="pick" value="{{ .Data.Pick }}" />
+        {{- end }}
         {{- if .Data.HintVideoID }}
         <input type="hidden" name="hint_video_id" value="{{ .Data.HintVideoID }}" />
         {{- end }}

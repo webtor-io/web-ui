@@ -158,6 +158,31 @@ test('the login page after a magnet page drops it on the next async navigation t
     assert.ok(!JSON.stringify(sent).includes(PASSKEY));
 });
 
+// A link's load lands on /<hash>?own=<token>; the async path pushes that
+// address before the server's 302 drops the token. Umami gets the page, its
+// referrer and the async navigation to it without own=, the rest of the query
+// kept.
+test('a link\'s resource page reaches Umami without its own token', async () => {
+    const OWN = 'eyJhbGciOiJIUzI1NiJ9.eyJrZXkiOiJrIn0.c2lnbmF0dXJl';
+    for (const [page, want] of [
+        [`https://webtor.io/${HASH}?own=${OWN}`, `/${HASH}`],
+        [`https://webtor.io/ru/${HASH}?utm_source=x&own=${OWN}`, `/ru/${HASH}?utm_source=x`],
+    ]) {
+        const { umami, sent } = setup({ url: page });
+        await umami.track('x');
+        assert.equal(sent.at(-1).payload.url, want, page);
+    }
+    const r = setup({ url: 'https://webtor.io/', referrer: `https://webtor.io/${HASH}?own=${OWN}` });
+    await r.umami.track('x');
+    assert.equal(r.sent.at(-1).payload.referrer, `https://webtor.io/${HASH}`);
+    const { window, sent } = setup({ autoTrack: true });
+    await settle();
+    window.history.pushState({}, '', `/${HASH}?own=${OWN}`);
+    await new Promise(res => setTimeout(res, 400));
+    assert.equal(sent.at(-1).payload.url, `/${HASH}`);
+    assert.ok(!JSON.stringify(sent).includes(OWN));
+});
+
 test('every other page keeps its query', async () => {
     for (const [page, want] of [
         ['https://webtor.io/?utm_source=reddit&utm_medium=post', '/?utm_source=reddit&utm_medium=post'],

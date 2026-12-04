@@ -235,7 +235,7 @@ Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the 
 | `link_rate` (429) | `link.rate` | `link.titleWait` | too many links in a row | wait a minute |
 | `link_busy` (429) | `link.busy` | `link.titleWait` | the site or the service is busy | try later |
 
-The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. The address is in no log, key or card.
+The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure keeps rest-api's text with the link cut out (`common.CutLink`: as typed, escaped, and as the decimal bytes of a body that is not JSON) and reads `error.load_failed`. The address is in no log, key or card. `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
 
 Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
 

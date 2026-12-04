@@ -218,7 +218,10 @@ type MagnetErrorData struct {
 	// and a magnet's tr= can carry a private tracker's passkey. The retry
 	// takes the query from the log host, which was rendered for this
 	// browser only (partials/load/progress.html, progressLog.js).
-	Magnet      string
+	Magnet string
+	// Pick is a link's chosen torrent (link_several), sent with the retry:
+	// an infohash, as the choice card holds.
+	Pick        string
 	HintVideoID string
 }
 
@@ -232,8 +235,9 @@ func newMagnetErrorData(args *scripts.LoadArgs, me *scripts.MagnetError, hash st
 	}
 	if args.Link {
 		// A link has no hash before rest-api answers; the retry takes the
-		// link from the log host and sends it with magnet-wait=long.
-		d.Magnet = ""
+		// link from the log host and sends it with magnet-wait=long, and
+		// with the pick that led here.
+		d.Magnet, d.Pick = "", args.Pick
 	}
 	return d
 }

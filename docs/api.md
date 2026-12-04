@@ -205,7 +205,10 @@ Two consequences of the same flattening are worth knowing:
 Where links are enabled on the server (`LINKS`; rest-api opens them with its
 `LINK_DOORS`), the body of `POST /resource` may also be the `http://` or
 `https://` address of a page or of a `.torrent`: the server reads it and opens
-the torrent. The address is never logged or echoed back.
+the torrent. The address is never logged or echoed back: rest-api's error
+text is passed on with the link cut out of it (`common.CutLink`, as typed,
+escaped, or as the bytes of a body that is not JSON), covered by
+`TestPostResourceLinkLeavesNoAddress`.
 
 - A page with several torrents answers `422 link_several` with
   `error.candidates` — `[{"name", "size", "infohash"}]`. Send **the same body

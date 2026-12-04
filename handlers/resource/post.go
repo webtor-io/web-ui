@@ -148,7 +148,8 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 	// A link costs a probe of someone else's site (rest-api): ten, then six
-	// a minute per visitor, by the address the nearest proxy saw. A magnet
+	// a minute per visitor (api.VisitorKey: the account when signed in, else
+	// the address the nearest proxy saw). A magnet
 	// costs nothing of the kind and is not counted.
 	if args.Link && s.linkLimiter != nil {
 		if _, ok := s.linkLimiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {

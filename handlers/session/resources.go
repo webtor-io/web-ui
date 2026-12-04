@@ -14,8 +14,9 @@ import (
 )
 
 // resourcesKey holds the infohashes this browser session added itself (the
-// form's POST /, and the /magnet:?… route where MayFollowMagnet lets it
-// through), the last 50.
+// form's POST /, the /magnet:?… route where MayFollowMagnet lets it through,
+// and the resource page given the ?own= token a link's load signed for this
+// session, AddOwnFromToken), the last 50.
 const resourcesKey = "resources"
 
 // AddResource records that this session added the torrent id.

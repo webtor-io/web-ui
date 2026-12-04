@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -306,6 +307,45 @@ func TestPostResourcePick(t *testing.T) {
 	for _, q := range []string{"?pick=zzz", "?pick="} {
 		if w := post(q); w.Code != 400 || len(seen) != n {
 			t.Errorf("a bad pick %q: status %d, reached rest-api: %v", q, w.Code, len(seen) != n)
+		}
+	}
+}
+
+// rest-api's error may quote the link it was sent, path and key included:
+// the API's log and its answer carry neither (docs/api.md, Links).
+func TestPostResourceLinkLeavesNoAddress(t *testing.T) {
+	const link = "https://user:pw@tracker.invalid/dl/KEY0123/a.torrent?passkey=SECRET0"
+	for _, answer := range []string{
+		`{"error":"failed to fetch ` + link + ` (` + url.QueryEscape(link) + `)"}`,
+		`{"error":"refused ` + link + `","code":"link_refused"}`,
+	} {
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(answer))
+		}))
+		hd := newRestAPIHandler(t, upstream)
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		r.Use(func(c *gin.Context) {
+			c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), restapi.ClaimsContext{}, &restapi.Claims{}))
+			c.Next()
+		})
+		r.POST("/resource", hd.postResource)
+		hook := test.NewGlobal()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/resource", strings.NewReader(link)))
+		upstream.Close()
+		out := w.Body.String()
+		for _, e := range hook.AllEntries() {
+			out += e.Message + fmt.Sprint(e.Data)
+		}
+		if len(hook.AllEntries()) == 0 || w.Code < 400 {
+			t.Fatalf("%s: status %d, %d log lines: nothing to check", answer, w.Code, len(hook.AllEntries()))
+		}
+		for _, f := range []string{"KEY0123", "SECRET0", "user:pw", "/dl/", "tracker.invalid"} {
+			if strings.Contains(out, f) {
+				t.Errorf("%s: %q is left behind:\n%s", answer, f, out)
+			}
 		}
 	}
 }

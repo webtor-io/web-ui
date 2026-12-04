@@ -62,7 +62,7 @@ func (s *Handler) postResource(c *gin.Context) {
 	}
 	if len(body) == 0 {
 		s.abort(c, libapi.NewError(http.StatusBadRequest, libapi.CodeBadRequest,
-			"the body must be a .torrent file or a magnet uri", nil))
+			"the body must be a .torrent file, a magnet uri or a link", nil))
 		return
 	}
 	if len(body) > maxResourceBody {
@@ -80,7 +80,14 @@ func (s *Handler) postResource(c *gin.Context) {
 	}
 	res, aerr := s.api.StoreResourcePick(c.Request.Context(), restapi.GetClaimsFromContext(c), body, pick)
 	if aerr != nil {
-		s.abort(c, upstreamError(aerr, "failed to store the resource"))
+		// rest-api's text may quote a link it was sent: neither the log nor
+		// the answer carries it (docs/api.md, Links).
+		e, b := upstreamError(aerr, "failed to store the resource"), string(body)
+		e.Message = common.CutLink(e.Message, b)
+		if e.Err != nil {
+			e.Err = errors.New(common.CutLink(e.Err.Error(), b))
+		}
+		s.abort(c, e)
 		return
 	}
 	if res == nil {
