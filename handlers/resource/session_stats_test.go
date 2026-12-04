@@ -55,6 +55,19 @@ func TestSessionStatsTarget(t *testing.T) {
 		// strips; the prefix is part of the route to thp. No key there.
 		{"path prefix kept", map[string]string{"download": "http://localhost:8080/torrent-http-proxy/" + ssHash + "/a.mkv?download=true&token=T"},
 			sessionTarget{base: "http://localhost:8080/torrent-http-proxy/session-stats/" + ssHash}},
+		// thp takes /link/, /torrent/ and /upload/ before an ID as the bare
+		// ID: the stream is beside them, never under them. A whole segment
+		// only: a deployment prefix that merely ends like one stays.
+		{"link namespace", map[string]string{"download": "https://abc1.api.example.io/link/" + ssHash + "/b.mp4?api-key=k&download=true&token=T"},
+			sessionTarget{base: "https://abc1.api.example.io/session-stats/" + ssHash, apiKey: "k"}},
+		{"link namespace under a path prefix", map[string]string{"download": "http://localhost:8080/torrent-http-proxy/link/" + ssHash + "/b.mp4?download=true&token=T"},
+			sessionTarget{base: "http://localhost:8080/torrent-http-proxy/session-stats/" + ssHash}},
+		{"torrent namespace", map[string]string{"stream": "https://abc2.api.example.io/torrent/" + ssHash + "/a.mkv~hls/index.m3u8?api-key=k2&token=T"},
+			sessionTarget{base: "https://abc2.api.example.io/session-stats/" + ssHash, apiKey: "k2"}},
+		{"upload namespace", map[string]string{"download": "https://abc1.api.example.io/upload/" + ssHash + "/f?api-key=k&token=T"},
+			sessionTarget{base: "https://abc1.api.example.io/session-stats/" + ssHash, apiKey: "k"}},
+		{"a prefix that only ends like a namespace", map[string]string{"download": "http://localhost:8080/my-torrent/" + ssHash + "/a.mkv?token=T"},
+			sessionTarget{base: "http://localhost:8080/my-torrent/session-stats/" + ssHash}},
 		// A URL that is not about this torrent is not this torrent's node.
 		{"other torrent's URL", map[string]string{"download": "https://abc1.api.example.io/ffffffffffffffffffffffffffffffffffffffff/a.mkv?token=T"}, sessionTarget{}},
 		{"nothing pointing at thp", map[string]string{"subtitles": "https://abc1.api.example.io/" + ssHash + "/a.mkv~vi/subtitles.json?token=T"}, sessionTarget{}},
