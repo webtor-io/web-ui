@@ -273,6 +273,18 @@ func bareV1Hash(s string) (string, bool) {
 	return "", false
 }
 
+// PickHash reads the form's pick: 40 hex in any case, as lowercase. Anything
+// else (a forged form) is not a pick.
+func PickHash(s string) (string, bool) {
+	if len(s) != 40 {
+		return "", false
+	}
+	if _, err := hex.DecodeString(s); err != nil {
+		return "", false
+	}
+	return strings.ToLower(s), true
+}
+
 // hashLength returns a *HashLengthError when the whole string (optionally a
 // "urn:btih:" value) looks like an infohash of the wrong length, nil
 // otherwise. "Looks like" is kept narrow, because the alternative answer,

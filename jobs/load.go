@@ -152,6 +152,9 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		}
 		var pe *api.PrivateError
 		if errors.As(err, &pe) {
+			if pe.Code == api.CodeLinkSeveral && len(pe.Candidates) > 0 {
+				return s.renderLinkPick(c, j, args, pe)
+			}
 			return s.renderPrivateError(c, j, pe, hash)
 		}
 		if err != nil {
@@ -295,5 +298,28 @@ func (s *Jobs) renderPrivateError(c *web.Context, j *job.Job, pe *api.PrivateErr
 	}
 	j.Fail()
 	j.Custom("load/errors/private", strings.TrimSpace(str))
+	return job.Shown(pe)
+}
+
+// LinkPickData feeds templates/views/load/errors/link_pick.html.
+type LinkPickData struct {
+	Candidates  []api.LinkCandidate
+	HintVideoID string
+}
+
+// renderLinkPick shows a link_several answer as a choice by name and size.
+// The card goes to the job log (Redis): names, sizes and infohashes only, no
+// magnet (a page's magnets carry private trackers' keys) and no link; the
+// button's form takes the link from the browser (data-load-query) and adds
+// the pick. Not kept for replay: a link's run is not (Task 5).
+func (s *Jobs) renderLinkPick(c *web.Context, j *job.Job, args *scripts.LoadArgs, pe *api.PrivateError) error {
+	log.WithError(pe).WithField("err_key", "link.several").Info("user error shown")
+	tpl := s.tb.Build("load/errors/link_pick").WithLayoutBody(`{{ template "main" . }}`)
+	str, err := tpl.ToString(c.WithData(&LinkPickData{Candidates: pe.Candidates, HintVideoID: args.HintVideoID}))
+	if err != nil {
+		return err
+	}
+	j.Fail()
+	j.Custom("load/errors/link_pick", strings.TrimSpace(str))
 	return job.Shown(pe)
 }

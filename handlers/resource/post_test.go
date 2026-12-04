@@ -224,3 +224,31 @@ func TestLinkBusyKeepsItsKey(t *testing.T) {
 		t.Fatalf("the 21st: status %d Location %q, want err=link.busy", w.Code, w.Header().Get("Location"))
 	}
 }
+
+// The pick of the choice card is 40 hex; a forged form's is dropped, the case
+// is lowered.
+func TestBindArgs_Pick(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	bind := func(pick string) *PostArgs {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		_ = mw.WriteField("resource", "https://example.org/t/1")
+		_ = mw.WriteField("pick", pick)
+		_ = mw.Close()
+		r := httptest.NewRequest(http.MethodPost, "/", &b)
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = r
+		args, err := (&Handler{linksOn: true}).bindArgs(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return args
+	}
+	if got := bind("0123456789ABCDEF0123456789ABCDEF01234567").Pick; got != "0123456789abcdef0123456789abcdef01234567" {
+		t.Errorf("pick %q, want lowercase", got)
+	}
+	if got := bind("zzz").Pick; got != "" {
+		t.Errorf("pick %q, want none", got)
+	}
+}

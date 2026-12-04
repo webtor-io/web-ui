@@ -222,7 +222,7 @@ Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the 
 |---|---|---|---|---|
 | `link_none` (422) | `link.none` | `link.title` | the page has no magnet and no .torrent | paste a magnet or a page that has one |
 | `link_listing` (422) | `link.listing` | `link.title` | a catalogue page, many torrents | open one torrent's page |
-| `link_several` (422) | `link.several` | `link.title` | several torrents; `candidates` become the choice card | pick one |
+| `link_several` (422) | `link.several` | `link.title` | several torrents; with `candidates` the load job draws the choice card `load/errors/link_pick` instead (`Jobs.renderLinkPick`: names, sizes, infohashes, no magnet and no link in the job log; one form per candidate posts `pick=<infohash>` to `/` into `#log-load`, the link comes from `data-load-query`; `bindArgs` keeps `pick` only as 40 hex via `common.PickHash`; Umami `link-pick`; not kept for replay); without candidates the ordinary card | pick one |
 | `link_protected` (422) | `link.protected` | `link.title` | the site guards against automated access | open the page in a browser, copy the magnet |
 | `link_refused` (422) | `link.refused` | `link.title` | the site refused | the same |
 | `link_timeout` (422) | `link.timeout` | `link.title` | the site did not answer in time | try later |

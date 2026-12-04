@@ -403,3 +403,17 @@ func TestLinksSaysAtStart(t *testing.T) {
 		t.Errorf("start lines %q", got)
 	}
 }
+
+func TestPickHash(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	for in, want := range map[string]string{h: h, strings.ToUpper(h): h} {
+		if got, ok := PickHash(in); !ok || got != want {
+			t.Errorf("PickHash(%q) = %q, %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{h[:39], h + "8", h + "89", "xyz", "AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYU", ""} {
+		if got, ok := PickHash(in); ok || got != "" {
+			t.Errorf("PickHash(%q) = %q, %v, want none", in, got, ok)
+		}
+	}
+}

@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/jobs/scripts"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -271,6 +273,67 @@ func TestMagnetErrKey(t *testing.T) {
 	} {
 		if got := magnetErrKey(&scripts.MagnetError{Kind: kind}); got != want {
 			t.Errorf("%s: %s, want %s", kind, got, want)
+		}
+	}
+}
+
+// The choice card of a page with several torrents: escaped names, one form
+// per candidate that carries the pick and takes the link from the host, no
+// magnet, every locale resolved.
+func TestLinkPickCardRenders(t *testing.T) {
+	locales, err := os.OpenRoot("../locales")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = locales.Close() })
+	helper := i18n.NewHelper(i18n.New(locales.FS()))
+	tpl, err := template.New("link_pick.html").Funcs(template.FuncMap{
+		"t":             helper.T,
+		"langPath":      func(lang, p string) string { return p },
+		"bitsForHumans": func(b int64) string { return helpers.Bytes(uint64(b)) },
+	}).ParseFiles("../templates/views/load/errors/link_pick.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const h1, h2 = "0123456789abcdef0123456789abcdef01234567", "89abcdef0123456789abcdef0123456789abcdef"
+	render := func(lang string) string {
+		var buf bytes.Buffer
+		err := tpl.ExecuteTemplate(&buf, "main", &struct {
+			Lang string
+			Data *LinkPickData
+		}{lang, &LinkPickData{Candidates: []api.LinkCandidate{
+			{Name: "<b>One</b>", Size: 7516192768, Infohash: h1},
+			{Name: "Two", Infohash: h2},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	out := render("en")
+	if strings.Contains(out, "<b>One") || !strings.Contains(out, "&lt;b&gt;One") {
+		t.Errorf("name not escaped:\n%s", out)
+	}
+	for _, h := range []string{h1, h2} {
+		if !strings.Contains(out, `name="pick" value="`+h+`"`) {
+			t.Errorf("no pick for %s", h)
+		}
+	}
+	if n := strings.Count(out, `<input type="hidden" name="resource" value="" data-load-query />`); n != 2 {
+		t.Errorf("%d resource inputs, want 2", n)
+	}
+	if n := strings.Count(out, `data-async-target="#log-load"`); n != 2 {
+		t.Errorf("%d async targets, want 2", n)
+	}
+	if want := helpers.Bytes(7516192768); !strings.Contains(out, want) || strings.Count(out, "tabular-nums") != 1 {
+		t.Errorf("size %q: want exactly one size line (the zero one is hidden)", want)
+	}
+	if strings.Contains(out, "magnet:") {
+		t.Errorf("magnet in the card:\n%s", out)
+	}
+	for _, lang := range []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"} {
+		if o := render(lang); strings.Contains(o, "link.") || strings.Contains(o, "home.") {
+			t.Errorf("%s: unresolved key in %s", lang, o)
 		}
 	}
 }

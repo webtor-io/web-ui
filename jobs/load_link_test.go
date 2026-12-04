@@ -249,3 +249,54 @@ func TestLinkCardOwnFileFollowsUploads(t *testing.T) {
 		t.Errorf("uploads on: %+v", on)
 	}
 }
+
+// The pick card holds names, sizes and infohashes: no magnet (a page's
+// magnets carry private trackers' keys) and no link, in the job log (Redis)
+// and in the logger alike. Its button sends the same link with pick.
+func TestLinkPickKeepsNoMagnet(t *testing.T) {
+	const h1, h2 = "0123456789abcdef0123456789abcdef01234567", "89abcdef0123456789abcdef0123456789abcdef"
+	const link = "https://tracker.invalid/forum/KEY0123?passkey=SECRET0"
+	var picks []string
+	hook := test.NewGlobal()
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		picks = append(picks, r.URL.Query().Get("pick"))
+		if r.URL.Query().Get("pick") == h2 {
+			_, _ = w.Write([]byte(`{"id":"` + h2 + `"}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"x","code":"link_several","candidates":[` +
+			`{"name":"One","size":7516192768,"infohash":"` + h1 + `"},{"name":"Two","size":2576980378,"infohash":"` + h2 + `"}]}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	run, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Source: "site"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := st.waitClosed(t, "the pick")
+	l := st.log(id)
+	if !hasItem(l, func(i job.LogItem) bool { return i.Template == "load/errors/link_pick" && i.Body == "pick "+h1+" "+h2 }) {
+		t.Errorf("no pick card: %+v", l)
+	}
+	b, _ := json.Marshal(l)
+	out := string(b)
+	for _, e := range hook.AllEntries() {
+		out += e.Message + fmt.Sprint(e.Data)
+	}
+	for _, w := range []string{"magnet:", "tracker.invalid", "KEY0123", "SECRET0"} {
+		if strings.Contains(out, w) {
+			t.Errorf("%q in the job log or the logger:\n%s", w, out)
+		}
+	}
+	if run.Cacheable() {
+		t.Error("the pick card is kept for replay")
+	}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Pick: h2, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	id = st.waitClosed(t, "the picked one")
+	if !hasItem(st.log(id), func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+h2 }) || picks[len(picks)-1] != h2 {
+		t.Errorf("the pick did not reach rest-api: %v %+v", picks, st.log(id))
+	}
+}

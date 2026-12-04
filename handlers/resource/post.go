@@ -34,6 +34,9 @@ type PostArgs struct {
 	// Link is an http(s) address the form passes to rest-api (LINKS): the
 	// load job stores it as it is, and there is no hash before the job.
 	Link bool
+	// Pick is the infohash chosen on the link_several card, lowercase; the
+	// same link goes to rest-api with it. Only for a link.
+	Pick string
 }
 
 // errLinkRate is the form's link limiter turning a visitor away (link.rate).
@@ -106,7 +109,14 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		}
 	}
 
+	pick := ""
+	if link {
+		pv, _ := c.GetPostForm("pick")
+		pick, _ = sv.PickHash(pv)
+	}
+
 	return &PostArgs{
+		Pick:        pick,
 		File:        fd,
 		Query:       query,
 		Claims:      api.GetClaimsFromContext(c),
@@ -154,6 +164,7 @@ func (s *Handler) post(c *gin.Context) {
 		MagnetWait:  args.MagnetWait,
 		Debug:       args.Debug,
 		Link:        args.Link,
+		Pick:        args.Pick,
 		Source:      "site",
 	}
 	// A link has no hash until rest-api answers inside the job: the job
