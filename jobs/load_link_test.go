@@ -3,6 +3,7 @@ package j
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -202,5 +203,36 @@ func TestLinkLeavesNoAddressBehind(t *testing.T) {
 	}
 	if d := newMagnetErrorData(&scripts.LoadArgs{Query: link, Link: true}, &scripts.MagnetError{Kind: "dead"}, ""); d.Magnet != "" {
 		t.Errorf("the dead card of a link carries %q, want nothing", d.Magnet)
+	}
+}
+
+func TestLinkLoadsPerPod(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	link := func() error {
+		_, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: "https://example.org/t/1", Link: true, Source: "site"})
+		return err
+	}
+	jobs.linkRuns.Store(linkJobsPerPod)
+	if err := link(); !errors.Is(err, ErrLinkBusy) || web.ClassifyError(err) != "link.busy" {
+		t.Fatalf("over the cap: %v", err)
+	}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: "magnet:?xt=urn:btih:" + h, Source: "site"}); err != nil {
+		t.Errorf("a magnet counts against the link cap: %v", err)
+	}
+	st.waitClosed(t, "the magnet")
+	jobs.linkRuns.Store(linkJobsPerPod - 1)
+	if err := link(); err != nil {
+		t.Fatal(err)
+	}
+	st.waitClosed(t, "the 20th link")
+	for deadline := time.Now().Add(2 * time.Second); jobs.linkRuns.Load() != linkJobsPerPod-1; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the slot was not given back: %d", jobs.linkRuns.Load())
+		}
 	}
 }

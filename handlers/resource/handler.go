@@ -11,6 +11,7 @@ import (
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
+	"github.com/redis/go-redis/v9"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/session"
@@ -18,6 +19,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
+	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/template"
@@ -51,9 +53,12 @@ type Handler struct {
 	survey *common.LinkSurvey
 	// linksOn is LINKS: the form passes an http(s) link to rest-api.
 	linksOn bool
+	// linkLimiter is the form's links per visitor (api.VisitorKey), nil
+	// without LINKS; the same numbers as rest-api's own limiter.
+	linkLimiter *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks, rdb redis.UniversalClient) {
 	secret := c.String(common.SessionSecretFlag)
 	helper := NewHelper(secret)
 	h := &Handler{
@@ -73,6 +78,9 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 	}
 	if v != nil {
 		h.statusVault = v
+	}
+	if h.linksOn {
+		h.linkLimiter = libapi.NewRateLimiterWith(0.1, 10).WithRedis(rdb, "rl:link")
 	}
 	r.POST("/", h.post)
 	r.GET("/share", h.share)

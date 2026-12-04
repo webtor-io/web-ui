@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	uuid "github.com/satori/go.uuid"
@@ -55,6 +56,14 @@ func linkJobID(c *web.Context) string {
 	return fmt.Sprintf("%x", sha1.Sum([]byte("link/"+uid+"/"+uuid.NewV4().String())))
 }
 
+// linkJobsPerPod is how many link runs one pod holds at once. A link run
+// waits on rest-api's probe of someone else's site, up to ten minutes; past
+// the cap a link is turned away (link.busy) instead of queueing.
+const linkJobsPerPod = 20
+
+// ErrLinkBusy is a link turned away by linkJobsPerPod.
+var ErrLinkBusy = errors.New("too many link loads on this pod")
+
 // uploadKey says which uploads are one: the same load job id (hash, lang,
 // uid) and the same bytes. A guest's uid is empty, as in the id.
 func uploadKey(id string, file []byte) string {
@@ -100,6 +109,17 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 			return j, hash, nil
 		}
 	}
+	// A link takes a slot (linkJobsPerPod) for its run, given back when the
+	// script ends, or when ctx does for a run the job store refused (the
+	// script never starts); ctx ends 60 s after the run.
+	release := func() {}
+	if args.Link {
+		if s.linkRuns.Add(1) > linkJobsPerPod {
+			s.linkRuns.Add(-1)
+			return nil, "", web.NewUserError("link.busy", ErrLinkBusy)
+		}
+		release = sync.OnceFunc(func() { s.linkRuns.Add(-1) })
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	perUser := perUserLoad(args)
 	// A load job's log is kept in Redis, so a second visit replays the first
@@ -109,6 +129,7 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 	// Purge drops the stored log first.
 	purge := args.MagnetWait > 0 || args.Debug != "" || args.File != nil
 	j = s.q.GetOrCreate("load").Enqueue(ctx, cancel, id, job.NewScript(func(j *job.Job) (err error) {
+		defer release()
 		if key != "" {
 			defer s.uploadDone(key, j)
 		}
@@ -149,6 +170,9 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		j.Redirect(web.LangURL(c.Lang, s.resourcePath(j, args, rID)), s.T(c, "job.redirecting"))
 		return
 	}), purge, s.errorFormatter(c))
+	if args.Link {
+		context.AfterFunc(ctx, release)
+	}
 	if key != "" {
 		if s.uploads == nil {
 			s.uploads = map[string]*job.Job{}

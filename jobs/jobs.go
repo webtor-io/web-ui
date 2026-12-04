@@ -2,6 +2,7 @@ package j
 
 import (
 	"sync"
+	"sync/atomic"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -94,6 +95,8 @@ type Jobs struct {
 	// uploads are the upload runs in flight, by uploadKey (Load).
 	uploadsMu sync.Mutex
 	uploads   map[string]*job.Job
+	// linkRuns are the link runs this pod holds a slot for (linkJobsPerPod).
+	linkRuns atomic.Int32
 }
 
 // T translates a message key using the language from web.Context.

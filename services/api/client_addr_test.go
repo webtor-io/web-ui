@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestClientAddr(t *testing.T) {
@@ -65,5 +67,27 @@ func TestVisitorKey(t *testing.T) {
 	}
 	if VisitorKey(req("[2001:db8:1:3::1]:1"), "") == a {
 		t.Error("another /64 shares the bucket")
+	}
+}
+
+// The claims' remoteAddress keys rest-api's link limiter for a guest (§4а):
+// a header the visitor wrote must not give a fresh bucket.
+func TestClaimsCarryTheAddressTheProxySaw(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, c := range []struct{ peer, xff, cf, want string }{
+		{"198.51.100.7:1", "", "203.0.113.66", "198.51.100.7"},
+		{"10.233.1.5:1", "198.51.100.20, 172.70.1.1", "198.51.100.20", "198.51.100.20"},
+	} {
+		gc, _ := gin.CreateTestContext(httptest.NewRecorder())
+		gc.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+		gc.Request.RemoteAddr = c.peer
+		if c.xff != "" {
+			gc.Request.Header.Set("X-Forwarded-For", c.xff)
+		}
+		gc.Request.Header.Set("CF-Connecting-IP", c.cf)
+		cl, err := (&Api{expire: 1}).MakeClaimsFromContext(gc, "webtor.example", nil, "s")
+		if err != nil || cl.RemoteAddress != c.want {
+			t.Errorf("%s: remoteAddress %q, want %q (%v)", c.peer, cl.RemoteAddress, c.want, err)
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
+	cs "github.com/webtor-io/common-services"
 
 	j "github.com/webtor-io/web-ui/jobs"
 	"github.com/webtor-io/web-ui/services/common"
@@ -164,5 +166,61 @@ func TestBindArgs_LinkOnlyWithLinks(t *testing.T) {
 	}
 	if _, err := bind(&Handler{linksOn: true}, "www.example.org/t/1-name"); !errors.Is(err, common.ErrQueryWebPage) {
 		t.Errorf("no scheme: %v, want the web page refusal", err)
+	}
+}
+
+// Ten links, then the eleventh is refused for a minute: one bucket per
+// visitor whatever headers they forge; magnets are not limited (§10).
+func TestLinkFormLimiter(t *testing.T) {
+	r := linksRouterPG(t, false, nil, &cs.PG{}, "--"+common.LinksFlag)
+	post := func(q string, i int) *httptest.ResponseRecorder {
+		return do(r, http.MethodPost, "/", "", map[string]string{
+			"form":             "resource=" + url.QueryEscape(q),
+			"X-Forwarded-For":  "198.51.100." + strconv.Itoa(i),
+			"CF-Connecting-IP": "203.0.113." + strconv.Itoa(i),
+		})
+	}
+	for i := 1; i <= 10; i++ {
+		if w := post("https://example.org/t/"+strconv.Itoa(i), i); w.Code != http.StatusAccepted {
+			t.Fatalf("link %d: status %d (Location %q)", i, w.Code, w.Header().Get("Location"))
+		}
+	}
+	w := post("https://example.org/t/11", 11)
+	if w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "err=link.rate") {
+		t.Fatalf("the 11th: status %d Location %q, want err=link.rate", w.Code, w.Header().Get("Location"))
+	}
+	if w := post("magnet:?xt=urn:btih:"+linkHash, 12); w.Code != http.StatusAccepted {
+		t.Errorf("a magnet after the limit: status %d", w.Code)
+	}
+}
+
+// Past the pod's cap on link loads the form says so by its own key, not the
+// generic failure a wrapped error reads as (ClassifyError takes the key of
+// an unwrapped *UserError only). Twenty visitors hold the twenty slots on a
+// rest-api that does not answer; the twenty-first is turned away.
+func TestLinkBusyKeepsItsKey(t *testing.T) {
+	block := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-block
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(block) })
+	r := newResourceRouterFlags(t, srv, nil, nil, &cs.PG{}, nil, nil, "--"+common.LinksFlag)
+	post := func(i int) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("resource="+url.QueryEscape("https://example.org/t/"+strconv.Itoa(i))))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.RemoteAddr = "198.51.100." + strconv.Itoa(i) + ":1"
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	for i := 1; i <= 20; i++ {
+		if w := post(i); w.Code != http.StatusAccepted {
+			t.Fatalf("link %d: status %d (Location %q)", i, w.Code, w.Header().Get("Location"))
+		}
+	}
+	if w := post(21); w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "err=link.busy") {
+		t.Fatalf("the 21st: status %d Location %q, want err=link.busy", w.Code, w.Header().Get("Location"))
 	}
 }

@@ -36,6 +36,9 @@ type PostArgs struct {
 	Link bool
 }
 
+// errLinkRate is the form's link limiter turning a visitor away (link.rate).
+var errLinkRate = errors.New("too many links from this visitor")
+
 // claimsUID is the signed-in visitor's uid, "" for a guest.
 func claimsUID(c *gin.Context) string {
 	if cl := api.GetClaimsFromContext(c); cl != nil {
@@ -134,6 +137,15 @@ func (s *Handler) post(c *gin.Context) {
 		web.RedirectWithError(c, errors.Wrap(err, "wrong args provided"))
 		return
 	}
+	// A link costs a probe of someone else's site (rest-api): ten, then six
+	// a minute per visitor, by the address the nearest proxy saw. A magnet
+	// costs nothing of the kind and is not counted.
+	if args.Link && s.linkLimiter != nil {
+		if _, ok := s.linkLimiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {
+			web.RedirectWithError(c, web.NewUserError("link.rate", errLinkRate))
+			return
+		}
+	}
 
 	la := &scripts.LoadArgs{
 		Query:       args.Query,
@@ -154,6 +166,13 @@ func (s *Handler) post(c *gin.Context) {
 		// The client left before its job was queued: nobody to answer.
 		// web.ErrorHandler records it as 499.
 		_ = c.Error(err)
+		return
+	}
+	// A refusal with its own key (the pod's cap on link loads) keeps it:
+	// ClassifyError reads the key off a *UserError only when unwrapped.
+	var ue *web.UserError
+	if errors.As(err, &ue) {
+		web.RedirectWithError(c, ue)
 		return
 	}
 	if err != nil {
