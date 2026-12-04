@@ -7,6 +7,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/webtor-io/web-ui/helpers"
+	"github.com/webtor-io/web-ui/services/api"
 )
 
 // Error codes clients branch on. They are stable strings, not HTTP statuses:
@@ -51,9 +52,12 @@ type Error struct {
 	Message string `json:"message" example:"the specified path does not exist"`
 	// Reason narrows a private torrent's refusal: rest-api's reason, passed on
 	// as it came (sign_in, no_record, the tracker's refusal class).
-	Reason     string `json:"reason,omitempty" example:"no_record"`
-	RetryAfter string `json:"-"` // WriteError sets the Retry-After header when it is not empty
-	Err        error  `json:"-"`
+	Reason string `json:"reason,omitempty" example:"no_record"`
+	// Candidates are the torrents a 422 link_several offers: send the same
+	// body again with pick set to the infohash of one of them.
+	Candidates []api.LinkCandidate `json:"candidates,omitempty"`
+	RetryAfter string              `json:"-"` // WriteError sets the Retry-After header when it is not empty
+	Err        error               `json:"-"`
 }
 
 func (e *Error) Error() string {
