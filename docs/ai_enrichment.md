@@ -135,6 +135,7 @@ not switch providers. See [AI provider selection](ai_recommendations.md#ai-provi
 | `--ai-enrich-timeout-seconds` | `AI_ENRICH_TIMEOUT_SECONDS`  | `30`                         | Per-call timeout                                         |
 | `--anthropic-api-key`         | `ANTHROPIC_API_KEY`          | `""`                         | Shared Anthropic key                                     |
 | `--anthropic-effort`          | `ANTHROPIC_EFFORT`           | `""`                         | Shared `output_config.effort`; empty for Haiku 4.5       |
+| `--anthropic-no-thinking-models` | `ANTHROPIC_NO_THINKING_MODELS` | `""`                    | Shared; models sent `thinking: disabled`                 |
 | `--openai-api-key`            | `OPENAI_API_KEY`             | `""`                         | Shared OpenAI key                                        |
 | `--openai-base-url`           | `OPENAI_BASE_URL`            | `https://api.openai.com/v1`   | Responses API base URL                                   |
 

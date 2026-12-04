@@ -38,7 +38,18 @@ caching is GA). Claude 5.5 models think by default; `ANTHROPIC_EFFORT`
 (`--anthropic-effort`) sets `output_config.effort` on every call, and `low`
 keeps the thinking short on these short replies. Leave it empty for Claude
 Haiku 4.5, which rejects the field. A `refusal` stop reason (a safety
-classifier's decline, HTTP 200) is returned as an error, not as an empty answer.
+classifier's decline, HTTP 200) is returned as an error, not as an empty answer,
+and so is `max_tokens` on a stream, as OpenAI's `response.incomplete` already
+was: thinking counts toward the cap and can use it up before any text.
+
+`ANTHROPIC_NO_THINKING_MODELS` (`--anthropic-no-thinking-models`, comma-separated)
+sends `thinking: disabled` for the listed models. Measured on 2026-12-04 with
+effort `low`: Claude Haiku 5.5 with thinking spent the whole 1024-token cap of a
+chips stream before any text (no chips) and took 4.7-8.9 s to the first
+recommendation; without it, chips came in 2.7 s and the first recommendation in
+0.6-0.7 s. Claude Sonnet 5.5 answers 400 to disabled thinking, so the paid model
+never goes on the list; at effort `low` it thought little (390-519 output tokens,
+first item in 1.2-1.7 s).
 
 Routes that use a forced tool call — chips without streaming and enrichment —
 need a model that accepts one: Claude Haiku 4.5 or 5.5. Claude Sonnet 5.5 and
@@ -48,6 +59,7 @@ recommend path. The production profile:
 ```dotenv
 ANTHROPIC_API_KEY=<key>
 ANTHROPIC_EFFORT=low
+ANTHROPIC_NO_THINKING_MODELS=claude-haiku-5-5
 AI_RECOMMENDATIONS_FREE_MODEL=claude-haiku-5-5
 AI_RECOMMENDATIONS_CHIPS_MODEL=claude-haiku-5-5
 AI_RECOMMENDATIONS_PAID_MODEL=claude-sonnet-5-5
@@ -700,6 +712,7 @@ prompt-size work has poor ROI relative to the regression risk in
 | `--ai-recommendations-enabled` | `AI_RECOMMENDATIONS_ENABLED` | `false` | Master kill switch |
 | `--anthropic-api-key` | `ANTHROPIC_API_KEY` | `""` | Shared Anthropic key; takes precedence |
 | `--anthropic-effort` | `ANTHROPIC_EFFORT` | `""` | `output_config.effort` on every Anthropic call (`low` for Claude 5.5); empty sends none, required for Haiku 4.5 |
+| `--anthropic-no-thinking-models` | `ANTHROPIC_NO_THINKING_MODELS` | `""` | Models sent `thinking: disabled` (Claude Haiku 5.5; never Sonnet 5.5, which answers 400) |
 | `--openai-api-key` | `OPENAI_API_KEY` | `""` | Shared OpenAI key |
 | `--openai-base-url` | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Responses API base URL |
 | `--ai-recommendations-model` | `AI_RECOMMENDATIONS_MODEL` | (provider default) | Legacy single-model fallback |

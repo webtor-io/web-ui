@@ -3,6 +3,7 @@ package ai_client
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
@@ -10,8 +11,9 @@ import (
 )
 
 type anthropicClient struct {
-	client anthropic.Client
-	effort anthropic.OutputConfigEffort
+	client     anthropic.Client
+	effort     anthropic.OutputConfigEffort
+	noThinking map[string]bool
 }
 
 // effort is sent as output_config.effort when set. It is a setting of the
@@ -19,11 +21,21 @@ type anthropicClient struct {
 // at medium), and "low" keeps that short on these short replies, while
 // Claude Haiku 4.5 rejects the field, so the empty default sends nothing.
 //
+// noThinking lists the models sent thinking disabled. Even at effort low,
+// Claude Haiku 5.5 spent the whole 1024-token cap of a chips stream on
+// thinking (no text) and delayed the first recommendation by 5-9 s; these
+// replies are short lists that need no reasoning. A list, not a switch,
+// because Claude Sonnet 5.5 answers 400 to disabled thinking.
+//
 // No temperature is sent: Claude 5.5 models reject any value but the default.
 // Prompt caching is GA and needs no beta header.
-func newAnthropicClient(key, effort string, opts ...option.RequestOption) Client {
+func newAnthropicClient(key, effort string, noThinking []string, opts ...option.RequestOption) Client {
 	opts = append([]option.RequestOption{option.WithAPIKey(key)}, opts...)
-	return &anthropicClient{client: anthropic.NewClient(opts...), effort: anthropic.OutputConfigEffort(effort)}
+	c := &anthropicClient{client: anthropic.NewClient(opts...), effort: anthropic.OutputConfigEffort(effort), noThinking: map[string]bool{}}
+	for _, m := range noThinking {
+		c.noThinking[strings.TrimSpace(m)] = true
+	}
+	return c
 }
 
 func (*anthropicClient) Provider() Provider { return Anthropic }
@@ -34,6 +46,10 @@ func (c *anthropicClient) params(req Request) anthropic.MessageNewParams {
 	}
 	if c.effort != "" {
 		params.OutputConfig.Effort = c.effort
+	}
+	if c.noThinking[req.Model] {
+		disabled := anthropic.NewThinkingConfigDisabledParam()
+		params.Thinking = anthropic.ThinkingConfigParamUnion{OfDisabled: &disabled}
 	}
 	for _, block := range req.System {
 		b := anthropic.TextBlockParam{Text: block.Text}
@@ -127,10 +143,15 @@ func (c *anthropicClient) StreamText(ctx context.Context, req Request, onText fu
 	if !complete {
 		return usage, errors.New("anthropic stream ended without message_stop")
 	}
+	switch anthropic.StopReason(usage.StopReason) {
 	// A safety classifier's decline is a 200 with this stop reason and no
 	// (or a cut-off) answer: a failure for the caller, not an empty result.
-	if usage.StopReason == string(anthropic.StopReasonRefusal) {
+	case anthropic.StopReasonRefusal:
 		return usage, errors.New("anthropic: refused")
+	// A cut answer, as OpenAI's response.incomplete. With thinking on, the
+	// cap can run out before any text, which would read as an empty result.
+	case anthropic.StopReasonMaxTokens:
+		return usage, errors.New("anthropic: stopped at max_tokens")
 	}
 	return usage, nil
 }

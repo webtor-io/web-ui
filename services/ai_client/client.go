@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	FlagAnthropicAPIKey = "anthropic-api-key"
-	FlagAnthropicEffort = "anthropic-effort"
-	FlagOpenAIAPIKey    = "openai-api-key"
-	FlagOpenAIBaseURL   = "openai-base-url"
+	FlagAnthropicAPIKey     = "anthropic-api-key"
+	FlagAnthropicEffort     = "anthropic-effort"
+	FlagAnthropicNoThinking = "anthropic-no-thinking-models"
+	FlagOpenAIAPIKey        = "openai-api-key"
+	FlagOpenAIBaseURL       = "openai-base-url"
 )
 
 type Provider string
@@ -56,6 +57,7 @@ func DefaultModel(provider Provider) string {
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f,
 		cli.StringFlag{Name: FlagAnthropicAPIKey, Usage: "Anthropic API key (shared by AI recommendations and enrichment; takes precedence over OpenAI)", EnvVar: "ANTHROPIC_API_KEY"},
+		cli.StringSliceFlag{Name: FlagAnthropicNoThinking, Usage: "Anthropic models sent thinking disabled (Claude Haiku 5.5; Sonnet 5.5 rejects it)", EnvVar: "ANTHROPIC_NO_THINKING_MODELS"},
 		cli.StringFlag{Name: FlagAnthropicEffort, Usage: "Anthropic output_config.effort for every call (low, medium, high, max); empty sends none, which Claude Haiku 4.5 requires", EnvVar: "ANTHROPIC_EFFORT"},
 		cli.StringFlag{Name: FlagOpenAIAPIKey, Usage: "OpenAI API key (shared by AI recommendations and enrichment)", EnvVar: "OPENAI_API_KEY"},
 		cli.StringFlag{Name: FlagOpenAIBaseURL, Usage: "OpenAI API base URL", EnvVar: "OPENAI_BASE_URL", Value: "https://api.openai.com/v1"},
@@ -70,7 +72,7 @@ func New(c *cli.Context) Client {
 		if strings.TrimSpace(c.String(FlagOpenAIAPIKey)) != "" {
 			log.Info("ai_client: both API keys configured — using Anthropic")
 		}
-		return counted{newAnthropicClient(strings.TrimSpace(c.String(FlagAnthropicAPIKey)), strings.TrimSpace(c.String(FlagAnthropicEffort)))}
+		return counted{newAnthropicClient(strings.TrimSpace(c.String(FlagAnthropicAPIKey)), strings.TrimSpace(c.String(FlagAnthropicEffort)), c.StringSlice(FlagAnthropicNoThinking))}
 	case OpenAI:
 		return counted{newOpenAIClient(strings.TrimSpace(c.String(FlagOpenAIAPIKey)), c.String(FlagOpenAIBaseURL))}
 	default:

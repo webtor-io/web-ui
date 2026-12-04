@@ -82,7 +82,7 @@ func testClient(provider Provider, url string) Client {
 	if provider == OpenAI {
 		return newOpenAIClient("test-key", url+"/v1")
 	}
-	return newAnthropicClient("test-key", "", aoption.WithBaseURL(url))
+	return newAnthropicClient("test-key", "", nil, aoption.WithBaseURL(url))
 }
 
 func testRequest() Request {
@@ -234,12 +234,35 @@ func TestAnthropicEffort(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"type": "message", "model": "m", "stop_reason": "tool_use", "content": []any{map[string]any{"type": "tool_use", "id": "t", "name": "return_candidates", "input": map[string]any{}}}, "usage": map[string]any{}})
 	}))
 	defer server.Close()
-	client := newAnthropicClient("test-key", "low", aoption.WithBaseURL(server.URL))
+	client := newAnthropicClient("test-key", "low", nil, aoption.WithBaseURL(server.URL))
 	if _, err := client.CallTool(context.Background(), testRequest(), Tool{Name: "return_candidates"}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, map[string]any{"effort": "low"}) {
 		t.Fatalf("output_config = %v, want effort low", got)
+	}
+}
+
+func TestAnthropicNoThinking(t *testing.T) {
+	var got []any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		got = append(got, body["thinking"])
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"type": "message", "model": "m", "stop_reason": "tool_use", "content": []any{map[string]any{"type": "tool_use", "id": "t", "name": "return_candidates", "input": map[string]any{}}}, "usage": map[string]any{}})
+	}))
+	defer server.Close()
+	client := newAnthropicClient("test-key", "low", []string{"fast"}, aoption.WithBaseURL(server.URL))
+	for _, model := range []string{"fast", "smart"} {
+		req := testRequest()
+		req.Model = model
+		if _, err := client.CallTool(context.Background(), req, Tool{Name: "return_candidates"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !reflect.DeepEqual(got, []any{map[string]any{"type": "disabled"}, nil}) {
+		t.Fatalf("thinking = %v, want disabled for the listed model only", got)
 	}
 }
 
@@ -309,7 +332,7 @@ func TestStreamText(t *testing.T) {
 func TestStreamFailures(t *testing.T) {
 	for _, provider := range []Provider{Anthropic, OpenAI} {
 		for _, mode := range []string{"truncated", "api_error", "bare_api_error", "invalid_json", "cancelled", "incomplete", "failed", "refused"} {
-			if provider == Anthropic && (mode == "incomplete" || mode == "failed") {
+			if provider == Anthropic && mode == "failed" {
 				continue
 			}
 			if provider == OpenAI && mode == "refused" {
@@ -326,7 +349,7 @@ func TestStreamFailures(t *testing.T) {
 						writeEvent(w, map[string]any{"type": "error", "code": "rate_limit", "message": "failed"})
 						return
 					}
-					if mode == "incomplete" || mode == "failed" {
+					if provider == OpenAI && (mode == "incomplete" || mode == "failed") {
 						writeEvent(w, map[string]any{"type": "response." + mode, "response": map[string]any{"status": mode, "incomplete_details": map[string]any{"reason": "max_output_tokens"}}})
 						return
 					}
@@ -342,8 +365,8 @@ func TestStreamFailures(t *testing.T) {
 					if mode == "cancelled" {
 						<-r.Context().Done()
 					}
-					if mode == "refused" {
-						writeEvent(w, map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": "refusal"}, "usage": map[string]any{"output_tokens": 3}})
+					if stop := map[string]string{"refused": "refusal", "incomplete": "max_tokens"}[mode]; stop != "" {
+						writeEvent(w, map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": stop}, "usage": map[string]any{"output_tokens": 3}})
 						writeEvent(w, map[string]any{"type": "message_stop"})
 					}
 				}))
