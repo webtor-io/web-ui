@@ -387,6 +387,10 @@ var (
 	// MagnetLinksRequireSignIn answers "does following a magnet link that
 	// someone else built need an account?".
 	MagnetLinksRequireSignIn = "magnet-links-require-sign-in"
+
+	// LinkSurveySecretFlag keys the hashes of the 7-day link survey
+	// (link_survey.go); empty turns it off.
+	LinkSurveySecretFlag = "link-survey-secret"
 )
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
@@ -528,6 +532,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			// back to the session secret.
 			Usage:  "s3 signing secret (falls back to session secret)",
 			EnvVar: "S3_SIGNING_SECRET",
+		},
+		cli.StringFlag{
+			Name:   LinkSurveySecretFlag,
+			Usage:  "HMAC key of the 7-day link survey; empty turns it off",
+			EnvVar: "LINK_SURVEY_SECRET",
 		},
 		cli.BoolFlag{
 			Name:   DisableAPIFlag,

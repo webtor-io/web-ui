@@ -33,6 +33,14 @@ type PostArgs struct {
 	Debug       string
 }
 
+// claimsUID is the signed-in visitor's uid, "" for a guest.
+func claimsUID(c *gin.Context) string {
+	if cl := api.GetClaimsFromContext(c); cl != nil {
+		return cl.Uid
+	}
+	return ""
+}
+
 func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	file, _ := c.FormFile("resource")
 	instruction, _ := c.GetPostForm("instruction")
@@ -43,7 +51,9 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
 		// private tracker's key out of it.
-		if _, _, err := sv.ResolveQueryHash(query); err != nil {
+		_, _, err := sv.ResolveQueryHash(query)
+		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), err == nil)
+		if err != nil {
 			return &PostArgs{Query: query}, sv.RefusedQuery(err, query)
 		}
 	}
