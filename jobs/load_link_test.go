@@ -236,3 +236,16 @@ func TestLinkLoadsPerPod(t *testing.T) {
 		}
 	}
 }
+
+// "Add it to My files" is advised only where uploads are on.
+func TestLinkCardOwnFileFollowsUploads(t *testing.T) {
+	pe := &api.PrivateError{Status: 422, Code: "link_file"}
+	off := privateRefusalCard(pe, false, false, "")
+	if off.OwnFile {
+		t.Errorf("uploads off: OwnFile %v", off.OwnFile)
+	}
+	on := privateRefusalCard(pe, false, true, "")
+	if !on.OwnFile || on.Target != "#log-load" {
+		t.Errorf("uploads on: %+v", on)
+	}
+}

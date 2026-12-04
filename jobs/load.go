@@ -267,6 +267,15 @@ func (s *Jobs) renderMagnetError(c *web.Context, j *job.Job, args *scripts.LoadA
 	return nil
 }
 
+// privateRefusalCard is the card of a refusal in the load log. The advice
+// "add it to My files" is given only where uploads are on.
+func privateRefusalCard(pe *api.PrivateError, signedIn, uploadsOn bool, hash string) *web.PrivateRefusal {
+	r := web.NewPrivateRefusal(pe, signedIn, hash)
+	r.Target = "#log-load"
+	r.OwnFile = r.OwnFile && uploadsOn
+	return r
+}
+
 // renderPrivateError shows rest-api's answer named by a code (Р13) as the
 // private card: why, and the way out, an account or the user's own .torrent.
 // Not the dead card: no peer and no retry change it. Not kept for replay: a
@@ -277,8 +286,7 @@ func (s *Jobs) renderMagnetError(c *web.Context, j *job.Job, args *scripts.LoadA
 // error for 503/429 (Р6), and the card is not followed by a red line.
 func (s *Jobs) renderPrivateError(c *web.Context, j *job.Job, pe *api.PrivateError, hash string) error {
 	j.DoNotCache()
-	r := web.NewPrivateRefusal(pe, c.User != nil && c.User.HasAuth(), hash)
-	r.Target = "#log-load"
+	r := privateRefusalCard(pe, c.User != nil && c.User.HasAuth(), s.uploadsOn, hash)
 	log.WithError(pe).WithField("err_key", r.Key).Info("user error shown")
 	tpl := s.tb.Build("load/errors/private").WithLayoutBody(`{{ template "main" . }}`)
 	str, err := tpl.ToString(c.WithData(r))

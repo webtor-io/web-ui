@@ -214,6 +214,31 @@ case.
 | `vault.uploadNotice` | `handlers/vault/remove.go`: removing the pledge of an upload, before the freeze check | an upload's Vault copy is its only one, its pledge is not removed | delete the upload to get the VP back |
 | `vault.uploadEmpty` | `vault.ErrUploadEmpty` through `handlers/vault/add.go` `pledgeErr`: rest-api shows no finished file (JSON API: 409 `conflict`) | there is nothing to save yet | finish uploading a file first |
 
+## Links (url-import Э1, 2026-12)
+
+Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_norange`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
+
+| Code (HTTP) | Key | Heading | What happened | What the user can do |
+|---|---|---|---|---|
+| `link_none` (422) | `link.none` | `link.title` | the page has no magnet and no .torrent | paste a magnet or a page that has one |
+| `link_listing` (422) | `link.listing` | `link.title` | a catalogue page, many torrents | open one torrent's page |
+| `link_several` (422) | `link.several` | `link.title` | several torrents; `candidates` become the choice card | pick one |
+| `link_protected` (422) | `link.protected` | `link.title` | the site guards against automated access | open the page in a browser, copy the magnet |
+| `link_refused` (422) | `link.refused` | `link.title` | the site refused | the same |
+| `link_timeout` (422) | `link.timeout` | `link.title` | the site did not answer in time | try later |
+| `link_local` (422) | `link.local` | `link.title` | the address leads into a private network | a public address |
+| `link_file` (422) | `link.file` | `link.title` | a link to a file, not a torrent | own file: My files (if uploads are on) |
+| `link_cloud` (422) | `link.cloud` | `link.title` | a cloud drive page | own file: My files (if uploads are on) |
+| `link_platform` (422) | `link.platform` | `link.title` | a video service | none here |
+| `link_signed` (422) | `link.signed` | `link.title` | the address carries an access key | a link without it |
+| `link_door` (403) | `link.door` | `link.title` | rest-api has links off | nothing |
+| `link_rate` (429) | `link.rate` | `link.titleWait` | too many links in a row | wait a minute |
+| `link_busy` (429) | `link.busy` | `link.titleWait` | the site or the service is busy | try later |
+
+The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. The address is in no log, key or card.
+
+Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
+
 ## Route refusals (HEVC passthrough, 2026-09)
 
 A browser that takes part declares what it decodes (`docs/player.md`, "The declaration"), and

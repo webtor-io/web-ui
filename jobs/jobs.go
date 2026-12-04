@@ -16,6 +16,7 @@ import (
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/thumbnail"
+	"github.com/webtor-io/web-ui/services/uploads"
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -92,6 +93,8 @@ type Jobs struct {
 	// secret is SESSION_SECRET: a link's redirect carries the own add signed
 	// with it (session.SignOwnAdd).
 	secret string
+	// uploadsOn is uploads.Enabled: the own-files advice of a link's card.
+	uploadsOn bool
 	// uploads are the upload runs in flight, by uploadKey (Load).
 	uploadsMu sync.Mutex
 	uploads   map[string]*job.Job
@@ -146,6 +149,7 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
-		secret: c.String(common.SessionSecretFlag),
+		secret:    c.String(common.SessionSecretFlag),
+		uploadsOn: uploads.Enabled(c),
 	}
 }

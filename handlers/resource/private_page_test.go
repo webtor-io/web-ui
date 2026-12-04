@@ -278,6 +278,29 @@ func TestPrivateRefusalPartialRenders(t *testing.T) {
 	if title := strings.TrimSpace(execute(t, tpl, "title", &w.Context{Lang: "en", Data: signIn})); title != tr("en", "private.page.title") {
 		t.Errorf("title %q", title)
 	}
+
+	// A link's refusal: its own heading and text, the own-files advice only
+	// when OwnFile is set, and no sign-in or upload way out.
+	cloud := w.NewPrivateRefusal(&api.PrivateError{Status: 422, Code: "link_cloud"}, false, "")
+	cloud.Target = "#log-load"
+	for _, lang := range []string{"en", "ru"} {
+		out := render(lang, cloud)
+		for _, k := range []string{"link.title", "link.cloud", "link.ownFile"} {
+			if !strings.Contains(out, template.HTMLEscapeString(tr(lang, k))) {
+				t.Errorf("%s: link card misses %s in\n%s", lang, k, out)
+			}
+		}
+		for _, banned := range []string{tr(lang, "private.page.title"), "/login", `type="file"`} {
+			if strings.Contains(out, banned) {
+				t.Errorf("%s: link card has %q:\n%s", lang, banned, out)
+			}
+		}
+		cloud.OwnFile = false
+		if strings.Contains(render(lang, cloud), template.HTMLEscapeString(tr(lang, "link.ownFile"))) {
+			t.Errorf("%s: own-files advice without OwnFile", lang)
+		}
+		cloud.OwnFile = true
+	}
 }
 
 // GET /<hash>.torrent (Р12): a coded refusal is 403, a refusal without a code

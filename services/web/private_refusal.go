@@ -1,6 +1,8 @@
 package web
 
 import (
+	"strings"
+
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/uploads"
 )
@@ -17,6 +19,7 @@ type PrivateRefusal struct {
 	Upload    bool   // the way out is the user's own .torrent
 	VaultKept bool   // a Vault copy is kept and plays after the upload (the page sets it)
 	Target    string // data-async-target of the upload form: "main" on the page, "#log-load" in the card
+	OwnFile   bool   // a link to a file or a cloud page: the advice is "add it to My files"
 }
 
 // NewPrivateRefusal is the refusal of the resource id. An upload is seen by
@@ -31,6 +34,15 @@ func NewPrivateRefusal(pe *api.PrivateError, signedIn bool, id string) *PrivateR
 		case api.ReasonNoRecord:
 			r.Key = "error.upload_private_no_record"
 		}
+		return r
+	}
+	if strings.HasPrefix(pe.Code, api.LinkCodePrefix) {
+		// A link's refusal: no sign-in, no .torrent upload; the text is its own.
+		r.Title = "link.title"
+		if pe.Code == api.CodeLinkRate || pe.Code == api.CodeLinkBusy {
+			r.Title = "link.titleWait"
+		}
+		r.OwnFile = pe.Code == api.CodeLinkFile || pe.Code == api.CodeLinkCloud
 		return r
 	}
 	switch pe.Code {
