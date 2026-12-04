@@ -643,11 +643,20 @@ func (s *Api) readable(ctx context.Context, infohash string) error {
 // magnet whose resource comes back private is refused instead of returned:
 // every door that stores (site, JSON API, WebDAV/S3, Stremio) comes through
 // here.
-func (s *Api) StoreResource(ctx context.Context, c *Claims, resource []byte) (e *ra.ResourceResponse, err error) {
+func (s *Api) StoreResource(ctx context.Context, c *Claims, resource []byte) (*ra.ResourceResponse, error) {
+	return s.StoreResourcePick(ctx, c, resource, "")
+}
+
+// StoreResourcePick is StoreResource with pick: the infohash of the candidate
+// a link_several answer offered; the body stays the same address (§4a).
+func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte, pick string) (e *ra.ResourceResponse, err error) {
 	if !s.PrivateAvailable() && private_torrent.IsPrivate(resource) {
 		return nil, errPrivateUnavailable(http.StatusUnprocessableEntity)
 	}
 	u := s.url + "/resource"
+	if pick != "" {
+		u += "?pick=" + url.QueryEscape(pick)
+	}
 	e = &ra.ResourceResponse{}
 	err = s.doRequest(ctx, c, u, "POST", resource, e)
 	if e.ID == "" {
@@ -1479,20 +1488,13 @@ func (s *Api) AttachExternalFile(ei ra.ExportItem, u string) string {
 	return out
 }
 
-func getRemoteAddress(c *gin.Context) string {
-	if addr := c.Request.Header.Get(gin.PlatformCloudflare); addr != "" {
-		return addr
-	}
-	return c.ClientIP()
-}
-
 type ClaimsContext struct{}
 
 func (s *Api) MakeClaimsFromContext(c *gin.Context, domain string, uc *claims.Data, sessionID string) (*Claims, error) {
 	cl := &Claims{
 		SessionID:     sessionID,
 		Domain:        domain,
-		RemoteAddress: getRemoteAddress(c),
+		RemoteAddress: ClientAddr(c.Request),
 		Agent:         c.Request.Header.Get("User-Agent"),
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(s.expire) * 24 * time.Hour)),

@@ -60,6 +60,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		},
 		// Uploads are off here: their markup is TestDropzoneUploads' subject.
 		"uploadsEnabled": func() bool { return false },
+		"linksEnabled":   func() bool { return false },
 		"hasAuth":        func(any) bool { return false },
 		"tp":             func(lang, key string, args ...interface{}) string { return key },
 		"uploadCap":      func(any) string { return "" },
@@ -389,4 +390,22 @@ func errorBlock(page string) string {
 		return page[i:min(len(page), i+300)]
 	}
 	return "(no error block)"
+}
+
+// The field names web addresses only where links are on, in both forms.
+func TestSearchFieldSaysLinksOnlyWithLinks(t *testing.T) {
+	if out := renderIndexMainWith(t, nil, template.FuncMap{"linksEnabled": func() bool { return true }}); !strings.Contains(out, `placeholder="home.placeholder_links"`) {
+		t.Error("links on: the home field does not say links")
+	}
+	if out := renderIndexMain(t, nil); !strings.Contains(out, `placeholder="home.placeholder"`) {
+		t.Error("links off: the home field lost its placeholder")
+	}
+	nav, err := os.ReadFile("../../templates/partials/nav.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
+	if !strings.Contains(string(nav), want) {
+		t.Errorf("nav.html lacks %s", want)
+	}
 }

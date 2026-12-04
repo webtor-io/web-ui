@@ -2,10 +2,14 @@ package common
 
 import (
 	"errors"
+	"flag"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/sirupsen/logrus/hooks/test"
+	"github.com/urfave/cli"
 )
 
 const (
@@ -356,6 +360,60 @@ func TestQueryHasTrackers(t *testing.T) {
 	} {
 		if got := QueryHasTrackers(tc.query); got != tc.want {
 			t.Errorf("QueryHasTrackers(%q)=%v, want %v", tc.query, got, tc.want)
+		}
+	}
+}
+
+func TestIsLinkQuery(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	for q, want := range map[string]bool{
+		"https://example.org/t/1-name":             true,
+		"HTTPS://example.org/t/1-name":             true,
+		"  http://example.org/dl/a.torrent\n":      true,
+		"www.example.org/t/1-name":                 false,
+		"example.org/t/1-name":                     false,
+		"Sintel https://example.org/t/1":           false,
+		"https://example.org/dl/" + h + ".torrent": false,
+		"magnet:?xt=urn:btih:" + h:                 false,
+		"udp://tracker.invalid:6969/announce":      false,
+		"ftp://example.org/a.torrent":              false,
+	} {
+		_, _, err := ResolveQueryHash(q)
+		if got := IsLinkQuery(q, err); got != want {
+			t.Errorf("IsLinkQuery(%q) = %v, want %v", q, got, want)
+		}
+	}
+}
+
+func TestLinksSaysAtStart(t *testing.T) {
+	hook := test.NewGlobal()
+	for _, args := range [][]string{nil, {"--" + LinksFlag}} {
+		fs := flag.NewFlagSet("test", flag.ContinueOnError)
+		for _, f := range RegisterFlags(nil) {
+			f.Apply(fs)
+		}
+		_ = fs.Parse(args)
+		_ = Links(cli.NewContext(cli.NewApp(), fs, nil))
+	}
+	var got []string
+	for _, e := range hook.AllEntries() {
+		got = append(got, e.Message)
+	}
+	if strings.Join(got, "|") != "links: off, LINKS is not set|links: on" {
+		t.Errorf("start lines %q", got)
+	}
+}
+
+func TestPickHash(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	for in, want := range map[string]string{h: h, strings.ToUpper(h): h} {
+		if got, ok := PickHash(in); !ok || got != want {
+			t.Errorf("PickHash(%q) = %q, %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{h[:39], h + "8", h + "89", "xyz", "AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYU", ""} {
+		if got, ok := PickHash(in); ok || got != "" {
+			t.Errorf("PickHash(%q) = %q, %v, want none", in, got, ok)
 		}
 	}
 }

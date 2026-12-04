@@ -15,6 +15,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/private_torrent"
 	"github.com/webtor-io/web-ui/services/web"
 
@@ -41,6 +42,16 @@ type LoadArgs struct {
 	// with the magnet's tr=: an embed has no uid, so rest-api could only
 	// refuse it with "sign in".
 	Source string
+	// Link is a Query the form passed as an http(s) address (LINKS): stored
+	// as it is, never looked up by hash. Load clears it when the query
+	// carries an infohash token, which wins as before (§4в).
+	Link bool
+	// Pick is the infohash a link_several answer's candidate was chosen by;
+	// it goes to rest-api with the same link.
+	Pick string
+	// OwnKey is the visitor's session key a link's add is signed for, so a
+	// guest under RESOURCE_LINKS_REQUIRE_SIGN_IN opens what they added.
+	OwnKey string
 }
 
 const (
@@ -182,6 +193,9 @@ func (s *LoadScript) storeFile(ctx context.Context, j *job.Job, file []byte) (re
 // included, even after the store.
 func (s *LoadScript) storeQuery(ctx context.Context, j *job.Job, query string) (*api.Resource, error) {
 	j.InProgress(s.t("job.checkingMagnet"))
+	if s.args.Link {
+		return s.storeLink(ctx, j)
+	}
 	hash, magnet, err := common.ResolveQueryHash(query)
 	if err != nil {
 		return nil, errors.Wrap(err, "wrong resource provided")
@@ -199,54 +213,105 @@ func (s *LoadScript) storeQuery(ctx context.Context, j *job.Job, query string) (
 	}
 	j.Info(s.t("job.magnetizing.info"))
 	j.InProgress(s.t("job.magnetizing"))
-	wait := s.args.MagnetWait
-	if wait <= 0 {
-		wait = MagnetWaitDefault
-	}
-	long := wait > MagnetWaitDefault
 	if s.args.Debug != "" && gin.Mode() != gin.ReleaseMode {
 		// Dev-only: play the wait and the failure without a network.
 		return nil, s.debugMagnet(ctx, j, s.args.Debug)
 	}
-	magnetizeCtx, magnetizeCancel := context.WithTimeout(ctx, wait)
-	defer magnetizeCancel()
-	stop := countdown(magnetizeCtx, j, s.tp, time.Now().Add(wait))
-	started := time.Now()
-	res, err := s.api.StoreResource(magnetizeCtx, s.c.ApiClaims, []byte(query))
-	stop()
-	if errors.Is(err, api.ErrForbidden) {
-		// torrent-store refused the hash (stoplisted, banned): no peer will
-		// change that, so not the dead-magnet card and its ten-minute retry,
-		// but error.forbidden -- what the same hash reads once it is stored.
-		return nil, errors.Wrap(err, "failed to store resource by magnet")
-	}
+	res, waited, long, err := s.storeWaiting(ctx, j, []byte(query), "")
 	if errors.Is(err, api.ErrPrivateMagnet) {
 		// The magnet did resolve, to a private torrent, but carries no
 		// tracker, and rest-api stored nothing. Its own card -- the .torrent
 		// or a magnet with the tracker -- not the dead one: no peer and no
 		// ten-minute retry change that answer.
-		return nil, &MagnetError{Kind: "private", Waited: time.Since(started), Long: long, Cause: err}
+		return nil, &MagnetError{Kind: "private", Waited: waited, Long: long, Cause: err}
 	}
-	var pe *api.PrivateError
-	if errors.As(err, &pe) {
-		// Any other answer rest-api names by a code: the tracker refused the
-		// key, the check could not run, the account is missing. Not a dead
-		// magnet either -- the Jobs layer shows the private card, without the
-		// ten-minute retry of the same answer.
-		return nil, errors.Wrap(err, "failed to store resource by magnet")
+	if rerr := storeRefusal(err, "magnet"); rerr != nil {
+		return nil, rerr
 	}
 	if err != nil || res == nil {
 		kind := "dead"
 		if err != nil && strings.Contains(err.Error(), "failed to parse magnet") {
 			kind = "invalid"
 		}
-		return nil, &MagnetError{Kind: kind, Waited: time.Since(started), Long: long, Cause: err}
+		return nil, &MagnetError{Kind: kind, Waited: waited, Long: long, Cause: err}
 	}
 	j.Done()
 	if known != nil {
 		return known, nil
 	}
 	return &api.Resource{ResourceResponse: *res}, nil
+}
+
+// storeLink sends the link the form passed (LINKS) to rest-api as it is,
+// with the pick of a link_several answer: rest-api fetches it and returns
+// the torrent behind it. No lookup by hash first: there is no hash until
+// rest-api answers.
+func (s *LoadScript) storeLink(ctx context.Context, j *job.Job) (*api.Resource, error) {
+	res, waited, long, err := s.storeWaiting(ctx, j, []byte(strings.TrimSpace(s.args.Query)), s.args.Pick)
+	if rerr := storeRefusal(err, "link"); rerr != nil {
+		// A link_* code, or torrent-store's 403 for the torrent behind it:
+		// the Jobs layer draws the card.
+		return nil, rerr
+	}
+	var bad *api.BadRequestError
+	if errors.As(err, &bad) {
+		// An older rest-api knows no links and parses the body as a torrent.
+		// It reads as it did before LINKS: the form's refusal of the same
+		// address (error.webpage_url, error.torrent_url), scheme://host at
+		// most. Its own text is dropped: it may quote the body.
+		_, _, rerr := common.ResolveQueryHash(s.args.Query)
+		if rerr == nil {
+			rerr = errors.New("rest-api refused the link")
+		}
+		return nil, common.RefusedQuery(rerr, s.args.Query)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		// No hash to show: the card's retry takes the link from the log host.
+		return nil, &MagnetError{Kind: "dead", Waited: waited, Long: long, Cause: errors.New("context deadline exceeded")}
+	}
+	if err != nil {
+		// Its status and code, not rest-api's text: that may quote the link.
+		return nil, errors.Errorf("failed to load resource by link: %s", api.LinkFailure(err))
+	}
+	if res == nil {
+		return nil, errors.New("failed to load resource by link: no resource")
+	}
+	metrics.LinkOpened(metrics.LinkKindTorrent)
+	j.Done()
+	return &api.Resource{ResourceResponse: *res, Private: res.Private}, nil
+}
+
+// storeWaiting stores body as the user, given the time a magnet gets:
+// MagnetWait, MagnetWaitDefault without one, counted down on the status
+// line; a link waits the same (§4a). It returns rest-api's answer as it
+// came, how long it waited and whether that was the long wait.
+func (s *LoadScript) storeWaiting(ctx context.Context, j *job.Job, body []byte, pick string) (res *ra.ResourceResponse, waited time.Duration, long bool, err error) {
+	wait := s.args.MagnetWait
+	if wait <= 0 {
+		wait = MagnetWaitDefault
+	}
+	wctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	stop := countdown(wctx, j, s.tp, time.Now().Add(wait))
+	started := time.Now()
+	res, err = s.api.StoreResourcePick(wctx, s.c.ApiClaims, body, pick)
+	stop()
+	return res, time.Since(started), wait > MagnetWaitDefault, err
+}
+
+// storeRefusal is err wrapped as "failed to store resource by <what>" when
+// rest-api decided it, nil for anything else. torrent-store's 403
+// (stoplisted, banned) reads as error.forbidden, what the same hash reads
+// once it is stored; an answer named by a code (the tracker refused the
+// key, the check could not run, the account is missing, a link_* verdict)
+// is the private card of the Jobs layer. No peer and no ten-minute retry
+// change either, so neither is the dead card.
+func storeRefusal(err error, what string) error {
+	var pe *api.PrivateError
+	if errors.Is(err, api.ErrForbidden) || errors.As(err, &pe) {
+		return errors.Wrap(err, "failed to store resource by "+what)
+	}
+	return nil
 }
 
 // debugMagnet plays the magnet failure for review (dev only): a short
@@ -279,8 +344,15 @@ func (s *LoadScript) debugMagnet(ctx context.Context, j *job.Job, mode string) e
 
 func Load(api *api.Api, i18nSvc *i18n.Service, c *web.Context, args *LoadArgs) (r job.Runnable, hash string, err error) {
 	if args.Query != "" {
+		// A link goes on only when the form marked it (LINKS) and the rule
+		// agrees that it is one.
 		hash, _, err = common.ResolveQueryHash(args.Query)
-		if err != nil {
+		switch {
+		case err == nil:
+			args.Link = false // a hash token wins, as before (§4в)
+		case args.Link && common.IsLinkQuery(args.Query, err):
+			err = nil
+		default:
 			// Logged as the job's error: RefusedQuery keeps a private
 			// tracker's key out of it.
 			return nil, "", common.RefusedQuery(err, args.Query)

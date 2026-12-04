@@ -1,0 +1,315 @@
+package j
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sirupsen/logrus/hooks/test"
+
+	"github.com/webtor-io/web-ui/handlers/session"
+	"github.com/webtor-io/web-ui/jobs/scripts"
+	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/api/linktest"
+	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/metrics/metricstest"
+	"github.com/webtor-io/web-ui/services/web"
+)
+
+// A link the form passed under LINKS goes to rest-api as the POST body, with
+// no lookup by hash before it, in a run of its own that is not kept for
+// replay: its id is the visitor's and a nonce, never sha1("/<lang>"), which
+// every address in a language would share.
+func TestLinkLoad(t *testing.T) {
+	const link = "https://example.org/t/1-name"
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/resource" {
+			t.Errorf("unexpected %v %v: a link has no lookup", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusTeapot)
+			return
+		}
+		if b, _ := io.ReadAll(r.Body); string(b) != link {
+			t.Errorf("body %q, want the trimmed link", b)
+		}
+		_, _ = w.Write([]byte(`{"id":"` + h + `","name":"n"}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{Uid: "u1"}}
+	opened := func() float64 {
+		return metricstest.Counter(t, "webui_link_opened_total", map[string]string{"kind": "torrent"})
+	}
+	before := opened()
+	args := &scripts.LoadArgs{Query: " " + link + "\n", Link: true, Source: "site"}
+	run, hash, err := jobs.Load(context.Background(), wc, args)
+	if err != nil || hash != "" {
+		t.Fatalf("hash %q err %v", hash, err)
+	}
+	id := st.waitClosed(t, "the link")
+	if id != run.ID || id == loadJobID(wc, args, "") {
+		t.Errorf("job id %s: not the link's own (sha1(/en) is %s)", id, loadJobID(wc, args, ""))
+	}
+	if !hasItem(st.log(id), func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+h }) {
+		t.Errorf("no redirect to /%s: %+v", h, st.log(id))
+	}
+	if run.Cacheable() {
+		t.Error("a link's run is kept for replay")
+	}
+	if got := opened() - before; got != 1 {
+		t.Errorf("webui_link_opened_total moved by %v, want 1", got)
+	}
+	again, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Source: "site"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.waitClosed(t, "the same link again")
+	if again.ID == run.ID {
+		t.Error("two submits of one link share a job")
+	}
+}
+
+// A link's redirect carries the own add signed for the visitor's session key
+// (a guest behind RESOURCE_LINKS_REQUIRE_SIGN_IN opens what they added);
+// without a key it is the plain resource page, as before.
+func TestLinkRedirectCarriesTheOwnAdd(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	}), st)()
+	jobs.secret = "s"
+	redirectOf := func(query, ownKey string) string {
+		t.Helper()
+		if _, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+			&scripts.LoadArgs{Query: query, Link: true, OwnKey: ownKey, Source: "site"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range st.log(st.waitClosed(t, query)) {
+			if i.Level == job.Redirect {
+				return i.Location
+			}
+		}
+		t.Fatal("no redirect")
+		return ""
+	}
+	redirect := func(ownKey string) string { t.Helper(); return redirectOf("https://example.org/t/1", ownKey) }
+	loc := redirect("k")
+	tok, ok := strings.CutPrefix(loc, "/"+h+"?"+session.OwnAddParam+"=")
+	if !ok {
+		t.Fatalf("Location %q, want /%s?own=<token>", loc, h)
+	}
+	if err := session.CheckOwnAdd("s", tok, "k", h, time.Now()); err != nil {
+		t.Errorf("the redirect's token: %v", err)
+	}
+	if loc := redirect(""); loc != "/"+h {
+		t.Errorf("no own key: Location %q, want /%s", loc, h)
+	}
+	// A hash token wins (§4в): the hash's shared run, replayed to whoever
+	// loads it next, carries nobody's token.
+	if loc := redirectOf("https://example.org/dl/"+h+".torrent", "k"); loc != "/"+h {
+		t.Errorf("hash token: Location %q, want /%s", loc, h)
+	}
+	// No secret to sign with: the page still opens (for a guest, the sign-in).
+	jobs.secret = ""
+	if loc := redirect("k"); loc != "/"+h {
+		t.Errorf("unsigned: Location %q, want /%s", loc, h)
+	}
+}
+
+// rest-api's coded refusal of a link is the private card's path (texts:
+// Task 10), counted rejected.
+func TestLinkCodedRefusal(t *testing.T) {
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"x","code":"link_none"}`))
+	}), st)()
+	counted := loadOutcome(t, metrics.JobRejected)
+	if _, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+		&scripts.LoadArgs{Query: "https://example.org/t/1", Link: true, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	id := st.waitClosed(t, "the refusal")
+	if !hasItem(st.log(id), func(i job.LogItem) bool {
+		return i.Template == "load/errors/private" && strings.HasSuffix(i.Body, "link_none #log-load")
+	}) {
+		t.Errorf("no private card: %+v", st.log(id))
+	}
+	counted()
+}
+
+// leftBehind is everything a finished run kept where a visitor's address must
+// not be: the job log (Redis in production) and every logrus entry.
+func leftBehind(st *memStorage, id string, hook *test.Hook) string {
+	b, _ := json.Marshal(st.log(id))
+	out := string(b)
+	for _, e := range hook.AllEntries() {
+		out += e.Message + fmt.Sprint(e.Data)
+	}
+	return out
+}
+
+// The link is in the POST body and in this browser's answer only: never in
+// the job log (Redis), the logger, a card or an error (§11, Ф60 §15). The
+// old rest-api's refusal keeps scheme://host, as the form's refusal does.
+// rest-api's answers that quote the link (linktest.Answers) leave their
+// status and code, never their text.
+func TestLinkLeavesNoAddressBehind(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	const link = linktest.Link
+	type answer struct {
+		name, want string
+		hostOK     bool
+		answer     http.HandlerFunc
+		wait       time.Duration
+	}
+	answers := []answer{
+		{"opened", "", false, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{"id":"` + h + `"}`)) }, 0},
+		{"old rest-api", "", true, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"failed to parse torrent: x"}`))
+		}, 0},
+		{"no answer in time", "", false, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body) // else the server never notices the client gone
+			<-r.Context().Done()
+		}, 100 * time.Millisecond},
+	}
+	for _, a := range linktest.Answers {
+		answers = append(answers, answer{a.Name, a.Want, false, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(a.Status)
+			_, _ = w.Write([]byte(a.Body))
+		}, 0})
+	}
+	for _, c := range answers {
+		t.Run(c.name, func(t *testing.T) {
+			hook := test.NewGlobal()
+			st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+			jobs := testJobsWith(t, c.answer, st)()
+			_, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+				&scripts.LoadArgs{Query: link, Link: true, MagnetWait: c.wait, Source: "site"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := leftBehind(st, st.waitClosed(t, c.name), hook)
+			if left := linktest.LeftBehind(out, c.hostOK); len(left) > 0 {
+				t.Errorf("%q left behind:\n%s", left, out)
+			}
+			if !strings.Contains(out, c.want) {
+				t.Errorf("no %q in the error:\n%s", c.want, out)
+			}
+		})
+	}
+	// The ten-minute retry of a chosen torrent sends its pick again, or it
+	// gets the choice card back and the choice its ordinary minute.
+	d := newMagnetErrorData(&scripts.LoadArgs{Query: link, Link: true, Pick: h}, &scripts.MagnetError{Kind: "dead"}, "")
+	if d.Magnet != "" || d.Pick != h {
+		t.Errorf("the dead card of a link carries %q and pick %q, want nothing and %s", d.Magnet, d.Pick, h)
+	}
+	if out := magnetCard(t)("en", d); !strings.Contains(out, `<input type="hidden" name="pick" value="`+h+`" />`) {
+		t.Errorf("the retry sends no pick:\n%s", out)
+	}
+}
+
+func TestLinkLoadsPerPod(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	link := func() error {
+		_, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: "https://example.org/t/1", Link: true, Source: "site"})
+		return err
+	}
+	jobs.linkRuns.Store(linkJobsPerPod)
+	if err := link(); !errors.Is(err, ErrLinkBusy) || web.ClassifyError(err) != "link.busy" {
+		t.Fatalf("over the cap: %v", err)
+	}
+	// A refusal gives its slot back, or each one eats a slot for good.
+	if n := jobs.linkRuns.Load(); n != linkJobsPerPod {
+		t.Fatalf("after a refusal the pod holds %d slots, want %d", n, linkJobsPerPod)
+	}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: "magnet:?xt=urn:btih:" + h, Source: "site"}); err != nil {
+		t.Errorf("a magnet counts against the link cap: %v", err)
+	}
+	st.waitClosed(t, "the magnet")
+	jobs.linkRuns.Store(linkJobsPerPod - 1)
+	if err := link(); err != nil {
+		t.Fatal(err)
+	}
+	st.waitClosed(t, "the 20th link")
+	for deadline := time.Now().Add(2 * time.Second); jobs.linkRuns.Load() != linkJobsPerPod-1; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the slot was not given back: %d", jobs.linkRuns.Load())
+		}
+	}
+}
+
+// "Add it to My files" is advised only where uploads are on.
+func TestLinkCardOwnFileFollowsUploads(t *testing.T) {
+	pe := &api.PrivateError{Status: 422, Code: "link_file"}
+	off := privateRefusalCard(pe, false, false, "")
+	if off.OwnFile {
+		t.Errorf("uploads off: OwnFile %v", off.OwnFile)
+	}
+	on := privateRefusalCard(pe, false, true, "")
+	if !on.OwnFile || on.Target != "#log-load" {
+		t.Errorf("uploads on: %+v", on)
+	}
+}
+
+// The pick card holds names, sizes and infohashes: no magnet (a page's
+// magnets carry private trackers' keys) and no link, in the job log (Redis)
+// and in the logger alike. Its button sends the same link with pick.
+func TestLinkPickKeepsNoMagnet(t *testing.T) {
+	const h1, h2 = "0123456789abcdef0123456789abcdef01234567", "89abcdef0123456789abcdef0123456789abcdef"
+	const link = "https://tracker.invalid/forum/KEY0123?passkey=SECRET0"
+	var picks []string
+	hook := test.NewGlobal()
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		picks = append(picks, r.URL.Query().Get("pick"))
+		if r.URL.Query().Get("pick") == h2 {
+			_, _ = w.Write([]byte(`{"id":"` + h2 + `"}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"x","code":"link_several","candidates":[` +
+			`{"name":"One","size":7516192768,"infohash":"` + h1 + `"},{"name":"Two","size":2576980378,"infohash":"` + h2 + `"}]}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	counted := loadOutcome(t, metrics.JobRejected)
+	run, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Source: "site"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := st.waitClosed(t, "the pick")
+	counted()
+	l := st.log(id)
+	if !hasItem(l, func(i job.LogItem) bool { return i.Template == "load/errors/link_pick" && i.Body == "pick "+h1+" "+h2 }) {
+		t.Errorf("no pick card: %+v", l)
+	}
+	out := leftBehind(st, id, hook)
+	for _, w := range []string{"magnet:", "tracker.invalid", "KEY0123", "SECRET0"} {
+		if strings.Contains(out, w) {
+			t.Errorf("%q in the job log or the logger:\n%s", w, out)
+		}
+	}
+	if run.Cacheable() {
+		t.Error("the pick card is kept for replay")
+	}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Pick: h2, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	id = st.waitClosed(t, "the picked one")
+	if !hasItem(st.log(id), func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+h2 }) || picks[len(picks)-1] != h2 {
+		t.Errorf("the pick did not reach rest-api: %v %+v", picks, st.log(id))
+	}
+}

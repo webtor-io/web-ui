@@ -31,6 +31,23 @@ type PostArgs struct {
 	Claims      *api.Claims
 	MagnetWait  time.Duration
 	Debug       string
+	// Link is an http(s) address the form passes to rest-api (LINKS): the
+	// load job stores it as it is, and there is no hash before the job.
+	Link bool
+	// Pick is the infohash chosen on the link_several card, lowercase; the
+	// same link goes to rest-api with it. Only for a link.
+	Pick string
+}
+
+// errLinkRate is the form's link limiter turning a visitor away (link.rate).
+var errLinkRate = errors.New("too many links from this visitor")
+
+// claimsUID is the signed-in visitor's uid, "" for a guest.
+func claimsUID(c *gin.Context) string {
+	if cl := api.GetClaimsFromContext(c); cl != nil {
+		return cl.Uid
+	}
+	return ""
 }
 
 func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
@@ -40,10 +57,15 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	if query == "" {
 		query = web.MagnetPathQuery(c.Request.URL)
 	}
+	link := false
 	if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
-		// private tracker's key out of it.
-		if _, _, err := sv.ResolveQueryHash(query); err != nil {
+		// private tracker's key out of it. Under LINKS an http(s) address is
+		// not refused: rest-api opens it.
+		_, _, err := sv.ResolveQueryHash(query)
+		link = err != nil && s.linksOn && sv.IsLinkQuery(query, err)
+		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), err == nil || link)
+		if err != nil && !link {
 			return &PostArgs{Query: query}, sv.RefusedQuery(err, query)
 		}
 	}
@@ -87,7 +109,14 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		}
 	}
 
+	pick := ""
+	if link {
+		pv, _ := c.GetPostForm("pick")
+		pick, _ = sv.PickHash(pv)
+	}
+
 	return &PostArgs{
+		Pick:        pick,
 		File:        fd,
 		Query:       query,
 		Claims:      api.GetClaimsFromContext(c),
@@ -95,6 +124,7 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		HintVideoID: hintVideoID,
 		MagnetWait:  magnetWait,
 		Debug:       debug,
+		Link:        link,
 	}, nil
 }
 
@@ -117,19 +147,44 @@ func (s *Handler) post(c *gin.Context) {
 		web.RedirectWithError(c, errors.Wrap(err, "wrong args provided"))
 		return
 	}
+	// A link costs a probe of someone else's site (rest-api): ten, then six
+	// a minute per visitor (api.VisitorKey: the account when signed in, else
+	// the address the nearest proxy saw). A magnet
+	// costs nothing of the kind and is not counted.
+	if args.Link && s.linkLimiter != nil {
+		if _, ok := s.linkLimiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {
+			web.RedirectWithError(c, web.NewUserError("link.rate", errLinkRate))
+			return
+		}
+	}
 
-	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), &scripts.LoadArgs{
+	la := &scripts.LoadArgs{
 		Query:       args.Query,
 		File:        args.File,
 		HintVideoID: args.HintVideoID,
 		MagnetWait:  args.MagnetWait,
 		Debug:       args.Debug,
+		Link:        args.Link,
+		Pick:        args.Pick,
 		Source:      "site",
-	})
+	}
+	// A link has no hash until rest-api answers inside the job: the job
+	// signs its redirect for this session's key instead (session.OwnKey).
+	if args.Link && s.keepsOwnAdds(c) {
+		la.OwnKey = session.OwnKey(c)
+	}
+	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), la)
 	if errors.Is(err, context.Canceled) {
 		// The client left before its job was queued: nobody to answer.
 		// web.ErrorHandler records it as 499.
 		_ = c.Error(err)
+		return
+	}
+	// A refusal with its own key (the pod's cap on link loads) keeps it:
+	// ClassifyError reads the key off a *UserError only when unwrapped.
+	var ue *web.UserError
+	if errors.As(err, &ue) {
+		web.RedirectWithError(c, ue)
 		return
 	}
 	if err != nil {
@@ -138,12 +193,9 @@ func (s *Handler) post(c *gin.Context) {
 	}
 
 	// The visitor's own add, by infohash: what the resource page and the
-	// magnet link check. Not for a signed-in visitor under
-	// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who
-	// opens every link anyway: the list is never evicted from the session
-	// (4096 bytes), per-file track choices are, and 50 hashes left room for
-	// three files' choices instead of eight.
-	if !s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth()) {
+	// magnet link check. A link has no hash yet: its infohash comes from
+	// rest-api inside the job, and its own add rides on the redirect.
+	if hash != "" && s.keepsOwnAdds(c) {
 		session.AddResource(c, hash)
 	}
 
@@ -155,6 +207,16 @@ func (s *Handler) post(c *gin.Context) {
 	}
 
 	s.tb.Build("index").HTML(http.StatusAccepted, web.NewContext(c).WithData(newPostData(loadJob, args)))
+}
+
+// keepsOwnAdds says whether this visitor's own adds are kept in the session:
+// only where something reads them. Not for a signed-in visitor under
+// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who opens
+// every link anyway: the list is never evicted from the session (4096
+// bytes), per-file track choices are, and 50 hashes left room for three
+// files' choices instead of eight.
+func (s *Handler) keepsOwnAdds(c *gin.Context) bool {
+	return !s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth())
 }
 
 // newPostData is the page a submit answers with: the view it was submitted

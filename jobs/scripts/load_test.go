@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
@@ -22,6 +23,7 @@ import (
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/web"
@@ -262,5 +264,77 @@ func TestDebugMagnetPrivate(t *testing.T) {
 	me, card := err.(*MagnetError)
 	if !card || me.Kind != "private" || !errors.Is(err, api.ErrPrivateMagnet) {
 		t.Fatalf("err=%v, want the private card with api.ErrPrivateMagnet inside", err)
+	}
+}
+
+// A URL carrying a standalone 40-hex token is read as that infohash before
+// it is read as an address, with LINKS on too (§4в): rest-api gets the magnet.
+func TestLinkKeepsTheHashTokenPath(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	args := &LoadArgs{Query: "https://tracker.invalid/dl/" + h + ".torrent", Link: true, Source: "site"}
+	_, hash, err := Load(nil, nil, &web.Context{Lang: "en"}, args)
+	if err != nil || hash != h || args.Link {
+		t.Fatalf("hash %q link %v err %v: want the infohash path", hash, args.Link, err)
+	}
+	args = &LoadArgs{Query: "https://example.org/t/1", Link: false, Source: "embed"}
+	if _, _, err := Load(nil, nil, &web.Context{Lang: "en"}, args); !errors.Is(err, common.ErrQueryWebPage) {
+		t.Errorf("a link without the form's mark: %v", err)
+	}
+}
+
+func TestStoreLinkOutcomes(t *testing.T) {
+	for _, c := range []struct {
+		name, link, key string
+		answer          func(w http.ResponseWriter, r *http.Request)
+	}{
+		{"old rest-api, a page", "https://tracker.invalid/t/KEY0123?passkey=SECRET0", "error.webpage_url", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"failed to parse torrent: bencode: syntax error"}`))
+		}},
+		{"old rest-api, a .torrent", "https://tracker.invalid/dl/KEY0123/a.torrent", "error.torrent_url", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"failed to parse torrent: bencode: syntax error"}`))
+		}},
+		{"rest-api limiter", "https://example.org/t/1", "", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"error":"x","code":"link_rate"}`))
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(c.answer))
+			defer srv.Close()
+			s := testLoadScript(t, srv, &api.Claims{})
+			s.args = &LoadArgs{Query: c.link, Link: true}
+			_, err := s.storeLink(context.Background(), job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil))
+			if c.key != "" {
+				if got := web.ClassifyError(err); got != c.key {
+					t.Errorf("ClassifyError = %s, want %s (%v)", got, c.key, err)
+				}
+				if msg := err.Error(); strings.Contains(msg, "KEY0123") || strings.Contains(msg, "SECRET0") {
+					t.Errorf("the error keeps the path or the query: %s", msg)
+				}
+				return
+			}
+			var pe *api.PrivateError
+			if !errors.As(err, &pe) || pe.Code != "link_rate" || pe.RetryAfter != "60" {
+				t.Errorf("err %#v", err)
+			}
+		})
+	}
+}
+
+func TestStoreLinkWaitIsTheDeadCard(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body) // else the server never notices the client gone
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	s := testLoadScript(t, srv, &api.Claims{})
+	s.args = &LoadArgs{Query: "https://example.org/t/1", Link: true, MagnetWait: 100 * time.Millisecond}
+	_, err := s.storeLink(context.Background(), job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil))
+	var me *MagnetError
+	if !errors.As(err, &me) || me.Kind != "dead" || me.Long {
+		t.Fatalf("err %#v, want the dead card", err)
 	}
 }

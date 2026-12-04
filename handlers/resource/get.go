@@ -468,6 +468,22 @@ func (s *Handler) get(c *gin.Context) {
 		s.notFound(c, err)
 		return
 	}
+	// A link's own add, signed by its load job for this session's key
+	// (session.OwnKey). Once read, valid or not, the token leaves the URL:
+	// the same path and query without it, so it stays out of the address
+	// bar, the history, analytics and a sign-in's return URL.
+	if q := c.Request.URL.Query(); q.Has(session.OwnAddParam) {
+		if s.keepsOwnAdds(c) {
+			session.AddOwnFromToken(c, s.secret, q.Get(session.OwnAddParam), args.ID, time.Now())
+		}
+		q.Del(session.OwnAddParam)
+		loc := i18n.LangPath(i18n.GetLang(c), c.Request.URL.EscapedPath())
+		if len(q) > 0 {
+			loc += "?" + q.Encode()
+		}
+		c.Redirect(http.StatusFound, loc)
+		return
+	}
 	if !s.useDirectLinks && !s.hasAccessPermission(c, args) {
 		// Redirect to homepage instead of showing error
 		c.Redirect(http.StatusFound, "/")

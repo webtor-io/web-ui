@@ -22,6 +22,9 @@
         <h3 class="font-semibold text-base text-base-content leading-snug">{{ t $.Lang (or .Data.Title "private.page.title") }}</h3>
     </div>
     <p class="text-sm text-w-sub mt-3 leading-relaxed">{{ t $.Lang .Data.Key }}</p>
+    {{- if .Data.OwnFile }}
+    <p class="text-sm text-w-sub mt-2 leading-relaxed">{{ t $.Lang "link.ownFile" }}</p>
+    {{- end }}
     {{- if .Data.VaultKept }}
     <p class="text-sm text-w-sub mt-2 leading-relaxed">{{ t $.Lang "private.page.vaultKept" }}</p>
     {{- end }}

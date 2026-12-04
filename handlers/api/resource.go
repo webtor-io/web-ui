@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 	restapi "github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/private_torrent"
 )
@@ -27,6 +29,11 @@ const maxResourceBody = 8 << 20
 //	@Description	resource id (its infohash) that every other endpoint takes. A magnet is resolved against the
 //	@Description	BitTorrent network first, which can take minutes for a torrent nobody is seeding.
 //	@Description
+//	@Description	Where links are enabled on the server, the body may also be the `http://` or `https://` address of a
+//	@Description	page or of a `.torrent`: the server reads it and opens the torrent. A page with several torrents
+//	@Description	answers 422 `link_several` with `candidates` (name, size, infohash); send the same body again with
+//	@Description	`pick` set to the infohash of one of them.
+//	@Description
 //	@Description	Storing does **not** add the torrent to your library — `POST /library` does, and takes the id this
 //	@Description	returns.
 //	@Description
@@ -35,17 +42,18 @@ const maxResourceBody = 8 << 20
 //	@Accept			*/*
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource	body		string	true	"Raw .torrent bytes, or a magnet URI"	example(magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource	body		string	true	"Raw .torrent bytes, a magnet URI, or the http(s) address of a page or a .torrent"	example(magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			pick		query		string	false	"Infohash of one of the candidates of a 422 link_several; send the same body"
 //	@Success		200			{object}	services.ResourceResponse
-//	@Failure		400			{object}	libapi.ErrorResponse
+//	@Failure		400			{object}	libapi.ErrorResponse	"Bad request; `pick` that is not a 40-hex infohash"
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse
-//	@Failure		403			{object}	libapi.ErrorResponse	"A private torrent you may not use: code `private_torrent` (`reason`: `sign_in`, `no_record` or `token_in_query`), `private_torrent_file` (its .torrent is never served) or `private_unavailable`; or the plan does not allow it (`forbidden`)"
+//	@Failure		403			{object}	libapi.ErrorResponse	"A private torrent you may not use: code `private_torrent` (`reason`: `sign_in`, `no_record` or `token_in_query`), `private_torrent_file` (its .torrent is never served) or `private_unavailable`; links are switched off on this server (`link_door`); or the plan does not allow it (`forbidden`)"
 //	@Failure		404			{object}	libapi.ErrorResponse	"The torrent could not be fetched"
 //	@Failure		408			{object}	libapi.ErrorResponse	"A magnet took too long to resolve"
-//	@Failure		422			{object}	libapi.ErrorResponse	"A private torrent refused on upload: code `private_needs_account`, `private_no_tracker`, `private_too_many_trackers`, `private_magnet` (a magnet without a tracker: upload its .torrent file or use a magnet that includes the tracker), `private_tracker_refused` (`reason`: `key`, `account`, `unregistered`, `client` or `other`) or `private_unavailable`"
+//	@Failure		422			{object}	libapi.ErrorResponse	"A private torrent refused on upload: code `private_needs_account`, `private_no_tracker`, `private_too_many_trackers`, `private_magnet` (a magnet without a tracker: upload its .torrent file or use a magnet that includes the tracker), `private_tracker_refused` (`reason`: `key`, `account`, `unregistered`, `client` or `other`) or `private_unavailable`. A link: `link_none`, `link_listing`, `link_several` (with `candidates`; repeat the body with `pick`), `link_protected`, `link_refused`, `link_timeout`, `link_local`, `link_file`, `link_cloud`, `link_platform` or `link_signed`"
 //	@Failure		503			{object}	libapi.ErrorResponse	"A private torrent could not be checked now: code `private_verify_unavailable` (the `Retry-After` header says when to try again) or `store_outdated`"
-//	@Failure		429			{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait"
+//	@Failure		429			{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait; for a link `link_rate` or `link_busy`"
 //	@Router			/resource [post]
 func (s *Handler) postResource(c *gin.Context) {
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, maxResourceBody+1))
@@ -55,7 +63,7 @@ func (s *Handler) postResource(c *gin.Context) {
 	}
 	if len(body) == 0 {
 		s.abort(c, libapi.NewError(http.StatusBadRequest, libapi.CodeBadRequest,
-			"the body must be a .torrent file or a magnet uri", nil))
+			"the body must be a .torrent file, a magnet uri or a link", nil))
 		return
 	}
 	if len(body) > maxResourceBody {
@@ -63,9 +71,28 @@ func (s *Handler) postResource(c *gin.Context) {
 		return
 	}
 	private_torrent.LogUpload(body, auth.GetUserFromContext(c), "api")
-	res, aerr := s.api.StoreResource(c.Request.Context(), restapi.GetClaimsFromContext(c), body)
+	pick := ""
+	if q, ok := c.GetQuery("pick"); ok {
+		if pick, ok = common.PickHash(q); !ok {
+			s.abort(c, libapi.NewError(http.StatusBadRequest, libapi.CodeBadRequest,
+				"pick must be the 40-hex infohash of a candidate", nil))
+			return
+		}
+	}
+	res, aerr := s.api.StoreResourcePick(c.Request.Context(), restapi.GetClaimsFromContext(c), body, pick)
 	if aerr != nil {
-		s.abort(c, upstreamError(aerr, "failed to store the resource"))
+		e := upstreamError(aerr, "failed to store the resource")
+		// The body's first 8 bytes say whether it is a link: no copy of an
+		// 8 MiB .torrent.
+		if b := bytes.TrimSpace(body); common.IsHTTPLink(string(b[:min(len(b), len("https://"))])) {
+			// rest-api's text may quote the link it was sent: the log and
+			// the answer carry its status and code instead (docs/api.md, Links).
+			e.Err = errors.New(restapi.LinkFailure(aerr))
+			if errors.As(aerr, new(*restapi.PrivateError)) {
+				e.Message = "failed to store the resource by link"
+			}
+		}
+		s.abort(c, e)
 		return
 	}
 	if res == nil {
@@ -359,7 +386,7 @@ func upstreamError(err error, message string) *libapi.Error {
 		if msg == "" {
 			msg = "private torrent refused"
 		}
-		return &libapi.Error{Status: pe.Status, Code: pe.Code, Message: msg, Reason: pe.Reason, RetryAfter: pe.RetryAfter, Err: err}
+		return &libapi.Error{Status: pe.Status, Code: pe.Code, Message: msg, Reason: pe.Reason, Candidates: pe.Candidates, RetryAfter: pe.RetryAfter, Err: err}
 	}
 	e := strings.ToLower(err.Error())
 	switch {

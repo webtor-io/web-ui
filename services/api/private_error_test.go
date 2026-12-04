@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"flag"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -203,6 +205,65 @@ func TestIsPrivateRefusal(t *testing.T) {
 	} {
 		if got := IsPrivateRefusal(c.err); got != c.want {
 			t.Errorf("%s: IsPrivateRefusal = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestStoreResourcePickSendsPick(t *testing.T) {
+	const link = "https://example.org/t/1-name"
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	var gotPick, gotBody string
+	s := restAPIStub(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotPick, gotBody = r.URL.Query().Get("pick"), string(b)
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	})
+	if res, err := s.StoreResourcePick(context.Background(), &Claims{}, []byte(link), h); err != nil || res == nil || res.ID != h {
+		t.Fatalf("res %+v err %v", res, err)
+	}
+	if gotPick != h || gotBody != link {
+		t.Errorf("pick %q body %q", gotPick, gotBody)
+	}
+	if _, _ = s.StoreResource(context.Background(), &Claims{}, []byte(link)); gotPick != "" {
+		t.Errorf("StoreResource sent pick %q", gotPick)
+	}
+}
+
+func TestLinkSeveralCarriesCandidates(t *testing.T) {
+	const body = `{"error":"x","code":"link_several","candidates":[` +
+		`{"name":"First","size":7516192768,"infohash":"0123456789abcdef0123456789abcdef01234567"},` +
+		`{"name":"Second","size":2576980378,"infohash":"89abcdef0123456789abcdef0123456789abcdef"}]}`
+	for call, err := range refusalsOf(t, http.StatusUnprocessableEntity, body, "") {
+		var pe *PrivateError
+		want := []LinkCandidate{
+			{"First", 7516192768, "0123456789abcdef0123456789abcdef01234567"},
+			{"Second", 2576980378, "89abcdef0123456789abcdef0123456789abcdef"},
+		}
+		if !errors.As(err, &pe) || pe.Code != CodeLinkSeveral || !reflect.DeepEqual(pe.Candidates, want) {
+			t.Errorf("%s: %#v", call, err)
+		}
+	}
+	for call, err := range refusalsOf(t, http.StatusUnprocessableEntity, `{"error":"x","code":"link_none"}`, "") {
+		var pe *PrivateError
+		if !errors.As(err, &pe) || pe.Candidates != nil {
+			t.Errorf("%s: candidates on link_none: %#v", call, err)
+		}
+	}
+}
+
+// rest-api before the link branch reads an address as a .torrent and answers
+// 400 without a code: typed, with the text it always had.
+func TestBadRequestWithoutCode(t *testing.T) {
+	for call, err := range refusalsOf(t, http.StatusBadRequest, `{"error":"failed to parse torrent: bencode: syntax error"}`, "") {
+		var bre *BadRequestError
+		if !errors.As(err, &bre) || err.Error() != "failed to parse torrent: bencode: syntax error" {
+			t.Errorf("%s: %#v %q", call, err, err)
+		}
+	}
+	for _, err := range refusalsOf(t, http.StatusBadRequest, `not json`, "") {
+		var bre *BadRequestError
+		if errors.As(err, &bre) {
+			t.Errorf("an unreadable body became a BadRequestError: %v", err)
 		}
 	}
 }

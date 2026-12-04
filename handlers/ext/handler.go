@@ -2,6 +2,7 @@ package ext
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/services/common"
@@ -52,10 +53,19 @@ type MagnetData struct {
 // which redirects here) caught a click on: it submits it to POST / itself.
 func (s *Handler) magnet(c *gin.Context) {
 	magnet := c.Query("url")
+	hash, _, err := common.ResolveQueryHash(magnet)
+	// The page submits url to POST / by itself, so any site could send a
+	// visitor here to add a web link (LINKS) in their name: a link goes home
+	// without the page, with the form's refusal of it (error.webpage_url,
+	// error.torrent_url). A magnet and a bare infohash (/show?magnet=) do not.
+	if errors.Is(err, common.ErrQueryWebPage) || errors.Is(err, common.ErrQueryTorrentURL) {
+		web.RedirectWithErrorAndPath(c, "/", common.RefusedQuery(err, magnet))
+		return
+	}
 	// The same rule as the /magnet:?… route, or a change of prefix would get
 	// around it (MAGNET_LINKS_REQUIRE_SIGN_IN). One without a readable
 	// infohash renders as before: POST / answers it.
-	if hash, _, err := common.ResolveQueryHash(magnet); err == nil && !s.links.MayFollowMagnet(c, hash) {
+	if err == nil && !s.links.MayFollowMagnet(c, hash) {
 		web.SignInFirst(c, "magnet", "ext", session.ReasonMagnetLinks)
 		return
 	}

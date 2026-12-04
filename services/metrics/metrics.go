@@ -78,6 +78,7 @@ type set struct {
 	vodRoute   *prometheus.CounterVec
 	statusView *prometheus.CounterVec
 	dlReady    *prometheus.CounterVec
+	linkOpened *prometheus.CounterVec
 }
 
 func newSet(r prometheus.Registerer) *set {
@@ -140,7 +141,12 @@ func newSet(r prometheus.Registerer) *set {
 			Namespace: namespace, Name: "download_ready_total",
 			Help: "Download jobs that ended in the card with the download link, by kind (file; dir = a TAR/ZIP archive) and whether the content was cached. The denominator of the Umami download-start click. A replay of a finished job is not counted.",
 		}, []string{"kind", "cached"}),
+		linkOpened: f.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "link_opened_total",
+			Help: "Links the form passed (LINKS) that rest-api opened, by kind (torrent: a page or .torrent that became a torrent). Exists at 0.",
+		}, []string{"kind"}),
 	}
+	s.linkOpened.WithLabelValues(LinkKindTorrent).Add(0)
 	for _, k := range []string{"file", "dir"} {
 		for _, c := range []string{"true", "false"} {
 			s.dlReady.WithLabelValues(k, c).Add(0)
@@ -461,4 +467,14 @@ func campaignLabel(c string) string {
 		return "paywall"
 	}
 	return "other"
+}
+
+// LinkKindTorrent is a link (a web page or a .torrent) that rest-api opened as
+// a torrent: the one kind of url-import's first stage.
+const LinkKindTorrent = "torrent"
+
+// LinkOpened counts one link the form passed that rest-api opened. kind is
+// a Link* constant, never anything from the request.
+func LinkOpened(kind string) {
+	std.linkOpened.WithLabelValues(kind).Inc()
 }

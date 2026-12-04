@@ -200,6 +200,31 @@ Two consequences of the same flattening are worth knowing:
   torrent could exist under two identities — one in the store and the library,
   another in the Vault — and a delete issued in the other case would miss.
 
+## Links
+
+Where links are enabled on the server (`LINKS`; rest-api opens them with its
+`LINK_DOORS`), the body of `POST /resource` may also be the `http://` or
+`https://` address of a page or of a `.torrent`: the server reads it and opens
+the torrent. The address is never logged or echoed back. rest-api's error
+text may quote it in any form (the host in another case, other escaping, a
+`user:pass@`), so for a link neither the log nor the answer carries that
+text: the error is rest-api's status and code alone (`api.LinkFailure`,
+e.g. `status=500`, `status=422 code=link_timeout`), and the `message` of a
+coded refusal is ours (`failed to store the resource by link`). Covered by
+`TestPostResourceLinkLeavesNoAddress`.
+
+- A page with several torrents answers `422 link_several` with
+  `error.candidates` — `[{"name", "size", "infohash"}]`. Send **the same body
+  again** with `?pick=<infohash>` of one of them. `pick` is 40 hex in any case
+  (lower-cased before it goes on); anything else is `400 bad_request` and never
+  reaches rest-api. Covered by `TestPostResourcePick`.
+- Refusals, passed on with rest-api's status, code, `reason` and
+  `Retry-After`: `403 link_door` (links are off
+  here); `422 link_none`, `link_listing`, `link_several`, `link_protected`,
+  `link_refused`, `link_timeout`, `link_local`, `link_file`, `link_cloud`,
+  `link_platform`, `link_signed`; `429 link_rate` and `link_busy` with
+  `Retry-After`.
+
 ## Library
 
 `type` maps onto the same queries the library UI's tabs use

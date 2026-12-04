@@ -162,3 +162,25 @@ func TestExtMagnet_Renders(t *testing.T) {
 		}
 	}
 }
+
+// The page submits what it is given to POST / by itself, so a GET from any
+// site would add a web link (LINKS) in the visitor's name: such a url goes
+// home without a page. A magnet and a bare infohash, which /show?magnet=
+// embeds send, render as before.
+func TestExtMagnetPassesNoWebLink(t *testing.T) {
+	h := extRouter(t, session.ResourceLinks{}, nil)
+	for link, key := range map[string]string{"https://example.org/t/1": "error.webpage_url", "https://example.org/t/1.torrent": "error.torrent_url"} {
+		w := get(h, "/ext/magnet?url="+url.QueryEscape(link), page)
+		loc, _ := url.Parse(w.Header().Get("Location"))
+		if w.Code != http.StatusFound || loc == nil || loc.Path != "/" || loc.Query().Get("err") != key ||
+			strings.Contains(loc.String(), "example.org") || strings.Contains(w.Body.String(), "example.org") {
+			t.Errorf("%s: status %d Location %q body %q, want 302 / with %s, without the link", link, w.Code, w.Header().Get("Location"), w.Body.String(), key)
+		}
+	}
+	for _, m := range []string{"magnet:?xt=urn:btih:" + linkHash, linkHash} {
+		w := get(h, "/ext/magnet?url="+url.QueryEscape(m), page)
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "[ext][magnet="+m+"]") {
+			t.Errorf("%s: status %d body %q, want the page", m, w.Code, w.Body.String())
+		}
+	}
+}

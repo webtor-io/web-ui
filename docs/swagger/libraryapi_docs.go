@@ -608,7 +608,7 @@ const docTemplatelibraryapi = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Takes a ` + "`" + `.torrent` + "`" + ` file or a magnet URI in the request body and puts it in the store, returning the\nresource id (its infohash) that every other endpoint takes. A magnet is resolved against the\nBitTorrent network first, which can take minutes for a torrent nobody is seeding.\n\nStoring does **not** add the torrent to your library — ` + "`" + `POST /library` + "`" + ` does, and takes the id this\nreturns.\n\nIdentical in shape to rest-api's ` + "`" + `POST /resource/` + "`" + `.",
+                "description": "Takes a ` + "`" + `.torrent` + "`" + ` file or a magnet URI in the request body and puts it in the store, returning the\nresource id (its infohash) that every other endpoint takes. A magnet is resolved against the\nBitTorrent network first, which can take minutes for a torrent nobody is seeding.\n\nWhere links are enabled on the server, the body may also be the ` + "`" + `http://` + "`" + ` or ` + "`" + `https://` + "`" + ` address of a\npage or of a ` + "`" + `.torrent` + "`" + `: the server reads it and opens the torrent. A page with several torrents\nanswers 422 ` + "`" + `link_several` + "`" + ` with ` + "`" + `candidates` + "`" + ` (name, size, infohash); send the same body again with\n` + "`" + `pick` + "`" + ` set to the infohash of one of them.\n\nStoring does **not** add the torrent to your library — ` + "`" + `POST /library` + "`" + ` does, and takes the id this\nreturns.\n\nIdentical in shape to rest-api's ` + "`" + `POST /resource/` + "`" + `.",
                 "consumes": [
                     "*/*"
                 ],
@@ -622,13 +622,19 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "example": "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10",
-                        "description": "Raw .torrent bytes, or a magnet URI",
+                        "description": "Raw .torrent bytes, a magnet URI, or the http(s) address of a page or a .torrent",
                         "name": "resource",
                         "in": "body",
                         "required": true,
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Infohash of one of the candidates of a 422 link_several; send the same body",
+                        "name": "pick",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -639,7 +645,7 @@ const docTemplatelibraryapi = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Bad request; ` + "`" + `pick` + "`" + ` that is not a 40-hex infohash",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
@@ -657,7 +663,7 @@ const docTemplatelibraryapi = `{
                         }
                     },
                     "403": {
-                        "description": "A private torrent you may not use: code ` + "`" + `private_torrent` + "`" + ` (` + "`" + `reason` + "`" + `: ` + "`" + `sign_in` + "`" + `, ` + "`" + `no_record` + "`" + ` or ` + "`" + `token_in_query` + "`" + `), ` + "`" + `private_torrent_file` + "`" + ` (its .torrent is never served) or ` + "`" + `private_unavailable` + "`" + `; or the plan does not allow it (` + "`" + `forbidden` + "`" + `)",
+                        "description": "A private torrent you may not use: code ` + "`" + `private_torrent` + "`" + ` (` + "`" + `reason` + "`" + `: ` + "`" + `sign_in` + "`" + `, ` + "`" + `no_record` + "`" + ` or ` + "`" + `token_in_query` + "`" + `), ` + "`" + `private_torrent_file` + "`" + ` (its .torrent is never served) or ` + "`" + `private_unavailable` + "`" + `; links are switched off on this server (` + "`" + `link_door` + "`" + `); or the plan does not allow it (` + "`" + `forbidden` + "`" + `)",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
@@ -675,13 +681,13 @@ const docTemplatelibraryapi = `{
                         }
                     },
                     "422": {
-                        "description": "A private torrent refused on upload: code ` + "`" + `private_needs_account` + "`" + `, ` + "`" + `private_no_tracker` + "`" + `, ` + "`" + `private_too_many_trackers` + "`" + `, ` + "`" + `private_magnet` + "`" + ` (a magnet without a tracker: upload its .torrent file or use a magnet that includes the tracker), ` + "`" + `private_tracker_refused` + "`" + ` (` + "`" + `reason` + "`" + `: ` + "`" + `key` + "`" + `, ` + "`" + `account` + "`" + `, ` + "`" + `unregistered` + "`" + `, ` + "`" + `client` + "`" + ` or ` + "`" + `other` + "`" + `) or ` + "`" + `private_unavailable` + "`" + `",
+                        "description": "A private torrent refused on upload: code ` + "`" + `private_needs_account` + "`" + `, ` + "`" + `private_no_tracker` + "`" + `, ` + "`" + `private_too_many_trackers` + "`" + `, ` + "`" + `private_magnet` + "`" + ` (a magnet without a tracker: upload its .torrent file or use a magnet that includes the tracker), ` + "`" + `private_tracker_refused` + "`" + ` (` + "`" + `reason` + "`" + `: ` + "`" + `key` + "`" + `, ` + "`" + `account` + "`" + `, ` + "`" + `unregistered` + "`" + `, ` + "`" + `client` + "`" + ` or ` + "`" + `other` + "`" + `) or ` + "`" + `private_unavailable` + "`" + `. A link: ` + "`" + `link_none` + "`" + `, ` + "`" + `link_listing` + "`" + `, ` + "`" + `link_several` + "`" + ` (with ` + "`" + `candidates` + "`" + `; repeat the body with ` + "`" + `pick` + "`" + `), ` + "`" + `link_protected` + "`" + `, ` + "`" + `link_refused` + "`" + `, ` + "`" + `link_timeout` + "`" + `, ` + "`" + `link_local` + "`" + `, ` + "`" + `link_file` + "`" + `, ` + "`" + `link_cloud` + "`" + `, ` + "`" + `link_platform` + "`" + ` or ` + "`" + `link_signed` + "`" + `",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait; for a link ` + "`" + `link_rate` + "`" + ` or ` + "`" + `link_busy` + "`" + `",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
@@ -1315,6 +1321,20 @@ const docTemplatelibraryapi = `{
         }
     },
     "definitions": {
+        "api.LinkCandidate": {
+            "type": "object",
+            "properties": {
+                "infohash": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                }
+            }
+        },
         "libapi.DeviceCodeRequest": {
             "type": "object",
             "properties": {
@@ -1379,6 +1399,13 @@ const docTemplatelibraryapi = `{
         "libapi.Error": {
             "type": "object",
             "properties": {
+                "candidates": {
+                    "description": "Candidates are the torrents a 422 link_several offers: send the same\nbody again with pick set to the infohash of one of them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/api.LinkCandidate"
+                    }
+                },
                 "code": {
                     "type": "string",
                     "example": "not_found"

@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
@@ -41,6 +44,26 @@ func loadJobID(c *web.Context, args *scripts.LoadArgs, hash string) string {
 	return fmt.Sprintf("%x", sha1.Sum([]byte(key)))
 }
 
+// linkJobID is a link's load job id: its own run on every submit. The link
+// has no hash before rest-api answers, and loadJobID would give every
+// address in a language one id, sha1("/<lang>"); the link itself is not a
+// key either, since it must not reach the job store. A guest's uid is empty.
+func linkJobID(c *web.Context) string {
+	uid := ""
+	if c.ApiClaims != nil {
+		uid = c.ApiClaims.Uid
+	}
+	return fmt.Sprintf("%x", sha1.Sum([]byte("link/"+uid+"/"+uuid.NewV4().String())))
+}
+
+// linkJobsPerPod is how many link runs one pod holds at once. A link run
+// waits on rest-api's probe of someone else's site, up to ten minutes; past
+// the cap a link is turned away (link.busy) instead of queueing.
+const linkJobsPerPod = 20
+
+// ErrLinkBusy is a link turned away by linkJobsPerPod.
+var ErrLinkBusy = errors.New("too many link loads on this pod")
+
 // uploadKey says which uploads are one: the same load job id (hash, lang,
 // uid) and the same bytes. A guest's uid is empty, as in the id.
 func uploadKey(id string, file []byte) string {
@@ -69,6 +92,9 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		return
 	}
 	id := loadJobID(c, args, hash)
+	if args.Link {
+		id = linkJobID(c)
+	}
 	// An upload purges, so each one used to start its own run, and a browser
 	// that sent one file three times had rest-api read and parse it three
 	// times at once. The same bytes from the same caller while a run is in
@@ -83,6 +109,17 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 			return j, hash, nil
 		}
 	}
+	// A link takes a slot (linkJobsPerPod) for its run, given back when the
+	// script ends, or when ctx does for a run the job store refused (the
+	// script never starts); ctx ends 60 s after the run.
+	release := func() {}
+	if args.Link {
+		if s.linkRuns.Add(1) > linkJobsPerPod {
+			s.linkRuns.Add(-1)
+			return nil, "", web.NewUserError("link.busy", ErrLinkBusy)
+		}
+		release = sync.OnceFunc(func() { s.linkRuns.Add(-1) })
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	perUser := perUserLoad(args)
 	// A load job's log is kept in Redis, so a second visit replays the first
@@ -92,14 +129,16 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 	// Purge drops the stored log first.
 	purge := args.MagnetWait > 0 || args.Debug != "" || args.File != nil
 	j = s.q.GetOrCreate("load").Enqueue(ctx, cancel, id, job.NewScript(func(j *job.Job) (err error) {
+		defer release()
 		if key != "" {
 			defer s.uploadDone(key, j)
 		}
-		if perUser {
+		if perUser || args.Link {
 			// Not kept for replay: the same user's next magnet may carry a
 			// new passkey and must reach rest-api. Not purge on every magnet
 			// either: /magnet:?… loads on every GET, and a reload would send
-			// it to rest-api again.
+			// it to rest-api again. A link's run has an id nobody asks for
+			// again (linkJobID): kept, its log would only sit in the store.
 			j.DoNotCache()
 		}
 		err = ls.Run(ctx, j)
@@ -113,6 +152,9 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		}
 		var pe *api.PrivateError
 		if errors.As(err, &pe) {
+			if pe.Code == api.CodeLinkSeveral && len(pe.Candidates) > 0 {
+				return s.renderLinkPick(c, j, args, pe)
+			}
 			return s.renderPrivateError(c, j, pe, hash)
 		}
 		if err != nil {
@@ -128,9 +170,12 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 				j.Done()
 			}
 		}
-		j.Redirect(web.LangURL(c.Lang, "/"+rID), s.T(c, "job.redirecting"))
+		j.Redirect(web.LangURL(c.Lang, s.resourcePath(j, args, rID)), s.T(c, "job.redirecting"))
 		return
 	}), purge, s.errorFormatter(c))
+	if args.Link {
+		context.AfterFunc(ctx, release)
+	}
 	if key != "" {
 		if s.uploads == nil {
 			s.uploads = map[string]*job.Job{}
@@ -141,6 +186,24 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		context.AfterFunc(ctx, func() { s.uploadDone(key, j) })
 	}
 	return
+}
+
+// resourcePath is where a finished load goes: the resource page, and for a
+// link with an own key (a guest under RESOURCE_LINKS_REQUIRE_SIGN_IN) the
+// session's own add signed for that key, which the page records. A failed
+// signature costs the guest the sign-in page, not the load. Only a link's
+// own run: a query whose hash token won (scripts.Load clears Link) runs the
+// hash's shared run, whose log is replayed to every later visitor.
+func (s *Jobs) resourcePath(j *job.Job, args *scripts.LoadArgs, rID string) string {
+	if !args.Link || args.OwnKey == "" {
+		return "/" + rID
+	}
+	tok, err := session.SignOwnAdd(s.secret, args.OwnKey, rID, time.Now())
+	if err != nil {
+		j.Warn(err)
+		return "/" + rID
+	}
+	return "/" + rID + "?" + session.OwnAddParam + "=" + tok
 }
 
 // MagnetErrorData feeds templates/views/load/errors/magnet.html.
@@ -155,18 +218,28 @@ type MagnetErrorData struct {
 	// and a magnet's tr= can carry a private tracker's passkey. The retry
 	// takes the query from the log host, which was rendered for this
 	// browser only (partials/load/progress.html, progressLog.js).
-	Magnet      string
+	Magnet string
+	// Pick is a link's chosen torrent (link_several), sent with the retry:
+	// an infohash, as the choice card holds.
+	Pick        string
 	HintVideoID string
 }
 
 func newMagnetErrorData(args *scripts.LoadArgs, me *scripts.MagnetError, hash string) *MagnetErrorData {
-	return &MagnetErrorData{
+	d := &MagnetErrorData{
 		Kind:        me.Kind,
 		WaitedSec:   int(me.Waited.Round(time.Second).Seconds()),
 		Long:        me.Long,
 		Magnet:      "magnet:?xt=urn:btih:" + hash,
 		HintVideoID: args.HintVideoID,
 	}
+	if args.Link {
+		// A link has no hash before rest-api answers; the retry takes the
+		// link from the log host and sends it with magnet-wait=long, and
+		// with the pick that led here.
+		d.Magnet, d.Pick = "", args.Pick
+	}
+	return d
 }
 
 // magnetErrKey is the err_key a magnet card is counted under in "user error
@@ -201,6 +274,15 @@ func (s *Jobs) renderMagnetError(c *web.Context, j *job.Job, args *scripts.LoadA
 	return nil
 }
 
+// privateRefusalCard is the card of a refusal in the load log. The advice
+// "add it to My files" is given only where uploads are on.
+func privateRefusalCard(pe *api.PrivateError, signedIn, uploadsOn bool, hash string) *web.PrivateRefusal {
+	r := web.NewPrivateRefusal(pe, signedIn, hash)
+	r.Target = "#log-load"
+	r.OwnFile = r.OwnFile && uploadsOn
+	return r
+}
+
 // renderPrivateError shows rest-api's answer named by a code (Р13) as the
 // private card: why, and the way out, an account or the user's own .torrent.
 // Not the dead card: no peer and no retry change it. Not kept for replay: a
@@ -211,8 +293,7 @@ func (s *Jobs) renderMagnetError(c *web.Context, j *job.Job, args *scripts.LoadA
 // error for 503/429 (Р6), and the card is not followed by a red line.
 func (s *Jobs) renderPrivateError(c *web.Context, j *job.Job, pe *api.PrivateError, hash string) error {
 	j.DoNotCache()
-	r := web.NewPrivateRefusal(pe, c.User != nil && c.User.HasAuth(), hash)
-	r.Target = "#log-load"
+	r := privateRefusalCard(pe, c.User != nil && c.User.HasAuth(), s.uploadsOn, hash)
 	log.WithError(pe).WithField("err_key", r.Key).Info("user error shown")
 	tpl := s.tb.Build("load/errors/private").WithLayoutBody(`{{ template "main" . }}`)
 	str, err := tpl.ToString(c.WithData(r))
@@ -221,5 +302,28 @@ func (s *Jobs) renderPrivateError(c *web.Context, j *job.Job, pe *api.PrivateErr
 	}
 	j.Fail()
 	j.Custom("load/errors/private", strings.TrimSpace(str))
+	return job.Shown(pe)
+}
+
+// LinkPickData feeds templates/views/load/errors/link_pick.html.
+type LinkPickData struct {
+	Candidates  []api.LinkCandidate
+	HintVideoID string
+}
+
+// renderLinkPick shows a link_several answer as a choice by name and size.
+// The card goes to the job log (Redis): names, sizes and infohashes only, no
+// magnet (a page's magnets carry private trackers' keys) and no link; the
+// button's form takes the link from the browser (data-load-query) and adds
+// the pick. Not kept for replay: a link's run is not (Task 5).
+func (s *Jobs) renderLinkPick(c *web.Context, j *job.Job, args *scripts.LoadArgs, pe *api.PrivateError) error {
+	log.WithError(pe).WithField("err_key", "link.several").Info("user error shown")
+	tpl := s.tb.Build("load/errors/link_pick").WithLayoutBody(`{{ template "main" . }}`)
+	str, err := tpl.ToString(c.WithData(&LinkPickData{Candidates: pe.Candidates, HintVideoID: args.HintVideoID}))
+	if err != nil {
+		return err
+	}
+	j.Fail()
+	j.Custom("load/errors/link_pick", strings.TrimSpace(str))
 	return job.Shown(pe)
 }

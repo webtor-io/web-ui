@@ -219,6 +219,9 @@ func ClassifyError(err error) string {
 // private .torrent file reads "not available" (S28): the code and reason
 // still reach the JSON API as they are.
 func privateErrKey(pe *api.PrivateError) string {
+	if strings.HasPrefix(pe.Code, api.LinkCodePrefix) {
+		return linkErrKey(pe.Code)
+	}
 	switch pe.Code {
 	case api.CodePrivateTorrent:
 		switch pe.Reason {
@@ -355,4 +358,23 @@ func routeRefusalKey(tr *api.TranscoderRefusal) string {
 	// "", no_declaration, probe_failed on a 415, a reason this build does
 	// not know yet: the old text.
 	return ""
+}
+
+// linkCodes are the codes rest-api names for a link in Э1 (url-import): the
+// closed set, each with its own text under "link.". A code of a later stage
+// that has no text yet (link_norange, ...) reads the old webpage text, never
+// a raw key.
+var linkCodes = map[string]bool{
+	"none": true, "listing": true, "several": true, "protected": true,
+	"refused": true, "timeout": true, "local": true, "file": true,
+	"cloud": true, "platform": true, "signed": true, "door": true,
+	"rate": true, "busy": true,
+}
+
+func linkErrKey(code string) string {
+	rest := strings.TrimPrefix(code, api.LinkCodePrefix)
+	if linkCodes[rest] {
+		return "link." + rest
+	}
+	return "error.webpage_url"
 }

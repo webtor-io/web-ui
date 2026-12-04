@@ -110,6 +110,23 @@ same way (`jobs/jobs.go`). A page that shows `ErrKey` with a plain `t` would
 print `<no value>` for the count, so a new render point for this key needs
 `ErrArgs` too.
 
+## Link survey (url-import E0 0.2, 7 days)
+
+`LINK_SURVEY_SECRET` (flag `--link-survey-secret`) turns on one log line,
+`link survey`, for every web link pasted into the form (`surface=form`) or
+shared to `/share` (`surface=share`), accepted or refused. A web link is a
+string without spaces that starts with `http://`, `https://` or `www.`, or is
+a host with a path (`example.org/t/1`; `Sintel.mkv` is not one). Fields:
+`scheme` (`http`, `https`, `none`), `path` (`root`, `torrent_file`,
+`media_ext`, `page`, `other`), `hex40` (a standalone 40-hex token in it),
+`signed_in`, `accepted`, `query_len`, `url_mac` and `visitor_mac` (the first
+32 hex of HMAC-SHA256 keyed with the secret, over the normalized address and
+the visitor key). There is no host, path, query or visitor address in the
+line. Empty secret: the survey is off, and the start line says so
+(`link survey: off, LINK_SURVEY_SECRET is not set`). Count it with one
+`logcli` export per day, not one query for 7 days: heavy queries have taken
+Loki down. The secret and `linkSurvey` are removed after the 7 days.
+
 Why these rules:
 
 - **Nothing shorter than 40 hex is cut out of a longer string.** The old rule
@@ -196,6 +213,31 @@ case.
 | `upload.gone` (404) | `handlers/resource/get.go` `uploadGone`: the viewer's own upload, rest-api 404 or 403 `no_record`, the viewer's library row there; the home page answers 404 (`docs/status_and_caching.md`) | the upload's files are gone: a temporary upload evicted, a Vault copy no longer funded | the text says what keeps an upload: Save to Vault |
 | `vault.uploadNotice` | `handlers/vault/remove.go`: removing the pledge of an upload, before the freeze check | an upload's Vault copy is its only one, its pledge is not removed | delete the upload to get the VP back |
 | `vault.uploadEmpty` | `vault.ErrUploadEmpty` through `handlers/vault/add.go` `pledgeErr`: rest-api shows no finished file (JSON API: 409 `conflict`) | there is nothing to save yet | finish uploading a file first |
+
+## Links (url-import Э1, 2026-12)
+
+Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_norange`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
+
+| Code (HTTP) | Key | Heading | What happened | What the user can do |
+|---|---|---|---|---|
+| `link_none` (422) | `link.none` | `link.title` | the page has no magnet and no .torrent | paste a magnet or a page that has one |
+| `link_listing` (422) | `link.listing` | `link.title` | a catalogue page, many torrents | open one torrent's page |
+| `link_several` (422) | `link.several` | `link.title` | several torrents; with `candidates` the load job draws the choice card `load/errors/link_pick` instead (`Jobs.renderLinkPick`: names, sizes, infohashes, no magnet and no link in the job log; one form per candidate posts `pick=<infohash>` to `/` into `#log-load`, the link comes from `data-load-query`; `bindArgs` keeps `pick` only as 40 hex via `common.PickHash`; Umami `link-pick`; not kept for replay); without candidates the ordinary card | pick one |
+| `link_protected` (422) | `link.protected` | `link.title` | the site guards against automated access | open the page in a browser, copy the magnet |
+| `link_refused` (422) | `link.refused` | `link.title` | the site refused | the same |
+| `link_timeout` (422) | `link.timeout` | `link.title` | the site did not answer in time | try later |
+| `link_local` (422) | `link.local` | `link.title` | the address leads into a private network | a public address |
+| `link_file` (422) | `link.file` | `link.title` | a link to a file, not a torrent | own file: My files (if uploads are on) |
+| `link_cloud` (422) | `link.cloud` | `link.title` | a cloud drive page | own file: My files (if uploads are on) |
+| `link_platform` (422) | `link.platform` | `link.title` | a video service | none here |
+| `link_signed` (422) | `link.signed` | `link.title` | the address carries an access key | a link without it |
+| `link_door` (403) | `link.door` | `link.title` | rest-api has links off | nothing |
+| `link_rate` (429) | `link.rate` | `link.titleWait` | too many links in a row | wait a minute |
+| `link_busy` (429) | `link.busy` | `link.titleWait` | the site or the service is busy | try later |
+
+The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure reads `error.load_failed` and carries rest-api's status alone, `failed to load resource by link: status=500` (`api.LinkFailure`; the Go type of a failure with no answer), never its text, which may quote the link in any form (host case, escaping, `user:pass@`). The address is in no log, key or card. `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
+
+Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
 
 ## Route refusals (HEVC passthrough, 2026-09)
 

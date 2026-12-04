@@ -115,9 +115,13 @@ with several on, the strictest wins:
 
 "Added themselves" means through this site in this browser: the form, and a
 `/magnet:?…` or `/share` link that `MAGNET_LINKS_REQUIRE_SIGN_IN` lets
-through. The list lives in the session cookie, which lasts 30 days from the
-session's last write, and keeps the last 50 adds. It is kept only where
-something reads it: for anonymous visitors under
+through. A link to a torrent page or a `.torrent` file through the form
+(`LINKS`) counts too: it has no infohash until rest-api answers, so the load
+job's redirect carries a token (`?own=`, ten minutes) signed for a key this
+session holds, and the page records the add from it, then redirects to the
+same URL without the token; in another browser the token opens nothing. The list lives in the session cookie, which lasts 30
+days from the session's last write, and keeps the last 50 adds. It is kept
+only where something reads it: for anonymous visitors under
 `RESOURCE_LINKS_REQUIRE_SIGN_IN` or `MAGNET_LINKS_REQUIRE_SIGN_IN`, and for
 everyone with `USE_DIRECT_LINKS` off.
 
@@ -158,6 +162,31 @@ nothing either and is logged once at start. Each refusal is logged at info as
 `magnet_links_require_sign_in` with `surface=magnet` for the `/magnet:` route
 or `surface=ext` for `/ext/magnet`) and the `status` answered. Nothing of the
 torrent is logged.
+
+### Link survey
+
+`LINK_SURVEY_SECRET` (empty: off) makes web-ui log one `link survey` line per
+web link pasted into the form or shared to `/share`: its shape and keyed
+hashes, never the address. Removed after 7 days of collection. See
+`docs/user_errors.md`, «Link survey».
+
+### Links to torrent pages (`LINKS`)
+
+`LINKS` (off by default) lets the form take the `http://` or `https://`
+address of a torrent's page or of a `.torrent` file. web-ui passes it to
+rest-api as the body of `POST /resource`; rest-api fetches it and answers
+with the torrent behind it, which the load job opens as it opens a magnet.
+Off, such an address gets the refusal it always had (`error.webpage_url`,
+`error.torrent_url`). On or off, an address without a scheme (`www.…`) is
+refused as before, and one with a standalone 40-hex token is read as that
+infohash, as before.
+
+Whether rest-api opens links at all is its own switch, `LINK_DOORS`: in
+front of a rest-api whose doors do not list this site, a link gets
+rest-api's `link_door` refusal. Each submit of a link is a load job of its
+own (no lookup by hash, never replayed to the next visitor). At start
+web-ui logs `links: on` or `links: off, LINKS is not set`; links rest-api
+opened are counted in `webui_link_opened_total` (`docs/metrics.md`).
 
 ## Usage
 

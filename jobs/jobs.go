@@ -2,18 +2,21 @@ package j
 
 import (
 	"sync"
+	"sync/atomic"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/thumbnail"
+	"github.com/webtor-io/web-ui/services/uploads"
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -87,9 +90,16 @@ type Jobs struct {
 	cacheIndex    scripts.CacheIndexer
 	warmup        scripts.WarmupSettings
 	grace         scripts.GraceSettings
+	// secret is SESSION_SECRET: a link's redirect carries the own add signed
+	// with it (session.SignOwnAdd).
+	secret string
+	// uploadsOn is uploads.Enabled: the own-files advice of a link's card.
+	uploadsOn bool
 	// uploads are the upload runs in flight, by uploadKey (Load).
 	uploadsMu sync.Mutex
 	uploads   map[string]*job.Job
+	// linkRuns are the link runs this pod holds a slot for (linkJobsPerPod).
+	linkRuns atomic.Int32
 }
 
 // T translates a message key using the language from web.Context.
@@ -139,5 +149,7 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
+		secret:    c.String(common.SessionSecretFlag),
+		uploadsOn: uploads.Enabled(c),
 	}
 }

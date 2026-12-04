@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
@@ -278,6 +280,120 @@ func TestLinksRequireSignIn_AddRecordedOnlyWhenRead(t *testing.T) {
 	on := linksRouter(t, true)
 	if w := postAdd(on); !addedHere(t, on, sessionCookie(w)) {
 		t.Error("anonymous, flag on: the add was not recorded")
+	}
+}
+
+// A link (LINKS) has no hash before its job: the own-add list gets no empty
+// entry, the one the visitor would carry for nothing.
+func TestLinkPostAddsNoEmptyHash(t *testing.T) {
+	r := linksRouterPG(t, true, nil, &cs.PG{}, "--"+common.LinksFlag)
+	r.GET("/test/added-empty", func(c *gin.Context) { c.String(http.StatusOK, strconv.FormatBool(session.AddedResource(c, ""))) })
+	w := do(r, http.MethodPost, "/", "", map[string]string{"form": "resource=" + url.QueryEscape("https://example.org/t/1")})
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("status %d, want 202", w.Code)
+	}
+	if do(r, http.MethodGet, "/test/added-empty", sessionCookie(w), nil).Body.String() != "false" {
+		t.Error("the link went into the own-add list as an empty hash")
+	}
+}
+
+// followOwn opens target, a page URL carrying an own-add token: it must
+// answer 302 to want, the same URL without the token, and followOwn opens
+// that with the session cookie the 302 set. It returns the page and the
+// cookie.
+func followOwn(t *testing.T, r http.Handler, target, want, cookie string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	w := do(r, http.MethodGet, target, cookie, page)
+	if w.Code != http.StatusFound || w.Header().Get("Location") != want {
+		t.Fatalf("GET %s: status %d Location %q, want 302 to %s", target, w.Code, w.Header().Get("Location"), want)
+	}
+	if c := sessionCookie(w); c != "" {
+		cookie = c
+	}
+	return do(r, http.MethodGet, want, cookie, page), cookie
+}
+
+// toSignIn says w sends the visitor to the login form.
+func toSignIn(w *httptest.ResponseRecorder) bool {
+	return w.Code == http.StatusFound && strings.HasPrefix(w.Header().Get("Location"), "/login?")
+}
+
+// A guest's own add by link: the job that resolved it signs the redirect
+// with the session's own key, and the page takes it as the session's add,
+// then sends the browser to the same URL without the token, so the token
+// stays out of the address bar, history and analytics. The token opens
+// nothing in another browser (№ 3а; the wall is on since 2026-12-02).
+func TestLinksRequireSignIn_LinkAddOpens(t *testing.T) {
+	r := linksRouterPG(t, true, nil, &cs.PG{})
+	r.GET("/test/ownkey", func(c *gin.Context) { c.String(http.StatusOK, session.OwnKey(c)) })
+	w := do(r, http.MethodGet, "/test/ownkey", "", nil)
+	cookie, key := cookieOf(t, w), w.Body.String()
+	tok, err := session.SignOwnAdd("test-secret", key, linkHash, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, cookie := followOwn(t, r, "/"+linkHash+"?own="+tok+"&x=1", "/"+linkHash+"?x=1", cookie)
+	assertOpens(t, opened)
+	assertOpens(t, do(r, http.MethodGet, "/"+linkHash, cookie, page)) // the add stays
+	if w, _ := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, ""); !toSignIn(w) {
+		t.Errorf("no session: status %d Location %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
+	}
+	other := cookieOf(t, do(r, http.MethodGet, "/test/ownkey", "", nil))
+	if w, _ := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, other); !toSignIn(w) {
+		t.Errorf("another session: status %d Location %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
+	}
+	// The page's language stays: it is the path's prefix, gone from the
+	// request's path by the time the handler reads it.
+	ru := map[string]string{"X-Lang": "ru"}
+	if w := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, "", ru); w.Header().Get("Location") != "/ru/"+linkHash {
+		t.Errorf("ru: Location %q, want /ru/%s", w.Header().Get("Location"), linkHash)
+	}
+}
+
+// Signed in by the time the link's page opens: the page opens anyway, and
+// the token does not put the torrent into the session's own-add list.
+func TestLinkAddNotKeptSignedIn(t *testing.T) {
+	db := pgtest.Start(t)
+	r := linksRouterPG(t, true, &models.User{UserID: uuid.NewV4()}, pgtest.CS(t, db))
+	r.GET("/test/ownkey", func(c *gin.Context) { c.String(http.StatusOK, session.OwnKey(c)) })
+	w := do(r, http.MethodGet, "/test/ownkey", "", nil)
+	cookie, key := cookieOf(t, w), w.Body.String()
+	tok, err := session.SignOwnAdd("test-secret", key, linkHash, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, cookie := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, cookie)
+	assertOpens(t, opened)
+	if addedHere(t, r, cookie) {
+		t.Error("signed in: the token's add was recorded")
+	}
+}
+
+// A link's POST gives the session its own key only where the own add is
+// read: a guest behind the wall. With no wall and direct links on, nothing
+// reads it, and the session carries nothing for it.
+func TestLinkPostKeepsAnOwnKey(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		wall bool
+		want string
+	}{
+		{"wall on", true, "true"},
+		{"no wall", false, "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := linksRouterPG(t, tc.wall, nil, &cs.PG{}, "--"+common.LinksFlag)
+			r.GET("/test/haskey", func(c *gin.Context) {
+				c.String(http.StatusOK, strconv.FormatBool(sessions.Default(c).Get("own-key") != nil))
+			})
+			w := do(r, http.MethodPost, "/", "", map[string]string{"form": "resource=" + url.QueryEscape("https://example.org/t/1")})
+			if w.Code != http.StatusAccepted {
+				t.Fatalf("status %d, want 202", w.Code)
+			}
+			if got := do(r, http.MethodGet, "/test/haskey", sessionCookie(w), nil).Body.String(); got != tc.want {
+				t.Errorf("own key kept: %s, want %s", got, tc.want)
+			}
+		})
 	}
 }
 

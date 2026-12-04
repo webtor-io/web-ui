@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,6 +19,7 @@ import (
 	"github.com/urfave/cli"
 
 	restapi "github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/api/linktest"
 	"github.com/webtor-io/web-ui/services/libapi"
 )
 
@@ -167,6 +169,7 @@ func TestUpstreamPrivateEnvelope(t *testing.T) {
 		{"/resource", "POST", 422, `{"error":"x","code":"private_tracker_refused","reason":"account"}`, "", 422, "private_tracker_refused", "account"},
 		{"/resource", "POST", 503, `{"error":"x","code":"private_verify_unavailable"}`, "5", 503, "private_verify_unavailable", ""},
 		{"/resource", "POST", 429, `{"error":"x"}`, "60", 429, "rate_limited", ""},
+		{"/resource", "POST", 429, `{"error":"x","code":"link_rate"}`, "60", 429, "link_rate", ""},
 		{"/resource/" + hash, "GET", 403, `{"error":"restricted"}`, "", 403, "forbidden", ""},
 	} {
 		// representatives only (S32): the full code table is TestRestAPIPrivateCodes (Task 1)
@@ -252,6 +255,95 @@ func TestGetResourceKeepsPrivate(t *testing.T) {
 		}
 		if res.Private == nil || *res.Private != want {
 			t.Errorf("rest-api said private=%t, the API answered %s", want, w.Body.String())
+		}
+	}
+}
+
+func TestPostResourcePick(t *testing.T) {
+	const h = "89abcdef0123456789abcdef0123456789abcdef"
+	const link = "https://example.org/t/1-name"
+	var seen []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.Query().Get("pick"))
+		if r.URL.Query().Get("pick") == "" {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"error":"x","code":"link_several","candidates":[{"name":"One","size":7,"infohash":"` + h + `"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	}))
+	defer upstream.Close()
+	hd := newRestAPIHandler(t, upstream)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), restapi.ClaimsContext{}, &restapi.Claims{}))
+		c.Next()
+	})
+	r.POST("/resource", hd.postResource)
+	post := func(q string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/resource"+q, strings.NewReader(link)))
+		return w
+	}
+	w := post("")
+	var res struct {
+		Error struct {
+			Code       string `json:"code"`
+			Candidates []struct {
+				Name     string `json:"name"`
+				Size     int64  `json:"size"`
+				Infohash string `json:"infohash"`
+			} `json:"candidates"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != 422 || res.Error.Code != "link_several" ||
+		len(res.Error.Candidates) != 1 || res.Error.Candidates[0].Infohash != h || res.Error.Candidates[0].Size != 7 {
+		t.Fatalf("status %d body %s", w.Code, w.Body.String())
+	}
+	if w := post("?pick=" + strings.ToUpper(h)); w.Code != 200 || seen[len(seen)-1] != h {
+		t.Errorf("pick: status %d, rest-api saw %q", w.Code, seen[len(seen)-1])
+	}
+	n := len(seen)
+	for _, q := range []string{"?pick=zzz", "?pick="} {
+		if w := post(q); w.Code != 400 || len(seen) != n {
+			t.Errorf("a bad pick %q: status %d, reached rest-api: %v", q, w.Code, len(seen) != n)
+		}
+	}
+}
+
+// rest-api's error may quote the link it was sent, in any form: the API's
+// log and its answer carry its status and code instead (docs/api.md, Links).
+func TestPostResourceLinkLeavesNoAddress(t *testing.T) {
+	for _, a := range linktest.Answers {
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(a.Status)
+			_, _ = w.Write([]byte(a.Body))
+		}))
+		hd := newRestAPIHandler(t, upstream)
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		r.Use(func(c *gin.Context) {
+			c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), restapi.ClaimsContext{}, &restapi.Claims{}))
+			c.Next()
+		})
+		r.POST("/resource", hd.postResource)
+		hook := test.NewGlobal()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/resource", strings.NewReader(" "+linktest.Link+"\n")))
+		upstream.Close()
+		logged := ""
+		for _, e := range hook.AllEntries() {
+			logged += e.Message + fmt.Sprint(e.Data)
+		}
+		if logged == "" || w.Code < 400 {
+			t.Fatalf("%s: status %d, no log line: nothing to check", a.Name, w.Code)
+		}
+		if left := linktest.LeftBehind(w.Body.String()+logged, false); len(left) > 0 {
+			t.Errorf("%s: %q left behind:\n%s\n%s", a.Name, left, w.Body.String(), logged)
+		}
+		if !strings.Contains(logged, a.Want) {
+			t.Errorf("%s: no %q in the log:\n%s", a.Name, a.Want, logged)
 		}
 	}
 }
