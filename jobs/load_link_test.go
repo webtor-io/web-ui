@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/api/linktest"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/metrics/metricstest"
@@ -159,41 +159,35 @@ func leftBehind(st *memStorage, id string, hook *test.Hook) string {
 // The link is in the POST body and in this browser's answer only: never in
 // the job log (Redis), the logger, a card or an error (§11, Ф60 §15). The
 // old rest-api's refusal keeps scheme://host, as the form's refusal does.
+// rest-api's answers that quote the link (linktest.Answers) leave their
+// status and code, never their text.
 func TestLinkLeavesNoAddressBehind(t *testing.T) {
 	const h = "0123456789abcdef0123456789abcdef01234567"
-	const link = "https://user:pw@tracker.invalid/dl/KEY0123/a.torrent?passkey=SECRET0"
-	for _, c := range []struct {
-		name   string
-		hostOK bool
-		answer http.HandlerFunc
-		wait   time.Duration
-	}{
-		{"opened", false, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{"id":"` + h + `"}`)) }, 0},
-		{"coded refusal", false, func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			_, _ = w.Write([]byte(`{"error":"x","code":"link_refused"}`))
-		}, 0},
-		{"old rest-api", true, func(w http.ResponseWriter, r *http.Request) {
+	const link = linktest.Link
+	type answer struct {
+		name, want string
+		hostOK     bool
+		answer     http.HandlerFunc
+		wait       time.Duration
+	}
+	answers := []answer{
+		{"opened", "", false, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{"id":"` + h + `"}`)) }, 0},
+		{"old rest-api", "", true, func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error":"failed to parse torrent: x"}`))
 		}, 0},
-		{"no answer in time", false, func(w http.ResponseWriter, r *http.Request) {
+		{"no answer in time", "", false, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.ReadAll(r.Body) // else the server never notices the client gone
 			<-r.Context().Done()
 		}, 100 * time.Millisecond},
-		// rest-api's text is kept, the link it quotes is not: as sent and
-		// escaped in an error with no code, and in a body that is not JSON,
-		// which the client prints as decimal bytes.
-		{"500 quoting the link", false, func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(http.StatusInternalServerError)
-			b, _ := json.Marshal(map[string]string{"error": "failed to fetch " + link + " (" + url.QueryEscape(link) + ", " + url.PathEscape(link) + ")"})
-			_, _ = w.Write(b)
-		}, 0},
-		{"502 not JSON", false, func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(http.StatusBadGateway)
-			_, _ = w.Write([]byte("bad gateway: " + link))
-		}, 0},
-	} {
+	}
+	for _, a := range linktest.Answers {
+		answers = append(answers, answer{a.Name, a.Want, false, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(a.Status)
+			_, _ = w.Write([]byte(a.Body))
+		}, 0})
+	}
+	for _, c := range answers {
 		t.Run(c.name, func(t *testing.T) {
 			hook := test.NewGlobal()
 			st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
@@ -204,17 +198,11 @@ func TestLinkLeavesNoAddressBehind(t *testing.T) {
 				t.Fatal(err)
 			}
 			out := leftBehind(st, st.waitClosed(t, c.name), hook)
-			words := []string{"KEY0123", "SECRET0", "user:pw", "/dl/"}
-			if !c.hostOK {
-				words = append(words, "tracker.invalid")
+			if left := linktest.LeftBehind(out, c.hostOK); len(left) > 0 {
+				t.Errorf("%q left behind:\n%s", left, out)
 			}
-			for _, w := range words {
-				// As text, and as the decimal bytes a []byte prints with %v.
-				for _, f := range []string{w, strings.Trim(fmt.Sprint([]byte(w)), "[]")} {
-					if strings.Contains(out, f) {
-						t.Errorf("%q is left behind:\n%s", f, out)
-					}
-				}
+			if !strings.Contains(out, c.want) {
+				t.Errorf("no %q in the error:\n%s", c.want, out)
 			}
 		})
 	}

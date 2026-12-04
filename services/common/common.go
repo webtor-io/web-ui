@@ -98,24 +98,6 @@ func RefusedQuery(err error, query string) error {
 	return errors.Wrapf(err, "wrong resource provided query_len=%d query=%q", len(query), q)
 }
 
-// CutLink is text with link, an http(s) address sent to rest-api, replaced by
-// <link>: as typed (trimmed), escaped as a query value or a path segment, and
-// as the decimal bytes a []byte prints with %v (api.errorFromResponse's
-// body= of an answer that is not JSON). rest-api's error may quote what it
-// was sent, and a link's path and query can hold a private tracker's key.
-// Anything that is not an http(s) link (a magnet, a .torrent's bytes) is left
-// as it is.
-func CutLink(text, link string) string {
-	link = strings.TrimSpace(link)
-	if !hasPrefixFold(link, "http://") && !hasPrefixFold(link, "https://") {
-		return text
-	}
-	for _, f := range []string{link, url.QueryEscape(link), url.PathEscape(link), strings.Trim(fmt.Sprint([]byte(link)), "[]")} {
-		text = strings.ReplaceAll(text, f, "<link>")
-	}
-	return text
-}
-
 // hasSlash reports a "/" as typed, or percent-encoded once or twice, the way
 // a link pasted as a query value arrives.
 func hasSlash(s string) bool {
@@ -362,11 +344,14 @@ func isV2Digest(s string) bool {
 // not one inside other text, and not one with a standalone 40-hex token:
 // ResolveQueryHash took that as the infohash (err is nil), as before.
 func IsLinkQuery(query string, err error) bool {
-	if !errors.Is(err, ErrQueryWebPage) && !errors.Is(err, ErrQueryTorrentURL) {
-		return false
-	}
-	q := strings.TrimSpace(query)
-	return hasPrefixFold(q, "http://") || hasPrefixFold(q, "https://")
+	return (errors.Is(err, ErrQueryWebPage) || errors.Is(err, ErrQueryTorrentURL)) && IsHTTPLink(query)
+}
+
+// IsHTTPLink reports whether s, trimmed, starts with http:// or https://, in
+// any case: the bodies rest-api reads as an address.
+func IsHTTPLink(s string) bool {
+	s = strings.TrimSpace(s)
+	return hasPrefixFold(s, "http://") || hasPrefixFold(s, "https://")
 }
 
 func isWebURL(s string) bool {

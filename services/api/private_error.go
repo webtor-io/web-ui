@@ -116,7 +116,42 @@ func errorFromResponse(res *http.Response, body []byte, label string) error {
 		return fmt.Errorf("%w url=%v", ErrPrivateMagnet, label)
 	}
 	if perr != nil {
-		return errors.Wrapf(perr, "failed to parse status=%v body=%v url=%v", res.StatusCode, body, label)
+		return &UncodedError{Status: res.StatusCode, Err: errors.Wrapf(perr, "failed to parse status=%v body=%v url=%v", res.StatusCode, body, label)}
 	}
-	return errors.New(e.Error)
+	return &UncodedError{Status: res.StatusCode, Err: errors.New(e.Error)}
+}
+
+// UncodedError is rest-api's answer that names no code and has no type of its
+// own (a 5xx, a body that is not JSON): the text it always had, and the
+// status, which LinkFailure reports in its place.
+type UncodedError struct {
+	Status int
+	Err    error
+}
+
+func (e *UncodedError) Error() string { return e.Err.Error() }
+
+func (e *UncodedError) Unwrap() error { return e.Err }
+
+// LinkFailure is err, rest-api's failure to store a link, as a link's error
+// tells it: the status and code rest-api answered ("status=500",
+// "status=422 code=link_timeout"), or the Go type of a failure that got no
+// answer. Never rest-api's text or reason: either may quote the link in a
+// form no cut matches (the host's case, its escaping, a user:pass@).
+func LinkFailure(err error) string {
+	var pe *PrivateError
+	var se *UncodedError
+	switch {
+	case errors.As(err, &pe):
+		return fmt.Sprintf("status=%d code=%s", pe.Status, pe.Code)
+	case errors.As(err, &se):
+		return fmt.Sprintf("status=%d", se.Status)
+	case errors.As(err, new(*BadRequestError)):
+		return fmt.Sprintf("status=%d", http.StatusBadRequest)
+	case errors.Is(err, ErrForbidden):
+		return fmt.Sprintf("status=%d", http.StatusForbidden)
+	case errors.Is(err, ErrPrivateMagnet):
+		return fmt.Sprintf("status=%d", http.StatusUnprocessableEntity)
+	}
+	return fmt.Sprintf("%T", err)
 }

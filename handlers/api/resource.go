@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -80,12 +81,16 @@ func (s *Handler) postResource(c *gin.Context) {
 	}
 	res, aerr := s.api.StoreResourcePick(c.Request.Context(), restapi.GetClaimsFromContext(c), body, pick)
 	if aerr != nil {
-		// rest-api's text may quote a link it was sent: neither the log nor
-		// the answer carries it (docs/api.md, Links).
-		e, b := upstreamError(aerr, "failed to store the resource"), string(body)
-		e.Message = common.CutLink(e.Message, b)
-		if e.Err != nil {
-			e.Err = errors.New(common.CutLink(e.Err.Error(), b))
+		e := upstreamError(aerr, "failed to store the resource")
+		// The body's first 8 bytes say whether it is a link: no copy of an
+		// 8 MiB .torrent.
+		if b := bytes.TrimSpace(body); common.IsHTTPLink(string(b[:min(len(b), len("https://"))])) {
+			// rest-api's text may quote the link it was sent: the log and
+			// the answer carry its status and code instead (docs/api.md, Links).
+			e.Err = errors.New(restapi.LinkFailure(aerr))
+			if errors.As(aerr, new(*restapi.PrivateError)) {
+				e.Message = "failed to store the resource by link"
+			}
 		}
 		s.abort(c, e)
 		return

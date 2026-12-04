@@ -19,6 +19,7 @@ import (
 	"github.com/urfave/cli"
 
 	restapi "github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/api/linktest"
 	"github.com/webtor-io/web-ui/services/libapi"
 )
 
@@ -311,17 +312,13 @@ func TestPostResourcePick(t *testing.T) {
 	}
 }
 
-// rest-api's error may quote the link it was sent, path and key included:
-// the API's log and its answer carry neither (docs/api.md, Links).
+// rest-api's error may quote the link it was sent, in any form: the API's
+// log and its answer carry its status and code instead (docs/api.md, Links).
 func TestPostResourceLinkLeavesNoAddress(t *testing.T) {
-	const link = "https://user:pw@tracker.invalid/dl/KEY0123/a.torrent?passkey=SECRET0"
-	for _, answer := range []string{
-		`{"error":"failed to fetch ` + link + ` (` + url.QueryEscape(link) + `)"}`,
-		`{"error":"refused ` + link + `","code":"link_refused"}`,
-	} {
+	for _, a := range linktest.Answers {
 		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = w.Write([]byte(answer))
+			w.WriteHeader(a.Status)
+			_, _ = w.Write([]byte(a.Body))
 		}))
 		hd := newRestAPIHandler(t, upstream)
 		gin.SetMode(gin.TestMode)
@@ -333,19 +330,20 @@ func TestPostResourceLinkLeavesNoAddress(t *testing.T) {
 		r.POST("/resource", hd.postResource)
 		hook := test.NewGlobal()
 		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/resource", strings.NewReader(link)))
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/resource", strings.NewReader(" "+linktest.Link+"\n")))
 		upstream.Close()
-		out := w.Body.String()
+		logged := ""
 		for _, e := range hook.AllEntries() {
-			out += e.Message + fmt.Sprint(e.Data)
+			logged += e.Message + fmt.Sprint(e.Data)
 		}
-		if len(hook.AllEntries()) == 0 || w.Code < 400 {
-			t.Fatalf("%s: status %d, %d log lines: nothing to check", answer, w.Code, len(hook.AllEntries()))
+		if logged == "" || w.Code < 400 {
+			t.Fatalf("%s: status %d, no log line: nothing to check", a.Name, w.Code)
 		}
-		for _, f := range []string{"KEY0123", "SECRET0", "user:pw", "/dl/", "tracker.invalid"} {
-			if strings.Contains(out, f) {
-				t.Errorf("%s: %q is left behind:\n%s", answer, f, out)
-			}
+		if left := linktest.LeftBehind(w.Body.String()+logged, false); len(left) > 0 {
+			t.Errorf("%s: %q left behind:\n%s\n%s", a.Name, left, w.Body.String(), logged)
+		}
+		if !strings.Contains(logged, a.Want) {
+			t.Errorf("%s: no %q in the log:\n%s", a.Name, a.Want, logged)
 		}
 	}
 }
