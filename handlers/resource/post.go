@@ -135,7 +135,7 @@ func (s *Handler) post(c *gin.Context) {
 		return
 	}
 
-	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), &scripts.LoadArgs{
+	la := &scripts.LoadArgs{
 		Query:       args.Query,
 		File:        args.File,
 		HintVideoID: args.HintVideoID,
@@ -143,7 +143,13 @@ func (s *Handler) post(c *gin.Context) {
 		Debug:       args.Debug,
 		Link:        args.Link,
 		Source:      "site",
-	})
+	}
+	// A link has no hash until rest-api answers inside the job: the job
+	// signs its redirect for this session's key instead (session.OwnKey).
+	if args.Link && s.keepsOwnAdds(c) {
+		la.OwnKey = session.OwnKey(c)
+	}
+	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), la)
 	if errors.Is(err, context.Canceled) {
 		// The client left before its job was queued: nobody to answer.
 		// web.ErrorHandler records it as 499.
@@ -156,13 +162,9 @@ func (s *Handler) post(c *gin.Context) {
 	}
 
 	// The visitor's own add, by infohash: what the resource page and the
-	// magnet link check. Not for a signed-in visitor under
-	// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who
-	// opens every link anyway: the list is never evicted from the session
-	// (4096 bytes), per-file track choices are, and 50 hashes left room for
-	// three files' choices instead of eight. A link has no hash yet: its
-	// infohash comes from rest-api inside the job.
-	if hash != "" && (!s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth())) {
+	// magnet link check. A link has no hash yet: its infohash comes from
+	// rest-api inside the job, and its own add rides on the redirect.
+	if hash != "" && s.keepsOwnAdds(c) {
 		session.AddResource(c, hash)
 	}
 
@@ -174,6 +176,16 @@ func (s *Handler) post(c *gin.Context) {
 	}
 
 	s.tb.Build("index").HTML(http.StatusAccepted, web.NewContext(c).WithData(newPostData(loadJob, args)))
+}
+
+// keepsOwnAdds says whether this visitor's own adds are kept in the session:
+// only where something reads them. Not for a signed-in visitor under
+// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who opens
+// every link anyway: the list is never evicted from the session (4096
+// bytes), per-file track choices are, and 50 hashes left room for three
+// files' choices instead of eight.
+func (s *Handler) keepsOwnAdds(c *gin.Context) bool {
+	return !s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth())
 }
 
 // newPostData is the page a submit answers with: the view it was submitted

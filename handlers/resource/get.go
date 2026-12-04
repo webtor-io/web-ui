@@ -468,6 +468,11 @@ func (s *Handler) get(c *gin.Context) {
 		s.notFound(c, err)
 		return
 	}
+	// A link's own add, signed by its load job for this session's key
+	// (session.OwnKey): recorded before the checks below read it.
+	if raw := c.Query(session.OwnAddParam); raw != "" && s.keepsOwnAdds(c) {
+		session.AddOwnFromToken(c, s.secret, raw, args.ID, time.Now())
+	}
 	if !s.useDirectLinks && !s.hasAccessPermission(c, args) {
 		// Redirect to homepage instead of showing error
 		c.Redirect(http.StatusFound, "/")

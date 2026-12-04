@@ -8,6 +8,7 @@ import (
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
@@ -87,6 +88,9 @@ type Jobs struct {
 	cacheIndex    scripts.CacheIndexer
 	warmup        scripts.WarmupSettings
 	grace         scripts.GraceSettings
+	// secret is SESSION_SECRET: a link's redirect carries the own add signed
+	// with it (session.SignOwnAdd).
+	secret string
 	// uploads are the upload runs in flight, by uploadKey (Load).
 	uploadsMu sync.Mutex
 	uploads   map[string]*job.Job
@@ -139,5 +143,6 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
+		secret: c.String(common.SessionSecretFlag),
 	}
 }

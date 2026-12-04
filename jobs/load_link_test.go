@@ -12,6 +12,7 @@ import (
 
 	"github.com/sirupsen/logrus/hooks/test"
 
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/job"
@@ -69,6 +70,54 @@ func TestLinkLoad(t *testing.T) {
 	st.waitClosed(t, "the same link again")
 	if again.ID == run.ID {
 		t.Error("two submits of one link share a job")
+	}
+}
+
+// A link's redirect carries the own add signed for the visitor's session key
+// (a guest behind RESOURCE_LINKS_REQUIRE_SIGN_IN opens what they added);
+// without a key it is the plain resource page, as before.
+func TestLinkRedirectCarriesTheOwnAdd(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	}), st)()
+	jobs.secret = "s"
+	redirectOf := func(query, ownKey string) string {
+		t.Helper()
+		if _, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+			&scripts.LoadArgs{Query: query, Link: true, OwnKey: ownKey, Source: "site"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range st.log(st.waitClosed(t, query)) {
+			if i.Level == job.Redirect {
+				return i.Location
+			}
+		}
+		t.Fatal("no redirect")
+		return ""
+	}
+	redirect := func(ownKey string) string { t.Helper(); return redirectOf("https://example.org/t/1", ownKey) }
+	loc := redirect("k")
+	tok, ok := strings.CutPrefix(loc, "/"+h+"?"+session.OwnAddParam+"=")
+	if !ok {
+		t.Fatalf("Location %q, want /%s?own=<token>", loc, h)
+	}
+	if err := session.CheckOwnAdd("s", tok, "k", h, time.Now()); err != nil {
+		t.Errorf("the redirect's token: %v", err)
+	}
+	if loc := redirect(""); loc != "/"+h {
+		t.Errorf("no own key: Location %q, want /%s", loc, h)
+	}
+	// A hash token wins (§4в): the hash's shared run, replayed to whoever
+	// loads it next, carries nobody's token.
+	if loc := redirectOf("https://example.org/dl/"+h+".torrent", "k"); loc != "/"+h {
+		t.Errorf("hash token: Location %q, want /%s", loc, h)
+	}
+	// No secret to sign with: the page still opens (for a guest, the sign-in).
+	jobs.secret = ""
+	if loc := redirect("k"); loc != "/"+h {
+		t.Errorf("unsigned: Location %q, want /%s", loc, h)
 	}
 }
 

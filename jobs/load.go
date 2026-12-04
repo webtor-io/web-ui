@@ -12,6 +12,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
@@ -145,7 +146,7 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 				j.Done()
 			}
 		}
-		j.Redirect(web.LangURL(c.Lang, "/"+rID), s.T(c, "job.redirecting"))
+		j.Redirect(web.LangURL(c.Lang, s.resourcePath(j, args, rID)), s.T(c, "job.redirecting"))
 		return
 	}), purge, s.errorFormatter(c))
 	if key != "" {
@@ -158,6 +159,24 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		context.AfterFunc(ctx, func() { s.uploadDone(key, j) })
 	}
 	return
+}
+
+// resourcePath is where a finished load goes: the resource page, and for a
+// link with an own key (a guest under RESOURCE_LINKS_REQUIRE_SIGN_IN) the
+// session's own add signed for that key, which the page records. A failed
+// signature costs the guest the sign-in page, not the load. Only a link's
+// own run: a query whose hash token won (scripts.Load clears Link) runs the
+// hash's shared run, whose log is replayed to every later visitor.
+func (s *Jobs) resourcePath(j *job.Job, args *scripts.LoadArgs, rID string) string {
+	if !args.Link || args.OwnKey == "" {
+		return "/" + rID
+	}
+	tok, err := session.SignOwnAdd(s.secret, args.OwnKey, rID, time.Now())
+	if err != nil {
+		j.Warn(err)
+		return "/" + rID
+	}
+	return "/" + rID + "?" + session.OwnAddParam + "=" + tok
 }
 
 // MagnetErrorData feeds templates/views/load/errors/magnet.html.
