@@ -202,6 +202,7 @@ type Helper struct {
 	apiDocsURL     string
 	embedEnabled   bool
 	uploadsEnabled bool
+	linksEnabled   bool
 }
 
 func NewHelper(c *cli.Context) *Helper {
@@ -217,6 +218,7 @@ func NewHelper(c *cli.Context) *Helper {
 		apiDocsURL:     libapi.PublicEndpoint(c) + "/docs/index.html",
 		embedEnabled:   embed.Enabled(c),
 		uploadsEnabled: uploads.Enabled(c),
+		linksEnabled:   c.Bool(common.LinksFlag),
 	}
 }
 
@@ -224,6 +226,12 @@ func NewHelper(c *cli.Context) *Helper {
 // Template usage: {{ if uploadsEnabled }}
 func (s *Helper) UploadsEnabled() bool {
 	return s.uploadsEnabled
+}
+
+// LinksEnabled: does the form take web addresses (LINKS).
+// Template usage: {{ if linksEnabled }}
+func (s *Helper) LinksEnabled() bool {
+	return s.linksEnabled
 }
 
 // UploadOwned: is id an account's own upload.

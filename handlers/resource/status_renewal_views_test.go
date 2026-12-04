@@ -73,6 +73,7 @@ func TestStatusRenewalOnAnotherView(t *testing.T) {
 			"asset":    func(string) template.HTML { return "" },
 			// Uploads off: the drop zone takes torrents only.
 			"uploadsEnabled": func() bool { return false },
+			"linksEnabled":   func() bool { return false },
 			// Parsed, never run by the status slot.
 			"canonicalURL": stub, "demoMagnet": stub, "domain": stub, "has": stub,
 			"isPaid": stub, "promoOffer": stub, "seoFriendly": stub, "withContext": stub,

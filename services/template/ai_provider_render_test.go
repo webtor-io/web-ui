@@ -14,12 +14,13 @@ import (
 // the configured keys (aiProvider), never a fixed one: production runs on
 // OpenAI with an empty Anthropic key, and both pages named Anthropic.
 
-func renderPrivacy(t *testing.T, provider string, enabled bool) string {
+func renderPrivacy(t *testing.T, provider string, enabled, links bool) string {
 	t.Helper()
 	tpl, err := template.New("privacy.html").
 		Funcs(template.FuncMap{
-			"aiProvider": func() string { return provider },
-			"aiEnabled":  func() bool { return enabled && provider != "" },
+			"aiProvider":   func() string { return provider },
+			"aiEnabled":    func() bool { return enabled && provider != "" },
+			"linksEnabled": func() bool { return links },
 		}).
 		ParseFiles("../../templates/views/legal/privacy.html")
 	if err != nil {
@@ -66,7 +67,7 @@ func TestPrivacyNamesTheConfiguredAIProvider(t *testing.T) {
 		{"openai_flag_off", "openai", false, []string{"your watch history and queries are not sent to any AI provider"}, []string{"Anthropic", "OpenAI", "first request to"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			out := renderPrivacy(t, tc.provider, tc.enabled)
+			out := renderPrivacy(t, tc.provider, tc.enabled, false)
 			for _, w := range tc.want {
 				if !strings.Contains(out, w) {
 					t.Errorf("missing %q", w)
@@ -131,5 +132,16 @@ func TestAIModelAnswerNamesItsProviderInEveryLocale(t *testing.T) {
 				t.Errorf("%s %s = %q: want %s, not %s", filepath.Base(p), key, v, own[0], own[1])
 			}
 		}
+	}
+}
+
+// The policy tells who the site sees only where web links are on (LINKS).
+func TestPrivacySaysWhoTheSiteSees(t *testing.T) {
+	const phrase = "our servers request that address: the site sees our server, not you"
+	if out := renderPrivacy(t, "", false, true); !strings.Contains(out, phrase) {
+		t.Errorf("links on: privacy lacks %q", phrase)
+	}
+	if out := renderPrivacy(t, "", false, false); strings.Contains(out, phrase) {
+		t.Errorf("links off: privacy has %q", phrase)
 	}
 }
