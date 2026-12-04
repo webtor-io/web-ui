@@ -177,13 +177,19 @@ type MagnetErrorData struct {
 }
 
 func newMagnetErrorData(args *scripts.LoadArgs, me *scripts.MagnetError, hash string) *MagnetErrorData {
-	return &MagnetErrorData{
+	d := &MagnetErrorData{
 		Kind:        me.Kind,
 		WaitedSec:   int(me.Waited.Round(time.Second).Seconds()),
 		Long:        me.Long,
 		Magnet:      "magnet:?xt=urn:btih:" + hash,
 		HintVideoID: args.HintVideoID,
 	}
+	if args.Link {
+		// A link has no hash before rest-api answers; the retry takes the
+		// link from the log host and sends it with magnet-wait=long.
+		d.Magnet = ""
+	}
+	return d
 }
 
 // magnetErrKey is the err_key a magnet card is counted under in "user error

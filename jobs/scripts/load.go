@@ -247,11 +247,27 @@ func (s *LoadScript) storeQuery(ctx context.Context, j *job.Job, query string) (
 // the torrent behind it. No lookup by hash first: there is no hash until
 // rest-api answers.
 func (s *LoadScript) storeLink(ctx context.Context, j *job.Job) (*api.Resource, error) {
-	res, _, _, err := s.storeWaiting(ctx, j, []byte(strings.TrimSpace(s.args.Query)), s.args.Pick)
+	res, waited, long, err := s.storeWaiting(ctx, j, []byte(strings.TrimSpace(s.args.Query)), s.args.Pick)
 	if rerr := storeRefusal(err, "link"); rerr != nil {
 		// A link_* code, or torrent-store's 403 for the torrent behind it:
 		// the Jobs layer draws the card.
 		return nil, rerr
+	}
+	var bad *api.BadRequestError
+	if errors.As(err, &bad) {
+		// An older rest-api knows no links and parses the body as a torrent.
+		// It reads as it did before LINKS: the form's refusal of the same
+		// address (error.webpage_url, error.torrent_url), scheme://host at
+		// most. Its own text is dropped: it may quote the body.
+		_, _, rerr := common.ResolveQueryHash(s.args.Query)
+		if rerr == nil {
+			rerr = errors.New("rest-api refused the link")
+		}
+		return nil, common.RefusedQuery(rerr, s.args.Query)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		// No hash to show: the card's retry takes the link from the log host.
+		return nil, &MagnetError{Kind: "dead", Waited: waited, Long: long, Cause: errors.New("context deadline exceeded")}
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to load resource by link")

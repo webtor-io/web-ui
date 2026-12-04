@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"net/http"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -422,7 +423,17 @@ func isStoplistBlock(err error) bool {
 		return false
 	}
 	return errors.Is(err, api.ErrForbidden) || strings.Contains(err.Error(), "found in stoplist") ||
-		api.IsPrivateRefusal(err)
+		api.IsPrivateRefusal(err) || isLinkTurnedAway(err)
+}
+
+// isLinkTurnedAway: our link limiter (429 link_rate) or the probe's semaphore
+// (429 link_busy) turned a visitor away. Not a failure of ours, so a burst
+// leaves WebUIJobFailures quiet. Kept out of api.IsPrivateRefusal, which
+// Stremio, posters and the embed read as "the torrent is private".
+func isLinkTurnedAway(err error) bool {
+	var pe *api.PrivateError
+	return errors.As(err, &pe) && pe.Status == http.StatusTooManyRequests &&
+		(pe.Code == api.CodeLinkRate || pe.Code == api.CodeLinkBusy)
 }
 
 func (s *Job) Error(err error) error {

@@ -2,10 +2,15 @@ package j
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/sirupsen/logrus/hooks/test"
 
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
@@ -87,4 +92,66 @@ func TestLinkCodedRefusal(t *testing.T) {
 		t.Errorf("no private card: %+v", st.log(id))
 	}
 	counted()
+}
+
+// leftBehind is everything a finished run kept where a visitor's address must
+// not be: the job log (Redis in production) and every logrus entry.
+func leftBehind(st *memStorage, id string, hook *test.Hook) string {
+	b, _ := json.Marshal(st.log(id))
+	out := string(b)
+	for _, e := range hook.AllEntries() {
+		out += e.Message + fmt.Sprint(e.Data)
+	}
+	return out
+}
+
+// The link is in the POST body and in this browser's answer only: never in
+// the job log (Redis), the logger, a card or an error (§11, Ф60 §15). The
+// old rest-api's refusal keeps scheme://host, as the form's refusal does.
+func TestLinkLeavesNoAddressBehind(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	const link = "https://user:pw@tracker.invalid/dl/KEY0123/a.torrent?passkey=SECRET0"
+	for _, c := range []struct {
+		name   string
+		hostOK bool
+		answer http.HandlerFunc
+		wait   time.Duration
+	}{
+		{"opened", false, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{"id":"` + h + `"}`)) }, 0},
+		{"coded refusal", false, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"error":"x","code":"link_refused"}`))
+		}, 0},
+		{"old rest-api", true, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"failed to parse torrent: x"}`))
+		}, 0},
+		{"no answer in time", false, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body) // else the server never notices the client gone
+			<-r.Context().Done()
+		}, 100 * time.Millisecond},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hook := test.NewGlobal()
+			st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+			jobs := testJobsWith(t, c.answer, st)()
+			_, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+				&scripts.LoadArgs{Query: link, Link: true, MagnetWait: c.wait, Source: "site"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := leftBehind(st, st.waitClosed(t, c.name), hook)
+			for _, w := range []string{"KEY0123", "SECRET0", "user:pw", "/dl/"} {
+				if strings.Contains(out, w) {
+					t.Errorf("%q is left behind:\n%s", w, out)
+				}
+			}
+			if !c.hostOK && strings.Contains(out, "tracker.invalid") {
+				t.Errorf("the host is left behind:\n%s", out)
+			}
+		})
+	}
+	if d := newMagnetErrorData(&scripts.LoadArgs{Query: link, Link: true}, &scripts.MagnetError{Kind: "dead"}, ""); d.Magnet != "" {
+		t.Errorf("the dead card of a link carries %q, want nothing", d.Magnet)
+	}
 }

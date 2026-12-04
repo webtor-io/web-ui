@@ -342,3 +342,18 @@ func TestRun_ShownErrorIsCountedWithoutARedLine(t *testing.T) {
 		}
 	}
 }
+
+// Our link limiter and the probe's semaphore turn a visitor away; neither is
+// a failure of ours, so WebUIJobFailures stays quiet on a burst (§13).
+func TestLinkRateAndBusyAreRejected(t *testing.T) {
+	for err, want := range map[error]string{
+		&api.PrivateError{Status: 429, Code: "link_rate"}:                                                     metrics.JobRejected,
+		pkgerrors.Wrap(&api.PrivateError{Status: 429, Code: "link_busy"}, "failed to store resource by link"): metrics.JobRejected,
+		&api.PrivateError{Status: 429, Code: "rate_limited"}:                                                  metrics.JobError,
+		&api.PrivateError{Status: 503, Code: "link_busy"}:                                                     metrics.JobError,
+	} {
+		if got := outcomeOf(err); got != want {
+			t.Errorf("outcomeOf(%v) = %s, want %s", err, got, want)
+		}
+	}
+}
