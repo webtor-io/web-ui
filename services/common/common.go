@@ -12,6 +12,7 @@ import (
 	"github.com/anacrolix/torrent/metainfo"
 	infohash_v2 "github.com/anacrolix/torrent/types/infohash-v2"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/helpers"
@@ -324,6 +325,20 @@ func isV2Digest(s string) bool {
 	return err == nil
 }
 
+// IsLinkQuery reports whether query, which ResolveQueryHash refused with
+// err, is an address the form passes to rest-api under LINKS: a link to a
+// web page or a .torrent, written with its http:// or https://, the only
+// bodies rest-api reads as an address. Not one without a scheme ("www.…"),
+// not one inside other text, and not one with a standalone 40-hex token:
+// ResolveQueryHash took that as the infohash (err is nil), as before.
+func IsLinkQuery(query string, err error) bool {
+	if !errors.Is(err, ErrQueryWebPage) && !errors.Is(err, ErrQueryTorrentURL) {
+		return false
+	}
+	q := strings.TrimSpace(query)
+	return hasPrefixFold(q, "http://") || hasPrefixFold(q, "https://")
+}
+
 func isWebURL(s string) bool {
 	return hasPrefixFold(s, "http://") || hasPrefixFold(s, "https://") || hasPrefixFold(s, "www.")
 }
@@ -392,6 +407,20 @@ var (
 	// (link_survey.go); empty turns it off.
 	LinkSurveySecretFlag = "link-survey-secret"
 )
+
+// LinksFlag answers "does the form pass an http(s) link to rest-api?" (LINKS).
+// rest-api decides whether it opens one (LINK_DOORS).
+const LinksFlag = "links"
+
+// Links is LINKS, and says so at start.
+func Links(c *cli.Context) bool {
+	if !c.Bool(LinksFlag) {
+		log.Info("links: off, LINKS is not set")
+		return false
+	}
+	log.Info("links: on")
+	return true
+}
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	f = append(f,
@@ -537,6 +566,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Name:   LinkSurveySecretFlag,
 			Usage:  "HMAC key of the 7-day link survey; empty turns it off",
 			EnvVar: "LINK_SURVEY_SECRET",
+		},
+		cli.BoolFlag{
+			Name:   LinksFlag,
+			Usage:  "pass http(s) links typed into the form to rest-api, which opens the torrent behind them",
+			EnvVar: "LINKS",
 		},
 		cli.BoolFlag{
 			Name:   DisableAPIFlag,

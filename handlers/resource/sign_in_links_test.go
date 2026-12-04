@@ -281,6 +281,20 @@ func TestLinksRequireSignIn_AddRecordedOnlyWhenRead(t *testing.T) {
 	}
 }
 
+// A link (LINKS) has no hash before its job: the own-add list gets no empty
+// entry, the one the visitor would carry for nothing.
+func TestLinkPostAddsNoEmptyHash(t *testing.T) {
+	r := linksRouterPG(t, true, nil, &cs.PG{}, "--"+common.LinksFlag)
+	r.GET("/test/added-empty", func(c *gin.Context) { c.String(http.StatusOK, strconv.FormatBool(session.AddedResource(c, ""))) })
+	w := do(r, http.MethodPost, "/", "", map[string]string{"form": "resource=" + url.QueryEscape("https://example.org/t/1")})
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("status %d, want 202", w.Code)
+	}
+	if do(r, http.MethodGet, "/test/added-empty", sessionCookie(w), nil).Body.String() != "false" {
+		t.Error("the link went into the own-add list as an empty hash")
+	}
+}
+
 // USE_DIRECT_LINKS=false, unchanged by the flag but fixed in passing: an own
 // add opens (the list held job ids, never hashes), and so does a signed-in
 // user's library row with nothing in the session (it was never consulted).

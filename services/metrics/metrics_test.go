@@ -245,6 +245,7 @@ func TestMetricNames(t *testing.T) {
 		"webui_trial_shortlink_total":              dto.MetricType_COUNTER,
 		"webui_status_view_total":                  dto.MetricType_COUNTER,
 		"webui_download_ready_total":               dto.MetricType_COUNTER,
+		"webui_link_opened_total":                  dto.MetricType_COUNTER,
 	}
 	for _, f := range families {
 		typ, ok := want[f.GetName()]
@@ -519,6 +520,16 @@ func TestDownloadReadyByKindAndCache(t *testing.T) {
 	}
 	if got := testutil.CollectAndCount(s.dlReady); got != 4 {
 		t.Errorf("%d series, want 4", got)
+	}
+}
+
+// The torrent series exists at 0 from the start: a series born at 1 has no
+// earlier sample, and increase() would drop the first link opened.
+func TestLinkOpenedExistsAtZero(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	newSet(reg)
+	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "torrent"}) {
+		t.Error("no torrent series before the first link")
 	}
 }
 

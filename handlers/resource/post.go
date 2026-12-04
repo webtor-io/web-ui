@@ -31,6 +31,9 @@ type PostArgs struct {
 	Claims      *api.Claims
 	MagnetWait  time.Duration
 	Debug       string
+	// Link is an http(s) address the form passes to rest-api (LINKS): the
+	// load job stores it as it is, and there is no hash before the job.
+	Link bool
 }
 
 // claimsUID is the signed-in visitor's uid, "" for a guest.
@@ -48,12 +51,15 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	if query == "" {
 		query = web.MagnetPathQuery(c.Request.URL)
 	}
+	link := false
 	if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
-		// private tracker's key out of it.
+		// private tracker's key out of it. Under LINKS an http(s) address is
+		// not refused: rest-api opens it.
 		_, _, err := sv.ResolveQueryHash(query)
-		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), err == nil)
-		if err != nil {
+		link = err != nil && s.linksOn && sv.IsLinkQuery(query, err)
+		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), err == nil || link)
+		if err != nil && !link {
 			return &PostArgs{Query: query}, sv.RefusedQuery(err, query)
 		}
 	}
@@ -105,6 +111,7 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		HintVideoID: hintVideoID,
 		MagnetWait:  magnetWait,
 		Debug:       debug,
+		Link:        link,
 	}, nil
 }
 
@@ -134,6 +141,7 @@ func (s *Handler) post(c *gin.Context) {
 		HintVideoID: args.HintVideoID,
 		MagnetWait:  args.MagnetWait,
 		Debug:       args.Debug,
+		Link:        args.Link,
 		Source:      "site",
 	})
 	if errors.Is(err, context.Canceled) {
@@ -152,8 +160,9 @@ func (s *Handler) post(c *gin.Context) {
 	// RESOURCE_LINKS_REQUIRE_SIGN_IN or MAGNET_LINKS_REQUIRE_SIGN_IN, who
 	// opens every link anyway: the list is never evicted from the session
 	// (4096 bytes), per-file track choices are, and 50 hashes left room for
-	// three files' choices instead of eight.
-	if !s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth()) {
+	// three files' choices instead of eight. A link has no hash yet: its
+	// infohash comes from rest-api inside the job.
+	if hash != "" && (!s.useDirectLinks || ((s.links.RequireSignIn || s.links.MagnetRequireSignIn) && !auth.GetUserFromContext(c).HasAuth())) {
 		session.AddResource(c, hash)
 	}
 

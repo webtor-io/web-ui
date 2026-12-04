@@ -3,6 +3,7 @@ package resource
 import (
 	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"mime/multipart"
 	"net/http"
@@ -129,5 +130,39 @@ func TestBindArgs_SurveysWebLinks(t *testing.T) {
 	bind("magnet:?xt=urn:btih:" + h)
 	if len(hook.AllEntries()) != 0 {
 		t.Errorf("a magnet was surveyed: %+v", hook.LastEntry())
+	}
+	// Under LINKS the form takes the link: accepted.
+	hd.linksOn = true
+	hook.Reset()
+	bind("https://example.org/t/1")
+	if e := hook.LastEntry(); e == nil || e.Data["accepted"] != true {
+		t.Errorf("a link under LINKS: %+v", e)
+	}
+}
+
+// Under LINKS the form takes an http(s) link as one for rest-api to open;
+// without it, and for a link with no scheme, the refusal is today's.
+func TestBindArgs_LinkOnlyWithLinks(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	bind := func(h *Handler, q string) (*PostArgs, error) {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		_ = mw.WriteField("resource", q)
+		_ = mw.Close()
+		r := httptest.NewRequest(http.MethodPost, "/", &b)
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = r
+		return h.bindArgs(c)
+	}
+	const link = "https://example.org/t/1-name"
+	if args, err := bind(&Handler{linksOn: true}, link); err != nil || args == nil || !args.Link {
+		t.Errorf("LINKS on: args %+v err %v, want a link", args, err)
+	}
+	if _, err := bind(&Handler{}, link); !errors.Is(err, common.ErrQueryWebPage) {
+		t.Errorf("LINKS off: %v, want the web page refusal", err)
+	}
+	if _, err := bind(&Handler{linksOn: true}, "www.example.org/t/1-name"); !errors.Is(err, common.ErrQueryWebPage) {
+		t.Errorf("no scheme: %v, want the web page refusal", err)
 	}
 }

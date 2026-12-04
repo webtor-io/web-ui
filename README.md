@@ -166,6 +166,24 @@ web link pasted into the form or shared to `/share`: its shape and keyed
 hashes, never the address. Removed after 7 days of collection. See
 `docs/user_errors.md`, «Link survey».
 
+### Links to torrent pages (`LINKS`)
+
+`LINKS` (off by default) lets the form take the `http://` or `https://`
+address of a torrent's page or of a `.torrent` file. web-ui passes it to
+rest-api as the body of `POST /resource`; rest-api fetches it and answers
+with the torrent behind it, which the load job opens as it opens a magnet.
+Off, such an address gets the refusal it always had (`error.webpage_url`,
+`error.torrent_url`). On or off, an address without a scheme (`www.…`) is
+refused as before, and one with a standalone 40-hex token is read as that
+infohash, as before.
+
+Whether rest-api opens links at all is its own switch, `LINK_DOORS`: in
+front of a rest-api whose doors do not list this site, a link gets
+rest-api's `link_door` refusal. Each submit of a link is a load job of its
+own (no lookup by hash, never replayed to the next visitor). At start
+web-ui logs `links: on` or `links: off, LINKS is not set`; links rest-api
+opened are counted in `webui_link_opened_total` (`docs/metrics.md`).
+
 ## Usage
 
 ```shell

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 
 	"github.com/webtor-io/web-ui/jobs/scripts"
@@ -41,6 +42,18 @@ func loadJobID(c *web.Context, args *scripts.LoadArgs, hash string) string {
 	return fmt.Sprintf("%x", sha1.Sum([]byte(key)))
 }
 
+// linkJobID is a link's load job id: its own run on every submit. The link
+// has no hash before rest-api answers, and loadJobID would give every
+// address in a language one id, sha1("/<lang>"); the link itself is not a
+// key either, since it must not reach the job store. A guest's uid is empty.
+func linkJobID(c *web.Context) string {
+	uid := ""
+	if c.ApiClaims != nil {
+		uid = c.ApiClaims.Uid
+	}
+	return fmt.Sprintf("%x", sha1.Sum([]byte("link/"+uid+"/"+uuid.NewV4().String())))
+}
+
 // uploadKey says which uploads are one: the same load job id (hash, lang,
 // uid) and the same bytes. A guest's uid is empty, as in the id.
 func uploadKey(id string, file []byte) string {
@@ -69,6 +82,9 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		return
 	}
 	id := loadJobID(c, args, hash)
+	if args.Link {
+		id = linkJobID(c)
+	}
 	// An upload purges, so each one used to start its own run, and a browser
 	// that sent one file three times had rest-api read and parse it three
 	// times at once. The same bytes from the same caller while a run is in
@@ -95,11 +111,12 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		if key != "" {
 			defer s.uploadDone(key, j)
 		}
-		if perUser {
+		if perUser || args.Link {
 			// Not kept for replay: the same user's next magnet may carry a
 			// new passkey and must reach rest-api. Not purge on every magnet
 			// either: /magnet:?… loads on every GET, and a reload would send
-			// it to rest-api again.
+			// it to rest-api again. A link's run has an id nobody asks for
+			// again (linkJobID): kept, its log would only sit in the store.
 			j.DoNotCache()
 		}
 		err = ls.Run(ctx, j)

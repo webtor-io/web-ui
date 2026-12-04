@@ -49,6 +49,8 @@ type Handler struct {
 	links session.ResourceLinks
 	// survey is the 7-day link survey, nil when LINK_SURVEY_SECRET is unset.
 	survey *common.LinkSurvey
+	// linksOn is LINKS: the form passes an http(s) link to rest-api.
+	linksOn bool
 }
 
 func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks) {
@@ -67,6 +69,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		pics:           pics,
 		links:          links,
 		survey:         common.NewLinkSurvey(c),
+		linksOn:        common.Links(c),
 	}
 	if v != nil {
 		h.statusVault = v

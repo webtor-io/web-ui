@@ -22,6 +22,7 @@ import (
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/web"
@@ -262,5 +263,20 @@ func TestDebugMagnetPrivate(t *testing.T) {
 	me, card := err.(*MagnetError)
 	if !card || me.Kind != "private" || !errors.Is(err, api.ErrPrivateMagnet) {
 		t.Fatalf("err=%v, want the private card with api.ErrPrivateMagnet inside", err)
+	}
+}
+
+// A URL carrying a standalone 40-hex token is read as that infohash before
+// it is read as an address, with LINKS on too (§4в): rest-api gets the magnet.
+func TestLinkKeepsTheHashTokenPath(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	args := &LoadArgs{Query: "https://tracker.invalid/dl/" + h + ".torrent", Link: true, Source: "site"}
+	_, hash, err := Load(nil, nil, &web.Context{Lang: "en"}, args)
+	if err != nil || hash != h || args.Link {
+		t.Fatalf("hash %q link %v err %v: want the infohash path", hash, args.Link, err)
+	}
+	args = &LoadArgs{Query: "https://example.org/t/1", Link: false, Source: "embed"}
+	if _, _, err := Load(nil, nil, &web.Context{Lang: "en"}, args); !errors.Is(err, common.ErrQueryWebPage) {
+		t.Errorf("a link without the form's mark: %v", err)
 	}
 }
