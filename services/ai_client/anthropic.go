@@ -3,28 +3,53 @@ package ai_client
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/pkg/errors"
 )
 
-type anthropicClient struct{ client anthropic.Client }
+type anthropicClient struct {
+	client     anthropic.Client
+	effort     anthropic.OutputConfigEffort
+	noThinking map[string]bool
+}
 
-func newAnthropicClient(key string, opts ...option.RequestOption) Client {
-	opts = append([]option.RequestOption{
-		option.WithAPIKey(key),
-		option.WithHeader("anthropic-beta", "prompt-caching-2024-07-31"),
-	}, opts...)
-	return &anthropicClient{client: anthropic.NewClient(opts...)}
+// effort is sent as output_config.effort when set. It is a setting of the
+// deployment, not of the call: Claude 5.5 models think by default (Haiku 5.5
+// at medium), and "low" keeps that short on these short replies, while
+// Claude Haiku 4.5 rejects the field, so the empty default sends nothing.
+//
+// noThinking lists the models sent thinking disabled. Even at effort low,
+// Claude Haiku 5.5 spent the whole 1024-token cap of a chips stream on
+// thinking (no text) and delayed the first recommendation by 5-9 s; these
+// replies are short lists that need no reasoning. A list, not a switch,
+// because Claude Sonnet 5.5 answers 400 to disabled thinking.
+//
+// No temperature is sent: Claude 5.5 models reject any value but the default.
+// Prompt caching is GA and needs no beta header.
+func newAnthropicClient(key, effort string, noThinking []string, opts ...option.RequestOption) Client {
+	opts = append([]option.RequestOption{option.WithAPIKey(key)}, opts...)
+	c := &anthropicClient{client: anthropic.NewClient(opts...), effort: anthropic.OutputConfigEffort(effort), noThinking: map[string]bool{}}
+	for _, m := range noThinking {
+		c.noThinking[strings.TrimSpace(m)] = true
+	}
+	return c
 }
 
 func (*anthropicClient) Provider() Provider { return Anthropic }
 
-func anthropicParams(req Request) anthropic.MessageNewParams {
+func (c *anthropicClient) params(req Request) anthropic.MessageNewParams {
 	params := anthropic.MessageNewParams{
 		Model: anthropic.Model(req.Model), MaxTokens: req.MaxTokens,
-		Temperature: anthropic.Float(req.Temperature),
+	}
+	if c.effort != "" {
+		params.OutputConfig.Effort = c.effort
+	}
+	if c.noThinking[req.Model] {
+		disabled := anthropic.NewThinkingConfigDisabledParam()
+		params.Thinking = anthropic.ThinkingConfigParamUnion{OfDisabled: &disabled}
 	}
 	for _, block := range req.System {
 		b := anthropic.TextBlockParam{Text: block.Text}
@@ -45,7 +70,10 @@ func anthropicParams(req Request) anthropic.MessageNewParams {
 }
 
 func (c *anthropicClient) CallTool(ctx context.Context, req Request, tool Tool) (ToolResponse, error) {
-	params := anthropicParams(req)
+	params := c.params(req)
+	// A forced tool call: Claude Haiku 4.5 and 5.5 accept it (5.5 then skips
+	// thinking); Claude Sonnet 5.5 and Opus 5.5 answer 400, so a tool route
+	// must not be configured with one of them.
 	params.Tools = []anthropic.ToolUnionParam{{OfTool: &anthropic.ToolParam{
 		Name: tool.Name, Description: anthropic.String(tool.Description),
 		InputSchema: anthropic.ToolInputSchemaParam{Properties: tool.Properties, Required: tool.Required},
@@ -68,11 +96,11 @@ func (c *anthropicClient) CallTool(ctx context.Context, req Request, tool Tool) 
 			return ToolResponse{Input: json.RawMessage(b.Input), Usage: usage}, nil
 		}
 	}
-	return ToolResponse{Usage: usage}, errors.Errorf("anthropic: tool %s not called", tool.Name)
+	return ToolResponse{Usage: usage}, errors.Errorf("anthropic: tool %s not called (stop_reason %s)", tool.Name, resp.StopReason)
 }
 
 func (c *anthropicClient) StreamText(ctx context.Context, req Request, onText func(string, Usage)) (Usage, error) {
-	stream := c.client.Messages.NewStreaming(ctx, anthropicParams(req))
+	stream := c.client.Messages.NewStreaming(ctx, c.params(req))
 	defer stream.Close()
 	usage := Usage{Model: req.Model}
 	complete := false
@@ -114,6 +142,16 @@ func (c *anthropicClient) StreamText(ctx context.Context, req Request, onText fu
 	}
 	if !complete {
 		return usage, errors.New("anthropic stream ended without message_stop")
+	}
+	switch anthropic.StopReason(usage.StopReason) {
+	// A safety classifier's decline is a 200 with this stop reason and no
+	// (or a cut-off) answer: a failure for the caller, not an empty result.
+	case anthropic.StopReasonRefusal:
+		return usage, errors.New("anthropic: refused")
+	// A cut answer, as OpenAI's response.incomplete. With thinking on, the
+	// cap can run out before any text, which would read as an empty result.
+	case anthropic.StopReasonMaxTokens:
+		return usage, errors.New("anthropic: stopped at max_tokens")
 	}
 	return usage, nil
 }

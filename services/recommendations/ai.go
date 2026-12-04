@@ -91,7 +91,7 @@ func (s *AIService) modelFor(tier Tier) string {
 // disabled" and hide the UI section.
 //
 // The AI client is constructed by services/ai_client and
-// passed in so that the prompt-caching beta header and any future
+// passed in so that request shape (effort, cache breakpoints) and other
 // transport-level concerns live in exactly one place across the binary.
 func NewAIService(
 	cfg Config,
@@ -693,7 +693,7 @@ func (s *AIService) streamAIItemsText(ctx context.Context, uc *UserContext, user
 
 	request := ac.Request{
 		Model: s.modelFor(tier), MaxTokens: aiMaxTokensRecommend,
-		System: systemBlocks, Messages: messages, Temperature: 0.7,
+		System: systemBlocks, Messages: messages,
 	}
 
 	// The bracket-balance scanner emits each top-level JSON object as
@@ -787,7 +787,7 @@ func (s *AIService) callAIForChips(ctx context.Context, userPrompt string, tier 
 	resp, err := s.client.CallTool(ctx, ac.Request{
 		Model: s.chipsModel, MaxTokens: aiMaxTokensChips,
 		System:   []ac.SystemBlock{{Text: systemPrompt}},
-		Messages: []ac.Message{{Role: "user", Content: userPrompt}}, Temperature: 0.9,
+		Messages: []ac.Message{{Role: "user", Content: userPrompt}},
 	}, tool)
 	if err != nil {
 		return nil, errors.Wrap(err, "AI chips call failed")
@@ -853,7 +853,7 @@ func (s *AIService) streamAIChipsText(ctx context.Context, userPrompt string, ti
 	request := ac.Request{
 		Model: s.chipsModel, MaxTokens: aiMaxTokensChips,
 		System:   []ac.SystemBlock{{Text: systemPromptChips, Cache: true}},
-		Messages: []ac.Message{{Role: "user", Content: userPrompt}}, Temperature: 0.9,
+		Messages: []ac.Message{{Role: "user", Content: userPrompt}},
 	}
 
 	extractor := newNDJSONItemsExtractor(func(raw json.RawMessage) {
