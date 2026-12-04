@@ -115,7 +115,7 @@ Earlier iterations stored every AI outcome in `public.ai_enrich_resolution`. We 
 
 - **`TryInsertOrLockMediaInfo` already gates re-runs.** A `Status=Done/NoMedia/Error/Forbidden` resource is filtered out before `mapMetadata` is even called, so without `--force` Claude is never re-asked.
 - **`--force` should re-ask Claude.** The whole point of force is "ignore caches and re-fetch". A negative-cache row that says "Claude said no last time" defeats this — a film that wasn't on TMDB last week might be there today, and the user invoking `--force` expects a fresh round-trip.
-- **TMDB.query and KPU.query already cache the per-(title, year) miss/hit.** Once Claude's `"Вот это драма"` candidate hits TMDB and resolves to `tt33071426`, that result lands in `tmdb.query` automatically. The next torrent with the same parsed title pays one Haiku call (deterministic at temp=0) and zero TMDB API calls, because the candidate-search piggy-backs on the existing cache.
+- **TMDB.query and KPU.query already cache the per-(title, year) miss/hit.** Once Claude's `"Вот это драма"` candidate hits TMDB and resolves to `tt33071426`, that result lands in `tmdb.query` automatically. The next torrent with the same parsed title pays one Haiku call (memoised in `ai_enrich.query`) and zero TMDB API calls, because the candidate-search piggy-backs on the existing cache.
 - **Race protection lives in `media_info`'s `FOR UPDATE SKIP LOCKED`.** Two parallel enrichers on the same hash never both reach AI.
 
 What we'd lose in audit (which model resolved which torrent) is recoverable from logs.
@@ -134,6 +134,7 @@ not switch providers. See [AI provider selection](ai_recommendations.md#ai-provi
 | `--ai-enrich-max-candidates`  | `AI_ENRICH_MAX_CANDIDATES`   | `3`                          | Cap on (title, year) suggestions per call                |
 | `--ai-enrich-timeout-seconds` | `AI_ENRICH_TIMEOUT_SECONDS`  | `30`                         | Per-call timeout                                         |
 | `--anthropic-api-key`         | `ANTHROPIC_API_KEY`          | `""`                         | Shared Anthropic key                                     |
+| `--anthropic-effort`          | `ANTHROPIC_EFFORT`           | `""`                         | Shared `output_config.effort`; empty for Haiku 4.5       |
 | `--openai-api-key`            | `OPENAI_API_KEY`             | `""`                         | Shared OpenAI key                                        |
 | `--openai-base-url`           | `OPENAI_BASE_URL`            | `https://api.openai.com/v1`   | Responses API base URL                                   |
 
@@ -143,7 +144,9 @@ Both recommendations and enrichment use it. Enrichment calls a forced tool
 OpenAI Responses `function_call`. Candidate validation, mapper lookup and DB
 cache semantics stay shared. The default model is `claude-haiku-4-5-20251001`
 for Anthropic and `gpt-4.1-mini` for OpenAI; an explicit `AI_ENRICH_MODEL`
-overrides it and must belong to the chosen provider.
+overrides it and must belong to the chosen provider. On Anthropic it must
+also accept a forced tool call — Claude Haiku 4.5 or 5.5, not Sonnet 5.5 or
+Opus 5.5 (see [Claude 5.5 models](ai_recommendations.md#claude-55-models)).
 
 Regression coverage: `services/enrich/ai_provider_test.go` exercises the OpenAI
 HTTP request, model resolution, native-script candidates and nullable years.

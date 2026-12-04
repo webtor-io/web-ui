@@ -1,6 +1,8 @@
 package metrics
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -246,6 +248,7 @@ func TestMetricNames(t *testing.T) {
 		"webui_status_view_total":                  dto.MetricType_COUNTER,
 		"webui_download_ready_total":               dto.MetricType_COUNTER,
 		"webui_link_opened_total":                  dto.MetricType_COUNTER,
+		"webui_ai_calls_total":                     dto.MetricType_COUNTER,
 	}
 	for _, f := range families {
 		typ, ok := want[f.GetName()]
@@ -530,6 +533,33 @@ func TestLinkOpenedExistsAtZero(t *testing.T) {
 	newSet(reg)
 	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "torrent"}) {
 		t.Error("no torrent series before the first link")
+	}
+}
+
+// A viewer leaving must not read as a provider failure, and the labels stay
+// a closed set whatever a caller passes.
+func TestAICallResults(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := newSet(reg)
+	if got := testutil.CollectAndCount(s.aiCalls); got != 12 {
+		t.Fatalf("%d series before any call, want 12", got)
+	}
+	s.aiCall("anthropic", "stream", nil)
+	s.aiCall("anthropic", "stream", fmt.Errorf("anthropic stream: %w", context.Canceled))
+	s.aiCall("anthropic", "tool", errors.New("credit balance is too low"))
+	s.aiCall("gemini", "batch", errors.New("x"))
+	for _, tc := range []struct {
+		provider, call, result string
+		want                   float64
+	}{
+		{"anthropic", "stream", AIResultOK, 1},
+		{"anthropic", "stream", AIResultCanceled, 1},
+		{"anthropic", "tool", AIResultError, 1},
+		{"other", "other", AIResultError, 1},
+	} {
+		if got := testutil.ToFloat64(s.aiCalls.WithLabelValues(tc.provider, tc.call, tc.result)); got != tc.want {
+			t.Errorf("%s/%s/%s = %v, want %v", tc.provider, tc.call, tc.result, got, tc.want)
+		}
 	}
 }
 

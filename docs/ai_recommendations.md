@@ -30,6 +30,33 @@ Model overrides (`AI_RECOMMENDATIONS_MODEL`, `AI_RECOMMENDATIONS_FREE_MODEL`,
 the selected provider. If unset, defaults are resolved after provider selection.
 An explicitly configured Claude model is not silently rewritten to a GPT model.
 
+### Claude 5.5 models
+
+The Anthropic adapter sends no `temperature` (Claude Haiku 5.5 and Sonnet 5.5
+answer 400 to any value but the default) and no `anthropic-beta` header (prompt
+caching is GA). Claude 5.5 models think by default; `ANTHROPIC_EFFORT`
+(`--anthropic-effort`) sets `output_config.effort` on every call, and `low`
+keeps the thinking short on these short replies. Leave it empty for Claude
+Haiku 4.5, which rejects the field. A `refusal` stop reason (a safety
+classifier's decline, HTTP 200) is returned as an error, not as an empty answer.
+
+Routes that use a forced tool call — chips without streaming and enrichment —
+need a model that accepts one: Claude Haiku 4.5 or 5.5. Claude Sonnet 5.5 and
+Opus 5.5 answer 400 to a forced `tool_choice`, so they fit only the streaming
+recommend path. The production profile:
+
+```dotenv
+ANTHROPIC_API_KEY=<key>
+ANTHROPIC_EFFORT=low
+AI_RECOMMENDATIONS_FREE_MODEL=claude-haiku-5-5
+AI_RECOMMENDATIONS_CHIPS_MODEL=claude-haiku-5-5
+AI_RECOMMENDATIONS_PAID_MODEL=claude-sonnet-5-5
+AI_ENRICH_MODEL=claude-haiku-5-5
+```
+
+`claude-sonnet-4-5-20250929`, the paid model before 2026-10, was retired on
+2026-11-30: a configuration that still names it gets 404 on every paid call.
+
 To use OpenAI with provider defaults, clear the Anthropic key and any old Claude
 model overrides, then configure:
 
@@ -400,7 +427,7 @@ signal.
 
 - **`systemPromptNDJSON`** (~2500 tokens) — used by the streaming
   recommend / refine path. Sized to clear Anthropic's prompt-caching
-  minimums (1024 tokens for Sonnet, 2048 for Haiku) so `cache_control`
+  minimums (4096 tokens for Haiku 4.5; 512 for Haiku 5.5 and Sonnet 5.5) so `cache_control`
   on the system block actually activates; subsequent calls within ~5
   minutes get TTFT cut 3-5× and cached input billed at ~10% of normal.
   The bulk is not padding — it's few-shot examples (good/bad reason
@@ -441,8 +468,9 @@ any commentary before the first `{`.
 
 ### Temperature
 
-Anthropic receives 0.7 for recommendations and 0.9 for chips. OpenAI requests
-omit temperature and use the selected model's default sampling.
+Neither adapter sends a temperature: Claude 5.5 models reject any value but the
+default, and OpenAI reasoning models reject the field. Until 2026-12 Anthropic
+received 0.7 for recommendations and 0.9 for chips.
 
 ## Localization
 
@@ -616,7 +644,7 @@ trade-off.
   races and keeps the code trivial.
 - **Anthropic prompt caching** (provider side): enabled on the system
   block of `streamAIItemsText` via `cache_control: ephemeral`. The
-  system prompt is sized past the 1024/2048-token minimums so caching
+  system prompt is sized past the per-model minimums so caching
   actually activates. **Not** enabled on the chips path — see
   Prompting strategy for the rationale.
 - **Metadata lookups:** already cached inside each mapper
@@ -626,6 +654,11 @@ trade-off.
   Anthropic cache controls.
 
 ## Observability & cost
+
+`webui_ai_calls_total{provider, call, result}` counts every call through
+`services/ai_client` — recommendations, chips and enrichment — so a provider
+that stops answering (credit spent, a model the API rejects) shows as
+`result="error"` rather than only as log warnings (`docs/metrics.md`).
 
 Two logrus lines carry per-call AI usage, both with `feature=ai_rec` and `provider=anthropic|openai`:
 
@@ -666,6 +699,7 @@ prompt-size work has poor ROI relative to the regression risk in
 |---|---|---|---|
 | `--ai-recommendations-enabled` | `AI_RECOMMENDATIONS_ENABLED` | `false` | Master kill switch |
 | `--anthropic-api-key` | `ANTHROPIC_API_KEY` | `""` | Shared Anthropic key; takes precedence |
+| `--anthropic-effort` | `ANTHROPIC_EFFORT` | `""` | `output_config.effort` on every Anthropic call (`low` for Claude 5.5); empty sends none, required for Haiku 4.5 |
 | `--openai-api-key` | `OPENAI_API_KEY` | `""` | Shared OpenAI key |
 | `--openai-base-url` | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Responses API base URL |
 | `--ai-recommendations-model` | `AI_RECOMMENDATIONS_MODEL` | (provider default) | Legacy single-model fallback |
@@ -791,10 +825,10 @@ states.
   `ai_recommendations_latency_seconds`. Today the metric pipeline is
   "log-and-aggregate-in-Loki"; if we ever need real-time dashboards,
   ship structured Prometheus counters.
-- **`claude-sonnet-4-6` cache support.** Sonnet 4.6 silently ignores
-  `cache_control` (verified empirically — Anthropic returns 0/0 for
-  cache fields). Use `claude-sonnet-4-5-20250929` if caching matters
-  for the paid-tier model. Re-test when Anthropic ships a fix.
+- **Paid-tier cache on Claude Sonnet 5.5.** Sonnet 4.6 returned 0/0 cache
+  fields in an earlier test, and Sonnet 4.5 (which cached) was retired on
+  2026-11-30. Check `cache_read` in `ai stream complete` for
+  `claude-sonnet-5-5` after the switch.
 - **Full HTTP/SSE pipeline coverage.** Local HTTP fixtures cover both SDK adapters,
   incremental deltas, final usage, malformed/truncated streams, API errors and
   cancellation. OpenAI consumer tests cover recommendation/chip parsing and

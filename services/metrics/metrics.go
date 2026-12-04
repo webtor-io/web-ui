@@ -9,6 +9,8 @@
 package metrics
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -79,6 +81,7 @@ type set struct {
 	statusView *prometheus.CounterVec
 	dlReady    *prometheus.CounterVec
 	linkOpened *prometheus.CounterVec
+	aiCalls    *prometheus.CounterVec
 }
 
 func newSet(r prometheus.Registerer) *set {
@@ -145,6 +148,17 @@ func newSet(r prometheus.Registerer) *set {
 			Namespace: namespace, Name: "link_opened_total",
 			Help: "Links the form passed (LINKS) that rest-api opened, by kind (torrent: a page or .torrent that became a torrent). Exists at 0.",
 		}, []string{"kind"}),
+		aiCalls: f.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "ai_calls_total",
+			Help: "Calls to the configured AI provider (services/ai_client: recommendations, chips, enrichment), by provider (anthropic, openai), call (tool, stream) and result (ok; error; canceled = the caller's context ended, a viewer leaving, not a provider failure).",
+		}, []string{"provider", "call", "result"}),
+	}
+	for _, p := range aiProviders {
+		for _, c := range aiCallKinds {
+			for _, r := range []string{AIResultOK, AIResultError, AIResultCanceled} {
+				s.aiCalls.WithLabelValues(p, c, r).Add(0)
+			}
+		}
 	}
 	s.linkOpened.WithLabelValues(LinkKindTorrent).Add(0)
 	for _, k := range []string{"file", "dir"} {
@@ -457,6 +471,36 @@ func (s *set) downloadReady(dir, cached bool) {
 		kind = "dir"
 	}
 	s.dlReady.WithLabelValues(kind, strconv.FormatBool(cached)).Inc()
+}
+
+// AI call results. canceled keeps a viewer who navigated away out of the
+// error rate an alert watches.
+const (
+	AIResultOK       = "ok"
+	AIResultError    = "error"
+	AIResultCanceled = "canceled"
+)
+
+var (
+	aiProviders = []string{"anthropic", "openai"}
+	aiCallKinds = []string{"tool", "stream"}
+)
+
+// AICall counts one call to the AI provider (services/ai_client) by its
+// error: nil is ok, a cancelled context is canceled, anything else an error.
+func AICall(provider, call string, err error) {
+	std.aiCall(provider, call, err)
+}
+
+func (s *set) aiCall(provider, call string, err error) {
+	result := AIResultOK
+	switch {
+	case errors.Is(err, context.Canceled):
+		result = AIResultCanceled
+	case err != nil:
+		result = AIResultError
+	}
+	s.aiCalls.WithLabelValues(oneOf(provider, aiProviders), oneOf(call, aiCallKinds), result).Inc()
 }
 
 func campaignLabel(c string) string {

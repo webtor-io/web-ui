@@ -293,7 +293,7 @@ func (r *AIResolver) callAI(ctx context.Context, pathStr, parsedTitle string, pa
 	resp, err := r.client.CallTool(ctx, ac.Request{
 		Model: r.model, MaxTokens: aiResolveMaxTokens,
 		System:   []ac.SystemBlock{{Text: aiResolveSystemPrompt}},
-		Messages: []ac.Message{{Role: "user", Content: userPrompt}}, Temperature: 0,
+		Messages: []ac.Message{{Role: "user", Content: userPrompt}},
 	}, tool)
 	if err != nil {
 		return nil, errors.Wrap(err, "AI enrichment call")
