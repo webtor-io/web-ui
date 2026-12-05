@@ -1,0 +1,100 @@
+package template
+
+import (
+	"bytes"
+	"html/template"
+	"os"
+	"strings"
+	"testing"
+)
+
+func renderLegal(t *testing.T, file string, links bool) string {
+	t.Helper()
+	tpl, err := template.New(file).
+		Funcs(template.FuncMap{
+			"aiProvider":   func() string { return "" },
+			"aiEnabled":    func() bool { return false },
+			"linksEnabled": func() bool { return links },
+			"domain":       func() string { return "https://example.org" },
+		}).
+		ParseFiles("../../templates/views/legal/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := tpl.ExecuteTemplate(&buf, "main", nil); err != nil {
+		t.Fatal(err)
+	}
+	return whitespace.ReplaceAllString(buf.String(), " ")
+}
+
+func TestTermsSayLinks(t *testing.T) {
+	const head = "12. Links to Media"
+	phrases := []string{
+		head,
+		"two small fragments of the file",
+		"for at most a day",
+		"links must not carry access keys or signatures, and those we recognise are refused",
+		"Links matching the blocklist are refused when added",
+		"A resource opened from a link is shared the same way",
+		"or link and cascading removal",
+		"The same file at other addresses of the same site is blocked too",
+	}
+	on, off := renderLegal(t, "tos.html", true), renderLegal(t, "tos.html", false)
+	for _, p := range phrases {
+		if !strings.Contains(on, p) {
+			t.Errorf("links on: terms lack %q", p)
+		}
+		if strings.Contains(off, p) {
+			t.Errorf("links off: terms have %q", p)
+		}
+	}
+	for _, out := range []string{on, off} {
+		if !strings.Contains(out, "(except your own uploads, see §11.2)") {
+			t.Error("terms lack the uploads exception")
+		}
+	}
+	// The parts of the plan that belong to later stages stay out of §12.
+	sec := on[strings.Index(on, head):]
+	for _, banned := range []string{"Vault", "post of a supported service", "parts"} {
+		if strings.Contains(sec, banned) {
+			t.Errorf("§12 mentions %q", banned)
+		}
+	}
+}
+
+func TestPrivacySaysSharedRecord(t *testing.T) {
+	const phrase = "kept as a shared resource record that is not linked to your account"
+	if out := renderLegal(t, "privacy.html", true); !strings.Contains(out, phrase) {
+		t.Errorf("links on: privacy lacks %q", phrase)
+	}
+	if out := renderLegal(t, "privacy.html", false); strings.Contains(out, phrase) {
+		t.Errorf("links off: privacy has %q", phrase)
+	}
+}
+
+func TestLLMsTxtSaysLinks(t *testing.T) {
+	b, err := os.ReadFile("../../pub/llms.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, p := range []string{"links to media on other sites", "cached for at most a day"} {
+		if !strings.Contains(s, p) {
+			t.Errorf("pub/llms.txt lacks %q", p)
+		}
+	}
+	if strings.Contains(s, "nothing is published on Webtor") {
+		t.Error("pub/llms.txt still says nothing is published on Webtor")
+	}
+}
+
+func TestDMCAIdentifiesBySource(t *testing.T) {
+	const phrase = "by the address of its source"
+	if out := renderLegal(t, "dmca.html", true); !strings.Contains(out, phrase) {
+		t.Errorf("links on: DMCA page lacks %q", phrase)
+	}
+	if out := renderLegal(t, "dmca.html", false); strings.Contains(out, phrase) {
+		t.Errorf("links off: DMCA page has %q", phrase)
+	}
+}
