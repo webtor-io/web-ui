@@ -346,16 +346,14 @@ func sourceAddress(field string) bool {
 	return sv.IsHTTPLink(s) && !strings.ContainsFunc(s, unicode.IsSpace) && len(extractInfohashes(scannedField(s))) == 0
 }
 
-// addressNote is the description of a complaint by a source address: the
-// reporter's, then for support the address's source key (sk, "" when
-// links.Normalize refused the address), the cause the reporter chose and
-// what the form collected for that cause, as sendForm would have pushed it.
+// addressNote is the description of a complaint by a source address: for
+// support the address's source key (sk, "" when links.Normalize refused the
+// address), the cause the reporter chose and what the form collected for
+// that cause, as sendForm would have pushed it; then, under its own header,
+// the reporter's text, so a "Source key:" typed into it never comes first.
 // Never the address: it may carry a secret (§11).
 func addressNote(form *Form, sk string) string {
 	var b strings.Builder
-	if form.Description != "" {
-		b.WriteString(form.Description + "\n\n")
-	}
 	if sk != "" {
 		b.WriteString("Source key: " + sk + "\n")
 	}
@@ -367,6 +365,9 @@ func addressNote(form *Form, sk string) string {
 	}
 	if cause == proto.PushRequest_ILLEGAL_CONTENT {
 		fmt.Fprintf(&b, "\nGood faith: %t\nAuthorized: %t", form.GoodFaith, form.Authorized)
+	}
+	if form.Description != "" {
+		b.WriteString("\n\nDescription (from the reporter):\n" + form.Description)
 	}
 	return b.String()
 }

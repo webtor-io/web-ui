@@ -138,19 +138,22 @@ func TestSupportComplaintBySourceAddress(t *testing.T) {
 		t.Fatalf("source key %s, want %s", sk, want)
 	}
 	statements := "\nReporter: Example Studio\nGood faith: true\nAuthorized: true"
+	// The reporter's text goes last, under its own header: a "Source key:"
+	// typed into it cannot stand before the real one.
+	described := "\n\nDescription (from the reporter):\nmine"
 	for _, c := range []struct {
 		name, cause, ih string
 		wantCause       proto.PushRequest_Cause
 		desc            string
 	}{
 		{"copyright", "0", "https://FILES.example.org/a/b.mp4", proto.PushRequest_QUESTION,
-			"mine\n\nSource key: " + sk + "\nCause: ILLEGAL_CONTENT" + statements},
+			"Source key: " + sk + "\nCause: ILLEGAL_CONTENT" + statements + described},
 		{"intimate image: the name, no statements", strconv.Itoa(int(proto.PushRequest_INTIMATE_IMAGE)), "https://files.example.org/a/b.mp4", proto.PushRequest_QUESTION,
-			"mine\n\nSource key: " + sk + "\nCause: INTIMATE_IMAGE\nReporter: Example Studio"},
+			"Source key: " + sk + "\nCause: INTIMATE_IMAGE\nReporter: Example Studio" + described},
 		{"csam", strconv.Itoa(int(proto.PushRequest_CSAM_REPORT)), "https://files.example.org/a/b.mp4", proto.PushRequest_CSAM_REPORT,
-			"mine\n\nSource key: " + sk + "\nCause: CSAM_REPORT"},
+			"Source key: " + sk + "\nCause: CSAM_REPORT" + described},
 		{"a signed address: no source key", "0", "https://files.example.org/a/b.mp4?X-Amz-Signature=SECRET0", proto.PushRequest_QUESTION,
-			"mine\n\nCause: ILLEGAL_CONTENT" + statements},
+			"Cause: ILLEGAL_CONTENT" + statements + described},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			as := &fakeAbuseStore{got: make(chan *proto.PushRequest, 1)}

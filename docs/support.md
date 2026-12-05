@@ -63,12 +63,14 @@ branches differ from a torrent:
     they are.
   - No `Infohash`, `ExtraInfohashes` or `Fingerprint`. The address and its
     parts go into no field: it may carry a secret (§11). The description is
-    the reporter's, then a blank line and `Source key: <sk>` (`sk` =
-    `links.SourceKey(links.Normalize(address))`; no line when `Normalize`
-    refuses the address, a signed one included), `Cause: <the cause chosen>`,
-    and what the form collected for that cause: `Reporter:` for copyright
-    and intimate image, `Good faith:` and `Authorized:` for copyright. These
-    stay in the text because the pushed `QUESTION` carries none of them.
+    `Source key: <sk>` (`sk` = `links.SourceKey(links.Normalize(address))`;
+    no line when `Normalize` refuses the address, a signed one included),
+    `Cause: <the cause chosen>`, and what the form collected for that cause:
+    `Reporter:` for copyright and intimate image, `Good faith:` and
+    `Authorized:` for copyright. These stay in the text because the pushed
+    `QUESTION` carries none of them. The reporter's own text comes last,
+    after a blank line and `Description (from the reporter):`, so a
+    `Source key:` line typed into it never stands before the real one.
   - Hashes in the description are not banned in this branch: the letter
     keeps them in the text for support.
   - The success page says `support.linkAccepted`.
