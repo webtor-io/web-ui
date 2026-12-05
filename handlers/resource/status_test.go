@@ -395,6 +395,20 @@ func TestPieceMap_FullThenDiff(t *testing.T) {
 	}
 }
 
+// An evicted piece (link-seeder's cache drops a chunk) comes back as a diff
+// with complete: false: the cell empties and the count drops.
+func TestPieceMap_DiffUncompletesAnEvictedPiece(t *testing.T) {
+	var m pieceMap
+	m.apply(evWith(testPiece{Position: 0, Complete: true}, testPiece{Position: 1, Complete: true}, testPiece{Position: 2}))
+	m.apply(evWith(testPiece{Position: 1, Complete: false}))
+	if fill, _ := m.buckets(); fill[0] != 255 || fill[1] != 0 || fill[2] != 0 {
+		t.Errorf("evicted piece 1 must empty its cell: %v", fill)
+	}
+	if m.done() != 1 {
+		t.Errorf("done after eviction: %d", m.done())
+	}
+}
+
 func TestPieceMap_SmallTorrentAndDiffOnlyStream(t *testing.T) {
 	var m pieceMap
 	var small api.EventData

@@ -853,6 +853,7 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		Paused:            t.Paused,
 		NoSeeders:         t.NoSeeders,
 		Pieces:            t.Pieces != "",
+		PiecesDone:        t.PiecesDone,
 		AvailabilityKnown: t.availKnown,
 		Availability:      t.availability,
 		Missing:           t.holes,

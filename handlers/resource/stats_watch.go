@@ -346,6 +346,8 @@ func (w *statsWatch) linkStatus() *TorrentStatus {
 		st.State = "unknown"
 	}
 	st.link, st.Rate = true, 0
+	// Nothing is missing from a source that holds the whole file: no hatch.
+	st.Missing, st.holes = "", false
 	if w.last != nil && w.last.Source != nil {
 		st.host, st.sourceState = w.last.Source.Host, w.last.Source.State
 		if !w.stale {

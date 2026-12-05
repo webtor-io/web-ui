@@ -105,6 +105,14 @@ test('a link\'s host under its source reads at 4.5:1 and is gone on the compact 
     assert.equal(rule('.tx-host', ['@container']).display, 'none');
 });
 
+// The source's pill and its host share their right edge, against the arrow
+// (spec §11; centred, a long host left the pill floating off it); the
+// compact chain keeps its centred icon over the caption.
+test('a link\'s source: the pill and the host flush right on the full chain, centred on the compact', () => {
+    assert.equal(rule('.tx-node[data-kind="origin"]')['align-items'], 'flex-end');
+    assert.equal(rule('.tx-node[data-kind="origin"]', ['@container'])['align-items'], 'center');
+});
+
 test('a pledge\'s "Expiring" says how long is left at 4.5:1 and 11px', () => {
     const doc = new JSDOM(VAULT).window.document;
     const td = doc.querySelector('[data-tone="pink"]').closest('td');

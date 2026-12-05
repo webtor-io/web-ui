@@ -438,6 +438,20 @@ test('the piece bar: cells made once, filled and pulsing from the message; the d
     assert.equal(refs.bar.getAttribute('data-mode'), 'divider');
 });
 
+// A link's frames carry its pieces (spec §11): on its own page the bar in the
+// torrent's colours, under the chain and the badges alike, the refusal too.
+test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
+    const links = STATES.filter((s) => s.link);
+    assert.ok(links.some((s) => s.status.view.mode === 'badge') && links.some((s) => s.status.view.mode === 'chain'), 'both modes');
+    for (const st of links) {
+        const { refs } = page(LINK_PAGE);
+        render(refs, st);
+        assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', st.design);
+        assert.equal(refs.bar.getAttribute('data-tone'), 'flow', st.design);
+        assert.equal(refs.cells.length, 256, st.design);
+    }
+});
+
 test('the sticky copy: the same markup, ids of its own, its buttons and its description following them', () => {
     const { block } = page();
     const host = document.querySelector('[data-status-mirror-for]');
@@ -1048,6 +1062,7 @@ test('player cause: the other cause the view names for a wait, none for the cap 
         vaulting_only: '', vaulting_idle: '', vaulted_idle: '', vault_waiting: '', vault_failed: '',
         // A link's source: refusing is the source's wait (a plan would not end it); the rest is flow.
         source_caching: '', source_cached: '', source_unavailable: 'source_unavailable', source_unavailable_chain: 'source_unavailable',
+        source_unavailable_whole: 'source_unavailable',
     };
     assert.deepEqual(Object.keys(expected).sort(), Object.keys(byDesign).sort(), 'every design classified');
     for (const [design, cause] of Object.entries(expected)) {

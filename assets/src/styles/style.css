@@ -155,10 +155,13 @@ html {
 }
 /* A link's source (data-kind="origin"): its host under the pill on the full
    chain, gone in the compact one (the caption says "source" there); it gives
-   way with an ellipsis like the swarm's value. */
+   way with an ellipsis like the swarm's value. The pill and the host share
+   their right edge, against the arrow (centred, a long host left the pill
+   floating off it). */
 .tx-node[data-kind="origin"] {
   flex: 0 1 auto;
   min-width: 0;
+  align-items: flex-end;
 }
 .tx-node[data-kind="origin"] .tx-pill {
   max-width: 100%;
@@ -960,6 +963,9 @@ html {
   }
   .tx-host {
     display: none;
+  }
+  .tx-node[data-kind="origin"] {
+    align-items: center;
   }
   .tx-seg {
     min-width: 0;
