@@ -73,7 +73,9 @@ branches differ from a torrent:
     `Source key:` line typed into it never stands before the real one.
   - Hashes in the description are not banned in this branch: the letter
     keeps them in the text for support.
-  - The success page says `support.linkAccepted`.
+  - The success page says `support.linkAccepted` for copyright, intimate
+    image and CSAM; a question, site error or malware report naming an
+    address gets the usual text.
 
   An address with a 40-hex token in it (a torrent index page with the
   infohash, `https://cdn.example.org/<hash>/a.mkv`) is not a source address:

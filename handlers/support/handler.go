@@ -239,8 +239,8 @@ type Data struct {
 	// ConfirmationSent: abuse-store holds the notice until the reporter
 	// confirms it from the letter it mailed them.
 	ConfirmationSent bool
-	// LinkComplaint: the complaint named a source address, which went to
-	// support as a letter and banned nothing.
+	// LinkComplaint: a complaint (copyright, intimate image, CSAM) named a
+	// source address, which went to support as a letter and banned nothing.
 	LinkComplaint bool
 }
 
@@ -498,7 +498,12 @@ func (s *Handler) process(c *gin.Context) {
 		n := notice{hashes: linkFirst(hashes), cause: proto.PushRequest_Cause(form.Cause), description: form.Description}
 		if address {
 			n = addressNotice(form)
-			data.LinkComplaint = true
+			// The complaint's wording only for a complaint: a question or a
+			// site error that names an address gets the usual text.
+			switch proto.PushRequest_Cause(form.Cause) {
+			case proto.PushRequest_ILLEGAL_CONTENT, proto.PushRequest_INTIMATE_IMAGE, proto.PushRequest_CSAM_REPORT:
+				data.LinkComplaint = true
+			}
 		} else if len(n.hashes) > 0 && (n.cause == proto.PushRequest_ILLEGAL_CONTENT || n.cause == proto.PushRequest_INTIMATE_IMAGE) {
 			// Only the causes that ban with it: abuse-store drops a public
 			// CSAM report's fingerprint, and the others ban nothing.

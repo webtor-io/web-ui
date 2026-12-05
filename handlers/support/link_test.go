@@ -176,6 +176,19 @@ func TestSupportComplaintBySourceAddress(t *testing.T) {
 			}
 		})
 	}
+	// A question or a site error that names an address is no complaint: the
+	// success page keeps its usual text.
+	for _, c := range []proto.PushRequest_Cause{proto.PushRequest_QUESTION, proto.PushRequest_APP_ERROR, proto.PushRequest_MALWARE} {
+		t.Run(c.String()+": the usual success text", func(t *testing.T) {
+			as := &fakeAbuseStore{got: make(chan *proto.PushRequest, 1)}
+			r := newSupportRouter(t, as)
+			w := postSupport(r, withReporter(url.Values{"cause": {strconv.Itoa(int(c))}, "infohash": {"https://files.example.org/a/b.mp4"}}))
+			if w.Code != http.StatusOK || w.Body.String() != "[success]" {
+				t.Fatalf("got %d %q, want 200 [success]", w.Code, w.Body.String())
+			}
+			<-as.got
+		})
+	}
 	t.Run("an address with a hash in it", func(t *testing.T) {
 		as := &fakeAbuseStore{got: make(chan *proto.PushRequest, 1)}
 		r := newSupportRouter(t, as)
