@@ -1909,6 +1909,35 @@
                 }
             }
         },
+        "services.LinkInfo": {
+            "type": "object",
+            "properties": {
+                "fp": {
+                    "description": "FP is the content fingerprint, 64 hex: SHA-256 of the size and the\nfirst and last 64 KiB of the file.",
+                    "type": "string"
+                },
+                "fph": {
+                    "description": "FPH is FP bound to the site of the source, 64 hex.",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host is the host name of the source.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is direct: a video or audio file served by its address as is.",
+                    "type": "string"
+                },
+                "secure": {
+                    "description": "Secure is true when the source is read over https.",
+                    "type": "boolean"
+                },
+                "strong": {
+                    "description": "Strong is true when a strong ETag pins the version, false when Last-Modified does.",
+                    "type": "boolean"
+                }
+            }
+        },
         "services.ListItem": {
             "type": "object",
             "properties": {
@@ -2029,6 +2058,14 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "link": {
+                    "description": "Link is set for a web link resource only (an ID starting with\na71016d62482): what it tells of its source. Such a resource has no\nmagnet_uri and no .torrent file.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/services.LinkInfo"
+                        }
+                    ]
                 },
                 "magnet_uri": {
                     "type": "string"
