@@ -423,9 +423,8 @@ func TestTransferStatusHasNoTorrentName(t *testing.T) {
 func TestTransferStatusDrawsALinksSource(t *testing.T) {
 	tpl := txTemplates(t)
 	ctx := txPage()
-	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
-	st := &TorrentStatus{State: "idle", link: true, host: "files.example.org"}
-	html := txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, env.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0)))
+	lctx := txLinkPage()
+	html := txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(lctx, lctx.Data.(*GetData).StatusView))
 	for _, want := range []string{`<symbol id="tx-i-globe"`, `data-kind="origin"`, `<use href="#tx-i-globe">`, `<span class="tx-host">files.example.org</span>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s", want)
