@@ -433,11 +433,12 @@ Preview: `?debug_status=caching&link=1&host=files.example.org&source_state=ok|<c
 (`rate` is the source's speed). The query of every link state is in
 `handlers/resource/debug_states_test.go`.
 
-**Rollout order.** link-seeder first, web-ui after, never the other way: an old
-web-ui reads the new stream as a swarm ("Swarm", "no seeds"). A new web-ui on an
-old link-seeder gets a 404 on `?stats` and draws `status_unknown`. Rollback is
-the mirror: web-ui goes below this change only together with link-seeder
-(spec §7).
+**Rollout order.** web-ui first, link-seeder after, never the other way: an old
+web-ui reads the new link-seeder stream as a swarm ("Swarm", red "no seeds").
+A new web-ui on an old link-seeder gets a 404 on `?stats` and draws
+`status_unknown`. Rollback is the mirror: web-ui goes below this change only
+together with link-seeder (spec §7); link-seeder alone can roll back at any
+time, because the new web-ui reads its 404 as `status_unknown`.
 
 ## Your speed and the plan limit (2026-09)
 
