@@ -16,7 +16,7 @@ Playback starts once enough of the file has arrived from the swarm. How long tha
 ## What Webtor is not
 
 - Not a torrent index or search engine: Webtor keeps no index or catalogue of torrents of its own. It plays the torrents and magnet links its users bring, including those from sources a user connects to their account (their own Stremio addons or Torznab indexers).
-- Not a file-sharing service: there is no catalogue, list or search of added links. Content is read from the source a user points to and cached for at most a day, only while the source still serves the same file. Torrent data is fetched from the BitTorrent network when a user opens a torrent and cached only temporarily, unless a paying user saves the torrent to Vault. Files a signed-in user uploads open only for that user, are kept only temporarily and may be deleted once they have not been opened for a while, unless the user saves them to Vault (paid plans).
+- Not a file-sharing service: there is no catalogue, list or search of added links. A linked file is read from its source and cached for at most a day, only while the source still serves the same file. Torrent data is fetched from the BitTorrent network when a user opens a torrent and cached only temporarily, unless a paying user saves the torrent to Vault. Files a signed-in user uploads open only for that user, are kept only temporarily and may be deleted once they have not been opened for a while, unless the user saves them to Vault (paid plans).
 - Not an anonymity service. Connections to Webtor use HTTPS, and the user's IP address does not join the swarm, because Webtor's servers do the downloading. Webtor itself sees which torrents and files a user requests.
 
 ## With an account
