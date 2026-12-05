@@ -30,7 +30,12 @@ func TestClassifyLinkError(t *testing.T) {
 		{"link_door", 403, "link.door", "link.title"},
 		{"link_rate", 429, "link.rate", "link.titleWait"},
 		{"link_busy", 429, "link.busy", "link.titleWait"},
-		{"link_norange", 422, "error.webpage_url", "link.title"}, // Э2's code before its text
+		{"link_norange", 422, "link.norange", "link.title"},
+		{"link_type", 422, "link.type", "link.title"},
+		{"link_changed", 422, "link.changed", "link.title"},
+		{"link_blocked", 403, "link.blocked", "link.title"},
+		{"link_gone", 422, "link.gone", "link.title"}, // W2-3: the new version, or link:<ID> with no record
+		{"link_clip_unavailable", 422, "error.webpage_url", "link.title"}, // Э4's code before its text
 	} {
 		pe := &api.PrivateError{Status: c.status, Code: c.code}
 		if got := ClassifyError(errors.Wrap(pe, "failed to store resource by link")); got != c.key {

@@ -216,7 +216,7 @@ case.
 
 ## Links (url-import Э1, 2026-12)
 
-Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_norange`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
+Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_clip_unavailable`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
 
 | Code (HTTP) | Key | Heading | What happened | What the user can do |
 |---|---|---|---|---|
@@ -238,6 +238,20 @@ Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the 
 The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure reads `error.load_failed` and carries rest-api's status alone, `failed to load resource by link: status=500` (`api.LinkFailure`; the Go type of a failure with no answer), never its text, which may quote the link in any form (host case, escaping, `user:pass@`). The address is in no log, key or card. `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
 
 Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
+
+## Links (url-import Э2, 2026-12)
+
+A media link (a direct file) is inserted through the same form; rest-api refuses it with the codes below, read by `linkErrKey` through the same closed set (`linkCodes`), same card, heading `link.title`. A code of Э4+ (`link_clip_*`) still reads `error.webpage_url`.
+
+| Code (HTTP) | Key | Heading | What happened | What the user can do |
+|---|---|---|---|---|
+| `link_norange` (422) | `link.norange` | `link.title` | the site does not serve parts (no Range) or reports no size and version: cannot be streamed | none here |
+| `link_type` (422) | `link.type` | `link.title` | the file is not video or audio | a link to a video or audio file |
+| `link_changed` (422) | `link.changed` | `link.title` | the file changed at its source during the insertion; no button here: the ID of the new version is unknown on an insertion (the button is only on the action card, Task 9) | paste the address again |
+| `link_blocked` (403) | `link.blocked` | `link.title` | the resource is banned (complaint or rules) | nothing |
+| `link_gone` (422) | `link.gone` | `link.title` | W2-3: on "Open the new version" the source no longer serves the file, or there is no record `link:<ID>`; the same text as the pre-check class `gone` | paste the address again if the file moved |
+
+After Э2 two older rows read wider: `link_file` is also "the media door is closed or torrent-store is below 2.2"; `link_door` is also the host ban (`LINK_DENY_HOSTS`, W2-2) on an insertion, on the link's page and on its export; the page of a link never says "blocked" for it.
 
 ## Route refusals (HEVC passthrough, 2026-09)
 
