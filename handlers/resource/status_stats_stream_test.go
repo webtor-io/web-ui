@@ -493,3 +493,29 @@ func TestStatusStream_LinkPiecesDrawTheBar(t *testing.T) {
 		}
 	}
 }
+
+// Pieces with none complete -- link-seeder with its cache off lists every
+// chunk complete: false while it reads -- keep the divider and send no
+// pieces; the first complete piece draws the bar.
+func TestStatusStream_LinkPiecesNoneCompleteKeepTheDivider(t *testing.T) {
+	with := func(frame, extra string) string { return strings.TrimSuffix(frame, "}") + "," + extra + "}" }
+	none := `"pieces":[{"position":0,"complete":false,"priority":1},{"position":1,"complete":false,"priority":0},` +
+		`{"position":2,"complete":false,"priority":0},{"position":3,"complete":false,"priority":0}]`
+	first := `"pieces":[{"position":0,"complete":true,"priority":0}]`
+	node := newFakeNode(t, nil, func(n *fakeNode) {
+		n.rid = linkPageID
+		n.stats = []statFrame{
+			{0, with(linkFrameJSON(0, "ok", 3355443), none)},
+			{2 * time.Second, with(linkFrameJSON(25, "ok", 3355443), first)},
+		}
+	})
+	msgs := linkStream(t, node, nil)
+	m := until(t, msgs, 5*time.Second, "the source read", func(m map[string]any) bool { return get(m, "view", "key") == statusview.KeySourceCaching })
+	if get(m, "view", "bar", "mode") != "divider" || m["pieces"] != nil {
+		t.Errorf("none complete: bar %v, pieces %v", get(m, "view", "bar"), m["pieces"])
+	}
+	m = until(t, msgs, 5*time.Second, "the first piece kept", func(m map[string]any) bool { return m["progress"] == 25.0 })
+	if get(m, "view", "key") != statusview.KeySourceCaching || get(m, "view", "bar", "mode") != "pieces" || m["pieces"] == nil {
+		t.Errorf("one complete: %v, bar %v, pieces %v", get(m, "view", "key"), get(m, "view", "bar"), m["pieces"])
+	}
+}

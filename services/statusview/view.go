@@ -353,8 +353,10 @@ type Torrent struct {
 	Checking  bool
 	Paused    bool
 	NoSeeders bool
-	// Pieces: there is a piece map to draw.
-	Pieces bool
+	// Pieces: there is a piece map to draw; PiecesDone of its pieces are
+	// complete (a link draws the bar only once one is).
+	Pieces     bool
+	PiecesDone int
 	// Settling: the status stream has watched the swarm for less than its
 	// settle window and has not seen it move yet -- too early to say that
 	// nothing moves. The pieces nobody has are not blamed then (a swarm
@@ -1079,16 +1081,21 @@ func (b *builder) swarmSuffix() string {
 // pieces) -- Vault's wait
 // for seeders too, over what the cache already holds, as approved -- and
 // before anything is cached only where there are pieces nobody has to
-// hatch; a link's wherever its pieces are known; everything else is the
-// hairline divider.
+// hatch; a link's wherever one of its pieces is complete; everything else is
+// the hairline divider.
 func (b *builder) bar() Bar {
 	t := b.in.Torrent
 	if !t.Pieces {
 		return Bar{Mode: "divider"}
 	}
 	// A link's pieces are what the cache keeps of a file its source holds
-	// whole: drawn whenever known, whatever the state (spec §11).
+	// whole: drawn once one is kept, whatever the state (spec §11). None
+	// kept -- a fresh link, or link-seeder's cache off, every chunk
+	// complete: false -- is the divider, as a torrent's idle_torrent.
 	if t.Link {
+		if t.PiecesDone == 0 {
+			return Bar{Mode: "divider"}
+		}
 		return Bar{Mode: "pieces", Tone: "flow"}
 	}
 	switch t.State {

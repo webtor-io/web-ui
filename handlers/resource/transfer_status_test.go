@@ -103,7 +103,7 @@ func txStates(t *testing.T) []txState {
 		return statusview.Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: txMbps(rate), Pieces: true}
 	}
 	link := func(state string, pct, rate float64, src string) statusview.Torrent {
-		return statusview.Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: txMbps(rate), SourceState: src, Pieces: true}
+		return statusview.Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: txMbps(rate), SourceState: src, Pieces: true, PiecesDone: 40}
 	}
 	rows := []row{
 		{design: "active", torrent: caching(43.4, 14, 38), viewer: flowing(12)},

@@ -171,9 +171,10 @@ func linkT(state string, pct, rate float64, src string) Torrent {
 	return Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: mbpsBytes(rate), SourceState: src}
 }
 
-// linkBar is a link whose frames carried its pieces (link-seeder's `pieces`).
+// linkBar is a link whose frames carried its pieces (link-seeder's `pieces`),
+// one of them complete.
 func linkBar(t Torrent) Torrent {
-	t.Pieces = true
+	t.Pieces, t.PiecesDone = true, 1
 	return t
 }
 
@@ -1728,9 +1729,9 @@ func TestBuild_LinkPlanPromisesOnlyWhatTheSourceKeeps(t *testing.T) {
 }
 
 // A link's piece bar (design §11): the torrent's, in its colours, wherever
-// link-seeder's frames carried a piece -- on the chain and on every badge,
-// the whole file and the source's refusal included (a torrent's whole or
-// idle one draws the divider). No piece known: the divider.
+// link-seeder's frames carried a complete piece -- on the chain and on every
+// badge, the whole file and the source's refusal included (a torrent's whole
+// one draws the divider). No piece known: the divider.
 func TestBuild_LinkPieceBar(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -1748,7 +1749,6 @@ func TestBuild_LinkPieceBar(t *testing.T) {
 		{"whole", linkT("cached", 100, 0, "ok"), zero, KeyCached},
 		{"whole, watched", linkT("cached", 100, 0, "ok"), flowing(9), KeyCachedFlow},
 		{"whole, at the cap", linkT("cached", 100, 0, "ok"), atCap, KeyCachedTier},
-		{"nothing kept", linkT("idle", 0, 0, "ok"), zero, KeyIdleTorrent},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := Build(anonFree(linkBar(c.tr), c.v))
@@ -1757,6 +1757,34 @@ func TestBuild_LinkPieceBar(t *testing.T) {
 			}
 			if v := Build(anonFree(c.tr, c.v)); v.Key != c.key || v.Bar != (Bar{Mode: "divider"}) {
 				t.Errorf("no piece known: %s %+v, want %s with the divider", v.Key, v.Bar, c.key)
+			}
+		})
+	}
+}
+
+// Pieces known, none complete -- a fresh link, or link-seeder with its cache
+// off, which lists every chunk complete: false -- keep the divider, as a
+// torrent's idle_torrent does; the first complete piece draws the bar.
+func TestBuild_LinkPieceBarWaitsForACompletePiece(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		tr   Torrent
+		v    Viewer
+		key  string
+	}{
+		{"nothing kept", linkT("idle", 0, 0, "ok"), zero, KeyIdleTorrent},
+		{"read, nothing kept", linkT("caching", 0, 26, "ok"), flowing(9), KeySourceCaching},
+		{"read, nobody watching", linkT("caching", 0, 26, "ok"), zero, KeySourceCaching},
+		{"refused, nothing kept", linkT("idle", 0, 0, "unreachable"), zero, KeySourceUnavailable},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.tr.Pieces = true
+			if v := Build(anonFree(c.tr, c.v)); v.Key != c.key || v.Bar != (Bar{Mode: "divider"}) {
+				t.Errorf("none complete: %s %+v, want %s with the divider", v.Key, v.Bar, c.key)
+			}
+			c.tr.PiecesDone = 1
+			if v := Build(anonFree(c.tr, c.v)); v.Key != c.key || v.Bar != (Bar{Mode: "pieces", Tone: "flow"}) {
+				t.Errorf("one complete: %s %+v, want %s with the bar", v.Key, v.Bar, c.key)
 			}
 		})
 	}

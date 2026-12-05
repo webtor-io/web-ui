@@ -315,8 +315,8 @@ the resource page, and only while something moves (`caching`, `vaulting`,
 `vault_failed` with stored pieces). Complete content (cached, vaulted), idle,
 unknown and waiting states show a hairline divider in the same 6px slot, so
 the header never jumps when a transfer starts or the seeder's stats channel
-closes. A link draws its pieces in every state once they are known (see
-"Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
+closes. A link draws its pieces in every state once one of them is complete
+(see "Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
 `sparse`, `half`, `full`, `empty`).
 
 ## Caching: checking → caching / paused / no seeders
@@ -403,12 +403,16 @@ the arrow).
 **Piece bar** (spec §11, 2026-12-05). link-seeder's frame carries `pieces` in
 the seeder's format (`{position, complete, priority}`): the first frame of a
 stream every piece of the file (4 MiB each), the rest only those that changed;
-an evicted piece comes back `complete: false`. They go through the same
-`pieceMap` as a seeder's, and `statusview` draws the bar for a link whenever a
-piece is known (`Torrent.Pieces`), in the torrent's colours (`flow`), whatever
-the key: the chain, `source_cached`, `cached` (the whole file), `idle_torrent`
-(nothing kept yet: empty cells), the plan's keys and `source_unavailable`
-alike — where a torrent's whole or idle state draws the divider. No hatch:
+an evicted piece comes back `complete: false` and empties its cell
+(`pieceMap.apply`). They go through the same `pieceMap` as a seeder's, and
+`statusview` draws the bar for a link once at least one piece is complete
+(`Torrent.PiecesDone`), in the torrent's colours (`flow`), whatever the key:
+the chain, `source_cached`, `cached` (the whole file), the plan's keys and
+`source_unavailable` alike — where a torrent's whole state draws the divider.
+Pieces known but none complete keep the divider, as a torrent's
+`idle_torrent` does: a fresh link, or link-seeder with its cache off, which
+lists every chunk `complete: false` while it reads (controller's ruling,
+2026-12-05: a row of empty cells says nothing). No hatch:
 `statsWatch.linkStatus` drops the swarm's missing runs, since the source has
 the whole file. Frames without `pieces` (a link-seeder before them) keep the
 divider; the rollout order does not matter for this.
