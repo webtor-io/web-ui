@@ -1163,7 +1163,7 @@ const docTemplatelibraryapi = `{
                         }
                     },
                     "422": {
-                        "description": "A private torrent refused: code ` + "`" + `private_torrent` + "`" + ` with ` + "`" + `reason` + "`" + ` ` + "`" + `no_record` + "`" + ` (store its .torrent file with your own tracker first)",
+                        "description": "A private torrent refused: code ` + "`" + `private_torrent` + "`" + ` with ` + "`" + `reason` + "`" + ` ` + "`" + `no_record` + "`" + ` (store its .torrent file with your own tracker first); or code ` + "`" + `link_vault` + "`" + `: a link cannot be saved to Vault yet",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
