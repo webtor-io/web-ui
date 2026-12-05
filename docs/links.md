@@ -121,9 +121,15 @@ take effect, W2-2):
   card "links are off on this server". The page never says "blocked" for it.
 - **The bytes**: link-seeder answers 424 `off`, so the pre-check and the player
   show "temporarily unavailable".
-- THP's gate asks rest-api about an ID it has not seen and reads `link_door` as
-  a ban, answering a bare 403. For up to 60 s the pre-check may therefore say
-  `blocked` instead of "off". No web-ui change would fix that.
+- **A new action** asks rest-api for the link's export first. It gets 403
+  `link_door` and shows that card, within 60 s of the deny reaching rest-api
+  (W2-14).
+- **A request straight to THP** (the player in the middle of a view, an export
+  link handed out earlier): THP's private gate reads rest-api's 403 `link_door`
+  on an ID of the links class as "public", because a link is never private
+  (W2-22). The request reaches link-seeder, which answers 424 `off`, and the
+  player shows its card, "temporarily unavailable". It is never a bare 403,
+  so nothing says `blocked`.
 
 ## A new version
 
