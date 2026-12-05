@@ -101,3 +101,49 @@ func TestAddLibraryPrivate(t *testing.T) {
 		})
 	}
 }
+
+// A link's ID goes to the library without a .torrent: the row is rest-api's
+// name and size.
+func TestAddLibraryLink(t *testing.T) {
+	const id = "a71016d624820123456789abcdef0123456789ab"
+	db := pgtest.Start(t)
+	var userID uuid.UUID
+	if _, err := db.QueryOne(pg.Scan(&userID), `INSERT INTO "user" (email) VALUES (?) RETURNING user_id`, uuid.NewV4().String()+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/resource/"+id {
+			t.Errorf("unexpected %v %v", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"` + id + `","name":"b.mp4","size":734003200,"files_count":1}`))
+	}))
+	t.Cleanup(upstream.Close)
+	h := newRestAPIHandler(t, upstream)
+	h.pg = pgtest.CS(t, db)
+
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: userID})
+		ctx = context.WithValue(ctx, restapi.ClaimsContext{}, &restapi.Claims{Uid: "76543210fedcba9876543210fedcba9876543210"})
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	r.POST("/library", h.addLibrary)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/library", strings.NewReader(`{"resource_id":"`+id+`"}`)))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status %d, want 201: %s", w.Code, w.Body.String())
+	}
+	var row struct {
+		Name      string
+		SizeBytes int64
+		FileCount int
+	}
+	if _, err := db.QueryOne(&row, `SELECT name, size_bytes, file_count FROM torrent_resource WHERE resource_id = ?`, id); err != nil ||
+		row.Name != "b.mp4" || row.SizeBytes != 734003200 || row.FileCount != 1 {
+		t.Errorf("torrent_resource %+v, %v", row, err)
+	}
+}

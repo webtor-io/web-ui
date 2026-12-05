@@ -25,6 +25,7 @@ import (
 	"github.com/webtor-io/web-ui/services/common"
 
 	"github.com/pkg/errors"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
 
@@ -616,25 +617,38 @@ func (s *Api) GetTorrentCached(ctx context.Context, c *Claims, infohash string) 
 // LibraryTorrent is what a library row is made of. rest-api decides access first:
 // GetResourceCached with the caller's claims (403 private_torrent with its reason
 // when the user has no record). The metainfo is then read as web-ui itself: rest-api
-// gives a private torrent's .torrent to no user (decision 2). (nil, 0, nil): not stored.
-func (s *Api) LibraryTorrent(ctx context.Context, c *Claims, infohash string) (*metainfo.Info, int64, error) {
+// gives a private torrent's .torrent to no user (decision 2). nil, nil: not stored.
+// A link's resource has no .torrent: its row is made of rest-api's name and size.
+func (s *Api) LibraryTorrent(ctx context.Context, c *Claims, infohash string) (*LibraryItem, error) {
 	r, err := s.GetResourceCached(ctx, c, infohash)
 	if err != nil || r == nil {
-		return nil, 0, err
+		return nil, err
+	}
+	if links.Is(r.ID) {
+		return &LibraryItem{Name: r.Name, Size: r.Size}, nil
 	}
 	t, err := s.GetTorrentCached(ctx, InternalClaims(), infohash)
 	if err != nil || t == nil {
-		return nil, 0, err
+		return nil, err
 	}
 	mi, err := metainfo.Load(bytes.NewReader(t))
 	if err != nil {
-		return nil, 0, errors.Wrap(err, "the stored torrent is malformed")
+		return nil, errors.Wrap(err, "the stored torrent is malformed")
 	}
 	info, err := mi.UnmarshalInfo()
 	if err != nil {
-		return nil, 0, errors.Wrap(err, "the stored torrent is malformed")
+		return nil, errors.Wrap(err, "the stored torrent is malformed")
 	}
-	return &info, int64(len(t)), nil
+	return &LibraryItem{Info: &info, TorrentSize: int64(len(t))}, nil
+}
+
+// LibraryItem is a library row's source: a torrent's metainfo and the size of
+// its .torrent, or, for a link's ID (Info nil), rest-api's name and size.
+type LibraryItem struct {
+	Info        *metainfo.Info
+	TorrentSize int64
+	Name        string
+	Size        int64
 }
 
 // PrivateAvailable says this server takes private torrents. Through RapidAPI

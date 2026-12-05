@@ -196,6 +196,20 @@ func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resource
 	return lib, nil
 }
 
+// AddLinkToLibrary stores a link's row from rest-api's name and size. A link has
+// no .torrent (torrent_size_bytes 0) and no upload_reserve, which only uploads have.
+func AddLinkToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, id, name string, size int64) error {
+	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes) VALUES (?, ?, 1, ?, 0) ON CONFLICT DO NOTHING`, id, name, size); err != nil {
+			return errors.Wrap(err, "failed to insert link resource")
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO library (user_id, resource_id, name, created_at) VALUES (?, ?, ?, now()) ON CONFLICT DO NOTHING`, uID, id, name); err != nil {
+			return errors.Wrap(err, "failed to insert link library entry")
+		}
+		return nil
+	})
+}
+
 // RemoveFromLibrary removes the user's entries for every given resource in one
 // statement. No resources is a no-op: pg.In renders an empty slice as "IN ()",
 // which is a syntax error.

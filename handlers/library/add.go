@@ -27,7 +27,9 @@ func (s *Handler) add(c *gin.Context) {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to add torrent to library"))
 		return
 	}
-	_, _ = s.jobs.Enrich(web.NewContext(c), rID)
+	if s.jobs != nil {
+		_, _ = s.jobs.Enrich(web.NewContext(c), rID)
+	}
 	web.RedirectWithSuccessAndMessage(c, "toast.addedToLibrary")
 }
 
@@ -35,18 +37,22 @@ func (s *Handler) addTorrentToLibrary(c *gin.Context, u *auth.User) (err error, 
 	clms := api.GetClaimsFromContext(c)
 	ctx := c.Request.Context()
 	rID, _ := c.GetPostForm("resource_id")
-	info, size, err := s.api.LibraryTorrent(ctx, clms, rID)
+	it, err := s.api.LibraryTorrent(ctx, clms, rID)
 	if err != nil {
 		return
 	}
-	if info == nil {
+	if it == nil {
 		return errors.New("torrent not found"), id
 	}
 	db := s.pg.Get()
 	if db == nil {
 		return errors.New("no db"), id
 	}
-	_, err = models.AddTorrentToLibrary(ctx, db, u.ID, rID, info, "", size)
+	if it.Info == nil {
+		err = models.AddLinkToLibrary(ctx, db, u.ID, rID, it.Name, it.Size)
+	} else {
+		_, err = models.AddTorrentToLibrary(ctx, db, u.ID, rID, it.Info, "", it.TorrentSize)
+	}
 	if err != nil {
 		return
 	}

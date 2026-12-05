@@ -93,3 +93,39 @@ func TestAddUploadToLibrary(t *testing.T) {
 		t.Errorf("a new name: name = %q, want Other", r.Name)
 	}
 }
+
+// A link's library row is made of rest-api's name and size; adding it twice
+// keeps one row, and it never writes to upload_reserve, which only uploads
+// have (AddUploadToLibrary clears gone_at there).
+func TestAddLinkToLibrary(t *testing.T) {
+	db := pgtest.Start(t)
+	ctx := context.Background()
+	u := createUploadTestUser(t, db)
+	const id = "a71016d624820123456789abcdef0123456789ab"
+	if _, err := db.Exec(`INSERT INTO upload_reserve (user_id, resource_id, reserved_bytes, write_until, gone_at) VALUES (?, ?, 0, now(), now())`, u, id); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := AddLinkToLibrary(ctx, db, u, id, "b.mp4", 734003200); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var r struct {
+		Name             string
+		SizeBytes        int64
+		FileCount        int
+		TorrentSizeBytes int64
+	}
+	if _, err := db.QueryOne(&r, `SELECT name, size_bytes, file_count, torrent_size_bytes FROM torrent_resource WHERE resource_id = ?`, id); err != nil ||
+		r.Name != "b.mp4" || r.SizeBytes != 734003200 || r.FileCount != 1 || r.TorrentSizeBytes != 0 {
+		t.Errorf("torrent_resource %+v, %v", r, err)
+	}
+	var n int
+	if _, err := db.QueryOne(pg.Scan(&n), `SELECT count(*) FROM library WHERE user_id = ? AND resource_id = ?`, u, id); err != nil || n != 1 {
+		t.Errorf("%d library rows, want 1", n)
+	}
+	var gone *time.Time
+	if _, err := db.QueryOne(pg.Scan(&gone), `SELECT gone_at FROM upload_reserve WHERE user_id = ? AND resource_id = ?`, u, id); err != nil || gone == nil {
+		t.Errorf("upload_reserve.gone_at was touched: %v, %v", gone, err)
+	}
+}
