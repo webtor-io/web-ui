@@ -2503,6 +2503,8 @@
     "link.newVersion": "Ouvrir la nouvelle version",
     "link.badge": "Lien",
     "link.source": "source : {{.Host}}",
+    "link.sourceLabel": "Source",
+    "link.infoTitle": "Comment fonctionnent les liens",
     "link.note": "Le fichier est lu depuis le site source quand quelqu'un le regarde ou le télécharge ; les fragments restent sur nos serveurs au plus un jour.",
     "link.noteShare": "La vitesse de la première lecture dépend de la source. Toute personne ayant le lien de cette page peut l'ouvrir.",
     "link.reportProblem": "Signaler un problème avec ce fichier",

@@ -2695,6 +2695,8 @@
     "link.badge": "Link",
     "@link.source": "Host is the source site's host name, never a full address",
     "link.source": "source: {{.Host}}",
+    "link.sourceLabel": "Source",
+    "link.infoTitle": "How links work",
     "link.note": "The file is read from the source site when someone watches or downloads it; fragments are kept on our servers for no more than a day.",
     "link.noteShare": "The speed of the first view depends on the source. Anyone who has the link to this page can open it.",
     "link.reportProblem": "Report a problem with this file",

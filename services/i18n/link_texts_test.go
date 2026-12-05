@@ -12,8 +12,8 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.listing", "link.protected", "link.refused", "link.timeout", "link.local", "link.file", "link.cloud",
 	"link.ownFile", "link.platform", "link.signed", "link.rate", "link.busy", "link.door",
 	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
-	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.note",
-	"link.noteShare", "link.reportProblem", "link.vaultOff", "library.links", "library.links.empty",
+	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.sourceLabel",
+	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff", "library.links", "library.links.empty",
 	"library.links.removeConfirm", "support.linkAccepted"}
 
 func TestLinkTextsInEveryLocale(t *testing.T) {

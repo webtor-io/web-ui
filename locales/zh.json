@@ -2475,6 +2475,8 @@
     "link.newVersion": "打开新版本",
     "link.badge": "链接",
     "link.source": "来源：{{.Host}}",
+    "link.sourceLabel": "来源",
+    "link.infoTitle": "链接如何工作",
     "link.note": "文件在有人观看或下载时从来源网站读取；片段在我们的服务器上保存不超过一天。",
     "link.noteShare": "首次观看的速度取决于来源。任何拥有此页面链接的人都可以打开它。",
     "link.reportProblem": "报告此文件的问题",

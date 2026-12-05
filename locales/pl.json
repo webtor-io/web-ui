@@ -2535,6 +2535,8 @@
     "link.newVersion": "Otwórz nową wersję",
     "link.badge": "Link",
     "link.source": "źródło: {{.Host}}",
+    "link.sourceLabel": "Źródło",
+    "link.infoTitle": "Jak działają linki",
     "link.note": "Plik jest czytany z serwisu źródłowego, gdy ktoś go ogląda lub pobiera; fragmenty są przechowywane na naszych serwerach nie dłużej niż dobę.",
     "link.noteShare": "Szybkość pierwszego odtwarzania zależy od źródła. Stronę może otworzyć każdy, kto ma do niej link.",
     "link.reportProblem": "Zgłoś problem z tym plikiem",

@@ -2495,6 +2495,8 @@
     "link.newVersion": "Neue Version öffnen",
     "link.badge": "Link",
     "link.source": "Quelle: {{.Host}}",
+    "link.sourceLabel": "Quelle",
+    "link.infoTitle": "So funktionieren Links",
     "link.note": "Die Datei wird von der Quellseite gelesen, wenn jemand sie ansieht oder herunterlädt; Fragmente bleiben höchstens einen Tag auf unseren Servern.",
     "link.noteShare": "Die Geschwindigkeit der ersten Wiedergabe hängt von der Quelle ab. Die Seite kann jeder öffnen, der ihren Link hat.",
     "link.reportProblem": "Ein Problem mit dieser Datei melden",
