@@ -30,13 +30,15 @@ record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
 `/<ID>` (the route is the same as for a torrent) shows, for a link:
 
 - a "Link" badge instead of "Torrent";
-- the source row under the title (`resource/link_source`): "Source", the host
-  in a chip (never the address; "source: `<host>`" only as its `title`), the
-  size and an info button, a `<details>` without JS whose panel holds both
-  explanatory paragraphs. The header card clips only across
+- the source row under the title (`resource/link_source`): "Source" (from
+  `sm` only), the host in a chip (never the address; "source: `<host>`" only
+  as its `title`) and the size. The chip is the toggle: it is the `<summary>`
+  of a `<details>` without JS, with an (i) at its end and the panel's heading
+  in its accessible name, and the panel holds both explanatory paragraphs. On
+  a phone the row is at most two lines. The header card clips only across
   (`overflow-x-clip`), so the panel may open past its bottom edge;
 - "Report a problem with this file" (the complaint form, see below) instead of
-  the torrent's report button;
+  the torrent's report button; below `sm` its label wraps inside the card;
 - no ads and no preview frame (`thumbnail.Generate` answers `ErrNoSource` for a
   link: there is nothing to cut a frame from before the source is asked);
 - no pledge button and no pledge modal (see "Vault before Э3").

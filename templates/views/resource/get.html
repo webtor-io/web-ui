@@ -91,23 +91,22 @@
 </div>
 {{ end }}
 {{/* A link's source: one row under the title -- the host as a chip (never
-     the address), the size, and what the file's read costs behind an info
-     button (a <details>, no JS). The row is the panel's containing block, not
-     the 20px button ("static" on the details): on a phone the button may start
-     a wrapped line and the panel still fits the column. Called with the view
+     the address) and the size. The chip is the <summary> of a <details> (no
+     JS) whose panel says what the file's read costs: one control, so a phone
+     keeps the row to chip + size. The row is the panel's containing block, not
+     the chip ("static" on the details): the panel takes the column's width
+     wherever the chip sits. The label is decorative and gone below sm, where
+     the chip's title still says "source: <host>". Called with the view
      context; nothing for a torrent. */}}
 {{ define "resource/link_source" }}
 {{- with .Data.Resource.Link }}
                 <div class="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-2 text-sm">
-                    <span class="text-w-muted">{{ t $.Lang "link.sourceLabel" }}</span>
-                    <span class="inline-flex items-center gap-1.5 min-w-0 max-w-full rounded-full border border-w-line bg-base-200/60 px-2.5 py-0.5 font-medium text-w-text" title="{{ tp $.Lang "link.source" "Host" .Host }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 shrink-0 text-w-cyan" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
-                        <span class="truncate">{{ .Host }}</span>
-                    </span>
-                    <span class="text-w-sub">{{ bitsForHumans $.Data.Resource.Size }}</span>
-                    <details class="dropdown static">
-                        <summary class="btn btn-ghost btn-xs btn-circle text-w-muted hover:text-w-cyan list-none [&::-webkit-details-marker]:hidden" aria-label="{{ t $.Lang "link.infoTitle" }}" title="{{ t $.Lang "link.infoTitle" }}">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
+                    <span class="hidden sm:inline text-w-muted">{{ t $.Lang "link.sourceLabel" }}</span>
+                    <details class="dropdown static min-w-0 max-w-full">
+                        <summary class="inline-flex items-center gap-1.5 min-w-0 max-w-full rounded-full border border-w-line bg-base-200/60 px-2.5 py-0.5 font-medium text-w-text cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:border-w-cyan/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-w-cyan/60" title="{{ tp $.Lang "link.source" "Host" .Host }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 shrink-0 text-w-cyan" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
+                            <span class="truncate">{{ .Host }}</span><span class="sr-only"> — {{ t $.Lang "link.infoTitle" }}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 shrink-0 text-w-muted" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
                         </summary>
                         <div class="dropdown-content absolute left-0 top-full z-20 mt-2 w-full max-w-md rounded-xl border border-w-line bg-w-card p-4 shadow-xl text-sm leading-relaxed text-w-sub">
                             <p class="font-semibold text-w-text mb-2">{{ t $.Lang "link.infoTitle" }}</p>
@@ -115,16 +114,20 @@
                             <p>{{ t $.Lang "link.noteShare" }}</p>
                         </div>
                     </details>
+                    <span class="text-w-sub">{{ bitsForHumans $.Data.Resource.Size }}</span>
                 </div>
 {{- end }}
 {{ end }}
 {{ define "resource/torrent_magnet_split" }}
                     {{- /* No magnet (an upload): no .torrent, no magnet, no report
                          about a torrent. A link has none either: its one button is
-                         the same report form, with the link's ID. */}}
+                         the same report form, with the link's ID. Its label is a
+                         sentence: below sm it wraps inside the column instead of
+                         running past the card (ru at 390px: 21px over). "shrink"
+                         undoes .btn's flex-shrink: 0, without which it cannot. */}}
                     {{- if .Data.Link }}
                     <div class="md:ml-auto shrink-0 flex items-stretch">
-                        <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan whitespace-nowrap" data-umami-event="report-problem">
+                        <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan shrink whitespace-normal sm:whitespace-nowrap h-auto min-h-8 py-1.5 text-left leading-snug" data-umami-event="report-problem">
                             {{ t .Ctx.Lang "link.reportProblem" }}
                         </a>
                     </div>

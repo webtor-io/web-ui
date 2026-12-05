@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,46 +37,76 @@ func TestLinkPageHeader(t *testing.T) {
 	funcs := intentFuncs(t)
 	tr := funcs["t"].(func(string, string) string)
 	size := funcs["bitsForHumans"].(func(int64) string)(734003200)
-	page := func(link bool) string {
+	page := func(link, enriched bool) string {
 		gd := intentPage("", false)
 		if link {
 			gd.Args.ID, gd.Resource.ID, gd.Resource.MagnetURI = linkPageID, linkPageID, ""
 			gd.Resource.Name, gd.Resource.Size = "b.mp4", 734003200
 			gd.Resource.Link = &api.ResourceLink{Kind: "direct", Host: "files.example.org"}
 		}
+		if enriched {
+			gd.Movie = creditsMovie("tt1")
+		}
 		ctx := pageContext("en", gd)
 		ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
 		return execute(t, tpl, "main", ctx)
 	}
-	l := page(true)
+	l := page(true, false)
 	for _, want := range []string{tr("en", "link.badge"), tr("en", "link.reportProblem"),
 		"/support?cause=2&infohash=" + linkPageID, `data-umami-event="report-problem"`} {
 		if !strings.Contains(l, want) {
 			t.Errorf("a link's page lacks %q", want)
 		}
 	}
-	// One row under the title: the label, the host in a chip ("source: <host>"
-	// only as its title), the size, the info button.
-	row := `(?s)<span class="text-w-muted">` + tr("en", "link.sourceLabel") + `</span>\s*` +
-		`<span [^>]*title="source: files\.example\.org">\s*<svg .*?</svg>\s*<span class="truncate">files\.example\.org</span>\s*</span>\s*` +
-		`<span class="text-w-sub">` + regexp.QuoteMeta(size) + `</span>\s*<details class="dropdown static">`
+	// One row under the title: the label (only from sm), the host chip that
+	// opens the info panel ("source: <host>" only as its title), the size.
+	row := `(?s)<span class="hidden sm:inline text-w-muted">` + tr("en", "link.sourceLabel") + `</span>\s*` +
+		`<details class="dropdown static min-w-0 max-w-full">\s*<summary [^>]*title="source: files\.example\.org">.*?</details>\s*` +
+		`<span class="text-w-sub">` + regexp.QuoteMeta(size) + `</span>`
 	if !regexp.MustCompile(row).MatchString(l) {
-		t.Error("a link's page lacks the source row: label, host chip, size, info button")
+		t.Error("a link's page lacks the source row: label, host chip with its panel, size")
 	}
 	if n := strings.Count(l, "source: files.example.org"); n != 1 {
 		t.Errorf("\"source: <host>\" is said %d times, want once: the chip's title", n)
 	}
-	// The notes are behind the info button and nowhere else.
-	details := regexp.MustCompile(`(?s)<details class="dropdown static">.*?</details>`).FindString(l)
-	for _, want := range []string{`aria-label="` + tr("en", "link.infoTitle") + `"`,
-		template.HTMLEscapeString(tr("en", "link.note")), template.HTMLEscapeString(tr("en", "link.noteShare"))} {
+	// The chip is the panel's toggle: its name is the host plus the panel's
+	// heading for a screen reader.
+	details := regexp.MustCompile(`(?s)<details class="dropdown static[^"]*">.*?</details>`).FindString(l)
+	summary := regexp.MustCompile(`(?s)<summary .*?</summary>`).FindString(details)
+	for _, want := range []string{`<span class="truncate">files.example.org</span>`,
+		`<span class="sr-only"> — ` + template.HTMLEscapeString(tr("en", "link.infoTitle")) + `</span>`} {
+		if !strings.Contains(summary, want) {
+			t.Errorf("the chip lacks %q", want)
+		}
+	}
+	// The notes are behind the chip and nowhere else.
+	for _, want := range []string{template.HTMLEscapeString(tr("en", "link.note")), template.HTMLEscapeString(tr("en", "link.noteShare"))} {
 		if !strings.Contains(details, want) {
-			t.Errorf("the info button lacks %q", want)
+			t.Errorf("the info panel lacks %q", want)
 		}
 	}
 	for _, k := range []string{"link.note", "link.noteShare"} {
 		if strings.Count(l, template.HTMLEscapeString(tr("en", k))) != 1 {
-			t.Errorf("%s is on the page outside the info button", k)
+			t.Errorf("%s is on the page outside the info panel", k)
+		}
+	}
+	// The panel opens past the card's bottom edge: the card clips across only,
+	// in both headers. overflow-hidden, every other card's class, cuts it.
+	card := regexp.MustCompile(`<div class="([^"]*rounded-2xl[^"]*border-w-pink/20)">`)
+	for name, p := range map[string]string{"plain": l, "enriched": page(true, true)} {
+		if name == "enriched" && !strings.Contains(p, `id="watched-button"`) {
+			t.Fatal("the enriched header was not rendered")
+		}
+		m := card.FindAllStringSubmatch(p, -1)
+		if len(m) != 1 {
+			t.Errorf("%s header: %d header cards, want 1", name, len(m))
+			continue
+		}
+		if cls := strings.Fields(m[0][1]); !slices.Contains(cls, "overflow-x-clip") || slices.Contains(cls, "overflow-hidden") {
+			t.Errorf("%s header card %q: want overflow-x-clip, not overflow-hidden", name, m[0][1])
+		}
+		if !strings.Contains(p, `title="source: files.example.org"`) {
+			t.Errorf("%s header lacks the source chip", name)
 		}
 	}
 	// "Link" is a word the page says elsewhere: the badge is what follows its icon.
@@ -87,14 +118,14 @@ func TestLinkPageHeader(t *testing.T) {
 			t.Errorf("a link's page has %q", banned)
 		}
 	}
-	tp := page(false)
+	tp := page(false, false)
 	for _, want := range []string{"[ads]", "download-torrent", tr("en", "resource.reportProblem")} {
 		if !strings.Contains(tp, want) {
 			t.Errorf("a torrent's page lost %q", want)
 		}
 	}
-	for _, banned := range []string{"source: ", `<details class="dropdown static">`,
-		`<span class="text-w-muted">` + tr("en", "link.sourceLabel") + `</span>`, template.HTMLEscapeString(tr("en", "link.note"))} {
+	for _, banned := range []string{"source: ", `<details class="dropdown static`,
+		`text-w-muted">` + tr("en", "link.sourceLabel") + `</span>`, template.HTMLEscapeString(tr("en", "link.note"))} {
 		if strings.Contains(tp, banned) {
 			t.Errorf("a torrent's page has %q", banned)
 		}

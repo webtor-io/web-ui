@@ -351,6 +351,26 @@
         </a>
       </div>
     </div>
+
+    <h3 class="text-base font-bold mt-8 mb-3">Source chip with disclosure popover (link page header)</h3>
+    <p class="desc">A link's row under the title (<code>resource/link_source</code> in <code>views/resource/get.html</code>, <code>docs/links.md</code>): "Source" (<code>hidden sm:inline</code>), the host chip, the size. The chip <em>is</em> the <code>&lt;summary&gt;</code> of a <code>&lt;details class="dropdown static"&gt;</code> &mdash; one control, no JS, so a phone keeps the row to two lines. Its accessible name is the host plus an <code>sr-only</code> " &mdash; How links work"; <code>title</code> = "source: &lt;host&gt;"; <code>min-w-0 max-w-full</code> on the details and a <code>truncate</code> span let a long host end in an ellipsis. <code>static</code> beats DaisyUI's <code>.dropdown{position:relative}</code>, so the panel (<code>absolute left-0 top-full w-full max-w-md z-20</code>) is positioned against the <code>relative</code> row and takes the column's width wherever the chip sits. The panel opens past the header card's bottom edge, which is why that card is <code>overflow-x-clip</code>, not <code>overflow-hidden</code> (its corner glow clips in its own <code>absolute inset-0 overflow-hidden</code> layer). The row's "Report a problem with this file" button wraps below <code>sm</code> (<code>shrink whitespace-normal h-auto min-h-8</code>; <code>shrink</code> undoes <code>.btn</code>'s <code>flex-shrink: 0</code>).</p>
+    <div class="uikit-row">
+      <div class="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm max-w-md">
+        <span class="hidden sm:inline text-w-muted">Source</span>
+        <details class="dropdown static min-w-0 max-w-full">
+          <summary class="inline-flex items-center gap-1.5 min-w-0 max-w-full rounded-full border border-w-line bg-base-200/60 px-2.5 py-0.5 font-medium text-w-text cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:border-w-cyan/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-w-cyan/60" title="source: files.example.org">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 shrink-0 text-w-cyan" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
+            <span class="truncate">files.example.org</span><span class="sr-only"> &mdash; How links work</span>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 shrink-0 text-w-muted" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
+          </summary>
+          <div class="dropdown-content absolute left-0 top-full z-20 mt-2 w-full max-w-md rounded-xl border border-w-line bg-w-card p-4 shadow-xl text-sm leading-relaxed text-w-sub">
+            <p class="font-semibold text-w-text mb-2">How links work</p>
+            <p>The panel's text: what reading the file from its source means.</p>
+          </div>
+        </details>
+        <span class="text-w-sub">700 MB</span>
+      </div>
+    </div>
   </div>
 
   <hr class="uikit-divider">
