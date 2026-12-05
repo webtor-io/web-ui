@@ -25,6 +25,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/webtor-io/web-ui/services/abuse_store"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/web"
@@ -129,6 +130,13 @@ func (f *fakeAbuseStore) Confirm(_ context.Context, in *proto.ConfirmRequest) (*
 // setup runs on the engine before the handler's routes, for middleware.
 func newSupportRouter(t *testing.T, as *fakeAbuseStore, setup ...func(*gin.Engine)) *gin.Engine {
 	t.Helper()
+	return newSupportRouterAPI(t, as, nil, setup...)
+}
+
+// newSupportRouterAPI is newSupportRouter with the rest-api client a link's
+// fingerprint is read through; nil reads none.
+func newSupportRouterAPI(t *testing.T, as *fakeAbuseStore, a *api.Api, setup ...func(*gin.Engine)) *gin.Engine {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +171,7 @@ func newSupportRouter(t *testing.T, as *fakeAbuseStore, setup ...func(*gin.Engin
 	for name, body := range map[string]string{
 		"templates/layouts/main.html":          `{{ template "main" . }}`,
 		"templates/views/support/form.html":    `{{ define "main" }}[form][err={{ .ErrKey }}]{{ end }}`,
-		"templates/views/support/success.html": `{{ define "main" }}[success]{{ if .Data.ConfirmationSent }}[confirmation-sent]{{ end }}{{ end }}`,
+		"templates/views/support/success.html": `{{ define "main" }}[success]{{ if .Data.ConfirmationSent }}[confirmation-sent]{{ end }}{{ if .Data.LinkComplaint }}[link]{{ end }}{{ end }}`,
 		"templates/views/support/confirm.html": string(confirmView),
 	} {
 		p := filepath.Join(dir, name)
@@ -190,7 +198,7 @@ func newSupportRouter(t *testing.T, as *fakeAbuseStore, setup ...func(*gin.Engin
 	tm := template.NewManager[*web.Context](re).
 		WithHelper(i18n.NewHelper(svc)).
 		WithFuncs(template.FuncMap{"langPath": func(_, p string) string { return p }})
-	RegisterHandler(r, tm, asc, nil)
+	RegisterHandler(r, tm, asc, nil, a)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
 	}

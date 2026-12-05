@@ -34,6 +34,57 @@ only with a copyright or an intimate image notice, and `good_faith` and
 `authorized` only with a copyright one: the browser still posts fields the
 chosen cause hides, and they must not reach another cause's letter.
 
+## Complaints about links (url-import Э2)
+
+A link to a media file has a 40-hex ID too (`links.Is`, prefix
+`a71016d62482`), so the hash extraction above takes it like a torrent's. Two
+branches differ from a torrent:
+
+- **A link's ID** (bare, or in a page address `https://webtor.io/<ID>`):
+  banned by its ID like a hash. The notice also carries the fingerprint of
+  the link's file bound to its source host — `link.fph` of rest-api's
+  `GET /resource/<ID>` (internal claims, 5 s), 32 bytes in
+  `PushRequest.Fingerprint` — never the bare `fp`, which would take the same
+  file down on every other site (§5.3). abuse-store keeps a fingerprint on
+  the primary hash only, so the first link ID the notice names goes first
+  (`linkFirst`), the rest keep their order. When rest-api fails, the field is
+  not hex or not 32 bytes, the notice goes without the fingerprint and a
+  warning with `resource_id` is logged: the ban by the ID is not held up.
+  Nothing is asked for a notice without a link ID, and nothing before
+  Turnstile.
+- **A source address**: the infohash field, trimmed, is one `http(s)://`
+  address without whitespace and without a 40-hex token (`sourceAddress`).
+  It bans nothing: the complaint goes to support as a letter (W2-7).
+  - Cause: `CSAM_REPORT` stays itself (abuse-store only mails it);
+    copyright and intimate image go as `QUESTION` (abuse-store refuses a
+    banning cause that names no hash); the others as they are.
+  - No `Infohash`, `ExtraInfohashes` or `Fingerprint`. The address and its
+    parts go into no field: it may carry a secret (§11). The description is
+    the reporter's, then a blank line and `Source key: <sk>` (`sk` =
+    `links.SourceKey(links.Normalize(address))`; no line when `Normalize`
+    refuses the address, a signed one included), `Cause: <the cause chosen>`,
+    and what the form collected for that cause: `Reporter:` for copyright
+    and intimate image, `Good faith:` and `Authorized:` for copyright. These
+    stay in the text because the pushed `QUESTION` carries none of them.
+  - Hashes in the description are not banned in this branch: the letter
+    keeps them in the text for support.
+  - The success page says `support.linkAccepted`.
+
+  An address with a 40-hex token in it (a torrent index page with the
+  infohash, `https://cdn.example.org/<hash>/a.mkv`) is not a source address:
+  it is banned by that hash, as before.
+
+The field's `pattern` takes an `http(s)://` address besides a hash and a
+magnet.
+
+What support does with an address letter, in the moderation session:
+`torrent-store link keys --sk <sk>` lists the IDs of the address's versions;
+the ban, after review, goes through the NAS ban channel (abuse-store's admin
+port) with `sk` as the primary key, which closes every version of the
+address, past and future, and those IDs in `extra_infohashes`, at most 20 in
+all (§5.3). web-ui pushes nothing by `sk` itself: `sk` as the primary key of
+a form notice would close the address on one unchecked complaint.
+
 ## What abuse-store answers
 
 - `confirmation_sent=true`: with `--form-confirm` on, a copyright or intimate
