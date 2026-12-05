@@ -2,11 +2,14 @@ package scripts
 
 import (
 	"context"
+	"errors"
+	"net/url"
 	"time"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/torrent-store/links"
 
+	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/metrics"
@@ -39,17 +42,25 @@ func (s *ActionScript) linkGate(ctx context.Context, j *job.Job, resourceID, u s
 	defer cancel()
 	lc, cerr := s.api.CheckLink(cctx, u)
 	class := "error"
+	cause := ""
 	if cerr == nil {
 		class = lc.Class()
 	} else {
 		lc = &api.LinkCheck{}
+		// The transport's own words, without the request line: *url.Error
+		// prints the export URL (file name, token) around them.
+		var ue *url.Error
+		if errors.As(cerr, &ue) {
+			cerr = ue.Err
+		}
+		cause = helpers.RedactURL(cerr.Error())
 	}
 	metrics.LinkPrecheck(class)
 	if class == "ok" {
 		j.Done()
 		return true, nil
 	}
-	log.WithFields(log.Fields{"class": class, "status": lc.Status, "resource_id": resourceID}).Warn("link precheck refused")
+	log.WithFields(log.Fields{"class": class, "status": lc.Status, "resource_id": resourceID, "cause": cause}).Warn("link precheck refused")
 	return true, &LinkSourceError{Class: class, RetryAfter: lc.RetryAfter}
 }
 

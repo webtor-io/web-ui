@@ -22,6 +22,7 @@ import (
 	"github.com/gin-contrib/multitemplate"
 	"github.com/pkg/errors"
 	"github.com/prometheus/client_golang/prometheus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/api"
@@ -99,6 +100,38 @@ func TestLinkGate(t *testing.T) {
 	}
 	if asked.Load() != n {
 		t.Error("a torrent's action asked the proxy")
+	}
+}
+
+// A transport failure of the pre-check logs its cause, so Loki can tell a
+// refused connection from a deadline, and the cause carries no URL: not the
+// path, the file name nor the token (the proxy's host:port in a dial error is
+// ours, not the viewer's).
+func TestLinkGateLogsTheCauseWithoutTheURL(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	u := srv.URL + "/link/" + gateLinkID + "/secret-name.mp4?token=tok123"
+	srv.Close() // connection refused
+	s := &ActionScript{api: directAPI(t), c: &web.Context{Lang: "en"}, i18n: i18n.New(os.DirFS("../../locales"))}
+	j := job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil)
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	var lse *LinkSourceError
+	if _, err := s.linkGate(context.Background(), j, gateLinkID, u); !errors.As(err, &lse) || lse.Class != "error" {
+		t.Fatalf("err %v, want the error class", err)
+	}
+	var cause string
+	for _, e := range hook.AllEntries() {
+		if e.Message == "link precheck refused" {
+			cause, _ = e.Data["cause"].(string)
+		}
+	}
+	if !strings.Contains(cause, "refused") {
+		t.Errorf("cause %q, want the refused connection", cause)
+	}
+	for _, leak := range []string{"http", "/link/", "secret-name", "tok123"} {
+		if strings.Contains(cause, leak) {
+			t.Errorf("cause %q carries %q", cause, leak)
+		}
 	}
 }
 
