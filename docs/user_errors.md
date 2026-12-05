@@ -254,6 +254,23 @@ A media link (a direct file) is inserted through the same form; rest-api refuses
 
 After Э2 two older rows read wider: `link_file` is also "the media door is closed or torrent-store is below 2.2"; `link_door` is also the host ban (`LINK_DENY_HOSTS`, W2-2) on an insertion, on the link's page and on its export; the page of a link never says "blocked" for it.
 
+### The link's card before an action (pre-check)
+
+Watch, Download and File info on a link (`links.Is`) first ask its source for one byte (`jobs/scripts/link_gate.go` `linkGate`: `Range: bytes=0-0` through torrent-http-proxy, the viewer's export URL, ≤ 20 s): the request is web-ui's server's, so it reads `X-Link-Error` without CORS. A refusal — link-seeder's 404 or 424 with `X-Link-Error`, or the proxy's own answer — draws `action/errors/link_source` by its class instead of a warm-up (a link has no swarm, no no-peers watchdog); the same card, class `unreachable`, takes a deadline of the action on a link (the probe's), which on a torrent is the no-peers card. The card is `DoNotCache`: "Try again" asks the source again. The class is counted in `webui_link_precheck_total` (docs/metrics.md) and sent to Umami as `link-source-shown` / `link-source-retry` with `class`; no address anywhere. Mid-view the player draws the same text by `X-Link-Error` (url-import Э2, Task 8).
+
+| Class | Key | Heading | Action |
+|---|---|---|---|
+| `gone` | `link.gone` | `link.title` | none |
+| `denied` | `link.denied` | `link.title` | Try again |
+| `changed` | `link.changed` | `link.title` | Open the new version (Task 9) |
+| `no_range` | `link.norange` | `link.title` | none |
+| `blocked` (also a bare 403: the proxy's gate on a banned ID) | `link.blocked` | `link.title` | none |
+| `refused` | `link.unavailable` | `link.title` | none |
+| `unreachable` (also a deadline on a link) | `link.unreachable` | `link.titleWait` | Try again |
+| `busy` (also the proxy's 429 and link-seeder's 503 `X-Seeder-Reason: busy`) | `link.sourceBusy` | `link.titleWait` | Try again |
+| `off`, `verdict`, `other` (anything else) | `link.unavailable` | `link.titleWait` | none |
+| `error` (another 5xx, no answer) | `link.unavailable` | `link.titleWait` | Try again |
+
 ## Route refusals (HEVC passthrough, 2026-09)
 
 A browser that takes part declares what it decodes (`docs/player.md`, "The declaration"), and

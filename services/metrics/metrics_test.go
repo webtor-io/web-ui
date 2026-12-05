@@ -248,6 +248,7 @@ func TestMetricNames(t *testing.T) {
 		"webui_status_view_total":                  dto.MetricType_COUNTER,
 		"webui_download_ready_total":               dto.MetricType_COUNTER,
 		"webui_link_opened_total":                  dto.MetricType_COUNTER,
+		"webui_link_precheck_total":                dto.MetricType_COUNTER,
 		"webui_ai_calls_total":                     dto.MetricType_COUNTER,
 	}
 	for _, f := range families {
@@ -536,6 +537,34 @@ func TestLinkOpenedExistsAtZero(t *testing.T) {
 	}
 	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "media"}) {
 		t.Error("no media series before the first link")
+	}
+}
+
+// Every class of the link pre-check exists at 0 from the start, and a class
+// from outside the set is counted as other.
+func TestLinkPrecheckExistsAtZero(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := newSet(reg)
+	old := std
+	std = s
+	defer func() { std = old }()
+	if len(LinkPrecheckClasses) != 13 {
+		t.Errorf("%d classes, want 13", len(LinkPrecheckClasses))
+	}
+	for _, c := range LinkPrecheckClasses {
+		if !hasSeries(t, reg, "webui_link_precheck_total", map[string]string{"class": c}) {
+			t.Errorf("no %s series before the first pre-check", c)
+		}
+	}
+	if got := testutil.CollectAndCount(s.linkPrecheck); got != len(LinkPrecheckClasses) {
+		t.Errorf("%d series up front, want %d", got, len(LinkPrecheckClasses))
+	}
+	LinkPrecheck("x")
+	if got := testutil.ToFloat64(s.linkPrecheck.WithLabelValues("other")); got != 1 {
+		t.Errorf("other = %v after a class from outside the set, want 1", got)
+	}
+	if got := testutil.CollectAndCount(s.linkPrecheck); got != len(LinkPrecheckClasses) {
+		t.Errorf("%d series, want %d", got, len(LinkPrecheckClasses))
 	}
 }
 

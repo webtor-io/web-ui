@@ -38,7 +38,7 @@ func TestNoPeersModalRenders(t *testing.T) {
 		Lang string
 		Data *NoPeersData
 	}
-	base := NoPeersData{TierName: "free", Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}
+	base := NoPeersData{TierName: "free", Resubmit: Resubmit{Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}
 
 	cases := []struct {
 		reason string

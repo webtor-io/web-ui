@@ -51,6 +51,10 @@ func (s *ActionScript) fileInfo(ctx context.Context, j *job.Job, c *web.Context,
 		return web.NewUserError("error.probe_failed", errors.Errorf("file info for media format %q", f))
 	}
 	j.Done()
+	// A link: its source's byte first, a refusal is its card (link_gate.go).
+	if _, err := s.linkGate(ctx, j, resourceID, resp.ExportItems["download"].URL); err != nil {
+		return err
+	}
 	j.InProgress(s.t("job.probingMedia"))
 	probeCtx, probeCancel := context.WithTimeout(ctx, fileInfoProbeTimeout)
 	defer probeCancel()

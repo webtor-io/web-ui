@@ -30,6 +30,7 @@ import (
 
 	log "github.com/sirupsen/logrus"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/services/template"
 
 	"github.com/webtor-io/web-ui/services/api"
@@ -278,13 +279,24 @@ type SlowDownloadData struct {
 	IsRateLimited     bool
 	RateLimitMbps     float64
 	TierName          string
-	// Form-resubmit context — populated in ErrorWrapperScript right before
-	// rendering. Lets the "Continue at slow speed" button POST back to the
-	// originating action endpoint with force-slow=true and target the same
-	// progress-log container so the new job replaces the failed one in place.
-	// ArchiveFormat and SelectedPaths ride along so a directory download
-	// resubmits with the same format and partial-archive selection instead
-	// of silently falling back to a whole-directory zip.
+	// The "Continue at slow speed" button posts it back with force-slow=true.
+	Resubmit
+	// Purge: the start this modal answers asked past the job cache
+	// (purge=true) -- the player's own restart of a stream whose transcoder
+	// session was gone (assets/src/js/lib/player/stream-restart.js). Its
+	// "watch as is" asks past it too: the force-slow job of the same 10-min
+	// bucket is the one whose session died, and a replay hands it back.
+	Purge bool
+}
+
+// Resubmit is a card's form-resubmit context, filled in ErrorWrapperScript
+// right before rendering: the card's button POSTs back to the originating
+// action endpoint and targets the same progress-log container, so the new
+// job replaces the failed one in place. ArchiveFormat and SelectedPaths ride
+// along so a directory download resubmits with the same format and
+// partial-archive selection instead of silently falling back to a
+// whole-directory zip.
+type Resubmit struct {
 	Action        string
 	Endpoint      string
 	ResourceID    string
@@ -292,12 +304,6 @@ type SlowDownloadData struct {
 	LogTargetID   string
 	ArchiveFormat string
 	SelectedPaths []string
-	// Purge: the start this modal answers asked past the job cache
-	// (purge=true) -- the player's own restart of a stream whose transcoder
-	// session was gone (assets/src/js/lib/player/stream-restart.js). Its
-	// "watch as is" asks past it too: the force-slow job of the same 10-min
-	// bucket is the one whose session died, and a replay hands it back.
-	Purge bool
 }
 
 type SlowDownloadError struct {
@@ -771,9 +777,17 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// hit warmUp returns immediately with cached=true and bandwidth-check
 	// routes through the plan-cap branch instead of using a never-measured
 	// downloadSpeed.
+	//
+	// A link has no swarm: its source is asked for one byte first, a refusal
+	// is the card of its class (link_gate.go), and its bytes are taken as a
+	// cached file's -- no warm-up, no no-peers watchdog, the plan's cached gate.
+	isLink, err := s.linkGate(ctx, j, resourceID, downloadURL)
+	if err != nil {
+		return err
+	}
 	const tailWarmupBytes = 500 * 1024
 	statsURL := exportResponse.ExportItems["torrent_client_stat"].URL
-	effectiveCache := seMeta.Cache
+	effectiveCache := seMeta.Cache || isLink
 	if !effectiveCache {
 		if s.forceSlow {
 			j.Skip(s.t("job.warmingUp"))
@@ -1154,14 +1168,8 @@ type NoPeersData struct {
 	// Own: the tracker refused the user's own key (ownKeyRefused), and the
 	// card says so instead of "this tracker isn't letting us through".
 	Own bool
-	// Form-resubmit context for "try again", same shape as SlowDownloadData.
-	Action        string
-	Endpoint      string
-	ResourceID    string
-	ItemID        string
-	LogTargetID   string
-	ArchiveFormat string
-	SelectedPaths []string
+	// For "try again".
+	Resubmit
 }
 
 func (s *ActionScript) download(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string) (err error) {
@@ -1174,10 +1182,14 @@ func (s *ActionScript) download(ctx context.Context, j *job.Job, c *web.Context,
 	}
 	j.Done()
 	de := resp.ExportItems["download"]
-	//url := de.URL
+	// A link: its source's byte instead of a warm-up (link_gate.go).
+	isLink, err := s.linkGate(ctx, j, resourceID, de.URL)
+	if err != nil {
+		return err
+	}
 	// A directory download has no file of its own to index (noteCache skips it).
 	noteCache(s.cacheIndex, resourceID, resp.Source, exportMeta(de).Cache)
-	if !exportMeta(de).Cache {
+	if !exportMeta(de).Cache && !isLink {
 		const downloadHeadWarmup = 1024 * 1024
 		statsURL := resp.ExportItems["torrent_client_stat"].URL
 		fileSize := int(resp.Source.Size)
@@ -1815,18 +1827,26 @@ func actionEndpoint(action string) string {
 	return ""
 }
 
+// resubmit is what a card's form posts back: the endpoint, the file, the
+// archive options, and the log it lands in.
+func (s *ErrorWrapperScript) resubmit() Resubmit {
+	return Resubmit{
+		Action:        s.action,
+		Endpoint:      actionEndpoint(s.action),
+		ResourceID:    s.resourceId,
+		ItemID:        s.itemId,
+		LogTargetID:   s.logTargetID(),
+		ArchiveFormat: s.archiveFormat,
+		SelectedPaths: s.selectedPaths,
+	}
+}
+
 // resubmitContext fills in what the slow-download modal's "watch as is"
-// form posts back: the endpoint, the file, the archive options, and whether
-// the start asked past the job cache (Purge).
+// form posts back: resubmit, and whether the start asked past the job
+// cache (Purge).
 func (s *ErrorWrapperScript) resubmitContext(d *SlowDownloadData) {
-	d.Action = s.action
-	d.Endpoint = actionEndpoint(s.action)
-	d.ResourceID = s.resourceId
-	d.ItemID = s.itemId
-	d.ArchiveFormat = s.archiveFormat
-	d.SelectedPaths = s.selectedPaths
+	d.Resubmit = s.resubmit()
 	d.Purge = s.purge
-	d.LogTargetID = s.logTargetID()
 }
 
 // logTargetID: the log the start's card rendered into, which its resubmit
@@ -1862,6 +1882,30 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 		j.Custom("action/errors/slow_download", strings.TrimSpace(str))
 		return nil
 	}
+	// A link's source refusing, or a deadline on a link: a link has no swarm,
+	// so the deadline is its source not answering in time (the probe's), not
+	// "no peers". Before the no-peers branch, which takes every deadline.
+	lse, isLinkSource := err.(*LinkSourceError)
+	if !isLinkSource && links.Is(s.resourceId) && errors.Is(errors.Cause(err), context.DeadlineExceeded) {
+		log.WithError(err).WithField("action", s.action).WithField("resource_id", s.resourceId).Warn("link deadline — surfacing the source card")
+		lse, isLinkSource = &LinkSourceError{Class: "unreachable"}, true
+	}
+	if isLinkSource {
+		data := linkSourceData(lse.Class)
+		data.Resubmit = s.resubmit()
+		tpl := s.tb.Build("action/errors/link_source").WithLayoutBody(`{{ template "main" . }}`)
+		str, terr := tpl.ToString(s.c.WithData(&data))
+		if terr != nil {
+			return terr
+		}
+		// Not replayed: "Try again" asks the source again (unreachable and
+		// busy pass), and a refusal that lifts must not stay for the rest
+		// of the job's bucket.
+		j.DoNotCache()
+		j.Fail()
+		j.Custom("action/errors/link_source", strings.TrimSpace(str))
+		return nil
+	}
 	npe, isNoPeers := err.(*NoPeersError)
 	if isNoPeers || errors.Is(errors.Cause(err), context.DeadlineExceeded) {
 		tpl := s.tb.Build("action/errors/no_peers").WithLayoutBody(`{{ template "main" . }}`)
@@ -1870,15 +1914,9 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			tierName = s.c.Claims.Context.Tier.Name
 		}
 		data := &NoPeersData{
-			TierName:      tierName,
-			Reason:        "timeout",
-			Action:        s.action,
-			Endpoint:      actionEndpoint(s.action),
-			ResourceID:    s.resourceId,
-			ItemID:        s.itemId,
-			LogTargetID:   s.logTargetID(),
-			ArchiveFormat: s.archiveFormat,
-			SelectedPaths: s.selectedPaths,
+			TierName: tierName,
+			Reason:   "timeout",
+			Resubmit: s.resubmit(),
 		}
 		if isNoPeers {
 			data.Reason = npe.Reason
