@@ -56,9 +56,11 @@ branches differ from a torrent:
 - **A source address**: the infohash field, trimmed, is one `http(s)://`
   address without whitespace and without a 40-hex token (`sourceAddress`).
   It bans nothing: the complaint goes to support as a letter (W2-7).
-  - Cause: `CSAM_REPORT` stays itself (abuse-store only mails it);
-    copyright and intimate image go as `QUESTION` (abuse-store refuses a
-    banning cause that names no hash); the others as they are.
+  - Cause: `CSAM_REPORT` stays itself: the complaint names nothing to
+    block, and abuse-store takes such a CSAM report and mails it to support
+    as one without a ban; copyright and intimate image go as `QUESTION`
+    (abuse-store refuses those causes when they name no hash); the others as
+    they are.
   - No `Infohash`, `ExtraInfohashes` or `Fingerprint`. The address and its
     parts go into no field: it may carry a secret (§11). The description is
     the reporter's, then a blank line and `Source key: <sk>` (`sk` =
@@ -99,8 +101,11 @@ a form notice would close the address on one unchecked complaint.
   transport's size limit, and the form shows the generic error.
 - Anything else: the form with the error, as before.
 
-A CSAM report is never stored or banned by abuse-store: it mails support
-only. Banning goes through its admin port.
+A CSAM report that names a hash bans it at once, unverified
+(`KIND_CSAM_REPORT`, the purge waits for review), up to abuse-store's daily
+cap (`CSAM_REPORT_DAILY_CAP`). Past the cap, with more than 20 hashes, or
+naming none, it is mailed to support only. abuse-store drops a public CSAM
+report's fingerprint. The verified ban goes through its admin port.
 
 ## `/support/confirm`
 

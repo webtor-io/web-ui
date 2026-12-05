@@ -374,7 +374,8 @@ func addressNote(form *Form, sk string) string {
 // addressNotice is a complaint by a source address: a letter to support that
 // bans nothing (W2-7). It names no hash and no fingerprint, a banning cause
 // goes as QUESTION (abuse-store would refuse a ban naming nothing) and CSAM
-// as itself, which abuse-store only mails; support finds the address's
+// as itself: abuse-store takes a CSAM report that names nothing to block and
+// mails it to support as one, banning nothing. Support finds the address's
 // versions by its source key (`torrent-store link keys --sk`).
 func addressNotice(form *Form) notice {
 	cause := proto.PushRequest_Cause(form.Cause)
