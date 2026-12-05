@@ -113,7 +113,12 @@ The pre-check sees the source at the start; it can refuse later (W2-1):
   on a 404 or 424 it does not retry: the player card shows the class's text
   (`LINK_CARD_KEYS`, kept equal to the Go table by
   `TestPlayerLinkCardKeysAreTheCards`). Its button restarts the stream, and the
-  restarted job goes through the pre-check again.
+  restarted job goes through the pre-check again. Through the transcoder
+  (`~hls`) the refusal is never fatal to hls.js (EVENT variants: a fragment's
+  skipped as a gap, a playlist's asked again), so the player gives up at the
+  first non-fatal one and stops loading (`observe`); before this the card
+  never came and the viewer asked ~70 times a minute (the stage domain,
+  2026-12-05).
 - Without W2-1 in THP the headers are not visible cross-origin, and the viewer
   gets the old "network" card after the retries. Ship THP first; web-ui is safe
   without it.
