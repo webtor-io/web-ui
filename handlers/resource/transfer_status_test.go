@@ -392,6 +392,25 @@ func TestTransferStatusHasNoTorrentName(t *testing.T) {
 	}
 }
 
+// A link's page draws its source: the globe, and the host under the pill
+// (rendered by the page from rest-api's link; the stream never rewrites
+// it). A torrent's nodes have no host line: not a byte of theirs changes.
+func TestTransferStatusDrawsALinksSource(t *testing.T) {
+	tpl := txTemplates(t)
+	ctx := txPage()
+	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
+	st := &TorrentStatus{State: "idle", link: true, host: "files.example.org"}
+	html := txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, env.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0)))
+	for _, want := range []string{`<symbol id="tx-i-globe"`, `data-kind="origin"`, `<use href="#tx-i-globe">`, `<span class="tx-host">files.example.org</span>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	if torrent := txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, ctx.Data.(*GetData).StatusView)); strings.Contains(torrent, "tx-host") {
+		t.Error("a torrent's node has a host line")
+	}
+}
+
 // Every row of the design has a state here; a row added there fails.
 func TestTransferStatusCoversTheDesign(t *testing.T) {
 	b, err := os.ReadFile("../../docs/transfer_status.html")
