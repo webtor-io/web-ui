@@ -497,7 +497,9 @@ func (s *Handler) process(c *gin.Context) {
 		if address {
 			n = addressNotice(form)
 			data.LinkComplaint = true
-		} else if len(n.hashes) > 0 {
+		} else if len(n.hashes) > 0 && (n.cause == proto.PushRequest_ILLEGAL_CONTENT || n.cause == proto.PushRequest_INTIMATE_IMAGE) {
+			// Only the causes that ban with it: abuse-store drops a public
+			// CSAM report's fingerprint, and the others ban nothing.
 			n.fingerprint = s.linkFingerprint(c.Request.Context(), n.hashes[0])
 		}
 		data.ConfirmationSent, err = s.sendForm(c, form, n)

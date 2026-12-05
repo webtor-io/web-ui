@@ -50,8 +50,9 @@ branches differ from a torrent:
   (`linkFirst`), the rest keep their order. When rest-api fails, the field is
   not hex or not 32 bytes, the notice goes without the fingerprint and a
   warning with `resource_id` is logged: the ban by the ID is not held up.
-  Nothing is asked for a notice without a link ID, and nothing before
-  Turnstile.
+  Nothing is asked for a notice without a link ID, for a cause other than
+  copyright or intimate image (abuse-store drops a public CSAM report's
+  fingerprint, and the other causes ban nothing), or before Turnstile.
 - **A source address**: the infohash field, trimmed, is one `http(s)://`
   address without whitespace and without a 40-hex token (`sourceAddress`).
   It bans nothing: the complaint goes to support as a letter (W2-7).

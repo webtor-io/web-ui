@@ -66,25 +66,32 @@ func linkRestAPIBody(t *testing.T, status int, body string) (*api.Api, *int) {
 // A complaint naming a link's ID bans it with its host's fingerprint, never
 // the bare one (§5.3). abuse-store keeps a fingerprint on the primary hash
 // only, so the link's ID goes first; rest-api failing does not hold the ban.
+// Only copyright and intimate image ask for it: abuse-store drops a public
+// CSAM report's fingerprint, and the other causes ban nothing.
 func TestSupportLinkIDCarriesItsHostFingerprint(t *testing.T) {
 	fph, _ := hex.DecodeString(strings.Repeat("cd", 32))
+	cause := func(c proto.PushRequest_Cause) string { return strconv.Itoa(int(c)) }
 	for _, c := range []struct {
-		name, ih string
-		rest     int
-		primary  string
-		extras   []string
-		fp       []byte
-		asked    int
+		name, cause, ih string
+		rest            int
+		primary         string
+		extras          []string
+		fp              []byte
+		asked           int
 	}{
-		{"torrent first, the link goes first", hashA + " https://webtor.io/" + supportLinkID, 200, supportLinkID, []string{hashA}, fph, 1},
-		{"rest-api failing: the ID alone", supportLinkID, 500, supportLinkID, nil, nil, 1},
-		{"a torrent: nothing asked", hashA, 200, hashA, nil, nil, 0},
+		{"torrent first, the link goes first", "0", hashA + " https://webtor.io/" + supportLinkID, 200, supportLinkID, []string{hashA}, fph, 1},
+		{"rest-api failing: the ID alone", "0", supportLinkID, 500, supportLinkID, nil, nil, 1},
+		{"a torrent: nothing asked", "0", hashA, 200, hashA, nil, nil, 0},
+		{"intimate image", cause(proto.PushRequest_INTIMATE_IMAGE), supportLinkID, 200, supportLinkID, nil, fph, 1},
+		{"csam: nothing asked", cause(proto.PushRequest_CSAM_REPORT), supportLinkID, 200, supportLinkID, nil, nil, 0},
+		{"site error: nothing asked", cause(proto.PushRequest_APP_ERROR), supportLinkID, 200, supportLinkID, nil, nil, 0},
+		{"question: nothing asked", cause(proto.PushRequest_QUESTION), supportLinkID, 200, supportLinkID, nil, nil, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a, asked := linkRestAPI(t, c.rest)
 			as := &fakeAbuseStore{got: make(chan *proto.PushRequest, 1)}
 			r := newSupportRouterAPI(t, as, a)
-			if w := postSupport(r, withReporter(url.Values{"cause": {"0"}, "infohash": {c.ih}})); w.Code != 200 {
+			if w := postSupport(r, withReporter(url.Values{"cause": {c.cause}, "infohash": {c.ih}})); w.Code != 200 {
 				t.Fatalf("got %d %q", w.Code, w.Body.String())
 			}
 			pr := <-as.got
