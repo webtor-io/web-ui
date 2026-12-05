@@ -1,5 +1,5 @@
 {{ define "library/list"}}
-    {{ if or (eq .Data.Args.Section "torrents") (eq .Data.Args.Section "uploads") }}
+    {{ if or (eq .Data.Args.Section "torrents") (eq .Data.Args.Section "uploads") (eq .Data.Args.Section "links") }}
     <div id="list" data-async-layout="{{`{{ template "library/torrent_list" (withContext $ .Data.Items) }}`}}">
         {{ template "library/torrent_list" (withContext $ .Data.Items) }}
     </div>

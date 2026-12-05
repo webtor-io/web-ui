@@ -15,6 +15,7 @@ const (
 	testUpload0   = "9c5db5752b7c0123456789abcdef0123456789ab"
 	testUpload1   = "9c5db5752b7c1123456789abcdef0123456789ab"
 	testUploadF   = "9c5db5752b7cf123456789abcdef0123456789ab"
+	testLinkID    = "a71016d624820123456789abcdef0123456789ab"
 )
 
 // putLibraryRow writes a torrent_resource row and the user's library row for
@@ -67,7 +68,7 @@ func TestLibraryUploadsSection(t *testing.T) {
 			t.Errorf("all: %v, want all three (Clip, Film, Photos)", got)
 		}
 
-		torrents, _, _, uploads, err := GetLibraryCounts(ctx, db, uid)
+		torrents, _, _, uploads, _, err := GetLibraryCounts(ctx, db, uid)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,4 +119,34 @@ func TestLibraryUploadsSection(t *testing.T) {
 			t.Errorf("String() = %q", got)
 		}
 	})
+}
+
+// Links have their own section: Torrents, WebDAV torrents/ and its lookup by
+// name do not show them, everything else that lists the whole library does.
+func TestLibraryLinksSection(t *testing.T) {
+	ctx := context.Background()
+	db := startTestPostgres(t)
+	uid := createTestUser(t, db, "links-sections@example.com")
+	now := time.Now()
+	putLibraryRow(t, db, uid, testTorrentID, "Film", now, nil)
+	putLibraryRow(t, db, uid, testUpload0, "Photos", now, nil)
+	putLibraryRow(t, db, uid, testLinkID, "Clip.mp4", now, nil)
+	for kind, want := range map[LibraryKind][]string{
+		LibraryTorrents: {testTorrentID},
+		LibraryUploads:  {testUpload0},
+		LibraryLinks:    {testLinkID},
+		LibraryAll:      {testLinkID, testTorrentID, testUpload0},
+	} {
+		ls, err := GetLibraryTorrentsList(ctx, db, uid, SortTypeName, kind)
+		if got := libraryIDs(t, ls, err); !reflect.DeepEqual(got, want) {
+			t.Errorf("kind %d: %v, want %v", kind, got, want)
+		}
+	}
+	torrents, _, _, uploads, links, err := GetLibraryCounts(ctx, db, uid)
+	if err != nil || torrents != 1 || uploads != 1 || links != 1 {
+		t.Errorf("counts: torrents=%d uploads=%d links=%d, %v; want 1 each", torrents, uploads, links, err)
+	}
+	if l, err := GetLibraryByName(ctx, db, uid, "Clip.mp4"); err != nil || l != nil {
+		t.Errorf("by name, a link: %+v, %v; want nil", l, err)
+	}
 }

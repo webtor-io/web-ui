@@ -3,7 +3,7 @@
     {{ $d := .Data }}
     {{ range $d.Args | makeMenu }}
         {{/* My files stays while it has rows, also with uploads turned off. */}}
-        {{ if or (ne .Title "uploads") uploadsEnabled (gt $d.UploadCount 0) }}
+        {{ if and (or (ne .Title "uploads") uploadsEnabled (gt $d.UploadCount 0)) (or (ne .Title "links") (gt $d.LinkCount 0)) }}
         {{ $titleKey := printf "library.%s" .Title }}
         {{/* The one-word tabs are lower case in the locales and capitalised
              here; "My files" is a phrase in sentence case, which capitalize
@@ -12,12 +12,12 @@
         {{ if .Active }}
             <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" data-async-target="main">
                 {{ t $.Lang $titleKey }}
-                <span class="ml-0.5 text-[10px] opacity-70">{{ if eq .Title "torrents" }}{{ $d.TorrentCount }}{{ else if eq .Title "movies" }}{{ $d.MovieCount }}{{ else if eq .Title "uploads" }}{{ $d.UploadCount }}{{ else }}{{ $d.SeriesCount }}{{ end }}</span>
+                <span class="ml-0.5 text-[10px] opacity-70">{{ if eq .Title "torrents" }}{{ $d.TorrentCount }}{{ else if eq .Title "movies" }}{{ $d.MovieCount }}{{ else if eq .Title "uploads" }}{{ $d.UploadCount }}{{ else if eq .Title "links" }}{{ $d.LinkCount }}{{ else }}{{ $d.SeriesCount }}{{ end }}</span>
             </a>
         {{ else }}
             <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" data-async-target="main">
                 {{ t $.Lang $titleKey }}
-                <span class="ml-0.5 text-[10px] opacity-50">{{ if eq .Title "torrents" }}{{ $d.TorrentCount }}{{ else if eq .Title "movies" }}{{ $d.MovieCount }}{{ else if eq .Title "uploads" }}{{ $d.UploadCount }}{{ else }}{{ $d.SeriesCount }}{{ end }}</span>
+                <span class="ml-0.5 text-[10px] opacity-50">{{ if eq .Title "torrents" }}{{ $d.TorrentCount }}{{ else if eq .Title "movies" }}{{ $d.MovieCount }}{{ else if eq .Title "uploads" }}{{ $d.UploadCount }}{{ else if eq .Title "links" }}{{ $d.LinkCount }}{{ else }}{{ $d.SeriesCount }}{{ end }}</span>
             </a>
         {{ end }}
         {{ end }}

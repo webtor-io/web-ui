@@ -9,6 +9,7 @@ import (
 	"github.com/go-pg/pg/v10/orm"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
+	"github.com/webtor-io/torrent-store/links"
 )
 
 type SortType int
@@ -46,13 +47,17 @@ type LibraryKind int
 
 const (
 	LibraryAll      LibraryKind = iota // every row: JSON API, WebDAV all/, data export
-	LibraryTorrents                    // everything but uploads
+	LibraryTorrents                    // everything but uploads and links
 	LibraryUploads                     // uploads of any kind
+	LibraryLinks                       // media links
 )
 
 // uploadPattern is the LIKE form of the upload class: every ID that starts
 // with UploadPrefix, whatever its kind.
 const uploadPattern = UploadPrefix + "%"
+
+// linkPattern is the LIKE form of the links' class.
+const linkPattern = links.Prefix + "%"
 
 type Library struct {
 	tableName struct{} `pg:"library"`
@@ -81,7 +86,7 @@ func IsInLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID strin
 }
 
 // GetLibraryByName finds a torrent of the user's library by its name, never an
-// upload: it serves WebDAV torrents/, which does not show uploads.
+// upload or a link: it serves WebDAV torrents/, which shows neither.
 func GetLibraryByName(ctx context.Context, db *pg.DB, uID uuid.UUID, name string) (*Library, error) {
 	var lib Library
 	err := db.Model(&lib).
@@ -89,6 +94,7 @@ func GetLibraryByName(ctx context.Context, db *pg.DB, uID uuid.UUID, name string
 		Where("library.user_id = ?", uID).
 		Where("library.name = ?", name).
 		Where("library.resource_id NOT LIKE ?", uploadPattern).
+		Where("library.resource_id NOT LIKE ?", linkPattern).
 		Relation("Torrent").
 		Limit(1).
 		Select()
@@ -212,16 +218,26 @@ func UpdateLibraryName(ctx context.Context, db *pg.DB, l *Library) error {
 	return err
 }
 
-// GetLibraryCounts counts the library's sections. Torrents and uploads split
-// the rows; movies and series count uploads too.
-func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (torrents, movies, series, uploads int, err error) {
+// GetLibraryCounts counts the library's sections. Torrents, uploads and links
+// split the rows; movies and series count uploads too.
+func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (torrents, movies, series, uploads, links int, err error) {
 	torrents, err = db.Model((*Library)(nil)).
 		Context(ctx).
 		Where("user_id = ?", uID).
 		Where("resource_id NOT LIKE ?", uploadPattern).
+		Where("resource_id NOT LIKE ?", linkPattern).
 		Count()
 	if err != nil {
-		return 0, 0, 0, 0, errors.Wrap(err, "failed to count torrents")
+		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count torrents")
+	}
+
+	links, err = db.Model((*Library)(nil)).
+		Context(ctx).
+		Where("user_id = ?", uID).
+		Where("resource_id LIKE ?", linkPattern).
+		Count()
+	if err != nil {
+		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count links")
 	}
 
 	uploads, err = db.Model((*Library)(nil)).
@@ -230,7 +246,7 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (torrents, 
 		Where("resource_id LIKE ?", uploadPattern).
 		Count()
 	if err != nil {
-		return 0, 0, 0, 0, errors.Wrap(err, "failed to count uploads")
+		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count uploads")
 	}
 
 	movies, err = db.Model((*Movie)(nil)).
@@ -240,7 +256,7 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (torrents, 
 		Where("l.user_id = ?", uID).
 		Count()
 	if err != nil {
-		return 0, 0, 0, 0, errors.Wrap(err, "failed to count movies")
+		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count movies")
 	}
 
 	series, err = db.Model((*Series)(nil)).
@@ -250,7 +266,7 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (torrents, 
 		Where("l.user_id = ?", uID).
 		Count()
 	if err != nil {
-		return 0, 0, 0, 0, errors.Wrap(err, "failed to count series")
+		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count series")
 	}
 
 	return
@@ -267,8 +283,11 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 	switch kind {
 	case LibraryTorrents:
 		query.Where("library.resource_id NOT LIKE ?", uploadPattern)
+		query.Where("library.resource_id NOT LIKE ?", linkPattern)
 	case LibraryUploads:
 		query.Where("library.resource_id LIKE ?", uploadPattern)
+	case LibraryLinks:
+		query.Where("library.resource_id LIKE ?", linkPattern)
 	}
 
 	switch sort {

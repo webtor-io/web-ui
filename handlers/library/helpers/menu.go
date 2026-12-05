@@ -15,6 +15,7 @@ var baseMenu Menu = Menu{
 	{shared.SectionTypeMovies, "/lib/movies", false},
 	{shared.SectionTypeSeries, "/lib/series", false},
 	{shared.SectionTypeUploads, "/lib/uploads", false},
+	{shared.SectionTypeLinks, "/lib/links", false},
 }
 
 func (s *VideoContentHelper) MakeMenu(args *shared.IndexArgs) Menu {
