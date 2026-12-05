@@ -112,6 +112,10 @@ type TorrentStatus struct {
 	// settling: the stream has watched the swarm for less than settleAfter
 	// and not seen it move yet (statusview.Torrent.Settling).
 	settling bool
+	// link: a web link's status (statsWatch.linkStatus) -- the source's host
+	// and word (statusview.Torrent.Host/SourceState) instead of a swarm.
+	link              bool
+	host, sourceState string
 }
 
 // movingFor: the swarm moves while its bytes arrive -- Completed grew at most
@@ -275,6 +279,8 @@ type TorrentStatsData struct {
 	Availability      float64
 	WantedMissing     int
 	ReaderMissing     int
+	// Source is a link's source as the last frame said it; nil for a torrent.
+	Source *api.SourceStat
 }
 
 // whole: every byte of the torrent is in the cache.
@@ -844,6 +850,9 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		ReaderMissing:     t.readerMissing,
 		Settling:          t.settling,
 		CacheProgress:     t.cachePct,
+		Link:              t.link,
+		Host:              t.host,
+		SourceState:       t.sourceState,
 	}
 }
 
