@@ -384,9 +384,11 @@ this says nothing about the torrent itself). Review: `?debug_status=caching&prog
 
 A web link's ID (`links.Is`) has no swarm and no Vault. link-seeder serves the
 same `?stats` SSE stream as a seeder, and its frame carries
-`api.EventData.Source` (`{host, state, rate, checked_at}`): a seeder's frame has
-none, which is how web-ui tells a link on the wire. `state` is `ok` or an
-`X-Link-Error` class; `rate` is bytes/s read from the source. The chain is
+`api.EventData.Source` (`{host, state, rate, checked_at}`), what the source
+reports (a seeder's frame has none). web-ui knows a link by its ID's class
+(`links.Is`), never by the frame: `source` is read only for the host, the
+state and the rate. `state` is `ok` or an `X-Link-Error` class; `rate` is
+bytes/s read from the source. The chain is
 "Source ▸ Cache ▸ You": the source node (`data-kind="origin"`, `#tx-i-globe`)
 stands in the swarm's slot, its host under the pill (`.tx-host`). The page draws
 the host from `ResourceLink.Host` on SSR; the stream does not rewrite it, the
@@ -434,10 +436,15 @@ Preview: `?debug_status=caching&link=1&host=files.example.org&source_state=ok|<c
 `handlers/resource/debug_states_test.go`.
 
 **Rollout order.** web-ui first, link-seeder after, never the other way: an old
-web-ui reads the new link-seeder stream as a swarm ("Swarm", red "no seeds").
-A new web-ui on an old link-seeder gets a 404 on `?stats` and draws
-`status_unknown`. Rollback is the mirror: web-ui goes below this change only
-together with link-seeder (spec §7); link-seeder alone can roll back at any
+web-ui reads the new link-seeder stream as a swarm. The frame says
+`live: false`, so the old `judgeSwarm` never reaches "no seeds": the page
+shows a "Swarm" chain while bytes move and "Caching paused N%" otherwise (or
+idle, or cached), wrong either way. A new web-ui on an old link-seeder gets a
+404 on `?stats` and draws `status_unknown`. One link-seeder serves prod and
+stage, so prod and stage web-ui both go before it, on the same day: a prod
+web-ui left behind draws those wrong states on every link page in prod until
+it catches up (spec §7). Rollback is the mirror: web-ui goes below this change
+only together with link-seeder (spec §7); link-seeder alone can roll back at any
 time, because the new web-ui reads its 404 as `status_unknown`.
 
 ## Your speed and the plan limit (2026-09)

@@ -164,7 +164,8 @@ type EventData struct {
 	WantedMissing     int          `json:"wanted_missing"`
 	ReaderMissing     int          `json:"reader_missing"`
 	// Source is link-seeder's view of a web link's origin; a seeder's frame
-	// has none (nil). It is how web-ui tells a link on the wire.
+	// has none (nil). A link is known by its ID's class (links.Is), not by
+	// this field: it is read only for the host, the state and the rate.
 	Source *SourceStat `json:"source"`
 }
 
