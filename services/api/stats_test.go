@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -219,5 +220,50 @@ func TestStatsLines(t *testing.T) {
 	want := []string{"a", long, "<over>", "b", "last"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// link-seeder's frame carries its source; a seeder's carries none.
+func TestStats_DecodesTheLinkSource(t *testing.T) {
+	srv := sseServer("event: statupdate\ndata: {\"total\":104857600,\"completed\":45088768,\"peers\":0,\"seeders\":0,\"leechers\":0,\"status\":1,\"live\":false," +
+		"\"source\":{\"host\":\"files.example.org\",\"state\":\"ok\",\"rate\":3355443,\"checked_at\":1796474400}}\n\n" +
+		"event: statupdate\ndata: {\"total\":10,\"completed\":3,\"peers\":1}\n\n")
+	defer srv.Close()
+	ch, err := (&Api{cl: srv.Client()}).Stats(context.Background(), srv.URL+"/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := drainStats(t, ch, 2*time.Second)
+	if len(got) != 2 {
+		t.Fatalf("want 2 frames, got %d", len(got))
+	}
+	want := SourceStat{Host: "files.example.org", State: "ok", Rate: 3355443, CheckedAt: 1796474400}
+	if got[0].Source == nil || *got[0].Source != want || got[0].Live == nil || *got[0].Live {
+		t.Errorf("link frame: %+v source %+v", got[0], got[0].Source)
+	}
+	if got[1].Source != nil {
+		t.Errorf("a seeder's frame has a source: %+v", got[1].Source)
+	}
+}
+
+// A refusal keeps its status and link-seeder's class: thp's ban gate is a
+// bare 403. A 404 is still the seeder's "cached".
+func TestStats_RefusalKeepsItsStatus(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/gone" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer srv.Close()
+	a := &Api{cl: srv.Client()}
+	_, err := a.Stats(context.Background(), srv.URL+"/banned")
+	var se *StatsError
+	if !errors.As(err, &se) || se.Status != http.StatusForbidden || se.LinkError != "" || err.Error() != "stats returned status 403" {
+		t.Errorf("403: %v (%+v)", err, se)
+	}
+	if _, err := a.Stats(context.Background(), srv.URL+"/gone"); err == nil || err.Error() != "cached" {
+		t.Errorf("404: %v", err)
 	}
 }
