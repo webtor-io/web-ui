@@ -113,7 +113,16 @@ The pre-check sees the source at the start; it can refuse later (W2-1):
   on a 404 or 424 it does not retry: the player card shows the class's text
   (`LINK_CARD_KEYS`, kept equal to the Go table by
   `TestPlayerLinkCardKeysAreTheCards`). Its button restarts the stream, and the
-  restarted job goes through the pre-check again.
+  restarted job goes through the pre-check again. On either route hls.js
+  first reports the refusal as not fatal: through the transcoder (`~hls`,
+  EVENT variants) a fragment's is skipped as a gap; through nginx-vod
+  (`~vod`) a fragment's is asked again up to `fragLoadingMaxRetry` (100; read
+  off hls.js 1.6.14's source, not measured in a browser); a playlist's is
+  asked again up to `levelLoadingMaxRetry` (100). Only a subtitle `.vtt`'s is
+  fatal at once. So the player gives up at the first refusal, fatal or not,
+  whatever the route, and stops loading (`observe`); before this the card
+  never came and the viewer asked ~70 times a minute (`~hls`, the stage
+  domain, 2026-12-05).
 - Without W2-1 in THP the headers are not visible cross-origin, and the viewer
   gets the old "network" card after the retries. Ship THP first; web-ui is safe
   without it.

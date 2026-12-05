@@ -2,12 +2,17 @@
 // "Network errors and the stream restart").
 //
 // Until 2026-09-29 the answer to every one was hls.startLoad(), at once, with
-// no limit (only levelParsingError waited 3 s). hls.js 1.6 does not retry a
-// 4xx (utils/error-helper.ts retryForHttpStatus) and a fragment's 404 ends
-// fatal once no other level is left to switch to (error-controller.ts
-// getFragRetryOrSwitchAction -> getLevelSwitchAction -> onErrorOut): the
-// same request again, answered the same way -- up to 66 requests a second
-// from one tab, a spinner and no error. The transcoder keeps its sessions in
+// no limit (only levelParsingError waited 3 s). hls.js 1.6 answers a 4xx
+// with a level switch, not a retry (utils/error-helper.ts
+// retryForHttpStatus; error-controller.ts getFragRetryOrSwitchAction ->
+// getLevelSwitchAction). With no other level left it still asks again -- a
+// fragment on its level up to fragLoadingMaxRetry, or skips it as a gap on a
+// live level (base-stream-controller.ts onFragmentOrKeyLoadError), a
+// playlist up to levelLoadingMaxRetry (base-playlist-controller.ts
+// checkRetry) -- and only then is the error fatal (onErrorOut); a subtitle
+// .vtt's is fatal at once. Every fatal one got the same request again,
+// answered the same way -- up to 66 requests a second from one tab, a
+// spinner and no error. The transcoder keeps its sessions in
 // the pod's memory and drops one after 10 min without a request and on every
 // rollout (content-transcoder session_manager.go), after which
 // /session/<id>/... answers 404 "session not found"; a day later the token
@@ -23,7 +28,8 @@
 //     startLoad;
 //   - a link's source refused (404 or 424 with an X-Link-Error of the
 //     closed set, thp since W2-1): no retry, onGiveUp with the class -- the
-//     player's card with its text instead of ~19 min of nginx-vod's 502;
+//     player's card with its text instead of ~19 min of nginx-vod's 502 --
+//     at its first answer, fatal or not (observe: loading stopped too);
 //   - another 4xx: no retry, onGiveUp -- the player's card;
 //   - anything else (5xx, a timeout, status 0): startLoad with exponential
 //     backoff, 1 s doubling to 30 s, reset by a fragment that loads; after
@@ -48,7 +54,15 @@
 // it (sessionRouter answers "session not found" first), and one of its
 // three causes is the 10 s wait for a slow run's init (passthrough_web.go
 // passthroughInitWait), which hls.js's own retry rides out; it is the
-// session's end only once hls.js gives it up (fatal).
+// session's end only once hls.js gives it up (fatal). A link's source
+// refusal is the same on those variants -- thp answers the session's reads
+// of the file 424 from memory, a fragment's skipped, a playlist's asked
+// again -- and on nginx-vod's VOD playlist too, where a fragment's is asked
+// again on its level up to fragLoadingMaxRetry (onFragmentOrKeyLoadError,
+// its noAlternate branch; read off hls.js's source, not measured in a
+// browser). On either route the first refusal reaches observe() not fatal,
+// so it is given up there, at its first answer, from any loader, whatever
+// the route.
 //
 // MAX_ATTEMPTS counts hls.js's own retries too, from the first fatal error
 // on (observe). hls.js retries a 5xx and a timeout itself (HLS_CONFIG: up to
@@ -82,10 +96,13 @@
 // shows -- and it waits while the film still plays from its buffer
 // (stream-restart.js). A fatal error has already stopped hls.js; after the
 // last of hls.js's own retries counted here (observe) hls.js may go on with
-// its paced ones, and one that loads a fragment takes the card back.
+// its paced ones, and one that loads a fragment takes the card back. A
+// link's refusal that is not fatal stops loading here, as a dead session's
+// does: hls.js would only ask again for what thp goes on refusing.
 // After onSessionGone every further "gone" answer stops loading again,
-// quietly: something else may start it (loader-restart's startLoad on a
-// stall), and hls.js would walk the dead session's playlist again.
+// quietly, and so does every further link refusal: something else may start
+// it (loader-restart's startLoad on a stall), and hls.js would walk the dead
+// session's playlist again.
 //
 // A failed MASTER playlist is loaded again with loadSource, not startLoad:
 // hls.js loads the master only on MANIFEST_LOADING (playlist-loader.ts: its
@@ -378,8 +395,9 @@ export function createNetworkRecovery(hls, Hls, {
         try { onSessionGone(c.reason, c.status, { via, loader: loaderOf(data) }); } catch (e) { /* the page goes on */ }
     };
     // No retry of ours from here. Loading is not stopped: a fatal error has
-    // stopped it already, and after hls.js's own counted retries the card
-    // stops it when it shows (it waits while the film plays from its buffer).
+    // stopped it already, a link's refusal that is not fatal is stopped by
+    // observe, and after hls.js's own counted retries the card stops it when
+    // it shows (it waits while the film plays from its buffer).
     // link: the class of a link's source refusal, '' for any other.
     const giveUp = (status, link = '') => {
         stopped = true;
@@ -429,19 +447,38 @@ export function createNetworkRecovery(hls, Hls, {
     //     reported now, whichever loader asked -- subtitles too: the session
     //     is one for all of them. Not "init not found" (hls.js rides it
     //     out; fatal, handle() takes it).
+    //   - A link's source refused: loading stopped and given up now, as
+    //     handle() gives it up, before any fatal error and whatever the
+    //     attempts -- once (a later refusal only stops loading again,
+    //     quietly). The refusal is the file's, so a subtitle's too: hls.js
+    //     loads only the session's own renditions (s<N>.m3u8 of the same
+    //     file; /ext/ subtitles are <track>s, never hls.js's, and link-seeder
+    //     alone sends X-Link-Error), and thp answers every read of the file
+    //     in the session from the refusal it keeps. Stopped here, not by the
+    //     card: it waits while the film plays from its buffer, and on a live
+    //     variant hls.js would ask on meanwhile (the stage domain,
+    //     2026-12-05: 16 playlists and 53 segments a minute, all 424 off,
+    //     for minutes and no card).
     //   - Otherwise, before the first fatal error it is hls.js's patience
     //     and none of ours. After it, a failed round of the film is an
     //     attempt, whichever of the two layers asked (see the top of the
     //     module). Only what the backoff would have asked again counts (5xx,
-    //     a timeout, status 0, 429): hls.js never retries another 4xx, so
-    //     here it is switching level, and if nothing is left to switch to it
-    //     ends fatal -- handle() then says what it is. Subtitles are not the
-    //     film.
+    //     a timeout, status 0, 429): another 4xx hls.js answers with a level
+    //     switch, and with nothing left to switch to, with its own retries
+    //     (see the top of the module) until it ends fatal -- handle() then
+    //     says what it is. Subtitles are not the film.
     function observe(data) {
         if (!data || data.fatal) return;
         const c = classifyNetworkError(data);
         if (c.kind === 'gone' && !c.init) {
             gone(c, data, 'error-nonfatal');
+            return;
+        }
+        if (c.kind === 'link') {
+            stopLoading();
+            if (stopped) return;
+            log(`HLS: ${c.status} ${c.reason} on ${requestURL(data) || 'a request'} (not fatal): the link's source refused, not retrying`);
+            giveUp(c.status, c.reason);
             return;
         }
         if (stopped || attempts === 0) return;

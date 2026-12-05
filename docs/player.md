@@ -327,9 +327,12 @@ upstream are; how often requests hang in production is not measured.
 with no delay and no limit (only `levelParsingError` waited 3 s). The transcoder keeps its sessions in
 the pod's memory and drops one after 10 min without a request (`sessionInactivityExpiry`) and on every
 rollout; `/session/<id>/…` then answers 404 `session not found` (18 bytes; a passthrough init: `init
-not found`), and a day later the token in the URLs is refused (403). hls.js 1.6 does not retry a 4xx
-(`error-helper.ts retryForHttpStatus`) and a fragment's 404 ends fatal once no other level is left to
-switch to — so each `startLoad()` met the same answer at once: up to 66 requests a second from one
+not found`), and a day later the token in the URLs is refused (403). hls.js 1.6 answers a 4xx with a
+level switch, not a retry (`error-helper.ts retryForHttpStatus`). With no other level left it still asks
+again — a fragment on its level up to `fragLoadingMaxRetry` (a VOD level; read off hls.js 1.6.14's
+source, not measured in a browser), or skips it as a gap on a live level (below); a playlist up to
+`levelLoadingMaxRetry` — and only then is the error fatal; a subtitle `.vtt`'s is fatal at once. Each
+`startLoad()` on a fatal one met the same answer again: up to 66 requests a second from one
 tab, a spinner, no error. 2.27M 404 + 594k 403 a day on `~hls` in thp; 114 of 929 viewer sessions a day
 hit a dead session. Triggers: idle over 10 min (a pause, a hidden or sleeping tab) 57% of the volume,
 a transcoder rollout 13% (every active view dies; 48 on 29.09 06:10Z), abandoned tabs 30%. iOS
@@ -354,7 +357,8 @@ the next fragment, a stall's `startLoad`) stops loading again, quietly. One exce
 would restart slow passthrough starts every 10 s. It is the session's end only once hls.js gives it up
 (fatal), as before. Real hls.js with the player's own `HLS_CONFIG`, jsdom XHRs and a local server
 (`network-recovery.hls.test.js`): the video's and an audio rendition's playlist 404, a 403 — non-fatal,
-restarted at the first, the playlist asked once; a non-fatal `init not found` left to hls.js.
+restarted at the first, the playlist asked once; a non-fatal `init not found` left to hls.js; a link's
+424 with an exposed `X-Link-Error: off` — non-fatal, given up with its class at the first, asked once.
 
 **What each network error gets now** (`createNetworkRecovery`, wired in `setupHlsEvents`; the
 guards of `passthrough.js` still see every error first):
@@ -364,7 +368,7 @@ guards of `passthrough.js` still see every error first):
 | 404 with the transcoder's `session not found` (`init not found`: fatal only), or with no readable body on a `/session/<id>/` URL; 403 — fatal or not | the session (or its token) is gone: loading stays stopped, the player restarts the stream (below) |
 | 404 `segment not found` on a session URL | the run was released under the request, the session lives (`serveSegment`): the backoff below |
 | 429 (thp's limiter) | `Retry-After` where CORS exposes it (capped at 60 s), else 5 s — thp exposes `Retry-After` and `X-Link-Error` on the answers that carry them since W2-1; before, the 5 s default applied cross-origin (thp's own value); then `startLoad` |
-| 404 or 424 with an `X-Link-Error` of the closed set (a link's source, thp W2-1) | no retry: the card with the class's text; its button restarts the stream, and the restarted job asks the source first |
+| 404 or 424 with an `X-Link-Error` of the closed set (a link's source, thp W2-1) — fatal or not, any loader | no retry: the card with the class's text; its button restarts the stream, and the restarted job asks the source first. Not fatal at first on either route (the transcoder's EVENT variants: a fragment's skipped as a gap, a playlist's asked again — the stage domain, 2026-12-05: 16 playlists and 53 segments a minute, all 424 `off`, for minutes, no card; nginx-vod's VOD: a fragment's asked again up to `fragLoadingMaxRetry`, read off hls.js's source, not measured in a browser): given up and loading stopped at the first one, before any fatal error (`observe`); every later refusal stops loading again, quietly |
 | any other 4xx | no retry: the card (below) |
 | 5xx, a timeout, status 0, none | `startLoad` after 1 s, 2, 4, 8, 16, then 30 s each; reset by a fragment of the film that loads (a subtitle segment does not count); after 20 rounds in a row — hls.js's own retries after the first fatal error included (below) — the card |
 | `levelParsingError` | 3 s, as before |
@@ -588,7 +592,8 @@ paused film with the timeline at the target (review F2). Chrome, 2026-09-30: the
 film at `readyState` 4 just as the refusals stopped, and the card stayed. So the give-up (`network-recovery.js giveUp`) no longer stops
 loading itself: a fatal error has stopped hls.js already, and after hls.js's own counted retries its
 paced ones go on under the waiting card — one that loads takes it back; the card stops loading when it
-shows. It takes the big play button's place and hides the buffering pill. **It comes down when
+shows. A link's refusal that is not fatal is the exception: `observe` stops loading with the give-up,
+as for a dead session — hls.js would only ask again for what thp keeps refusing. It takes the big play button's place and hides the buffering pill. **It comes down when
 a fragment of the film loads under it** (`network-recovery.js onFilmLoaded` → the policy's
 `resumed`): the keyboard and the media session still play and seek under the card, a stall's
 `startLoad` (loader-restart) or a session seek's reload can bring the stream back, and the film would

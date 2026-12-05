@@ -65,10 +65,17 @@ const server = http.createServer((req, res) => {
     const m = /\/(dead[a-z]+)\/session\/abc\/(.+)$/.exec(path);
     if (m) {
         const [, kind, file] = m;
-        const failing = { deadvideo: 'v0-720.m3u8', deadaudio: 'a0.m3u8', deadtoken: 'v0-720.m3u8', deadinit: 'v0-720.m3u8' }[kind];
+        const failing = { deadvideo: 'v0-720.m3u8', deadaudio: 'a0.m3u8', deadtoken: 'v0-720.m3u8', deadinit: 'v0-720.m3u8', deadlink: 'v0-720.m3u8' }[kind];
         if (file === failing) {
             if (kind === 'deadtoken') return text(403, '');
             if (kind === 'deadinit') return text(404, 'init not found\n');
+            // thp's kept refusal of a link's source (web.go writeRefusal,
+            // exposeLinkHeaders): 424, the class, Retry-After, both exposed.
+            if (kind === 'deadlink') {
+                return text(424, 'source unavailable\n', {
+                    'X-Link-Error': 'off', 'Retry-After': '30', 'Access-Control-Expose-Headers': 'X-Link-Error, Retry-After',
+                });
+            }
             return text(404, 'session not found\n');
         }
         if (file === 'index.m3u8') {
@@ -264,6 +271,27 @@ for (const [kind, file, loader, reason] of [
         }
     });
 }
+
+// A link's source refused mid-view through the transcoder (the stage
+// domain, 2026-12-05): thp answered the EVENT variant 424 off from memory,
+// hls.js asked again and again (never fatal), and no card came.
+test('real hls.js, the player\'s retry policy: a link\'s 424 on the live variant is given up at the first answer, with its class', async () => {
+    hits.clear();
+    const links = [];
+    const r = await run('/deadlink/session/abc/index.m3u8', { onGiveUp: (status, link) => links.push([status, link]) },
+        { waitMs: 700, config: { ...HLS_CONFIG } });
+    try {
+        assert.ok(r.nonFatal.length >= 1, 'hls.js would ask again: not fatal');
+        assert.equal(r.fatal.length, 0, 'and it never went fatal');
+        assert.deepEqual(links, [[424, 'off']], 'the class, read where thp exposes it');
+        assert.deepEqual(r.gone, []);
+        assert.equal(r.hls.loadingEnabled, false, 'loading stopped: the card waits for the buffer');
+        await wait(2500);
+        assert.equal(hitsOf('deadlink', 'v0-720.m3u8'), 1, 'the refused playlist asked once');
+    } finally {
+        r.hls.destroy();
+    }
+});
 
 // Only a live session answers "init not found" (sessionRouter says "session
 // not found" first), and one of its causes is the 10 s wait for a slow run's

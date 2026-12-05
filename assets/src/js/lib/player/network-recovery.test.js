@@ -410,6 +410,52 @@ test('hls.js switching level on another 4xx is no attempt', () => {
     assert.deepEqual(gaveUp, [410]);
 });
 
+// A link through the transcoder: its variants are EVENT, live to hls.js, so
+// thp's 424 is never fatal -- a fragment's is skipped as a gap, a playlist's
+// asked again up to levelLoadingMaxRetry. The stage domain, 2026-12-05: 16
+// playlists and 53 segments a minute, all 424 off, for minutes, and no card.
+const LINK_HLS = 'https://api.webtor.io/a71016d624820123456789abcdef0123456789ab/b.mp4~hls/session/f1097e82';
+test('a link\'s source refused, not fatal (a live variant): loading stopped, one onGiveUp with its class at once', () => {
+    const off = { headers: linkHeaders('off', '30') };
+    for (const refused of [
+        fragError(424, '', { url: `${LINK_HLS}/v0-720-34.ts`, ...off }),
+        playlistError(424, '', { url: `${LINK_HLS}/v0-720.m3u8`, ...off }),
+        playlistError(424, '', { url: `${LINK_HLS}/s0.m3u8`, details: Hls.ErrorDetails.SUBTITLE_LOAD_ERROR, ...off }),
+    ]) {
+        const { hls, c, r, gone, gaveUp } = setup();
+        r.observe(retried(refused));
+        assert.equal(r.attempts, 0, 'before any fatal error');
+        assert.deepEqual(gaveUp, [[424, 'off']], refused.details);
+        assert.equal(hls.stopLoads, 1, 'loading stopped: the card waits for the buffer, hls.js would ask on');
+        for (let i = 0; i < 70; i++) {
+            r.observe(retried(refused));
+            c.advance(1000);
+        }
+        assert.deepEqual(gaveUp, [[424, 'off']], 'once');
+        assert.equal(hls.stopLoads, 71, 'and stopped again at every later refusal');
+        assert.equal(hls.startLoads, 0);
+        assert.deepEqual(gone, []);
+    }
+});
+
+test('a 424 without X-Link-Error, not fatal: hls.js\'s, as before', () => {
+    const { hls, c, r, gaveUp } = setup();
+    const plain = fragError(424, '', { url: `${LINK_HLS}/v0-720-34.ts` });
+    for (let i = 0; i < 70; i++) r.observe(retried(plain));
+    assert.equal(r.attempts, 0);
+    assert.deepEqual(gaveUp, []);
+    assert.equal(hls.stopLoads, 0);
+    r.handle(fragError(502, ''));
+    c.advance(BACKOFF_FIRST_MS);
+    for (let i = 0; i < 3 * MAX_ATTEMPTS; i++) {
+        r.observe(retried(plain));
+        c.advance(ROUND_MS);
+    }
+    assert.equal(r.attempts, 1, 'no round of the backoff\'s');
+    assert.deepEqual(gaveUp, []);
+    assert.equal(hls.stopLoads, 0);
+});
+
 // Under the card loading can start again: a stall's startLoad, Play from
 // the keyboard. When the film loads, the stream goes on, and so does this.
 test('a fragment of the film after a give-up: the player is told, and the next failure is handled', () => {

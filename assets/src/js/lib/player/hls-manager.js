@@ -48,9 +48,10 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
 // start that declared multichannel audio (createAudioGuard) -- first to see
 // every error. Without them the instance is exactly what every stream has
 // always had. opts.recovery: the player's answers to a network error hls.js
-// cannot recover from -- a dead session's, fatal or not, and a failure that
-// outlasted the retries (network-recovery.js: onSessionGone, onGiveUp) --
-// the stream restart and the card (Player.jsx) -- and onFilmLoaded, a
+// cannot recover from -- a dead session's answer and a link source's
+// refusal, fatal or not, and a failure that outlasted the retries
+// (network-recovery.js: onSessionGone, onGiveUp) -- the stream restart and
+// the card (Player.jsx) -- and onFilmLoaded, a
 // fragment of the film arriving (the card comes down). opts.beforeLoad(hls):
 // the instance before it asks for anything (the player-dead watch,
 // dead-player.js bindHls).
@@ -145,9 +146,10 @@ export function setupHlsEvents(hls, restartOpts, guard = null, recoveryOpts = {}
             }
         } else {
             // hls.js asks again itself, or skips a live fragment as a gap:
-            // a dead session's answer stops that at the first one, and once
-            // a fatal error has been seen each round of such requests counts
-            // toward the give-up (network-recovery.js observe).
+            // a dead session's answer or a link source's refusal stops that
+            // at the first one (the restart or the card), and once a fatal
+            // error has been seen each round of such requests counts toward
+            // the give-up (network-recovery.js observe).
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR) network.observe(data);
             console.warn('HLS non-fatal error:', data.type, data.details);
         }

@@ -363,9 +363,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     // ---- a stream whose transcoder session is gone -------------------------
     //
     // hls.js's network errors that nothing can load again -- a dead
-    // session's answer, fatal or not, and a failure that outlasted the
-    // retries (network-recovery.js) -- and a session seek that finds the
-    // session gone (session-seek.js onSessionGone) end here, never in a
+    // session's answer or a link source's refusal, fatal or not, and a
+    // failure that outlasted the retries (network-recovery.js) -- and a
+    // session seek that finds the session gone (session-seek.js
+    // onSessionGone) end here, never in a
     // blind startLoad(): the stream is restarted at the viewer's place in the
     // film, at most once in five minutes per file, and past that -- or where
     // nothing can be loaded again -- the card with one button, once the film
