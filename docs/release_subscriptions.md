@@ -56,6 +56,7 @@
 | `source` | text | `discover_season` / `resource_banner` / `empty_streams` / `empty_filters` — валидируется как в watchlist |
 | `enabled` | bool | тумблер в профиле |
 | `state` | text | `pending_baseline` / `active` / `completed` / `disabled` |
+| `lang_rule` | int2 | версия языкового правила, под которой записаны находки; NULL — до миграции 78 |
 | `last_checked_at`, `next_check_at`, `last_notified_at` | timestamptz null | планирование опроса |
 | `created_at`, `updated_at` | timestamptz | + триггер `update_updated_at` |
 
@@ -109,7 +110,7 @@ Eligibility проверяется **на сервере** при POST (`IsAirin
    - `movie` → `tt…`, один запрос;
    - `season` → эпизоды сезона из `episode_metadata`, у которых `air_date <= now()`, отсортированные по убыванию даты, **не больше 3** (флаг). Свежевышедший эпизод и есть источник новых раздач; season-паки подтянутся тем же запросом через `season_filter`.
 5. Вставить найденные инфохэши в `release_subscription_hit` (`ON CONFLICT DO NOTHING`).
-6. Если `state = pending_baseline` → пометить всё вставленное baseline'ом, перевести в `active`, письма не слать.
+6. Если `state = pending_baseline` — или у подписки задан язык, а `lang_rule` (миграция 78) меньше версии языкового правила `langRule` в поллере → пометить всё вставленное baseline'ом, перевести в `active`, письма не слать. После прогона, дошедшего до всех источников, записать `lang_rule = langRule`. Так расширение правила (с 05.12 для `en` подходит релиз без языковой метки, см. `docs/stremio.md`) не приходит письмом со всем ранее скрытым бэк-каталогом. Цена: тихо записывается и то, что старое правило прислало бы, с последнего полного прогона строки.
 7. Иначе, если есть строки с `notified_at IS NULL` **и** `last_notified_at` старше min-интервала (флаг, старт 12 ч) → письмо-обновление; при успехе проставить `notified_at`.
 8. Пересчитать `next_check_at`.
 

@@ -192,6 +192,14 @@ func (s pgStore) MarkChecked(ctx context.Context, id uuid.UUID, state string, ne
 	return models.MarkReleaseSubscriptionChecked(ctx, db, id, state, nextCheckAt)
 }
 
+func (s pgStore) MarkLangRule(ctx context.Context, id uuid.UUID, rule int16) error {
+	db, err := s.db()
+	if err != nil {
+		return err
+	}
+	return models.MarkReleaseSubscriptionLangRule(ctx, db, id, rule)
+}
+
 func (s pgStore) MarkNotified(ctx context.Context, id uuid.UUID) error {
 	db, err := s.db()
 	if err != nil {

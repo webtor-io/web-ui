@@ -135,6 +135,30 @@ their preferred language had a rutracker release dropped from their Stremio
 list because the title was transliterated English tagged only "AVO". Keep
 `assets/src/js/lib/discover/lang.js` in sync — Discover shows the same chips.
 
+**For English, an untagged release matches.** The scene tags a release with
+its language only when it is not English, and Torrentio prints a flag line only
+for those: measured 2026-12-05 on six Torrentio lists, 60–75% of an
+English-language title's releases carried no tag, and an English filter that
+demanded one hid most of them (for one episode 26 of 121 releases passed, 2 of
+the 10 best-seeded; after the change 100 and 6). `streamMatchesLanguage`
+therefore accepts, for `en` only, a stream whose title, description and name
+yield no language and carry no foreign mark: a flag emoji (including flags the
+server table cannot name, 🇵🇹, 🇲🇽), a letter outside the Latin script, or the
+client table's Latino tags (`latinoTags`). Each field is read on its own, since
+the Cyrillic fallback runs per text. Known ceiling: a dub named only in words
+neither table has ("Malayalam") passes as English.
+
+The same predicate drives the release-subscription poller, which records only
+what a subscription's preferences accept — so a wider rule would make the next
+ordinary poll mail the whole back catalogue the old rule hid. `lang_rule`
+(migration 78) stores the rule version a subscription's hits were recorded
+under; the poller (`langRule`) gives a subscription with a language one silent
+baseline poll when it is behind, then marks it. A column the new poller reads,
+not a one-off UPDATE: web-ui-alt runs migrations against the same database
+before the production poller is upgraded. Bump `langRule` whenever the rule
+widens. Discover's "nothing here matches your settings" note uses the JS
+mirror, `matchesLanguage`; its language chips still show detected tags only.
+
 **Library streams are exempt from PreferredStream and LangFilterStream.** They
 carry a `webtorio|<resourceID>` bingeGroup (`libraryBingeGroupPrefix`); both
 filters skip anything with that prefix, because the user already opted into

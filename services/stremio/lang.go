@@ -1,6 +1,9 @@
 package stremio
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // Language describes a language entry exposed to the Stremio settings UI
 // and used for filtering stream titles. Mirrors the LANGUAGES list in
@@ -143,11 +146,14 @@ var langSkip = map[string]bool{
 func splitTitle(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool {
 		switch r {
-		case ' ', '\t', '\n', '\r',
-			'.', '/', '(', ')', '[', ']', ',', '|', '+':
+		case '.', '/', '(', ')', '[', ']', ',', '|', '+':
 			return true
 		}
-		return false
+		// \s in the JS regex is Unicode whitespace: a no-break space
+		// before a tag must split here too, or the tag goes unread. JS \s
+		// also takes U+FEFF and leaves out U+0085, which IsSpace does not.
+		return r == '\uFEFF' || unicode.IsSpace(r) && r != '\u0085'
+
 	})
 }
 

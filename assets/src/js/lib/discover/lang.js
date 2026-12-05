@@ -78,7 +78,8 @@ const LANGUAGES = [
 // 🇪🇸 in a title resolve to Latino, shadowing Spanish since the row was
 // added; 🇲🇽 and 🇦🇷 still reach Latino, which is the distinction that
 // tag is for.
-export const LANG_MAP = {};
+// No prototype: a title token "constructor" must not resolve to Object.
+export const LANG_MAP = Object.create(null);
 for (const lang of LANGUAGES) {
     if (!lang.titleAliases || lang.titleAliases.length === 0) continue;
     const entry = { flag: lang.flag, name: lang.name };
@@ -156,4 +157,23 @@ export function extractLanguages(title) {
         if (lang) found[lang.name] = lang;
     }
     return Object.values(found);
+}
+
+// A tag the table cannot name: a flag emoji (regional-indicator pairs) or a
+// letter outside the Latin script. Mirror of hasForeignMark in
+// services/stremio/lang_filter_stream.go.
+const FOREIGN_MARK = /[\u{1F1E6}-\u{1F1FF}]|(?!\p{Script=Latin})\p{L}/u;
+
+// matchesLanguage mirrors StreamMatchesLanguage in
+// services/stremio/lang_filter_stream.go: a stream is in `name` when one of
+// its texts says so -- and, for English, when none carries a language tag
+// at all, because the scene tags a release with its language only when it
+// is not English. `fields` are the stream's title, description and name,
+// each read on its own: the Cyrillic fallback runs per text.
+export function matchesLanguage(fields, name) {
+    // A field an addon sent as something other than a string is not text.
+    const texts = fields.filter(f => typeof f === 'string' && f);
+    const langs = texts.flatMap(t => extractLanguages(t).map(l => l.name));
+    if (langs.includes(name)) return true;
+    return name === LANG_MAP.en.name && langs.length === 0 && !texts.some(t => FOREIGN_MARK.test(t));
 }

@@ -11,7 +11,7 @@
 // half of the same rule lives in services/release_subscription (the poller
 // filters a subscription's finds by the same two settings).
 
-import { LANG_MAP } from './lang.js';
+import { LANG_MAP, matchesLanguage } from './lang.js';
 
 // getStreamPrefs reads what the page bootstrap put there. Absent or empty
 // means no preference, which every stream satisfies.
@@ -46,10 +46,9 @@ export function resolutionOf(parsed) {
     return 'other';
 }
 
-// matchesPrefs answers for one stream. langs is the list of language names
-// already extracted from its title (extractLanguages), passed in rather than
-// re-derived so the caller keeps its single pass over the list.
-export function matchesPrefs(parsed, langs, prefs) {
+// matchesPrefs answers for one stream, from its parsed name and its texts
+// (streamFields; the language half is matchesLanguage, the server's rule).
+export function matchesPrefs(parsed, fields, prefs) {
     if (!hasPrefs(prefs)) return true;
     if (prefs.resolutions.length > 0 && !prefs.resolutions.includes(resolutionOf(parsed))) {
         return false;
@@ -58,18 +57,24 @@ export function matchesPrefs(parsed, langs, prefs) {
         // A code the client's table does not know is not a filter — the
         // list must not go quiet because of a setting we cannot read.
         if (!prefs.languageName) return true;
-        if (!(langs || []).includes(prefs.languageName)) return false;
+        if (!matchesLanguage(fields, prefs.languageName)) return false;
     }
     return true;
 }
 
 // noneMatchPrefs is the whole point: there are streams, and not one of them
 // is what the account asked for.
-export function noneMatchPrefs(parsedList, langsList, prefs) {
+// streamFields are the texts the server's language rule reads off a
+// stream: title, description (the protocol's successor of title) and name.
+export function streamFields(s) {
+    return [s.title, s.description, s.name];
+}
+
+export function noneMatchPrefs(parsedList, fieldsList, prefs) {
     if (!hasPrefs(prefs)) return false;
     if (!parsedList || parsedList.length === 0) return false;
     for (let i = 0; i < parsedList.length; i++) {
-        if (matchesPrefs(parsedList[i], langsList[i], prefs)) return false;
+        if (matchesPrefs(parsedList[i], fieldsList[i], prefs)) return false;
     }
     return true;
 }

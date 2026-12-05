@@ -1,0 +1,13 @@
+-- lang_rule is the version of the stream-language rule
+-- (stremio.StreamMatchesLanguage) a subscription's hit table was recorded
+-- under. collect never records a release the preferences refuse, so when
+-- the rule widens, the next ordinary poll would mail every release the old
+-- rule hid as new. The poller compares this column with the rule it runs
+-- (langRule, services/release_subscription/poller.go) and gives a
+-- subscription with a language one silent baseline poll instead.
+--
+-- A column read by the poller, not a one-off UPDATE of state: web-ui-alt
+-- runs migrations against this database ahead of the production poller,
+-- and an old poller would take the re-baseline under the old rule.
+-- NULL is every row recorded before the column existed.
+ALTER TABLE release_subscription ADD COLUMN lang_rule int2;

@@ -123,3 +123,25 @@ func TestLangJSFlagsResolveToOneLanguageEach(t *testing.T) {
 		t.Error("LANG_MAP must register the first key that claims it: Latino would otherwise shadow Spanish on 🇪🇸")
 	}
 }
+
+// TestLatinoTagsMirrorTheJSRow: latinoTags exist only because the server
+// table has no Latino row, so they must be exactly the client row's title
+// aliases -- a tag added on one side alone would make the English rule
+// disagree with Discover.
+func TestLatinoTagsMirrorTheJSRow(t *testing.T) {
+	for _, r := range parseLangJS(t) {
+		if r.name != "Latino" {
+			continue
+		}
+		if len(r.aliases) != len(latinoTags) {
+			t.Fatalf("JS Latino aliases %v, Go latinoTags %v", r.aliases, latinoTags)
+		}
+		for _, a := range r.aliases {
+			if !latinoTags[a] {
+				t.Errorf("JS Latino alias %q missing from latinoTags", a)
+			}
+		}
+		return
+	}
+	t.Fatal("no Latino row in the JS table")
+}

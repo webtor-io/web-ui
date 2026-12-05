@@ -10,7 +10,7 @@ import { ReviewsList, useReviews } from './Reviews';
 import { fetchCredits, peekCredits } from '../creditsClient';
 import { SubscribeButton, OnAirDot } from './SubscribeButton';
 import { isSeasonUnfinished } from '../seasonStatus';
-import { getStreamPrefs, noneMatchPrefs } from '../streamPrefs';
+import { getStreamPrefs, noneMatchPrefs, streamFields } from '../streamPrefs';
 import { releaseText, releaseVideo } from '../release-video';
 import { switchStates, switchCounts, hiddenBy, emptyStateKey, browserDecodesHevc, browserDecodesPq } from '../playback';
 import { rememberRelease } from '../release-check';
@@ -751,8 +751,8 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
     // filter: the streams stay, and the offer to be told about a better one
     // sits next to the explanation.
     const prefsMiss = useMemo(
-        () => noneMatchPrefs(parsed, streamLangs, getStreamPrefs()),
-        [parsed, streamLangs],
+        () => noneMatchPrefs(parsed, streams.map(streamFields), getStreamPrefs()),
+        [parsed, streams],
     );
 
     const subscribeCTA = (note, source) => {
