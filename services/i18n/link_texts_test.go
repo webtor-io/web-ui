@@ -10,7 +10,11 @@ import (
 
 var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait", "link.several", "link.none",
 	"link.listing", "link.protected", "link.refused", "link.timeout", "link.local", "link.file", "link.cloud",
-	"link.ownFile", "link.platform", "link.signed", "link.rate", "link.busy", "link.door"}
+	"link.ownFile", "link.platform", "link.signed", "link.rate", "link.busy", "link.door",
+	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
+	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.note",
+	"link.noteShare", "link.reportProblem", "link.vaultOff", "library.links", "library.links.empty",
+	"library.links.removeConfirm", "support.linkAccepted"}
 
 func TestLinkTextsInEveryLocale(t *testing.T) {
 	locales := localeFiles(t)
@@ -22,7 +26,12 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	for lang, msgs := range locales {
 		for _, k := range linkKeys {
 			v := msgs[k]
-			if strings.TrimSpace(v) == "" || strings.Contains(v, "{{") {
+			// link.source carries exactly one {{.Host}}; no other text has a placeholder.
+			want := 0
+			if k == "link.source" {
+				want = 1
+			}
+			if strings.TrimSpace(v) == "" || strings.Count(v, "{{") != want || (want == 1 && strings.Count(v, "{{.Host}}") != 1) {
 				t.Errorf("%s: %s = %q", lang, k, v)
 			}
 			if re := finds[lang]; re != nil && re.MatchString(v) {
@@ -42,9 +51,13 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	if err := json.Unmarshal(b, &en); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile"} {
+	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile",
+		"link.badge", "link.source", "link.newVersion", "library.links"} {
 		if s, _ := en["@"+k].(string); s == "" {
 			t.Errorf("en: no @%s for translators", k)
 		}
+	}
+	if got, _ := en["library.links"].(string); got != "links" {
+		t.Errorf("en: library.links = %q, want lower case \"links\"", got)
 	}
 }

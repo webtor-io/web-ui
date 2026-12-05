@@ -12,6 +12,7 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/torrent-store/links"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -546,6 +547,10 @@ var ErrPrivateNoRecord = errors.New("private torrent: no tracker record for this
 // there is nothing to save, and the pledge's seal would end the upload.
 var ErrUploadEmpty = errors.New("upload has no finished files")
 
+// ErrLinkNoVault refuses the pledge of a link: no copy of a link's file is
+// made until stage Э3 (LINK_VAULT), and the Vault run would fail on source.torrent.
+var ErrLinkNoVault = errors.New("links cannot be saved to Vault yet")
+
 // errNoReserved: rest-api answers an upload with what it reserves, always.
 // An answer without it is a broken link's, and nothing is sealed on it.
 var errNoReserved = errors.New("rest-api gave no reserved for an upload")
@@ -559,6 +564,10 @@ var errNoReserved = errors.New("rest-api gave no reserved for an upload")
 // is not returned for an upload that is gone or has nothing finished. Without
 // a row the upload is sealed first (createUpload).
 func (s *Vault) GetOrCreateResource(ctx context.Context, claims *api.Claims, resourceID string) (*vaultModels.Resource, error) {
+	// First, before rest-api and the database. The site does not lower the ID.
+	if links.Is(strings.ToLower(resourceID)) {
+		return nil, ErrLinkNoVault
+	}
 	// An upload's ID is lower case. rest-api takes one in any case and would
 	// answer its owner, and the ID would go the torrent's way below: no seal,
 	// VP by size, a row under an ID nothing else names.

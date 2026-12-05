@@ -7,4 +7,5 @@ const (
 	SectionTypeMovies   SectionType = "movies"
 	SectionTypeSeries   SectionType = "series"
 	SectionTypeUploads  SectionType = "uploads"
+	SectionTypeLinks    SectionType = "links"
 )

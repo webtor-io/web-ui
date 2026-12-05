@@ -47,6 +47,7 @@ import { BufferingPill, capCardOpen, closeCapCard, onCapCard, openCapCard } from
 import { answerLabel, capLock, lockKey, statusSpoke } from './buffering-label';
 import { currentPlayerCause, currentPlayerLabel, onPlayerLabel } from '../playerLabel';
 import { init as initI18n, t, tf } from './i18n';
+import { LINK_CARD_KEYS } from './network-recovery.js';
 import { getLang } from '../i18n';
 import { shareResource } from '../share/share';
 import '../../../styles/player.css';
@@ -499,7 +500,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             // hls.js would have asked again); info.loader: which one asked.
             onSessionGone: (reason, status, info = {}) => recoverPolicyRef.current.sessionGone(
                 reason, status, null, info.via || 'load', info.loader || ''),
-            onGiveUp: (status) => recoverPolicyRef.current.giveUp(status),
+            // link: a link's source refused, its class (the card's text).
+            onGiveUp: (status, link) => recoverPolicyRef.current.giveUp(status, link),
             // The old route's fatal media errors, recovered and then given
             // up (media-recovery.js): the same card.
             onMediaGiveUp: () => recoverPolicyRef.current.mediaGiveUp(),
@@ -2112,12 +2114,13 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
 
             {/* The stream cannot go on and was not restarted by itself
                 (stream-restart.js): one button, which restarts it where it
-                stood. Where the big play button would be; it wins that slot. */}
+                stood. Where the big play button would be; it wins that slot.
+                A link's source refused: the text of its class. */}
             {recoverCard && (
                 <div class="wt-player-overlay wt-recover" role="alert"
                      onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()}>
                     <div class="wt-recover-card">
-                        <p class="wt-recover-text">{t('player.streamLost')}</p>
+                        <p class="wt-recover-text">{recoverCard.reason === 'link' ? t(LINK_CARD_KEYS[recoverCard.cause]) : t('player.streamLost')}</p>
                         <button type="button" class="wt-resume-btn wt-resume-btn--primary"
                             onClick={(e) => { e.stopPropagation(); recoverPolicyRef.current.click(); }}>
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd" /></svg>

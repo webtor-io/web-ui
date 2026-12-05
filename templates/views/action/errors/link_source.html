@@ -1,0 +1,47 @@
+{{ define "main" }}
+{{/* A link's source refused the action, or did not answer in time (Class,
+     jobs/scripts linkGate and linkSourceData): no swarm, no Vault, no plan to
+     sell -- only the reason, and "Try again" where the refusal may pass. The
+     job log is public: no address of any kind here. */}}
+<div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
+    <div class="flex items-start gap-3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-pinkL">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+        </svg>
+        <h3 class="font-semibold text-base text-base-content leading-snug">{{ t $.Lang .Data.Title }}</h3>
+    </div>
+    <p class="text-sm text-w-sub mt-3 leading-relaxed">{{ t $.Lang .Data.Key }}</p>
+</div>
+
+<div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
+    <button type="button" class="close closeable-close">{{ t $.Lang "action.noPeers.gotIt" }}</button>
+    {{- if .Data.NewVersion }}
+    <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
+        <input type="hidden" name="resource" value="link:{{ .Data.ResourceID }}" />
+        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="link-new-version">{{ t $.Lang "link.newVersion" }}</button>
+    </form>
+    {{- end }}
+    {{- if and .Data.Retry .Data.Endpoint }}
+    {{/* The resubmit shape of no_peers.html. */}}
+    <form action="{{ langPath $.Lang .Data.Endpoint }}" method="post" enctype="multipart/form-data"
+          data-async-target="#log-{{ .Data.LogTargetID }}" data-async-push-state="false">
+        <input type="hidden" name="resource-id" value="{{ .Data.ResourceID }}" />
+        <input type="hidden" name="item-id" value="{{ .Data.ItemID }}" />
+        {{- if .Data.ArchiveFormat }}
+        <input type="hidden" name="archive-format" value="{{ .Data.ArchiveFormat }}" />
+        {{- end }}
+        {{- range .Data.SelectedPaths }}
+        <input type="hidden" name="paths" value="{{ . }}" />
+        {{- end }}
+        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="link-source-retry" data-umami-event-class="{{ .Data.Class }}">{{ t $.Lang "action.noPeers.retry" }}</button>
+    </form>
+    {{- end }}
+</div>
+<script>
+(function () {
+    if (!window.umami) return;
+    window.umami.track('link-source-shown', {class: '{{ .Data.Class }}'});
+})();
+</script>
+{{ end }}

@@ -5,7 +5,8 @@
        uploads it deletes the uploads, elsewhere it takes rows out of the
        library. */}}
   {{ $uploads := eq .Data.Args.Section "uploads" }}
-  <div class="max-w-[900px] mx-auto group/bulk" data-bulk-confirm="{{ if $uploads }}{{ t $.Lang "library.uploads.deleteConfirm" }}{{ else }}{{ t $.Lang "library.bulkRemoveConfirm" }}{{ end }}">
+  {{ $links := eq .Data.Args.Section "links" }}
+  <div class="max-w-[900px] mx-auto group/bulk" data-bulk-confirm="{{ if $uploads }}{{ t $.Lang "library.uploads.deleteConfirm" }}{{ else if $links }}{{ t $.Lang "library.links.removeConfirm" }}{{ else }}{{ t $.Lang "library.bulkRemoveConfirm" }}{{ end }}">
 
     <!-- Badge (hidden on mobile to save vertical space) -->
     <div class="hidden sm:inline-flex badge badge-lg bg-w-purple/10 border-w-purple/30 text-w-purpleL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase">
@@ -68,6 +69,8 @@
         {{ if $uploads }}
         <p class="text-lg font-semibold text-w-sub mb-6">{{ t $.Lang "library.uploads.empty" }}</p>
         {{ if uploadsEnabled }}<a class="btn btn-soft" href="{{ langPath $.Lang "/" }}" data-async-target="main">{{ t $.Lang "library.uploads.upload" }}</a>{{ end }}
+        {{ else if $links }}
+        <p class="text-lg font-semibold text-w-sub">{{ t $.Lang "library.links.empty" }}</p>
         {{ else }}
         <p class="text-lg font-semibold text-w-sub mb-2">{{ t $.Lang "library.noTorrents" }}</p>
         <p class="text-sm text-w-muted mb-6">{{ t $.Lang "library.noTorrentsHint" }}</p>

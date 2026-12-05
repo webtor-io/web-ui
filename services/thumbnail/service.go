@@ -44,6 +44,7 @@ import (
 	_ "golang.org/x/image/webp" // register webp decoder
 	cs "github.com/webtor-io/common-services"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
@@ -286,6 +287,10 @@ func (s *Service) deleteObject(ctx context.Context, bucket, key string) error {
 // nobody can say. Only a picture this call wrote: an existing row is
 // returned as it is, with no question asked.
 func (s *Service) Generate(ctx context.Context, claims *api.Claims, resourceID string) (*models.Thumbnail, error) {
+	// A link has no frame: the middle of the file is read from its source.
+	if links.Is(resourceID) {
+		return nil, ErrNoSource
+	}
 	owned := s != nil && uploads.Owned(resourceID)
 	had := false
 	if owned {

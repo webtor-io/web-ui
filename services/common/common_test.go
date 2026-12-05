@@ -417,3 +417,21 @@ func TestPickHash(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkVersionQuery(t *testing.T) {
+	const id = "a71016d624820123456789abcdef0123456789ab"
+	for in, want := range map[string]string{
+		"link:" + id:                                    "link:" + id,
+		"LINK:" + strings.ToUpper(id):                   "link:" + id,
+		"  link:" + id + "\n":                           "link:" + id,
+		"link:0123456789abcdef0123456789abcdef01234567": "",
+		"link:" + id[:39]:                               "",
+		"links:" + id:                                   "",
+		id:                                              "",
+	} {
+		got, ok := LinkVersionQuery(in)
+		if got != want || ok != (want != "") {
+			t.Errorf("LinkVersionQuery(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+}

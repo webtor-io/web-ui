@@ -1,0 +1,213 @@
+# Links to media files in web-ui (url-import Э2)
+
+A resource can be a link to a media file at someone else's site: no swarm, no
+`.torrent`, the bytes are read from the source by link-seeder. This page is how
+web-ui treats it. The other halves are in their own repositories: rest-api
+opens the link and owns the door (`LINK_MEDIA_DOORS`), torrent-http-proxy
+(THP) routes the bytes, link-seeder reads them, torrent-store keeps the
+record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
+
+## The class and its mark
+
+- **The class is the ID.** A link's resource ID is 40 lower-case hex starting
+  with `a71016d62482`; `links.Is(id)` (package `links` of the torrent-store
+  module) says so. There is no "self-hosted" or "media door" flag in web-ui:
+  every decision below is made on `links.Is` or on the `link` field. A torrent
+  ID never matches, so with no links in the system every guard sleeps.
+- **The `link` field.** rest-api's `POST /resource` and `GET /resource/<ID>`
+  carry `link {kind, host, fp, fph, secure, strong}` for a link. web-ui reads
+  it through its own shadow type `api.ResourceLink` (as `Resource.Private`) and
+  does not import rest-api's response types. `host` is the source's host, never
+  its address; `fp` and `fph` are 64-hex fingerprints (bare, and bound to the
+  host). `GET /resource/<ID>.torrent` is 404 and there is no `magnet_uri`.
+- **The ID in any case.** The site does not lower the case of an ID typed by
+  hand (the JSON API does), so guards that decide on the class lower it first.
+- Metrics and Umami say `kind="media"` for such an insertion
+  (`webui_link_opened_total`); the label is the class, never a host.
+
+## The page
+
+`/<ID>` (the route is the same as for a torrent) shows, for a link:
+
+- a "Link" badge instead of "Torrent" and the line "source: `<host>`";
+- both explanatory paragraphs of the `resource/link_source` block;
+- "Report a problem with this file" (the complaint form, see below) instead of
+  the torrent's report button;
+- no ads and no preview frame (`thumbnail.Generate` answers `ErrNoSource` for a
+  link: there is nothing to cut a frame from before the source is asked);
+- no pledge button and no pledge modal (see "Vault before Э3").
+
+Nothing on the page, in a log line, a label, a card, a job log or Umami carries
+the address of the source (see "What web-ui never sees").
+
+## Library and WebDAV
+
+- **"Add to library" without a `.torrent`.** `models.AddLinkToLibrary` stores
+  the row from rest-api's name and size: one `torrent_resource` with
+  `torrent_size_bytes = 0` and no `upload_reserve`. Both the site
+  (`handlers/library/add.go`) and the JSON API (`handlers/api/library.go`)
+  branch on the class before asking for a `.torrent`.
+- **A tab of its own.** `/lib/links` ("Links") appears in the menu when the
+  user has at least one link, with a count. "Torrents" leaves links out
+  (`NOT LIKE <prefix>%`), and so does WebDAV `torrents/` and its
+  by-name lookup, so a link is neither listed nor reachable by name there.
+- No folder `links/` in WebDAV and no host in a library row yet.
+
+## Actions and the pre-check
+
+A link has no swarm, so the usual warm-up and the "no peers" watchdog make no
+sense. Before Watch, Download and File info web-ui asks the source for one
+byte (`jobs/scripts/link_gate.go`, `linkGate`):
+
+- `GET` with `Range: bytes=0-0` through THP, **the same path as the probe**:
+  the viewer's own export URL, token included, with a 20 s limit. The body is
+  never read (a source that ignores `Range` answers 200 with the whole file).
+  The URL is in no log line, error or label.
+- THP in production runs with `ENFORCE_SESSION_IP=false`, so the viewer's token
+  passes from the web-ui server. With `true` THP may answer 403 on the token or
+  the IP and the pre-check would read it as `blocked`; that combination is not
+  checked.
+- The answer is one class, counted in `webui_link_precheck_total{class}`:
+
+| Answer | Class | Card key | Button |
+|---|---|---|---|
+| 200 or 206 | `ok` | (the action goes on) | |
+| 404/424, `X-Link-Error: gone` | `gone` | `link.gone` | none |
+| `denied` | `denied` | `link.denied` | Try again |
+| `changed` | `changed` | `link.changed` | Open the new version |
+| `no_range` | `no_range` | `link.norange` | none |
+| `refused` | `refused` | `link.unavailable` | none |
+| `unreachable`, and a deadline of the action | `unreachable` | `link.unreachable` | Try again |
+| `busy`; THP 429; 503 with `X-Seeder-Reason: busy` | `busy` | `link.sourceBusy` | Try again |
+| bare 403 (THP's gate on a banned ID) | `blocked` | `link.blocked` | none |
+| `off`, `verdict`, anything else (`other`) | the same name | `link.unavailable` | none |
+| another 5xx, no answer | `error` | `link.unavailable` | Try again |
+
+- The card is `action/errors/link_source`, a temporary one: it is `DoNotCache`,
+  so "Try again" asks the source again instead of replaying the failure. A
+  deadline on a link draws this card (class `unreachable`) and never the
+  torrent's "no peers" card: a link has no peers.
+- `webui_link_precheck_total` is the source of the `LinkPrecheckFailing` alert
+  (`unreachable`, `busy`, `off`, `verdict`, `error`). Reading the classes in the
+  alert: the table above, and docs/user_errors.md, "The link's card before an
+  action".
+
+## A source that fails in the middle of a view
+
+The pre-check sees the source at the start; it can refuse later (W2-1):
+
+- THP remembers a 424 from the source the way it remembers a 404 (15 s, same
+  key) and exposes `X-Link-Error` and `Retry-After` to CORS
+  (`Access-Control-Expose-Headers`).
+- The first answer the viewer's browser gets is still nginx-vod's 502, which
+  hls.js retries after a second. From the second request on, it is the
+  remembered code with `X-Link-Error`.
+- The player (`network-recovery.js`) reads `X-Link-Error` from the failed
+  fragment or playlist (hls.js `networkDetails`). For a class of the closed set
+  on a 404 or 424 it does not retry: the player card shows the class's text
+  (`LINK_CARD_KEYS`, kept equal to the Go table by
+  `TestPlayerLinkCardKeysAreTheCards`). Its button restarts the stream, and the
+  restarted job goes through the pre-check again.
+- Without W2-1 in THP the headers are not visible cross-origin, and the viewer
+  gets the old "network" card after the retries. Ship THP first; web-ui is safe
+  without it.
+
+## A host turned off
+
+`LINK_DENY_HOSTS` (rest-api and link-seeder, a ConfigMap, up to about 90 s to
+take effect, W2-2):
+
+- **The page and the export** of a link on a denied host: 403 `link_door`, the
+  card "links are off on this server". The page never says "blocked" for it.
+- **The bytes**: link-seeder answers 424 `off`, so the pre-check and the player
+  show "temporarily unavailable".
+- **A new action** asks rest-api for the link's export first. It gets 403
+  `link_door` and shows that card, within 60 s of the deny reaching rest-api
+  (W2-14).
+- **A request straight to THP** (the player in the middle of a view, an export
+  link handed out earlier): THP's private gate reads rest-api's 403 `link_door`
+  on an ID of the links class as "public", because a link is never private
+  (W2-22). The request reaches link-seeder, which answers 424 `off`, and the
+  player shows its card, "temporarily unavailable". It is never a bare 403,
+  so nothing says `blocked`.
+
+## A new version
+
+The source changed the file (`changed`): the ID is a function of the source
+and its validators, so the new version is a different resource. The card
+offers "Open the new version". It posts the form with the body `link:<ID>`
+(`common.LinkVersionQuery`), and rest-api answers with the ID of the version
+the source serves now. The load job keeps `Link` true for such a query (it does
+not read it as an infohash). Only under `LINKS`; with `LINKS=false` the button
+leads to the old version.
+
+If the source no longer serves the file, or there is no record of `<ID>`, the
+answer is 422 `link_gone` (W2-3): the card "the site no longer serves this
+file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
+(`link_changed`) has no button: the ID of the new version is not known there.
+
+## Complaints
+
+The support form (`handlers/support`) takes a link two ways (docs/support.md):
+
+- **By ID.** A link's ID is banned like a hash, and the notice carries the
+  fingerprint of the file bound to its host (`fph` of rest-api, 32 bytes in
+  `PushRequest.Fingerprint`), never the bare `fp`: that would take the same file
+  down on every other site. abuse-store keeps a fingerprint on the primary hash
+  only, so the link's ID goes first. rest-api failing never holds up the ban.
+- **By source address.** One `http(s)://` address in the field, nothing else,
+  no 40-hex in it. Nothing is banned (W2-7): the complaint goes as a letter to
+  support with cause `QUESTION` (or `CSAM_REPORT`), with the lines
+  `Source key: <sk>` and `Cause: <the cause chosen>`, plus the reporter's name
+  and statements the form collected for that cause. The address itself goes
+  nowhere. An address with a 40-hex in it is banned by that hash, as before.
+
+**What the operator does with the letter:** `torrent-store link keys --sk <sk>`
+lists the IDs of the versions; after a look, the ban goes by the moderation
+session (admin port of abuse-store) with those IDs, not by the `sk`. Until
+the owner decides on automatic moderation of links (decision 11), the agent
+only reports.
+
+## Vault before Э3
+
+A link is not saved to Vault: no copy of its file is made yet.
+`Vault.GetOrCreateResource` refuses the class first (`ErrLinkNoVault`, ID in any
+case), the JSON API answers 422 `link_vault`, the site shows `link.vaultOff`,
+and the page draws neither the pledge button nor the modal. Stage Э3 lifts it
+under `LINK_VAULT` (docs/vault.md, "Links before stage Э3").
+
+## Metrics
+
+- `webui_link_precheck_total{class}`: 13 classes, all series at 0 from the
+  start; a torrent is never pre-checked.
+- `webui_link_opened_total{kind="media"}`: links the form passed.
+- `player-recover-card-shown {reason: link, cause: <class>}` in Umami.
+
+Alerts of the link-seeder side (`LinkSeederTrafficHigh`, `LinkResourceTrafficHigh`,
+`LinkPrecheckFailing`, `LinkCacheShardHigh`, `LinkSeederPanics`,
+`LinkSeederFdsHigh`) are in the infra plan; web-ui feeds only
+`LinkPrecheckFailing`.
+
+## What web-ui never sees
+
+The address of the source. web-ui knows `link.host`, the fingerprints and the ID;
+the address stays with rest-api and torrent-store, and the export URL with the
+viewer's token lives only inside the pre-check request. From a complaint by
+address only `sk` reaches the letter. A metric label or a Umami property is the
+class, not the host.
+
+## Roll-back
+
+web-ui below the branch that holds Task 4: "Add to library" on a link answers
+500 (the old code asks for a `.torrent`). Below Task 5: the badge says
+"Torrent" and the report button is missing. Below Task 8: the player shows the
+"network" card in the middle of a view. A closed door (empty `LINK_MEDIA_DOORS`
+in rest-api) does not require rolling web-ui back: pages of existing links open.
+
+## Not checked
+
+- A build with the real `go.mod` and the torrent-store tag (the branch is
+  built through `alt.mod`).
+- `ENFORCE_SESSION_IP=true` with the pre-check.
+- `Enrich` on a link's ID; WebDAV `all/` and `GET /library` rows for links.
+- The whole path on a live link: stage after the door opens.

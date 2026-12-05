@@ -213,10 +213,11 @@ case.
 | `upload.gone` (404) | `handlers/resource/get.go` `uploadGone`: the viewer's own upload, rest-api 404 or 403 `no_record`, the viewer's library row there; the home page answers 404 (`docs/status_and_caching.md`) | the upload's files are gone: a temporary upload evicted, a Vault copy no longer funded | the text says what keeps an upload: Save to Vault |
 | `vault.uploadNotice` | `handlers/vault/remove.go`: removing the pledge of an upload, before the freeze check | an upload's Vault copy is its only one, its pledge is not removed | delete the upload to get the VP back |
 | `vault.uploadEmpty` | `vault.ErrUploadEmpty` through `handlers/vault/add.go` `pledgeErr`: rest-api shows no finished file (JSON API: 409 `conflict`) | there is nothing to save yet | finish uploading a file first |
+| `link.vaultOff` | `vault.ErrLinkNoVault` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_vault`) | a link's pledge, refused before rest-api and the database | watch or download the link; no copy until stage Э3 |
 
 ## Links (url-import Э1, 2026-12)
 
-Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_norange`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
+Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_clip_unavailable`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
 
 | Code (HTTP) | Key | Heading | What happened | What the user can do |
 |---|---|---|---|---|
@@ -238,6 +239,37 @@ Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the 
 The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure reads `error.load_failed` and carries rest-api's status alone, `failed to load resource by link: status=500` (`api.LinkFailure`; the Go type of a failure with no answer), never its text, which may quote the link in any form (host case, escaping, `user:pass@`). The address is in no log, key or card. `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
 
 Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
+
+## Links (url-import Э2, 2026-12)
+
+A media link (a direct file) is inserted through the same form; rest-api refuses it with the codes below, read by `linkErrKey` through the same closed set (`linkCodes`), same card, heading `link.title`. A code of Э4+ (`link_clip_*`) still reads `error.webpage_url`.
+
+| Code (HTTP) | Key | Heading | What happened | What the user can do |
+|---|---|---|---|---|
+| `link_norange` (422) | `link.norange` | `link.title` | the site does not serve parts (no Range) or reports no size and version: cannot be streamed | none here |
+| `link_type` (422) | `link.type` | `link.title` | the file is not video or audio | a link to a video or audio file |
+| `link_changed` (422) | `link.changed` | `link.title` | the file changed at its source during the insertion; no button here: the ID of the new version is unknown on an insertion (the button is only on the action card, Task 9) | paste the address again |
+| `link_blocked` (403) | `link.blocked` | `link.title` | the resource is banned (complaint or rules) | nothing |
+| `link_gone` (422) | `link.gone` | `link.title` | W2-3: on "Open the new version" the source no longer serves the file, or there is no record `link:<ID>`; the same text as the pre-check class `gone` | paste the address again if the file moved |
+
+After Э2 two older rows read wider: `link_file` is also "the media door is closed or torrent-store is below 2.2"; `link_door` is also the host ban (`LINK_DENY_HOSTS`, W2-2) on an insertion, on the link's page and on its export; the page of a link never says "blocked" for it.
+
+### The link's card before an action (pre-check)
+
+Watch, Download and File info on a link (`links.Is`) first ask its source for one byte (`jobs/scripts/link_gate.go` `linkGate`: `Range: bytes=0-0` through torrent-http-proxy, the viewer's export URL, ≤ 20 s): the request is web-ui's server's, so it reads `X-Link-Error` without CORS. A refusal — link-seeder's 404 or 424 with `X-Link-Error`, or the proxy's own answer — draws `action/errors/link_source` by its class instead of a warm-up (a link has no swarm, no no-peers watchdog); the same card, class `unreachable`, takes a deadline of the action on a link (the probe's), which on a torrent is the no-peers card. The card is `DoNotCache`: "Try again" asks the source again. The class is counted in `webui_link_precheck_total` (docs/metrics.md) and sent to Umami as `link-source-shown` / `link-source-retry` with `class`; no address anywhere. Mid-view it is the player's card (`player-recover-card-shown`, `reason: link`, `cause` = the class; the same text, `LINK_CARD_KEYS` in `assets/src/js/lib/player/network-recovery.js`, held to this table by `TestPlayerLinkCardKeysAreTheCards`): thp since W2-1 answers the class from its memory from the second request on (the first is nginx-vod's 502, which hls.js asks again after 1 s); a thp older than W2-1 exposes no class, and the card is `network`.
+
+| Class | Key | Heading | Action |
+|---|---|---|---|
+| `gone` | `link.gone` | `link.title` | none |
+| `denied` | `link.denied` | `link.title` | Try again |
+| `changed` | `link.changed` | `link.title` | Open the new version (Task 9) |
+| `no_range` | `link.norange` | `link.title` | none |
+| `blocked` (also a bare 403: the proxy's gate on a banned ID) | `link.blocked` | `link.title` | none |
+| `refused` | `link.unavailable` | `link.title` | none |
+| `unreachable` (also a deadline on a link) | `link.unreachable` | `link.titleWait` | Try again |
+| `busy` (also the proxy's 429 and link-seeder's 503 `X-Seeder-Reason: busy`) | `link.sourceBusy` | `link.titleWait` | Try again |
+| `off`, `verdict`, `other` (anything else) | `link.unavailable` | `link.titleWait` | none |
+| `error` (another 5xx, no answer) | `link.unavailable` | `link.titleWait` | Try again |
 
 ## Route refusals (HEVC passthrough, 2026-09)
 

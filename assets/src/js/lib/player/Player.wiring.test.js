@@ -6371,6 +6371,31 @@ test('another 4xx: no retry, the card at once (reason network)', async (t) => {
     assert.deepEqual(p.events.find((e) => e.name === 'player-recover-card-shown').data, { reason: 'network', status: 410 });
 });
 
+// A link's ~vod segment through thp with W2-1: the source's 424, its class
+// exposed to the page.
+test('a link\'s source refused mid-view: no retry, its reason on the card', async (t) => {
+    withHlsJs(t);
+    cleanRestart();
+    const rec = recordSubmits();
+    t.after(() => { rec.stop(); destroyPlayer(); cleanRestart(); });
+    const p = await mountPlayer((page) => sessionPlayer(page));
+    let startLoads = 0;
+    window.hlsPlayer.startLoad = () => { startLoads++; };
+    const LINK = 'https://api.test/a71016d624820123456789abcdef0123456789ab/b.mp4~vod/seg-1-v1-a1.ts';
+    window.hlsPlayer.trigger(Hls.Events.ERROR, {
+        ...deadFragment(424, ''), frag: { url: LINK, type: 'main' }, response: { url: LINK, code: 424 },
+        networkDetails: { status: 424, responseType: 'arraybuffer', response: new ArrayBuffer(0), getAllResponseHeaders: () => 'x-link-error: changed\r\nretry-after: 30\r\n' },
+    });
+    await settle();
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.equal(startLoads, 0);
+    const card = p.container.querySelector('.wt-recover');
+    assert.ok(card);
+    assert.equal(card.querySelector('.wt-recover-text').textContent, 'link.changed', 'the class\'s text (t without its chunk answers the key)');
+    assert.equal(card.querySelectorAll('button').length, 1, 'one button: the restart');
+    assert.deepEqual(p.events.find((e) => e.name === 'player-recover-card-shown').data, { reason: 'link', status: 424, cause: 'changed' });
+});
+
 test('unmounted with a retry pending: its timer goes with the instance', async (t) => {
     withHlsJs(t);
     cleanRestart();

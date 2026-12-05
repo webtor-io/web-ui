@@ -64,6 +64,9 @@ func pledgeErr(err error) error {
 	if errors.Is(err, vault.ErrPrivateNoRecord) {
 		return web.NewUserError("error.vault_private_no_record", err)
 	}
+	if errors.Is(err, vault.ErrLinkNoVault) {
+		return web.NewUserError("link.vaultOff", err)
+	}
 	if errors.Is(err, vault.ErrUploadEmpty) {
 		return web.NewUserError("vault.uploadEmpty", err)
 	}

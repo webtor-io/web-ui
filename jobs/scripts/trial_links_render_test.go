@@ -40,7 +40,7 @@ func jobTrialSurfaces() []trialSurface {
 			return &slowCtx{Lang: lang, Data: &SlowDownloadData{TierName: "free", MeasuredSpeedMbps: 5, RequiredSpeedMbps: 9, IsRateLimited: true, RateLimitMbps: 5}}
 		}},
 		{offer.FromNoPeers, []string{"../../templates/views/action/errors/no_peers.html"}, func(lang string) any {
-			return &noPeersCtx{Lang: lang, Data: &NoPeersData{TierName: "free", Reason: "dead", ElapsedSec: 60, Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}
+			return &noPeersCtx{Lang: lang, Data: &NoPeersData{TierName: "free", Reason: "dead", ElapsedSec: 60, Resubmit: Resubmit{Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}}
 		}},
 	}
 }

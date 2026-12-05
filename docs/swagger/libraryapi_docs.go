@@ -608,7 +608,7 @@ const docTemplatelibraryapi = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Takes a ` + "`" + `.torrent` + "`" + ` file or a magnet URI in the request body and puts it in the store, returning the\nresource id (its infohash) that every other endpoint takes. A magnet is resolved against the\nBitTorrent network first, which can take minutes for a torrent nobody is seeding.\n\nWhere links are enabled on the server, the body may also be the ` + "`" + `http://` + "`" + ` or ` + "`" + `https://` + "`" + ` address of a\npage or of a ` + "`" + `.torrent` + "`" + `: the server reads it and opens the torrent. A page with several torrents\nanswers 422 ` + "`" + `link_several` + "`" + ` with ` + "`" + `candidates` + "`" + ` (name, size, infohash); send the same body again with\n` + "`" + `pick` + "`" + ` set to the infohash of one of them.\n\nStoring does **not** add the torrent to your library — ` + "`" + `POST /library` + "`" + ` does, and takes the id this\nreturns.\n\nIdentical in shape to rest-api's ` + "`" + `POST /resource/` + "`" + `.",
+                "description": "Takes a ` + "`" + `.torrent` + "`" + ` file or a magnet URI in the request body and puts it in the store, returning the\nresource id (its infohash) that every other endpoint takes. A magnet is resolved against the\nBitTorrent network first, which can take minutes for a torrent nobody is seeding.\n\nWhere links are enabled on the server, the body may also be the ` + "`" + `http://` + "`" + ` or ` + "`" + `https://` + "`" + ` address of a\npage or of a ` + "`" + `.torrent` + "`" + `: the server reads it and opens the torrent. A page with several torrents\nanswers 422 ` + "`" + `link_several` + "`" + ` with ` + "`" + `candidates` + "`" + ` (name, size, infohash); send the same body again with\n` + "`" + `pick` + "`" + ` set to the infohash of one of them.\n\nA resource opened from a link to a media file carries ` + "`" + `link` + "`" + `: ` + "`" + `kind` + "`" + `, ` + "`" + `host` + "`" + ` (the source's host, never its\naddress), ` + "`" + `fp` + "`" + ` and ` + "`" + `fph` + "`" + ` (64-hex fingerprints of its edges, bare and bound to the host), ` + "`" + `secure` + "`" + ` (the\nsource is https), ` + "`" + `strong` + "`" + ` (a strong validator). The body ` + "`" + `link:\u003cid\u003e` + "`" + ` opens the version the source serves now.\n\nStoring does **not** add the torrent to your library — ` + "`" + `POST /library` + "`" + ` does, and takes the id this\nreturns.\n\nIdentical in shape to rest-api's ` + "`" + `POST /resource/` + "`" + `.",
                 "consumes": [
                     "*/*"
                 ],
@@ -708,7 +708,7 @@ const docTemplatelibraryapi = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the\nfile itself, so the common case needs no ` + "`" + `/list` + "`" + ` round-trip.\n\nAppending ` + "`" + `.torrent` + "`" + ` to the id returns the torrent file instead\n(` + "`" + `GET /resource/{resource_id}.torrent` + "`" + `, ` + "`" + `application/x-bittorrent` + "`" + `) — same convention as rest-api.",
+                "description": "Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the\nfile itself, so the common case needs no ` + "`" + `/list` + "`" + ` round-trip.\n\nA resource opened from a link to a media file carries ` + "`" + `link` + "`" + `: ` + "`" + `kind` + "`" + `, ` + "`" + `host` + "`" + ` (the source's host, never its\naddress), ` + "`" + `fp` + "`" + ` and ` + "`" + `fph` + "`" + ` (64-hex fingerprints of its edges, bare and bound to the host), ` + "`" + `secure` + "`" + ` (the\nsource is https), ` + "`" + `strong` + "`" + ` (a strong validator). The body ` + "`" + `link:\u003cid\u003e` + "`" + ` opens the version the source serves now.\n\nAppending ` + "`" + `.torrent` + "`" + ` to the id returns the torrent file instead\n(` + "`" + `GET /resource/{resource_id}.torrent` + "`" + `, ` + "`" + `application/x-bittorrent` + "`" + `) — same convention as rest-api.",
                 "produces": [
                     "application/json"
                 ],
@@ -1163,7 +1163,7 @@ const docTemplatelibraryapi = `{
                         }
                     },
                     "422": {
-                        "description": "A private torrent refused: code ` + "`" + `private_torrent` + "`" + ` with ` + "`" + `reason` + "`" + ` ` + "`" + `no_record` + "`" + ` (store its .torrent file with your own tracker first)",
+                        "description": "A private torrent refused: code ` + "`" + `private_torrent` + "`" + ` with ` + "`" + `reason` + "`" + ` ` + "`" + `no_record` + "`" + ` (store its .torrent file with your own tracker first); or code ` + "`" + `link_vault` + "`" + `: a link cannot be saved to Vault yet",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
@@ -1917,6 +1917,35 @@ const docTemplatelibraryapi = `{
                 }
             }
         },
+        "services.LinkInfo": {
+            "type": "object",
+            "properties": {
+                "fp": {
+                    "description": "FP is the content fingerprint, 64 hex: SHA-256 of the size and the\nfirst and last 64 KiB of the file.",
+                    "type": "string"
+                },
+                "fph": {
+                    "description": "FPH is FP bound to the site of the source, 64 hex.",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host is the host name of the source.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is direct: a video or audio file served by its address as is.",
+                    "type": "string"
+                },
+                "secure": {
+                    "description": "Secure is true when the source is read over https.",
+                    "type": "boolean"
+                },
+                "strong": {
+                    "description": "Strong is true when a strong ETag pins the version, false when Last-Modified does.",
+                    "type": "boolean"
+                }
+            }
+        },
         "services.ListItem": {
             "type": "object",
             "properties": {
@@ -2037,6 +2066,14 @@ const docTemplatelibraryapi = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "link": {
+                    "description": "Link is set for a web link resource only (an ID starting with\na71016d62482): what it tells of its source. Such a resource has no\nmagnet_uri and no .torrent file.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/services.LinkInfo"
+                        }
+                    ]
                 },
                 "magnet_uri": {
                     "type": "string"

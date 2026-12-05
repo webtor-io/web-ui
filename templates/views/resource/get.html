@@ -90,10 +90,25 @@
     {{ template "resource/status_inner" . }}
 </div>
 {{ end }}
+{{/* A link's source: size, host (never the address) and what the file's read
+     costs. Called with the view context; nothing for a torrent. */}}
+{{ define "resource/link_source" }}
+{{- with .Data.Resource.Link }}
+                <p class="text-sm text-w-sub mb-1">{{ bitsForHumans $.Data.Resource.Size }} · {{ tp $.Lang "link.source" "Host" .Host }}</p>
+                <p class="text-sm text-w-muted mb-1">{{ t $.Lang "link.note" }} {{ t $.Lang "link.noteShare" }}</p>
+{{- end }}
+{{ end }}
 {{ define "resource/torrent_magnet_split" }}
                     {{- /* No magnet (an upload): no .torrent, no magnet, no report
-                         about a torrent. */}}
-                    {{- if .Data.MagnetURI }}
+                         about a torrent. A link has none either: its one button is
+                         the same report form, with the link's ID. */}}
+                    {{- if .Data.Link }}
+                    <div class="md:ml-auto shrink-0 flex items-stretch">
+                        <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan whitespace-nowrap" data-umami-event="report-problem">
+                            {{ t .Ctx.Lang "link.reportProblem" }}
+                        </a>
+                    </div>
+                    {{- else if .Data.MagnetURI }}
                     {{- $tool := "" }}{{ with .Ctx.Data }}{{ with .Args }}{{ with .FromTool }}{{ $tool = .Url }}{{ end }}{{ end }}{{ end }}
                     {{- $magnet := eq $tool "torrent-to-magnet" }}
                     {{/* Right-aligned only from md, where it shares the line with the
@@ -262,7 +277,7 @@
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
         </svg>
-        {{ if uploadOwned .Resource.ID }}{{ t $.Lang "resource.upload" }}{{ else if . | isEnrichedMovie }}{{ t $.Lang "resource.movie" }}{{ else if . | isEnrichedSeries }}{{ t $.Lang "resource.series" }}{{ else }}{{ t $.Lang "resource.torrent" }}{{ end }}
+        {{ if .Resource.Link }}{{ t $.Lang "link.badge" }}{{ else if uploadOwned .Resource.ID }}{{ t $.Lang "resource.upload" }}{{ else if . | isEnrichedMovie }}{{ t $.Lang "resource.movie" }}{{ else if . | isEnrichedSeries }}{{ t $.Lang "resource.series" }}{{ else }}{{ t $.Lang "resource.torrent" }}{{ end }}
     </div>
 
     <!-- Torrent header card -->
@@ -318,6 +333,7 @@
                     </button>
                     {{- end }}
                 </div>
+                {{ template "resource/link_source" $ }}
                 <div class="flex flex-wrap items-center gap-2 mb-1 text-sm text-w-sub">
                     {{ if . | hasEnrichedYear }}<span>{{ . | getEnrichedYear }}</span>{{ end }}
                     {{ if . | hasEnrichedRating }}
@@ -382,11 +398,14 @@
             {{ end }}
             <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "vault/button" (withContext $ .Data.VaultButton) }}`}}" data-async-get="">
+                    {{- /* A link's pledge is refused by the server until copies of links exist (vault.ErrLinkNoVault): no button. */}}
+                    {{- if not .Resource.Link }}
+                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ if not .Data.Resource.Link }}{{ template "vault/button" (withContext $ .Data.VaultButton) }}{{ end }}`}}" data-async-get="">
                         {{ if .Vault }}
                             {{ template "vault/button" (withContext $ .VaultButton) }}
                         {{ end }}
                     </div>
+                    {{- end }}
                     {{- template "resource/upload_actions" $ }}
                     <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                         {{ template "library/button" (withContext $ .Resource) }}
@@ -447,6 +466,7 @@
                     </button>
                     {{- end }}
                 </div>
+                {{ template "resource/link_source" $ }}
             </div>
             {{ if .TorrentStatus }}
             <div class="col-[1/-1] row-start-3 sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
@@ -455,11 +475,14 @@
             {{ end }}
             <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "vault/button" (withContext $ .Data.VaultButton) }}`}}" data-async-get="">
+                    {{- /* A link's pledge is refused by the server until copies of links exist (vault.ErrLinkNoVault): no button. */}}
+                    {{- if not .Resource.Link }}
+                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ if not .Data.Resource.Link }}{{ template "vault/button" (withContext $ .Data.VaultButton) }}{{ end }}`}}" data-async-get="">
                         {{ if .Vault }}
                             {{ template "vault/button" (withContext $ .VaultButton) }}
                         {{ end }}
                     </div>
+                    {{- end }}
                     {{- template "resource/upload_actions" $ }}
                     <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                         {{ template "library/button" (withContext $ .Resource) }}
@@ -498,7 +521,7 @@
     {{/* A script block (window._ads), not a slot on the page: it used to sit
          between the file card and the list, and stays out of #content so that
          picking a file does not run it again. */}}
-    {{ if and ($.Claims | hasAds) (not (.Resource.MagnetURI | isDemoMagnet)) }}{{ template "get_ads" $ }}{{ end }}
+    {{ if and ($.Claims | hasAds) (not .Resource.Link) (not (.Resource.MagnetURI | isDemoMagnet)) }}{{ template "get_ads" $ }}{{ end }}
 
     {{/* Picking a file reloads THIS and nothing above it (owner, 2026-09-20):
          the links in partials/list.html target #content. They used to target
@@ -509,7 +532,7 @@
     <div id="content" class="scroll-mt-18" data-async-layout="{{`{{ template "resource/content" . }}`}}" data-async-update-title="{{`{{ template "title" . }} | Webtor.io`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
     {{ template "resource/content" $ }}
     </div>
-    {{ if and ($.User | hasAuth) .Vault }}
+    {{ if and ($.User | hasAuth) .Vault (not .Resource.Link) }}
         <div id="pledge-modal" data-async-layout="{{`{{ template "vault/pledge-modal" (withContext $ .Data) }}`}}">
             {{ template "vault/pledge-modal" (withContext $ .) }}
         </div>

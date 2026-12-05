@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/job"
 
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/torrent-store/links"
 )
 
 type LoadArgs struct {
@@ -276,7 +277,11 @@ func (s *LoadScript) storeLink(ctx context.Context, j *job.Job) (*api.Resource, 
 	if res == nil {
 		return nil, errors.New("failed to load resource by link: no resource")
 	}
-	metrics.LinkOpened(metrics.LinkKindTorrent)
+	if links.Is(res.ID) {
+		metrics.LinkOpened(metrics.LinkKindMedia)
+	} else {
+		metrics.LinkOpened(metrics.LinkKindTorrent)
+	}
 	j.Done()
 	return &api.Resource{ResourceResponse: *res, Private: res.Private}, nil
 }
@@ -347,7 +352,12 @@ func Load(api *api.Api, i18nSvc *i18n.Service, c *web.Context, args *LoadArgs) (
 		// A link goes on only when the form marked it (LINKS) and the rule
 		// agrees that it is one.
 		hash, _, err = common.ResolveQueryHash(args.Query)
+		_, version := common.LinkVersionQuery(args.Query)
 		switch {
+		case args.Link && version:
+			// link:<id> is not an infohash: the form asked rest-api for the
+			// current version of this link.
+			hash, err = "", nil
 		case err == nil:
 			args.Link = false // a hash token wins, as before (§4в)
 		case args.Link && common.IsLinkQuery(args.Query, err):

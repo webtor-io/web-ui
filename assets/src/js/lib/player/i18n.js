@@ -1,10 +1,12 @@
 import { makeI18n, getLang } from '../i18n';
 
-// See lib/discover/i18n.js for the dynamic-import rationale.
+// See lib/discover/i18n.js for the dynamic-import rationale. The chunk also
+// carries link.*: the card of a link's source refusal (LINK_CARD_KEYS).
+// ponytail: the whole link. prefix, not the card's eight keys; a lazy ?prefix=link chunk if the player's locale size is ever measured
 function load(lang) {
     return import(
         /* webpackChunkName: "locale-player-[request]" */
-        `../../../../../locales/${lang}.json?prefix=player`
+        `../../../../../locales/${lang}.json?prefix=player,link`
     );
 }
 

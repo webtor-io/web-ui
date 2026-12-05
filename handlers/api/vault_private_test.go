@@ -7,6 +7,7 @@ import (
 	"github.com/pkg/errors"
 
 	restapi "github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -23,6 +24,7 @@ func TestPledgeError(t *testing.T) {
 		{errors.Wrap(vault.ErrPrivateNoRecord, "pledge refused"), http.StatusUnprocessableEntity, restapi.CodePrivateTorrent, restapi.ReasonNoRecord},
 		{&restapi.PrivateError{Status: http.StatusForbidden, Code: restapi.CodePrivateUnavailable,
 			Message: "private torrents are not available on this server"}, http.StatusForbidden, restapi.CodePrivateUnavailable, ""},
+		{errors.Wrap(vault.ErrLinkNoVault, "pledge"), http.StatusUnprocessableEntity, libapi.CodeLinkVault, ""},
 	} {
 		e := pledgeError(c.err)
 		if e.Status != c.status || e.Code != c.code || e.Reason != c.reason || e.Message == "" {

@@ -34,6 +34,10 @@ const maxResourceBody = 8 << 20
 //	@Description	answers 422 `link_several` with `candidates` (name, size, infohash); send the same body again with
 //	@Description	`pick` set to the infohash of one of them.
 //	@Description
+//	@Description	A resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its
+//	@Description	address), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the
+//	@Description	source is https), `strong` (a strong validator). The body `link:<id>` opens the version the source serves now.
+//	@Description
 //	@Description	Storing does **not** add the torrent to your library — `POST /library` does, and takes the id this
 //	@Description	returns.
 //	@Description
@@ -79,7 +83,7 @@ func (s *Handler) postResource(c *gin.Context) {
 			return
 		}
 	}
-	res, aerr := s.api.StoreResourcePick(c.Request.Context(), restapi.GetClaimsFromContext(c), body, pick)
+	res, aerr := s.api.StoreResourceWithLink(c.Request.Context(), restapi.GetClaimsFromContext(c), body, pick)
 	if aerr != nil {
 		e := upstreamError(aerr, "failed to store the resource")
 		// The body's first 8 bytes say whether it is a link: no copy of an
@@ -112,6 +116,10 @@ func (s *Handler) postResource(c *gin.Context) {
 //	@Description	Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the
 //	@Description	file itself, so the common case needs no `/list` round-trip.
 //	@Description
+//	@Description	A resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its
+//	@Description	address), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the
+//	@Description	source is https), `strong` (a strong validator). The body `link:<id>` opens the version the source serves now.
+//	@Description
 //	@Description	Appending `.torrent` to the id returns the torrent file instead
 //	@Description	(`GET /resource/{resource_id}.torrent`, `application/x-bittorrent`) — same convention as rest-api.
 //	@Tags			resource
@@ -135,7 +143,7 @@ func (s *Handler) getResource(c *gin.Context) {
 		s.getResourceTorrent(c, strings.TrimSuffix(id, ".torrent"))
 		return
 	}
-	res, err := s.api.GetResource(c.Request.Context(), restapi.GetClaimsFromContext(c), id)
+	res, err := s.api.GetResourceWithLink(c.Request.Context(), restapi.GetClaimsFromContext(c), id)
 	if err != nil {
 		s.abort(c, upstreamError(err, "failed to get the resource"))
 		return

@@ -91,4 +91,8 @@ func TestSupportSuccessRenders(t *testing.T) {
 			t.Errorf("confirmation_sent=%v: the page also says %q", confirm, other)
 		}
 	}
+	// A complaint by a source address went as a letter: it says so instead.
+	if out := renderView(t, "success.html", &Data{LinkComplaint: true}); !strings.Contains(out, english(t, "support.linkAccepted")) || strings.Contains(out, sent) {
+		t.Errorf("a link complaint's page lacks %q or also says %q", english(t, "support.linkAccepted"), sent)
+	}
 }

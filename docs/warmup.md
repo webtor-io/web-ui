@@ -73,11 +73,12 @@ warning for the whole band, with wording that does not say the file needs more t
 cap, is an open choice for the owner; `TestCheckCachedRateLimit_TheLimitersMegabit` pins
 the current one (no modal where the status is not over the cap, swept from cap/1.2 up).
 
-## Three paths
+## Four paths
 
 | Path | Trigger | Behaviour |
 |---|---|---|
 | **Long-term cache** | `se.Meta.Cache=true` (rest-api S3 promotion) | Skip `warmUp` entirely. Bandwidth check runs cap-modal branch (plan-cap vs bitrate). |
+| **A link** (url-import Э2) | `links.Is(resourceID)` | No swarm: `linkGate` asks the source for one byte instead (stream, download, file info), a refusal is the link's card (docs/user_errors.md, "The link's card before an action"); then as the long-term cache: no `warmUp`, no no-peers watchdog, cap-modal branch. |
 | **Seeder fast-path** | `se.Meta.Cache=false` AND (stats first event shows head+tail pieces complete OR seeder vault/cache short-circuits `?warmup` with an empty SSE) | Silent skip — no `j.Skip` line, the job log goes straight to probe/render. Bandwidth check joins the cap-modal branch (same rationale: bottleneck has moved to plan-cap, not peers). |
 | **Full warmup** | Everything else | Open `?warmup` SSE for the head range (`bandwidthTestSize` — 10MB since 2026-09-19, see below — for stream, 1MB for download) and tail range (500KB on stream only) in parallel. Seeder bumps `PiecePriorityHigh` on covered pieces and streams a cumulative downloaded counter; web-ui derives throughput from that. Bandwidth check runs BT-slow branch against the measured speed. |
 

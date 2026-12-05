@@ -31,7 +31,7 @@ func slowModal(t *testing.T, d *SlowDownloadData) string {
 
 func TestSlowDownloadWatchAsIsCarriesThePurge(t *testing.T) {
 	d := &SlowDownloadData{TierName: "free", MeasuredSpeedMbps: 5, RequiredSpeedMbps: 9, IsRateLimited: true, RateLimitMbps: 5,
-		Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}
+		Resubmit: Resubmit{Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}
 	out := slowModal(t, d)
 	if !strings.Contains(out, `name="force-slow" value="true"`) {
 		t.Fatalf("no force-slow in the form:\n%s", out)

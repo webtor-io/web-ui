@@ -87,6 +87,8 @@ func TestSectionEmpty(t *testing.T) {
 		"empty torrents":      {IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeTorrents}, MovieCount: 3}, true},
 		"empty uploads":       {IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, UploadCount: 0}, true},
 		"uploads counted":     {IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, UploadCount: 2}, false},
+		"empty links":         {IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}}, true},
+		"links counted":       {IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, LinkCount: 2}, false},
 		"unknown section":     {IndexData{Args: &shared.IndexArgs{Section: "foo"}, MovieCount: 3}, true},
 	} {
 		if got := c.d.SectionEmpty(); got != c.want {
@@ -594,6 +596,44 @@ func TestQuotaOnlyInMyFiles(t *testing.T) {
 	for _, sec := range []shared.SectionType{shared.SectionTypeTorrents, shared.SectionTypeMovies, shared.SectionTypeSeries} {
 		if got := h.quota(ctx, u, free, sec); got != nil {
 			t.Errorf("%s: %+v, want no line", sec, got)
+		}
+	}
+}
+
+// The links tab is in the menu only while there are links, with their count.
+func TestLinksMenuItem(t *testing.T) {
+	for _, count := range []int{0, 2} {
+		tpl := withUploads(parseLibrary(t), true)
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeTorrents}, TorrentCount: 1, LinkCount: count}
+		out := render(t, tpl, `{{ template "library/menu" . }}`, &web.Context{Lang: "en", Path: "/lib/", Data: data})
+		if got := strings.Contains(out, `href="/lib/links"`); got != (count > 0) {
+			t.Errorf("%d links: item shown %v, want %v", count, got, count > 0)
+		}
+		if count > 0 && !regexp.MustCompile(`href="/lib/links"[^>]*>[^<]*<span[^>]*>`+strconv.Itoa(count)+`</span>`).MatchString(out) {
+			t.Errorf("%d links: the item does not count them", count)
+		}
+	}
+}
+
+// The links tab lists rows like Torrents, says so when empty without the
+// torrent buttons, and its select bar asks its own question.
+func TestLinksSectionRenders(t *testing.T) {
+	row := &models.Library{ResourceID: "a71016d624820123456789abcdef0123456789ab", CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Clip.mp4", SizeBytes: 1 << 20, FileCount: 1}}
+	page := func(items ...any) string {
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, Items: items, LinkCount: len(items)}
+		return render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/links", Data: data})
+	}
+	out := page()
+	if !strings.Contains(out, "No links yet") || strings.Contains(out, "browseTorrents") || strings.Contains(out, "Nothing here yet") {
+		t.Error("empty links: want the links text without the torrent state")
+	}
+	if strings.Contains(out, `/profile#stremio`) {
+		t.Error("empty links: the torrent buttons are shown")
+	}
+	out = page(row)
+	for _, want := range []string{`data-bulk-confirm="Remove the selection from the library? The pages stay available by their links."`, `href="/` + row.ResourceID + `"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %s", want)
 		}
 	}
 }

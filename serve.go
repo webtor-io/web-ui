@@ -496,7 +496,7 @@ func serve(c *cli.Context) error {
 	if asc != nil {
 		defer asc.Close()
 		// Setting Support
-		support.RegisterHandler(r, tm, asc, ts)
+		support.RegisterHandler(r, tm, asc, ts, sapi)
 
 		// Setting Legal
 		legal.RegisterHandler(r, tm)

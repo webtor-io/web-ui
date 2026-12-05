@@ -4,19 +4,24 @@ import (
 	"context"
 	"encoding/base32"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	proto "github.com/webtor-io/abuse-store/proto"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/services/abuse_store"
+	"github.com/webtor-io/web-ui/services/api"
+	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/turnstile"
 	"github.com/webtor-io/web-ui/services/web"
@@ -28,13 +33,16 @@ type Handler struct {
 	tb  template.Builder[*web.Context]
 	asc *abuse_store.Client
 	ts  *turnstile.Service
+	// api reads a link's fingerprint for a complaint naming it; nil, none.
+	api *api.Api
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], asc *abuse_store.Client, ts *turnstile.Service) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], asc *abuse_store.Client, ts *turnstile.Service, a *api.Api) {
 	h := &Handler{
 		tb:  tm.MustRegisterViews("support/*").WithLayout("main"),
 		asc: asc,
 		ts:  ts,
+		api: a,
 	}
 	r.GET("/support", h.process)
 	r.POST("/support", h.process)
@@ -173,10 +181,15 @@ func splitGlued(s string) string {
 	return b.String()
 }
 
+// scannedField is the part of the infohash field searched for hashes.
+func scannedField(s string) string {
+	return splitGlued(scanPrefix(s, maxInfohashField))
+}
+
 // noticeHashes checks the hashes a POSTed form names and returns them, the
 // infohash field's first. Every refusal is a user error for the form.
 func noticeHashes(form *Form) ([]string, error) {
-	field := splitGlued(scanPrefix(form.Infohash, maxInfohashField))
+	field := scannedField(form.Infohash)
 	if needsInfohash(form.Cause) && len(extractInfohashes(field)) == 0 {
 		return nil, web.NewUserError("error.support_infohash_required", errors.New("infohash required for this cause"))
 	}
@@ -226,6 +239,9 @@ type Data struct {
 	// ConfirmationSent: abuse-store holds the notice until the reporter
 	// confirms it from the letter it mailed them.
 	ConfirmationSent bool
+	// LinkComplaint: a complaint (copyright, intimate image, CSAM) named a
+	// source address, which went to support as a letter and banned nothing.
+	LinkComplaint bool
 }
 
 // needsInfohash: every cause but a question is about a specific torrent and
@@ -287,20 +303,116 @@ func (s *Handler) bindForm(c *gin.Context) (*Form, error) {
 	return &form, nil
 }
 
+// linkFirst puts the first link ID among hashes in place 0, the rest keep
+// their order. abuse-store keeps a fingerprint on the primary hash only.
+func linkFirst(hashes []string) []string {
+	i := slices.IndexFunc(hashes, links.Is)
+	if i <= 0 {
+		return hashes
+	}
+	return slices.Concat(hashes[i:i+1], hashes[:i], hashes[i+1:])
+}
+
+// linkFingerprint is the fingerprint a complaint naming id bans with: for a
+// link, its file's fingerprint bound to its host (fph), never the bare one
+// (§5.3), which would take down the same file from every other site. nil for
+// a torrent, without asking rest-api; nil, with a warning, when rest-api
+// does not give it: the ban by the ID goes on without it.
+func (s *Handler) linkFingerprint(ctx context.Context, id string) []byte {
+	if s.api == nil || !links.Is(id) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	l := log.WithField("resource_id", id)
+	r, err := s.api.GetResourceWithLink(ctx, api.InternalClaims(), id)
+	if err != nil || r == nil || r.Link == nil {
+		l.WithError(err).Warn("failed to get the link's fingerprint, the complaint goes without it")
+		return nil
+	}
+	fp, err := hex.DecodeString(r.Link.Fph)
+	if err != nil || len(fp) != 32 {
+		l.WithError(err).Warn("link's fingerprint is not 32 bytes of hex, the complaint goes without it")
+		return nil
+	}
+	return fp
+}
+
+// sourceAddress says the infohash field is one http(s) address with no
+// hash in it: a complaint about the file a link reads, by the address of
+// its source.
+func sourceAddress(field string) bool {
+	s := strings.TrimSpace(field)
+	return sv.IsHTTPLink(s) && !strings.ContainsFunc(s, unicode.IsSpace) && len(extractInfohashes(scannedField(s))) == 0
+}
+
+// addressNote is the description of a complaint by a source address: for
+// support the address's source key (sk, "" when links.Normalize refused the
+// address), the cause the reporter chose and what the form collected for
+// that cause, as sendForm would have pushed it; then, under its own header,
+// the reporter's text, so a "Source key:" typed into it never comes first.
+// Never the address: it may carry a secret (§11).
+func addressNote(form *Form, sk string) string {
+	var b strings.Builder
+	if sk != "" {
+		b.WriteString("Source key: " + sk + "\n")
+	}
+	cause := proto.PushRequest_Cause(form.Cause)
+	b.WriteString("Cause: " + cause.String())
+	if name := strings.Join(strings.Fields(form.ReporterName), " "); name != "" &&
+		(cause == proto.PushRequest_ILLEGAL_CONTENT || cause == proto.PushRequest_INTIMATE_IMAGE) {
+		b.WriteString("\nReporter: " + name)
+	}
+	if cause == proto.PushRequest_ILLEGAL_CONTENT {
+		fmt.Fprintf(&b, "\nGood faith: %t\nAuthorized: %t", form.GoodFaith, form.Authorized)
+	}
+	if form.Description != "" {
+		b.WriteString("\n\nDescription (from the reporter):\n" + form.Description)
+	}
+	return b.String()
+}
+
+// addressNotice is a complaint by a source address: a letter to support that
+// bans nothing (W2-7). It names no hash and no fingerprint, a banning cause
+// goes as QUESTION (abuse-store would refuse a ban naming nothing) and CSAM
+// as itself: abuse-store takes a CSAM report that names nothing to block and
+// mails it to support as one, banning nothing. Support finds the address's
+// versions by its source key (`torrent-store link keys --sk`).
+func addressNotice(form *Form) notice {
+	cause := proto.PushRequest_Cause(form.Cause)
+	if cause == proto.PushRequest_ILLEGAL_CONTENT || cause == proto.PushRequest_INTIMATE_IMAGE {
+		cause = proto.PushRequest_QUESTION
+	}
+	var sk string
+	if norm, err := links.Normalize(form.Infohash); err == nil {
+		sk = links.SourceKey(norm)
+	}
+	return notice{cause: cause, description: addressNote(form, sk)}
+}
+
+// notice is what sendForm pushes besides the form's own fields.
+type notice struct {
+	hashes      []string
+	fingerprint []byte
+	cause       proto.PushRequest_Cause
+	description string
+}
+
 // sendForm pushes one notice that bans every hash it names: the first is the
-// primary, the rest go as ExtraInfohashes, which is empty (nil once decoded)
-// when there are none. It reports whether abuse-store holds the notice for
-// the reporter to confirm.
-func (s *Handler) sendForm(c *gin.Context, form *Form, hashes []string) (bool, error) {
+// primary, the only one the fingerprint goes with, the rest go as
+// ExtraInfohashes, which is empty (nil once decoded) when there are none. It
+// reports whether abuse-store holds the notice for the reporter to confirm.
+func (s *Handler) sendForm(c *gin.Context, form *Form, n notice) (bool, error) {
 	cl, err := s.asc.Get()
 	if err != nil {
 		return false, err
 	}
 	var primary string
+	hashes := n.hashes
 	if len(hashes) > 0 {
 		primary, hashes = hashes[0], hashes[1:]
 	}
-	cause := proto.PushRequest_Cause(form.Cause)
+	cause := n.cause
 	copyright := cause == proto.PushRequest_ILLEGAL_CONTENT
 	// The causes abuse-store holds for confirmation, the ones the form asks
 	// the reporter's name for.
@@ -309,11 +421,12 @@ func (s *Handler) sendForm(c *gin.Context, form *Form, hashes []string) (bool, e
 		NoticeId:        uuid.New().String(),
 		Infohash:        primary,
 		ExtraInfohashes: hashes,
+		Fingerprint:     n.fingerprint,
 		Filename:        form.Filename,
 		Work:            form.Work,
 		StartedAt:       time.Now().Unix(),
 		Email:           form.Email,
-		Description:     form.Description,
+		Description:     n.description,
 		Subject:         form.Subject,
 		Cause:           cause,
 		Source:          proto.PushRequest_FORM,
@@ -362,7 +475,11 @@ func (s *Handler) process(c *gin.Context) {
 		return
 	}
 	if c.Request.Method == "POST" {
-		hashes, err := noticeHashes(form)
+		address := sourceAddress(form.Infohash)
+		var hashes []string
+		if !address {
+			hashes, err = noticeHashes(form)
+		}
 		if err == nil {
 			err = reporterErr(form)
 		}
@@ -377,7 +494,22 @@ func (s *Handler) process(c *gin.Context) {
 				return
 			}
 		}
-		data.ConfirmationSent, err = s.sendForm(c, form, hashes)
+		// After Turnstile: an anonymous form asks rest-api nothing before it.
+		n := notice{hashes: linkFirst(hashes), cause: proto.PushRequest_Cause(form.Cause), description: form.Description}
+		if address {
+			n = addressNotice(form)
+			// The complaint's wording only for a complaint: a question or a
+			// site error that names an address gets the usual text.
+			switch proto.PushRequest_Cause(form.Cause) {
+			case proto.PushRequest_ILLEGAL_CONTENT, proto.PushRequest_INTIMATE_IMAGE, proto.PushRequest_CSAM_REPORT:
+				data.LinkComplaint = true
+			}
+		} else if len(n.hashes) > 0 && (n.cause == proto.PushRequest_ILLEGAL_CONTENT || n.cause == proto.PushRequest_INTIMATE_IMAGE) {
+			// Only the causes that ban with it: abuse-store drops a public
+			// CSAM report's fingerprint, and the others ban nothing.
+			n.fingerprint = s.linkFingerprint(c.Request.Context(), n.hashes[0])
+		}
+		data.ConfirmationSent, err = s.sendForm(c, form, n)
 		if err != nil {
 			// Not wrapped: a user error must reach the form as one.
 			tpl.HTML(http.StatusInternalServerError, web.NewContext(c).WithData(data).WithErr(err))

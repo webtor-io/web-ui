@@ -363,7 +363,8 @@ guards of `passthrough.js` still see every error first):
 |---|---|
 | 404 with the transcoder's `session not found` (`init not found`: fatal only), or with no readable body on a `/session/<id>/` URL; 403 — fatal or not | the session (or its token) is gone: loading stays stopped, the player restarts the stream (below) |
 | 404 `segment not found` on a session URL | the run was released under the request, the session lives (`serveSegment`): the backoff below |
-| 429 (thp's limiter) | `Retry-After` where CORS exposes it (capped at 60 s), else 5 s — thp sends no `Access-Control-Expose-Headers`, so cross-origin it is the 5 s default, thp's own value; then `startLoad` |
+| 429 (thp's limiter) | `Retry-After` where CORS exposes it (capped at 60 s), else 5 s — thp exposes `Retry-After` and `X-Link-Error` on the answers that carry them since W2-1; before, the 5 s default applied cross-origin (thp's own value); then `startLoad` |
+| 404 or 424 with an `X-Link-Error` of the closed set (a link's source, thp W2-1) | no retry: the card with the class's text; its button restarts the stream, and the restarted job asks the source first |
 | any other 4xx | no retry: the card (below) |
 | 5xx, a timeout, status 0, none | `startLoad` after 1 s, 2, 4, 8, 16, then 30 s each; reset by a fragment of the film that loads (a subtitle segment does not count); after 20 rounds in a row — hls.js's own retries after the first fatal error included (below) — the card |
 | `levelParsingError` | 3 s, as before |
@@ -571,7 +572,10 @@ failure if it is real).
 **The card** (`.wt-recover`, `Player.jsx`): the film paused, loading stopped, one line
 `player.streamLost` and one glass button `player.resumeWatching` ("Продолжить просмотр") — the
 resume prompt's vocabulary, see `docs/uikit.html` §22. Shown past the budget (reason `limit`), for
-another 4xx and when the backoff ran out (reason `network`). Its click restarts at the viewer's
+another 4xx and when the backoff ran out (reason `network`), and for a link's source refusing
+mid-view (reason `link`, `cause` its class: the line is the class's text, `LINK_CARD_KEYS` in
+`network-recovery.js` — the pre-check card's keys, `docs/user_errors.md`; the player's locale chunk is
+`?prefix=player,link`). Its click restarts at the viewer's
 place (**The restart**, 1: a dead seek's target, else the element's), playing, and counts in the
 budget. **It never stops a film that still plays from its buffer**: while the element plays with data
 ahead (`readyState` ≥ 3), the card waits — nothing stopped, nothing counted — and comes when the
@@ -619,8 +623,8 @@ fields from the copy — before, the next episode's start carried `purge=true` p
 `player-recover-restart {reason: 404|403, status, via: load|error-nonfatal|seek, loader?}` for every
 automatic restart (`via`: `load` a fatal hls.js error, `error-nonfatal` an answer hls.js would have asked
 again, `seek` a session seek's POST; `loader`: `video|audio|subtitle|master`, hls.js's only);
-`player-recover-card-shown {reason: limit|network|media, status, cause?, via?}` (`cause`: the 404/403 behind a
-`limit`, `via` as above; sent when the card shows, not when it starts waiting for the buffer);
+`player-recover-card-shown {reason: limit|network|media|link, status, cause?, via?}` (`cause`: the 404/403 behind a
+`limit`, the class of a `link`; `via` as above; sent when the card shows, not when it starts waiting for the buffer);
 `player-recover-card-click {reason, status}`. Read `player-recover-restart` against `stream-start`; after
 a transcoder rollout expect a burst of `via: error-nonfatal` (the first answer of most dead sessions).
 
@@ -788,7 +792,7 @@ presses stop and is flushed on teardown):
 | `fragment-loop` | `type: main\|audio`, `sn`, `level`, `loads`, `fallback`, `route`, `cls`, `audio` | the same fragment loaded 6 times within 60 s (see "A fragment loaded again and again"); once per hls.js instance; `fallback` whether it gave a passthrough up to the old route — since 2026-09-30 |
 | `player-revived` | `path`, `route`, `audio`, `waited_s` (since the play request), `recoveries` | it played after a `player-dead`: the rule's error, count it against `player-dead`. `audio` on both is the start's audio class, as in `stream-start` (since 2026-09-30) |
 | `player-recover-restart` | `reason: 404\|403`, `status`, `via: load\|error-nonfatal\|seek`, `loader: video\|audio\|subtitle\|master` (hls.js only) | the stream restarted by itself after its transcoder session (or token) was gone; `error-nonfatal`: an answer hls.js would have asked again (see "Network errors and the stream restart") |
-| `player-recover-card-shown` | `reason: limit\|network\|media`, `status`, `cause` (404/403, for `limit`), `via` (for `limit`) | the card instead: the automatic restart spent within 5 min, another 4xx, or the backoff run out; sent when it shows (it waits while the film plays from its buffer) |
+| `player-recover-card-shown` | `reason: limit\|network\|media\|link`, `status`, `cause` (404/403, for `limit`; the class `X-Link-Error` named, for `link`), `via` (for `limit`) | the card instead: the automatic restart spent within 5 min, another 4xx, the backoff run out, or a link's source refused (no host, no address); sent when it shows (it waits while the film plays from its buffer) |
 | `player-recover-card-click` | `reason`, `status` | its "Continue watching" |
 
 Read them as shares of `stream-start` sessions; mobile share for `player-tap-seek`. The browser is the

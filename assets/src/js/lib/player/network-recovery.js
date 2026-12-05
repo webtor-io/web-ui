@@ -21,6 +21,9 @@
 //     the player restarts the stream (stream-restart.js);
 //   - 429 (thp's limiter refusal): Retry-After (default 5 s), then
 //     startLoad;
+//   - a link's source refused (404 or 424 with an X-Link-Error of the
+//     closed set, thp since W2-1): no retry, onGiveUp with the class -- the
+//     player's card with its text instead of ~19 min of nginx-vod's 502;
 //   - another 4xx: no retry, onGiveUp -- the player's card;
 //   - anything else (5xx, a timeout, status 0): startLoad with exponential
 //     backoff, 1 s doubling to 30 s, reset by a fragment that loads; after
@@ -100,9 +103,10 @@
 //     copy the body of an error (response.data is undefined), but the xhr
 //     still holds it: `response` as an ArrayBuffer for a fragment
 //     (responseType 'arraybuffer'), `responseText` for a playlist ('text');
-//   - Retry-After: the same xhr's headers, readable only where CORS exposes
-//     them (thp does not send Access-Control-Expose-Headers today, so the
-//     5 s default is what applies cross-origin -- thp's own value is 5).
+//   - Retry-After and X-Link-Error: the same xhr's headers, readable only
+//     where CORS exposes them (thp exposes Retry-After and X-Link-Error on
+//     the answers that carry them since W2-1; before, the 5 s default
+//     applied cross-origin -- thp's own value is 5).
 // The fatal error has already stopped loading when this runs: the
 // error-controller's onErrorOut is registered in the Hls constructor, before
 // any listener of ours, and calls hls.stopLoad() on data.fatal.
@@ -185,22 +189,26 @@ export function requestURL(data) {
         || (data.context && data.context.url) || (nd && nd.responseURL) || '');
 }
 
-// retryAfterMs reads Retry-After (seconds, or an HTTP date) where the
-// browser lets us: getAllResponseHeaders lists only the headers CORS
-// exposes, and asking getResponseHeader for any other makes Chrome log an
-// error -- so it is looked for in the list, as hls.js's own
-// xhr-loader.getResponseHeader does.
-export function retryAfterMs(data, now = Date.now()) {
+// exposedHeader reads a header of the failed answer where the browser lets
+// us: getAllResponseHeaders lists only the headers CORS exposes, and asking
+// getResponseHeader for any other makes Chrome log an error -- so it is
+// looked for in the list, as hls.js's own xhr-loader.getResponseHeader does;
+// the fetch loader's Response has headers.get. null where there is none.
+function exposedHeader(data, name) {
     const nd = data && data.networkDetails;
-    let v = null;
     try {
         if (nd && typeof nd.getAllResponseHeaders === 'function') {
-            const m = /^retry-after:\s*(.+?)\s*$/im.exec(nd.getAllResponseHeaders() || '');
-            if (m) v = m[1];
-        } else if (nd && nd.headers && typeof nd.headers.get === 'function') {
-            v = nd.headers.get('Retry-After');
+            const m = new RegExp(`^${name}:\\s*(.+?)\\s*$`, 'im').exec(nd.getAllResponseHeaders() || '');
+            return m ? m[1] : null;
         }
-    } catch (e) { v = null; }
+        if (nd && nd.headers && typeof nd.headers.get === 'function') return nd.headers.get(name);
+    } catch (e) { /* no headers */ }
+    return null;
+}
+
+// retryAfterMs reads Retry-After (seconds, or an HTTP date).
+export function retryAfterMs(data, now = Date.now()) {
+    const v = exposedHeader(data, 'Retry-After');
     if (v) {
         let ms = NaN;
         if (/^\d+$/.test(v)) ms = parseInt(v, 10) * 1000;
@@ -211,6 +219,24 @@ export function retryAfterMs(data, now = Date.now()) {
         if (Number.isFinite(ms) && ms >= 0) return Math.min(ms, RETRY_AFTER_MAX_MS);
     }
     return RETRY_AFTER_DEFAULT_MS;
+}
+
+// LINK_CARD_KEYS: the card's text of each class link-seeder names in
+// X-Link-Error (its closed set) -- the text of the pre-check's card of the
+// same class. TestPlayerLinkCardKeysAreTheCards (jobs/scripts) holds the two
+// together.
+// ponytail: copy of linkSourceData's Key column (jobs/scripts/link_gate.go); one source once the classes grow
+export const LINK_CARD_KEYS = {
+    gone: 'link.gone', denied: 'link.denied', changed: 'link.changed', no_range: 'link.norange', blocked: 'link.blocked',
+    refused: 'link.unavailable', unreachable: 'link.unreachable', busy: 'link.sourceBusy', off: 'link.unavailable', verdict: 'link.unavailable',
+};
+
+// linkErrorClass: the X-Link-Error of the failed answer where CORS exposes
+// it (thp since W2-1), if it is one of LINK_CARD_KEYS; '' otherwise -- a
+// class of a later stage would draw a raw key.
+export function linkErrorClass(data) {
+    const v = exposedHeader(data, 'X-Link-Error');
+    return v && Object.prototype.hasOwnProperty.call(LINK_CARD_KEYS, v) ? v : '';
 }
 
 // loaderOf: which of hls.js's loaders asked -- 'video' (the main level's
@@ -233,11 +259,18 @@ export function loaderOf(data) {
 //                       '403'): a restart of the stream, never a reload;
 //                       init: the words were "init not found" (see the top
 //                       of the module: gone only once hls.js gives it up);
+//   kind 'link'      -- a link's source refused (404 or 424 with an exposed
+//                       X-Link-Error of LINK_CARD_KEYS; reason: the class):
+//                       no retry, the card with the class's text;
 //   kind 'limited'   -- 429: Retry-After;
 //   kind 'client'    -- another 4xx: no retry;
 //   kind 'transient' -- 5xx, a timeout, status 0 or none: the backoff.
 export function classifyNetworkError(data) {
     const status = httpStatus(data);
+    if (status === 404 || status === 424) {
+        const link = linkErrorClass(data);
+        if (link) return { kind: 'link', status, reason: link };
+    }
     if (status === 404) {
         const body = responseText(data);
         const onSession = SESSION_PATH.test(requestURL(data));
@@ -260,7 +293,8 @@ export function backoffMs(attempt) {
 // the hls.js class (its Events). handle(data) is called by hls-manager with
 // every fatal NETWORK_ERROR the guard did not take, observe(data) with every
 // other one. onSessionGone(reason, status, { via, loader }) and
-// onGiveUp(status) are the player's (Player.jsx: restart or the card); via is
+// onGiveUp(status, link) are the player's (Player.jsx: restart or the card;
+// link: a link's source refusal's class, else ''); via is
 // 'load' for a fatal error, 'error-nonfatal' for one hls.js would have asked
 // again. After either, nothing here starts loading again until a new source
 // loads (MANIFEST_LOADING: a session seek's reload is a new start) or a
@@ -346,10 +380,11 @@ export function createNetworkRecovery(hls, Hls, {
     // No retry of ours from here. Loading is not stopped: a fatal error has
     // stopped it already, and after hls.js's own counted retries the card
     // stops it when it shows (it waits while the film plays from its buffer).
-    const giveUp = (status) => {
+    // link: the class of a link's source refusal, '' for any other.
+    const giveUp = (status, link = '') => {
         stopped = true;
         clear();
-        try { onGiveUp(status); } catch (e) { /* the page goes on */ }
+        try { onGiveUp(status, link); } catch (e) { /* the page goes on */ }
     };
 
     function handle(data) {
@@ -364,6 +399,10 @@ export function createNetworkRecovery(hls, Hls, {
             return;
         }
         switch (c.kind) {
+            case 'link':
+                log(`HLS: ${c.status} ${c.reason} on ${requestURL(data) || 'a request'}: the link's source refused, not retrying`);
+                giveUp(c.status, c.reason);
+                return;
             case 'client':
                 log(`HLS: ${c.status} on ${requestURL(data) || 'a request'}: not retrying`);
                 giveUp(c.status);

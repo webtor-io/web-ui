@@ -37,6 +37,7 @@ type IndexData struct {
 	MovieCount   int
 	SeriesCount  int
 	UploadCount  int
+	LinkCount    int
 	RateForm     *RateFormData
 	// Genres are the options of the genre filter; empty hides it.
 	Genres []GenreOption
@@ -60,6 +61,8 @@ func (d *IndexData) SectionEmpty() bool {
 		return d.SeriesCount == 0
 	case shared.SectionTypeUploads:
 		return d.UploadCount == 0
+	case shared.SectionTypeLinks:
+		return d.LinkCount == 0
 	}
 	return true
 }
@@ -166,7 +169,7 @@ func (s *Handler) index(c *gin.Context) {
 		}
 	}
 
-	tc, mc, sc, uc, err := models.GetLibraryCounts(ctx, db, u.ID)
+	tc, mc, sc, uc, lc, err := models.GetLibraryCounts(ctx, db, u.ID)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get library counts"))
 		return
@@ -179,6 +182,7 @@ func (s *Handler) index(c *gin.Context) {
 		MovieCount:   mc,
 		SeriesCount:  sc,
 		UploadCount:  uc,
+		LinkCount:    lc,
 	}
 
 	indexData.Quota = s.quota(ctx, u, claims.GetFromContext(c), args.Section)
@@ -245,6 +249,8 @@ func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared
 	switch args.Section {
 	case shared.SectionTypeTorrents:
 		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryTorrents)
+	case shared.SectionTypeLinks:
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryLinks)
 	case shared.SectionTypeUploads:
 		items, err = s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryUploads)
 		if err == nil {

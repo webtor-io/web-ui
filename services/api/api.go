@@ -25,6 +25,7 @@ import (
 	"github.com/webtor-io/web-ui/services/common"
 
 	"github.com/pkg/errors"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
 
@@ -449,12 +450,23 @@ func New(c *cli.Context, cl *http.Client) *Api {
 	}
 }
 
-// GetResource is the resource as the caller may use it. Where private
-// torrents are not available, a private one is refused as rest-api refuses it
-// where its store keeps no private records: through RapidAPI rest-api answers
-// the instance's one account, so a record there would open the torrent to
-// every user of the instance (decision 42).
+// GetResource is GetResourceWithLink in the rest-api module's own shape, for
+// web-ui's readers that need no link.
 func (s *Api) GetResource(ctx context.Context, c *Claims, infohash string) (*ra.ResourceResponse, error) {
+	r, err := s.GetResourceWithLink(ctx, c, infohash)
+	if r == nil {
+		return nil, err
+	}
+	return &r.ResourceResponse, err
+}
+
+// GetResourceWithLink is the resource as the caller may use it, with the link
+// field of a media link. Where private torrents are not available, a private
+// one is refused as rest-api refuses it where its store keeps no private
+// records: through RapidAPI rest-api answers the instance's one account, so a
+// record there would open the torrent to every user of the instance
+// (decision 42).
+func (s *Api) GetResourceWithLink(ctx context.Context, c *Claims, infohash string) (*Resource, error) {
 	r, err := s.LookupResource(ctx, c, infohash)
 	if r == nil {
 		return nil, err
@@ -464,7 +476,7 @@ func (s *Api) GetResource(ctx context.Context, c *Claims, infohash string) (*ra.
 	}
 	// Resource's own Private shadows the embedded one, which JSON leaves false.
 	r.ResourceResponse.Private = r.Private
-	return &r.ResourceResponse, err
+	return r, err
 }
 
 // Resource is rest-api's resource with the private flag. The rest-api module
@@ -475,6 +487,22 @@ func (s *Api) GetResource(ctx context.Context, c *Claims, infohash string) (*ra.
 type Resource struct {
 	ra.ResourceResponse
 	Private bool `json:"private"`
+	// Link is what rest-api says of a resource opened from a link to a media
+	// file (nil for a torrent). A shadow type, as Private: web-ui takes no
+	// type of the rest-api module for it.
+	Link *ResourceLink `json:"link,omitempty"`
+}
+
+// ResourceLink is rest-api's link field. Host is the source's host, never its
+// address; Fp and Fph are 64-hex fingerprints of the file's edges, bare and
+// bound to the host.
+type ResourceLink struct {
+	Kind   string `json:"kind"`
+	Host   string `json:"host"`
+	Fp     string `json:"fp"`
+	Fph    string `json:"fph"`
+	Secure bool   `json:"secure"`
+	Strong bool   `json:"strong"`
 }
 
 // LookupResource is GetResource with the private flag: nil, nil on 404,
@@ -589,25 +617,38 @@ func (s *Api) GetTorrentCached(ctx context.Context, c *Claims, infohash string) 
 // LibraryTorrent is what a library row is made of. rest-api decides access first:
 // GetResourceCached with the caller's claims (403 private_torrent with its reason
 // when the user has no record). The metainfo is then read as web-ui itself: rest-api
-// gives a private torrent's .torrent to no user (decision 2). (nil, 0, nil): not stored.
-func (s *Api) LibraryTorrent(ctx context.Context, c *Claims, infohash string) (*metainfo.Info, int64, error) {
+// gives a private torrent's .torrent to no user (decision 2). nil, nil: not stored.
+// A link's resource has no .torrent: its row is made of rest-api's name and size.
+func (s *Api) LibraryTorrent(ctx context.Context, c *Claims, infohash string) (*LibraryItem, error) {
 	r, err := s.GetResourceCached(ctx, c, infohash)
 	if err != nil || r == nil {
-		return nil, 0, err
+		return nil, err
+	}
+	if links.Is(r.ID) {
+		return &LibraryItem{Name: r.Name, Size: r.Size}, nil
 	}
 	t, err := s.GetTorrentCached(ctx, InternalClaims(), infohash)
 	if err != nil || t == nil {
-		return nil, 0, err
+		return nil, err
 	}
 	mi, err := metainfo.Load(bytes.NewReader(t))
 	if err != nil {
-		return nil, 0, errors.Wrap(err, "the stored torrent is malformed")
+		return nil, errors.Wrap(err, "the stored torrent is malformed")
 	}
 	info, err := mi.UnmarshalInfo()
 	if err != nil {
-		return nil, 0, errors.Wrap(err, "the stored torrent is malformed")
+		return nil, errors.Wrap(err, "the stored torrent is malformed")
 	}
-	return &info, int64(len(t)), nil
+	return &LibraryItem{Info: &info, TorrentSize: int64(len(t))}, nil
+}
+
+// LibraryItem is a library row's source: a torrent's metainfo and the size of
+// its .torrent, or, for a link's ID (Info nil), rest-api's name and size.
+type LibraryItem struct {
+	Info        *metainfo.Info
+	TorrentSize int64
+	Name        string
+	Size        int64
 }
 
 // PrivateAvailable says this server takes private torrents. Through RapidAPI
@@ -649,7 +690,17 @@ func (s *Api) StoreResource(ctx context.Context, c *Claims, resource []byte) (*r
 
 // StoreResourcePick is StoreResource with pick: the infohash of the candidate
 // a link_several answer offered; the body stays the same address (§4a).
-func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte, pick string) (e *ra.ResourceResponse, err error) {
+func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte, pick string) (*ra.ResourceResponse, error) {
+	r, err := s.StoreResourceWithLink(ctx, c, resource, pick)
+	if r == nil {
+		return nil, err
+	}
+	return &r.ResourceResponse, err
+}
+
+// StoreResourceWithLink is StoreResourcePick with the link field of a media
+// link; Private is copied down as in GetResourceWithLink.
+func (s *Api) StoreResourceWithLink(ctx context.Context, c *Claims, resource []byte, pick string) (e *Resource, err error) {
 	if !s.PrivateAvailable() && private_torrent.IsPrivate(resource) {
 		return nil, errPrivateUnavailable(http.StatusUnprocessableEntity)
 	}
@@ -657,10 +708,12 @@ func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte,
 	if pick != "" {
 		u += "?pick=" + url.QueryEscape(pick)
 	}
-	e = &ra.ResourceResponse{}
+	e = &Resource{}
 	err = s.doRequest(ctx, c, u, "POST", resource, e)
 	if e.ID == "" {
 		e = nil
+	} else {
+		e.ResourceResponse.Private = e.Private
 	}
 	if err == nil && e != nil && e.Private && !s.PrivateAvailable() {
 		return nil, errPrivateUnavailable(http.StatusUnprocessableEntity)

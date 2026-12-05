@@ -203,16 +203,21 @@ func (s *Handler) addLibrary(c *gin.Context) {
 	// the library row carries name, size and file count, and those have to come
 	// from the metainfo the store actually holds. Same path the UI's add
 	// button takes; rest-api decides first whether this caller may have it.
-	info, size, aerr := s.api.LibraryTorrent(c.Request.Context(), restapi.GetClaimsFromContext(c), rID)
+	it, aerr := s.api.LibraryTorrent(c.Request.Context(), restapi.GetClaimsFromContext(c), rID)
 	if aerr != nil {
 		s.abort(c, upstreamError(aerr, "failed to fetch the torrent"))
 		return
 	}
-	if info == nil {
+	if it == nil {
 		s.abort(c, notFound("no such resource in the store — POST /resource first"))
 		return
 	}
-	if _, derr = models.AddTorrentToLibrary(c.Request.Context(), db, u.ID, rID, info, "", size); derr != nil {
+	if it.Info == nil {
+		derr = models.AddLinkToLibrary(c.Request.Context(), db, u.ID, rID, it.Name, it.Size)
+	} else {
+		_, derr = models.AddTorrentToLibrary(c.Request.Context(), db, u.ID, rID, it.Info, "", it.TorrentSize)
+	}
+	if derr != nil {
 		s.abort(c, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to add to the library", derr))
 		return
 	}

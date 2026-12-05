@@ -66,22 +66,23 @@ var knownMethods = map[string]bool{
 // each runs against an empty registry instead of reading through what the
 // previous test left behind.
 type set struct {
-	requests   *prometheus.CounterVec
-	duration   *prometheus.HistogramVec
-	inFlight   prometheus.Gauge
-	panics     *prometheus.CounterVec
-	jobs       *prometheus.CounterVec
-	jobsInFly  prometheus.Gauge
-	paywall    *prometheus.CounterVec
-	trial      *prometheus.CounterVec
-	caps       *prometheus.GaugeVec
-	capChecks  *prometheus.CounterVec
-	fallback   *prometheus.CounterVec
-	vodRoute   *prometheus.CounterVec
-	statusView *prometheus.CounterVec
-	dlReady    *prometheus.CounterVec
-	linkOpened *prometheus.CounterVec
-	aiCalls    *prometheus.CounterVec
+	requests     *prometheus.CounterVec
+	duration     *prometheus.HistogramVec
+	inFlight     prometheus.Gauge
+	panics       *prometheus.CounterVec
+	jobs         *prometheus.CounterVec
+	jobsInFly    prometheus.Gauge
+	paywall      *prometheus.CounterVec
+	trial        *prometheus.CounterVec
+	caps         *prometheus.GaugeVec
+	capChecks    *prometheus.CounterVec
+	fallback     *prometheus.CounterVec
+	vodRoute     *prometheus.CounterVec
+	statusView   *prometheus.CounterVec
+	dlReady      *prometheus.CounterVec
+	linkOpened   *prometheus.CounterVec
+	linkPrecheck *prometheus.CounterVec
+	aiCalls      *prometheus.CounterVec
 }
 
 func newSet(r prometheus.Registerer) *set {
@@ -146,8 +147,12 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"kind", "cached"}),
 		linkOpened: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "link_opened_total",
-			Help: "Links the form passed (LINKS) that rest-api opened, by kind (torrent: a page or .torrent that became a torrent). Exists at 0.",
+			Help: "Links the form passed (LINKS) that rest-api opened, by kind (torrent: a page or .torrent that became a torrent; media: a link to a media file). Both exist at 0.",
 		}, []string{"kind"}),
+		linkPrecheck: f.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "link_precheck_total",
+			Help: "Pre-checks of a link's source before Watch, Download or File info (one byte through torrent-http-proxy), by class (LinkPrecheckClasses: ok; link-seeder's X-Link-Error classes; blocked also the proxy's gate on a banned ID; busy also the proxy's 429 and link-seeder's 503 busy; error = a 5xx or no answer; other = anything else). Every class exists at 0.",
+		}, []string{"class"}),
 		aiCalls: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "ai_calls_total",
 			Help: "Calls to the configured AI provider (services/ai_client: recommendations, chips, enrichment), by provider (anthropic, openai), call (tool, stream) and result (ok; error; canceled = the caller's context ended, a viewer leaving, not a provider failure).",
@@ -161,6 +166,10 @@ func newSet(r prometheus.Registerer) *set {
 		}
 	}
 	s.linkOpened.WithLabelValues(LinkKindTorrent).Add(0)
+	s.linkOpened.WithLabelValues(LinkKindMedia).Add(0)
+	for _, c := range LinkPrecheckClasses {
+		s.linkPrecheck.WithLabelValues(c).Add(0)
+	}
 	for _, k := range []string{"file", "dir"} {
 		for _, c := range []string{"true", "false"} {
 			s.dlReady.WithLabelValues(k, c).Add(0)
@@ -517,8 +526,22 @@ func campaignLabel(c string) string {
 // a torrent: the one kind of url-import's first stage.
 const LinkKindTorrent = "torrent"
 
+// LinkKindMedia is a link to a media file: a resource of the link class
+// (torrent-store's links.Is).
+const LinkKindMedia = "media"
+
 // LinkOpened counts one link the form passed that rest-api opened. kind is
 // a Link* constant, never anything from the request.
 func LinkOpened(kind string) {
 	std.linkOpened.WithLabelValues(kind).Inc()
+}
+
+// LinkPrecheckClasses are the classes of a link's pre-check
+// (api.LinkCheck.Class, jobs/scripts linkGate), a closed set.
+var LinkPrecheckClasses = []string{"ok", "gone", "denied", "changed", "no_range", "refused", "blocked", "off", "verdict", "unreachable", "busy", "other", "error"}
+
+// LinkPrecheck counts one pre-check of a link's source by its class; a class
+// from outside LinkPrecheckClasses counts as other.
+func LinkPrecheck(class string) {
+	std.linkPrecheck.WithLabelValues(oneOf(class, LinkPrecheckClasses)).Inc()
 }
