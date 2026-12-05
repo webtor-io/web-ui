@@ -14,6 +14,7 @@ import (
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
+	"github.com/webtor-io/torrent-store/links"
 
 	"github.com/webtor-io/web-ui/helpers"
 )
@@ -345,6 +346,25 @@ func isV2Digest(s string) bool {
 // ResolveQueryHash took that as the infohash (err is nil), as before.
 func IsLinkQuery(query string, err error) bool {
 	return (errors.Is(err, ErrQueryWebPage) || errors.Is(err, ErrQueryTorrentURL)) && IsHTTPLink(query)
+}
+
+// LinkVersionQuery reads the body of "Open the new version": link: in any
+// case and the ID of a link-class resource (links.Is), 40 hex. It returns
+// "link:<id>" in lowercase, which rest-api answers with the ID of the current
+// version. Anything else, a torrent's ID among it, is not one.
+func LinkVersionQuery(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if !hasPrefixFold(s, "link:") {
+		return "", false
+	}
+	id := strings.ToLower(s[len("link:"):])
+	if len(id) != 40 || !links.Is(id) {
+		return "", false
+	}
+	if _, err := hex.DecodeString(id); err != nil {
+		return "", false
+	}
+	return "link:" + id, true
 }
 
 // IsHTTPLink reports whether s, trimmed, starts with http:// or https://, in

@@ -58,7 +58,12 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		query = web.MagnetPathQuery(c.Request.URL)
 	}
 	link := false
-	if query != "" {
+	if v, ok := sv.LinkVersionQuery(query); ok && s.linksOn {
+		// "Open the new version": before ResolveQueryHash, which would take
+		// the ID for an infohash and open the old version.
+		query, link = v, true
+		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), true)
+	} else if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
 		// private tracker's key out of it. Under LINKS an http(s) address is
 		// not refused: rest-api opens it.

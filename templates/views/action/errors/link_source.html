@@ -16,6 +16,12 @@
 
 <div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
     <button type="button" class="close closeable-close">{{ t $.Lang "action.noPeers.gotIt" }}</button>
+    {{- if .Data.NewVersion }}
+    <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
+        <input type="hidden" name="resource" value="link:{{ .Data.ResourceID }}" />
+        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="link-new-version">{{ t $.Lang "link.newVersion" }}</button>
+    </form>
+    {{- end }}
     {{- if and .Data.Retry .Data.Endpoint }}
     {{/* The resubmit shape of no_peers.html. */}}
     <form action="{{ langPath $.Lang .Data.Endpoint }}" method="post" enctype="multipart/form-data"

@@ -145,6 +145,63 @@ func TestLinkCodedRefusal(t *testing.T) {
 	counted()
 }
 
+// "Open the new version" sends link:<ID> to rest-api as the body, and the
+// visitor lands on the ID rest-api answers.
+func TestLinkNewVersion(t *testing.T) {
+	const old, fresh = "a71016d624820123456789abcdef0123456789ab", "a71016d62482ba9876543210fedcba9876543210"
+	var bodies []string
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		_, _ = w.Write([]byte(`{"id":"` + fresh + `","name":"b.mp4"}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{Uid: "u1"}}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: "link:" + old, Link: true, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	id := st.waitClosed(t, "the new version")
+	if len(bodies) != 1 || bodies[0] != "link:"+old {
+		t.Errorf("rest-api got %q, want link:<old id>", bodies)
+	}
+	if !hasItem(st.log(id), func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+fresh }) {
+		t.Errorf("no redirect to the new version: %+v", st.log(id))
+	}
+}
+
+// The source no longer gives the file: rest-api's link_gone is a refusal
+// (rejected), not a failure of the job.
+func TestLinkNewVersionGone(t *testing.T) {
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"x","code":"link_gone"}`))
+	}), st)()
+	counted := loadOutcome(t, metrics.JobRejected)
+	hook := test.NewGlobal()
+	if _, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+		&scripts.LoadArgs{Query: "link:a71016d624820123456789abcdef0123456789ab", Link: true, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	id := st.waitClosed(t, "the refusal")
+	if !hasItem(st.log(id), func(i job.LogItem) bool {
+		return i.Template == "load/errors/private" && strings.HasSuffix(i.Body, "link_gone #log-load")
+	}) {
+		t.Errorf("no private card: %+v", st.log(id))
+	}
+	if hasItem(st.log(id), func(i job.LogItem) bool { return i.Level == job.Redirect }) {
+		t.Errorf("redirect after a gone link: %+v", st.log(id))
+	}
+	shown := false
+	for _, e := range hook.AllEntries() {
+		shown = shown || e.Data["err_key"] == "link.gone"
+	}
+	if !shown {
+		t.Error("the card is not link.gone's text")
+	}
+	counted()
+}
+
 // leftBehind is everything a finished run kept where a visitor's address must
 // not be: the job log (Redis in production) and every logrus entry.
 func leftBehind(st *memStorage, id string, hook *test.Hook) string {

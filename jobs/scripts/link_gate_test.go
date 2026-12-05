@@ -273,6 +273,12 @@ func TestLinkSourceCardRenders(t *testing.T) {
 			if !strings.Contains(out, "'link-source-shown', {class: '"+class+"'}") {
 				t.Errorf("%s lang=%s: no shown event with the class:\n%s", class, lang, out)
 			}
+			if got := strings.Contains(out, "link-new-version"); got != d.NewVersion {
+				t.Errorf("%s lang=%s: new-version form %v, want %v", class, lang, got, d.NewVersion)
+			}
+			if d.NewVersion && !strings.Contains(out, `name="resource" value="link:`+gateLinkID+`"`) {
+				t.Errorf("%s lang=%s: the form posts no link:<id>:\n%s", class, lang, out)
+			}
 			if strings.Contains(out, "http") {
 				t.Errorf("%s lang=%s: an address in the card:\n%s", class, lang, out)
 			}

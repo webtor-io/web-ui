@@ -252,3 +252,28 @@ func TestBindArgs_Pick(t *testing.T) {
 		t.Errorf("pick %q, want none", got)
 	}
 }
+
+// "Open the new version" posts link:<ID>: a link under LINKS, in lowercase,
+// not an infohash token for the old version.
+func TestBindArgs_LinkVersion(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const id = "a71016d624820123456789abcdef0123456789ab"
+	bind := func(on bool) *PostArgs {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		_ = mw.WriteField("resource", "LINK:"+strings.ToUpper(id))
+		_ = mw.Close()
+		r := httptest.NewRequest(http.MethodPost, "/", &b)
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = r
+		args, _ := (&Handler{linksOn: on}).bindArgs(c)
+		return args
+	}
+	if a := bind(true); !a.Link || a.Query != "link:"+id {
+		t.Errorf("LINKS on: Link %v Query %q, want link:<id>", a.Link, a.Query)
+	}
+	if a := bind(false); a.Link {
+		t.Error("LINKS off: Link is true")
+	}
+}
