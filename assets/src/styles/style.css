@@ -156,12 +156,12 @@ html {
 /* A link's source (data-kind="origin"): its host under the pill on the full
    chain, gone in the compact one (the caption says "source" there); it gives
    way with an ellipsis like the swarm's value. The pill and the host share
-   their right edge, against the arrow (centred, a long host left the pill
-   floating off it). */
+   their left edge (owner, 2026-12-05: centred and then flush right both read
+   as crooked). */
 .tx-node[data-kind="origin"] {
   flex: 0 1 auto;
   min-width: 0;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 .tx-node[data-kind="origin"] .tx-pill {
   max-width: 100%;

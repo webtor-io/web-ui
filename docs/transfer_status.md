@@ -394,11 +394,10 @@ bytes/s read from the source. The chain is
 stands in the swarm's slot, its host under the pill (`.tx-host`). The page draws
 the host from `ResourceLink.Host` on SSR; the stream does not rewrite it, the
 frame's host goes into the details. On the full chain (the card and the sticky
-bar) the pill and the host are flush right, their right edges one line against
-the arrow; a long host runs left and is cut on the right with an ellipsis. The
-compact chain keeps its centred icon over the caption, no host (spec §11,
-2026-12-05: centred, a host longer than the pill left the pill floating off
-the arrow).
+bar) the pill and the host are flush left, their left edges one line; a long
+host is cut on the right with an ellipsis. The compact chain keeps its centred
+icon over the caption, no host (spec §11, 2026-12-05: centred and then flush
+right both read as crooked).
 
 **Piece bar** (spec §11, 2026-12-05). link-seeder's frame carries `pieces` in
 the seeder's format (`{position, complete, priority}`): the first frame of a
