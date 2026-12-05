@@ -266,6 +266,15 @@ func (m *memStore) MarkHitsNotified(_ context.Context, id uuid.UUID, infohashes 
 	return nil
 }
 
+func (m *memStore) MarkLangRule(_ context.Context, id uuid.UUID, rule int16) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s, ok := m.subs[id]; ok {
+		s.LangRule = &rule
+	}
+	return nil
+}
+
 func (m *memStore) MarkChecked(_ context.Context, id uuid.UUID, state string, next time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

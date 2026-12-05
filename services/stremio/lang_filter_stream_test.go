@@ -61,3 +61,55 @@ func TestFilterStreamsByLanguageFiltersOnADetectableLanguage(t *testing.T) {
 		t.Fatalf("kept %v, want [aa cc]", got)
 	}
 }
+
+// TestEnglishKeepsUntaggedReleases: the scene tags a release with its
+// language only when it is not English, so for "en" a release with no tag
+// at all is English. Anything that does carry a tag -- a language the table
+// reads, Cyrillic, or a flag it cannot read -- is not untagged.
+func TestEnglishKeepsUntaggedReleases(t *testing.T) {
+	streams := []StreamItem{
+		stream("aa", "The.Boys.S03E05.1080p.WEB\n👤 330 💾 1.2 GB ⚙️ ThePirateBay"),
+		stream("bb", "The.Boys.S03E05\n🇬🇧 / 🇮🇹"),
+		stream("cc", "The.Boys.S03E05\n🇷🇺 Русский"),
+		stream("dd", "Пацаны S03E05 1080p"),
+		stream("ee", "The.Boys.S03E05.1080p\nDual Audio / 🇲🇽"),
+		stream("ff", "The.Boys.S03E05.1080p\n🇵🇹"),
+		stream("gg", "The.Boys.S03E05.iTA.1080p"),
+		{InfoHash: "hh", Name: "Torrentio\n🇸🇰", Title: "The.Boys.S03E05.1080p"},
+		// Scripts the table has no row for are a tag of their own.
+		stream("ii", "[Group] ザ・ボーイズ 05 [1080p]"),
+		stream("jj", "The.Boys.S03E05 더 보이즈 1080p"),
+		// Description is the protocol's successor of Title: an addon that
+		// sends only it is read from it.
+		{InfoHash: "kk", Name: "AddonX\n1080p", Description: "The.Boys.S03E05.iTA\n🇮🇹"},
+		{InfoHash: "ll", Name: "AddonX\n1080p", Description: "The.Boys.S03E05.1080p.WEB"},
+		// Latino has no row of the settings list, so it is no language
+		// here, but it is a tag (the client table's Latino row).
+		stream("mm", "The.Boys.S03E05.1080p.LATINO.WEB-DL"),
+		// A no-break space before a tag still splits it off.
+		stream("nn", "The.Boys.S03E05.1080p\u00a0ITA"),
+		stream("oo", "The.Boys.S03E05.1080p\ufeffITA"),
+	}
+	got := hashes(filterStreamsByLanguage(streams, LanguageByCode("en")))
+	if len(got) != 3 || got[0] != "aa" || got[1] != "bb" || got[2] != "ll" {
+		t.Errorf("en kept %v, want [aa bb ll]", got)
+	}
+	// The rule is English's alone: for any other language an untagged
+	// release is not a match. "nn" is not Russian either.
+	got = hashes(filterStreamsByLanguage(streams, LanguageByCode("ru")))
+	if len(got) != 2 || got[0] != "cc" || got[1] != "dd" {
+		t.Errorf("ru kept %v, want [cc dd]", got)
+	}
+}
+
+// TestFieldsAreReadOnTheirOwn: the Cyrillic fallback runs per text, so a
+// tag in Description (or Name) must not switch it off for a Cyrillic Title.
+func TestFieldsAreReadOnTheirOwn(t *testing.T) {
+	streams := []StreamItem{
+		{InfoHash: "aa", Name: "AddonX", Title: "Пацаны S03E05 1080p", Description: "Audio: ENG"},
+		{InfoHash: "bb", Name: "AddonX\n🇬🇧", Title: "Пацаны S03E05 1080p"},
+	}
+	if got := hashes(filterStreamsByLanguage(streams, LanguageByCode("ru"))); len(got) != 2 {
+		t.Errorf("ru kept %v, want [aa bb]", got)
+	}
+}

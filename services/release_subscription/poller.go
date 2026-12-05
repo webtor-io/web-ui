@@ -29,6 +29,20 @@ import (
 // neither should need a database, an SMTP server or a live indexer to be
 // tested.
 
+// langRule is the version of stremio.StreamMatchesLanguage this poller runs,
+// stored per subscription in lang_rule (migration 78). Bump it when the rule
+// widens what a language matches.
+//
+// 2 (2026-12-05): an untagged release counts as English, and Description is
+// read as well as Title and Name.
+//
+// The cost: the re-baseline also records silently what the old rule would
+// have mailed -- everything since the row's last full poll, which for a row
+// switched off over the upgrade is its whole off period. Same semantics as
+// the first baseline: a poll whose queries did not all answer does not mark
+// the rule, and the next poll baselines again.
+const langRule int16 = 2
+
 type pollStore interface {
 	ListDue(ctx context.Context, now time.Time, limit int) ([]models.ReleaseSubscription, error)
 	// ListOpenSeasons is the sweep's input: every season subscription that
@@ -38,6 +52,7 @@ type pollStore interface {
 	ListPendingHits(ctx context.Context, subscriptionID uuid.UUID) ([]models.ReleaseSubscriptionHit, error)
 	MarkHitsNotified(ctx context.Context, subscriptionID uuid.UUID, infohashes []string) error
 	MarkChecked(ctx context.Context, id uuid.UUID, state string, nextCheckAt time.Time) error
+	MarkLangRule(ctx context.Context, id uuid.UUID, rule int16) error
 	MarkNotified(ctx context.Context, id uuid.UUID) error
 	SeasonEpisodes(ctx context.Context, videoID string, season int16) ([]models.EpisodeMetadata, error)
 	AccountLang(ctx context.Context, userID uuid.UUID) string
@@ -220,7 +235,16 @@ func (p *Poller) pollOne(ctx context.Context, sub *models.ReleaseSubscription) e
 		return p.rescheduleAfter(ctx, sub, err)
 	}
 
-	baseline := sub.State == models.ReleaseSubscriptionStatePendingBaseline
+	// A subscription with a language whose hit table was recorded under an
+	// older language rule is baselined again: that rule refused releases
+	// this one accepts, and collect never recorded them, so an ordinary poll
+	// would mail them all as new.
+	recordedUnder := int16(0)
+	if sub.LangRule != nil {
+		recordedUnder = *sub.LangRule
+	}
+	baseline := sub.State == models.ReleaseSubscriptionStatePendingBaseline ||
+		sub.GetPreferredLanguage() != "" && recordedUnder < langRule
 	if len(hits) > 0 {
 		if _, err := p.store.InsertHits(ctx, hits, baseline); err != nil {
 			return p.rescheduleAfter(ctx, sub, err)
@@ -248,6 +272,16 @@ func (p *Poller) pollOne(ctx context.Context, sub *models.ReleaseSubscription) e
 			log.WithError(err).
 				WithField("subscription_id", sub.ID).
 				Error("failed to send subscription update")
+		}
+	}
+
+	if searched && recordedUnder < langRule {
+		if err := p.store.MarkLangRule(ctx, sub.ID, langRule); err != nil {
+			// The next poll baselines again: one more interval of news
+			// recorded silently, nothing mailed twice.
+			log.WithError(err).
+				WithField("subscription_id", sub.ID).
+				Error("failed to mark the language rule of a subscription")
 		}
 	}
 

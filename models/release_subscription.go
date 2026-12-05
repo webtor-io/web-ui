@@ -74,6 +74,9 @@ type ReleaseSubscription struct {
 	// Empty means no preference: every resolution, every language.
 	PreferredResolutions []string `pg:"preferred_resolutions,type:jsonb"`
 	PreferredLanguage    *string  `pg:"preferred_language"`
+	// LangRule is the version of the stream-language rule the hit table was
+	// recorded under (migration 78); nil means before the column existed.
+	LangRule *int16 `pg:"lang_rule"`
 
 	Enabled bool   `pg:"enabled,notnull,use_zero"`
 	State   string `pg:"state,notnull"`
@@ -352,6 +355,20 @@ func MarkReleaseSubscriptionChecked(ctx context.Context, db *pg.DB, id uuid.UUID
 		Update()
 	if err != nil {
 		return pkgerrors.Wrap(err, "failed to mark release subscription checked")
+	}
+	return nil
+}
+
+// MarkReleaseSubscriptionLangRule records the language rule a poll that
+// reached its sources ran under.
+func MarkReleaseSubscriptionLangRule(ctx context.Context, db *pg.DB, id uuid.UUID, rule int16) error {
+	_, err := db.Model((*ReleaseSubscription)(nil)).
+		Context(ctx).
+		Set("lang_rule = ?", rule).
+		Where("release_subscription_id = ?", id).
+		Update()
+	if err != nil {
+		return pkgerrors.Wrap(err, "failed to mark release subscription language rule")
 	}
 	return nil
 }

@@ -30,6 +30,7 @@ type fakeStore struct {
 	checkedState   string
 	checkedNext    time.Time
 	markedNotified bool
+	markedRule     int16
 	lang           string
 }
 
@@ -56,6 +57,11 @@ func (s *fakeStore) ListPendingHits(context.Context, uuid.UUID) ([]models.Releas
 
 func (s *fakeStore) MarkHitsNotified(_ context.Context, _ uuid.UUID, infohashes []string) error {
 	s.notifiedHashes = append(s.notifiedHashes, infohashes...)
+	return nil
+}
+
+func (s *fakeStore) MarkLangRule(_ context.Context, _ uuid.UUID, rule int16) error {
+	s.markedRule = rule
 	return nil
 }
 
@@ -987,6 +993,18 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			wantHashes: []string{"aa"},
 		},
 		{
+			// For English an untagged release counts: the scene tags only
+			// what is not English (stremio.StreamMatchesLanguage).
+			name: "english keeps untagged releases",
+			lang: "en",
+			streams: []stremio.StreamItem{
+				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p.WEB-DL"},
+				{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Boys.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p\n🇵🇹"},
+			},
+			wantHashes: []string{"aa"},
+		},
+		{
 			name:        "both at once",
 			resolutions: []string{"1080p"},
 			lang:        "ru",
@@ -1098,5 +1116,64 @@ func TestSweepFinishedSeasonsKeepsRowsItCannotJudge(t *testing.T) {
 	}
 	if _, _, err := NewPoller(store, &fakeSearch{}, mail, fakeTier{}, nil, testConfig()).SweepFinishedSeasons(context.Background()); err == nil {
 		t.Error("without an airing checker the sweep must refuse to run")
+	}
+}
+
+// TestWidenedLanguageRuleBaselinesOnce: a subscription with a language whose
+// hit table was recorded under an older language rule never stored what
+// that rule refused, so its first poll under the current rule is a silent
+// baseline -- what it finds is recorded, not mailed -- and marks the rule.
+// A subscription recorded under the current rule, or without a language
+// (nothing was ever refused), polls as usual.
+func TestWidenedLanguageRuleBaselinesOnce(t *testing.T) {
+	current := langRule
+	older := langRule - 1
+	for _, tt := range []struct {
+		name         string
+		lang         string
+		rule         *int16
+		wantBaseline bool
+	}{
+		{"english, recorded before the column existed", "en", nil, true},
+		{"english, recorded under the older rule", "en", &older, true},
+		{"russian too: Description is read now", "ru", nil, true},
+		{"english, recorded under the current rule", "en", &current, false},
+		{"no language", "", nil, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sub := withPrefs(seasonSub(), nil, tt.lang)
+			sub.LangRule = tt.rule
+			store := &fakeStore{
+				due:      []models.ReleaseSubscription{*sub},
+				episodes: []models.EpisodeMetadata{episode(5, 2*24*time.Hour)},
+			}
+			search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
+				"tt1190634:3:5": {
+					{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p.WEB-DL"},
+					{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Boys.S03E05\n🇷🇺 Русский"},
+				},
+			}}
+			mail := &fakeMailer{}
+			p := NewPoller(store, search, mail, fakeTier{}, fakeAiring{airing: true}, testConfig())
+			if _, err := p.Run(context.Background()); err != nil {
+				t.Fatalf("run: %v", err)
+			}
+			if len(store.inserted) == 0 {
+				t.Fatal("nothing recorded: the case does not exercise the baseline decision")
+			}
+			if store.insertBaseline != tt.wantBaseline {
+				t.Errorf("recorded as baseline: %v, want %v", store.insertBaseline, tt.wantBaseline)
+			}
+			if store.checkedState != models.ReleaseSubscriptionStateActive {
+				t.Errorf("state: got %q, want active", store.checkedState)
+			}
+			wantMarked := langRule
+			if tt.rule != nil && *tt.rule == langRule {
+				wantMarked = 0 // already current: no write
+			}
+			if store.markedRule != wantMarked {
+				t.Errorf("marked rule %d, want %d", store.markedRule, wantMarked)
+			}
+		})
 	}
 }

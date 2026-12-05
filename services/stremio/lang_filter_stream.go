@@ -3,6 +3,7 @@ package stremio
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/go-pg/pg/v10"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -15,10 +16,10 @@ import (
 const libraryBingeGroupPrefix = "webtorio|"
 
 // LangFilterStream drops streams whose title does not advertise the user's
-// preferred language. Mirrors the strict filter applied by Discover's
-// stream modal (assets/src/js/lib/discover/components/StreamModal.jsx) so
-// the two surfaces behave identically. When the user has no preference set
-// (empty string) the filter is a no-op.
+// preferred language (streamMatchesLanguage). Discover applies the same
+// predicate to its "nothing here matches your settings" notice
+// (matchesLanguage in assets/src/js/lib/discover/lang.js). When the user has
+// no preference set (empty string) the filter is a no-op.
 type LangFilterStream struct {
 	inner StreamsService
 	db    *pg.DB
@@ -90,16 +91,58 @@ func StreamMatchesLanguage(st *StreamItem, want *Language) bool {
 }
 
 func streamMatchesLanguage(st *StreamItem, want *Language) bool {
-	// Match the JS implementation, which extracts from the user-facing
-	// stream description (s.title). Fall back to Name to be safe — some
-	// addons pack the language tag into either field.
-	for _, l := range ExtractLanguages(st.Title) {
+	// The user-facing text is Title, or Description, which the protocol
+	// made its successor; Name too, since some addons pack the language
+	// tag there. Each field is read on its own: ExtractLanguages falls back
+	// to the script only when a text has no explicit tag, so a tag in one
+	// field must not switch off the Cyrillic fallback in another.
+	fields := [...]string{st.Title, st.Description, st.Name}
+	var found []*Language
+	for _, f := range fields {
+		found = append(found, ExtractLanguages(f)...)
+	}
+	for _, l := range found {
 		if l.Name == want.Name {
 			return true
 		}
 	}
-	for _, l := range ExtractLanguages(st.Name) {
-		if l.Name == want.Name {
+	// English is what an untagged release is in: the scene tags a release
+	// with its language only when it is not English, and Torrentio prints a
+	// flag line only for those. Measured 2026-12-05 on six Torrentio lists,
+	// 60-75% of the releases of an English-language title carried no tag at
+	// all, and an English filter that demanded one hid most of them.
+	// ponytail: a dub named only in words the table lacks ("Malayalam",
+	// "Dual-Lat") passes as English; add TitleAliases for it if it shows up.
+	if want.Code != "en" || len(found) > 0 {
+		return false
+	}
+	for _, f := range fields {
+		if hasForeignMark(f) {
+			return false
+		}
+	}
+	return true
+}
+
+// latinoTags are the title aliases of the client table's Latino row
+// (assets/src/js/lib/discover/lang.js): a release-title tag that is not a
+// language of the settings list, so it has no row here. Without them a
+// Latino dub would read as untagged, and so as English.
+var latinoTags = map[string]bool{"latino": true, "lat": true}
+
+// hasForeignMark reports a tag the table cannot name, which still makes a
+// release tagged: a Latino tag, a flag emoji (🇵🇹, 🇲🇽, any row with no
+// TitleAliases -- all flags are regional-indicator pairs) or a letter
+// outside the Latin script (a title in kana, Hangul or Arabic is in that
+// language whether or not the table has a row for it).
+func hasForeignMark(s string) bool {
+	for _, t := range splitTitle(s) {
+		if latinoTags[strings.ToLower(t)] {
+			return true
+		}
+	}
+	for _, r := range s {
+		if r >= 0x1F1E6 && r <= 0x1F1FF || unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) {
 			return true
 		}
 	}
