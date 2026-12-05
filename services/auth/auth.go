@@ -179,6 +179,7 @@ func (s *Auth) Init() error {
 	websiteBasePath := "/auth"
 	return supertokens.Init(supertokens.TypeInput{
 		// Debug: true,
+		OnSuperTokensAPIError: onAPIError,
 		Supertokens: &supertokens.ConnectionInfo{
 			// https://try.supertokens.com is for demo purposes. Replace this with the address of your core instance (sign up on supertokens.com), or self host a core.
 			ConnectionURI: s.url,
@@ -263,14 +264,14 @@ func (s *Auth) Init() error {
 									req, err := http.NewRequest("GET", identityURL, nil)
 									if err != nil {
 										log.WithError(err).Error("patreon identity: build request failed")
-										return tpmodels.TypeUserInfo{}, err
+										return tpmodels.TypeUserInfo{}, loggedError{err}
 									}
 									req.Header.Set("Authorization", "Bearer "+accessToken)
 									req.Header.Set("Content-Type", "application/json")
 									res, err := s.cl.Do(req)
 									if err != nil {
 										log.WithError(err).Error("patreon identity: http call failed")
-										return tpmodels.TypeUserInfo{}, err
+										return tpmodels.TypeUserInfo{}, loggedError{err}
 									}
 									defer func(Body io.ReadCloser) {
 										_ = Body.Close()
@@ -278,7 +279,7 @@ func (s *Auth) Init() error {
 									body, err := io.ReadAll(res.Body)
 									if err != nil {
 										log.WithError(err).WithField("status", res.StatusCode).Error("patreon identity: read body failed")
-										return tpmodels.TypeUserInfo{}, err
+										return tpmodels.TypeUserInfo{}, loggedError{err}
 									}
 									bodyPreview := string(body)
 									if len(bodyPreview) > 1024 {
@@ -286,16 +287,16 @@ func (s *Auth) Init() error {
 									}
 									if res.StatusCode < 200 || res.StatusCode >= 300 {
 										log.WithField("status", res.StatusCode).WithField("body", bodyPreview).Error("patreon identity: non-2xx response")
-										return tpmodels.TypeUserInfo{}, fmt.Errorf("patreon identity: status %d", res.StatusCode)
+										return tpmodels.TypeUserInfo{}, loggedError{fmt.Errorf("patreon identity: status %d", res.StatusCode)}
 									}
 									var data PatreonIdentityResponse
 									if err := json.Unmarshal(body, &data); err != nil {
 										log.WithError(err).WithField("body", bodyPreview).Error("patreon identity: unmarshal failed")
-										return tpmodels.TypeUserInfo{}, err
+										return tpmodels.TypeUserInfo{}, loggedError{err}
 									}
 									if data.Data.ID == "" || data.Data.Attributes.Email == "" {
 										log.WithField("has_id", data.Data.ID != "").WithField("has_email", data.Data.Attributes.Email != "").WithField("body", bodyPreview).Error("patreon identity: empty id or email")
-										return tpmodels.TypeUserInfo{}, fmt.Errorf("patreon identity: missing id or email")
+										return tpmodels.TypeUserInfo{}, loggedError{fmt.Errorf("patreon identity: missing id or email")}
 									}
 									return tpmodels.TypeUserInfo{
 										ThirdPartyUserId: data.Data.ID,
