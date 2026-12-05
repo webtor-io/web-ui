@@ -131,6 +131,37 @@ func TestLinkSourceCard(t *testing.T) {
 // A link's refusal, and a deadline on a link (no swarm to wait for), draw
 // the link's card; a deadline on a torrent stays the no-peers card. Either
 // card is left out of the job cache: "Try again" means asking again.
+// TestPlayerLinkCardKeysAreTheCards: the player's text of a refusal mid-view
+// (LINK_CARD_KEYS in assets/src/js/lib/player/network-recovery.js, by thp's
+// X-Link-Error) is this card's, for every class link-seeder names: two copies
+// of one table.
+func TestPlayerLinkCardKeysAreTheCards(t *testing.T) {
+	src, err := os.ReadFile("../../assets/src/js/lib/player/network-recovery.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`export const LINK_CARD_KEYS = \{([^}]*)\}`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("no LINK_CARD_KEYS in network-recovery.js")
+	}
+	js := map[string]string{}
+	for _, p := range regexp.MustCompile(`(\w+): '([^']*)'`).FindAllSubmatch(m[1], -1) {
+		js[string(p[1])] = string(p[2])
+	}
+	want := map[string]string{}
+	for _, c := range metrics.LinkPrecheckClasses {
+		switch c {
+		case "ok", "other", "error": // web-ui's own, not X-Link-Error
+			continue
+		}
+		want[c] = linkSourceData(c).Key
+	}
+	// fmt prints a map's keys sorted.
+	if fmt.Sprint(js) != fmt.Sprint(want) {
+		t.Errorf("LINK_CARD_KEYS %v, want the cards' keys %v", js, want)
+	}
+}
+
 func TestLinkErrorsDrawTheLinkCard(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{

@@ -285,8 +285,10 @@ export function clearPurgeMarks(doc = document) {
 //     viewer's place (below), Umami player-recover-restart {reason, status,
 //     via: load|error-nonfatal|seek, loader?}; beyond it -> the card, reason
 //     'limit';
-//   - giveUp(status): the card, reason 'network' (another 4xx, or the
-//     backoff ran out);
+//   - giveUp(status, link?): the card, reason 'network' (another 4xx, or the
+//     backoff ran out); with link -- a link's source refused, its class --
+//     reason 'link', cause the class (the card's text is the class's; its
+//     button restarts too, and the restarted job asks the source first);
 //   - mediaGiveUp(): the card, reason 'media' (the old route recovered a
 //     fatal media error twice within the window and gave it up,
 //     media-recovery.js);
@@ -368,7 +370,8 @@ export function createRecoveryPolicy({
     const show = ({ reason, status, cause, via }) => {
         stopWaiting();
         if (disposed || card || restarting || isBlocked()) return;
-        card = { reason, status };
+        // A link's card carries its class: the text is the class's.
+        card = reason === 'link' ? { reason, status, cause } : { reason, status };
         try { stopLoad(); } catch (e) { /* already stopped */ }
         const data = { reason, status: status || 0 };
         if (cause) data.cause = cause;
@@ -443,10 +446,10 @@ export function createRecoveryPolicy({
             card = null;
             openCard('network', 0);
         },
-        giveUp(status) {
+        giveUp(status, link = '') {
             if (disposed || restarting) return;
             if (isBlocked() || leaving()) return;
-            openCard('network', status);
+            openCard(link ? 'link' : 'network', status, link || undefined);
         },
         // The old route gave a fatal media error up (media-recovery.js):
         // the same card, reason 'media' -- its button restarts the stream at

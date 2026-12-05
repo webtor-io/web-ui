@@ -405,6 +405,15 @@ test('policy: another 4xx, or the backoff run out -> the card, reason network', 
     assert.deepEqual(x.events[1].data, { reason: 'network', status: 410 });
 });
 
+test('policy: a link\'s source refused -> the card, reason link, its class', () => {
+    const x = policy({ storage: page().sessionStorage });
+    x.p.giveUp(424, 'unreachable');
+    assert.deepEqual(x.cards, [{ reason: 'link', status: 424, cause: 'unreachable' }]);
+    assert.deepEqual(x.events, [{ name: 'player-recover-card-shown', data: { reason: 'link', status: 424, cause: 'unreachable' } }]);
+    x.p.click();
+    assert.equal(x.restarts.length, 1, 'its button restarts the stream: the restarted job asks the source first');
+});
+
 test('policy: disposed (the player went) -> nothing', () => {
     const x = policy({ storage: page().sessionStorage, grace: { blocks: true } });
     x.p.sessionGone('404', 404);

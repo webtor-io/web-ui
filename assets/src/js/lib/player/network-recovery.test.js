@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Hls from 'hls.js';
 import {
     classifyNetworkError, retryAfterMs, responseText, backoffMs, createNetworkRecovery, loaderOf,
+    linkErrorClass, LINK_CARD_KEYS,
     BACKOFF_FIRST_MS, BACKOFF_MAX_MS, MAX_ATTEMPTS, RETRY_AFTER_DEFAULT_MS, LEVEL_PARSING_RETRY_MS, ROUND_MS,
 } from './network-recovery.js';
 import { setupHlsEvents } from './hls-manager.js';
@@ -50,7 +51,7 @@ function fragError(status, body, { url = `${SESSION}/v0-1080-34.ts`, headers = '
 }
 
 // playlistError: a playlist's (playlist-loader.ts handleNetworkError), text.
-function playlistError(status, body, { url = `${SESSION}/v0-1080.m3u8`, details = Hls.ErrorDetails.LEVEL_LOAD_ERROR } = {}) {
+function playlistError(status, body, { url = `${SESSION}/v0-1080.m3u8`, details = Hls.ErrorDetails.LEVEL_LOAD_ERROR, headers = '' } = {}) {
     return {
         type: Hls.ErrorTypes.NETWORK_ERROR,
         details,
@@ -58,7 +59,7 @@ function playlistError(status, body, { url = `${SESSION}/v0-1080.m3u8`, details 
         url,
         context: { url },
         response: { url, data: undefined, code: status, text: '' },
-        networkDetails: xhr({ status, body, type: 'text' }),
+        networkDetails: xhr({ status, body, type: 'text', headers }),
     };
 }
 
@@ -92,6 +93,22 @@ test('classify: the session gone, its token gone, the limiter, other 4xx, the re
     assert.equal(k(fragError(503, 'transcoder restart limit reached')), 'transient');
     assert.equal(k(timeoutError()), 'transient');
     assert.equal(k({ type: Hls.ErrorTypes.NETWORK_ERROR, fatal: true }), 'transient', 'no status at all');
+});
+
+// A link's ~vod through thp, which exposes the source's class since W2-1.
+const LINK_VOD = 'https://api.webtor.io/a71016d624820123456789abcdef0123456789ab/b.mp4~vod';
+const linkHeaders = (cls, retry = '') => `content-type: text/plain\r\nx-link-error: ${cls}\r\n` + (retry ? `retry-after: ${retry}\r\n` : '');
+
+test('classify: a link\'s source refusal is its class -- on 404 and 424, from the closed set, where CORS exposes it', () => {
+    const k = (d) => { const c = classifyNetworkError(d); return c.kind + (c.reason ? `:${c.reason}` : ''); };
+    assert.equal(k(fragError(424, '', { url: `${LINK_VOD}/seg-3-v1-a1.ts`, headers: linkHeaders('unreachable', '30') })), 'link:unreachable');
+    assert.equal(k(playlistError(404, '', { url: `${LINK_VOD}/index.m3u8`, details: Hls.ErrorDetails.MANIFEST_LOAD_ERROR, headers: linkHeaders('gone') })), 'link:gone', 'the master');
+    assert.equal(k(fragError(424, '', { url: `${LINK_VOD}/seg-3-v1-a1.ts` })), 'client', 'not exposed (thp before W2-1): the network card');
+    assert.equal(k(fragError(424, '', { url: `${LINK_VOD}/seg-3-v1-a1.ts`, headers: linkHeaders('building') })), 'client', 'a class of a later stage');
+    assert.equal(k(fragError(502, '', { url: `${LINK_VOD}/seg-3-v1-a1.ts`, headers: linkHeaders('gone') })), 'transient', 'only 404 and 424 carry a class');
+    assert.equal(linkErrorClass({}), '');
+    assert.deepEqual(Object.keys(LINK_CARD_KEYS).sort(),
+        ['blocked', 'busy', 'changed', 'denied', 'gone', 'no_range', 'off', 'refused', 'unreachable', 'verdict']);
 });
 
 test('Retry-After: where CORS exposes it, seconds or a date, capped; else 5 s', () => {
@@ -155,7 +172,7 @@ function setup(opts = {}) {
     const gaveUp = [];
     const r = createNetworkRecovery(hls, Hls, {
         onSessionGone: (reason, status, info) => { gone.push([reason, status]); goneInfo.push(info); },
-        onGiveUp: (status) => gaveUp.push(status),
+        onGiveUp: (status, link) => gaveUp.push(link ? [status, link] : status),
         setTimer: c.setTimer, clearTimer: c.clearTimer, now: c.now, log: () => {},
         ...opts,
     });
@@ -191,6 +208,15 @@ test('another 4xx: no retry, the visible error', () => {
     c.advance(60000);
     assert.equal(hls.startLoads, 0);
     assert.deepEqual(gaveUp, [410]);
+    assert.deepEqual(gone, []);
+});
+
+test('a link\'s source refused: no retry, one onGiveUp with its class', () => {
+    const { hls, c, r, gone, gaveUp } = setup();
+    for (let i = 0; i < 5; i++) r.handle(fragError(424, '', { url: `${LINK_VOD}/seg-3-v1-a1.ts`, headers: linkHeaders('unreachable', '30') }));
+    c.advance(60 * 60 * 1000);
+    assert.equal(hls.startLoads, 0);
+    assert.deepEqual(gaveUp, [[424, 'unreachable']]);
     assert.deepEqual(gone, []);
 });
 
