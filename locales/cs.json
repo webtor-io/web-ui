@@ -2535,6 +2535,8 @@
     "link.newVersion": "Otevřít novou verzi",
     "link.badge": "Odkaz",
     "link.source": "zdroj: {{.Host}}",
+    "link.sourceLabel": "Zdroj",
+    "link.infoTitle": "Jak fungují odkazy",
     "link.note": "Soubor se čte z webu zdroje, když ho někdo přehrává nebo stahuje; fragmenty se na našich serverech uchovávají nejdéle den.",
     "link.noteShare": "Rychlost prvního přehrání závisí na zdroji. Stránku může otevřít kdokoli, kdo má na ni odkaz.",
     "link.reportProblem": "Nahlásit problém s tímto souborem",

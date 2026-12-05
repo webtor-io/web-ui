@@ -2495,6 +2495,8 @@
     "link.newVersion": "Yeni sürümü aç",
     "link.badge": "Bağlantı",
     "link.source": "kaynak: {{.Host}}",
+    "link.sourceLabel": "Kaynak",
+    "link.infoTitle": "Bağlantılar nasıl çalışır",
     "link.note": "Dosya, biri izlediğinde veya indirdiğinde kaynak siteden okunur; parçalar sunucularımızda en fazla bir gün tutulur.",
     "link.noteShare": "İlk izleme hızı kaynağa bağlıdır. Sayfayı bağlantısı olan herkes açabilir.",
     "link.reportProblem": "Bu dosyayla ilgili sorun bildir",

@@ -33,7 +33,9 @@ func TestLinkPageHeader(t *testing.T) {
 	// The zero helper's demo prefix is "", which every magnet starts with: no
 	// page would show ads.
 	tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }})
-	tr := intentFuncs(t)["t"].(func(string, string) string)
+	funcs := intentFuncs(t)
+	tr := funcs["t"].(func(string, string) string)
+	size := funcs["bitsForHumans"].(func(int64) string)(734003200)
 	page := func(link bool) string {
 		gd := intentPage("", false)
 		if link {
@@ -46,11 +48,34 @@ func TestLinkPageHeader(t *testing.T) {
 		return execute(t, tpl, "main", ctx)
 	}
 	l := page(true)
-	for _, want := range []string{tr("en", "link.badge"), "source: files.example.org",
-		template.HTMLEscapeString(tr("en", "link.note")), tr("en", "link.reportProblem"),
+	for _, want := range []string{tr("en", "link.badge"), tr("en", "link.reportProblem"),
 		"/support?cause=2&infohash=" + linkPageID, `data-umami-event="report-problem"`} {
 		if !strings.Contains(l, want) {
 			t.Errorf("a link's page lacks %q", want)
+		}
+	}
+	// One row under the title: the label, the host in a chip ("source: <host>"
+	// only as its title), the size, the info button.
+	row := `(?s)<span class="text-w-muted">` + tr("en", "link.sourceLabel") + `</span>\s*` +
+		`<span [^>]*title="source: files\.example\.org">\s*<svg .*?</svg>\s*<span class="truncate">files\.example\.org</span>\s*</span>\s*` +
+		`<span class="text-w-sub">` + regexp.QuoteMeta(size) + `</span>\s*<details class="dropdown static">`
+	if !regexp.MustCompile(row).MatchString(l) {
+		t.Error("a link's page lacks the source row: label, host chip, size, info button")
+	}
+	if n := strings.Count(l, "source: files.example.org"); n != 1 {
+		t.Errorf("\"source: <host>\" is said %d times, want once: the chip's title", n)
+	}
+	// The notes are behind the info button and nowhere else.
+	details := regexp.MustCompile(`(?s)<details class="dropdown static">.*?</details>`).FindString(l)
+	for _, want := range []string{`aria-label="` + tr("en", "link.infoTitle") + `"`,
+		template.HTMLEscapeString(tr("en", "link.note")), template.HTMLEscapeString(tr("en", "link.noteShare"))} {
+		if !strings.Contains(details, want) {
+			t.Errorf("the info button lacks %q", want)
+		}
+	}
+	for _, k := range []string{"link.note", "link.noteShare"} {
+		if strings.Count(l, template.HTMLEscapeString(tr("en", k))) != 1 {
+			t.Errorf("%s is on the page outside the info button", k)
 		}
 	}
 	// "Link" is a word the page says elsewhere: the badge is what follows its icon.
@@ -68,8 +93,11 @@ func TestLinkPageHeader(t *testing.T) {
 			t.Errorf("a torrent's page lost %q", want)
 		}
 	}
-	if strings.Contains(tp, "source: ") {
-		t.Error("a torrent's page names a source")
+	for _, banned := range []string{"source: ", `<details class="dropdown static">`,
+		`<span class="text-w-muted">` + tr("en", "link.sourceLabel") + `</span>`, template.HTMLEscapeString(tr("en", "link.note"))} {
+		if strings.Contains(tp, banned) {
+			t.Errorf("a torrent's page has %q", banned)
+		}
 	}
 }
 

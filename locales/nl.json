@@ -2495,6 +2495,8 @@
     "link.newVersion": "Nieuwe versie openen",
     "link.badge": "Link",
     "link.source": "bron: {{.Host}}",
+    "link.sourceLabel": "Bron",
+    "link.infoTitle": "Hoe links werken",
     "link.note": "Het bestand wordt van de bronsite gelezen wanneer iemand het bekijkt of downloadt; fragmenten blijven maximaal een dag op onze servers.",
     "link.noteShare": "De snelheid van de eerste weergave hangt af van de bron. Iedereen met de link naar deze pagina kan hem openen.",
     "link.reportProblem": "Een probleem met dit bestand melden",
