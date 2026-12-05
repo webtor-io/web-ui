@@ -316,8 +316,9 @@ func TestStatsWatch_LinkSourceRecovers(t *testing.T) {
 	}
 	fresh, _, _ := newTestStatsWatch(linkPageID)
 	fresh.result(ctx, statsConn{msg: "stats SSE failed: stats returned status 403", class: "blocked"}, t0)
-	if st := fresh.status(nil, nil, t0); st.sourceState != "blocked" {
-		t.Errorf("banned at open: %q", st.sourceState)
+	// Nothing known of the cache: "unknown", not a muted «Ожидает».
+	if st := fresh.status(nil, nil, t0); st.sourceState != "blocked" || st.State != "unknown" {
+		t.Errorf("banned at open: %q %s", st.sourceState, st.State)
 	}
 }
 
