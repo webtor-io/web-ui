@@ -88,3 +88,13 @@ func TestLLMsTxtSaysLinks(t *testing.T) {
 		t.Error("pub/llms.txt still says nothing is published on Webtor")
 	}
 }
+
+func TestDMCAIdentifiesBySource(t *testing.T) {
+	const phrase = "by the address of its source"
+	if out := renderLegal(t, "dmca.html", true); !strings.Contains(out, phrase) {
+		t.Errorf("links on: DMCA page lacks %q", phrase)
+	}
+	if out := renderLegal(t, "dmca.html", false); strings.Contains(out, phrase) {
+		t.Errorf("links off: DMCA page has %q", phrase)
+	}
+}
