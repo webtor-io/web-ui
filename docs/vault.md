@@ -471,3 +471,7 @@ Two guards, because a lowered balance ends in content deleted from S3:
 
 Every run logs `balance resync done` with `checked` / `changed` / `lowered`.
 
+
+## Links before stage Э3
+
+A link (a resource whose ID is of the link class, `links.Is`) is not saved to Vault yet: no copy of its file is made, and the Vault run would fail on `source.torrent`. `Vault.GetOrCreateResource` refuses it first, before rest-api and the database, with `ErrLinkNoVault`, for an ID in any case (the site does not lower it). The JSON API answers 422 `link_vault`; the site, `link.vaultOff`. The resource page draws neither `#pledge-button` nor the pledge modal for a link. Stage Э3 lifts the refusal under `LINK_VAULT`.

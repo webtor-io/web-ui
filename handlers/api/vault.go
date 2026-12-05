@@ -69,7 +69,7 @@ func (s *Handler) getVault(c *gin.Context) {
 //	@Failure		403		{object}	libapi.ErrorResponse	"Not enough Vault Points, or `private_unavailable` (this deployment does not serve private torrents)"
 //	@Failure		404		{object}	libapi.ErrorResponse	"No such resource"
 //	@Failure		409		{object}	libapi.ErrorResponse	"A pledge for this resource already exists, or the upload has no finished files yet"
-//	@Failure		422		{object}	libapi.ErrorResponse	"A private torrent refused: code `private_torrent` with `reason` `no_record` (store its .torrent file with your own tracker first)"
+//	@Failure		422		{object}	libapi.ErrorResponse	"A private torrent refused: code `private_torrent` with `reason` `no_record` (store its .torrent file with your own tracker first); or code `link_vault`: a link cannot be saved to Vault yet"
 //	@Failure		503		{object}	libapi.ErrorResponse	"Vault is not configured on this deployment"
 //	@Failure		429		{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait"
 //	@Router			/vault/pledges [post]
@@ -249,7 +249,7 @@ func (s *Handler) createPledge(ctx context.Context, resourceID string, u *auth.U
 // without the user's own record is 422 private_torrent / no_record; any other
 // rest-api code passes as it came (403 private_unavailable where the
 // deployment does not serve private torrents); an upload with no finished
-// file is 409 conflict.
+// file is 409 conflict; a link is 422 link_vault.
 func pledgeError(err error) *libapi.Error {
 	var pe *api.PrivateError
 	switch {
@@ -258,6 +258,9 @@ func pledgeError(err error) *libapi.Error {
 			Message: "private torrent: upload your own .torrent file of it before saving it to Vault", Err: err}
 	case errors.As(err, &pe):
 		return upstreamError(err, "")
+	case errors.Is(err, vault.ErrLinkNoVault):
+		return &libapi.Error{Status: http.StatusUnprocessableEntity, Code: libapi.CodeLinkVault,
+			Message: "links cannot be saved to Vault on this server yet", Err: err}
 	case errors.Is(err, vault.ErrUploadEmpty):
 		return libapi.NewError(http.StatusConflict, libapi.CodeConflict, "the upload has no finished files yet", err)
 	case errors.Is(err, vault.ErrResourceNotFound):

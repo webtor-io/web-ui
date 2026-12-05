@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -26,6 +27,7 @@ import (
 
 const (
 	pledgeU = "9c5db5752b7c0123456789abcdef0123456789ab" // an upload
+	pledgeL = "a71016d624820123456789abcdef0123456789ab" // a link
 	pledgeT = "08ada5a7a6183aae1e09d831df6748d566095a10" // a torrent
 )
 
@@ -153,6 +155,23 @@ func TestPledgeUploadSealsAPI(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ? AND required_vp = 1`, pledgeU); n != 1 {
 		t.Errorf("%d vault.resource rows at 1 VP, want 1", n)
+	}
+}
+
+// A link's pledge is refused by the server until Э3, through the JSON API as
+// on the site, and nothing is written; an ID in upper case (the site does not
+// lower it) is refused the same.
+func TestPledgeLinkRefusedAPI(t *testing.T) {
+	e := newPledgeEnv(t, uploadReady)
+	_, err := e.h.createPledge(context.Background(), pledgeL, e.u, pledgeClaims)
+	if err == nil || err.Status != http.StatusUnprocessableEntity || err.Code != libapi.CodeLinkVault {
+		t.Fatalf("createPledge = %v, want 422 link_vault", err)
+	}
+	if _, gerr := e.h.vault.GetOrCreateResource(context.Background(), pledgeClaims, strings.ToUpper(pledgeL)); !errors.Is(gerr, vault.ErrLinkNoVault) {
+		t.Errorf("upper case: %v, want ErrLinkNoVault", gerr)
+	}
+	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE lower(resource_id) = ?`, pledgeL); n != 0 {
+		t.Errorf("%d vault.resource rows, want none", n)
 	}
 }
 

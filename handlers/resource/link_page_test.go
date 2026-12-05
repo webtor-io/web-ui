@@ -127,3 +127,28 @@ func TestLinkPageHostTurnedOff(t *testing.T) {
 		t.Errorf("body %q, want %q", got, want)
 	}
 }
+
+// A link's page offers no Vault: the pledge is refused by the server until
+// copies of links exist. A torrent's page keeps its button.
+func TestLinkPageHasNoVault(t *testing.T) {
+	tpl := resourceTemplates(t)
+	if _, err := tpl.Parse(`{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
+		t.Fatal(err)
+	}
+	tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }})
+	page := func(link bool) string {
+		gd := intentPage("", false)
+		gd.Vault = true
+		if link {
+			gd.Args.ID, gd.Resource.ID, gd.Resource.MagnetURI = linkPageID, linkPageID, ""
+			gd.Resource.Link = &api.ResourceLink{Kind: "direct", Host: "files.example.org"}
+		}
+		return execute(t, tpl, "main", pageContext("en", gd))
+	}
+	if l := page(true); strings.Contains(l, "[vault]") || strings.Contains(l, `id="pledge-button"`) {
+		t.Error("a link's page has a pledge button")
+	}
+	if !strings.Contains(page(false), "[vault]") {
+		t.Error("a torrent's page lost its pledge button")
+	}
+}
