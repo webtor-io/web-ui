@@ -449,12 +449,23 @@ func New(c *cli.Context, cl *http.Client) *Api {
 	}
 }
 
-// GetResource is the resource as the caller may use it. Where private
-// torrents are not available, a private one is refused as rest-api refuses it
-// where its store keeps no private records: through RapidAPI rest-api answers
-// the instance's one account, so a record there would open the torrent to
-// every user of the instance (decision 42).
+// GetResource is GetResourceWithLink in the rest-api module's own shape, for
+// web-ui's readers that need no link.
 func (s *Api) GetResource(ctx context.Context, c *Claims, infohash string) (*ra.ResourceResponse, error) {
+	r, err := s.GetResourceWithLink(ctx, c, infohash)
+	if r == nil {
+		return nil, err
+	}
+	return &r.ResourceResponse, err
+}
+
+// GetResourceWithLink is the resource as the caller may use it, with the link
+// field of a media link. Where private torrents are not available, a private
+// one is refused as rest-api refuses it where its store keeps no private
+// records: through RapidAPI rest-api answers the instance's one account, so a
+// record there would open the torrent to every user of the instance
+// (decision 42).
+func (s *Api) GetResourceWithLink(ctx context.Context, c *Claims, infohash string) (*Resource, error) {
 	r, err := s.LookupResource(ctx, c, infohash)
 	if r == nil {
 		return nil, err
@@ -464,7 +475,7 @@ func (s *Api) GetResource(ctx context.Context, c *Claims, infohash string) (*ra.
 	}
 	// Resource's own Private shadows the embedded one, which JSON leaves false.
 	r.ResourceResponse.Private = r.Private
-	return &r.ResourceResponse, err
+	return r, err
 }
 
 // Resource is rest-api's resource with the private flag. The rest-api module
@@ -475,6 +486,22 @@ func (s *Api) GetResource(ctx context.Context, c *Claims, infohash string) (*ra.
 type Resource struct {
 	ra.ResourceResponse
 	Private bool `json:"private"`
+	// Link is what rest-api says of a resource opened from a link to a media
+	// file (nil for a torrent). A shadow type, as Private: web-ui takes no
+	// type of the rest-api module for it.
+	Link *ResourceLink `json:"link,omitempty"`
+}
+
+// ResourceLink is rest-api's link field. Host is the source's host, never its
+// address; Fp and Fph are 64-hex fingerprints of the file's edges, bare and
+// bound to the host.
+type ResourceLink struct {
+	Kind   string `json:"kind"`
+	Host   string `json:"host"`
+	Fp     string `json:"fp"`
+	Fph    string `json:"fph"`
+	Secure bool   `json:"secure"`
+	Strong bool   `json:"strong"`
 }
 
 // LookupResource is GetResource with the private flag: nil, nil on 404,
@@ -649,7 +676,17 @@ func (s *Api) StoreResource(ctx context.Context, c *Claims, resource []byte) (*r
 
 // StoreResourcePick is StoreResource with pick: the infohash of the candidate
 // a link_several answer offered; the body stays the same address (§4a).
-func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte, pick string) (e *ra.ResourceResponse, err error) {
+func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte, pick string) (*ra.ResourceResponse, error) {
+	r, err := s.StoreResourceWithLink(ctx, c, resource, pick)
+	if r == nil {
+		return nil, err
+	}
+	return &r.ResourceResponse, err
+}
+
+// StoreResourceWithLink is StoreResourcePick with the link field of a media
+// link; Private is copied down as in GetResourceWithLink.
+func (s *Api) StoreResourceWithLink(ctx context.Context, c *Claims, resource []byte, pick string) (e *Resource, err error) {
 	if !s.PrivateAvailable() && private_torrent.IsPrivate(resource) {
 		return nil, errPrivateUnavailable(http.StatusUnprocessableEntity)
 	}
@@ -657,10 +694,12 @@ func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte,
 	if pick != "" {
 		u += "?pick=" + url.QueryEscape(pick)
 	}
-	e = &ra.ResourceResponse{}
+	e = &Resource{}
 	err = s.doRequest(ctx, c, u, "POST", resource, e)
 	if e.ID == "" {
 		e = nil
+	} else {
+		e.ResourceResponse.Private = e.Private
 	}
 	if err == nil && e != nil && e.Private && !s.PrivateAvailable() {
 		return nil, errPrivateUnavailable(http.StatusUnprocessableEntity)

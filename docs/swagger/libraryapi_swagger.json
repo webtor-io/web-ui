@@ -600,7 +600,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Takes a `.torrent` file or a magnet URI in the request body and puts it in the store, returning the\nresource id (its infohash) that every other endpoint takes. A magnet is resolved against the\nBitTorrent network first, which can take minutes for a torrent nobody is seeding.\n\nWhere links are enabled on the server, the body may also be the `http://` or `https://` address of a\npage or of a `.torrent`: the server reads it and opens the torrent. A page with several torrents\nanswers 422 `link_several` with `candidates` (name, size, infohash); send the same body again with\n`pick` set to the infohash of one of them.\n\nStoring does **not** add the torrent to your library — `POST /library` does, and takes the id this\nreturns.\n\nIdentical in shape to rest-api's `POST /resource/`.",
+                "description": "Takes a `.torrent` file or a magnet URI in the request body and puts it in the store, returning the\nresource id (its infohash) that every other endpoint takes. A magnet is resolved against the\nBitTorrent network first, which can take minutes for a torrent nobody is seeding.\n\nWhere links are enabled on the server, the body may also be the `http://` or `https://` address of a\npage or of a `.torrent`: the server reads it and opens the torrent. A page with several torrents\nanswers 422 `link_several` with `candidates` (name, size, infohash); send the same body again with\n`pick` set to the infohash of one of them.\n\nA resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its\naddress), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the\nsource is https), `strong` (a strong validator). The body `link:\u003cid\u003e` opens the version the source serves now.\n\nStoring does **not** add the torrent to your library — `POST /library` does, and takes the id this\nreturns.\n\nIdentical in shape to rest-api's `POST /resource/`.",
                 "consumes": [
                     "*/*"
                 ],
@@ -700,7 +700,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the\nfile itself, so the common case needs no `/list` round-trip.\n\nAppending `.torrent` to the id returns the torrent file instead\n(`GET /resource/{resource_id}.torrent`, `application/x-bittorrent`) — same convention as rest-api.",
+                "description": "Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the\nfile itself, so the common case needs no `/list` round-trip.\n\nA resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its\naddress), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the\nsource is https), `strong` (a strong validator). The body `link:\u003cid\u003e` opens the version the source serves now.\n\nAppending `.torrent` to the id returns the torrent file instead\n(`GET /resource/{resource_id}.torrent`, `application/x-bittorrent`) — same convention as rest-api.",
                 "produces": [
                     "application/json"
                 ],

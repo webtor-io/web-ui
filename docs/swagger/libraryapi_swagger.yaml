@@ -1055,6 +1055,10 @@ paths:
         answers 422 `link_several` with `candidates` (name, size, infohash); send the same body again with
         `pick` set to the infohash of one of them.
 
+        A resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its
+        address), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the
+        source is https), `strong` (a strong validator). The body `link:<id>` opens the version the source serves now.
+
         Storing does **not** add the torrent to your library — `POST /library` does, and takes the id this
         returns.
 
@@ -1138,6 +1142,10 @@ paths:
       description: |-
         Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the
         file itself, so the common case needs no `/list` round-trip.
+
+        A resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its
+        address), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the
+        source is https), `strong` (a strong validator). The body `link:<id>` opens the version the source serves now.
 
         Appending `.torrent` to the id returns the torrent file instead
         (`GET /resource/{resource_id}.torrent`, `application/x-bittorrent`) — same convention as rest-api.

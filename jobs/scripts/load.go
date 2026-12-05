@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/job"
 
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/torrent-store/links"
 )
 
 type LoadArgs struct {
@@ -276,7 +277,11 @@ func (s *LoadScript) storeLink(ctx context.Context, j *job.Job) (*api.Resource, 
 	if res == nil {
 		return nil, errors.New("failed to load resource by link: no resource")
 	}
-	metrics.LinkOpened(metrics.LinkKindTorrent)
+	if links.Is(res.ID) {
+		metrics.LinkOpened(metrics.LinkKindMedia)
+	} else {
+		metrics.LinkOpened(metrics.LinkKindTorrent)
+	}
 	j.Done()
 	return &api.Resource{ResourceResponse: *res, Private: res.Private}, nil
 }

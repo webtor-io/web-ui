@@ -146,7 +146,7 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"kind", "cached"}),
 		linkOpened: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "link_opened_total",
-			Help: "Links the form passed (LINKS) that rest-api opened, by kind (torrent: a page or .torrent that became a torrent). Exists at 0.",
+			Help: "Links the form passed (LINKS) that rest-api opened, by kind (torrent: a page or .torrent that became a torrent; media: a link to a media file). Both exist at 0.",
 		}, []string{"kind"}),
 		aiCalls: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "ai_calls_total",
@@ -161,6 +161,7 @@ func newSet(r prometheus.Registerer) *set {
 		}
 	}
 	s.linkOpened.WithLabelValues(LinkKindTorrent).Add(0)
+	s.linkOpened.WithLabelValues(LinkKindMedia).Add(0)
 	for _, k := range []string{"file", "dir"} {
 		for _, c := range []string{"true", "false"} {
 			s.dlReady.WithLabelValues(k, c).Add(0)
@@ -516,6 +517,10 @@ func campaignLabel(c string) string {
 // LinkKindTorrent is a link (a web page or a .torrent) that rest-api opened as
 // a torrent: the one kind of url-import's first stage.
 const LinkKindTorrent = "torrent"
+
+// LinkKindMedia is a link to a media file: a resource of the link class
+// (torrent-store's links.Is).
+const LinkKindMedia = "media"
 
 // LinkOpened counts one link the form passed that rest-api opened. kind is
 // a Link* constant, never anything from the request.

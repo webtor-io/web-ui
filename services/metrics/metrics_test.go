@@ -534,6 +534,9 @@ func TestLinkOpenedExistsAtZero(t *testing.T) {
 	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "torrent"}) {
 		t.Error("no torrent series before the first link")
 	}
+	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "media"}) {
+		t.Error("no media series before the first link")
+	}
 }
 
 // A viewer leaving must not read as a provider failure, and the labels stay

@@ -225,6 +225,15 @@ coded refusal is ours (`failed to store the resource by link`). Covered by
   `link_platform`, `link_signed`; `429 link_rate` and `link_busy` with
   `Retry-After`.
 
+A resource opened from a link to a media file carries `link`: `kind`, `host`
+(the source's host, never its address), `fp` and `fph` (64-hex fingerprints of
+its edges, bare and bound to the host), `secure` (the source is https),
+`strong` (a strong validator). The body `link:<id>` opens the version the
+source serves now. web-ui reads the field through its own type
+(`api.ResourceLink`, as `Resource.Private`): `POST /resource` and
+`GET /resource/{id}` answer with `api.Resource` as it came. Covered by
+`TestResourceJSONCarriesTheLink`.
+
 ## Library
 
 `type` maps onto the same queries the library UI's tabs use

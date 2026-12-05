@@ -313,3 +313,32 @@ func TestLinkPickKeepsNoMagnet(t *testing.T) {
 		t.Errorf("the pick did not reach rest-api: %v %+v", picks, st.log(id))
 	}
 }
+
+// A link to a media file (a resource of the link class) counts as media and
+// leaves the torrent series alone; the redirect goes to its page.
+func TestLinkLoadCountsMedia(t *testing.T) {
+	const id = "a71016d624820123456789abcdef0123456789ab"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + id + `","name":"b.mp4","link":{"kind":"direct","host":"files.example.org"}}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{Uid: "u1"}}
+	count := func(kind string) float64 {
+		return metricstest.Counter(t, "webui_link_opened_total", map[string]string{"kind": kind})
+	}
+	media, torrent := count(metrics.LinkKindMedia), count(metrics.LinkKindTorrent)
+	if _, _, err := jobs.Load(context.Background(), wc,
+		&scripts.LoadArgs{Query: "https://files.example.org/a/b.mp4", Link: true, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	log := st.log(st.waitClosed(t, "the media link"))
+	if !hasItem(log, func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+id }) {
+		t.Errorf("no redirect to /%s: %+v", id, log)
+	}
+	if got := count(metrics.LinkKindMedia) - media; got != 1 {
+		t.Errorf("media moved by %v, want 1", got)
+	}
+	if got := count(metrics.LinkKindTorrent) - torrent; got != 0 {
+		t.Errorf("torrent moved by %v, want 0", got)
+	}
+}
