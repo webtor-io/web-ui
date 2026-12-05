@@ -215,7 +215,6 @@ func txLinkPage() *w.Context {
 	gd.Resource.Link = &api.ResourceLink{Kind: "direct", Host: "files.example.org"}
 	gd.TorrentStatus = st
 	gd.StatusView = env.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0)
-	ctx.Path = "/" + linkPageID
 	return ctx
 }
 
@@ -475,11 +474,7 @@ func TestTransferStatusFixturesAreCurrent(t *testing.T) {
 	states := txStates(t)
 	for i := range states {
 		if states[i].Player == "none" {
-			c := ctx
-			if states[i].Link {
-				c = lctx
-			}
-			states[i].SSR = txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(c, states[i].Status.View)))
+			states[i].SSR = txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, states[i].Status.View)))
 		}
 	}
 	js, err := json.MarshalIndent(states, "", " ")
