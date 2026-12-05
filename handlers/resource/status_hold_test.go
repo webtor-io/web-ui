@@ -142,7 +142,7 @@ func swarmRun(piece, n int, enter, done func(i int) float64, phase time.Duration
 	atCap := statusview.Viewer{Known: true, Present: true, Mbps: 5, Limited: true, PlanBox: true, CapMbps: 5}
 	t0 := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 	env := &viewEnv{lang: "ru", loc: loc, tier: "free", withView: true}
-	w, _, _ := newTestStatsWatch()
+	w, _, _ := newTestStatsWatch("res")
 	w.ch = make(chan api.EventData)
 	var r swarmResult
 	sent := make([]testPiece, n)

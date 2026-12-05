@@ -73,7 +73,8 @@ separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
 `vault_waiting`, `vault_missing`, `vault_failed` (badge); `caching_idle` and
 `vaulting_idle` (caching or saving, nothing measurable moving, no verdict —
 a reconnecting stats stream, pieces asked for and not arriving) were added
-after the approval.
+after the approval; link keys `source_caching` (chain), `source_cached`,
+`source_unavailable` (badge) — added after approval, see "Link".
 
 **Transitions.** The two participants leave differently. **The swarm** is
 held: `statusview.Hold` — one per status stream (`viewEnv.hold`) — keeps it
@@ -378,6 +379,73 @@ status stays on screen without speed or verdicts (nothing measurable moves:
 after the hold, the "Caching N%" badge, `caching_idle`); after the retries
 the badge says the status is unavailable (`status_unknown`, with a hint that
 this says nothing about the torrent itself). Review: `?debug_status=caching&progress=40&noseeders=1`.
+
+## Link: source ▸ cache ▸ you (2026-12-05)
+
+A web link's ID (`links.Is`) has no swarm and no Vault. link-seeder serves the
+same `?stats` SSE stream as a seeder, and its frame carries
+`api.EventData.Source` (`{host, state, rate, checked_at}`), what the source
+reports (a seeder's frame has none). web-ui knows a link by its ID's class
+(`links.Is`), never by the frame: `source` is read only for the host, the
+state and the rate. `state` is `ok` or an `X-Link-Error` class; `rate` is
+bytes/s read from the source. The chain is
+"Source ▸ Cache ▸ You": the source node (`data-kind="origin"`, `#tx-i-globe`)
+stands in the swarm's slot, its host under the pill (`.tx-host`). The page draws
+the host from `ResourceLink.Host` on SSR; the stream does not rewrite it, the
+frame's host goes into the details.
+
+Keys added after the approval (the 25 approved states are unchanged):
+
+| Key | Mode | Meaning |
+|---|---|---|
+| `source_caching` | chain | link-seeder reads from the source (`source.rate`), the viewer is served from the cache; with no viewer: "Source ▸ Cache N%" |
+| `source_cached` | badge, muted | a part of the file is ours (what was watched), nothing moves; muted, not "paused": a link has nothing to fetch on its own |
+| `source_unavailable` | badge, red | the source or the store refused (class `X-Link-Error`; thp's bare 403 is `blocked`); outranks the cache; reason after " · ", hint is the pre-check's text; with a viewer on the chain the origin node is red |
+
+Reused keys: `cached` / `cached_flow` (no source); `cached_tier` only at
+`state: "ok"`, otherwise `tier` ("up to N times"); `checking` only before the
+stream; `stalled` with the link's hint; `idle_torrent` (nothing cached, nothing
+moving: muted "Waiting", as a torrent); `status_unknown` with no hint (a
+torrent's says "torrent status").
+
+`statsWatch` for a link: no `judgeSwarm`; the stream is reopened at any progress
+(within 5 in a row), the speed is `source.rate`; a read without cache
+(`completed: 0`, `rate > 0`) is `caching` 0%; a 404 (an old link-seeder) is
+`status_unknown`; a bare 403 is `blocked` on any open; a link export without
+`torrent_client_stat` is unknown, not "cached". Vault is read neither by the
+page nor by the stream.
+
+The sentence of a refusal class is one table, `statusview.LinkHintKey`
+(`services/statusview/link.go`); the copy in `lib/player/network-recovery.js` is
+held to it by `TestPlayerLinkCardKeysAreTheCards`.
+
+| Class | Hint | Badge reason |
+|---|---|---|
+| `off` | link.unavailable | links from this site are turned off |
+| `unreachable` | link.unreachable | site not responding |
+| `busy` | link.sourceBusy | source busy |
+| `changed` | link.changed | file changed or removed |
+| `gone` | link.gone | file changed or removed |
+| `denied` | link.denied | access denied |
+| `blocked` | link.blocked | file blocked |
+| `no_range` | link.norange | site serves only the whole file |
+| other | link.unavailable | none |
+
+Preview: `?debug_status=caching&link=1&host=files.example.org&source_state=ok|<class>`
+(`rate` is the source's speed). The query of every link state is in
+`handlers/resource/debug_states_test.go`.
+
+**Rollout order.** web-ui first, link-seeder after, never the other way: an old
+web-ui reads the new link-seeder stream as a swarm. The frame says
+`live: false`, so the old `judgeSwarm` never reaches "no seeds": the page
+shows a "Swarm" chain while bytes move and "Caching paused N%" otherwise (or
+idle, or cached), wrong either way. A new web-ui on an old link-seeder gets a
+404 on `?stats` and draws `status_unknown`. One link-seeder serves prod and
+stage, so prod and stage web-ui both go before it, on the same day: a prod
+web-ui left behind draws those wrong states on every link page in prod until
+it catches up (spec §7). Rollback is the mirror: web-ui goes below this change
+only together with link-seeder (spec §7); link-seeder alone can roll back at any
+time, because the new web-ui reads its 404 as `status_unknown`.
 
 ## Your speed and the plan limit (2026-09)
 

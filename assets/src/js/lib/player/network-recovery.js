@@ -242,7 +242,7 @@ export function retryAfterMs(data, now = Date.now()) {
 // X-Link-Error (its closed set) -- the text of the pre-check's card of the
 // same class. TestPlayerLinkCardKeysAreTheCards (jobs/scripts) holds the two
 // together.
-// ponytail: copy of linkSourceData's Key column (jobs/scripts/link_gate.go); one source once the classes grow
+// ponytail: copy of statusview.LinkHintKey (services/statusview/link.go); TestPlayerLinkCardKeysAreTheCards holds them together
 export const LINK_CARD_KEYS = {
     gone: 'link.gone', denied: 'link.denied', changed: 'link.changed', no_range: 'link.norange', blocked: 'link.blocked',
     refused: 'link.unavailable', unreachable: 'link.unreachable', busy: 'link.sourceBusy', off: 'link.unavailable', verdict: 'link.unavailable',

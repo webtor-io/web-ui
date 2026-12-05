@@ -13,6 +13,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/statusview"
 )
 
 // linkPrecheckTimeout bounds the one-byte question to a link's source.
@@ -76,17 +77,18 @@ type LinkSourceData struct {
 	Resubmit
 }
 
-// linkCards: the card of each class; any other class reads as "other".
+// linkCards: the heading and buttons of each class; any other class reads as
+// "other". Key comes from statusview.LinkHintKey, the one table the status shares.
 var linkCards = map[string]LinkSourceData{
-	"gone":        {Key: "link.gone", Title: "link.title"},
-	"denied":      {Key: "link.denied", Title: "link.title", Retry: true},
-	"changed":     {Key: "link.changed", Title: "link.title", NewVersion: true},
-	"no_range":    {Key: "link.norange", Title: "link.title"},
-	"blocked":     {Key: "link.blocked", Title: "link.title"},
-	"refused":     {Key: "link.unavailable", Title: "link.title"},
-	"unreachable": {Key: "link.unreachable", Title: "link.titleWait", Retry: true},
-	"busy":        {Key: "link.sourceBusy", Title: "link.titleWait", Retry: true},
-	"error":       {Key: "link.unavailable", Title: "link.titleWait", Retry: true},
+	"gone":        {Title: "link.title"},
+	"denied":      {Title: "link.title", Retry: true},
+	"changed":     {Title: "link.title", NewVersion: true},
+	"no_range":    {Title: "link.title"},
+	"blocked":     {Title: "link.title"},
+	"refused":     {Title: "link.title"},
+	"unreachable": {Title: "link.titleWait", Retry: true},
+	"busy":        {Title: "link.titleWait", Retry: true},
+	"error":       {Title: "link.titleWait", Retry: true},
 }
 
 // linkSourceData is the card of class (off, verdict and other read alike:
@@ -94,8 +96,9 @@ var linkCards = map[string]LinkSourceData{
 func linkSourceData(class string) LinkSourceData {
 	d, ok := linkCards[class]
 	if !ok {
-		d = LinkSourceData{Key: "link.unavailable", Title: "link.titleWait"}
+		d = LinkSourceData{Title: "link.titleWait"}
 	}
 	d.Class = class
+	d.Key = statusview.LinkHintKey(class)
 	return d
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -385,5 +387,75 @@ func TestStatusStream_EveryMessageSaysSomethingNew(t *testing.T) {
 				t.Errorf("%d messages", count)
 			}
 		})
+	}
+}
+
+func linkFrameJSON(pct int, state string, rate int) string {
+	return fmt.Sprintf(`{"total":104857600,"completed":%d,"peers":0,"seeders":0,"leechers":0,"status":1,"live":false,`+
+		`"source":{"host":"files.example.org","state":%q,"rate":%d,"checked_at":1796474400}}`, 104857600*pct/100, state, rate)
+}
+
+func linkStream(t *testing.T, node *fakeNode, v statusVault) <-chan map[string]any {
+	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
+	srv := statusServer(t, h, "free", "5M")
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	t.Cleanup(cancel)
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+linkPageID+"/status?_csrf=tok&session=1")
+	return msgs
+}
+
+// A link-seeder from before the status stream answers ?stats 404 -- a
+// torrent seeder's "cached". For a link it is "status unknown", with no
+// word about a torrent (every link page read "cached" until 2026-12).
+func TestStatusStream_LinkSeederWithoutTheStreamReadsUnknown(t *testing.T) {
+	msgs := linkStream(t, newFakeNode(t, nil, func(n *fakeNode) { n.rid, n.statsStatus = linkPageID, http.StatusNotFound }), nil)
+	m := until(t, msgs, 5*time.Second, "the first status", func(m map[string]any) bool { return m["view"] != nil })
+	if m["state"] != "unknown" || get(m, "view", "key") != statusview.KeyUnknown || get(m, "view", "hint") != nil {
+		t.Errorf("%v %v %v", m["state"], get(m, "view", "key"), get(m, "view", "hint"))
+	}
+}
+
+// rest-api's export of a link without torrent_client_stat -- a torrent's
+// "cached" -- says nothing about a link's source or cache: "status unknown".
+func TestStatusStream_LinkExportWithoutTheStatReadsUnknown(t *testing.T) {
+	msgs := linkStream(t, newFakeNode(t, nil, func(n *fakeNode) { n.rid = linkPageID }), nil)
+	m := until(t, msgs, 5*time.Second, "the first status", func(m map[string]any) bool { return m["view"] != nil })
+	if m["state"] != "unknown" || get(m, "view", "key") != statusview.KeyUnknown {
+		t.Errorf("%v %v", m["state"], get(m, "view", "key"))
+	}
+}
+
+// thp's gate on a banned ID is a bare 403: for a link, "file blocked".
+func TestStatusStream_LinkBannedReadsBlocked(t *testing.T) {
+	msgs := linkStream(t, newFakeNode(t, nil, func(n *fakeNode) { n.rid, n.statsStatus = linkPageID, http.StatusForbidden }), nil)
+	m := until(t, msgs, 5*time.Second, "the first status", func(m map[string]any) bool { return m["view"] != nil })
+	if get(m, "view", "key") != statusview.KeySourceUnavailable || get(m, "view", "badge", "label") != "Source unavailable · file blocked" {
+		t.Errorf("%v %v", get(m, "view", "key"), get(m, "view", "badge", "label"))
+	}
+}
+
+// A link's frames draw the source -- the chain while link-seeder reads it,
+// red once it refuses -- and Vault, which keeps no links, is never asked.
+func TestStatusStream_LinkFramesDrawTheSource(t *testing.T) {
+	node := newFakeNode(t, nil, func(n *fakeNode) {
+		n.rid = linkPageID
+		n.stats = []statFrame{{0, linkFrameJSON(43, "ok", 3355443)}, {2 * time.Second, linkFrameJSON(43, "unreachable", 0)}}
+	})
+	calls := &atomic.Int32{}
+	msgs := linkStream(t, node, blockingVault{calls})
+	m := until(t, msgs, 5*time.Second, "the source moving", func(m map[string]any) bool { return get(m, "view", "key") == statusview.KeySourceCaching })
+	if get(m, "view", "mode") != statusview.ModeChain || get(m, "view", "nodes", 0, "kind") != "origin" {
+		t.Errorf("source_caching: %v", m["view"])
+	}
+	// 3355443 B/s is 25.6 Mbit/s: "26 Mbps", as a torrent's swarm.
+	if s, _ := get(m, "view", "segs", 0, "speed").(string); !strings.Contains(s, "26") {
+		t.Errorf("speed %q", s)
+	}
+	m = until(t, msgs, 5*time.Second, "the refusal", func(m map[string]any) bool { return get(m, "view", "key") == statusview.KeySourceUnavailable })
+	if get(m, "view", "badge", "label") != "Source unavailable · site not responding" {
+		t.Errorf("badge %v", get(m, "view", "badge", "label"))
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("Vault asked %d times for a link", n)
 	}
 }

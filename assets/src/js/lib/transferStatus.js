@@ -231,7 +231,8 @@ export function playerLabel(view, env = {}) {
 // flowing with no verdict on what binds them (active, cached_flow -- right
 // after the answer that is exactly the gap before thp's verdict), no viewer
 // on the chain, a gap in the data, no view.
-const OTHER_CAUSES = new Set(['swarm', 'noseed', 'missing', 'missing_idle', 'vault_missing', 'stalled', 'checking']);
+// source_unavailable  a link's source refusing (a plan would not end the wait)
+const OTHER_CAUSES = new Set(['swarm', 'noseed', 'source_unavailable', 'missing', 'missing_idle', 'vault_missing', 'stalled', 'checking']);
 
 export function playerCause(view) {
     const k = view && view.key;
@@ -309,8 +310,9 @@ export function upsellElsewhere(doc = document) {
 
 // BOX_GOES: the states whose offer would be false, where an up box goes --
 // no seeders (the red badge: nothing comes faster from a swarm that is not
-// there) and Vault failing the torrent.
-export const BOX_GOES = new Set(['noseed', 'vault_failed']);
+// there), a link's source refusing (a plan would not end the wait) and Vault
+// failing the torrent.
+export const BOX_GOES = new Set(['noseed', 'source_unavailable', 'vault_failed']);
 
 // BOX_QUIET_HINTS: the states whose hint is not drawn above an up box -- they
 // name no cause, only that nobody downloads it now (paused) or that the data

@@ -9,13 +9,13 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 )
 
-// newTestStatsWatch: every connect succeeds with a fresh stream the test
-// never writes to (frames go in through frame), counted in dials; jitter
-// pinned to the middle of its range (factor 1).
-func newTestStatsWatch() (*statsWatch, *fakeClock, *atomic.Int32) {
+// newTestStatsWatch watches rid: every connect succeeds with a fresh stream
+// the test never writes to (frames go in through frame), counted in dials;
+// jitter pinned to the middle of its range (factor 1).
+func newTestStatsWatch(rid string) (*statsWatch, *fakeClock, *atomic.Int32) {
 	clk := &fakeClock{}
 	dials := &atomic.Int32{}
-	w := newStatsWatch("res", func(context.Context) statsConn {
+	w := newStatsWatch(rid, func(context.Context) statsConn {
 		dials.Add(1)
 		return statsConn{ch: make(chan api.EventData), msg: "connected"}
 	}, clk.after)
@@ -45,7 +45,7 @@ func statsEvent(done, seeders, peers int) api.EventData {
 // come back at once.
 func TestStatsWatch_ReconnectUsesTheJitteredBackoff(t *testing.T) {
 	ctx := context.Background()
-	w, clk, _ := newTestStatsWatch()
+	w, clk, _ := newTestStatsWatch("res")
 	w.dial(ctx)
 	t0 := time.Now()
 	w.result(ctx, recvStats(t, w), t0)
@@ -69,7 +69,7 @@ func TestStatsWatch_ReconnectUsesTheJitteredBackoff(t *testing.T) {
 // gone (this used to log a "context canceled" Warn for every one).
 func TestStatsWatch_NoDialAfterCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	w, clk, dials := newTestStatsWatch()
+	w, clk, dials := newTestStatsWatch("res")
 	w.dial(ctx)
 	t0 := time.Now()
 	w.result(ctx, recvStats(t, w), t0)
@@ -107,7 +107,7 @@ func TestStatsWatch_PlannedClosesKeepTheStatus(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := context.Background()
-			w, clk, dials := newTestStatsWatch()
+			w, clk, dials := newTestStatsWatch("res")
 			w.dial(ctx)
 			now := time.Now()
 			w.result(ctx, recvStats(t, w), now)
@@ -150,7 +150,7 @@ func TestStatsWatch_PlannedClosesKeepTheStatus(t *testing.T) {
 // at 100%).
 func TestStatsWatch_ShortStreamWithoutProgressIsNotReopened(t *testing.T) {
 	ctx := context.Background()
-	w, clk, _ := newTestStatsWatch()
+	w, clk, _ := newTestStatsWatch("res")
 	w.dial(ctx)
 	t0 := time.Now()
 	w.result(ctx, recvStats(t, w), t0)
@@ -159,7 +159,7 @@ func TestStatsWatch_ShortStreamWithoutProgressIsNotReopened(t *testing.T) {
 	if clk.pending() != 0 || w.last != nil {
 		t.Errorf("young stream, no progress: pending %d, last %v", clk.pending(), w.last)
 	}
-	w, clk, _ = newTestStatsWatch()
+	w, clk, _ = newTestStatsWatch("res")
 	w.dial(ctx)
 	w.result(ctx, recvStats(t, w), t0)
 	w.frame(statsEvent(100, 3, 5), t0)
@@ -177,7 +177,7 @@ func TestStatsWatch_ShortStreamWithoutProgressIsNotReopened(t *testing.T) {
 // took the plan's card with it (noseed is one of the states it goes on).
 func TestStatsWatch_ReconnectStartsTheNoSeedersWindowOver(t *testing.T) {
 	ctx := context.Background()
-	w, clk, _ := newTestStatsWatch()
+	w, clk, _ := newTestStatsWatch("res")
 	w.dial(ctx)
 	t0 := time.Now()
 	w.result(ctx, recvStats(t, w), t0)
@@ -196,5 +196,135 @@ func TestStatsWatch_ReconnectStartsTheNoSeedersWindowOver(t *testing.T) {
 	}
 	if st := w.status(nil, nil, back.Add(noSeedersAfter+time.Second)); !st.NoSeeders {
 		t.Errorf("an empty swarm for %v of the new stream: want no seeders", noSeedersAfter+time.Second)
+	}
+}
+
+// linkFrame is link-seeder's frame of a 100 MiB file, done MiB in the cache.
+func linkFrame(done int, state string, rate int64) api.EventData {
+	no := false
+	return api.EventData{Total: 100 << 20, Completed: done << 20, Status: 1, Live: &no,
+		Source: &api.SourceStat{Host: "files.example.org", State: state, Rate: rate, CheckedAt: 1796474400}}
+}
+
+func openLinkWatch(t *testing.T) (*statsWatch, *fakeClock, time.Time) {
+	w, clk, _ := newTestStatsWatch(linkPageID)
+	w.dial(context.Background())
+	t0 := time.Now()
+	w.result(context.Background(), recvStats(t, w), t0)
+	return w, clk, t0
+}
+
+// A link has no swarm: 40 s of frames with nobody in them -- even read as
+// live -- are neither "no seeders" nor "paused".
+func TestStatsWatch_LinkHasNoSwarmVerdicts(t *testing.T) {
+	w, _, t0 := openLinkWatch(t)
+	for i := 0; i <= 40; i++ {
+		ev := linkFrame(43, "ok", 0)
+		ev.Live = nil
+		w.frame(ev, t0.Add(time.Duration(i)*time.Second))
+	}
+	st := w.status(nil, nil, t0.Add(41*time.Second))
+	if st.State != "caching" || st.NoSeeders || st.Paused || st.Checking || !st.link || st.sourceState != "ok" || st.host != "files.example.org" {
+		t.Errorf("%+v", st)
+	}
+}
+
+// The arrow source → cache is link-seeder's read rate, not Completed's
+// growth (4 MiB chunks, reads nobody keeps); a closed stream has none.
+func TestStatsWatch_LinkRateIsTheSourceRate(t *testing.T) {
+	w, _, t0 := openLinkWatch(t)
+	w.frame(linkFrame(40, "ok", 3355443), t0)
+	w.frame(linkFrame(44, "ok", 3355443), t0.Add(time.Second))
+	w.tick(t0.Add(2 * time.Second))
+	if st := w.status(nil, nil, t0.Add(2*time.Second)); st.Rate != 3355443 {
+		t.Errorf("rate %v, want the source's 3355443", st.Rate)
+	}
+	w.closed(context.Background(), t0.Add(3*time.Second))
+	if st := w.status(nil, nil, t0.Add(3*time.Second)); st.Rate != 0 || st.State != "caching" {
+		t.Errorf("closed: %s at %v, want the last state and no rate", st.State, st.Rate)
+	}
+}
+
+// link-seeder never ends the stream at 100%: only the stream notices a
+// whole file's source "changed" or "gone". Every close is reopened.
+func TestStatsWatch_LinkReopensWhateverTheProgress(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		done  int
+		lived time.Duration
+		want  string
+	}{
+		{"whole, closed young", 100, 10 * time.Second, "cached"},
+		{"whole, at the 30-minute cap", 100, 30 * time.Minute, "cached"},
+		{"partial, nothing moved", 43, 10 * time.Second, "caching"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, clk, t0 := openLinkWatch(t)
+			w.frame(linkFrame(c.done, "ok", 0), t0)
+			if w.frame(api.EventData{Status: api.StatTerminated}, t0.Add(c.lived-time.Second)) {
+				t.Error("the pod's shutdown frame read as stats")
+			}
+			w.closed(context.Background(), t0.Add(c.lived))
+			if clk.pending() != 1 {
+				t.Fatalf("pending %d, want the reopen", clk.pending())
+			}
+			if st := w.status(nil, nil, t0.Add(c.lived)); st.State != c.want {
+				t.Errorf("state %s, want %s", st.State, c.want)
+			}
+		})
+	}
+}
+
+// Read but nothing kept (cache off, no-store, over budget, the first chunk):
+// the source moves, the cache is at 0%.
+func TestStatsWatch_LinkReadWithNothingKept(t *testing.T) {
+	w, _, t0 := openLinkWatch(t)
+	w.frame(linkFrame(0, "ok", 2000000), t0)
+	if st := w.status(nil, nil, t0); st.State != "caching" || st.Progress != 0 || st.Rate != 2000000 {
+		t.Errorf("reading: %s %v%% at %v", st.State, st.Progress, st.Rate)
+	}
+	w.frame(linkFrame(0, "ok", 0), t0.Add(time.Second))
+	if st := w.status(nil, nil, t0.Add(time.Second)); st.State != "idle" {
+		t.Errorf("still: %s, want idle", st.State)
+	}
+}
+
+// The source's word follows every frame and every open: red while it
+// refuses, back to ok on the next frame that says so.
+func TestStatsWatch_LinkSourceRecovers(t *testing.T) {
+	ctx := context.Background()
+	w, _, t0 := openLinkWatch(t)
+	state := func(at time.Time) string { return w.status(nil, nil, at).sourceState }
+	w.frame(linkFrame(43, "off", 0), t0)
+	if s := state(t0); s != "off" {
+		t.Errorf("off: %q", s)
+	}
+	w.frame(linkFrame(43, "ok", 0), t0.Add(time.Second))
+	if s := state(t0.Add(time.Second)); s != "ok" {
+		t.Errorf("back: %q", s)
+	}
+	// A ban lands: thp's gate answers the reopen with a bare 403.
+	w.closed(ctx, t0.Add(2*time.Second))
+	w.result(ctx, statsConn{msg: "stats SSE failed: stats returned status 403", class: "blocked"}, t0.Add(4*time.Second))
+	if st := w.status(nil, nil, t0.Add(4*time.Second)); st.sourceState != "blocked" || st.State != "caching" {
+		t.Errorf("banned: %q %s", st.sourceState, st.State)
+	}
+	w.result(ctx, statsConn{ch: make(chan api.EventData), msg: "connected"}, t0.Add(10*time.Second))
+	w.frame(linkFrame(43, "ok", 0), t0.Add(10*time.Second))
+	if s := state(t0.Add(10 * time.Second)); s != "ok" {
+		t.Errorf("lifted: %q", s)
+	}
+	fresh, _, _ := newTestStatsWatch(linkPageID)
+	fresh.result(ctx, statsConn{msg: "stats SSE failed: stats returned status 403", class: "blocked"}, t0)
+	// Nothing known of the cache: "unknown", not a muted «Ожидает».
+	if st := fresh.status(nil, nil, t0); st.sourceState != "blocked" || st.State != "unknown" {
+		t.Errorf("banned at open: %q %s", st.sourceState, st.State)
+	}
+}
+
+func TestViewTorrent_CarriesTheLink(t *testing.T) {
+	vt := (&TorrentStatus{State: "caching", link: true, host: "files.example.org", sourceState: "busy"}).viewTorrent(false)
+	if !vt.Link || vt.Host != "files.example.org" || vt.SourceState != "busy" {
+		t.Errorf("%+v", vt)
 	}
 }

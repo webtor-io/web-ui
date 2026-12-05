@@ -163,6 +163,20 @@ type EventData struct {
 	MissingUnchanged  bool         `json:"missing_unchanged"`
 	WantedMissing     int          `json:"wanted_missing"`
 	ReaderMissing     int          `json:"reader_missing"`
+	// Source is link-seeder's view of a web link's origin; a seeder's frame
+	// has none (nil). A link is known by its ID's class (links.Is), not by
+	// this field: it is read only for the host, the state and the rate.
+	Source *SourceStat `json:"source"`
+}
+
+// SourceStat is link-seeder's last word on a link's source: its host, the
+// state of the last request to it (ok or an X-Link-Error class), the bytes/s
+// read from it, and when it was last asked (unix seconds).
+type SourceStat struct {
+	Host      string `json:"host"`
+	State     string `json:"state"`
+	Rate      int64  `json:"rate"`
+	CheckedAt int64  `json:"checked_at"`
 }
 
 // StatTerminated is EventData.Status for the seeder's StatReply_TERMINATED:
@@ -171,6 +185,18 @@ type EventData struct {
 // nothing else -- every counter zero -- so it is not stats at all
 // (torrent-web-seeder services/stat.go StatStream).
 const StatTerminated = 3
+
+// StatsError is a non-200, non-404 answer to ?stats: its status and
+// link-seeder's class of the refusal (X-Link-Error; empty for the proxy's
+// bare 403 on a banned ID and for a seeder).
+type StatsError struct {
+	Status    int
+	LinkError string
+}
+
+func (e *StatsError) Error() string {
+	return fmt.Sprintf("stats returned status %d", e.Status)
+}
 
 // PieceRange is a half-open run [Start, End) of piece positions.
 type PieceRange struct {
@@ -1248,7 +1274,7 @@ func (s *Api) Stats(ctx context.Context, u string) (chan EventData, error) {
 	}
 	if res.StatusCode != http.StatusOK {
 		_ = res.Body.Close()
-		return nil, errors.Errorf("stats returned status %d", res.StatusCode)
+		return nil, &StatsError{Status: res.StatusCode, LinkError: res.Header.Get("X-Link-Error")}
 	}
 	ch := make(chan EventData)
 	go func() {

@@ -97,6 +97,14 @@ test('a dimmed node ("?", Vault waiting) dims its icon and outline, never its wo
     }
 });
 
+// A link's source: its host under the pill reads at 4.5:1, gives way with an
+// ellipsis, and is gone on the compact chain (the caption says "source").
+test('a link\'s host under its source reads at 4.5:1 and is gone on the compact chain', () => {
+    readable('the source\'s host', hex(rule('.tx-host').color), CARD);
+    assert.equal(rule('.tx-host')['text-overflow'], 'ellipsis');
+    assert.equal(rule('.tx-host', ['@container']).display, 'none');
+});
+
 test('a pledge\'s "Expiring" says how long is left at 4.5:1 and 11px', () => {
     const doc = new JSDOM(VAULT).window.document;
     const td = doc.querySelector('[data-tone="pink"]').closest('td');

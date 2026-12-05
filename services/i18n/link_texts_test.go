@@ -61,3 +61,31 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 		t.Errorf("en: library.links = %q, want lower case \"links\"", got)
 	}
 }
+
+// The link's transfer status (services/statusview): every text in every
+// locale, with exactly the placeholders its template fills.
+var linkStatusKeys = map[string][]string{
+	"resource.status.sourceUnavailable": nil, "resource.status.sourceReason.off": nil,
+	"resource.status.sourceReason.unreachable": nil, "resource.status.sourceReason.busy": nil,
+	"resource.status.sourceReason.changed": nil, "resource.status.sourceReason.denied": nil,
+	"resource.status.sourceReason.blocked": nil, "resource.status.sourceReason.norange": nil,
+	"resource.status.inCache": {"{{.Pct}}"}, "resource.status.chain.originCaption": nil,
+	"resource.status.chain.originDown": nil, "resource.status.details.originUp": {"{{.Host}}"},
+	"resource.status.details.originDown": {"{{.Host}}"}, "resource.status.details.originDownWhy": {"{{.Host}}", "{{.Reason}}"},
+	"resource.status.details.linkCacheSub": nil, "resource.status.hint.sourceStalled": nil,
+}
+
+func TestLinkStatusTextsInEveryLocale(t *testing.T) {
+	for lang, msgs := range localeFiles(t) {
+		for k, holes := range linkStatusKeys {
+			v := msgs[k]
+			ok := strings.TrimSpace(v) != "" && strings.Count(v, "{{") == len(holes)
+			for _, h := range holes {
+				ok = ok && strings.Count(v, h) == 1
+			}
+			if !ok {
+				t.Errorf("%s: %s = %q", lang, k, v)
+			}
+		}
+	}
+}

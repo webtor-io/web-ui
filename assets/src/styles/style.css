@@ -153,6 +153,33 @@ html {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A link's source (data-kind="origin"): its host under the pill on the full
+   chain, gone in the compact one (the caption says "source" there); it gives
+   way with an ellipsis like the swarm's value. */
+.tx-node[data-kind="origin"] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tx-node[data-kind="origin"] .tx-pill {
+  max-width: 100%;
+}
+.tx-host {
+  display: block;
+  max-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 14px;
+  color: #94a3b8;
+}
+.tx-chain:has(.tx-node:not([hidden]) .tx-host) {
+  align-items: flex-start;
+}
+.tx-chain:has(.tx-node:not([hidden]) .tx-host) .tx-seg {
+  margin-top: 3px;
+}
 .tx-pill {
   display: inline-flex;
   align-items: center;
@@ -931,8 +958,14 @@ html {
   .tx-cap {
     display: block;
   }
+  .tx-host {
+    display: none;
+  }
   .tx-seg {
     min-width: 0;
+  }
+  .tx-chain:has(.tx-node:not([hidden]) .tx-host) .tx-seg {
+    margin-top: 0;
   }
   .tx-trk {
     flex-direction: column;

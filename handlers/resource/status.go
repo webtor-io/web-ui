@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 	csrf "github.com/utrack/gin-csrf"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	uclaims "github.com/webtor-io/web-ui/services/claims"
@@ -112,6 +113,10 @@ type TorrentStatus struct {
 	// settling: the stream has watched the swarm for less than settleAfter
 	// and not seen it move yet (statusview.Torrent.Settling).
 	settling bool
+	// link: a web link's status (statsWatch.linkStatus) -- the source's host
+	// and word (statusview.Torrent.Host/SourceState) instead of a swarm.
+	link              bool
+	host, sourceState string
 }
 
 // movingFor: the swarm moves while its bytes arrive -- Completed grew at most
@@ -275,6 +280,8 @@ type TorrentStatsData struct {
 	Availability      float64
 	WantedMissing     int
 	ReaderMissing     int
+	// Source is a link's source as the last frame said it; nil for a torrent.
+	Source *api.SourceStat
 }
 
 // whole: every byte of the torrent is in the cache.
@@ -538,7 +545,16 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 }
 
 // prepareInitialStatus computes the initial status for SSR (vault DB only, no SSE connection).
-func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string) *TorrentStatus {
+// A link's is idle with its source's host (link, rest-api's; nil: none):
+// Vault keeps no links.
+func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string, link *api.ResourceLink) *TorrentStatus {
+	if links.Is(resourceID) {
+		st := &TorrentStatus{State: "idle", link: true}
+		if link != nil {
+			st.host = link.Host
+		}
+		return st
+	}
 	if s.statusVault == nil {
 		return &TorrentStatus{State: "idle"}
 	}
@@ -844,6 +860,9 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		ReaderMissing:     t.readerMissing,
 		Settling:          t.settling,
 		CacheProgress:     t.cachePct,
+		Link:              t.link,
+		Host:              t.host,
+		SourceState:       t.sourceState,
 	}
 }
 
@@ -859,7 +878,8 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 // availability=0.73 says the seeder knows it (that share of the file is
 // there), debug_missing=holes paints the pieces nobody has (hatched), and
 // wanted_missing / reader_missing count the wanted ones and the ones an open
-// reader waits on. The JS client forwards these params from the page URL.
+// reader waits on. link=1 previews a web link's source: host=<host>,
+// source_state=<ok|class>, the source's speed is rate. The JS client forwards these params from the page URL.
 // Inert under GIN_MODE=release, like the other debug switches.
 func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	if gin.Mode() == gin.ReleaseMode {
@@ -875,6 +895,7 @@ func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	f := func(k string) float64 { v, _ := strconv.ParseFloat(c.Query(k), 64); return v }
 	st := &TorrentStatus{State: state, Progress: f("progress"), Seeders: n("seeders"), Leechers: n("leechers"), Peers: n("peers"), Rate: f("rate"), Paused: state == "caching" && c.Query("paused") == "1", NoSeeders: state == "caching" && c.Query("noseeders") == "1", Checking: state == "caching" && c.Query("checking") == "1"}
 	st.swarmKnown = c.Query("seeders") != "" || c.Query("peers") != "" || st.NoSeeders
+	st.link, st.host, st.sourceState = c.Query("link") == "1", c.Query("host"), c.Query("source_state")
 	if c.Query("availability") != "" {
 		st.availKnown, st.availability = true, f("availability")
 		st.wantedMissing, st.readerMissing = n("wanted_missing"), n("reader_missing")
@@ -1120,8 +1141,10 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		return !msg.end
 	}
 
-	// Fetch vault state before first send to avoid idle→vaulted flicker
-	if s.statusVault != nil {
+	// Fetch vault state before first send to avoid idle→vaulted flicker.
+	// Vault keeps no links: a link's status never asks it.
+	vaultOn := s.statusVault != nil && !links.Is(resourceID)
+	if vaultOn {
 		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
 	}
 
@@ -1166,7 +1189,7 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		case <-ticker.C:
 
 			vaultTick++
-			if s.statusVault != nil && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
+			if vaultOn && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
 				lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, lastDBResource, lastAPIResource)
 			}
 

@@ -2,12 +2,14 @@ package resource
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"time"
 
 	log "github.com/sirupsen/logrus"
 
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/ratemeter"
@@ -77,10 +79,14 @@ type statsWatch struct {
 	// guess (statusLoop holds the first message back).
 	answered  bool
 	stopRetry func() bool
+	// link: rid is a web link (link-seeder's stream: a source, no swarm --
+	// linkStatus). class: the last open's refusal (statsConn.class).
+	link  bool
+	class string
 }
 
 func newStatsWatch(rid string, connect func(ctx context.Context) statsConn, after afterFunc) *statsWatch {
-	return &statsWatch{rid: rid, connect: connect, after: after, jitter: rand.Float64, results: make(chan statsConn, 1), rate: ratemeter.New(0.4)}
+	return &statsWatch{rid: rid, link: links.Is(rid), connect: connect, after: after, jitter: rand.Float64, results: make(chan statsConn, 1), rate: ratemeter.New(0.4)}
 }
 
 // dial connects off the loop and reports on results. A result nobody will
@@ -97,6 +103,7 @@ func (w *statsWatch) dial(ctx context.Context) {
 
 // result folds a connection attempt into the watch.
 func (w *statsWatch) result(ctx context.Context, res statsConn, now time.Time) {
+	w.class = res.class
 	w.ch = res.ch
 	log.WithField("resourceID", w.rid).WithField("connected", res.ch != nil).WithField("msg", res.msg).Info("status: stats connection result")
 	if res.ch != nil {
@@ -197,6 +204,7 @@ func (w *statsWatch) frame(ev api.EventData, now time.Time) bool {
 		Availability:      ev.Availability,
 		WantedMissing:     ev.WantedMissing,
 		ReaderMissing:     ev.ReaderMissing,
+		Source:            ev.Source,
 	}
 	log.WithField("resourceID", w.rid).WithField("completed", ev.Completed).WithField("total", ev.Total).WithField("peers", ev.Peers).WithField("seeders", ev.Seeders).WithField("leechers", ev.Leechers).Debug("status: got stats event")
 	return true
@@ -221,12 +229,13 @@ func (w *statsWatch) closed(ctx context.Context, now time.Time) {
 		w.reconnects = 0
 	}
 	switch {
-	case w.last != nil && w.last.whole():
+	case !w.link && w.last != nil && w.last.whole():
 		// The seeder closes the stream once the torrent is complete:
 		// nothing is left to reconnect for, and nothing to forget either
 		// -- the torrent is in the cache. Forgotten, it read "idle"
 		// ("Webtor ожидает" on 5461f58a…, 2026-09-25). Nothing moves on
-		// it any more.
+		// it any more. Not a link's: link-seeder never ends at 100%, and
+		// only its stream notices a whole file's source changed or gone.
 		l.Info("status: stats stream ended, torrent complete")
 		w.last.Rate, w.last.Active = 0, nil
 	case w.reopenable(now):
@@ -246,8 +255,12 @@ func (w *statsWatch) closed(ctx context.Context, now time.Time) {
 // reopenable: a closed stream (or a failed reopen) is worth another try --
 // within the budget, for a torrent not yet whole; after a stream that
 // lived, whatever the progress, otherwise only for a download in progress
-// (shouldReconnect).
+// (shouldReconnect). A link's is reopened whatever the progress, within
+// the budget (a stream that lived gives it back, as a torrent's).
 func (w *statsWatch) reopenable(now time.Time) bool {
+	if w.link {
+		return w.reconnects < statsRetries
+	}
 	if w.planned {
 		return w.last != nil && !w.last.whole() && w.reconnects < statsRetries
 	}
@@ -282,6 +295,9 @@ func (w *statsWatch) tick(now time.Time) {
 // what the stream says, with the caching verdicts. settling is the
 // stream's half of it -- the view's hold has the other (statusLoop).
 func (w *statsWatch) status(db *vaultModels.Resource, apiRes *vault.Resource, now time.Time) *TorrentStatus {
+	if w.link {
+		return w.linkStatus()
+	}
 	if w.last != nil {
 		// Zero over a closed stream too: we do not know, as for the
 		// caching verdicts below.
@@ -322,6 +338,30 @@ func (w *statsWatch) status(db *vaultModels.Resource, apiRes *vault.Resource, no
 	return status
 }
 
+// linkStatus is a link's status: the cache's share from link-seeder's frames,
+// the source's word and read rate -- no Vault, no swarm verdicts, no meter.
+func (w *statsWatch) linkStatus() *TorrentStatus {
+	st := resolveCachingState(w.last)
+	if st.State == "idle" && w.unavailable {
+		st.State = "unknown"
+	}
+	st.link, st.Rate = true, 0
+	if w.last != nil && w.last.Source != nil {
+		st.host, st.sourceState = w.last.Source.Host, w.last.Source.State
+		if !w.stale {
+			st.Rate = float64(w.last.Source.Rate)
+		}
+	}
+	if w.class != "" {
+		st.sourceState = w.class
+	}
+	// Read and nothing kept yet: the source moves into a cache at 0%.
+	if st.State == "idle" && st.Rate > 0 {
+		st.State = "caching"
+	}
+	return st
+}
+
 // stop cancels a pending reconnect.
 func (w *statsWatch) stop() {
 	if w.stopRetry != nil {
@@ -332,12 +372,14 @@ func (w *statsWatch) stop() {
 // statsConn is one attempt at the stats stream: the stream (nil when not
 // connected), why not ("cached", or what failed), where the viewer's
 // /session-stats stream is (from the same export response; zero when there
-// was none) and the size the download ETA prices (0 unknown).
+// was none) and the size the download ETA prices (0 unknown). class: a
+// link's refusal at open ("blocked" for thp's bare 403), "" otherwise.
 type statsConn struct {
 	ch      <-chan api.EventData
 	msg     string
 	session sessionTarget
 	size    int64
+	class   string
 }
 
 // tryConnectStats attempts to establish an SSE connection to the torrent-http-proxy
@@ -375,9 +417,15 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 		return statsConn{msg: msg, size: size}
 	}
 	sess := sessionStatsTarget(exportResp, resourceID)
+	// A link's "cached" is a torrent's word: a link-seeder 404 or a missing
+	// stat URL says nothing about its source or cache -- "unknown".
+	link := links.Is(resourceID)
 
 	statItem, ok := exportResp.ExportItems["torrent_client_stat"]
 	if !ok || statItem.URL == "" {
+		if link {
+			return statsConn{msg: "no stats URL for a link", session: sess, size: size}
+		}
 		// No stat URL means content is cached (rest-api skips torrent_client_stat for cached content)
 		return statsConn{msg: "cached", session: sess, size: size}
 	}
@@ -389,12 +437,18 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 	ch, err := s.api.Stats(ctx, statItem.URL)
 	if err != nil {
 		// 404 from seeder means content is available (cached/vaulted)
-		if err.Error() == "cached" {
+		if !link && err.Error() == "cached" {
 			return statsConn{msg: "cached", session: sess, size: size}
 		}
 		msg := fmt.Sprintf("stats SSE failed: %v", err)
 		log.WithError(err).WithField("resourceID", resourceID).Warn("status: " + msg)
-		return statsConn{msg: msg, session: sess, size: size}
+		conn := statsConn{msg: msg, session: sess, size: size}
+		// thp's bare 403 on a banned link ID: the file is blocked.
+		var se *api.StatsError
+		if link && errors.As(err, &se) && (&api.LinkCheck{Status: se.Status, LinkError: se.LinkError}).Class() == "blocked" {
+			conn.class = "blocked"
+		}
+		return conn
 	}
 	log.WithField("resourceID", resourceID).Info("status: connected to torrent stats SSE")
 	return statsConn{ch: ch, msg: "connected", session: sess, size: size}

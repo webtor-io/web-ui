@@ -12,6 +12,7 @@ import (
 
 	uuid "github.com/satori/go.uuid"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/offer"
@@ -54,8 +55,10 @@ type txState struct {
 	StallSub string `json:"stallSub,omitempty"`
 	// OverCap is the player's data-status-over-cap: the stream job knows
 	// the file needs more than the cap.
-	OverCap bool           `json:"overCap,omitempty"`
-	Status  *TorrentStatus `json:"status"`
+	OverCap bool `json:"overCap,omitempty"`
+	// Link: a web link's state -- the JS test opens it on the link page.
+	Link   bool           `json:"link,omitempty"`
+	Status *TorrentStatus `json:"status"`
 	// SSR is partials/resource/status.html rendered for the same view: what
 	// a fresh page would show. Only for Player "none" -- the server cannot
 	// know the player and draws the download variant.
@@ -98,6 +101,9 @@ func txStates(t *testing.T) []txState {
 	stalled := statusview.Viewer{Known: true, Present: true, Stalled: true, CapMbps: 5}
 	vaulting := func(rate float64) statusview.Torrent {
 		return statusview.Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: txMbps(rate), Pieces: true}
+	}
+	link := func(state string, pct, rate float64, src string) statusview.Torrent {
+		return statusview.Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: txMbps(rate), SourceState: src}
 	}
 	rows := []row{
 		{design: "active", torrent: caching(43.4, 14, 38), viewer: flowing(12)},
@@ -150,6 +156,11 @@ func txStates(t *testing.T) []txState {
 		{design: "vaulting_gap", torrent: vaulting(0), viewer: flowing(12)},
 		{design: "caching_hls_gap", torrent: caching(43.4, 14, 0), viewer: zero, last: flowing(12)},
 		{design: "vaulting_hls_gap", torrent: vaulting(0), viewer: zero, last: flowing(12)},
+		{design: "source_caching", torrent: link("caching", 43, 26, "ok"), viewer: flowing(9)},
+		{design: "source_cached", torrent: link("caching", 43, 0, "ok"), viewer: zero},
+		{design: "source_unavailable", torrent: link("caching", 43, 0, "unreachable"), viewer: zero},
+		// Not a row of the design: the same refusal with the viewer waiting (red source on the chain).
+		{design: "source_unavailable_chain", torrent: link("caching", 43, 0, "unreachable"), viewer: stalled},
 	}
 	out := make([]txState, 0, len(rows))
 	for _, r := range rows {
@@ -171,7 +182,7 @@ func txStates(t *testing.T) []txState {
 		if player == "" {
 			player = "none"
 		}
-		out = append(out, txState{Design: r.design, Player: player, StallSub: r.stallSub, OverCap: r.overCap, Status: st})
+		out = append(out, txState{Design: r.design, Player: player, StallSub: r.stallSub, OverCap: r.overCap, Link: r.torrent.Link, Status: st})
 	}
 	return out
 }
@@ -192,6 +203,19 @@ func txTemplates(t *testing.T) *template.Template {
 		t.Fatalf("parse: %v", err)
 	}
 	return tpl
+}
+
+// txLinkPage is txPage for a web link's page: no magnet, the source's host.
+func txLinkPage() *w.Context {
+	ctx := txPage()
+	gd := ctx.Data.(*GetData)
+	st := &TorrentStatus{State: "idle", link: true, host: "files.example.org"}
+	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free", offers: txOffers{}}
+	gd.Args.ID, gd.Resource.ID, gd.Resource.MagnetURI = linkPageID, linkPageID, ""
+	gd.Resource.Link = &api.ResourceLink{Kind: "direct", Host: "files.example.org"}
+	gd.TorrentStatus = st
+	gd.StatusView = env.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0)
+	return ctx
 }
 
 // txPage is a resource page as the handler leaves it before the stream: the
@@ -392,6 +416,24 @@ func TestTransferStatusHasNoTorrentName(t *testing.T) {
 	}
 }
 
+// A link's page draws its source: the globe, and the host under the pill
+// (rendered by the page from rest-api's link; the stream never rewrites
+// it). A torrent's nodes have no host line: not a byte of theirs changes.
+func TestTransferStatusDrawsALinksSource(t *testing.T) {
+	tpl := txTemplates(t)
+	ctx := txPage()
+	lctx := txLinkPage()
+	html := txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(lctx, lctx.Data.(*GetData).StatusView))
+	for _, want := range []string{`<symbol id="tx-i-globe"`, `data-kind="origin"`, `<use href="#tx-i-globe">`, `<span class="tx-host">files.example.org</span>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	if torrent := txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, ctx.Data.(*GetData).StatusView)); strings.Contains(torrent, "tx-host") {
+		t.Error("a torrent's node has a host line")
+	}
+}
+
 // Every row of the design has a state here; a row added there fails.
 func TestTransferStatusCoversTheDesign(t *testing.T) {
 	b, err := os.ReadFile("../../docs/transfer_status.html")
@@ -423,9 +465,12 @@ const txFixtureRegen = `UPDATE_FIXTURES=1 go test ` +
 func TestTransferStatusFixturesAreCurrent(t *testing.T) {
 	tpl := txTemplates(t)
 	ctx := txPage()
-	page := "<!-- Generated by handlers/resource TestTransferStatusFixturesAreCurrent — do not edit.\n     " + txFixtureRegen + " -->\n" +
-		txRender(t, tpl, "resource/status_container", ctx) + "\n" +
-		txRender(t, tpl, "resource/status_sticky", ctx) + "\n"
+	lctx := txLinkPage()
+	header := "<!-- Generated by handlers/resource TestTransferStatusFixturesAreCurrent — do not edit.\n     " + txFixtureRegen + " -->\n"
+	pageOf := func(c *w.Context) []byte {
+		return []byte(header + txRender(t, tpl, "resource/status_container", c) + "\n" +
+			txRender(t, tpl, "resource/status_sticky", c) + "\n")
+	}
 	states := txStates(t)
 	for i := range states {
 		if states[i].Player == "none" {
@@ -437,8 +482,9 @@ func TestTransferStatusFixturesAreCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{
-		"../../assets/src/js/lib/__fixtures__/transfer-status-page.html":   []byte(page),
-		"../../assets/src/js/lib/__fixtures__/transfer-status-states.json": append(js, '\n'),
+		"../../assets/src/js/lib/__fixtures__/transfer-status-page.html":      pageOf(ctx),
+		"../../assets/src/js/lib/__fixtures__/transfer-status-link-page.html": pageOf(lctx),
+		"../../assets/src/js/lib/__fixtures__/transfer-status-states.json":    append(js, '\n'),
 	}
 	for path, got := range files {
 		if os.Getenv("UPDATE_FIXTURES") != "" {
