@@ -454,7 +454,7 @@ func TestDesignHasEveryState(t *testing.T) {
 	for _, k := range []string{KeyActive, KeyChecking, KeySwarm, KeyStalled, KeyMissing, KeyCachingOnly, KeyCachingIdle,
 		KeyCachedFlow, KeyCachedTier, KeyCached, KeyPaused, KeyNoSeed, KeyMissingIdle, KeyIdleTorrent, KeyUnknown,
 		KeyVaulting, KeyVaultingOnly, KeyVaultingIdle, KeyVaulted, KeyVaultedTier, KeyVaultedIdle, KeyVaultWait,
-		KeyVaultMissing, KeyVaultFailed,
+		KeyVaultMissing, KeyVaultFailed, KeySourceCaching, KeySourceCached, KeySourceUnavailable,
 		// KeyTier is never shown as it is: the page refines it.
 		"tier_dl", "stream_ok", "stream_stall", "stream_over"} {
 		if !have[k] {
