@@ -159,6 +159,18 @@ func eta(t *testing.T) string {
 	return nb(fmt.Sprintf("%s — около %s. С подпиской — около %s", p.Size, p.Slow, p.Fast))
 }
 
+// anonFree is the design's viewer: anonymous, free, at a cap of 5 Mbps, the
+// live storefront, the design's 1.2 GB file.
+func anonFree(tr Torrent, v Viewer) Input {
+	return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12}
+}
+
+// linkT is a link's side of the status: the sample host, the cache's share,
+// the source's read rate (Mbps) and its state.
+func linkT(state string, pct, rate float64, src string) Torrent {
+	return Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: mbpsBytes(rate), SourceState: src}
+}
+
 // designKeys reads the state keys of a design page.
 func designKeys(t *testing.T, path string) []string {
 	t.Helper()
@@ -182,9 +194,6 @@ func designKeys(t *testing.T, path string) []string {
 // participants drawn) or the badge (nothing moves: the badge the page had
 // before the chain, with the bar and the hint under it).
 func TestBuild_EveryStateOfTheDesign(t *testing.T) {
-	anonFree := func(tr Torrent, v Viewer) Input {
-		return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12}
-	}
 	missing := holes("caching", 43)
 	missing.ReaderMissing = 3
 	vaultMissing := holes("vaulting", 58)
@@ -364,6 +373,13 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			badge: "vault up+ Сохраняется 64% (9 сидов)",
 			bar:   Bar{Mode: "pieces", Tone: "vault"},
 			hint:  "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
+		// A link's (Torrent.Link), added after the approval.
+		{design: "source_caching", in: anonFree(linkT("caching", 43, 26, "ok"), flowing(9)), key: KeySourceCaching,
+			chain: "Источник [flow+ 26 Мбит/с] Кэш 43% [flow+ 9 Мбит/с] Вы", bar: Bar{Mode: "divider"}},
+		{design: "source_cached", in: anonFree(linkT("caching", 43, 0, "ok"), zero), key: KeySourceCached,
+			badge: "muted down В кэше 43%", bar: Bar{Mode: "divider"}},
+		{design: "source_unavailable", in: anonFree(linkT("caching", 43, 0, "unreachable"), zero), key: KeySourceUnavailable,
+			badge: "err warn Источник недоступен · сайт не отвечает", bar: Bar{Mode: "divider"}, hint: "Сайт не ответил."},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -1597,5 +1613,110 @@ func TestBuild_PlayingAlternative(t *testing.T) {
 		if v := Build(c); v.Playing != nil {
 			t.Errorf("%s: an alternative %+v", name, v.Playing)
 		}
+	}
+}
+
+// A link's status: no swarm and no Vault, the source it reads from in the
+// swarm's slot, and the source's refusal before anything the cache holds.
+func TestBuild_Link(t *testing.T) {
+	pending := linkT("idle", 0, 0, "")
+	pending.Pending = true
+	for _, c := range []struct {
+		name              string
+		in                Input
+		key, chain, badge string
+		hint              string
+	}{
+		{"the source refuses, the viewer waits", anonFree(linkT("caching", 43, 0, "unreachable"), stalled), KeySourceUnavailable,
+			"Источник недоступен (err) [off] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы", "", "Сайт не ответил."},
+		// Mockup 7: the red source on the chain whenever the viewer is on it,
+		// the whole file in the cache too -- link-seeder serves it only after
+		// the source confirms its version.
+		{"whole, the source refuses, the viewer waits", anonFree(linkT("cached", 100, 0, "unreachable"), stalled), KeySourceUnavailable,
+			"Источник недоступен (err) [off] Кэш (cached) [off 0 Мбит/с · ждём данные] Вы", "", "Сайт не ответил."},
+		{"waiting for the source", anonFree(linkT("caching", 43, 0, "ok"), stalled), KeyStalled,
+			"Источник [flow — Мбит/с] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы", "", "Ждём от сайта-источника нужную часть файла."},
+		{"read, nothing kept", anonFree(linkT("caching", 0, 26, "ok"), zero), KeySourceCaching, "Источник [flow+ 26 Мбит/с] Кэш 0%", "", ""},
+		{"whole, nobody watching", anonFree(linkT("cached", 100, 0, "ok"), zero), KeyCached, "", "ok check В кэше", ""},
+		{"whole, the viewer watching", anonFree(linkT("cached", 100, 0, "ok"), flowing(9)), KeyCachedFlow,
+			"Кэш (cached) [flow+ 9 Мбит/с] Вы", "", ""}, // approved mockup 3: no origin node, as a torrent's cached_flow
+		{"whole, the source refuses", anonFree(linkT("cached", 100, 0, "gone"), zero), KeySourceUnavailable, "",
+			"err warn Источник недоступен · файл изменился или удалён", "Сайт больше не отдаёт этот файл."},
+		{"a class web-ui does not know", anonFree(linkT("caching", 43, 0, "quota"), zero), KeySourceUnavailable, "",
+			"err warn Источник недоступен", "Ресурс временно недоступен."},
+		{"old link-seeder", anonFree(linkT("unknown", 0, 0, ""), zero), KeyUnknown, "", "muted unknown Статус недоступен", ""},
+		{"the page before its stream", anonFree(pending, Viewer{}), KeyChecking, "", "cyan dots Проверяем активность…", ""},
+		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "muted idle Ожидает", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := Build(c.in)
+			if v.Key != c.key {
+				t.Fatalf("key %q, want %q", v.Key, c.key)
+			}
+			if c.chain != "" && (v.Mode != ModeChain || chain(v) != c.chain) {
+				t.Errorf("%s chain\n got %s\nwant %s", v.Mode, chain(v), c.chain)
+			}
+			if c.badge != "" && (v.Mode != ModeBadge || badge(v) != c.badge) {
+				t.Errorf("%s badge\n got %s\nwant %s", v.Mode, badge(v), c.badge)
+			}
+			if nb(v.Hint) != c.hint {
+				t.Errorf("hint %q, want %q", nb(v.Hint), c.hint)
+			}
+		})
+	}
+}
+
+func TestBuild_LinkSourceNode(t *testing.T) {
+	v := Build(anonFree(linkT("caching", 43, 26, "ok"), flowing(9)))
+	if want := (Node{Show: true, Kind: "origin", Icon: "globe", Name: "Источник", Caption: "источник", Host: "files.example.org"}); v.Nodes[0] != want {
+		t.Errorf("origin %+v, want %+v", v.Nodes[0], want)
+	}
+	r := v.Details.Rows[0]
+	if r.Key != "origin" || r.Label != "Источник" || r.Sub != "files.example.org — доступен" || nb(r.Value) != "26 Мбит/с" || !r.Show {
+		t.Errorf("origin row %+v", r)
+	}
+	if s := v.Details.Rows[1].Sub; s != "на наших серверах, храним не дольше суток" {
+		t.Errorf("cache row sub %q", s)
+	}
+	for src, want := range map[string]string{
+		"unreachable": "files.example.org — недоступен: сайт не отвечает",
+		"refused":     "files.example.org — недоступен",
+		"":            "files.example.org",
+	} {
+		if got := Build(anonFree(linkT("caching", 43, 0, src), stalled)).Details.Rows[0].Sub; got != want {
+			t.Errorf("%q: sub %q, want %q", src, got, want)
+		}
+	}
+	noHost := linkT("caching", 43, 0, "ok")
+	noHost.Host = ""
+	if s := Build(anonFree(noHost, stalled)).Details.Rows[0].Sub; s != "" {
+		t.Errorf("no host, yet sub %q", s)
+	}
+	if n := Build(anonFree(linkT("cached", 100, 0, "unreachable"), zero)).Nodes[1]; n.Icon != "check" || n.Tone != "cached" {
+		t.Errorf("a whole file refused: cache %+v, want the check", n)
+	}
+	// An old link-seeder: the source is not known either. The node is drawn
+	// on the page's own route before the first status (View.Resting).
+	if n := Build(anonFree(linkT("unknown", 0, 0, ""), zero)).Resting.Nodes[0]; !n.Show || n.Kind != "origin" || n.Value != "?" || n.Short != "?" || !n.Dim {
+		t.Errorf("status unknown: origin %+v, want the dimmed ?", n)
+	}
+}
+
+// The plan box promises what the cache keeps: "whole file, N× faster" only
+// with the whole file and the source confirmed; otherwise "up to N×".
+func TestBuild_LinkPlanPromisesOnlyWhatTheSourceKeeps(t *testing.T) {
+	whole := Build(anonFree(linkT("cached", 100, 0, "ok"), atCap))
+	if whole.Key != KeyCachedTier || whole.Plan.Download.Box.CTA.Label != "Скачать в 10 раз быстрее" {
+		t.Errorf("whole, confirmed: %s %+v", whole.Key, whole.Plan.Download.Box)
+	}
+	for _, tr := range []Torrent{linkT("cached", 100, 0, ""), linkT("caching", 61, 26, "ok")} {
+		v := Build(anonFree(tr, atCap))
+		b := v.Plan.Download.Box
+		if v.Key != KeyTier || b.CTA.Label != "Скачать до 10 раз быстрее" || strings.HasPrefix(nb(b.Sub), "Файл уже у нас целиком.") {
+			t.Errorf("%s %v%% %q: %s %+v", tr.State, tr.Progress, tr.SourceState, v.Key, b)
+		}
+	}
+	if n := Build(anonFree(linkT("cached", 100, 0, ""), atCap)).Nodes[1]; n.Icon != "check" {
+		t.Errorf("whole, unchecked: cache %+v, want the check", n)
 	}
 }

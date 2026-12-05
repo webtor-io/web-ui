@@ -67,6 +67,10 @@ const (
 	KeyVaultWait    = "vault_waiting"
 	KeyVaultMissing = "vault_missing"
 	KeyVaultFailed  = "vault_failed"
+	// A link's (Torrent.Link), added after the approval.
+	KeySourceCaching     = "source_caching"     // chain: Source ▸ Cache N% [▸ You]
+	KeySourceCached      = "source_cached"      // badge "In cache N%", nothing moves
+	KeySourceUnavailable = "source_unavailable" // the source refused; outranks the cache
 )
 
 // Modes: how a view is drawn.
@@ -196,9 +200,9 @@ func (b Badge) El(descID string) BadgeEl { return BadgeEl{Badge: b, DescID: desc
 // Node is one stop on the chain.
 type Node struct {
 	Show bool   `json:"show"`
-	Kind string `json:"kind"` // swarm | cache | vault | you
-	// Icon names the glyph: swarm | cloud | check (the whole torrent in
-	// the cache) | vault (the navbar's three layers) | user.
+	Kind string `json:"kind"` // swarm | origin (a link's source) | cache | vault | you
+	// Icon names the glyph: swarm | globe (origin) | cloud | check (the
+	// whole torrent in the cache) | vault (the navbar's three layers) | user.
 	Icon string `json:"icon"`
 	Name string `json:"name"` // "Swarm", "Cache", "Vault", "You"
 	// Caption is the phone label under the icon ("swarm", "cache", "you");
@@ -208,6 +212,9 @@ type Node struct {
 	Short   string `json:"short,omitempty"`
 	Tone    string `json:"tone,omitempty"` // "" | cached | vault | err | warn
 	Dim     bool   `json:"dim,omitempty"`
+	// Host: origin only, the line under the pill, drawn by the page once
+	// (status.html); the stream never rewrites it.
+	Host string `json:"-"`
 }
 
 // Seg is one link of the chain, the arrow towards the viewer.
@@ -307,7 +314,7 @@ type Details struct {
 // Row is one line of Details.
 type Row struct {
 	Show  bool   `json:"show"`
-	Key   string `json:"key"` // swarm | source | you | cap
+	Key   string `json:"key"` // swarm (origin for a link) | source | you | cap
 	Label string `json:"label"`
 	Tag   string `json:"tag,omitempty"` // the "cap" chip next to "To you"
 	Sub   string `json:"sub,omitempty"`
@@ -358,6 +365,15 @@ type Torrent struct {
 	// 0..100, for the states whose own Progress is Vault's (vault_waiting,
 	// vault_failed); 0 when not known.
 	CacheProgress float64
+	// Link: a link's ID (links.Is) -- no swarm, no Vault; the source it reads
+	// from stands in the swarm's slot (linkKey, originNode).
+	Link bool
+	// Host is the source's host (link-seeder's frame; the page's rest-api
+	// link on SSR).
+	Host string
+	// SourceState: "" not known yet, "ok", or the refusal class
+	// (link-seeder's X-Link-Error, web-ui's own "blocked").
+	SourceState string
 }
 
 // Offers is what is on sale (*offer.Service; nil-safe there).
@@ -484,6 +500,10 @@ func sendsSwarm(state string) bool { return state == "caching" || state == "vaul
 func participants(t Torrent, v Viewer, k string, swarmMoves bool) (swarm, you bool) {
 	you = takesPart(v)
 	switch {
+	// A link's refusing source: red on the chain whenever the viewer is on
+	// it (mockup 7), whatever the cache holds.
+	case k == KeySourceUnavailable:
+		swarm = swarmMoves || you
 	case sendsSwarm(t.State):
 		swarm = swarmMoves || you
 	case t.State == "idle":
@@ -526,6 +546,9 @@ func (b *builder) speed(v float64) string { return speedLabel(b.in.Loc, b.in.Lan
 // already made anyone else a known absence). limited: the cap is the cause
 // -- its fact, or its box still held (capped).
 func key(t Torrent, v Viewer, capMbps float64, swarmMoves bool) string {
+	if t.Link {
+		return linkKey(t, v, swarmMoves)
+	}
 	present := takesPart(v)
 	limited := present && capped(v)
 	waiting := present && v.Stalled
@@ -631,6 +654,50 @@ func key(t Torrent, v Viewer, capMbps float64, swarmMoves bool) string {
 	return KeyIdleTorrent
 }
 
+// linkKey is key() for a link: no swarm, no Vault. The source's refusal
+// outranks the cache: link-seeder serves even a cached chunk only after the
+// source confirmed its version, and never for a banned or denied ID.
+func linkKey(t Torrent, v Viewer, swarmMoves bool) string {
+	present := takesPart(v)
+	limited := present && capped(v)
+	waiting := present && v.Stalled
+	if t.SourceState != "" && t.SourceState != "ok" {
+		return KeySourceUnavailable
+	}
+	switch t.State {
+	case "unknown":
+		return KeyUnknown
+	case "cached":
+		switch {
+		case limited && t.SourceState == "ok":
+			return KeyCachedTier
+		case limited: // whole, the source not confirmed yet: "up to"
+			return KeyTier
+		case present:
+			return KeyCachedFlow
+		}
+		return KeyCached
+	case "caching":
+		switch {
+		case limited:
+			return KeyTier
+		case waiting:
+			return KeyStalled
+		case swarmMoves || present:
+			return KeySourceCaching
+		}
+		return KeySourceCached
+	case "idle":
+		if waiting {
+			return KeyStalled
+		}
+	}
+	if t.Pending {
+		return KeyChecking
+	}
+	return KeyIdleTorrent
+}
+
 // capped: the plan's cap is the cause of the viewer's state -- its fact
 // (Viewer.Limited), or its box still held after a dip under the cap
 // (Viewer.PlanBox). Never a held box over a wait: nothing is sold on a
@@ -711,6 +778,9 @@ func isVaultTransfer(k string) bool {
 }
 
 func (b *builder) swarmNode() Node {
+	if b.in.Torrent.Link {
+		return b.originNode()
+	}
 	t := b.in.Torrent
 	n := Node{Kind: "swarm", Icon: "swarm", Name: b.t("resource.status.chain.swarm"), Caption: b.t("resource.status.chain.swarmCaption")}
 	switch {
@@ -735,6 +805,39 @@ func (b *builder) swarmNode() Node {
 		n.Tone = "err"
 	}
 	return n
+}
+
+// originNode is a link's first stop, in the swarm's slot: the site
+// link-seeder reads the file from, its host under the pill.
+func (b *builder) originNode() Node {
+	n := Node{Kind: "origin", Icon: "globe", Name: b.t("link.sourceLabel"), Caption: b.t("resource.status.chain.originCaption"), Host: b.in.Torrent.Host}
+	switch b.key {
+	case KeyUnknown:
+		n.Value, n.Short, n.Dim = "?", "?", true
+	case KeySourceUnavailable:
+		n.Value, n.Tone = b.t("resource.status.chain.originDown"), "err"
+	}
+	return n
+}
+
+// originSub is the details' line of a link's source: its host, and whether it
+// answers -- with the refusal's reason where there is one.
+func (b *builder) originSub() string {
+	t := b.in.Torrent
+	host := map[string]any{"Host": t.Host}
+	switch {
+	case t.Host == "":
+		return ""
+	case t.SourceState == "ok":
+		return b.td("resource.status.details.originUp", host)
+	case t.SourceState == "":
+		return t.Host
+	}
+	if r := linkReasonKey(t.SourceState); r != "" {
+		host["Reason"] = b.t(r)
+		return b.td("resource.status.details.originDownWhy", host)
+	}
+	return b.td("resource.status.details.originDown", host)
 }
 
 // pct is a progress as a whole percent, rounded down: a transfer at 99.6%
@@ -779,7 +882,9 @@ func (b *builder) sourceNode() Node {
 		return cache
 	}
 	switch {
-	case b.key == KeyCached || b.key == KeyCachedFlow || b.key == KeyCachedTier:
+	// A torrent's "cached" has only the cached keys; a link's whole file
+	// keeps its check at the cap unconfirmed (tier) and refused too.
+	case b.key == KeyCached || b.key == KeyCachedFlow || b.key == KeyCachedTier || t.State == "cached":
 		return whole()
 	case isVaultTransfer(b.key):
 		// The swarm into Vault, whether or not the viewer downloads too:
@@ -841,6 +946,8 @@ func (b *builder) swarmSeg() Seg {
 		s.Speed = dashLabel(b.in.Loc)
 	}
 	switch {
+	case b.key == KeySourceUnavailable:
+		// Grey and still, no speed: the source sends nothing (mockup 7).
 	case b.key == KeyChecking:
 		s.Dots = true
 	case isMissing(b.key):
@@ -934,6 +1041,16 @@ func (b *builder) badge() Badge {
 		// Vault's purple and its layers, as approved (2026-09-25); the old
 		// one was the green shield.
 		return Badge{Tone: "vault", Icon: "vault", Label: b.t("resource.status.vaulted")}
+	case b.key == KeySourceUnavailable:
+		l := b.t("resource.status.sourceUnavailable")
+		if r := linkReasonKey(t.SourceState); r != "" {
+			l += " · " + b.t(r)
+		}
+		return Badge{Tone: "err", Icon: "warn", Label: l}
+	case b.key == KeySourceCached:
+		// Muted, not a pause: a link has nothing to fetch on its own; the
+		// cache holds what was watched.
+		return Badge{Tone: "muted", Icon: "down", Label: b.td("resource.status.inCache", map[string]any{"Pct": pct(t.Progress)})}
 	}
 	// Caching, whatever moves: the old "Caching N%".
 	return Badge{Tone: "cyan", Icon: "down", Pulse: true, Label: b.t("resource.status.caching") + " " + ps, Extra: swarm}
@@ -987,6 +1104,13 @@ func (b *builder) hint() string {
 	t := b.in.Torrent
 	missing := map[string]any{"Pct": availPct(t.Availability)}
 	switch {
+	case b.key == KeySourceUnavailable:
+		return b.t(LinkHintKey(t.SourceState))
+	case b.key == KeyStalled && t.Link:
+		return b.t("resource.status.hint.sourceStalled")
+	case b.key == KeyUnknown && t.Link:
+		// "…says nothing about the torrent itself" is about a torrent.
+		return ""
 	case b.key == KeySwarm && t.Seeders < 1:
 		// "There are 0 right now" said nothing true about who sends.
 		return b.tn("resource.status.hint.swarmNoSeeders", t.Peers)
@@ -1263,6 +1387,11 @@ func (b *builder) details(v *View) Details {
 		source.Sub = b.t("resource.status.details.vaultSavingSub")
 	default:
 		source.Sub = b.t("resource.status.details.vaultSub")
+	}
+	if t.Link {
+		// The site the file is read from, and a cache that keeps it a day.
+		swarm.Key, swarm.Label, swarm.Sub = "origin", v.Nodes[0].Name, b.originSub()
+		source.Sub = b.t("resource.status.details.linkCacheSub")
 	}
 	you := Row{Show: v.Nodes[2].Show, Key: "you", Label: b.t("resource.status.details.you"), Value: v.Segs[1].Speed}
 	if you.Show {
