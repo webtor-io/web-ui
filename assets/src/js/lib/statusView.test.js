@@ -1279,6 +1279,10 @@ test('the screen reader hears what matters, once: no seeders, the cache, the box
     t.mock.timers.tick(3000);
     source.ping();
     assert.equal(region.textContent, S.cached.view.badge.label);
+    source.message(S.source_unavailable);
+    t.mock.timers.tick(3000);
+    source.ping();
+    assert.equal(region.textContent, S.source_unavailable.view.badge.label, 'a link\'s source refusing');
     source.message(S.tier_dl);
     assert.equal(card().querySelector('[data-tx-pbox]').hidden, false, 'fixture: the box');
     assert.equal(region.textContent, S.tier_dl.view.plan.download.box.title, 'the box: at once, it stays');

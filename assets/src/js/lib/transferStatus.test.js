@@ -22,8 +22,10 @@ const {
 } = await import('./transferStatus.js');
 const { NAVBAR_H } = await import('./stickyStatus.js');
 
-function page() {
-    document.body.innerHTML = PAGE;
+const LINK_PAGE = readFileSync(new URL('./__fixtures__/transfer-status-link-page.html', import.meta.url), 'utf8');
+
+function page(html = PAGE) {
+    document.body.innerHTML = html;
     const block = document.querySelector('#torrent-status [data-tx]');
     return { block, refs: bindBlock(block) };
 }
@@ -78,8 +80,9 @@ test('every state: the page block updated in place ends exactly where a fresh se
     const ssrStates = STATES.filter((s) => s.ssr);
     assert.ok(ssrStates.length >= 25, `${ssrStates.length} states with a server render`);
     assert.ok(ssrStates.some((s) => s.status.view.mode === 'badge') && ssrStates.some((s) => s.status.view.mode === 'chain'), 'both modes');
+    assert.ok(ssrStates.some((s) => s.link), 'a link\'s states');
     for (const st of ssrStates) {
-        const { block, refs } = page();
+        const { block, refs } = page(st.link ? LINK_PAGE : PAGE);
         render(refs, st);
         const fresh = new JSDOM(`<!doctype html><body>${st.ssr}</body>`).window.document.querySelector('[data-tx]');
         assert.deepEqual(snapshot(block), snapshot(fresh), st.design);
@@ -1043,6 +1046,8 @@ test('player cause: the other cause the view names for a wait, none for the cap 
         // No viewer on the chain, or no word at all.
         caching_only: '', caching_idle: '', paused: '', idle_torrent: '', cached: '', status_unknown: '',
         vaulting_only: '', vaulting_idle: '', vaulted_idle: '', vault_waiting: '', vault_failed: '',
+        // A link's source: refusing is the source's wait (a plan would not end it); the rest is flow.
+        source_caching: '', source_cached: '', source_unavailable: 'source_unavailable', source_unavailable_chain: 'source_unavailable',
     };
     assert.deepEqual(Object.keys(expected).sort(), Object.keys(byDesign).sort(), 'every design classified');
     for (const [design, cause] of Object.entries(expected)) {
@@ -1155,8 +1160,8 @@ test('while the server sends a box, its words follow it in place', () => {
 });
 
 test('the box goes only where the offer would be false: no seeders, Vault failing', () => {
-    assert.deepEqual([...BOX_GOES].sort(), ['noseed', 'vault_failed']);
-    for (const d of ['noseed', 'vault_failed']) {
+    assert.deepEqual([...BOX_GOES].sort(), ['noseed', 'source_unavailable', 'vault_failed']);
+    for (const d of ['noseed', 'source_unavailable', 'vault_failed']) {
         const mem = newBoxMemory();
         keep(mem, byDesign.tier_dl);
         const p = keep(mem, byDesign[d]);

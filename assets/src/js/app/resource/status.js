@@ -36,7 +36,8 @@ const GAP_HOLD_MS = 8000;
 // have held ANNOUNCE_MS (the badge's words then), and the plan box coming
 // up. Not the speeds of every second: the block itself is not live for that
 // reason (views/resource/get.html), and nothing told of the rest.
-const ANNOUNCED = new Set(['noseed', 'cached', 'vaulted', 'vault_failed']);
+// A link's source refusing is one of them: a plan would not end the wait.
+const ANNOUNCED = new Set(['noseed', 'source_unavailable', 'cached', 'vaulted', 'vault_failed']);
 const ANNOUNCE_MS = 3000;
 
 // A plan box's wording depends on time as well as on messages (the minute
