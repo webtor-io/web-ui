@@ -1079,11 +1079,17 @@ func (b *builder) swarmSuffix() string {
 // pieces) -- Vault's wait
 // for seeders too, over what the cache already holds, as approved -- and
 // before anything is cached only where there are pieces nobody has to
-// hatch; everything else is the hairline divider.
+// hatch; a link's wherever its pieces are known; everything else is the
+// hairline divider.
 func (b *builder) bar() Bar {
 	t := b.in.Torrent
 	if !t.Pieces {
 		return Bar{Mode: "divider"}
+	}
+	// A link's pieces are what the cache keeps of a file its source holds
+	// whole: drawn whenever known, whatever the state (spec §11).
+	if t.Link {
+		return Bar{Mode: "pieces", Tone: "flow"}
 	}
 	switch t.State {
 	case "caching":

@@ -103,7 +103,7 @@ func txStates(t *testing.T) []txState {
 		return statusview.Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: txMbps(rate), Pieces: true}
 	}
 	link := func(state string, pct, rate float64, src string) statusview.Torrent {
-		return statusview.Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: txMbps(rate), SourceState: src}
+		return statusview.Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: txMbps(rate), SourceState: src, Pieces: true}
 	}
 	rows := []row{
 		{design: "active", torrent: caching(43.4, 14, 38), viewer: flowing(12)},
@@ -161,6 +161,9 @@ func txStates(t *testing.T) []txState {
 		{design: "source_unavailable", torrent: link("caching", 43, 0, "unreachable"), viewer: zero},
 		// Not a row of the design: the same refusal with the viewer waiting (red source on the chain).
 		{design: "source_unavailable_chain", torrent: link("caching", 43, 0, "unreachable"), viewer: stalled},
+		// Nor this: the whole file kept, its source gone -- the bar still
+		// drawn (spec §11), where a torrent's whole one is the divider.
+		{design: "source_unavailable_whole", torrent: link("cached", 100, 0, "gone"), viewer: zero},
 	}
 	out := make([]txState, 0, len(rows))
 	for _, r := range rows {

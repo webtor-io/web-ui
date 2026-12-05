@@ -315,7 +315,8 @@ the resource page, and only while something moves (`caching`, `vaulting`,
 `vault_failed` with stored pieces). Complete content (cached, vaulted), idle,
 unknown and waiting states show a hairline divider in the same 6px slot, so
 the header never jumps when a transfer starts or the seeder's stats channel
-closes. Review: `?debug_status=caching&debug_pieces=stream` (also
+closes. A link draws its pieces in every state once they are known (see
+"Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
 `sparse`, `half`, `full`, `empty`).
 
 ## Caching: checking → caching / paused / no seeders
@@ -394,6 +395,19 @@ stands in the swarm's slot, its host under the pill (`.tx-host`). The page draws
 the host from `ResourceLink.Host` on SSR; the stream does not rewrite it, the
 frame's host goes into the details.
 
+**Piece bar** (spec §11, 2026-12-05). link-seeder's frame carries `pieces` in
+the seeder's format (`{position, complete, priority}`): the first frame of a
+stream every piece of the file (4 MiB each), the rest only those that changed;
+an evicted piece comes back `complete: false`. They go through the same
+`pieceMap` as a seeder's, and `statusview` draws the bar for a link whenever a
+piece is known (`Torrent.Pieces`), in the torrent's colours (`flow`), whatever
+the key: the chain, `source_cached`, `cached` (the whole file), `idle_torrent`
+(nothing kept yet: empty cells), the plan's keys and `source_unavailable`
+alike — where a torrent's whole or idle state draws the divider. No hatch:
+`statsWatch.linkStatus` drops the swarm's missing runs, since the source has
+the whole file. Frames without `pieces` (a link-seeder before them) keep the
+divider; the rollout order does not matter for this.
+
 Keys added after the approval (the 25 approved states are unchanged):
 
 | Key | Mode | Meaning |
@@ -432,7 +446,7 @@ held to it by `TestPlayerLinkCardKeysAreTheCards`.
 | other | link.unavailable | none |
 
 Preview: `?debug_status=caching&link=1&host=files.example.org&source_state=ok|<class>`
-(`rate` is the source's speed). The query of every link state is in
+(`rate` is the source's speed, `debug_pieces=half` the bar). The query of every link state is in
 `handlers/resource/debug_states_test.go`.
 
 **Rollout order.** web-ui first, link-seeder after, never the other way: an old

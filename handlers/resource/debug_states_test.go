@@ -47,9 +47,9 @@ var debugStateQueries = map[string]string{
 	"vault_failed":   "debug_status=vault_failed&progress=37&seeders=3&viewer=zero&debug_pieces=half",
 	"vaulting_idle":  "debug_status=vaulting&progress=64&seeders=9&viewer=zero&debug_pieces=stream",
 
-	"source_caching":     "debug_status=caching&progress=43&rate=3355443&user_rate=1153434&link=1&host=files.example.org&source_state=ok",
-	"source_cached":      "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=ok",
-	"source_unavailable": "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=unreachable",
+	"source_caching":     "debug_status=caching&progress=43&rate=3355443&user_rate=1153434&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
+	"source_cached":      "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
+	"source_unavailable": "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=unreachable&debug_pieces=half",
 }
 
 // debugHatched are the states whose preview hatches the pieces nobody has.
