@@ -34,11 +34,11 @@ func TestTermsSayLinks(t *testing.T) {
 		head,
 		"two small fragments of the file",
 		"for at most a day",
-		"links carrying access keys or signatures are not accepted",
+		"links must not carry access keys or signatures, and those we recognise are refused",
 		"Links matching the blocklist are refused when added",
 		"A resource opened from a link is shared the same way",
 		"or link and cascading removal",
-		"The same file at other addresses is blocked too",
+		"The same file at other addresses of the same site is blocked too",
 	}
 	on, off := renderLegal(t, "tos.html", true), renderLegal(t, "tos.html", false)
 	for _, p := range phrases {
