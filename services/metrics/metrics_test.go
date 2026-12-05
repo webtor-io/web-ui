@@ -615,3 +615,20 @@ func TestServerTimingSegmentsByMark(t *testing.T) {
 		t.Fatalf("segment b = %v (%v), want the 30 ms the middleware before it slept", b, err)
 	}
 }
+
+// The link's keys are counted as themselves, not as "other".
+func TestStatusViewCountsTheLinkKeys(t *testing.T) {
+	s := newSet(prometheus.NewRegistry())
+	old := std
+	std = s
+	defer func() { std = old }()
+	for _, k := range []string{statusview.KeySourceCaching, statusview.KeySourceCached, statusview.KeySourceUnavailable} {
+		StatusView(k, statusview.ModeBadge)
+		if got := testutil.ToFloat64(s.statusView.WithLabelValues(k, statusview.ModeBadge)); got != 1 {
+			t.Errorf("%s: %v", k, got)
+		}
+	}
+	if got := testutil.ToFloat64(s.statusView.WithLabelValues("other", statusview.ModeBadge)); got != 0 {
+		t.Errorf("other: %v", got)
+	}
+}

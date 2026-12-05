@@ -7,6 +7,7 @@ export const DEBUG_PARAMS = [
     'debug_status', 'seeders', 'leechers', 'peers', 'progress', 'debug_pieces', 'rate', 'paused', 'noseeders',
     'checking', 'user_rate', 'plan_limited', 'plan_rate', 'viewer', 'viewer_stalled', 'bitrate',
     'availability', 'debug_missing', 'wanted_missing', 'reader_missing',
+    'link', 'host', 'source_state',
 ];
 
 // debugQuery is the preview's params of a page's query string as a tail for

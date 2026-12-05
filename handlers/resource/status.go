@@ -878,7 +878,8 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 // availability=0.73 says the seeder knows it (that share of the file is
 // there), debug_missing=holes paints the pieces nobody has (hatched), and
 // wanted_missing / reader_missing count the wanted ones and the ones an open
-// reader waits on. The JS client forwards these params from the page URL.
+// reader waits on. link=1 previews a web link's source: host=<host>,
+// source_state=<ok|class>, the source's speed is rate. The JS client forwards these params from the page URL.
 // Inert under GIN_MODE=release, like the other debug switches.
 func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	if gin.Mode() == gin.ReleaseMode {
@@ -894,6 +895,7 @@ func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	f := func(k string) float64 { v, _ := strconv.ParseFloat(c.Query(k), 64); return v }
 	st := &TorrentStatus{State: state, Progress: f("progress"), Seeders: n("seeders"), Leechers: n("leechers"), Peers: n("peers"), Rate: f("rate"), Paused: state == "caching" && c.Query("paused") == "1", NoSeeders: state == "caching" && c.Query("noseeders") == "1", Checking: state == "caching" && c.Query("checking") == "1"}
 	st.swarmKnown = c.Query("seeders") != "" || c.Query("peers") != "" || st.NoSeeders
+	st.link, st.host, st.sourceState = c.Query("link") == "1", c.Query("host"), c.Query("source_state")
 	if c.Query("availability") != "" {
 		st.availKnown, st.availability = true, f("availability")
 		st.wantedMissing, st.readerMissing = n("wanted_missing"), n("reader_missing")

@@ -46,6 +46,10 @@ var debugStateQueries = map[string]string{
 	"vault_missing":  "debug_status=vaulting&progress=58&peers=12&seeders=0&availability=0.73&debug_missing=holes&wanted_missing=5&viewer=zero&debug_pieces=half",
 	"vault_failed":   "debug_status=vault_failed&progress=37&seeders=3&viewer=zero&debug_pieces=half",
 	"vaulting_idle":  "debug_status=vaulting&progress=64&seeders=9&viewer=zero&debug_pieces=stream",
+
+	"source_caching":     "debug_status=caching&progress=43&rate=3355443&user_rate=1153434&link=1&host=files.example.org&source_state=ok",
+	"source_cached":      "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=ok",
+	"source_unavailable": "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=unreachable",
 }
 
 // debugHatched are the states whose preview hatches the pieces nobody has.
@@ -94,6 +98,22 @@ func TestDebugStatus_EveryDesignStateIsReachable(t *testing.T) {
 			// Vault's wait for seeders draws the cache's, as approved).
 			if bar, want := get(m, "view", "bar", "mode"), strings.Contains(q, "debug_pieces="); (bar == "pieces") != want {
 				t.Errorf("?%s: bar %v", q, bar)
+			}
+		})
+	}
+}
+
+// The link's states open on any page with link=1 (dev-only, like the rest).
+func TestDebugStatus_LinkStates(t *testing.T) {
+	srv := statusServer(t, &Handler{}, "free", "5M")
+	for _, k := range []string{"source_caching", "source_cached", "source_unavailable"} {
+		t.Run(k, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1&"+debugStateQueries[k])
+			m := until(t, msgs, 3*time.Second, "the preview", func(m map[string]any) bool { return m["view"] != nil })
+			if get(m, "view", "key") != k || get(m, "view", "nodes", 0, "kind") != "origin" {
+				t.Errorf("key %v, node %v", get(m, "view", "key"), get(m, "view", "nodes", 0, "kind"))
 			}
 		})
 	}
