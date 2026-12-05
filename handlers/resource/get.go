@@ -213,6 +213,8 @@ type RateForm struct {
 type ExtendedResource struct {
 	*ra.ResourceResponse
 	InLibrary bool
+	// Link is rest-api's link field of a media link (nil for a torrent).
+	Link *api.ResourceLink
 }
 
 func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, error) {
@@ -224,15 +226,18 @@ func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, 
 	d := &GetData{
 		Args: args,
 	}
-	res, err = s.api.GetResource(ctx, args.Claims, args.ID)
+	full, err := s.api.GetResourceWithLink(ctx, args.Claims, args.ID)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get resource")
 	}
+	if full == nil {
+		d.Resource = &ExtendedResource{}
+		return nil, nil
+	}
+	res = &full.ResourceResponse
 	d.Resource = &ExtendedResource{
 		ResourceResponse: res,
-	}
-	if res == nil {
-		return nil, nil
+		Link:             full.Link,
 	}
 	if res.MultiFile {
 		list, err = s.getList(ctx, args)
