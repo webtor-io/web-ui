@@ -20,7 +20,7 @@
     <ul class="list-disc list-inside text-[1.05rem] text-w-sub leading-relaxed mb-4 space-y-1 pl-2">
       <li><span class="font-semibold">Session identifier</span> — a randomly-generated string stored in a first-party cookie named <code>session</code>. Used for CSRF protection, request continuity across pages, and (in hashed form) as the analytics distinct identifier described in &sect;6 below. The raw value never leaves the cookie.</li>
       <li><span class="font-semibold">Request metadata</span> — your IP address, user agent, requested URL, referrer, and timestamp, recorded in short-lived server access logs and reverse-proxy logs. Used for security, debugging, abuse mitigation, and rate-limiting. Not joined with any account-level data.</li>
-      {{ if linksEnabled }}<li><span class="font-semibold">Links you add</span> — when you add a web link, our servers request that address: the site sees our server, not you.</li>{{ end }}
+      {{ if linksEnabled }}<li><span class="font-semibold">Links you add</span> — when you add a web link, our servers request that address: the site sees our server, not you. The address and the file description are kept as a shared resource record that is not linked to your account.</li>{{ end }}
       <li><span class="font-semibold">Streaming performance measurements</span> — when the player runs an automatic bandwidth probe against our edge nodes, we record the destination IP of the node, the measured speed in Mbps, and the request URL. <span class="font-semibold">We do not store your source IP</span> in this table. A one-time random session UUID groups the measurements of a single probe run.</li>
       <li><span class="font-semibold">Analytics page view</span> — see &sect;6.</li>
     </ul>
