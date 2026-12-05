@@ -2,12 +2,17 @@
 // "Network errors and the stream restart").
 //
 // Until 2026-09-29 the answer to every one was hls.startLoad(), at once, with
-// no limit (only levelParsingError waited 3 s). hls.js 1.6 does not retry a
-// 4xx (utils/error-helper.ts retryForHttpStatus) and a fragment's 404 ends
-// fatal once no other level is left to switch to (error-controller.ts
-// getFragRetryOrSwitchAction -> getLevelSwitchAction -> onErrorOut): the
-// same request again, answered the same way -- up to 66 requests a second
-// from one tab, a spinner and no error. The transcoder keeps its sessions in
+// no limit (only levelParsingError waited 3 s). hls.js 1.6 answers a 4xx
+// with a level switch, not a retry (utils/error-helper.ts
+// retryForHttpStatus; error-controller.ts getFragRetryOrSwitchAction ->
+// getLevelSwitchAction). With no other level left it still asks again -- a
+// fragment on its level up to fragLoadingMaxRetry, or skips it as a gap on a
+// live level (base-stream-controller.ts onFragmentOrKeyLoadError), a
+// playlist up to levelLoadingMaxRetry (base-playlist-controller.ts
+// checkRetry) -- and only then is the error fatal (onErrorOut); a subtitle
+// .vtt's is fatal at once. Every fatal one got the same request again,
+// answered the same way -- up to 66 requests a second from one tab, a
+// spinner and no error. The transcoder keeps its sessions in
 // the pod's memory and drops one after 10 min without a request and on every
 // rollout (content-transcoder session_manager.go), after which
 // /session/<id>/... answers 404 "session not found"; a day later the token
@@ -52,8 +57,12 @@
 // session's end only once hls.js gives it up (fatal). A link's source
 // refusal is the same on those variants -- thp answers the session's reads
 // of the file 424 from memory, a fragment's skipped, a playlist's asked
-// again -- so it, too, is given up at its first answer, from any loader
-// (nginx-vod's VOD playlist makes the same answer fatal at once).
+// again -- and on nginx-vod's VOD playlist too, where a fragment's is asked
+// again on its level up to fragLoadingMaxRetry (onFragmentOrKeyLoadError,
+// its noAlternate branch; read off hls.js's source, not measured in a
+// browser). On either route the first refusal reaches observe() not fatal,
+// so it is given up there, at its first answer, from any loader, whatever
+// the route.
 //
 // MAX_ATTEMPTS counts hls.js's own retries too, from the first fatal error
 // on (observe). hls.js retries a 5xx and a timeout itself (HLS_CONFIG: up to
@@ -454,10 +463,10 @@ export function createNetworkRecovery(hls, Hls, {
     //     and none of ours. After it, a failed round of the film is an
     //     attempt, whichever of the two layers asked (see the top of the
     //     module). Only what the backoff would have asked again counts (5xx,
-    //     a timeout, status 0, 429): hls.js never retries another 4xx, so
-    //     here it is switching level, and if nothing is left to switch to it
-    //     ends fatal -- handle() then says what it is. Subtitles are not the
-    //     film.
+    //     a timeout, status 0, 429): another 4xx hls.js answers with a level
+    //     switch, and with nothing left to switch to, with its own retries
+    //     (see the top of the module) until it ends fatal -- handle() then
+    //     says what it is. Subtitles are not the film.
     function observe(data) {
         if (!data || data.fatal) return;
         const c = classifyNetworkError(data);

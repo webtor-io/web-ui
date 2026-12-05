@@ -6396,6 +6396,49 @@ test('a link\'s source refused mid-view: no retry, its reason on the card', asyn
     assert.deepEqual(p.events.find((e) => e.name === 'player-recover-card-shown').data, { reason: 'link', status: 424, cause: 'changed' });
 });
 
+// The same refusal hls.js keeps asking again (not fatal): on the transcoder's
+// EVENT variants a playlist's is asked again up to levelLoadingMaxRetry, a
+// fragment's skipped as a gap -- the card never came (the stage domain,
+// 2026-12-05). The shape is a level playlist's: without a context hls.js's
+// own level-controller and error-controller leave it alone, so it stays
+// non-fatal here (a fragment's would be made fatal, see deadGap below).
+test('a link\'s source refused, not fatal: loading stopped, its reason on the card, once', async (t) => {
+    withHlsJs(t);
+    cleanRestart();
+    const rec = recordSubmits();
+    t.after(() => { rec.stop(); destroyPlayer(); cleanRestart(); });
+    const p = await mountPlayer((page) => sessionPlayer(page));
+    const hls = window.hlsPlayer;
+    let startLoads = 0;
+    let stops = 0;
+    hls.startLoad = () => { startLoads++; };
+    const stop = hls.stopLoad.bind(hls);
+    hls.stopLoad = () => { stops++; return stop(); };
+    const LINK = 'https://api.test/a71016d624820123456789abcdef0123456789ab/b.mp4~hls/session/f1097e82/v0-720.m3u8';
+    const refusal = () => ({
+        type: Hls.ErrorTypes.NETWORK_ERROR, details: Hls.ErrorDetails.LEVEL_LOAD_ERROR, fatal: false, url: LINK,
+        response: { url: LINK, data: undefined, code: 424, text: '' },
+        networkDetails: { status: 424, responseType: 'text', responseText: 'source unavailable\n', getAllResponseHeaders: () => 'x-link-error: off\r\nretry-after: 30\r\n' },
+    });
+    const first = refusal();
+    hls.trigger(Hls.Events.ERROR, first);
+    assert.equal(first.fatal, false, 'hls.js left it non-fatal');
+    assert.ok(stops >= 1, 'loading stopped');
+    await settle();
+    assert.equal(startLoads, 0);
+    const card = p.container.querySelector('.wt-recover');
+    assert.ok(card);
+    assert.equal(card.querySelector('.wt-recover-text').textContent, 'link.unavailable');
+    assert.deepEqual(p.events.filter((e) => e.name === 'player-recover-card-shown').map((e) => e.data), [
+        { reason: 'link', status: 424, cause: 'off' },
+    ]);
+    // What hls.js would have asked next: no second card.
+    hls.trigger(Hls.Events.ERROR, refusal());
+    await settle();
+    assert.equal(p.events.filter((e) => e.name === 'player-recover-card-shown').length, 1, 'once');
+    assert.equal(rec.got.length, 0, 'no restart');
+});
+
 test('unmounted with a retry pending: its timer goes with the instance', async (t) => {
     withHlsJs(t);
     cleanRestart();
