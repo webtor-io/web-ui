@@ -2,6 +2,7 @@ package resource
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"time"
@@ -416,9 +417,15 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 		return statsConn{msg: msg, size: size}
 	}
 	sess := sessionStatsTarget(exportResp, resourceID)
+	// A link's "cached" is a torrent's word: a link-seeder 404 or a missing
+	// stat URL says nothing about its source or cache -- "unknown".
+	link := links.Is(resourceID)
 
 	statItem, ok := exportResp.ExportItems["torrent_client_stat"]
 	if !ok || statItem.URL == "" {
+		if link {
+			return statsConn{msg: "no stats URL for a link", session: sess, size: size}
+		}
 		// No stat URL means content is cached (rest-api skips torrent_client_stat for cached content)
 		return statsConn{msg: "cached", session: sess, size: size}
 	}
@@ -430,12 +437,18 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 	ch, err := s.api.Stats(ctx, statItem.URL)
 	if err != nil {
 		// 404 from seeder means content is available (cached/vaulted)
-		if err.Error() == "cached" {
+		if !link && err.Error() == "cached" {
 			return statsConn{msg: "cached", session: sess, size: size}
 		}
 		msg := fmt.Sprintf("stats SSE failed: %v", err)
 		log.WithError(err).WithField("resourceID", resourceID).Warn("status: " + msg)
-		return statsConn{msg: msg, session: sess, size: size}
+		conn := statsConn{msg: msg, session: sess, size: size}
+		// thp's bare 403 on a banned link ID: the file is blocked.
+		var se *api.StatsError
+		if link && errors.As(err, &se) && (&api.LinkCheck{Status: se.Status, LinkError: se.LinkError}).Class() == "blocked" {
+			conn.class = "blocked"
+		}
+		return conn
 	}
 	log.WithField("resourceID", resourceID).Info("status: connected to torrent stats SSE")
 	return statsConn{ch: ch, msg: "connected", session: sess, size: size}

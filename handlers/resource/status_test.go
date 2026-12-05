@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -282,9 +283,22 @@ func TestResolveStatus_StatsZeroTotal(t *testing.T) {
 
 func TestPrepareInitialStatus_NoVault(t *testing.T) {
 	h := &Handler{vault: nil}
-	status := h.prepareInitialStatus(context.Background(), "test-id")
+	status := h.prepareInitialStatus(context.Background(), "test-id", nil)
 	if status.State != "idle" {
 		t.Errorf("expected idle, got %q", status.State)
+	}
+}
+
+// The page of a link renders its source (the host from rest-api's link) and
+// asks Vault nothing: Vault keeps no links.
+func TestPrepareInitialStatus_LinkAsksNoVault(t *testing.T) {
+	calls := &atomic.Int32{}
+	h := &Handler{statusVault: blockingVault{calls}}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	st := h.prepareInitialStatus(ctx, linkPageID, &api.ResourceLink{Kind: "direct", Host: "files.example.org"})
+	if st.State != "idle" || !st.link || st.host != "files.example.org" || calls.Load() != 0 {
+		t.Errorf("%+v, Vault asked %d times", st, calls.Load())
 	}
 }
 

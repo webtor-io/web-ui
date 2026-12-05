@@ -83,6 +83,11 @@ type fakeNode struct {
 	// sessWritten is when each went out.
 	sessFrames  []statFrame
 	sessWritten []time.Time
+	// rid: the resource the node serves ("" -- ssHash, a torrent).
+	// statsStatus: the stat URL answers this status and no stream; the
+	// export then carries torrent_client_stat.
+	rid         string
+	statsStatus int
 }
 
 // statFrame is one statupdate frame of the seeder's stats stream, written
@@ -98,21 +103,29 @@ func newFakeNode(t *testing.T, events []string, opts ...func(*fakeNode)) *fakeNo
 	for _, o := range opts {
 		o(n)
 	}
+	id := n.rid
+	if id == "" {
+		id = ssHash
+	}
 	n.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/resource/"+ssHash+"/list":
+		case r.URL.Path == "/resource/"+id+"/list":
 			_ = json.NewEncoder(w).Encode(ra.ListResponse{ListItem: ra.ListItem{ID: "root", Size: 1 << 30}})
-		case r.URL.Path == "/resource/"+ssHash+"/export/root":
+		case r.URL.Path == "/resource/"+id+"/export/root":
 			// Cached content: no torrent_client_stat, the download item
 			// stands in for the node's host.
 			items := map[string]ra.ExportItem{
-				"download": {URL: n.srv.URL + "/" + ssHash + "/Movie.mkv?api-key=K&download=true&token=EXPORT-TOKEN"},
+				"download": {URL: n.srv.URL + "/" + id + "/Movie.mkv?api-key=K&download=true&token=EXPORT-TOKEN"},
 			}
-			if n.stats != nil {
-				items["torrent_client_stat"] = ra.ExportItem{URL: n.srv.URL + "/" + ssHash + "/stat?stats=true"}
+			if n.stats != nil || n.statsStatus != 0 {
+				items["torrent_client_stat"] = ra.ExportItem{URL: n.srv.URL + "/" + id + "/stat?stats=true"}
 			}
 			_ = json.NewEncoder(w).Encode(ra.ExportResponse{ExportItems: items})
-		case r.URL.Path == "/"+ssHash+"/stat" && n.stats != nil:
+		case r.URL.Path == "/"+id+"/stat" && (n.stats != nil || n.statsStatus != 0):
+			if n.statsStatus != 0 {
+				w.WriteHeader(n.statsStatus)
+				return
+			}
 			w.Header().Set("Content-Type", "text/event-stream")
 			frames := n.stats
 			if n.statOpens.Add(1) > 1 && n.statsNext != nil {
@@ -135,7 +148,7 @@ func newFakeNode(t *testing.T, events []string, opts ...func(*fakeNode)) *fakeNo
 				return
 			}
 			<-r.Context().Done()
-		case r.URL.Path == "/session-stats/"+ssHash:
+		case r.URL.Path == "/session-stats/"+id:
 			n.sessions.Add(1)
 			n.mu.Lock()
 			n.sessURL = r.URL.String()

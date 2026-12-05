@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 	csrf "github.com/utrack/gin-csrf"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	uclaims "github.com/webtor-io/web-ui/services/claims"
@@ -544,7 +545,16 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 }
 
 // prepareInitialStatus computes the initial status for SSR (vault DB only, no SSE connection).
-func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string) *TorrentStatus {
+// A link's is idle with its source's host (link, rest-api's; nil: none):
+// Vault keeps no links.
+func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string, link *api.ResourceLink) *TorrentStatus {
+	if links.Is(resourceID) {
+		st := &TorrentStatus{State: "idle", link: true}
+		if link != nil {
+			st.host = link.Host
+		}
+		return st
+	}
 	if s.statusVault == nil {
 		return &TorrentStatus{State: "idle"}
 	}
@@ -1129,8 +1139,10 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		return !msg.end
 	}
 
-	// Fetch vault state before first send to avoid idle→vaulted flicker
-	if s.statusVault != nil {
+	// Fetch vault state before first send to avoid idle→vaulted flicker.
+	// Vault keeps no links: a link's status never asks it.
+	vaultOn := s.statusVault != nil && !links.Is(resourceID)
+	if vaultOn {
 		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
 	}
 
@@ -1175,7 +1187,7 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		case <-ticker.C:
 
 			vaultTick++
-			if s.statusVault != nil && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
+			if vaultOn && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
 				lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, lastDBResource, lastAPIResource)
 			}
 
