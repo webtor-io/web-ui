@@ -348,6 +348,12 @@ func TestLinkPickCardRenders(t *testing.T) {
 	if strings.Contains(clips, `name="pick" value=""`) || strings.Count(clips, "0:47") != 1 || strings.Count(clips, "tabular-nums") != 1 {
 		t.Errorf("a clip's card: an empty pick, or not exactly one length line (the unknown one hidden):\n%s", clips)
 	}
+	// Untitled clips of unknown length read the same but for their number,
+	// which is the pick; a torrent has none.
+	same := render("en", []api.LinkCandidate{{Name: "video", Pick: "0"}, {Name: "video", Pick: "1"}})
+	if !strings.Contains(same, `#1</span> video`) || !strings.Contains(same, `#2</span> video`) || strings.Contains(out, "#1") {
+		t.Errorf("clips not numbered, or a torrent numbered:\n%s\n%s", same, out)
+	}
 	for _, lang := range []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"} {
 		for _, set := range [][]api.LinkCandidate{torrents, posts} {
 			if o := render(lang, set); strings.Contains(o, "link.") || strings.Contains(o, "home.") {

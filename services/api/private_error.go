@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/pkg/errors"
 	ra "github.com/webtor-io/rest-api/services"
@@ -43,6 +44,16 @@ type LinkCandidate struct {
 	Infohash string `json:"infohash"`
 	Pick     string `json:"pick"`
 	Duration int    `json:"duration,omitempty"` // a clip's length in seconds, 0 unknown
+}
+
+// Number is a clip's place in its post, from 1 (its pick is the position,
+// from 0); 0 for a pick that is not one (a torrent's infohash).
+func (c LinkCandidate) Number() int {
+	n, err := strconv.Atoi(c.Pick)
+	if err != nil {
+		return 0
+	}
+	return n + 1
 }
 
 // Length is a clip's duration as M:SS, H:MM:SS from an hour, "" when unknown.

@@ -177,7 +177,8 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
   pasted address does not reach the cards.
 - **A post with several clips** is `link_several` with `pick` `0`–`19` and a
   `duration`: the card `link.severalClips`, the choice by number
-  (`common.PickHash`).
+  (`common.PickHash`); each row starts with its number, `#1` for pick `0`
+  (`LinkCandidate.Number`), since untitled clips share a name.
 - **Insertion codes** — docs/user_errors.md, "Links (url-import Э4)".
 - **Reading a clip.** link-seeder asks link-resolver for a locator. There are
   no new `X-Link-Error` classes: `busy` may carry `Retry-After: 900` (the

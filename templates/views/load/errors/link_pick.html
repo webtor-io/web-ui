@@ -12,7 +12,7 @@
         {{- range .Data.Candidates }}
         <li class="flex items-center gap-3">
             <div class="min-w-0 grow">
-                <div class="text-sm text-base-content line-clamp-2 break-words">{{ .Name }}</div>
+                <div class="text-sm text-base-content line-clamp-2 break-words">{{ with .Number }}<span class="text-w-muted">#{{ . }}</span> {{ end }}{{ .Name }}</div>
                 {{- if .Size }}
                 <div class="text-xs text-w-muted tabular-nums">{{ bitsForHumans .Size }}</div>
                 {{- end }}
