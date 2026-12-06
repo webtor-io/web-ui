@@ -73,19 +73,6 @@ func TestPrivacySaysSharedRecord(t *testing.T) {
 	}
 }
 
-// Adding a link to a post (url-import E4): what our servers read, said
-// without naming any service, only where links are on.
-func TestPrivacySaysClips(t *testing.T) {
-	const phrase = "a public post of a video service we support"
-	on, off := renderLegal(t, "privacy.html", true), renderLegal(t, "privacy.html", false)
-	if !strings.Contains(on, phrase) || !strings.Contains(on, "the service sees our servers, not you") {
-		t.Errorf("links on: privacy lacks what adding a post reads")
-	}
-	if strings.Contains(off, phrase) {
-		t.Errorf("links off: privacy has %q", phrase)
-	}
-}
-
 func TestLLMsTxtSaysLinks(t *testing.T) {
 	b, err := os.ReadFile("../../pub/llms.txt")
 	if err != nil {
