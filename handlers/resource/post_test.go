@@ -225,8 +225,8 @@ func TestLinkBusyKeepsItsKey(t *testing.T) {
 	}
 }
 
-// The pick of the choice card is 40 hex; a forged form's is dropped, the case
-// is lowered.
+// The pick of the choice card is 40 hex or a clip's position 0–19; a forged
+// form's is dropped, the case is lowered.
 func TestBindArgs_Pick(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	bind := func(pick string) *PostArgs {
@@ -250,6 +250,11 @@ func TestBindArgs_Pick(t *testing.T) {
 	}
 	if got := bind("zzz").Pick; got != "" {
 		t.Errorf("pick %q, want none", got)
+	}
+	for in, want := range map[string]string{"0": "0", "19": "19", "20": ""} {
+		if got := bind(in).Pick; got != want {
+			t.Errorf("pick %q: %q, want %q", in, got, want)
+		}
 	}
 }
 

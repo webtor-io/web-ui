@@ -371,6 +371,48 @@ func TestLinkPickKeepsNoMagnet(t *testing.T) {
 	}
 }
 
+// A post with several clips: the card picks by position (a clip has no
+// infohash), the post's address stays out of the log, and the chosen number
+// reaches rest-api with the same link.
+func TestLinkPickOfAPost(t *testing.T) {
+	const id = "a71016d62482a5939f139a2e6119b74b34ee2998"
+	const link = "https://video.example.org/p/abc123"
+	var picks []string
+	hook := test.NewGlobal()
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("pick") {
+			picks = append(picks, r.URL.Query().Get("pick"))
+			_, _ = w.Write([]byte(`{"id":"` + id + `","name":"Launch.mp4","link":{"kind":"clip","host":"video.example.org"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"x","code":"link_several","candidates":[` +
+			`{"name":"Launch","size":0,"infohash":"","pick":"0","duration":47},{"name":"Landing","size":0,"infohash":"","pick":"1"}]}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	first := st.waitClosed(t, "the post")
+	if !hasItem(st.log(first), func(i job.LogItem) bool { return i.Template == "load/errors/link_pick" && i.Body == "pick 0 1" }) {
+		t.Errorf("no pick card by position: %+v", st.log(first))
+	}
+	if out := leftBehind(st, first, hook); strings.Contains(out, "abc123") {
+		t.Errorf("the post's address in the job log or the logger:\n%s", out)
+	}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Pick: "0", Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	second := st.waitClosed(t, "the picked clip")
+	if len(picks) != 1 || picks[0] != "0" {
+		t.Errorf("rest-api got picks %q, want [0]", picks)
+	}
+	if !hasItem(st.log(second), func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+id }) {
+		t.Errorf("no redirect to /%s: %+v", id, st.log(second))
+	}
+}
+
 // A link to a media file (a resource of the link class) counts as media and
 // leaves the torrent series alone; the redirect goes to its page.
 func TestLinkLoadCountsMedia(t *testing.T) {

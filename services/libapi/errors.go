@@ -55,8 +55,8 @@ type Error struct {
 	// Reason narrows a private torrent's refusal: rest-api's reason, passed on
 	// as it came (sign_in, no_record, the tracker's refusal class).
 	Reason string `json:"reason,omitempty" example:"no_record"`
-	// Candidates are the torrents a 422 link_several offers: send the same
-	// body again with pick set to the infohash of one of them.
+	// Candidates are the torrents or clips a 422 link_several offers: send
+	// the same body again with pick set to the candidate's pick.
 	Candidates []api.LinkCandidate `json:"candidates,omitempty"`
 	RetryAfter string              `json:"-"` // WriteError sets the Retry-After header when it is not empty
 	Err        error               `json:"-"`

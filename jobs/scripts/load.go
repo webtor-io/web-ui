@@ -47,8 +47,8 @@ type LoadArgs struct {
 	// as it is, never looked up by hash. Load clears it when the query
 	// carries an infohash token, which wins as before (§4в).
 	Link bool
-	// Pick is the infohash a link_several answer's candidate was chosen by;
-	// it goes to rest-api with the same link.
+	// Pick is what a link_several answer's candidate was chosen by (an
+	// infohash or a clip's position); it goes to rest-api with the same link.
 	Pick string
 	// OwnKey is the visitor's session key a link's add is signed for, so a
 	// guest under RESOURCE_LINKS_REQUIRE_SIGN_IN opens what they added.

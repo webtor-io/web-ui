@@ -30,13 +30,15 @@ const maxResourceBody = 8 << 20
 //	@Description	BitTorrent network first, which can take minutes for a torrent nobody is seeding.
 //	@Description
 //	@Description	Where links are enabled on the server, the body may also be the `http://` or `https://` address of a
-//	@Description	page or of a `.torrent`: the server reads it and opens the torrent. A page with several torrents
-//	@Description	answers 422 `link_several` with `candidates` (name, size, infohash); send the same body again with
-//	@Description	`pick` set to the infohash of one of them.
+//	@Description	page or of a `.torrent`: the server reads it and opens the torrent. A page with several torrents,
+//	@Description	or a post with several videos, answers 422 `link_several` with `candidates` (`name`, `size`,
+//	@Description	`infohash`, `pick`, and a video's `duration` in seconds); send the same body again with `pick` set to
+//	@Description	the candidate's `pick`.
 //	@Description
-//	@Description	A resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its
-//	@Description	address), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the
-//	@Description	source is https), `strong` (a strong validator). The body `link:<id>` opens the version the source serves now.
+//	@Description	A resource opened from a link to a media file or to a video of a post carries `link`: `kind` (`direct`
+//	@Description	or `clip`), `host` (the source's host — for a video, the post's site — never an address), `fp` and `fph`
+//	@Description	(64-hex fingerprints of its edges, bare and bound to the host), `secure` (the source is https), `strong`
+//	@Description	(a strong validator). The body `link:<id>` opens the version the source serves now.
 //	@Description
 //	@Description	Storing does **not** add the torrent to your library — `POST /library` does, and takes the id this
 //	@Description	returns.
@@ -47,15 +49,15 @@ const maxResourceBody = 8 << 20
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Param			resource	body		string	true	"Raw .torrent bytes, a magnet URI, or the http(s) address of a page or a .torrent"	example(magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10)
-//	@Param			pick		query		string	false	"Infohash of one of the candidates of a 422 link_several; send the same body"
+//	@Param			pick		query		string	false	"`pick` of one of the candidates of a 422 link_several: a torrent's infohash or a clip's number 0–19; send the same body"
 //	@Success		200			{object}	services.ResourceResponse
-//	@Failure		400			{object}	libapi.ErrorResponse	"Bad request; `pick` that is not a 40-hex infohash"
+//	@Failure		400			{object}	libapi.ErrorResponse	"Bad request; `pick` that is neither a 40-hex infohash nor a clip's number 0–19"
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse
 //	@Failure		403			{object}	libapi.ErrorResponse	"A private torrent you may not use: code `private_torrent` (`reason`: `sign_in`, `no_record` or `token_in_query`), `private_torrent_file` (its .torrent is never served) or `private_unavailable`; links are switched off on this server (`link_door`); or the plan does not allow it (`forbidden`)"
 //	@Failure		404			{object}	libapi.ErrorResponse	"The torrent could not be fetched"
 //	@Failure		408			{object}	libapi.ErrorResponse	"A magnet took too long to resolve"
-//	@Failure		422			{object}	libapi.ErrorResponse	"A private torrent refused on upload: code `private_needs_account`, `private_no_tracker`, `private_too_many_trackers`, `private_magnet` (a magnet without a tracker: upload its .torrent file or use a magnet that includes the tracker), `private_tracker_refused` (`reason`: `key`, `account`, `unregistered`, `client` or `other`) or `private_unavailable`. A link: `link_none`, `link_listing`, `link_several` (with `candidates`; repeat the body with `pick`), `link_protected`, `link_refused`, `link_timeout`, `link_local`, `link_file`, `link_cloud`, `link_platform` or `link_signed`"
+//	@Failure		422			{object}	libapi.ErrorResponse	"A private torrent refused on upload: code `private_needs_account`, `private_no_tracker`, `private_too_many_trackers`, `private_magnet` (a magnet without a tracker: upload its .torrent file or use a magnet that includes the tracker), `private_tracker_refused` (`reason`: `key`, `account`, `unregistered`, `client` or `other`) or `private_unavailable`. A link: `link_none`, `link_listing`, `link_several` (with `candidates`; repeat the body with `pick`), `link_protected`, `link_refused`, `link_timeout`, `link_local`, `link_file`, `link_cloud`, `link_platform` or `link_signed`; a video of a post: `link_clip_unavailable`, `link_clip_noformat`, `link_clip_broken`"
 //	@Failure		503			{object}	libapi.ErrorResponse	"A private torrent could not be checked now: code `private_verify_unavailable` (the `Retry-After` header says when to try again) or `store_outdated`"
 //	@Failure		429			{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait; for a link `link_rate` or `link_busy`"
 //	@Router			/resource [post]
@@ -79,7 +81,7 @@ func (s *Handler) postResource(c *gin.Context) {
 	if q, ok := c.GetQuery("pick"); ok {
 		if pick, ok = common.PickHash(q); !ok {
 			s.abort(c, libapi.NewError(http.StatusBadRequest, libapi.CodeBadRequest,
-				"pick must be the 40-hex infohash of a candidate", nil))
+				"pick must be an infohash or the number of a clip", nil))
 			return
 		}
 	}
@@ -116,9 +118,10 @@ func (s *Handler) postResource(c *gin.Context) {
 //	@Description	Name, size, file count and magnet URI of a stored resource. Single-file torrents also carry the
 //	@Description	file itself, so the common case needs no `/list` round-trip.
 //	@Description
-//	@Description	A resource opened from a link to a media file carries `link`: `kind`, `host` (the source's host, never its
-//	@Description	address), `fp` and `fph` (64-hex fingerprints of its edges, bare and bound to the host), `secure` (the
-//	@Description	source is https), `strong` (a strong validator). The body `link:<id>` opens the version the source serves now.
+//	@Description	A resource opened from a link to a media file or to a video of a post carries `link`: `kind` (`direct`
+//	@Description	or `clip`), `host` (the source's host — for a video, the post's site — never an address), `fp` and `fph`
+//	@Description	(64-hex fingerprints of its edges, bare and bound to the host), `secure` (the source is https), `strong`
+//	@Description	(a strong validator). The body `link:<id>` opens the version the source serves now.
 //	@Description
 //	@Description	Appending `.torrent` to the id returns the torrent file instead
 //	@Description	(`GET /resource/{resource_id}.torrent`, `application/x-bittorrent`) — same convention as rest-api.

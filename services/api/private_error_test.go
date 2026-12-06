@@ -235,18 +235,37 @@ func TestLinkSeveralCarriesCandidates(t *testing.T) {
 		`{"name":"Second","size":2576980378,"infohash":"89abcdef0123456789abcdef0123456789abcdef"}]}`
 	for call, err := range refusalsOf(t, http.StatusUnprocessableEntity, body, "") {
 		var pe *PrivateError
-		want := []LinkCandidate{
-			{"First", 7516192768, "0123456789abcdef0123456789abcdef01234567"},
-			{"Second", 2576980378, "89abcdef0123456789abcdef0123456789abcdef"},
+		want := []LinkCandidate{ // a rest-api before Э4 sends no pick: the infohash is the pick
+			{Name: "First", Size: 7516192768, Infohash: "0123456789abcdef0123456789abcdef01234567", Pick: "0123456789abcdef0123456789abcdef01234567"},
+			{Name: "Second", Size: 2576980378, Infohash: "89abcdef0123456789abcdef0123456789abcdef", Pick: "89abcdef0123456789abcdef0123456789abcdef"},
 		}
 		if !errors.As(err, &pe) || pe.Code != CodeLinkSeveral || !reflect.DeepEqual(pe.Candidates, want) {
 			t.Errorf("%s: %#v", call, err)
+		}
+	}
+	const post = `{"error":"x","code":"link_several","candidates":[` +
+		`{"name":"Launch","size":0,"infohash":"","pick":"0","duration":47},{"name":"Landing","size":0,"infohash":"","pick":"1"}]}`
+	for call, err := range refusalsOf(t, http.StatusUnprocessableEntity, post, "") {
+		var pe *PrivateError
+		want := []LinkCandidate{{Name: "Launch", Pick: "0", Duration: 47}, {Name: "Landing", Pick: "1"}}
+		if !errors.As(err, &pe) || !reflect.DeepEqual(pe.Candidates, want) {
+			t.Errorf("%s: a post's clips: %#v", call, err)
 		}
 	}
 	for call, err := range refusalsOf(t, http.StatusUnprocessableEntity, `{"error":"x","code":"link_none"}`, "") {
 		var pe *PrivateError
 		if !errors.As(err, &pe) || pe.Candidates != nil {
 			t.Errorf("%s: candidates on link_none: %#v", call, err)
+		}
+	}
+}
+
+// A clip's length on the choice card: M:SS, H:MM:SS from an hour, nothing when
+// unknown.
+func TestLinkCandidateLength(t *testing.T) {
+	for d, want := range map[int]string{0: "", -5: "", 9: "0:09", 47: "0:47", 125: "2:05", 3599: "59:59", 3600: "1:00:00", 3725: "1:02:05"} {
+		if got := (LinkCandidate{Duration: d}).Length(); got != want {
+			t.Errorf("Length(%d) = %q, want %q", d, got, want)
 		}
 	}
 }

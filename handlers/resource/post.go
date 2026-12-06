@@ -34,8 +34,9 @@ type PostArgs struct {
 	// Link is an http(s) address the form passes to rest-api (LINKS): the
 	// load job stores it as it is, and there is no hash before the job.
 	Link bool
-	// Pick is the infohash chosen on the link_several card, lowercase; the
-	// same link goes to rest-api with it. Only for a link.
+	// Pick is the infohash (lowercase) or the clip's position chosen on the
+	// link_several card; the same link goes to rest-api with it. Only for a
+	// link.
 	Pick string
 }
 

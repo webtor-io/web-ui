@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -308,6 +309,69 @@ func TestPostResourcePick(t *testing.T) {
 	for _, q := range []string{"?pick=zzz", "?pick="} {
 		if w := post(q); w.Code != 400 || len(seen) != n {
 			t.Errorf("a bad pick %q: status %d, reached rest-api: %v", q, w.Code, len(seen) != n)
+		}
+	}
+}
+
+// A post with several clips: the candidates carry the clip's number as the
+// pick, which goes to rest-api as it is; anything but 0–19 or an infohash
+// stops here.
+func TestPostResourcePickClip(t *testing.T) {
+	const link = "https://video.example.org/p/abc123"
+	var seen []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.Query().Get("pick"))
+		if !r.URL.Query().Has("pick") {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"error":"x","code":"link_several","candidates":[` +
+				`{"name":"Launch","size":0,"infohash":"","pick":"0","duration":47},{"name":"Landing","size":0,"infohash":"","pick":"1"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"a71016d62482a5939f139a2e6119b74b34ee2998","name":"Launch.mp4","link":{"kind":"clip","host":"video.example.org"}}`))
+	}))
+	defer upstream.Close()
+	hd := newRestAPIHandler(t, upstream)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), restapi.ClaimsContext{}, &restapi.Claims{}))
+		c.Next()
+	})
+	r.POST("/resource", hd.postResource)
+	post := func(q string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/resource"+q, strings.NewReader(link)))
+		return w
+	}
+	type candidate struct {
+		Name     string `json:"name"`
+		Infohash string `json:"infohash"`
+		Pick     string `json:"pick"`
+		Duration int    `json:"duration"`
+	}
+	w := post("")
+	var res struct {
+		Error struct {
+			Code       string      `json:"code"`
+			Message    string      `json:"message"`
+			Candidates []candidate `json:"candidates"`
+		} `json:"error"`
+	}
+	want := []candidate{{Name: "Launch", Pick: "0", Duration: 47}, {Name: "Landing", Pick: "1"}}
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != 422 || res.Error.Code != "link_several" ||
+		!reflect.DeepEqual(res.Error.Candidates, want) {
+		t.Fatalf("status %d body %s", w.Code, w.Body.String())
+	}
+	if w := post("?pick=0"); w.Code != 200 || seen[len(seen)-1] != "0" || !strings.Contains(w.Body.String(), `"kind":"clip"`) {
+		t.Errorf("pick 0: status %d, rest-api saw %q, body %s", w.Code, seen[len(seen)-1], w.Body.String())
+	}
+	n := len(seen)
+	for _, q := range []string{"?pick=20", "?pick=01", "?pick=-1", "?pick=1%0A"} {
+		w := post(q)
+		res.Error.Message = ""
+		_ = json.Unmarshal(w.Body.Bytes(), &res)
+		if w.Code != 400 || res.Error.Message != "pick must be an infohash or the number of a clip" || len(seen) != n {
+			t.Errorf("a bad pick %q: status %d, message %q, reached rest-api: %v", q, w.Code, res.Error.Message, len(seen) != n)
 		}
 	}
 }

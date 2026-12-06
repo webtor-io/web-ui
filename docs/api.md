@@ -214,20 +214,25 @@ e.g. `status=500`, `status=422 code=link_timeout`), and the `message` of a
 coded refusal is ours (`failed to store the resource by link`). Covered by
 `TestPostResourceLinkLeavesNoAddress`.
 
-- A page with several torrents answers `422 link_several` with
-  `error.candidates` — `[{"name", "size", "infohash"}]`. Send **the same body
-  again** with `?pick=<infohash>` of one of them. `pick` is 40 hex in any case
-  (lower-cased before it goes on); anything else is `400 bad_request` and never
-  reaches rest-api. Covered by `TestPostResourcePick`.
+- A page with several torrents, or a post with several videos, answers
+  `422 link_several` with `error.candidates` — `[{"name", "size", "infohash",
+  "pick", "duration"}]` (`duration`: a video's length in seconds, absent when
+  unknown; a video has no `infohash`). Send **the same body again** with
+  `?pick=` set to the candidate's `pick`. `pick` is 40 hex in any case
+  (lower-cased) or a clip's number `0`–`19`; anything else is
+  `400 bad_request` and never reaches rest-api. Covered by
+  `TestPostResourcePick`, `TestPostResourcePickClip`.
 - Refusals, passed on with rest-api's status, code, `reason` and
   `Retry-After`: `403 link_door` (links are off
   here); `422 link_none`, `link_listing`, `link_several`, `link_protected`,
   `link_refused`, `link_timeout`, `link_local`, `link_file`, `link_cloud`,
-  `link_platform`, `link_signed`; `429 link_rate` and `link_busy` with
-  `Retry-After`.
+  `link_platform`, `link_signed`, and for a video of a post
+  `link_clip_unavailable`, `link_clip_noformat`, `link_clip_broken`;
+  `429 link_rate` and `link_busy` with `Retry-After`.
 
-A resource opened from a link to a media file carries `link`: `kind`, `host`
-(the source's host, never its address), `fp` and `fph` (64-hex fingerprints of
+A resource opened from a link to a media file or to a video of a post carries
+`link`: `kind` (`direct` or `clip`), `host` (the source's host — for a video,
+the post's site — never an address), `fp` and `fph` (64-hex fingerprints of
 its edges, bare and bound to the host), `secure` (the source is https),
 `strong` (a strong validator). The body `link:<id>` opens the version the
 source serves now. web-ui reads the field through its own type

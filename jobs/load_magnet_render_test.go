@@ -296,21 +296,22 @@ func TestLinkPickCardRenders(t *testing.T) {
 		t.Fatal(err)
 	}
 	const h1, h2 = "0123456789abcdef0123456789abcdef01234567", "89abcdef0123456789abcdef0123456789abcdef"
-	render := func(lang string) string {
+	render := func(lang string, set []api.LinkCandidate) string {
 		var buf bytes.Buffer
 		err := tpl.ExecuteTemplate(&buf, "main", &struct {
 			Lang string
 			Data *LinkPickData
-		}{lang, &LinkPickData{Candidates: []api.LinkCandidate{
-			{Name: "<b>One</b>", Size: 7516192768, Infohash: h1},
-			{Name: "Two", Infohash: h2},
-		}}})
+		}{lang, &LinkPickData{Candidates: set}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return buf.String()
 	}
-	out := render("en")
+	torrents := []api.LinkCandidate{
+		{Name: "<b>One</b>", Size: 7516192768, Infohash: h1, Pick: h1},
+		{Name: "Two", Infohash: h2, Pick: h2},
+	}
+	out := render("en", torrents)
 	if strings.Contains(out, "<b>One") || !strings.Contains(out, "&lt;b&gt;One") {
 		t.Errorf("name not escaped:\n%s", out)
 	}
@@ -331,9 +332,27 @@ func TestLinkPickCardRenders(t *testing.T) {
 	if strings.Contains(out, "magnet:") {
 		t.Errorf("magnet in the card:\n%s", out)
 	}
+	if !strings.Contains(out, helper.T("en", "link.several")) || strings.Contains(out, helper.T("en", "link.severalClips")) {
+		t.Error("a page's torrents: want the torrents' heading")
+	}
+	posts := []api.LinkCandidate{{Name: "Launch", Pick: "0", Duration: 47}, {Name: "Landing", Pick: "1"}}
+	clips := render("en", posts)
+	if !strings.Contains(clips, helper.T("en", "link.severalClips")) || strings.Contains(clips, helper.T("en", "link.several")) {
+		t.Error("a post's clips: want the clips' heading")
+	}
+	for _, p := range []string{"0", "1"} {
+		if !strings.Contains(clips, `name="pick" value="`+p+`"`) {
+			t.Errorf("no pick %s", p)
+		}
+	}
+	if strings.Contains(clips, `name="pick" value=""`) || strings.Count(clips, "0:47") != 1 || strings.Count(clips, "tabular-nums") != 1 {
+		t.Errorf("a clip's card: an empty pick, or not exactly one length line (the unknown one hidden):\n%s", clips)
+	}
 	for _, lang := range []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"} {
-		if o := render(lang); strings.Contains(o, "link.") || strings.Contains(o, "home.") {
-			t.Errorf("%s: unresolved key in %s", lang, o)
+		for _, set := range [][]api.LinkCandidate{torrents, posts} {
+			if o := render(lang, set); strings.Contains(o, "link.") || strings.Contains(o, "home.") {
+				t.Errorf("%s: unresolved key in %s", lang, o)
+			}
 		}
 	}
 }
