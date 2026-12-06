@@ -34,9 +34,12 @@ func TestClassifyLinkError(t *testing.T) {
 		{"link_type", 422, "link.type", "link.title"},
 		{"link_changed", 422, "link.changed", "link.title"},
 		{"link_blocked", 403, "link.blocked", "link.title"},
-		{"link_gone", 422, "link.gone", "link.title"},                     // W2-3: the new version, or link:<ID> with no record
-		{"link_own", 422, "link.own", "link.title"},                       // a file this service itself serves (rest-api LINK_OWN_HOSTS)
-		{"link_clip_unavailable", 422, "error.webpage_url", "link.title"}, // Э4's code before its text
+		{"link_gone", 422, "link.gone", "link.title"},                         // W2-3: the new version, or link:<ID> with no record
+		{"link_own", 422, "link.own", "link.title"},                           // a file this service itself serves (rest-api LINK_OWN_HOSTS)
+		{"link_clip_unavailable", 422, "link.clip_unavailable", "link.title"}, // Э4: removed, restricted, sign-in
+		{"link_clip_noformat", 422, "link.clip_noformat", "link.title"},
+		{"link_clip_broken", 422, "link.clip_broken", "link.titleWait"}, // the engine, not the clip: later
+		{"link_clip_nocopy", 422, "error.webpage_url", "link.title"},    // a code with no text here (Э3's)
 	} {
 		pe := &api.PrivateError{Status: c.status, Code: c.code}
 		if got := ClassifyError(errors.Wrap(pe, "failed to store resource by link")); got != c.key {

@@ -360,10 +360,9 @@ func routeRefusalKey(tr *api.TranscoderRefusal) string {
 	return ""
 }
 
-// linkCodes are the codes rest-api names for a link in Э1 and Э2 (url-import):
+// linkCodes are the codes rest-api names for a link in Э1, Э2 and Э4 (url-import):
 // the closed set, each with its own text under "link.". A code of a later
-// stage that has no text yet (link_clip_*, ...) reads the old webpage text,
-// never a raw key. link_gone (W2-3) reads link.gone, the text of the
+// stage that has no text yet reads the old webpage text, never a raw key. link_gone (W2-3) reads link.gone, the text of the
 // pre-check class "gone".
 var linkCodes = map[string]bool{
 	"none": true, "listing": true, "several": true, "protected": true,
@@ -371,6 +370,7 @@ var linkCodes = map[string]bool{
 	"cloud": true, "platform": true, "signed": true, "door": true,
 	"rate": true, "busy": true,
 	"norange": true, "type": true, "changed": true, "blocked": true, "gone": true, "own": true,
+	"clip_unavailable": true, "clip_noformat": true, "clip_broken": true,
 }
 
 func linkErrKey(code string) string {

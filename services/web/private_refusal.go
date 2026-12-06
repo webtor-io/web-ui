@@ -39,7 +39,7 @@ func NewPrivateRefusal(pe *api.PrivateError, signedIn bool, id string) *PrivateR
 	if strings.HasPrefix(pe.Code, api.LinkCodePrefix) {
 		// A link's refusal: no sign-in, no .torrent upload; the text is its own.
 		r.Title = "link.title"
-		if pe.Code == api.CodeLinkRate || pe.Code == api.CodeLinkBusy {
+		if pe.Code == api.CodeLinkRate || pe.Code == api.CodeLinkBusy || pe.Code == api.CodeLinkClipBroken {
 			r.Title = "link.titleWait"
 		}
 		r.OwnFile = pe.Code == api.CodeLinkFile || pe.Code == api.CodeLinkCloud

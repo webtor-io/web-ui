@@ -27,6 +27,7 @@ const (
 	CodeLinkBusy                 = "link_busy"
 	CodeLinkFile                 = "link_file"
 	CodeLinkCloud                = "link_cloud"
+	CodeLinkClipBroken           = "link_clip_broken"
 	CodeRateLimited              = "rate_limited" // a 429 that names no code
 	ReasonSignIn                 = "sign_in"
 	ReasonNoRecord               = "no_record"
