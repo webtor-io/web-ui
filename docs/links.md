@@ -22,7 +22,7 @@ record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
   host). `GET /resource/<ID>.torrent` is 404 and there is no `magnet_uri`.
 - **The ID in any case.** The site does not lower the case of an ID typed by
   hand (the JSON API does), so guards that decide on the class lower it first.
-- Metrics and Umami say `kind="media"` (or `kind="clip"`, see "Clips") for
+- Metrics say `kind="media"` (or `kind="clip"`, see "Clips") for
   such an insertion (`webui_link_opened_total`); the label is the class,
   never a host.
 
@@ -179,7 +179,7 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
   `duration`: the card `link.severalClips`, the choice by number
   (`common.PickHash`); each row starts with its number, `#1` for pick `0`
   (`LinkCandidate.Number`), since untitled clips share a name.
-- **Insertion codes** — docs/user_errors.md, "Links (url-import Э4)".
+- **Insertion codes** — docs/user_errors.md, "Links (url-import Э4, 2026-12)".
 - **Reading a clip.** link-seeder asks link-resolver for a locator. There are
   no new `X-Link-Error` classes: `busy` may carry `Retry-After: 900` (the
   platform's circuit breaker on the node), 404 `refused` is the resolver's
