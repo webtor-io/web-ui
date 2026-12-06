@@ -1325,7 +1325,7 @@ const docTemplatelibraryapi = `{
             "type": "object",
             "properties": {
                 "duration": {
-                    "description": "a clip's length in seconds, 0 unknown",
+                    "description": "a clip's length in seconds; absent when unknown",
                     "type": "integer"
                 },
                 "infohash": {

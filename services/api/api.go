@@ -718,8 +718,9 @@ func (s *Api) StoreResource(ctx context.Context, c *Claims, resource []byte) (*r
 	return s.StoreResourcePick(ctx, c, resource, "")
 }
 
-// StoreResourcePick is StoreResource with pick: the infohash of the candidate
-// a link_several answer offered; the body stays the same address (§4a).
+// StoreResourcePick is StoreResource with pick: the pick of the candidate a
+// link_several answer offered, an infohash or a clip's position; the body
+// stays the same address (§4a).
 func (s *Api) StoreResourcePick(ctx context.Context, c *Claims, resource []byte, pick string) (*ra.ResourceResponse, error) {
 	r, err := s.StoreResourceWithLink(ctx, c, resource, pick)
 	if r == nil {

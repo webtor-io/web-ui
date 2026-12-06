@@ -43,7 +43,7 @@ type LinkCandidate struct {
 	Size     int64  `json:"size"`
 	Infohash string `json:"infohash"`
 	Pick     string `json:"pick"`
-	Duration int    `json:"duration,omitempty"` // a clip's length in seconds, 0 unknown
+	Duration int    `json:"duration,omitempty"` // a clip's length in seconds; absent when unknown
 }
 
 // Number is a clip's place in its post, from 1 (its pick is the position,
