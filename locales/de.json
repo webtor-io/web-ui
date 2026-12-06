@@ -2495,6 +2495,7 @@
     "link.cloud": "Das ist die Seite eines Cloud-Speichers.",
     "link.ownFile": "Wenn es deine Datei ist, lade sie herunter und füge sie zu „Meine Dateien“ hinzu.",
     "link.platform": "Das ist ein Link auf einen Videodienst. Webtor öffnet keine Videos von dieser Seite.",
+    "link.own": "Dieser Link führt bereits zu einer Datei auf Webtor. Um sie anzusehen, öffne die Seite des Torrents, aus dem er stammt.",
     "link.signed": "Dieser Link enthält einen Zugangsschlüssel oder eine Signatur. Webtor öffnet solche Links nicht: Sie würden fremden, privaten Zugriff öffnen.",
     "link.rate": "Zu viele Links hintereinander. Warte eine Minute; Magnet-Links öffnen sich ohne Begrenzung.",
     "link.busy": "Die Seite oder unser Dienst ist gerade ausgelastet. Versuche es in einer Minute erneut.",

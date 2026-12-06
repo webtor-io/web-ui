@@ -2503,6 +2503,7 @@
     "link.cloud": "Questa è la pagina di un archivio cloud.",
     "link.ownFile": "Se è un tuo file, scaricalo e aggiungilo a «I miei file».",
     "link.platform": "Questo è il link a un servizio video. Webtor non apre i video di questo sito.",
+    "link.own": "Questo link porta già a un file su Webtor. Per guardarlo, apri la pagina del torrent da cui proviene.",
     "link.signed": "Questo link contiene una chiave di accesso o una firma. Webtor non apre questi link: darebbero accesso a qualcosa di privato di un'altra persona.",
     "link.rate": "Troppi link di fila. Aspetta un minuto; i link magnet si aprono senza limiti.",
     "link.busy": "Il sito o il nostro servizio è occupato in questo momento. Riprova tra un minuto.",

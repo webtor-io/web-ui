@@ -251,6 +251,7 @@ A media link (a direct file) is inserted through the same form; rest-api refuses
 | `link_changed` (422) | `link.changed` | `link.title` | the file changed at its source during the insertion; no button here: the ID of the new version is unknown on an insertion (the button is only on the action card, Task 9) | paste the address again |
 | `link_blocked` (403) | `link.blocked` | `link.title` | the resource is banned (complaint or rules) | nothing |
 | `link_gone` (422) | `link.gone` | `link.title` | W2-3: on "Open the new version" the source no longer serves the file, or there is no record `link:<ID>`; the same text as the pre-check class `gone` | paste the address again if the file moved |
+| `link_own` (422) | `link.own` | `link.title` | the file is served by this service itself (a torrent's file pasted from THP; rest-api `LINK_OWN_HOSTS`, the same hosts link-seeder never reads) | open the torrent's page |
 
 After Э2 two older rows read wider: `link_file` is also "the media door is closed or torrent-store is below 2.2"; `link_door` is also the host ban (`LINK_DENY_HOSTS`, W2-2) on an insertion, on the link's page and on its export; the page of a link never says "blocked" for it.
 

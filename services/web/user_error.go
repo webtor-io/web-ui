@@ -370,7 +370,7 @@ var linkCodes = map[string]bool{
 	"refused": true, "timeout": true, "local": true, "file": true,
 	"cloud": true, "platform": true, "signed": true, "door": true,
 	"rate": true, "busy": true,
-	"norange": true, "type": true, "changed": true, "blocked": true, "gone": true,
+	"norange": true, "type": true, "changed": true, "blocked": true, "gone": true, "own": true,
 }
 
 func linkErrKey(code string) string {
