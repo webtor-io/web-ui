@@ -2495,6 +2495,7 @@
     "link.cloud": "Esta es una página de almacenamiento en la nube.",
     "link.ownFile": "Si es tu archivo, descárgalo y añádelo a «Mis archivos».",
     "link.platform": "Este es un enlace a un servicio de vídeo. Webtor no abre vídeos de este sitio.",
+    "link.own": "Este enlace ya lleva a un archivo en Webtor. Para verlo, abre la página del torrent del que procede.",
     "link.signed": "Este enlace lleva una clave de acceso o una firma. Webtor no abre esos enlaces: darían acceso a algo privado de otra persona.",
     "link.rate": "Demasiados enlaces seguidos. Espera un minuto; los enlaces magnet se abren sin límite.",
     "link.busy": "El sitio o nuestro servicio está ocupado ahora mismo. Inténtalo de nuevo en un minuto.",

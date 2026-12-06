@@ -2535,6 +2535,7 @@
     "link.cloud": "Toto je stránka cloudového úložiště.",
     "link.ownFile": "Pokud je to tvůj soubor, stáhni ho a přidej do „Moje soubory“.",
     "link.platform": "Toto je odkaz na video službu. Webtor videa z tohoto webu neotevírá.",
+    "link.own": "Tento odkaz už vede na soubor ve Webtoru. Chcete-li ho přehrát, otevřete stránku torrentu, ze které pochází.",
     "link.signed": "Tento odkaz obsahuje přístupový klíč nebo podpis. Webtor takové odkazy neotevírá: otevřely by cizí soukromý přístup.",
     "link.rate": "Příliš mnoho odkazů za sebou. Počkej minutu; magnet odkazy se otevírají bez omezení.",
     "link.busy": "Web nebo naše služba je teď vytížená. Zkus to znovu za minutu.",

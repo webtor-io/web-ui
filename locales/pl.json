@@ -2535,6 +2535,7 @@
     "link.cloud": "To strona chmury z plikami.",
     "link.ownFile": "Jeśli to twój plik, pobierz go i dodaj do „Moje pliki”.",
     "link.platform": "To link do serwisu wideo. Webtor nie otwiera filmów z tej strony.",
+    "link.own": "Ten link prowadzi już do pliku w Webtorze. Aby go obejrzeć, otwórz stronę torrenta, z którego pochodzi.",
     "link.signed": "Ten link zawiera klucz dostępu lub podpis. Webtor nie otwiera takich linków: otworzyłyby cudzy, prywatny dostęp.",
     "link.rate": "Za dużo linków pod rząd. Poczekaj minutę; linki magnet otwierają się bez limitu.",
     "link.busy": "Strona lub nasza usługa jest teraz zajęta. Spróbuj ponownie za minutę.",

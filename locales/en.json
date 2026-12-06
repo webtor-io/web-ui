@@ -2693,6 +2693,7 @@
     "@link.ownFile": "'My files' is the library tab, library.uploads, quoted as your language quotes a section name",
     "link.ownFile": "If it is your file, download it and add it to My files.",
     "link.platform": "This is a link to a video service. Webtor does not open videos from this site.",
+    "link.own": "This link already leads to a file on Webtor. To watch it, open the page of the torrent it came from.",
     "link.signed": "This link carries an access key or a signature. Webtor does not open such links: they would open someone else's private access.",
     "link.rate": "Too many links in a row. Wait a minute; magnet links open without limits.",
     "link.busy": "The site or our service is busy right now. Try again in a minute.",

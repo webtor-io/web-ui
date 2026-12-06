@@ -2495,6 +2495,7 @@
     "link.cloud": "Bu, bir bulut depolama sayfası.",
     "link.ownFile": "Dosya sana aitse indir ve «Dosyalarım» bölümüne ekle.",
     "link.platform": "Bu, bir video hizmetine giden bağlantı. Webtor bu sitedeki videoları açmaz.",
+    "link.own": "Bu bağlantı zaten Webtor'daki bir dosyaya gidiyor. İzlemek için geldiği torrentin sayfasını açın.",
     "link.signed": "Bu bağlantıda bir erişim anahtarı veya imza var. Webtor bu tür bağlantıları açmaz: başkasının özel erişimini açmış olurdu.",
     "link.rate": "Art arda çok fazla bağlantı. Bir dakika bekle; magnet bağlantıları sınırsız açılır.",
     "link.busy": "Site veya hizmetimiz şu anda meşgul. Bir dakika sonra tekrar dene.",

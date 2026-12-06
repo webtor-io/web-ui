@@ -2495,6 +2495,7 @@
     "link.cloud": "Dit is de pagina van een clouddienst voor bestanden.",
     "link.ownFile": "Is het jouw bestand? Download het en voeg het toe aan 'Mijn bestanden'.",
     "link.platform": "Dit is een link naar een videodienst. Webtor opent geen video's van deze site.",
+    "link.own": "Deze link verwijst al naar een bestand op Webtor. Open de pagina van de torrent waar hij vandaan komt om het te bekijken.",
     "link.signed": "Deze link bevat een toegangssleutel of handtekening. Webtor opent zulke links niet: ze zouden andermans privétoegang openen.",
     "link.rate": "Te veel links achter elkaar. Wacht een minuut; magnetlinks openen zonder limiet.",
     "link.busy": "De site of onze dienst is nu druk bezet. Probeer het over een minuut opnieuw.",

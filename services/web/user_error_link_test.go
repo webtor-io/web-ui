@@ -35,6 +35,7 @@ func TestClassifyLinkError(t *testing.T) {
 		{"link_changed", 422, "link.changed", "link.title"},
 		{"link_blocked", 403, "link.blocked", "link.title"},
 		{"link_gone", 422, "link.gone", "link.title"},                     // W2-3: the new version, or link:<ID> with no record
+		{"link_own", 422, "link.own", "link.title"},                       // a file this service itself serves (rest-api LINK_OWN_HOSTS)
 		{"link_clip_unavailable", 422, "error.webpage_url", "link.title"}, // Э4's code before its text
 	} {
 		pe := &api.PrivateError{Status: c.status, Code: c.code}
