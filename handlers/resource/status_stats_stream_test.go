@@ -464,6 +464,34 @@ func TestStatusStream_LinkFramesDrawTheSource(t *testing.T) {
 	}
 }
 
+// A clip without a strong ETag (rest-api's link: kind clip, strong false):
+// link-seeder keeps none of its chunks, and the stream draws no cache (R13)
+// -- another viewer's read is not "Source ▸ Cache 0%" but nothing moving
+// here. A strong clip keeps the chain to the cache.
+func TestStatusStream_ClipWithoutAStrongETagDrawsNoCache(t *testing.T) {
+	for _, c := range []struct {
+		strong bool
+		key    string
+		cache  bool
+	}{
+		{false, statusview.KeyIdleTorrent, false},
+		{true, statusview.KeySourceCaching, true},
+	} {
+		node := newFakeNode(t, nil, func(n *fakeNode) {
+			n.rid = linkPageID
+			n.resource = fmt.Sprintf(`{"id":%q,"name":"clip.mp4","size":104857600,`+
+				`"link":{"kind":"clip","host":"posts.example.org","secure":true,"strong":%v}}`, linkPageID, c.strong)
+			n.stats = []statFrame{{0, linkFrameJSON(0, "ok", 3355443)}}
+		})
+		msgs := linkStream(t, node, nil)
+		m := until(t, msgs, 5*time.Second, "the source read", func(m map[string]any) bool { return get(m, "view", "key") != nil })
+		if get(m, "view", "key") != c.key || get(m, "view", "nodes", 1, "show") != c.cache || get(m, "view", "details", "rows", 1, "show") != c.cache {
+			t.Errorf("strong %v: %v, cache node %v, cache row %v; want %s, %v", c.strong, get(m, "view", "key"),
+				get(m, "view", "nodes", 1, "show"), get(m, "view", "details", "rows", 1, "show"), c.key, c.cache)
+		}
+	}
+}
+
 // A link's frames that carry pieces draw them as a torrent's do (design
 // §11): the bar in the torrent's colours on the badge, the whole file and
 // the source's refusal included -- and nothing hatched, whatever a frame

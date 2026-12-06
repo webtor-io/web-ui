@@ -169,8 +169,9 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
   Its page, "Add to library", the "Links" tab, the complaint by ID, the refused
   pledge, the pre-check, the player and the status panel are a file's: each
   decision is made on `links.Is` or `Link != nil`, none on `kind`
-  (`TestClipPageIsALinkPage`). The one reader of `kind` is the counter
-  (`webui_link_opened_total{kind="clip"}`, `linkKind`).
+  (`TestClipPageIsALinkPage`). Two readers of `kind`: the counter
+  (`webui_link_opened_total{kind="clip"}`, `linkKind`) and the status panel's
+  cache (below).
 - **No title, author, duration, frame or "Open on the site"** on the page:
   rest-api does not give out the post's address (contract §2.6), and the
   pasted address does not reach the cards.
@@ -188,9 +189,10 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
 - **The status panel.** The host in link-seeder's frame is the post's host.
   Without a locator in the pod's memory `?stats` does not ask the source and
   keeps the last state. A clip without a strong `ETag` (one platform of wave 1)
-  writes no pieces: its "Cache" node shows 0 % today. The decision is not to
-  draw that node for a link whose pieces are not written (`link.strong`
-  false); it is not built yet.
+  writes no pieces, so the panel draws no cache for it (ruling R13):
+  `statusview.Torrent.Clip` and `Strong` from rest-api's link (the page's on
+  SSR; the stream reads `GET /resource/<ID>` on each open of link-seeder's
+  `?stats`). See docs/transfer_status.md, "A clip that keeps nothing".
 - **A complaint by the post's address.** The letter's `Source key` is a direct
   file's key (`links.SourceKey`); a clip's versions cannot be found by it. A
   complaint by the Webtor page (the ID) bans as any link's. For a letter with

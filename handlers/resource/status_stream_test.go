@@ -88,6 +88,9 @@ type fakeNode struct {
 	// export then carries torrent_client_stat.
 	rid         string
 	statsStatus int
+	// resource: rest-api's GET /resource/<rid> answers this body ("" -- the
+	// record without a link field).
+	resource string
 }
 
 // statFrame is one statupdate frame of the seeder's stats stream, written
@@ -109,6 +112,12 @@ func newFakeNode(t *testing.T, events []string, opts ...func(*fakeNode)) *fakeNo
 	}
 	n.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.URL.Path == "/resource/"+id:
+			body := n.resource
+			if body == "" {
+				body = `{"id":"` + id + `"}`
+			}
+			_, _ = w.Write([]byte(body))
 		case r.URL.Path == "/resource/"+id+"/list":
 			_ = json.NewEncoder(w).Encode(ra.ListResponse{ListItem: ra.ListItem{ID: "root", Size: 1 << 30}})
 		case r.URL.Path == "/resource/"+id+"/export/root":

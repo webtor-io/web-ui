@@ -376,7 +376,16 @@ type Torrent struct {
 	// SourceState: "" not known yet, "ok", or the refusal class
 	// (link-seeder's X-Link-Error, web-ui's own "blocked").
 	SourceState string
+	// Clip and Strong: rest-api's link.kind is "clip", and its link.strong.
+	// Both false while not known (rest-api's link not read): the cache is
+	// drawn, as for any link.
+	Clip, Strong bool
 }
+
+// keepsNothing: a link whose chunks link-seeder never writes -- a clip
+// without a strong ETag (ruling R13; link-seeder's keep). The source sends
+// straight to the viewer: no cache to draw, nothing "in cache" to say.
+func (t Torrent) keepsNothing() bool { return t.Link && t.Clip && !t.Strong }
 
 // Offers is what is on sale (*offer.Service; nil-safe there).
 type Offers interface {
@@ -440,6 +449,10 @@ func Build(in Input) *View {
 		r.Nodes[0].Show = true
 		r.Segs[0] = Seg{Show: true, Tone: "off", Speed: v.PreparingLabel}
 		r.Details.Rows[0].Show, r.Details.Rows[0].Value = true, v.PreparingLabel
+		if in.Torrent.keepsNothing() {
+			// The page's phase label is on the viewer's link (forPhase).
+			dropCache(r)
+		}
 	}
 	return v
 }
@@ -502,6 +515,10 @@ func sendsSwarm(state string) bool { return state == "caching" || state == "vaul
 func participants(t Torrent, v Viewer, k string, swarmMoves bool) (swarm, you bool) {
 	you = takesPart(v)
 	switch {
+	// A link that keeps nothing: its source sends to the viewer, and only
+	// while they are on the chain (dropCache).
+	case t.keepsNothing():
+		swarm = you
 	// A link's refusing source: red on the chain whenever the viewer is on
 	// it (mockup 7), whatever the cache holds.
 	case k == KeySourceUnavailable:
@@ -680,15 +697,19 @@ func linkKey(t Torrent, v Viewer, swarmMoves bool) string {
 		}
 		return KeyCached
 	case "caching":
+		// A link that keeps nothing: another viewer's read is nothing to
+		// this one, and nothing of it is in a cache.
+		keeps := !t.keepsNothing()
 		switch {
 		case limited:
 			return KeyTier
 		case waiting:
 			return KeyStalled
-		case swarmMoves || present:
+		case present, swarmMoves && keeps:
 			return KeySourceCaching
+		case keeps:
+			return KeySourceCached
 		}
-		return KeySourceCached
 	case "idle":
 		if waiting {
 			return KeyStalled
@@ -766,7 +787,17 @@ func (b *builder) build() *View {
 	v.Vault = b.key == KeyMissing || b.key == KeyMissingIdle
 	v.Details = b.details(v)
 	v.Sticky = v.Mode == ModeChain
+	if b.in.Torrent.keepsNothing() {
+		dropCache(v)
+	}
 	return v
+}
+
+// dropCache takes the cache off the view of a link that keeps nothing (R13):
+// its node, the source's link into it -- the viewer's link joins the source
+// to them -- and its row in the details ("kept for no more than a day").
+func dropCache(v *View) {
+	v.Nodes[1].Show, v.Segs[0].Show, v.Details.Rows[1].Show = false, false, false
 }
 
 // isMissing: a state whose story is the pieces nobody connected has.

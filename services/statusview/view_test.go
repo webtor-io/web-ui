@@ -1728,6 +1728,76 @@ func TestBuild_LinkPlanPromisesOnlyWhatTheSourceKeeps(t *testing.T) {
 	}
 }
 
+// A clip without a strong ETag: link-seeder writes none of its chunks (R13),
+// so there is no cache to draw -- no node, no link into it, no details row
+// ("kept for no more than a day") and no "In cache 0%" badge. The source
+// sends straight to the viewer, and only they put it on the chain. A strong
+// clip and a file keep theirs.
+func TestBuild_ClipThatKeepsNothing(t *testing.T) {
+	clip := func(tr Torrent) Torrent { tr.Clip = true; return tr }
+	idle := clip(linkT("idle", 0, 0, ""))
+	idle.Pending = true
+	for _, c := range []struct {
+		name       string
+		in         Input
+		key, chain string
+		badge      string
+		resting    string
+		cache      bool // the cache drawn: node or details row
+	}{
+		{"read, watched", anonFree(clip(linkT("caching", 0, 26, "ok")), flowing(9)), KeySourceCaching,
+			"Источник [flow+ 9 Мбит/с] Вы", "", "Источник [off нет передачи] Вы", false},
+		// Another viewer's read: nothing goes to this one, nothing is kept.
+		{"read, nobody watching", anonFree(clip(linkT("caching", 0, 26, "ok")), zero), KeyIdleTorrent,
+			"", "muted idle Ожидает", "", false},
+		{"waiting for the source", anonFree(clip(linkT("caching", 0, 0, "ok")), stalled), KeyStalled,
+			"Источник [swarm 0 Мбит/с · ждём данные] Вы", "", "", false},
+		{"at the cap", anonFree(clip(linkT("caching", 0, 26, "ok")), atCap), KeyTier,
+			"Источник [plan+ 5 Мбит/с · потолок] Вы", "", "", false},
+		{"the source refuses, the viewer waits", anonFree(clip(linkT("caching", 0, 0, "unreachable")), stalled), KeySourceUnavailable,
+			"Источник недоступен (err) [swarm 0 Мбит/с · ждём данные] Вы", "", "", false},
+		{"nothing read, the viewer on", anonFree(clip(linkT("idle", 0, 0, "ok")), flowing(9)), KeyIdleTorrent,
+			"Источник [flow+ 9 Мбит/с] Вы", "", "", false},
+		{"the page before its stream", anonFree(idle, Viewer{}), KeyChecking,
+			"", "cyan dots Проверяем активность…", "Источник [off нет передачи] Вы", false},
+		// Controls: a strong clip and a file keep the cache.
+		{"a strong clip", anonFree(func() Torrent { tr := clip(linkT("caching", 0, 26, "ok")); tr.Strong = true; return tr }(), flowing(9)), KeySourceCaching,
+			"Источник [flow+ 26 Мбит/с] Кэш 0% [flow+ 9 Мбит/с] Вы", "", "", true},
+		{"a file without a strong ETag", anonFree(linkT("caching", 0, 26, "ok"), zero), KeySourceCaching,
+			"Источник [flow+ 26 Мбит/с] Кэш 0%", "", "", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := Build(c.in)
+			if v.Key != c.key {
+				t.Fatalf("key %q, want %q", v.Key, c.key)
+			}
+			if c.chain != "" && (v.Mode != ModeChain || chain(v) != c.chain) {
+				t.Errorf("%s chain\n got %s\nwant %s", v.Mode, chain(v), c.chain)
+			}
+			if c.badge != "" && (v.Mode != ModeBadge || badge(v) != c.badge) {
+				t.Errorf("%s badge\n got %s\nwant %s", v.Mode, badge(v), c.badge)
+			}
+			if c.resting != "" && chain(v.Resting) != c.resting {
+				t.Errorf("resting\n got %s\nwant %s", chain(v.Resting), c.resting)
+			}
+			for name, w := range map[string]*View{"view": v, "resting": v.Resting, "playing": v.Playing} {
+				if w == nil {
+					continue
+				}
+				if w.Key == KeySourceCached {
+					t.Errorf("%s: %s", name, w.Key)
+				}
+				if got := w.Nodes[1].Show || w.Details.Rows[1].Show; got != c.cache {
+					t.Errorf("%s: cache drawn %v, want %v (%s)", name, got, c.cache, chain(w))
+				}
+				if got := w.Details.Rows[1].Show && w.Details.Rows[1].Sub == "на наших серверах, храним не дольше суток"; got != c.cache {
+					t.Errorf("%s: kept for a day %v, want %v", name, got, c.cache)
+				}
+			}
+		})
+	}
+}
+
 // A link's piece bar (design §11): the torrent's, in its colours, wherever
 // link-seeder's frames carried a complete piece -- on the chain and on every
 // badge, the whole file and the source's refusal included (a torrent's whole

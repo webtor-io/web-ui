@@ -83,6 +83,9 @@ type statsWatch struct {
 	// linkStatus). class: the last open's refusal (statsConn.class).
 	link  bool
 	class string
+	// restLink: rest-api's link of rid as the last open that read it said
+	// (statsConn.link); nil until one did.
+	restLink *api.ResourceLink
 }
 
 func newStatsWatch(rid string, connect func(ctx context.Context) statsConn, after afterFunc) *statsWatch {
@@ -104,6 +107,9 @@ func (w *statsWatch) dial(ctx context.Context) {
 // result folds a connection attempt into the watch.
 func (w *statsWatch) result(ctx context.Context, res statsConn, now time.Time) {
 	w.class = res.class
+	if res.link != nil {
+		w.restLink = res.link
+	}
 	w.ch = res.ch
 	log.WithField("resourceID", w.rid).WithField("connected", res.ch != nil).WithField("msg", res.msg).Info("status: stats connection result")
 	if res.ch != nil {
@@ -346,6 +352,7 @@ func (w *statsWatch) linkStatus() *TorrentStatus {
 		st.State = "unknown"
 	}
 	st.link, st.Rate = true, 0
+	st.restLink = w.restLink
 	// Nothing is missing from a source that holds the whole file: no hatch.
 	st.Missing, st.holes = "", false
 	if w.last != nil && w.last.Source != nil {
@@ -375,13 +382,15 @@ func (w *statsWatch) stop() {
 // connected), why not ("cached", or what failed), where the viewer's
 // /session-stats stream is (from the same export response; zero when there
 // was none) and the size the download ETA prices (0 unknown). class: a
-// link's refusal at open ("blocked" for thp's bare 403), "" otherwise.
+// link's refusal at open ("blocked" for thp's bare 403), "" otherwise. link:
+// rest-api's link field of a link (nil when not read).
 type statsConn struct {
 	ch      <-chan api.EventData
 	msg     string
 	session sessionTarget
 	size    int64
 	class   string
+	link    *api.ResourceLink
 }
 
 // tryConnectStats attempts to establish an SSE connection to the torrent-http-proxy
@@ -422,11 +431,22 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 	// A link's "cached" is a torrent's word: a link-seeder 404 or a missing
 	// stat URL says nothing about its source or cache -- "unknown".
 	link := links.Is(resourceID)
+	// rest-api's link says whether link-seeder keeps its chunks (a clip
+	// without a strong ETag does not, and the panel draws no cache for it).
+	// Not read, the cache is drawn, as before.
+	var rl *api.ResourceLink
+	if link {
+		if r, err := s.api.GetResourceWithLink(connCtx, claims, resourceID); err != nil || r == nil {
+			log.WithError(err).WithField("resourceID", resourceID).Warn("status: link not read")
+		} else {
+			rl = r.Link
+		}
+	}
 
 	statItem, ok := exportResp.ExportItems["torrent_client_stat"]
 	if !ok || statItem.URL == "" {
 		if link {
-			return statsConn{msg: "no stats URL for a link", session: sess, size: size}
+			return statsConn{msg: "no stats URL for a link", session: sess, size: size, link: rl}
 		}
 		// No stat URL means content is cached (rest-api skips torrent_client_stat for cached content)
 		return statsConn{msg: "cached", session: sess, size: size}
@@ -444,7 +464,7 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 		}
 		msg := fmt.Sprintf("stats SSE failed: %v", err)
 		log.WithError(err).WithField("resourceID", resourceID).Warn("status: " + msg)
-		conn := statsConn{msg: msg, session: sess, size: size}
+		conn := statsConn{msg: msg, session: sess, size: size, link: rl}
 		// thp's bare 403 on a banned link ID: the file is blocked.
 		var se *api.StatsError
 		if link && errors.As(err, &se) && (&api.LinkCheck{Status: se.Status, LinkError: se.LinkError}).Class() == "blocked" {
@@ -453,7 +473,7 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 		return conn
 	}
 	log.WithField("resourceID", resourceID).Info("status: connected to torrent stats SSE")
-	return statsConn{ch: ch, msg: "connected", session: sess, size: size}
+	return statsConn{ch: ch, msg: "connected", session: sess, size: size, link: rl}
 }
 
 // priceSize is the size the download ETA prices: the page's file (or folder)
