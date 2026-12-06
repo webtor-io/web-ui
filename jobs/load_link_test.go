@@ -541,4 +541,9 @@ func TestLinkNewVersionOfAClip(t *testing.T) {
 		t.Error("the card is not link.clip_noformat's text")
 	}
 	counted()
+	// A refused clip opened nothing: the counter stays where the new
+	// version put it.
+	if got := clips() - before; got != 1 {
+		t.Errorf("after the refusal clip moved by %v, want 1", got)
+	}
 }
