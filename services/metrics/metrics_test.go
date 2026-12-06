@@ -527,7 +527,7 @@ func TestDownloadReadyByKindAndCache(t *testing.T) {
 	}
 }
 
-// The torrent series exists at 0 from the start: a series born at 1 has no
+// Every kind's series exists at 0 from the start: a series born at 1 has no
 // earlier sample, and increase() would drop the first link opened.
 func TestLinkOpenedExistsAtZero(t *testing.T) {
 	reg := prometheus.NewRegistry()
@@ -537,6 +537,9 @@ func TestLinkOpenedExistsAtZero(t *testing.T) {
 	}
 	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "media"}) {
 		t.Error("no media series before the first link")
+	}
+	if !hasSeries(t, reg, "webui_link_opened_total", map[string]string{"kind": "clip"}) {
+		t.Error("no clip series before the first link")
 	}
 }
 

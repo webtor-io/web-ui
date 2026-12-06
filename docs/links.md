@@ -1,4 +1,4 @@
-# Links to media files in web-ui (url-import Э2)
+# Links to media files in web-ui (url-import Э2, Э4)
 
 A resource can be a link to a media file at someone else's site: no swarm, no
 `.torrent`, the bytes are read from the source by link-seeder. This page is how
@@ -22,8 +22,9 @@ record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
   host). `GET /resource/<ID>.torrent` is 404 and there is no `magnet_uri`.
 - **The ID in any case.** The site does not lower the case of an ID typed by
   hand (the JSON API does), so guards that decide on the class lower it first.
-- Metrics and Umami say `kind="media"` for such an insertion
-  (`webui_link_opened_total`); the label is the class, never a host.
+- Metrics and Umami say `kind="media"` (or `kind="clip"`, see "Clips") for
+  such an insertion (`webui_link_opened_total`); the label is the class,
+  never a host.
 
 ## The page
 
@@ -161,6 +162,45 @@ answer is 422 `link_gone` (W2-3): the card "the site no longer serves this
 file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
 (`link_changed`) has no button: the ID of the new version is not known there.
 
+## Clips (url-import Э4)
+
+- **A clip is a link.** A video of a platform's public post is a resource of
+  the link class with `link.kind` `clip` and the post's host in `link.host`.
+  Its page, "Add to library", the "Links" tab, the complaint by ID, the refused
+  pledge, the pre-check, the player and the status panel are a file's: each
+  decision is made on `links.Is` or `Link != nil`, none on `kind`
+  (`TestClipPageIsALinkPage`). The one reader of `kind` is the counter
+  (`webui_link_opened_total{kind="clip"}`, `linkKind`).
+- **No title, author, duration, frame or "Open on the site"** on the page:
+  rest-api does not give out the post's address (contract §2.6), and the
+  pasted address does not reach the cards.
+- **A post with several clips** is `link_several` with `pick` `0`–`19` and a
+  `duration`: the card `link.severalClips`, the choice by number
+  (`common.PickHash`).
+- **Insertion codes** — docs/user_errors.md, "Links (url-import Э4)".
+- **Reading a clip.** link-seeder asks link-resolver for a locator. There are
+  no new `X-Link-Error` classes: `busy` may carry `Retry-After: 900` (the
+  platform's circuit breaker on the node), 404 `refused` is the resolver's
+  filter, `off` is a link-seeder without a resolver or a platform turned off.
+- **"Open the new version"** sends `link:<ID>`; rest-api reads the post again
+  by the clip's key: a new ID, 422 `link_gone` (removed, closed, sign-in) or a
+  clip's code (`TestLinkNewVersionOfAClip`).
+- **The status panel.** The host in link-seeder's frame is the post's host.
+  Without a locator in the pod's memory `?stats` does not ask the source and
+  keeps the last state. A clip without a strong `ETag` (one platform of wave 1)
+  writes no pieces: its "Cache" node shows 0 % today. The decision is not to
+  draw that node for a link whose pieces are not written (`link.strong`
+  false); it is not built yet.
+- **A complaint by the post's address.** The letter's `Source key` is a direct
+  file's key (`links.SourceKey`); a clip's versions cannot be found by it. A
+  complaint by the Webtor page (the ID) bans as any link's. For a letter with
+  the post's address the operator inserts that address through the API (the
+  same post gives the same ID), then bans by the ID and `fph`. No new command
+  for it in Э4.
+- web-ui never sees the post's address, the locator or its cookies.
+- **Not checked:** a clip on a live platform — stage after the platform list
+  with web-ui-alt's `doors` is on.
+
 ## Complaints
 
 The support form (`handlers/support`) takes a link two ways (docs/support.md):
@@ -195,7 +235,8 @@ under `LINK_VAULT` (docs/vault.md, "Links before stage Э3").
 
 - `webui_link_precheck_total{class}`: 13 classes, all series at 0 from the
   start; a torrent is never pre-checked.
-- `webui_link_opened_total{kind="media"}`: links the form passed.
+- `webui_link_opened_total{kind}`: links the form passed, `kind` ∈ `media`,
+  `clip` (and `torrent` for a link that became a torrent).
 - `player-recover-card-shown {reason: link, cause: <class>}` in Umami.
 
 Alerts of the link-seeder side (`LinkSeederTrafficHigh`, `LinkResourceTrafficHigh`,

@@ -211,3 +211,36 @@ func TestLinkPageHasNoVault(t *testing.T) {
 		t.Error("a torrent's page lost its pledge button")
 	}
 }
+
+// A clip's page is a link's page (url-import Э4): link.kind "clip" with the
+// post's host. web-ui decides on the field, never on kind.
+func TestClipPageIsALinkPage(t *testing.T) {
+	tpl := resourceTemplates(t)
+	if _, err := tpl.Parse(`{{ define "get_ads" }}[ads]{{ end }}{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
+		t.Fatal(err)
+	}
+	tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }})
+	tr := intentFuncs(t)["t"].(func(string, string) string)
+	gd := intentPage("", false)
+	gd.Vault = true
+	gd.Args.ID, gd.Resource.ID, gd.Resource.MagnetURI = linkPageID, linkPageID, ""
+	gd.Resource.Name, gd.Resource.Size = "Launch.mp4", 12582912
+	gd.Resource.Link = &api.ResourceLink{Kind: api.LinkKindClip, Host: "video.example.org", Secure: true, Strong: true}
+	ctx := pageContext("en", gd)
+	ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
+	p := execute(t, tpl, "main", ctx)
+	for _, want := range []string{`title="source: video.example.org"`, `<span class="truncate">video.example.org</span>`,
+		"/support?cause=2&infohash=" + linkPageID, tr("en", "link.reportProblem")} {
+		if !strings.Contains(p, want) {
+			t.Errorf("a clip's page lacks %q", want)
+		}
+	}
+	if !regexp.MustCompile(`(?s)</svg>\s*` + tr("en", "link.badge") + `\s*</div>`).MatchString(p) {
+		t.Error("a clip's page lacks the link badge")
+	}
+	for _, banned := range []string{"[ads]", "[vault]", `id="pledge-button"`, "download-torrent", "data-magnet-hash"} {
+		if strings.Contains(p, banned) {
+			t.Errorf("a clip's page has %q", banned)
+		}
+	}
+}

@@ -519,9 +519,9 @@ type Resource struct {
 	Link *ResourceLink `json:"link,omitempty"`
 }
 
-// ResourceLink is rest-api's link field. Host is the source's host, never its
-// address; Fp and Fph are 64-hex fingerprints of the file's edges, bare and
-// bound to the host.
+// ResourceLink is rest-api's link field. Host is the source's host — for a
+// clip (Kind LinkKindClip), the host of the post — never an address; Fp and
+// Fph are 64-hex fingerprints of the file's edges, bare and bound to the host.
 type ResourceLink struct {
 	Kind   string `json:"kind"`
 	Host   string `json:"host"`
@@ -530,6 +530,10 @@ type ResourceLink struct {
 	Secure bool   `json:"secure"`
 	Strong bool   `json:"strong"`
 }
+
+// LinkKindClip is rest-api's link.kind of a clip: a video of a platform's
+// public post (url-import Э4).
+const LinkKindClip = "clip"
 
 // LookupResource is GetResource with the private flag: nil, nil on 404,
 // ErrForbidden on 403. A private resource comes back as it is, for web-ui's

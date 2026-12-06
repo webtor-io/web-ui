@@ -240,7 +240,7 @@ func (s *LoadScript) storeQuery(ctx context.Context, j *job.Job, query string) (
 	if known != nil {
 		return known, nil
 	}
-	return &api.Resource{ResourceResponse: *res}, nil
+	return &api.Resource{ResourceResponse: res.ResourceResponse}, nil
 }
 
 // storeLink sends the link the form passed (LINKS) to rest-api as it is,
@@ -277,20 +277,31 @@ func (s *LoadScript) storeLink(ctx context.Context, j *job.Job) (*api.Resource, 
 	if res == nil {
 		return nil, errors.New("failed to load resource by link: no resource")
 	}
-	if links.Is(res.ID) {
-		metrics.LinkOpened(metrics.LinkKindMedia)
-	} else {
-		metrics.LinkOpened(metrics.LinkKindTorrent)
-	}
+	metrics.LinkOpened(linkKind(res))
 	j.Done()
-	return &api.Resource{ResourceResponse: *res, Private: res.Private}, nil
+	return res, nil
+}
+
+// linkKind is the webui_link_opened_total label of a link rest-api opened:
+// a clip by its link.kind, any other resource of the link class media, the
+// rest a torrent. A kind web-ui does not know is media: the label is never
+// taken from the answer.
+func linkKind(r *api.Resource) string {
+	switch {
+	case r.Link != nil && r.Link.Kind == api.LinkKindClip:
+		return metrics.LinkKindClip
+	case links.Is(r.ID):
+		return metrics.LinkKindMedia
+	}
+	return metrics.LinkKindTorrent
 }
 
 // storeWaiting stores body as the user, given the time a magnet gets:
 // MagnetWait, MagnetWaitDefault without one, counted down on the status
 // line; a link waits the same (§4a). It returns rest-api's answer as it
-// came, how long it waited and whether that was the long wait.
-func (s *LoadScript) storeWaiting(ctx context.Context, j *job.Job, body []byte, pick string) (res *ra.ResourceResponse, waited time.Duration, long bool, err error) {
+// came (with its link field), how long it waited and whether that was the
+// long wait.
+func (s *LoadScript) storeWaiting(ctx context.Context, j *job.Job, body []byte, pick string) (res *api.Resource, waited time.Duration, long bool, err error) {
 	wait := s.args.MagnetWait
 	if wait <= 0 {
 		wait = MagnetWaitDefault
@@ -299,7 +310,7 @@ func (s *LoadScript) storeWaiting(ctx context.Context, j *job.Job, body []byte, 
 	defer cancel()
 	stop := countdown(wctx, j, s.tp, time.Now().Add(wait))
 	started := time.Now()
-	res, err = s.api.StoreResourcePick(wctx, s.c.ApiClaims, body, pick)
+	res, err = s.api.StoreResourceWithLink(wctx, s.c.ApiClaims, body, pick)
 	stop()
 	return res, time.Since(started), wait > MagnetWaitDefault, err
 }
