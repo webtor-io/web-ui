@@ -14,6 +14,7 @@ import (
 	log "github.com/sirupsen/logrus"
 	services "github.com/webtor-io/common-services"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
 	ptn "github.com/webtor-io/web-ui/services/parse_torrent_name"
@@ -915,6 +916,17 @@ func ptnAsJSON(ti *ptn.TorrentInfo) map[string]interface{} {
 
 func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, force bool, hintVideoID string) (*models.MediaInfoMediaType, error) {
 
+	// A clip's name is its post's title, never a film's: it is classified
+	// below and goes to no mapper and no AI.
+	clip := false
+	if links.Is(hash) {
+		r, err := s.api.LookupResource(ctx, api.InternalClaims(), hash)
+		if err != nil {
+			return nil, errors.Wrapf(err, "failed to look up link %s", hash)
+		}
+		clip = r != nil && r.Link != nil && r.Link.Kind == api.LinkKindClip
+	}
+
 	items, err := s.retrieveTorrentItems(ctx, hash)
 
 	if err != nil {
@@ -983,6 +995,14 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		// degrades to the default (no blur) until the next enrichment.
 		log.WithError(err).WithField("hash", hash).
 			Warn("failed to persist resource_metadata")
+	}
+
+	if clip {
+		// What an earlier run matched to it goes.
+		if err := models.DeleteMediaByResourceID(ctx, db, hash); err != nil {
+			return nil, errors.Wrapf(err, "failed to delete media for clip %s", hash)
+		}
+		return nil, nil
 	}
 
 	mt := s.getMediaType(torrentInfos)

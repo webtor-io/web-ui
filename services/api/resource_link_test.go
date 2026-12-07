@@ -17,8 +17,8 @@ var fpHex, fphHex = strings.Repeat("ab", 32), strings.Repeat("cd", 32)
 // wrappers the rest of web-ui calls still answer.
 func TestResourceCarriesTheLink(t *testing.T) {
 	body := `{"id":"` + linkTestID + `","name":"b.mp4","size":734003200,"files_count":1,"private":false,` +
-		`"link":{"kind":"direct","host":"files.example.org","fp":"` + fpHex + `","fph":"` + fphHex + `","secure":true,"strong":true}}`
-	want := &ResourceLink{Kind: "direct", Host: "files.example.org", Fp: fpHex, Fph: fphHex, Secure: true, Strong: true}
+		`"link":{"kind":"direct","host":"files.example.org","fp":"` + fpHex + `","fph":"` + fphHex + `","secure":true,"strong":true,"desc":"Words of the post."}}`
+	want := &ResourceLink{Kind: "direct", Host: "files.example.org", Fp: fpHex, Fph: fphHex, Secure: true, Strong: true, Desc: "Words of the post."}
 	s := restAPIStub(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/resource", r.URL.Path == "/resource/"+linkTestID:
