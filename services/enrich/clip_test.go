@@ -146,5 +146,10 @@ func TestEnrichClipSkipsMappers(t *testing.T) {
 		if m.calls != 0 {
 			t.Errorf("searched %d times without knowing the kind", m.calls)
 		}
+		// An Error row is not enriched again without force: classified now
+		// or never blurred.
+		if rm, err := models.GetResourceMetadataByResourceID(ctx, db, brokenID); err != nil || rm == nil {
+			t.Errorf("a link of unknown kind is not classified: %+v, %v", rm, err)
+		}
 	})
 }

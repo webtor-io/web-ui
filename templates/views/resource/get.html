@@ -223,10 +223,10 @@
     {{ with .Data }}
         {{ if . | hasEnrichment }}
             {{ . | getEnrichedTitle }}{{ if . | hasEnrichedYear }} ({{ . | getEnrichedYear }}){{ end }}
-        {{ else if has . "Item" }}
+        {{ else if and (has . "Item") (not .Resource.IsClip) }}
             {{ .Item.PathStr }} | {{ .Resource.Name }}
         {{ else }}
-            {{ .Resource.Name }}
+            {{ .Resource.ShownName }}
         {{ end }}
     {{ end }}
 {{ end }}

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	ra "github.com/webtor-io/rest-api/services"
+
 	"github.com/webtor-io/web-ui/services/api"
 )
 
@@ -109,6 +111,31 @@ func TestClipHeaderNameWithoutExt(t *testing.T) {
 		og := execute(t, tpl, "og", pageContext("en", tc.gd))
 		if !strings.Contains(og, `<meta property="og:title" content="`+tc.want+` | Webtor.io">`) {
 			t.Errorf("%s: og:title is not %q", tc.name, tc.want)
+		}
+	}
+}
+
+// A clip's <title> is its post's title too: the file is the clip, so no path
+// and no extension. A torrent's and a direct link's say the file and the name.
+func TestClipTitleWithoutExt(t *testing.T) {
+	tpl := resourceTemplates(t)
+	withItem := func(gd *GetData) *GetData {
+		gd.Item = &ra.ListItem{Name: gd.Resource.Name, PathStr: "/" + gd.Resource.Name, Type: ra.ListTypeFile}
+		return gd
+	}
+	cases := []struct {
+		name string
+		gd   *GetData
+		want string
+	}{
+		{"clip", withItem(clipPage(api.LinkKindClip, "A post.mp4", "")), "A post"},
+		{"clip without item", func() *GetData { gd := clipPage(api.LinkKindClip, "A post.mp4", ""); gd.Item = nil; return gd }(), "A post"},
+		{"direct link", withItem(clipPage("direct", "b.mp4", "")), "/b.mp4 | b.mp4"},
+		{"torrent", intentPage("", false), "/Sintel/Sintel.mp4 | Sintel"},
+	}
+	for _, tc := range cases {
+		if got := strings.TrimSpace(execute(t, tpl, "title", pageContext("en", tc.gd))); got != tc.want {
+			t.Errorf("%s: title %q, want %q", tc.name, got, tc.want)
 		}
 	}
 }

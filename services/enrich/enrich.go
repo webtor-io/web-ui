@@ -915,18 +915,6 @@ func ptnAsJSON(ti *ptn.TorrentInfo) map[string]interface{} {
 }
 
 func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, force bool, hintVideoID string) (*models.MediaInfoMediaType, error) {
-
-	// A clip's name is its post's title, never a film's: it is classified
-	// below and goes to no mapper and no AI.
-	clip := false
-	if links.Is(hash) {
-		r, err := s.api.LookupResource(ctx, api.InternalClaims(), hash)
-		if err != nil {
-			return nil, errors.Wrapf(err, "failed to look up link %s", hash)
-		}
-		clip = r != nil && r.Link != nil && r.Link.Kind == api.LinkKindClip
-	}
-
 	items, err := s.retrieveTorrentItems(ctx, hash)
 
 	if err != nil {
@@ -997,12 +985,22 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			Warn("failed to persist resource_metadata")
 	}
 
-	if clip {
-		// What an earlier run matched to it goes.
-		if err := models.DeleteMediaByResourceID(ctx, db, hash); err != nil {
-			return nil, errors.Wrapf(err, "failed to delete media for clip %s", hash)
+	// A clip's name is its post's title, never a film's: classified above, it
+	// goes to no mapper and no AI. Asked after the classification: a failed
+	// lookup ends in an Error row, not enriched again without force, and
+	// must not leave the link unblurred for good.
+	if links.Is(hash) {
+		r, err := s.api.LookupResource(ctx, api.InternalClaims(), hash)
+		if err != nil {
+			return nil, errors.Wrapf(err, "failed to look up link %s", hash)
 		}
-		return nil, nil
+		if r != nil && r.Link != nil && r.Link.Kind == api.LinkKindClip {
+			// What an earlier run matched to it goes.
+			if err := models.DeleteMediaByResourceID(ctx, db, hash); err != nil {
+				return nil, errors.Wrapf(err, "failed to delete media for clip %s", hash)
+			}
+			return nil, nil
+		}
 	}
 
 	mt := s.getMediaType(torrentInfos)

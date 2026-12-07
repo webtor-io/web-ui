@@ -223,10 +223,16 @@ type ExtendedResource struct {
 // with the file's extension, shown without it. Anything else's name, dots and
 // all, as it is.
 func (r *ExtendedResource) ShownName() string {
-	if r.Link == nil || r.Link.Kind != api.LinkKindClip {
+	if !r.IsClip() {
 		return r.Name
 	}
 	return strings.TrimSuffix(r.Name, path.Ext(r.Name))
+}
+
+// IsClip: a post's video. Its one file is the clip itself, so the page's
+// title says no file of it.
+func (r *ExtendedResource) IsClip() bool {
+	return r.Link != nil && r.Link.Kind == api.LinkKindClip
 }
 
 func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, error) {
