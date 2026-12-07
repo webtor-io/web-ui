@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -371,6 +372,48 @@ func TestLinkPickKeepsNoMagnet(t *testing.T) {
 	}
 }
 
+// A post with several clips: the card picks by position (a clip has no
+// infohash), the post's address stays out of the log, and the chosen number
+// reaches rest-api with the same link.
+func TestLinkPickOfAPost(t *testing.T) {
+	const id = "a71016d62482a5939f139a2e6119b74b34ee2998"
+	const link = "https://video.example.org/p/abc123"
+	var picks []string
+	hook := test.NewGlobal()
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("pick") {
+			picks = append(picks, r.URL.Query().Get("pick"))
+			_, _ = w.Write([]byte(`{"id":"` + id + `","name":"Launch.mp4","link":{"kind":"clip","host":"video.example.org"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"x","code":"link_several","candidates":[` +
+			`{"name":"Launch","size":0,"infohash":"","pick":"0","duration":47},{"name":"Landing","size":0,"infohash":"","pick":"1"}]}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	first := st.waitClosed(t, "the post")
+	if !hasItem(st.log(first), func(i job.LogItem) bool { return i.Template == "load/errors/link_pick" && i.Body == "pick 0 1" }) {
+		t.Errorf("no pick card by position: %+v", st.log(first))
+	}
+	if out := leftBehind(st, first, hook); strings.Contains(out, "abc123") {
+		t.Errorf("the post's address in the job log or the logger:\n%s", out)
+	}
+	if _, _, err := jobs.Load(context.Background(), wc, &scripts.LoadArgs{Query: link, Link: true, Pick: "0", Source: "site"}); err != nil {
+		t.Fatal(err)
+	}
+	second := st.waitClosed(t, "the picked clip")
+	if len(picks) != 1 || picks[0] != "0" {
+		t.Errorf("rest-api got picks %q, want [0]", picks)
+	}
+	if !hasItem(st.log(second), func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+id }) {
+		t.Errorf("no redirect to /%s: %+v", id, st.log(second))
+	}
+}
+
 // A link to a media file (a resource of the link class) counts as media and
 // leaves the torrent series alone; the redirect goes to its page.
 func TestLinkLoadCountsMedia(t *testing.T) {
@@ -397,5 +440,110 @@ func TestLinkLoadCountsMedia(t *testing.T) {
 	}
 	if got := count(metrics.LinkKindTorrent) - torrent; got != 0 {
 		t.Errorf("torrent moved by %v, want 0", got)
+	}
+}
+
+// rest-api's link.kind says a clip (url-import Э4); a kind web-ui does not
+// know is a link all the same and counts as media: a label is never taken
+// from the answer.
+func TestLinkLoadCountsClip(t *testing.T) {
+	const id = "a71016d62482a5939f139a2e6119b74b34ee2998"
+	count := func(kind string) float64 {
+		return metricstest.Counter(t, "webui_link_opened_total", map[string]string{"kind": kind})
+	}
+	var answer atomic.Value // one runner (testJobsWith chdirs), the kind switched between runs
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + id + `","name":"Launch.mp4","link":{"kind":"` + answer.Load().(string) + `","host":"video.example.org"}}`))
+	}), st)()
+	for _, c := range []struct{ kind, counted string }{{"clip", metrics.LinkKindClip}, {"build", metrics.LinkKindMedia}} {
+		answer.Store(c.kind)
+		kinds := []string{metrics.LinkKindTorrent, metrics.LinkKindMedia, metrics.LinkKindClip}
+		before := map[string]float64{}
+		for _, k := range kinds {
+			before[k] = count(k)
+		}
+		if _, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+			&scripts.LoadArgs{Query: "https://video.example.org/p/abc123", Link: true, Source: "site"}); err != nil {
+			t.Fatal(err)
+		}
+		if l := st.log(st.waitClosed(t, c.kind)); !hasItem(l, func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+id }) {
+			t.Errorf("%s: no redirect: %+v", c.kind, l)
+		}
+		for _, k := range kinds {
+			want := 0.0
+			if k == c.counted {
+				want = 1
+			}
+			if got := count(k) - before[k]; got != want {
+				t.Errorf("%s: %s moved by %v, want %v", c.kind, k, got, want)
+			}
+		}
+	}
+	if count("build") != 0 {
+		t.Error(`kind="build" series exists: the label came from the answer`)
+	}
+}
+
+// "Open the new version" of a clip: rest-api reads the post again by the
+// clip's key and answers the ID of the version it serves now, or refuses it
+// with a clip's code, which is the private card (rejected), never a redirect.
+func TestLinkNewVersionOfAClip(t *testing.T) {
+	const old, fresh = "a71016d6248214a26415ee5f83954927482b2d92", "a71016d62482a5939f139a2e6119b74b34ee2998"
+	var refuse atomic.Bool
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if b, _ := io.ReadAll(r.Body); string(b) != "link:"+old {
+			t.Errorf("rest-api got %q, want link:<old id>", b)
+		}
+		if refuse.Load() {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"error":"x","code":"link_clip_noformat"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"` + fresh + `","name":"Launch.mp4","link":{"kind":"clip","host":"video.example.org","secure":true}}`))
+	}), st)()
+	wc := &web.Context{Lang: "en", ApiClaims: &api.Claims{}}
+	args := func() *scripts.LoadArgs { return &scripts.LoadArgs{Query: "link:" + old, Link: true, Source: "site"} }
+	clips := func() float64 {
+		return metricstest.Counter(t, "webui_link_opened_total", map[string]string{"kind": metrics.LinkKindClip})
+	}
+	before := clips()
+	if _, _, err := jobs.Load(context.Background(), wc, args()); err != nil {
+		t.Fatal(err)
+	}
+	if l := st.log(st.waitClosed(t, "the new version")); !hasItem(l, func(i job.LogItem) bool { return i.Level == job.Redirect && i.Location == "/"+fresh }) {
+		t.Errorf("no redirect to the new version: %+v", l)
+	}
+	if got := clips() - before; got != 1 {
+		t.Errorf("clip moved by %v, want 1", got)
+	}
+	refuse.Store(true)
+	counted := loadOutcome(t, metrics.JobRejected)
+	hook := test.NewGlobal()
+	if _, _, err := jobs.Load(context.Background(), wc, args()); err != nil {
+		t.Fatal(err)
+	}
+	id := st.waitClosed(t, "the refusal")
+	if !hasItem(st.log(id), func(i job.LogItem) bool {
+		return i.Template == "load/errors/private" && strings.HasSuffix(i.Body, "link_clip_noformat #log-load")
+	}) {
+		t.Errorf("no private card: %+v", st.log(id))
+	}
+	if hasItem(st.log(id), func(i job.LogItem) bool { return i.Level == job.Redirect }) {
+		t.Errorf("redirect after a refused clip: %+v", st.log(id))
+	}
+	shown := false
+	for _, e := range hook.AllEntries() {
+		shown = shown || e.Data["err_key"] == "link.clip_noformat"
+	}
+	if !shown {
+		t.Error("the card is not link.clip_noformat's text")
+	}
+	counted()
+	// A refused clip opened nothing: the counter stays where the new
+	// version put it.
+	if got := clips() - before; got != 1 {
+		t.Errorf("after the refusal clip moved by %v, want 1", got)
 	}
 }

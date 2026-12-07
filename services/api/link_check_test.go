@@ -50,6 +50,8 @@ func TestCheckLink(t *testing.T) {
 		{"proxy limit", 429, "", "10", "busy"},
 		{"link-seeder pod full of this ID", 503, "", "", "busy"}, // the stub sets X-Seeder-Reason: busy for this row
 		{"proxy failure", 502, "", "", "error"},
+		{"a clip's platform breaker or the resolver busy", 424, "busy", "900", "busy"},
+		{"a clip's locator refused by the resolver's filter", 404, "refused", "", "refused"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

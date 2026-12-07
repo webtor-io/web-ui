@@ -430,6 +430,20 @@ stream; `stalled` with the link's hint; `idle_torrent` (nothing cached, nothing
 moving: muted "Waiting", as a torrent); `status_unknown` with no hint (a
 torrent's says "torrent status").
 
+**A clip that keeps nothing** (ruling R13, 2026-12-06). link-seeder writes no
+chunk of a clip without a strong `ETag` (`link.kind` `clip`, `link.strong`
+false): its file goes from the source straight to the viewer. The panel
+draws no cache for it (`Torrent.keepsNothing`, `dropCache`): no "Cache"
+node, no source's link into it, no details row ("kept for no more than a
+day"), and never `source_cached` ("In cache 0%"). The chain is "Source ▸
+You", drawn only while the viewer is on it (`source_caching`, `stalled`,
+`tier`, `source_unavailable`, `idle_torrent` with the viewer present);
+another viewer's read with this one absent is `idle_torrent`, the badge.
+`Clip` and `Strong` come from rest-api's `link`: the page's on SSR, and
+`GET /resource/<ID>` on each open of the stream (`tryConnectStats`). Not
+read (both false), the cache is drawn as for any link. A strong clip and a
+file keep the cache. Review: `?debug_status=caching&link=1&clip=1&rate=3000000&user_rate=1000000`.
+
 `statsWatch` for a link: no `judgeSwarm`; the stream is reopened at any progress
 (within 5 in a row), the speed is `source.rate`; a read without cache
 (`completed: 0`, `rate > 0`) is `caching` 0%; a 404 (an old link-seeder) is

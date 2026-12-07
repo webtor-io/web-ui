@@ -411,7 +411,13 @@ func TestPickHash(t *testing.T) {
 			t.Errorf("PickHash(%q) = %q, %v", in, got, ok)
 		}
 	}
-	for _, in := range []string{h[:39], h + "8", h + "89", "xyz", "AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYU", ""} {
+	for _, in := range []string{"0", "7", "10", "19"} { // a clip's position in its post (url-import Э4)
+		if got, ok := PickHash(in); !ok || got != in {
+			t.Errorf("PickHash(%q) = %q, %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{h[:39], h + "8", h + "89", "xyz", "AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYU", "",
+		"20", "00", "01", "-1", "+1", " 1", "1\n", "1.0", "２"} {
 		if got, ok := PickHash(in); ok || got != "" {
 			t.Errorf("PickHash(%q) = %q, %v, want none", in, got, ok)
 		}

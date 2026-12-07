@@ -302,6 +302,26 @@ func TestPrepareInitialStatus_LinkAsksNoVault(t *testing.T) {
 	}
 }
 
+// A clip's page renders what rest-api says of its chunks: a clip without a
+// strong ETag keeps none (statusview draws no cache, R13); a file is no clip.
+func TestPrepareInitialStatus_LinkKindAndStrong(t *testing.T) {
+	h := &Handler{}
+	for _, c := range []struct {
+		link         *api.ResourceLink
+		clip, strong bool
+	}{
+		{&api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org"}, true, false},
+		{&api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org", Strong: true}, true, true},
+		{&api.ResourceLink{Kind: "direct", Host: "files.example.org"}, false, false},
+		{nil, false, false},
+	} {
+		tr := h.prepareInitialStatus(context.Background(), linkPageID, c.link).viewTorrent(true)
+		if !tr.Link || tr.Clip != c.clip || tr.Strong != c.strong {
+			t.Errorf("%+v: link %v clip %v strong %v, want clip %v strong %v", c.link, tr.Link, tr.Clip, tr.Strong, c.clip, c.strong)
+		}
+	}
+}
+
 func TestPrepareInitialStatus_DBError(t *testing.T) {
 	// When vault DB returns an error, prepareInitialStatus falls back to idle.
 	// We test resolveStatus with nil (the fallback path).

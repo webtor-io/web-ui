@@ -217,13 +217,13 @@ case.
 
 ## Links (url-import Э1, 2026-12)
 
-Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's, e.g. `link_clip_unavailable`) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
+Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the address as the body). A refusal it names by a `link_*` code is a `PrivateError`: `privateErrKey` maps `link_<x>` to `link.<x>` for the closed set below, and any other `link_*` code (a later stage's) reads `error.webpage_url`, never a raw key. The card is `private/refusal` under the heading `link.title` (`link.titleWait` for 429 and `link_clip_broken`), with no sign-in and no .torrent upload. `OwnFile` (link_file, link_cloud) adds `link.ownFile`, only where uploads are on (`Jobs.uploadsOn`, `privateRefusalCard`).
 
 | Code (HTTP) | Key | Heading | What happened | What the user can do |
 |---|---|---|---|---|
 | `link_none` (422) | `link.none` | `link.title` | the page has no magnet and no .torrent | paste a magnet or a page that has one |
 | `link_listing` (422) | `link.listing` | `link.title` | a catalogue page, many torrents | open one torrent's page |
-| `link_several` (422) | `link.several` | `link.title` | several torrents; with `candidates` the load job draws the choice card `load/errors/link_pick` instead (`Jobs.renderLinkPick`: names, sizes, infohashes, no magnet and no link in the job log; one form per candidate posts `pick=<infohash>` to `/` into `#log-load`, the link comes from `data-load-query`; `bindArgs` keeps `pick` only as 40 hex via `common.PickHash`; Umami `link-pick`; not kept for replay); without candidates the ordinary card | pick one |
+| `link_several` (422) | `link.several` | `link.title` | several torrents; with `candidates` the load job draws the choice card `load/errors/link_pick` instead (`Jobs.renderLinkPick`: names, sizes, a clip's length, picks, no magnet and no link in the job log; one form per candidate posts the candidate's `pick` — a torrent's infohash, a clip's position — to `/` into `#log-load`, the link comes from `data-load-query`; a rest-api that sends no `pick` gets the infohash as one (`errorFromResponse`); a post's clips have no infohash and are headed `link.severalClips` (`LinkPickData.Clips`); `bindArgs` keeps `pick` only as 40 hex or `0`–`19` via `common.PickHash`; Umami `link-pick`; not kept for replay); without candidates the ordinary card | pick one |
 | `link_protected` (422) | `link.protected` | `link.title` | the site guards against automated access | open the page in a browser, copy the magnet |
 | `link_refused` (422) | `link.refused` | `link.title` | the site refused | the same |
 | `link_timeout` (422) | `link.timeout` | `link.title` | the site did not answer in time | try later |
@@ -242,7 +242,7 @@ Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row
 
 ## Links (url-import Э2, 2026-12)
 
-A media link (a direct file) is inserted through the same form; rest-api refuses it with the codes below, read by `linkErrKey` through the same closed set (`linkCodes`), same card, heading `link.title`. A code of Э4+ (`link_clip_*`) still reads `error.webpage_url`.
+A media link (a direct file) is inserted through the same form; rest-api refuses it with the codes below, read by `linkErrKey` through the same closed set (`linkCodes`), same card, heading `link.title`. Э4's `link_clip_*` read their own texts (next section).
 
 | Code (HTTP) | Key | Heading | What happened | What the user can do |
 |---|---|---|---|---|
@@ -271,6 +271,18 @@ Watch, Download and File info on a link (`links.Is`) first ask its source for on
 | `busy` (also the proxy's 429 and link-seeder's 503 `X-Seeder-Reason: busy`) | `link.sourceBusy` | `link.titleWait` | Try again |
 | `off`, `verdict`, `other` (anything else) | `link.unavailable` | `link.titleWait` | none |
 | `error` (another 5xx, no answer) | `link.unavailable` | `link.titleWait` | Try again |
+
+## Links (url-import Э4, 2026-12)
+
+A pasted address of a public post of a video service is refused or opened through the same form. rest-api's clip codes read their own texts through `linkCodes`, same card.
+
+| Code (HTTP) | Key | Heading | What happened | What the user can do |
+|---|---|---|---|---|
+| `link_clip_unavailable` (422) | `link.clip_unavailable` | `link.title` | the video was removed, is restricted (region included) or is seen only after signing in | nothing here |
+| `link_clip_noformat` (422) | `link.clip_noformat` | `link.title` | there is no single https file with video and sound | nothing here |
+| `link_clip_broken` (422) | `link.clip_broken` | `link.titleWait` | our engine fails on that site, not the video | try later |
+
+A clip also refuses with the older codes: `link_timeout`, `link_local`, `link_signed` (a secret form of the address), `link_norange` (no validator), `link_busy` (`Retry-After` up to 900 s: the site's circuit breaker), `link_gone` on "Open the new version". A site host without an enabled rule goes the old way (`link_platform`). A post's `link_several` draws the choice card by number (`link.severalClips` heads it). There is no "Open on the site" button: web-ui never gets the post's address (contract §2.6), and the pasted address does not reach the card.
 
 ## Route refusals (HEVC passthrough, 2026-09)
 

@@ -117,6 +117,9 @@ type TorrentStatus struct {
 	// and word (statusview.Torrent.Host/SourceState) instead of a swarm.
 	link              bool
 	host, sourceState string
+	// restLink: rest-api's link field (nil: not read) -- whether it is a
+	// clip, and with a strong ETag (statusview.Torrent.Clip/Strong).
+	restLink *api.ResourceLink
 }
 
 // movingFor: the swarm moves while its bytes arrive -- Completed grew at most
@@ -549,7 +552,7 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 // Vault keeps no links.
 func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string, link *api.ResourceLink) *TorrentStatus {
 	if links.Is(resourceID) {
-		st := &TorrentStatus{State: "idle", link: true}
+		st := &TorrentStatus{State: "idle", link: true, restLink: link}
 		if link != nil {
 			st.host = link.Host
 		}
@@ -864,6 +867,8 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		Link:              t.link,
 		Host:              t.host,
 		SourceState:       t.sourceState,
+		Clip:              t.restLink != nil && t.restLink.Kind == api.LinkKindClip,
+		Strong:            t.restLink != nil && t.restLink.Strong,
 	}
 }
 
@@ -880,7 +885,8 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 // there), debug_missing=holes paints the pieces nobody has (hatched), and
 // wanted_missing / reader_missing count the wanted ones and the ones an open
 // reader waits on. link=1 previews a web link's source: host=<host>,
-// source_state=<ok|class>, the source's speed is rate. The JS client forwards these params from the page URL.
+// source_state=<ok|class>, the source's speed is rate; clip=1 makes it a clip
+// without a strong ETag (strong=1 with one). The JS client forwards these params from the page URL.
 // Inert under GIN_MODE=release, like the other debug switches.
 func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	if gin.Mode() == gin.ReleaseMode {
@@ -897,6 +903,9 @@ func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	st := &TorrentStatus{State: state, Progress: f("progress"), Seeders: n("seeders"), Leechers: n("leechers"), Peers: n("peers"), Rate: f("rate"), Paused: state == "caching" && c.Query("paused") == "1", NoSeeders: state == "caching" && c.Query("noseeders") == "1", Checking: state == "caching" && c.Query("checking") == "1"}
 	st.swarmKnown = c.Query("seeders") != "" || c.Query("peers") != "" || st.NoSeeders
 	st.link, st.host, st.sourceState = c.Query("link") == "1", c.Query("host"), c.Query("source_state")
+	if c.Query("clip") == "1" {
+		st.restLink = &api.ResourceLink{Kind: api.LinkKindClip, Strong: c.Query("strong") == "1"}
+	}
 	if c.Query("availability") != "" {
 		st.availKnown, st.availability = true, f("availability")
 		st.wantedMissing, st.readerMissing = n("wanted_missing"), n("reader_missing")

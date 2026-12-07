@@ -274,9 +274,17 @@ func bareV1Hash(s string) (string, bool) {
 	return "", false
 }
 
-// PickHash reads the form's pick: 40 hex in any case, as lowercase. Anything
-// else (a forged form) is not a pick.
+// clipPickR is a clip's position in its post. RE2's $ without (?m) is the end
+// of the text: "1\n" is not a pick.
+var clipPickR = regexp.MustCompile(`^(0|1?[0-9])$`)
+
+// PickHash reads the form's pick: 40 hex in any case, as lowercase, or a
+// clip's position in its post, "0".."19" (url-import Э4). Anything else (a
+// forged form) is not a pick.
 func PickHash(s string) (string, bool) {
+	if clipPickR.MatchString(s) {
+		return s, true
+	}
 	if len(s) != 40 {
 		return "", false
 	}

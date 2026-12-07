@@ -167,6 +167,7 @@ func newSet(r prometheus.Registerer) *set {
 	}
 	s.linkOpened.WithLabelValues(LinkKindTorrent).Add(0)
 	s.linkOpened.WithLabelValues(LinkKindMedia).Add(0)
+	s.linkOpened.WithLabelValues(LinkKindClip).Add(0)
 	for _, c := range LinkPrecheckClasses {
 		s.linkPrecheck.WithLabelValues(c).Add(0)
 	}
@@ -531,8 +532,12 @@ const LinkKindTorrent = "torrent"
 // (torrent-store's links.Is).
 const LinkKindMedia = "media"
 
+// LinkKindClip is a video of a platform's post that rest-api opened
+// (link.kind "clip", url-import Э4).
+const LinkKindClip = "clip"
+
 // LinkOpened counts one link the form passed that rest-api opened. kind is
-// a Link* constant, never anything from the request.
+// a Link* constant, never anything from the request or the answer.
 func LinkOpened(kind string) {
 	std.linkOpened.WithLabelValues(kind).Inc()
 }

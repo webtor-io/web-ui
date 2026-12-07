@@ -1,24 +1,28 @@
 {{ define "main" }}
-{{/* A page with several torrents (link_several): which one to open. The card
-     is stored in the job log (Redis), so it holds names, sizes and infohashes
-     only — no magnet (a page's magnets carry private trackers' keys) and no
-     address. Each button sends the same link again with the pick: the form
+{{/* A page with several torrents or a post with several clips (link_several):
+     which one to open. The card is stored in the job log (Redis), so it holds
+     names, sizes, lengths and picks only — no magnet (a page's magnets carry
+     private trackers' keys) and no address. Each button sends the same link
+     again with the pick (a torrent's infohash, a clip's position): the form
      targets the log host (#log-load), and progressLog.js fills every
      data-load-query input with the query this browser submitted. */}}
 <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40 text-left">
-    <h3 class="font-semibold text-base text-base-content leading-snug">{{ t $.Lang "link.several" }}</h3>
+    <h3 class="font-semibold text-base text-base-content leading-snug">{{ if .Data.Clips }}{{ t $.Lang "link.severalClips" }}{{ else }}{{ t $.Lang "link.several" }}{{ end }}</h3>
     <ul class="mt-3 space-y-2">
         {{- range .Data.Candidates }}
         <li class="flex items-center gap-3">
             <div class="min-w-0 grow">
-                <div class="text-sm text-base-content line-clamp-2 break-words">{{ .Name }}</div>
+                <div class="text-sm text-base-content line-clamp-2 break-words">{{ with .Number }}<span class="text-w-muted">#{{ . }}</span> {{ end }}{{ .Name }}</div>
                 {{- if .Size }}
                 <div class="text-xs text-w-muted tabular-nums">{{ bitsForHumans .Size }}</div>
+                {{- end }}
+                {{- with .Length }}
+                <div class="text-xs text-w-muted tabular-nums">{{ . }}</div>
                 {{- end }}
             </div>
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="#log-load" data-async-push-state="false">
                 <input type="hidden" name="resource" value="" data-load-query />
-                <input type="hidden" name="pick" value="{{ .Infohash }}" />
+                <input type="hidden" name="pick" value="{{ .Pick }}" />
                 {{- if $.Data.HintVideoID }}
                 <input type="hidden" name="hint_video_id" value="{{ $.Data.HintVideoID }}" />
                 {{- end }}

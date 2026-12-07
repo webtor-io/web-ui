@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/pkg/errors"
 	ra "github.com/webtor-io/rest-api/services"
@@ -27,17 +28,44 @@ const (
 	CodeLinkBusy                 = "link_busy"
 	CodeLinkFile                 = "link_file"
 	CodeLinkCloud                = "link_cloud"
+	CodeLinkClipBroken           = "link_clip_broken"
 	CodeRateLimited              = "rate_limited" // a 429 that names no code
 	ReasonSignIn                 = "sign_in"
 	ReasonNoRecord               = "no_record"
 )
 
-// LinkCandidate is one torrent a link_several answer offers; rest-api's module
-// has no such field, so web-ui reads it by its own type.
+// LinkCandidate is one torrent of a page or one clip of a post a link_several
+// answer offers; rest-api's module has no such field, so web-ui reads it by
+// its own type. Pick is what goes back as ?pick=: a torrent's infohash or a
+// clip's position (url-import Э4), always set after errorFromResponse.
 type LinkCandidate struct {
 	Name     string `json:"name"`
 	Size     int64  `json:"size"`
 	Infohash string `json:"infohash"`
+	Pick     string `json:"pick"`
+	Duration int    `json:"duration,omitempty"` // a clip's length in seconds; absent when unknown
+}
+
+// Number is a clip's place in its post, from 1 (its pick is the position,
+// from 0); 0 for a pick that is not one (a torrent's infohash).
+func (c LinkCandidate) Number() int {
+	n, err := strconv.Atoi(c.Pick)
+	if err != nil {
+		return 0
+	}
+	return n + 1
+}
+
+// Length is a clip's duration as M:SS, H:MM:SS from an hour, "" when unknown.
+func (c LinkCandidate) Length() string {
+	if c.Duration <= 0 {
+		return ""
+	}
+	h, m, s := c.Duration/3600, c.Duration/60%60, c.Duration%60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+	}
+	return fmt.Sprintf("%d:%02d", m, s)
 }
 
 // BadRequestError is a 400 without a code but with a readable body (an older
@@ -90,6 +118,11 @@ func errorFromResponse(res *http.Response, body []byte, label string) error {
 	perr := json.Unmarshal(body, &e)
 	if perr != nil {
 		e.ErrorResponse, e.Candidates = ra.ErrorResponse{}, nil
+	}
+	for i := range e.Candidates {
+		if e.Candidates[i].Pick == "" { // a rest-api before Э4: a torrent is picked by its infohash
+			e.Candidates[i].Pick = e.Candidates[i].Infohash
+		}
 	}
 	if e.Code != "" || res.StatusCode == http.StatusTooManyRequests {
 		code := e.Code

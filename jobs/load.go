@@ -219,8 +219,8 @@ type MagnetErrorData struct {
 	// takes the query from the log host, which was rendered for this
 	// browser only (partials/load/progress.html, progressLog.js).
 	Magnet string
-	// Pick is a link's chosen torrent (link_several), sent with the retry:
-	// an infohash, as the choice card holds.
+	// Pick is a link's chosen torrent or clip (link_several), sent with the
+	// retry: an infohash or a clip's position, as the choice card holds.
 	Pick        string
 	HintVideoID string
 }
@@ -311,9 +311,15 @@ type LinkPickData struct {
 	HintVideoID string
 }
 
+// Clips says the candidates are a post's clips, which have no infohash
+// (link.severalClips); rest-api offers either torrents or clips, never both.
+func (d *LinkPickData) Clips() bool {
+	return len(d.Candidates) > 0 && d.Candidates[0].Infohash == ""
+}
+
 // renderLinkPick shows a link_several answer as a choice by name and size.
-// The card goes to the job log (Redis): names, sizes and infohashes only, no
-// magnet (a page's magnets carry private trackers' keys) and no link; the
+// The card goes to the job log (Redis): names, sizes, lengths and picks only,
+// no magnet (a page's magnets carry private trackers' keys) and no link; the
 // button's form takes the link from the browser (data-load-query) and adds
 // the pick. Not kept for replay: a link's run is not (Task 5).
 func (s *Jobs) renderLinkPick(c *web.Context, j *job.Job, args *scripts.LoadArgs, pe *api.PrivateError) error {

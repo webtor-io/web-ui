@@ -13,8 +13,9 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.ownFile", "link.platform", "link.own", "link.signed", "link.rate", "link.busy", "link.door",
 	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
 	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.sourceLabel",
-	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff", "library.links", "library.links.empty",
-	"library.links.removeConfirm", "support.linkAccepted"}
+	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff",
+	"link.clip_unavailable", "link.clip_noformat", "link.clip_broken", "link.severalClips",
+	"library.links", "library.links.empty", "library.links.removeConfirm", "support.linkAccepted"}
 
 func TestLinkTextsInEveryLocale(t *testing.T) {
 	locales := localeFiles(t)
@@ -52,7 +53,8 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile",
-		"link.badge", "link.source", "link.newVersion", "library.links"} {
+		"link.badge", "link.source", "link.newVersion", "link.clip_unavailable", "link.clip_noformat", "link.clip_broken",
+		"link.severalClips", "library.links"} {
 		if s, _ := en["@"+k].(string); s == "" {
 			t.Errorf("en: no @%s for translators", k)
 		}
