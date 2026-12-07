@@ -12,11 +12,13 @@ import (
 
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
+	"github.com/webtor-io/torrent-store/links"
 
 	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/thumbnail"
 	"github.com/webtor-io/web-ui/services/web"
 
 	"github.com/webtor-io/web-ui/services/job"
@@ -170,6 +172,9 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 				j.Done()
 			}
 		}
+		if s.poster != nil && links.Is(rID) {
+			s.waitPoster(ctx, c.ApiClaims, rID)
+		}
 		j.Redirect(web.LangURL(c.Lang, s.resourcePath(j, args, rID)), s.T(c, "job.redirecting"))
 		return
 	}), purge, s.errorFormatter(c))
@@ -186,6 +191,32 @@ func (s *Jobs) Load(reqCtx context.Context, c *web.Context, args *scripts.LoadAr
 		context.AfterFunc(ctx, func() { s.uploadDone(key, j) })
 	}
 	return
+}
+
+// clipPosterWait is how long a link's load waits for its picture before the
+// redirect. A var for the tests.
+var clipPosterWait = 10 * time.Second
+
+// waitPoster makes a link's picture (a clip's post picture, else a frame;
+// another link has none: ErrNoSource) and waits for it clipPosterWait at
+// most, so the page opened next does not show a 404 poster the edge keeps
+// for an hour. Past the wait it goes on in the background with the two
+// minutes generateThumbnailAsync gives it.
+func (s *Jobs) waitPoster(ctx context.Context, claims *api.Claims, rID string) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		pctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		if _, err := s.poster(pctx, claims, rID); err != nil && !errors.Is(err, thumbnail.ErrNoSource) {
+			log.WithError(err).WithField("resource_id", rID).Warn("link poster generation failed")
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(clipPosterWait):
+	case <-ctx.Done():
+	}
 }
 
 // resourcePath is where a finished load goes: the resource page, and for a
