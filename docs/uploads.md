@@ -49,7 +49,10 @@ web-ui's own calls to the seeder (delete, seal) go through rest-api:
 (`services/api/uploads.go`), and rest-api sends its own service token to the
 seeder by the address of its upload manifest. 204 and 410 are the answers;
 anything else -- rest-api below M1 answers 404 -- is an error carrying the
-status only, never rest-api's text.
+status only, never rest-api's text. They do not depend on `UPLOAD_URL`, which
+gates the browser's way alone (`/upload/*`, `Grant.URL`): a ban, a seal before
+a pledge and an account deletion need `WEBTOR_API_SECRET` and rest-api not
+through RapidAPI (`api.UploadCallsAvailable`), and rest-api with M1.
 
 ## IDs
 
@@ -240,8 +243,9 @@ Each ID (`deleteUpload`):
 1. Not an upload ID → error. Kind other than 0 → only the viewer's library row.
 2. rest-api shows it to the viewer (the owner): every Vault pledge of it is
    removed and its `vault.resource` too (the VP come back); the seeder deletes
-   it (`uploads.Delete`: 204 — tombstoned, it can never grow back; 410 —
-   already gone; anything else is an error and stops here); the reserve is
+   it (`api.DeleteUpload` through rest-api: 204 — tombstoned, it can never
+   grow back; 410 — already gone; anything else is an error and stops here);
+   the reserve is
    marked deleted (tombstoned: it weighs nothing at once); its pictures are
    erased; `models.PurgeResourceByID` takes every row.
 3. rest-api does not show it (404, 403): the viewer's own pledge is released;
@@ -259,7 +263,7 @@ reads. On success the viewer goes back to the page the form was on with
 | When | Who calls | What web-ui erases |
 |---|---|---|
 | the owner deletes it | `POST /upload/delete` | its Vault copy, its files, its pictures, every row (`PurgeResourceByID`); `upload_reserve` stays, marked gone |
-| a DMCA ban | NATS `resource.banned` (`handlers/event/banned.go`) | its files, its pictures, every row; retried every 30 s until all succeed (`docs/adult_classification.md`) |
+| a DMCA ban | NATS `resource.banned` (`handlers/event/banned.go`) | its files, its pictures, every row; retried every 30 s until all succeed, with or without `UPLOAD_URL` (`docs/adult_classification.md`) |
 | the cleaner evicts it | NATS `resource.uncached` without `file_idx` (`docs/cache_index.md`) | marks it gone (`models.MarkUploadEvicted`); `uploads.Forget`, `certain` true: enrichment rows, pictures, watch history, user subtitle bindings |
 | a quota check or the owner's page finds it gone | `Service.Quota`, `handlers/resource/get.go` `forgetGone` | marks it gone; `uploads.Forget`, `certain` false: enrichment rows and pictures only |
 | its files changed | the owner's page | the stale enrichment and the pictures |

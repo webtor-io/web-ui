@@ -516,7 +516,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Vault (vaultApi is built earlier — the onboarding middleware
 	// needs to know whether Vault is configured before any route is mounted)
-	v := vault.New(c, vaultApi, uc, cl, pg, sapi).WithUploads(up)
+	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
 
 	// Setting VaultHandler
 	if v != nil {
@@ -691,7 +691,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Events
 	if nats != nil {
-		eh := event.New(c, nats, pg, v, uc, ns, donate.Billing(c), offers, cacheIndex, up, thumbnailSvc)
+		eh := event.New(c, nats, pg, v, uc, ns, donate.Billing(c), offers, cacheIndex, sapi, thumbnailSvc)
 		if eh != nil {
 			servers = append(servers, eh)
 			defer eh.Close()

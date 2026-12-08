@@ -13,6 +13,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/uploads"
 )
@@ -381,16 +382,19 @@ func TestUploadPledgeUpperCase(t *testing.T) {
 	}
 }
 
-// Without uploads there is no seal, so there is no pledge.
-func TestUploadPledgeUploadsOff(t *testing.T) {
-	e := newUIDsEnv(t)
-	e.s.WithUploads(nil)
+// Without upload calls — no secret, or rest-api through RapidAPI — there is
+// no seal, so there is no pledge; UPLOAD_URL plays no part.
+func TestUploadPledgeUploadCallsOff(t *testing.T) {
+	e := newUIDsEnv(t, "--webtor-secret=")
 
-	if _, err := e.pledgeUpload(t); err == nil {
-		t.Fatal("no error")
+	if _, err := e.pledgeUpload(t); !errors.Is(err, api.ErrUploadCallsOff) {
+		t.Fatalf("err = %v, want ErrUploadCallsOff", err)
 	}
 	if n := e.resourceRows(t, uploadHash); n != 0 {
 		t.Errorf("%d vault.resource rows", n)
+	}
+	if n := e.puts(); n != 0 {
+		t.Errorf("%d PUTs", n)
 	}
 }
 

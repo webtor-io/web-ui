@@ -101,10 +101,9 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 	c := cli.NewContext(cli.NewApp(), fs, nil)
 	a := restapi.New(c, http.DefaultClient)
 	pgCS := pgtest.CS(t, e.db)
-	up := uploads.New(c, pgCS, a)
-	v := vault.New(c, vault.NewApi(c, http.DefaultClient), nil, http.DefaultClient, pgCS, a).WithUploads(up)
-	if up == nil || v == nil {
-		t.Fatal("uploads or Vault are off")
+	v := vault.New(c, vault.NewApi(c, http.DefaultClient), nil, http.DefaultClient, pgCS, a)
+	if v == nil {
+		t.Fatal("Vault is off")
 	}
 	e.h = &Handler{api: a, vault: v}
 

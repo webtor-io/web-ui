@@ -106,9 +106,9 @@ type uidsEnv struct {
 }
 
 // newUIDsEnv is a Vault on a disposable Postgres holding privateHash and
-// publicHash, as rest-api calls them, both 1 VP, with uploads on: their
-// seals go to rest-api's /internal/uploads.
-func newUIDsEnv(t *testing.T) *uidsEnv {
+// publicHash, as rest-api calls them, both 1 VP, with upload calls on: their
+// seals go to rest-api's /internal/uploads. args come last and win.
+func newUIDsEnv(t *testing.T, args ...string) *uidsEnv {
 	e := &uidsEnv{db: pgtest.Start(t), sealStatus: http.StatusNoContent}
 	rest := httptest.NewServer(http.HandlerFunc(e.serveRest))
 	fv := &fakeVault{known: map[string]bool{}, uidsStatus: http.StatusOK}
@@ -123,16 +123,14 @@ func newUIDsEnv(t *testing.T) *uidsEnv {
 	}
 	// Every flag that decides where a request goes is given: they read the
 	// environment on Apply.
-	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
+	if err := fs.Parse(append([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
 		"--webtor-secret=test", "--webtor-key=k", "--rapidapi-host=", "--rapidapi-key=",
-		"--use-internal-torrent-http-proxy=false", "--upload-url=https://up.example.invalid"}); err != nil {
+		"--use-internal-torrent-http-proxy=false", "--upload-url=https://up.example.invalid"}, args...)); err != nil {
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
 	a := api.New(c, rest.Client())
-	pgCS := pgtest.CS(t, e.db)
-	e.s = (&Vault{api: a, vaultApi: &Api{url: srv.URL, cl: srv.Client()}, pg: pgCS, claims: claims.New(nil, nil, nil)}).
-		WithUploads(uploads.New(c, pgCS, a))
+	e.s = &Vault{api: a, vaultApi: &Api{url: srv.URL, cl: srv.Client()}, pg: pgtest.CS(t, e.db), claims: claims.New(nil, nil, nil)}
 	e.vault = fv
 	for _, h := range []string{privateHash, publicHash} {
 		if _, err := vaultModels.CreateResource(context.Background(), e.db, h, 1, "n"); err != nil {

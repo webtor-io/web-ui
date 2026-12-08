@@ -65,7 +65,6 @@ type Vault struct {
 	freezePeriod          time.Duration
 	expirePeriod          time.Duration
 	transferTimeoutPeriod time.Duration
-	up                    *uploads.Service // seals an upload before its pledge; nil: uploads are off
 }
 
 func New(c *cli.Context, vaultApi *Api, cl *claims.Claims, client *http.Client, pg *cs.PG, restApi *api.Api) *Vault {
@@ -88,16 +87,6 @@ func New(c *cli.Context, vaultApi *Api, cl *claims.Claims, client *http.Client, 
 		expirePeriod:          expirePeriod,
 		transferTimeoutPeriod: transferTimeoutPeriod,
 	}
-}
-
-// WithUploads is s sealing an upload on the seeder before its pledge; nil
-// when s is nil.
-func (s *Vault) WithUploads(up *uploads.Service) *Vault {
-	if s == nil {
-		return nil
-	}
-	s.up = up
-	return s
 }
 
 // GetFreezePeriod returns the pledge freeze period
@@ -640,10 +629,7 @@ func (s *Vault) GetOrCreateResource(ctx context.Context, claims *api.Claims, res
 // good: a pledge refused for VP after it leaves the upload sealed with its
 // row, and the next pledge takes the row.
 func (s *Vault) createUpload(ctx context.Context, db *pg.DB, claims *api.Claims, resourceID string) (*vaultModels.Resource, error) {
-	if s.up == nil {
-		return nil, errors.New("uploads are off")
-	}
-	if err := s.up.Seal(ctx, resourceID); errors.Is(err, uploads.ErrGone) {
+	if err := s.api.SealUpload(ctx, resourceID); errors.Is(err, api.ErrUploadGone) {
 		return nil, errors.Wrap(ErrResourceNotFound, "upload is gone")
 	} else if err != nil {
 		return nil, errors.Wrap(err, "failed to seal the upload")

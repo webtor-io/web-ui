@@ -15,14 +15,12 @@ import (
 
 	"github.com/go-pg/pg/v10"
 	"github.com/nats-io/nats.go"
-	log "github.com/sirupsen/logrus"
-	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
-	cs "github.com/webtor-io/common-services"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/thumbnail"
 	"github.com/webtor-io/web-ui/services/thumbnail/thumbtest"
 	"github.com/webtor-io/web-ui/services/uploads"
@@ -68,12 +66,12 @@ func (f *fakeRestAPI) requests() []restCall {
 	return slices.Clone(f.calls)
 }
 
-// flags is a context of the api and uploads flags. They read the environment
-// on Apply: every one that matters is given.
+// flags is a context of the api, uploads and event flags. They read the
+// environment on Apply: every one that matters is given.
 func flags(t *testing.T, args ...string) *cli.Context {
 	t.Helper()
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, fl := range uploads.RegisterFlags(api.RegisterFlags(nil)) {
+	for _, fl := range RegisterFlags(uploads.RegisterFlags(api.RegisterFlags(nil))) {
 		fl.Apply(fs)
 	}
 	if err := fs.Parse(append([]string{"--webtor-secret=test", "--rapidapi-host=", "--rapidapi-key="}, args...)); err != nil {
@@ -82,18 +80,13 @@ func flags(t *testing.T, args ...string) *cli.Context {
 	return cli.NewContext(cli.NewApp(), fs, nil)
 }
 
-// uploadsTo is the uploads service whose rest-api is f, and its api.
-func uploadsTo(t *testing.T, pgCS *cs.PG, f *fakeRestAPI) (*uploads.Service, *api.Api) {
+// restAPITo is the api whose rest-api is f; args come last and win.
+func restAPITo(t *testing.T, f *fakeRestAPI, args ...string) *api.Api {
 	t.Helper()
 	u, _ := url.Parse(f.srv.URL)
-	c := flags(t, "--webtor-rest-api-host="+u.Hostname(), "--webtor-rest-api-port="+u.Port(),
-		"--upload-url=https://up.example.invalid", "--webtor-key=k")
-	a := api.New(c, f.srv.Client())
-	s := uploads.New(c, pgCS, a)
-	if s == nil {
-		t.Fatal("uploads are off")
-	}
-	return s, a
+	c := flags(t, append([]string{"--webtor-rest-api-host=" + u.Hostname(), "--webtor-rest-api-port=" + u.Port(),
+		"--webtor-key=k"}, args...)...)
+	return api.New(c, f.srv.Client())
 }
 
 // pictures writes a thumbnail row of id for the content hash h, the blob of
@@ -186,9 +179,6 @@ func TestResourceBannedUpload(t *testing.T) {
 	db := pgtest.Start(t)
 	pgCS := pgtest.CS(t, db)
 	s3, store := thumbtest.Start(t)
-	hook := logtest.NewGlobal()
-	t.Cleanup(hook.Reset)
-	const offWarn = "resource.banned for an upload while uploads are off: its files stay on the seeder"
 
 	for i, c := range []struct {
 		name   string
@@ -211,7 +201,9 @@ func TestResourceBannedUpload(t *testing.T) {
 		}, true, 1, false, false},
 		{"home-hosted, not an upload", upload1, http.StatusNoContent, nil, false, 0, true, false},
 		{"torrent", torrent, http.StatusNoContent, nil, false, 0, true, false},
-		{"uploads off", upload0, http.StatusNoContent, func(_ *testing.T, h *Handler, _ *fakeRestAPI) { h.up = nil }, true, 0, false, false},
+		{"upload calls off", upload0, http.StatusNoContent, func(t *testing.T, h *Handler, f *fakeRestAPI) {
+			h.api = restAPITo(t, f, "--webtor-secret=")
+		}, true, 0, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for _, q := range []string{`DELETE FROM torrent_resource WHERE resource_id = ?`, `DELETE FROM thumbnail WHERE resource_id = ?`} {
@@ -225,12 +217,11 @@ func TestResourceBannedUpload(t *testing.T) {
 			hash := fmt.Sprintf("%040x", i+1) // the case's own content
 			pictures(t, db, store, c.id, hash)
 			f := startRestAPI(t, c.status)
-			up, a := uploadsTo(t, pgCS, f)
-			h := &Handler{pg: pgCS, up: up, thumb: thumbtest.Service(t, s3, pgCS, a)}
+			a := restAPITo(t, f)
+			h := &Handler{pg: pgCS, api: a, thumb: thumbtest.Service(t, s3, pgCS, a)}
 			if c.setup != nil {
 				c.setup(t, h, f)
 			}
-			hook.Reset()
 
 			err := h.resourceBanned([]byte(`{"infohash":"` + c.id + `"}`))
 			if (err != nil) != c.fails {
@@ -247,10 +238,34 @@ func TestResourceBannedUpload(t *testing.T) {
 			}
 			expectRows(t, db, c.id, !c.purged, "torrent_resource", "thumbnail")
 			expectObjects(t, store, hash, !c.erased)
-			warned := slices.ContainsFunc(hook.AllEntries(), func(e *log.Entry) bool { return e.Level == log.WarnLevel && e.Message == offWarn })
-			if want := h.up == nil; warned != want {
-				t.Errorf("warned %v, want %v: %v", warned, want, hook.AllEntries())
-			}
 		})
 	}
+}
+
+// A ban of an upload needs rest-api, not the browser's address: with
+// UPLOAD_URL empty — browser uploads off — the handler serve builds still
+// deletes the upload through rest-api before the rows go (plan §4.1).
+func TestResourceBannedWithoutUploadURL(t *testing.T) {
+	db := pgtest.Start(t)
+	pgCS := pgtest.CS(t, db)
+	s3, _ := thumbtest.Start(t)
+	f := startRestAPI(t, http.StatusNoContent)
+	u, _ := url.Parse(f.srv.URL)
+	c := flags(t, "--upload-url=", "--use-event-handler=true", "--webtor-key=k",
+		"--webtor-rest-api-host="+u.Hostname(), "--webtor-rest-api-port="+u.Port())
+	if uploads.Enabled(c) {
+		t.Fatal("browser uploads are on")
+	}
+	a := api.New(c, f.srv.Client())
+	h := New(c, nil, pgCS, nil, nil, nil, notification.Billing{}, nil, nil, a, thumbtest.Service(t, s3, pgCS, a))
+	if _, err := db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 0, 0)`, upload0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.resourceBanned([]byte(`{"infohash":"` + upload0 + `"}`)); err != nil {
+		t.Fatalf("resourceBanned: %v", err)
+	}
+	if calls := f.requests(); len(calls) != 1 || calls[0].method != http.MethodDelete || calls[0].path != "/internal/uploads/"+upload0 {
+		t.Errorf("rest-api got %v, want one DELETE /internal/uploads/%s", calls, upload0)
+	}
+	expectRows(t, db, upload0, false, "torrent_resource")
 }
