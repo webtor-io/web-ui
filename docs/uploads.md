@@ -29,7 +29,9 @@ sends files to. Uploads are on when all of these hold (`uploads.Enabled`), and
 the process says at start which (`uploads: on`, or `uploads: off, <why>`):
 
 - `UPLOAD_URL` is set;
-- `WEBTOR_API_SECRET` is set — without it web-ui signs no write token;
+- `WEBTOR_API_SECRET` is set — without it rest-api trusts no request of
+  web-ui's for a write token (`/internal/uploads` takes web-ui's internal
+  claims only);
 - rest-api is not reached through RapidAPI — there rest-api sees one account
   for every user and cannot keep an upload to its owner.
 
@@ -52,7 +54,8 @@ status only, never rest-api's text.
 ## IDs
 
 40 lower-case hex characters: the prefix `9c5db5752b7c` (`models.UploadPrefix`),
-one hex digit of kind, then 27 random hex (`uploads.NewID`). The prefix tells an
+one hex digit of kind, then 27 random hex (rest-api gives it: `POST
+/internal/uploads/token` with `up` `new`). The prefix tells an
 upload from an infohash without asking anyone:
 
 - `uploads.HomeHosted(id)` — any kind: the content lives on its home node, not
@@ -73,15 +76,17 @@ Signed-in only (`auth.HasAuth`: 401 to a script). JSON body, exactly one of:
 
 - `{"name": "<root>", "want": <bytes>}` — a new upload; `want` ≥ 1. Its
   `torrent_resource` and library rows are written in the transaction of its
-  reserve (`models.CreateUpload`), so a refusal leaves none.
+  reserve, after rest-api answered with the ID and the token
+  (`models.CreateUpload`), so a refusal leaves none.
 - `{"id": "<upload>", "want": <bytes>}` — more files into an upload, or a
   renewal: `want` 0 renews at what the upload already holds.
 
 `200 {"id", "url", "token", "apiKey", "cap", "used"}`: `url` is
-`UPLOAD_URL/<id>`; the token is the viewer's api claims bound to the ID with
-`up` (`new` or `add`) and `lim`, the write limit, for 15 minutes
-(`uploads.TokenTTL`). Rules and the internal mark of the viewer's claims are
-dropped.
+`UPLOAD_URL/<id>`; the token is rest-api's (`uploads.Grant` →
+`api.IssueUploadToken`): the viewer's seven claims (`api.ViewerOf`) bound to the
+ID with `up` (`new` or `add`) and `lim`, the write limit, for 15 minutes
+(`uploads.TokenTTL`); rest-api knows no quota and signs the `lim` web-ui sends.
+Rules and the internal mark of the viewer's claims never reach it.
 
 | Status | When |
 |---|---|
@@ -91,8 +96,8 @@ dropped.
 | 409 `{"code":"frozen"}` | the upload is saved to Vault: the seeder takes no more writes |
 | 410 | rest-api does not know the upload (gone) |
 | 413 `{"code":"quota","used","cap"}` | no room left in the account's quota |
-| 503 | rest-api or the quota check did not answer (10 s for rest-api, 5 s for the check) |
-| 500 | no claims, a database failure, or the token could not be signed |
+| 503 | rest-api or the quota check did not answer (10 s for the owner's check, 5 s for the quota check), or rest-api did not give the token (3 s, `grantTimeout`; any answer but 200 — the browser shows "No connection" and retries) |
+| 500 | no claims, or a database failure |
 
 ## Quota
 

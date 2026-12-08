@@ -198,10 +198,7 @@ func TestDownloadEventsTellOwnUpload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	upload, err := uploads.NewID()
-	if err != nil {
-		t.Fatal(err)
-	}
+	const upload = "9c5db5752b7c0123456789abcdef0123456789ab" // an upload of kind 0
 	for _, c := range []struct {
 		name, id, want, banned string
 	}{

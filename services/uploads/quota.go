@@ -41,8 +41,8 @@ func Limit(c *claims.Data) (int64, error) {
 // Usage is what a page shows: Used of Cap.
 type Usage struct{ Used, Cap int64 }
 
-// Service counts and reserves the accounts' upload quota and signs their
-// write tokens; its calls to the seeder go through rest-api.
+// Service counts and reserves the accounts' upload quota and gets their
+// write tokens from rest-api; its calls to the seeder go through rest-api too.
 type Service struct {
 	pg  *cs.PG
 	api *api.Api
@@ -170,7 +170,10 @@ func QuotaLock(ctx context.Context, tx *pg.Tx, userID uuid.UUID) error {
 // reserve when that is larger, so a renewal or a second tab never shrinks
 // it. On top of own come want more bytes, as far as the cap minus the other
 // uploads allows; want 0 renews at own. lim <= 0 records nothing. An upload
-// saved to Vault gets ErrFrozen.
+// saved to Vault gets ErrFrozen. An empty id is a new upload's, whose ID
+// rest-api gives after: its limit is counted the same -- nothing is frozen,
+// live or excepted under "" -- and no row is written; the caller writes it
+// under the ID it gets.
 func Reserve(ctx context.Context, tx *pg.Tx, userID uuid.UUID, id string, cap, reported, want int64, exp time.Time) (lim, used int64, err error) {
 	if err = QuotaLock(ctx, tx, userID); err != nil {
 		return 0, 0, err
@@ -193,6 +196,9 @@ func Reserve(ctx context.Context, tx *pg.Tx, userID uuid.UUID, id string, cap, r
 	own := max(reported, live)
 	lim = max(own, min(cap-used, own+want))
 	if lim <= 0 {
+		return lim, used, nil
+	}
+	if id == "" {
 		return lim, used, nil
 	}
 	if err = models.UpsertUploadReserve(ctx, tx, userID, id, lim, exp); err != nil {

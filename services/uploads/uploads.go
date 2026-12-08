@@ -3,12 +3,10 @@
 package uploads
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"context"
 	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -52,15 +50,6 @@ func Owned(id string) bool {
 	return HomeHosted(id) && id[12] == '0'
 }
 
-// NewID is a new upload ID of kind 0.
-func NewID() (string, error) {
-	b := make([]byte, 14)
-	if _, err := rand.Read(b); err != nil {
-		return "", errors.Wrap(err, "failed to make an upload ID")
-	}
-	return Prefix + "0" + hex.EncodeToString(b)[:27], nil
-}
-
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f, cli.StringFlag{
 		Name:   URLFlag,
@@ -70,8 +59,9 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 }
 
 // reason is why uploads are off, empty when they are on. Without a secret
-// web-ui signs no write token, and through RapidAPI rest-api answers one
-// account for every user, so it cannot keep an upload to its owner.
+// rest-api trusts no request of web-ui's for a write token, and through
+// RapidAPI rest-api answers one account for every user, so it cannot keep an
+// upload to its owner.
 func reason(c *cli.Context) string {
 	switch {
 	case c.String(URLFlag) == "":
@@ -110,17 +100,17 @@ type Grant struct {
 	Used   int64  `json:"used"`
 }
 
-// Grant signs a write token for id: the viewer's claims ac, bound to id,
-// with up ("new" or "add") and the write limit lim, until exp. It drops what
-// the viewer's claims carry for other uses: rules, the internal mark and
-// their registered claims.
-func (s *Service) Grant(ac *api.Claims, id, up string, lim, cap, used int64, exp time.Time) (*Grant, error) {
-	c := *ac
-	c.Hash, c.Rules, c.Internal, c.Up, c.Lim = id, nil, false, up, lim
-	c.RegisteredClaims = jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(exp)}
-	token, err := s.api.SignClaims(&c)
+// Grant asks rest-api for a write token: id "" with up "new" creates the
+// upload and takes its ID from the answer; a non-empty id is "add". The
+// answer is checked before any row is keyed by it. URL and APIKey are
+// web-ui's, as before.
+func (s *Service) Grant(ctx context.Context, ac *api.Claims, id, up string, lim, cap, used int64, exp time.Time) (*Grant, error) {
+	t, err := s.api.IssueUploadToken(ctx, &api.UploadTokenRequest{ID: id, Up: up, Lim: lim, Exp: exp.Unix(), Viewer: api.ViewerOf(ac)})
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to sign an upload token")
+		return nil, err
 	}
-	return &Grant{ID: id, URL: s.url + "/" + id, Token: token, APIKey: s.key, Cap: cap, Used: used}, nil
+	if t.Token == "" || (up == "new" && !Owned(t.ID)) || (up != "new" && t.ID != id) {
+		return nil, errors.New("upload token: rest-api answered no usable token")
+	}
+	return &Grant{ID: t.ID, URL: s.url + "/" + t.ID, Token: t.Token, APIKey: s.key, Cap: cap, Used: used}, nil
 }
