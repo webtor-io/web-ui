@@ -41,11 +41,13 @@ dropped from routes, sitemap and footer (`DropUploadPages`,
 stays in the library menu while it has rows, to list and open them; its bulk
 delete is not offered.
 
-web-ui's own calls to the seeder (delete, seal) do not go to `UPLOAD_URL`, which
-the server side may not reach: they take the way of web-ui's other
-server-side requests to torrent-http-proxy (`api.ProxyURL`, the internal proxy
-with `--use-internal-torrent-http-proxy`), with a service token of web-ui's own
-bound to the upload.
+web-ui's own calls to the seeder (delete, seal) go through rest-api:
+`api.DeleteUpload` and `api.SealUpload` send `DELETE` and `PUT
+/internal/uploads/<id>` with web-ui's internal claims
+(`services/api/uploads.go`), and rest-api sends its own service token to the
+seeder by the address of its upload manifest. 204 and 410 are the answers;
+anything else -- rest-api below M1 answers 404 -- is an error carrying the
+status only, never rest-api's text.
 
 ## IDs
 

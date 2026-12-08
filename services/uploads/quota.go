@@ -2,7 +2,6 @@ package uploads
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -42,14 +41,13 @@ func Limit(c *claims.Data) (int64, error) {
 // Usage is what a page shows: Used of Cap.
 type Usage struct{ Used, Cap int64 }
 
-// Service counts and reserves the accounts' upload quota, signs their
-// write tokens and makes web-ui's own calls to the seeder.
+// Service counts and reserves the accounts' upload quota and signs their
+// write tokens; its calls to the seeder go through rest-api.
 type Service struct {
 	pg  *cs.PG
 	api *api.Api
 	url string // UPLOAD_URL
 	key string // WEBTOR_API_KEY
-	cl  *http.Client
 	// Pictures erases an upload's pictures; nil where there is no thumbnail bucket. Set once at
 	// wiring, before the server starts.
 	Pictures PictureEraser

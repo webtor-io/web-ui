@@ -32,7 +32,8 @@ const (
 )
 
 // pledgeEnv is the JSON API's Vault on a disposable Postgres, against fakes
-// of rest-api, the seeder behind torrent-http-proxy and the Vault service.
+// of rest-api, with the seeder behind its /internal/uploads, and the Vault
+// service.
 // u is an account with unlimited points and a live write token on pledgeU.
 type pledgeEnv struct {
 	h  *Handler
@@ -40,7 +41,7 @@ type pledgeEnv struct {
 	u  *auth.User
 
 	mu    sync.Mutex
-	seals int // PUT /pledgeU/ the seeder got
+	seals int // PUT /internal/uploads/pledgeU rest-api got
 }
 
 // newPledgeEnv: rest-api answers pledgeU with upload, pledgeT as a public
@@ -49,6 +50,17 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 	t.Helper()
 	e := &pledgeEnv{db: pgtest.Start(t)}
 	rest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/uploads/"+pledgeU {
+			if r.Method != http.MethodPut {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			e.mu.Lock()
+			e.seals++
+			e.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		switch id := strings.TrimPrefix(r.URL.Path, "/resource/"); id {
 		case pledgeU:
 			_, _ = io.WriteString(w, upload)
@@ -57,16 +69,6 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	thp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPut || r.URL.Path != "/"+pledgeU+"/" {
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		e.mu.Lock()
-		e.seals++
-		e.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
 	}))
 	vaultAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -79,7 +81,7 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 			_, _ = io.WriteString(w, `{}`)
 		}
 	}))
-	for _, s := range []*httptest.Server{rest, thp, vaultAPI} {
+	for _, s := range []*httptest.Server{rest, vaultAPI} {
 		t.Cleanup(s.Close)
 	}
 	ru, _ := url.Parse(rest.URL)
@@ -91,7 +93,7 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 	// Every flag that decides where a request goes is given: they read the
 	// environment on Apply.
 	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
-		"--upload-url=" + thp.URL, "--use-internal-torrent-http-proxy=false",
+		"--upload-url=https://up.example.invalid", "--use-internal-torrent-http-proxy=false",
 		"--webtor-secret=test", "--webtor-key=k", "--rapidapi-host=", "--rapidapi-key=",
 		"--vault-service-host=" + vu.Hostname(), "--vault-service-port=" + vu.Port()}); err != nil {
 		t.Fatal(err)

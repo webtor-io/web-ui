@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/go-pg/pg/v10"
-	"github.com/golang-jwt/jwt/v5"
 	uuid "github.com/satori/go.uuid"
 	"github.com/urfave/cli"
 
@@ -100,22 +99,21 @@ type uidsEnv struct {
 
 	mu         sync.Mutex
 	rest       http.HandlerFunc // rest-api's answer; nil: restResource
-	calls      []string         // "GET /resource" from rest-api and "PUT /<id>/" from the seeder, in order
-	sealStatus int              // the seeder's answer to a service PUT it accepts
-	seals      int              // PUTs the seeder got; never cleared, unlike calls
-	tokens     []string         // the token of each PUT
+	calls      []string         // "GET /resource" and "PUT /internal/uploads/<id>" rest-api got, in order
+	sealStatus int              // rest-api's answer to a seal
+	seals      int              // seals rest-api got; never cleared, unlike calls
+	tokens     []string         // the X-Token of each seal
 }
 
 // newUIDsEnv is a Vault on a disposable Postgres holding privateHash and
 // publicHash, as rest-api calls them, both 1 VP, with uploads on: their
-// service requests go to a fake of the seeder behind torrent-http-proxy.
+// seals go to rest-api's /internal/uploads.
 func newUIDsEnv(t *testing.T) *uidsEnv {
 	e := &uidsEnv{db: pgtest.Start(t), sealStatus: http.StatusNoContent}
 	rest := httptest.NewServer(http.HandlerFunc(e.serveRest))
-	thp := httptest.NewServer(http.HandlerFunc(e.serveSeeder))
 	fv := &fakeVault{known: map[string]bool{}, uidsStatus: http.StatusOK}
 	srv := httptest.NewServer(fv)
-	for _, s := range []*httptest.Server{rest, thp, srv} {
+	for _, s := range []*httptest.Server{rest, srv} {
 		t.Cleanup(s.Close)
 	}
 	ru, _ := url.Parse(rest.URL)
@@ -127,7 +125,7 @@ func newUIDsEnv(t *testing.T) *uidsEnv {
 	// environment on Apply.
 	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
 		"--webtor-secret=test", "--webtor-key=k", "--rapidapi-host=", "--rapidapi-key=",
-		"--use-internal-torrent-http-proxy=false", "--upload-url=" + thp.URL}); err != nil {
+		"--use-internal-torrent-http-proxy=false", "--upload-url=https://up.example.invalid"}); err != nil {
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
@@ -144,9 +142,13 @@ func newUIDsEnv(t *testing.T) *uidsEnv {
 	return e
 }
 
-// serveRest is rest-api: rest, or restResource. Like rest-api, it takes the
-// ID in the path in any case.
+// serveRest is rest-api: a seal, rest, or restResource. Like rest-api, it
+// takes the ID in the path in any case.
 func (e *uidsEnv) serveRest(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/internal/uploads/") {
+		e.serveSeal(w, r)
+		return
+	}
 	e.mu.Lock()
 	e.calls = append(e.calls, r.Method+" /resource")
 	h := e.rest
@@ -168,10 +170,9 @@ func restResource(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, `{"id":%q,"name":"n","size":1073741824,"private":%v%s}`, id, id == privateHash || uploads.Owned(id), up)
 }
 
-// serveSeeder is torrent-http-proxy and the seeder behind it on a service
-// PUT /<id>/: as the seeder, 403 to a token that is not web-ui's own service
-// one before anything else, then sealStatus. Other requests get 405.
-func (e *uidsEnv) serveSeeder(w http.ResponseWriter, r *http.Request) {
+// serveSeal is rest-api's PUT /internal/uploads/<id>: sealStatus. Other
+// methods get 405.
+func (e *uidsEnv) serveSeal(w http.ResponseWriter, r *http.Request) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.calls = append(e.calls, r.Method+" "+r.URL.Path)
@@ -180,14 +181,7 @@ func (e *uidsEnv) serveSeeder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.seals++
-	token := r.URL.Query().Get("token")
-	e.tokens = append(e.tokens, token)
-	c := &api.Claims{}
-	if _, err := jwt.ParseWithClaims(token, c, func(*jwt.Token) (any, error) { return []byte("test"), nil }); err != nil ||
-		!c.Internal || c.ExpiresAt == nil || c.Lim <= 0 {
-		w.WriteHeader(http.StatusForbidden)
-		return
-	}
+	e.tokens = append(e.tokens, r.Header.Get("X-Token"))
 	w.WriteHeader(e.sealStatus)
 }
 

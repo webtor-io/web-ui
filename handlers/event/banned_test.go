@@ -8,12 +8,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/go-pg/pg/v10"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/nats-io/nats.go"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
@@ -34,43 +34,35 @@ const (
 	torrent = "0123456789abcdef0123456789abcdef01234567"
 )
 
-// thpCall is one request the fake proxy got.
-type thpCall struct {
-	method, path string
-	query        url.Values
-}
+// restCall is one request the fake rest-api got under /internal/uploads/.
+type restCall struct{ method, path string }
 
-// fakeTHP stands in for torrent-http-proxy and the seeder behind it on
-// web-ui's service calls. It answers status, but first, as the seeder does,
-// 403 to a token that is not internal, has no expiry or no positive lim.
-type fakeTHP struct {
+// fakeRestAPI stands in for rest-api's /internal/uploads/, with the seeder
+// behind it: it answers status there and 404, uncounted, to anything else.
+type fakeRestAPI struct {
 	srv   *httptest.Server
 	mu    sync.Mutex
-	calls []thpCall
+	calls []restCall
 }
 
-func startTHP(t *testing.T, status int) *fakeTHP {
+func startRestAPI(t *testing.T, status int) *fakeRestAPI {
 	t.Helper()
-	f := &fakeTHP{}
+	f := &fakeRestAPI{}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.mu.Lock()
-		f.calls = append(f.calls, thpCall{r.Method, r.URL.Path, r.URL.Query()})
-		f.mu.Unlock()
-		mc := jwt.MapClaims{}
-		_, err := jwt.ParseWithClaims(r.URL.Query().Get("token"), mc, func(*jwt.Token) (any, error) { return []byte("test"), nil })
-		_, exp := mc["exp"]
-		lim, _ := mc["lim"].(float64)
-		if err != nil || mc["internal"] != true || !exp || lim <= 0 {
-			w.WriteHeader(http.StatusForbidden)
+		if !strings.HasPrefix(r.URL.Path, "/internal/uploads/") {
+			w.WriteHeader(http.StatusNotFound)
 			return
 		}
+		f.mu.Lock()
+		f.calls = append(f.calls, restCall{r.Method, r.URL.Path})
+		f.mu.Unlock()
 		w.WriteHeader(status)
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
 }
 
-func (f *fakeTHP) requests() []thpCall {
+func (f *fakeRestAPI) requests() []restCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.calls)
@@ -90,10 +82,12 @@ func flags(t *testing.T, args ...string) *cli.Context {
 	return cli.NewContext(cli.NewApp(), fs, nil)
 }
 
-// uploadsTo is the uploads service sending to f, and its api.
-func uploadsTo(t *testing.T, pgCS *cs.PG, f *fakeTHP) (*uploads.Service, *api.Api) {
+// uploadsTo is the uploads service whose rest-api is f, and its api.
+func uploadsTo(t *testing.T, pgCS *cs.PG, f *fakeRestAPI) (*uploads.Service, *api.Api) {
 	t.Helper()
-	c := flags(t, "--upload-url="+f.srv.URL, "--webtor-key=k", "--use-internal-torrent-http-proxy=false")
+	u, _ := url.Parse(f.srv.URL)
+	c := flags(t, "--webtor-rest-api-host="+u.Hostname(), "--webtor-rest-api-port="+u.Port(),
+		"--upload-url=https://up.example.invalid", "--webtor-key=k")
 	a := api.New(c, f.srv.Client())
 	s := uploads.New(c, pgCS, a)
 	if s == nil {
@@ -200,24 +194,24 @@ func TestResourceBannedUpload(t *testing.T) {
 		name   string
 		id     string
 		status int
-		setup  func(t *testing.T, h *Handler, f *fakeTHP)
+		setup  func(t *testing.T, h *Handler, f *fakeRestAPI)
 		fails  bool
 		calls  int
 		purged bool // torrent_resource and the thumbnail row are gone
 		erased bool // the blob and the render are gone
 	}{
 		{"upload, deleted", upload0, http.StatusNoContent, nil, false, 1, true, true},
-		{"upload, 404 from a foreign hop", upload0, http.StatusNotFound, nil, true, 1, false, false},
+		{"upload, rest-api below M1", upload0, http.StatusNotFound, nil, true, 1, false, false},
 		{"upload, evicted", upload0, http.StatusGone, nil, false, 1, true, true},
-		{"upload, seeder fails", upload0, http.StatusInternalServerError, nil, true, 1, false, false},
-		{"upload, proxy unreachable", upload0, http.StatusNoContent, func(_ *testing.T, _ *Handler, f *fakeTHP) { f.srv.Close() }, true, 0, false, false},
-		{"upload, storage fails", upload0, http.StatusNoContent, func(t *testing.T, _ *Handler, _ *fakeTHP) {
+		{"upload, seeder fails", upload0, http.StatusBadGateway, nil, true, 1, false, false},
+		{"upload, rest-api unreachable", upload0, http.StatusNoContent, func(_ *testing.T, _ *Handler, f *fakeRestAPI) { f.srv.Close() }, true, 0, false, false},
+		{"upload, storage fails", upload0, http.StatusNoContent, func(t *testing.T, _ *Handler, _ *fakeRestAPI) {
 			store.Fail(http.MethodDelete)
 			t.Cleanup(func() { store.Fail("") })
 		}, true, 1, false, false},
 		{"home-hosted, not an upload", upload1, http.StatusNoContent, nil, false, 0, true, false},
 		{"torrent", torrent, http.StatusNoContent, nil, false, 0, true, false},
-		{"uploads off", upload0, http.StatusNoContent, func(_ *testing.T, h *Handler, _ *fakeTHP) { h.up = nil }, true, 0, false, false},
+		{"uploads off", upload0, http.StatusNoContent, func(_ *testing.T, h *Handler, _ *fakeRestAPI) { h.up = nil }, true, 0, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for _, q := range []string{`DELETE FROM torrent_resource WHERE resource_id = ?`, `DELETE FROM thumbnail WHERE resource_id = ?`} {
@@ -230,7 +224,7 @@ func TestResourceBannedUpload(t *testing.T) {
 			}
 			hash := fmt.Sprintf("%040x", i+1) // the case's own content
 			pictures(t, db, store, c.id, hash)
-			f := startTHP(t, c.status)
+			f := startRestAPI(t, c.status)
 			up, a := uploadsTo(t, pgCS, f)
 			h := &Handler{pg: pgCS, up: up, thumb: thumbtest.Service(t, s3, pgCS, a)}
 			if c.setup != nil {
@@ -244,19 +238,11 @@ func TestResourceBannedUpload(t *testing.T) {
 			}
 			calls := f.requests()
 			if len(calls) != c.calls {
-				t.Errorf("%d proxy requests, want %d", len(calls), c.calls)
+				t.Errorf("%d rest-api requests, want %d", len(calls), c.calls)
 			}
 			for _, call := range calls {
-				if call.method != http.MethodDelete || call.path != "/"+upload0+"/" || call.query.Get("api-key") != "k" {
-					t.Errorf("%s %s api-key %q, want DELETE /%s/ api-key k", call.method, call.path, call.query.Get("api-key"), upload0)
-				}
-				mc := jwt.MapClaims{}
-				if _, err := jwt.ParseWithClaims(call.query.Get("token"), mc, func(*jwt.Token) (any, error) { return []byte("test"), nil }); err != nil {
-					t.Fatalf("token: %v", err)
-				}
-				_, uid := mc["uid"]
-				if mc["internal"] != true || mc["hash"] != upload0 || mc["up"] != "add" || mc["lim"] != 1.0 || uid {
-					t.Errorf("token claims %v, want internal, hash %s, up add, lim 1 and no uid", mc, upload0)
+				if call.method != http.MethodDelete || call.path != "/internal/uploads/"+upload0 {
+					t.Errorf("%s %s, want DELETE /internal/uploads/%s", call.method, call.path, upload0)
 				}
 			}
 			expectRows(t, db, c.id, !c.purged, "torrent_resource", "thumbnail")
