@@ -2,6 +2,8 @@ package stremio
 
 import (
 	"context"
+
+	"github.com/webtor-io/web-ui/services/metrics"
 )
 
 // DedupStream wraps another StreamsService and removes duplicate streams
@@ -57,11 +59,13 @@ func (d *DedupStream) GetStreams(ctx context.Context, contentType, contentID str
 			//FileIdx:  stream.FileIdx,
 		}
 
-		// Only add the stream if we haven't seen this combination before
+		// Only add the stream if we haven't seen this combination before.
+		// One that plays from anything but a torrent — a link, YouTube, a
+		// page, usenet, an archive — is never a duplicate.
 		if !seen[key] {
 			seen[key] = true
 			dedupedStreams = append(dedupedStreams, stream)
-		} else if stream.Url != "" {
+		} else if kind := streamKind(&stream); kind != metrics.StremioKindInfoHash && kind != "" {
 			dedupedStreams = append(dedupedStreams, stream)
 		}
 	}

@@ -24,35 +24,7 @@ func TestNewStreamService(t *testing.T) {
 }
 
 func TestStreamService_GetStreams_Success(t *testing.T) {
-	// Create mock response
-	mockResponse := &StreamsResponse{
-		Streams: []StreamItem{
-			{
-				Name:     "Torrentio\n4k HDR",
-				Title:    "Test Movie 2024 4K HDR",
-				InfoHash: "7355891df49ef0720e5cc5bc3517d21357b0a8d6",
-				FileIdx:  0,
-				BehaviorHints: &StreamBehaviorHints{
-					BingeGroup: "torrentio|4k|WEB-DL|hevc|HDR",
-					Filename:   "Test.Movie.2024.4K.HDR.mkv",
-				},
-				Sources: []string{
-					"tracker:udp://tracker.opentrackr.org:1337/announce",
-					"dht:7355891df49ef0720e5cc5bc3517d21357b0a8d6",
-				},
-			},
-			{
-				Name:     "Torrentio\n1080p",
-				Title:    "Test Movie 2024 1080p",
-				InfoHash: "aad47fa09a7597f4ed2a4ca8857c3e554694deee",
-				FileIdx:  4,
-				BehaviorHints: &StreamBehaviorHints{
-					BingeGroup: "torrentio|1080p|h264",
-					Filename:   "Test.Movie.2024.1080p.mkv",
-				},
-			},
-		},
-	}
+	mockResponse := torrentAddonFixture()
 
 	// Create mock server
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -105,6 +77,39 @@ func TestStreamService_GetStreams_Success(t *testing.T) {
 	}
 	if len(firstStream.Sources) != 2 {
 		t.Errorf("Expected 2 sources, got %d", len(firstStream.Sources))
+	}
+}
+
+// torrentAddonFixture is a torrent addon's answer: two infoHash streams, one
+// with trackers. Shared with the byte-identity test of our own streams.
+func torrentAddonFixture() *StreamsResponse {
+	return &StreamsResponse{
+		Streams: []StreamItem{
+			{
+				Name:     "Torrentio\n4k HDR",
+				Title:    "Test Movie 2024 4K HDR",
+				InfoHash: "7355891df49ef0720e5cc5bc3517d21357b0a8d6",
+				FileIdx:  0,
+				BehaviorHints: &StreamBehaviorHints{
+					BingeGroup: "torrentio|4k|WEB-DL|hevc|HDR",
+					Filename:   "Test.Movie.2024.4K.HDR.mkv",
+				},
+				Sources: []string{
+					"tracker:udp://tracker.opentrackr.org:1337/announce",
+					"dht:7355891df49ef0720e5cc5bc3517d21357b0a8d6",
+				},
+			},
+			{
+				Name:     "Torrentio\n1080p",
+				Title:    "Test Movie 2024 1080p",
+				InfoHash: "aad47fa09a7597f4ed2a4ca8857c3e554694deee",
+				FileIdx:  4,
+				BehaviorHints: &StreamBehaviorHints{
+					BingeGroup: "torrentio|1080p|h264",
+					Filename:   "Test.Movie.2024.1080p.mkv",
+				},
+			},
+		},
 	}
 }
 

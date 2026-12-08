@@ -111,6 +111,34 @@ so `DedupStream` prefers the addon copy of a shared infohash (it carries a
 file index the indexer cannot know), and indexers are gated by the same
 `discover_only` setting as addons.
 
+**Streams we do not serve pass through as the addon sent them.** Only a
+torrent (an `infoHash` without a `url`) becomes our own stream: `EnrichStream`
+gives it the `/stremio/resolve` URL, and it carries the typed fields of
+`StreamItem` and nothing else, byte for byte as before
+(`TestOwnStreamsAreByteIdentical` pins the JSON of origin/main 45211ce). Every
+other kind — `url`, `ytId`, `externalUrl`, `nzbUrl`, the archives (`rarUrls`,
+`zipUrls`, `7zipUrls`, `tgzUrls`, `tarUrls`) — plays from its source and keeps
+every field and hint it came with: `subtitles`, `notWebReady`,
+`countryWhitelist`, `videoHash`, `videoSize`, `servers`, `fileMustInclude`,
+and fields no SDK version names yet (`StreamItem.UnmarshalJSON` keeps the raw
+object, `withRaw` writes the keys our types leave out back as they came).
+Before 2026-12-08 the decoder kept only `bingeGroup` and `filename` of the
+hints, and every stream without `url` and `infoHash` was dropped as "stream
+has no InfoHash". **`proxyHeaders` is never passed on**, in `behaviorHints`
+or anywhere else in the stream, in any letter case (owner's decision
+2026-12-08: our paid addon does not hand a player the headers, a `Referer`
+included, to send a source with). A stream that names no source at all is
+still dropped. `DedupStream` keeps every stream that plays from something
+other than a torrent: it has nothing to be a duplicate of.
+
+What the addon answers with is counted in `webui_stremio_streams_total`
+(docs/metrics.md) and, for an answer with `url` streams, one Info line
+`stremio url streams` with `url_streams`, `hls` (path ends in `.m3u8` or
+`.mpd`), `headers` (came with `proxyHeaders`) and `hosts` — up to ten, sorted,
+host names only: a debrid link keeps the user's key in its path, a signed link
+its signature in the query. Both are written in `EnrichStream` from the
+streams as their sources sent them, since a torrent has its `url` from us.
+
 Per-service timeouts are no longer fixed at 5s: a source may implement
 `TimeoutedService` to ask for its own budget (Torznab uses 12s, since a
 Jackett query fans out to every configured tracker). `CompositeStream`

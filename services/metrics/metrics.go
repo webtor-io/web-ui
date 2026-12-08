@@ -83,6 +83,7 @@ type set struct {
 	linkOpened   *prometheus.CounterVec
 	linkPrecheck *prometheus.CounterVec
 	aiCalls      *prometheus.CounterVec
+	stremio      *prometheus.CounterVec
 }
 
 func newSet(r prometheus.Registerer) *set {
@@ -157,6 +158,20 @@ func newSet(r prometheus.Registerer) *set {
 			Namespace: namespace, Name: "ai_calls_total",
 			Help: "Calls to the configured AI provider (services/ai_client: recommendations, chips, enrichment), by provider (anthropic, openai), call (tool, stream) and result (ok; error; canceled = the caller's context ended, a viewer leaving, not a provider failure).",
 		}, []string{"provider", "call", "result"}),
+		stremio: f.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Subsystem: "stremio", Name: "streams_total",
+			Help: "Streams in the Stremio addon's /stream answers, by kind (StremioKinds: infohash, url, yt, external, nzb, archive), hls (a url whose path ends in .m3u8 or .mpd; false for every other kind), headers (the addon sent proxyHeaders, which are not passed on) and paid (the viewer's tier is not free).",
+		}, []string{"kind", "hls", "headers", "paid"}),
+	}
+	for _, k := range StremioKinds {
+		for _, headers := range []string{"true", "false"} {
+			for _, paid := range []string{"true", "false"} {
+				s.stremio.WithLabelValues(k, "false", headers, paid).Add(0)
+				if k == StremioKindURL {
+					s.stremio.WithLabelValues(k, "true", headers, paid).Add(0)
+				}
+			}
+		}
 	}
 	for _, p := range aiProviders {
 		for _, c := range aiCallKinds {
@@ -550,4 +565,24 @@ var LinkPrecheckClasses = []string{"ok", "gone", "denied", "changed", "no_range"
 // from outside LinkPrecheckClasses counts as other.
 func LinkPrecheck(class string) {
 	std.linkPrecheck.WithLabelValues(oneOf(class, LinkPrecheckClasses)).Inc()
+}
+
+// Kinds of the streams the Stremio addon answers with (services/stremio
+// streamKind): what a stream plays from.
+const (
+	StremioKindInfoHash = "infohash"
+	StremioKindURL      = "url"
+	StremioKindYT       = "yt"
+	StremioKindExternal = "external"
+	StremioKindNZB      = "nzb"
+	StremioKindArchive  = "archive"
+)
+
+// StremioKinds is the closed set of stream kinds; every series exists at 0.
+var StremioKinds = []string{StremioKindInfoHash, StremioKindURL, StremioKindYT, StremioKindExternal, StremioKindNZB, StremioKindArchive}
+
+// StremioStream counts one stream of a /stremio/stream answer. kind is a
+// StremioKind* constant; hls is true only for a url.
+func StremioStream(kind string, hls, headers, paid bool) {
+	std.stremio.WithLabelValues(kind, strconv.FormatBool(hls), strconv.FormatBool(headers), strconv.FormatBool(paid)).Inc()
 }
