@@ -112,6 +112,15 @@ func ReplaceMoviesForResource(ctx context.Context, db *pg.DB, resourceID string,
 	return tx.Commit()
 }
 
+// DeleteMediaByResourceID removes a resource's movie and series rows; the
+// episodes go with their series.
+func DeleteMediaByResourceID(ctx context.Context, db *pg.DB, resourceID string) error {
+	if err := ReplaceMoviesForResource(ctx, db, resourceID, nil); err != nil {
+		return err
+	}
+	return ReplaceSeriesForResource(ctx, db, resourceID, nil)
+}
+
 func GetMoviesByResourceID(ctx context.Context, db *pg.DB, resourceID string) ([]*Movie, error) {
 	var movies []*Movie
 

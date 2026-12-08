@@ -529,6 +529,8 @@ type ResourceLink struct {
 	Fph    string `json:"fph"`
 	Secure bool   `json:"secure"`
 	Strong bool   `json:"strong"`
+	// Desc is a clip's post description, plain text (empty otherwise).
+	Desc string `json:"desc"`
 }
 
 // LinkKindClip is rest-api's link.kind of a clip: a video of a platform's

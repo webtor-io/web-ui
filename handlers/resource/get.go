@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/webtor-io/web-ui/handlers/common"
@@ -215,6 +217,22 @@ type ExtendedResource struct {
 	InLibrary bool
 	// Link is rest-api's link field of a media link (nil for a torrent).
 	Link *api.ResourceLink
+}
+
+// ShownName is the name the header says: a clip's name is its post's title
+// with the file's extension, shown without it. Anything else's name, dots and
+// all, as it is.
+func (r *ExtendedResource) ShownName() string {
+	if !r.IsClip() {
+		return r.Name
+	}
+	return strings.TrimSuffix(r.Name, path.Ext(r.Name))
+}
+
+// IsClip: a post's video. Its one file is the clip itself, so the page's
+// title says no file of it.
+func (r *ExtendedResource) IsClip() bool {
+	return r.Link != nil && r.Link.Kind == api.LinkKindClip
 }
 
 func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, error) {

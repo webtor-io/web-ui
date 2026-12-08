@@ -19,6 +19,8 @@ const (
 	ThumbnailSourceImageFile   ThumbnailSourceKind = 1
 	ThumbnailSourceFFmpegFrame ThumbnailSourceKind = 2
 	ThumbnailSourceAudioArt    ThumbnailSourceKind = 3
+	// ThumbnailSourceClipPoster is a clip's post's picture, thp's poster.jpg.
+	ThumbnailSourceClipPoster ThumbnailSourceKind = 4
 )
 
 type Thumbnail struct {

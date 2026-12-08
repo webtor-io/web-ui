@@ -172,9 +172,9 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
   (`TestClipPageIsALinkPage`). Two readers of `kind`: the counter
   (`webui_link_opened_total{kind="clip"}`, `linkKind`) and the status panel's
   cache (below).
-- **No title, author, duration, frame or "Open on the site"** on the page:
-  rest-api does not give out the post's address (contract §2.6), and the
-  pasted address does not reach the cards.
+- **No author, duration or "Open on the site"** on the page: rest-api does
+  not give out the post's address (contract §2.6), and the pasted address does
+  not reach the cards. The post's description and picture are shown (below).
 - **A post with several clips** is `link_several` with `pick` `0`–`19` and a
   `duration`: the card `link.severalClips`, the choice by number
   (`common.PickHash`); each row starts with its number, `#1` for pick `0`
@@ -203,6 +203,34 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
 - web-ui never sees the post's address, the locator or its cookies.
 - **Not checked:** a clip on a live platform — stage after the platform list
   with web-ui-alt's `doors` is on.
+
+### Header, poster, enrichment (2026-12)
+
+Three readers of `kind` more: the header (`ExtendedResource.IsClip`), the
+thumbnail service and enrichment.
+
+- **Header.** `link.desc`, the post's description, under the source row as
+  escaped text: no markup, no links made of its addresses, its own line
+  breaks, clamped as the plot is; `og:description` carries it, the tagline
+  otherwise. The name — `<title>`, `<h1>`, `og:title`, the poster's alt — is
+  `ShownName`: a clip's without the file's extension, and `<title>` has no
+  file path. A torrent's or a direct link's name stays as it is
+  (`handlers/resource/clip_header_test.go`).
+- **Poster.** The post's picture: `services/thumbnail` fetches thp's
+  `poster.jpg` — the clip's export (download) address with `poster.jpg` for
+  the file name, served by link-seeder — once, capped at `MaxImageBytes`; a
+  jpeg, png or webp that decodes whole is stored as source kind 4
+  (`clip_poster`). Anything else falls back to an ffmpeg frame at a quarter of
+  the duration (1 s without one, no 30 s floor). A link other than a clip has
+  no picture (`ErrNoSource`).
+- **Load.** A link's load makes the picture before the redirect and waits for
+  it `clipPosterWait` (10 s) at most, so the page does not get a 404 poster
+  the edge keeps for an hour; past that it goes on in the background.
+- **Enrichment** of a clip is classification only: `resource_metadata` (the
+  adult blur) is written, then the clip's movie/series rows are deleted and
+  the status is "no media" — no title search, no AI. The kind is asked after
+  the classification: a failed lookup ends in an Error row (not retried
+  without force) but the link is classified already.
 
 ## Complaints
 

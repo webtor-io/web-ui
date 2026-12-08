@@ -86,6 +86,22 @@ func TestPrivacySaysClips(t *testing.T) {
 	}
 }
 
+// A clip's picture (design/2026-12-07-clip-poster.md): the owner's sentence
+// as approved, only where links are on.
+func TestPrivacySaysClipPicture(t *testing.T) {
+	const phrase = "keep its title and description in that shared record and its preview picture, which our servers download from the service (your browser does not); a post without one gets a frame taken from the video once, when it is added. The title, description and picture are shown on the page of that link."
+	on, off := renderLegal(t, "privacy.html", true), renderLegal(t, "privacy.html", false)
+	if !strings.Contains(on, phrase) {
+		t.Errorf("links on: privacy lacks %q", phrase)
+	}
+	if strings.Contains(off, "a post without one gets a frame") {
+		t.Error("links off: privacy speaks of a post's picture")
+	}
+	if !strings.Contains(on, "Last updated: December 8, 2026") {
+		t.Error("privacy's Last updated is not the release day")
+	}
+}
+
 func TestLLMsTxtSaysLinks(t *testing.T) {
 	b, err := os.ReadFile("../../pub/llms.txt")
 	if err != nil {

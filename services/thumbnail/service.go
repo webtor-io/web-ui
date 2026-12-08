@@ -8,6 +8,9 @@
 //  2. ffmpeg_frame — a single frame decoded from the longest video
 //     item at a 5-minute offset. Fallback when no image file exists.
 //
+// A clip's tiers are its post's picture (thp's poster.jpg, clip_poster),
+// then a frame a quarter in.
+//
 // Both sources end up in the same `webtor-web-ui-thumbnail` S3 bucket
 // keyed by SHA-1 of the binary (dedup across resources that ship the
 // same poster), with a row in public.thumbnail binding the hash to
@@ -276,7 +279,8 @@ func (s *Service) deleteObject(ctx context.Context, bucket, key string) error {
 // to a viewer rest-api admits (poster_resolver.Service.Get).
 //
 // Returns ErrNoSource when the torrent has neither a usable image file
-// nor a video item, or its video's frames are over maxFramePixels — caller
+// nor a video item, or its video's frames are over maxFramePixels, or it is
+// a link other than a clip — caller
 // logs this at info and proceeds with the
 // favicon fallback. Other errors are propagated so they show up in the
 // daily error budget.
@@ -287,10 +291,6 @@ func (s *Service) deleteObject(ctx context.Context, bucket, key string) error {
 // nobody can say. Only a picture this call wrote: an existing row is
 // returned as it is, with no question asked.
 func (s *Service) Generate(ctx context.Context, claims *api.Claims, resourceID string) (*models.Thumbnail, error) {
-	// A link has no frame: the middle of the file is read from its source.
-	if links.Is(resourceID) {
-		return nil, ErrNoSource
-	}
 	owned := s != nil && uploads.Owned(resourceID)
 	had := false
 	if owned {
@@ -332,6 +332,20 @@ func (s *Service) generate(ctx context.Context, claims *api.Claims, resourceID s
 		return existing, nil
 	}
 
+	// Of the links only a clip has a picture: its post's, else a frame. Any
+	// other link's middle is read from its source.
+	clip := false
+	if links.Is(resourceID) {
+		r, err := s.api.LookupResource(ctx, api.InternalClaims(), resourceID)
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to look up the link")
+		}
+		if r == nil || r.Link == nil || r.Link.Kind != api.LinkKindClip {
+			return nil, ErrNoSource
+		}
+		clip = true
+	}
+
 	items, err := s.listAllItems(ctx, claims, resourceID)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to list resource items")
@@ -351,11 +365,21 @@ func (s *Service) generate(ctx context.Context, claims *api.Claims, resourceID s
 		if dlErr != nil {
 			return nil, errors.Wrap(dlErr, "failed to resolve video download URL")
 		}
+		if clip {
+			t, gErr := s.generateFromClipPoster(ctx, db, resourceID, vid, dlURL)
+			if gErr == nil {
+				return t, nil
+			}
+			log.WithError(gErr).WithField("resource_id", resourceID).Info("clip poster failed, falling back to a frame")
+		}
 		mp := s.probe(ctx, dlURL)
 		if px := framePixels(mp); px > maxFramePixels {
 			return nil, errors.Wrapf(ErrNoSource, "video frames of %d px, over %d", px, maxFramePixels)
 		}
 		offset := pickFFmpegOffset(durationSec(mp))
+		if clip {
+			offset = clipFrameOffset(durationSec(mp))
+		}
 		t, gErr := s.generateFromFFmpegFrame(ctx, db, resourceID, vid, dlURL, offset)
 		if gErr == nil {
 			return t, nil
@@ -400,6 +424,34 @@ func pickFFmpegOffset(durationSec int) int {
 		off = durationSec - 1
 	}
 	return off
+}
+
+// clipFrameOffset is pickFFmpegOffset for a clip: a quarter in, 1 s with no
+// duration, and no 30 s floor -- that floor is the last frame of a short clip.
+func clipFrameOffset(durationSec int) int {
+	if durationSec <= 0 {
+		return 1
+	}
+	return min(durationSec/4, ffmpegMaxOffsetSec)
+}
+
+// posterURL is the address of a clip's post's picture: thp's file address
+// with poster.jpg for the file's name, the token and the api-key kept, no
+// download. Its errors quote no address: the address carries the token.
+func posterURL(downloadURL, resourceID string) (string, error) {
+	u, err := url.Parse(downloadURL)
+	if err != nil {
+		return "", errors.New("unparsable download URL")
+	}
+	i := strings.Index(u.Path, "/"+resourceID+"/")
+	if i < 0 {
+		return "", errors.New("no resource in the download URL")
+	}
+	u.Path, u.RawPath = u.Path[:i+len(resourceID)+2]+"poster.jpg", ""
+	q := u.Query()
+	q.Del("download")
+	u.RawQuery = q.Encode()
+	return u.String(), nil
 }
 
 // Get returns the thumbnail row for a resource (or nil if none) — used
@@ -568,6 +620,40 @@ func (s *Service) generateFromImageFile(ctx context.Context, db *pg.DB, claims *
 		models.ThumbnailSourceImageFile, data, format, w, h)
 }
 
+// generateFromClipPoster stores a clip's post's picture, one try: thp answers
+// poster.jpg with it, 404 with none, 424 with none for now. A picture over
+// maxFramePixels is not decoded: its signature passes, its pixels would cost
+// what the frame's limit spares.
+func (s *Service) generateFromClipPoster(ctx context.Context, db *pg.DB, resourceID string, item *ra.ListItem, dlURL string) (*models.Thumbnail, error) {
+	u, err := posterURL(dlURL, resourceID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := s.fetchCapped(ctx, u, MaxImageBytes)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to fetch the post's picture")
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, errors.Wrap(err, "the post's picture is not an image")
+	}
+	switch format {
+	case "jpeg":
+		format = "jpg"
+	case "png", "webp":
+	default:
+		return nil, errors.Errorf("the post's picture is %s", format)
+	}
+	if px := cfg.Width * cfg.Height; px > maxFramePixels {
+		return nil, errors.Errorf("the post's picture of %d px, over %d", px, maxFramePixels)
+	}
+	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+		return nil, errors.Wrap(err, "the post's picture does not decode")
+	}
+	return s.store(ctx, db, resourceID, item.PathStr, 0,
+		models.ThumbnailSourceClipPoster, data, format, cfg.Width, cfg.Height)
+}
+
 func (s *Service) generateFromFFmpegFrame(ctx context.Context, db *pg.DB, resourceID string, item *ra.ListItem, dlURL string, offsetSec int) (*models.Thumbnail, error) {
 	data, err := runFFmpeg(ctx,
 		"-loglevel", "error",
@@ -636,8 +722,9 @@ var ffmpegBin = "ffmpeg"
 // runFFmpeg runs ffmpeg with args, under FFmpegTimeout, the address-space
 // cap and a slot, and returns its stdout. On failure its stderr is in the
 // error, redacted: on a failed open ffmpeg quotes its input, thp's URL with
-// the token and the api-key (60 log lines in a week, 2026-10-09).
-func runFFmpeg(ctx context.Context, args ...string) ([]byte, error) {
+// the token and the api-key (60 log lines in a week, 2026-10-09). A var: the
+// tests outside the package swap it (export_test.go).
+var runFFmpeg = func(ctx context.Context, args ...string) ([]byte, error) {
 	select {
 	case ffmpegSlots <- struct{}{}:
 		defer func() { <-ffmpegSlots }()
