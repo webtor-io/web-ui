@@ -356,10 +356,7 @@ func (s *LinkResolver) CheckTorrentAvailability(ctx context.Context, cla *claims
 
 // isPaidUser checks if the user has paid tier
 func (s *LinkResolver) isPaidUser(userClaims *claims.Data) bool {
-	if userClaims == nil || userClaims.Context == nil || userClaims.Context.Tier == nil {
-		return true
-	}
-	return userClaims.Context.Tier.Id > 0
+	return claims.Paid(userClaims)
 }
 
 // CheckAvailability reports whether the file (hash, fileIdx) is streamable

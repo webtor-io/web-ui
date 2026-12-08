@@ -1,6 +1,7 @@
 package stremio
 
 import (
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
@@ -28,15 +29,21 @@ func streamKind(st *StreamItem) string {
 		return metrics.StremioKindYT
 	case st.ExternalUrl != "":
 		return metrics.StremioKindExternal
-	case st.raw["nzbUrl"] != nil:
+	case nonEmpty(st.raw["nzbUrl"], new(string)):
 		return metrics.StremioKindNZB
 	}
 	for _, k := range archiveKeys {
-		if st.raw[k] != nil {
+		if nonEmpty(st.raw[k], new([]json.RawMessage)) {
 			return metrics.StremioKindArchive
 		}
 	}
 	return ""
+}
+
+// nonEmpty: v decodes into *dst (a string or a slice) and is not empty — a
+// null, "" or [] names no source.
+func nonEmpty[T ~string | ~[]json.RawMessage](v json.RawMessage, dst *T) bool {
+	return json.Unmarshal(v, dst) == nil && len(*dst) > 0
 }
 
 // reportStreams counts the streams of one /stream answer by kind, as their

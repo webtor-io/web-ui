@@ -286,6 +286,26 @@ func TestStremioStreamSeriesExistAtZero(t *testing.T) {
 	}
 }
 
+// TestStremioStreamKindIsBounded: a kind outside StremioKinds lands in the
+// other series made up front, not in a new one.
+func TestStremioStreamKindIsBounded(t *testing.T) {
+	s := newSet(prometheus.NewRegistry())
+	old := std
+	std = s
+	defer func() { std = old }()
+	n := testutil.CollectAndCount(s.stremio)
+
+	StremioStream("torrent", false, false, true)
+	StremioStream("", false, false, true)
+
+	if got := testutil.CollectAndCount(s.stremio); got != n {
+		t.Errorf("unknown kinds made new series: %d, want %d", got, n)
+	}
+	if got := testutil.ToFloat64(s.stremio.WithLabelValues("other", "false", "false", "true")); got != 2 {
+		t.Errorf("other = %v, want 2", got)
+	}
+}
+
 // The paywall and trial counters take their labels from a request (the
 // method, a client-supplied utm_campaign): both must stay a closed set.
 func TestPaywallAndTrialLabelsAreBounded(t *testing.T) {

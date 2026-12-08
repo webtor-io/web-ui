@@ -114,8 +114,14 @@ file index the indexer cannot know), and indexers are gated by the same
 **Streams we do not serve pass through as the addon sent them.** Only a
 torrent (an `infoHash` without a `url`) becomes our own stream: `EnrichStream`
 gives it the `/stremio/resolve` URL, and it carries the typed fields of
-`StreamItem` and nothing else, byte for byte as before
-(`TestOwnStreamsAreByteIdentical` pins the JSON of origin/main 45211ce). Every
+`StreamItem` plus, from an addon, the hints that describe the file rather than
+how to fetch it: `subtitles`, `behaviorHints.videoSize`,
+`behaviorHints.videoHash` (`behaviorHints.filename` is typed). Nothing else an
+addon put on a torrent is kept — not `notWebReady`, `countryWhitelist`,
+`proxyHeaders` or any other field: our URL replaces the source they were
+about. A torrent without those three, and every library and indexer stream,
+leaves byte for byte as before (`TestOwnStreamsAreByteIdentical` pins the JSON
+of origin/main 45211ce; `TestAddonTorrentKeepsFileHints` the three). Every
 other kind — `url`, `ytId`, `externalUrl`, `nzbUrl`, the archives (`rarUrls`,
 `zipUrls`, `7zipUrls`, `tgzUrls`, `tarUrls`) — plays from its source and keeps
 every field and hint it came with: `subtitles`, `notWebReady`,
@@ -124,12 +130,15 @@ and fields no SDK version names yet (`StreamItem.UnmarshalJSON` keeps the raw
 object, `withRaw` writes the keys our types leave out back as they came).
 Before 2026-12-08 the decoder kept only `bingeGroup` and `filename` of the
 hints, and every stream without `url` and `infoHash` was dropped as "stream
-has no InfoHash". **`proxyHeaders` is never passed on**, in `behaviorHints`
-or anywhere else in the stream, in any letter case (owner's decision
+has no InfoHash". **`proxyHeaders` is never passed on** (owner's decision
 2026-12-08: our paid addon does not hand a player the headers, a `Referer`
-included, to send a source with). A stream that names no source at all is
-still dropped. `DedupStream` keeps every stream that plays from something
-other than a torrent: it has nothing to be a duplicate of.
+included, to send a source with). It is cut in exactly two places, the two
+where Stremio reads it: the stream's top level (`proxyHeaders`) and
+`behaviorHints.proxyHeaders`, each in any letter case. A stream that names no
+source at all is still dropped; `nzbUrl` names one only as a non-empty
+string, an archive key only as a non-empty array (`null`, `""` and `[]` name
+none). `DedupStream` keeps every stream that plays from something other than
+a torrent: it has nothing to be a duplicate of.
 
 What the addon answers with is counted in `webui_stremio_streams_total`
 (docs/metrics.md) and, for an answer with `url` streams, one Info line

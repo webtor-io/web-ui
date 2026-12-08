@@ -217,15 +217,16 @@ func (s *Claims) RegisterHandler(r *gin.Engine) {
 	})
 }
 
+// Paid is web-ui's one answer to "is this viewer paid": a tier above free,
+// or no claims to read one from.
+func Paid(d *Data) bool {
+	return d == nil || d.Context == nil || d.Context.Tier == nil || d.Context.Tier.Id > 0
+}
+
 func IsPaid(c *gin.Context) {
-	d := GetFromContext(c)
-	if d == nil {
-		c.Next()
+	if !Paid(GetFromContext(c)) {
+		c.AbortWithStatus(http.StatusPaymentRequired)
 		return
 	}
-	if d.Context.Tier.Id == 0 {
-		c.AbortWithStatus(http.StatusPaymentRequired)
-	} else {
-		c.Next()
-	}
+	c.Next()
 }

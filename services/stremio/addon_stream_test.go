@@ -59,8 +59,8 @@ func TestStreamService_GetStreams_Success(t *testing.T) {
 	}
 
 	firstStream := response.Streams[0]
-	if firstStream.Name != "Torrentio\n4k HDR" {
-		t.Errorf("Expected first stream name 'Torrentio\n4k HDR', got %s", firstStream.Name)
+	if firstStream.Name != "Example\n4k HDR" {
+		t.Errorf("Expected first stream name 'Example\n4k HDR', got %s", firstStream.Name)
 	}
 	if firstStream.InfoHash != "7355891df49ef0720e5cc5bc3517d21357b0a8d6" {
 		t.Errorf("Expected first stream InfoHash '7355891df49ef0720e5cc5bc3517d21357b0a8d6', got %s", firstStream.InfoHash)
@@ -68,8 +68,8 @@ func TestStreamService_GetStreams_Success(t *testing.T) {
 	if firstStream.BehaviorHints == nil {
 		t.Error("Expected BehaviorHints to be present")
 	} else {
-		if firstStream.BehaviorHints.BingeGroup != "torrentio|4k|WEB-DL|hevc|HDR" {
-			t.Errorf("Expected BingeGroup 'torrentio|4k|WEB-DL|hevc|HDR', got %s", firstStream.BehaviorHints.BingeGroup)
+		if firstStream.BehaviorHints.BingeGroup != "example|4k|WEB-DL|hevc|HDR" {
+			t.Errorf("Expected BingeGroup 'example|4k|WEB-DL|hevc|HDR', got %s", firstStream.BehaviorHints.BingeGroup)
 		}
 		if firstStream.BehaviorHints.Filename != "Test.Movie.2024.4K.HDR.mkv" {
 			t.Errorf("Expected Filename 'Test.Movie.2024.4K.HDR.mkv', got %s", firstStream.BehaviorHints.Filename)
@@ -86,26 +86,26 @@ func torrentAddonFixture() *StreamsResponse {
 	return &StreamsResponse{
 		Streams: []StreamItem{
 			{
-				Name:     "Torrentio\n4k HDR",
+				Name:     "Example\n4k HDR",
 				Title:    "Test Movie 2024 4K HDR",
 				InfoHash: "7355891df49ef0720e5cc5bc3517d21357b0a8d6",
 				FileIdx:  0,
 				BehaviorHints: &StreamBehaviorHints{
-					BingeGroup: "torrentio|4k|WEB-DL|hevc|HDR",
+					BingeGroup: "example|4k|WEB-DL|hevc|HDR",
 					Filename:   "Test.Movie.2024.4K.HDR.mkv",
 				},
 				Sources: []string{
-					"tracker:udp://tracker.opentrackr.org:1337/announce",
+					"tracker:udp://tracker.example.org:1337/announce",
 					"dht:7355891df49ef0720e5cc5bc3517d21357b0a8d6",
 				},
 			},
 			{
-				Name:     "Torrentio\n1080p",
+				Name:     "Example\n1080p",
 				Title:    "Test Movie 2024 1080p",
 				InfoHash: "aad47fa09a7597f4ed2a4ca8857c3e554694deee",
 				FileIdx:  4,
 				BehaviorHints: &StreamBehaviorHints{
-					BingeGroup: "torrentio|1080p|h264",
+					BingeGroup: "example|1080p|h264",
 					Filename:   "Test.Movie.2024.1080p.mkv",
 				},
 			},

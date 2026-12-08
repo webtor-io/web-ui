@@ -111,7 +111,7 @@ func (s *EnrichStream) GetStreams(ctx context.Context, contentType, contentID st
 			served = append(served, &response.Streams[i])
 		}
 	}
-	reportStreams(served, s.cla.GetContext().GetTier().GetId() != 0)
+	reportStreams(served, claims.Paid(s.cla))
 
 	// Within each resolution bucket put cached (⚡) entries first so users
 	// see Vault hits at the top without disturbing the global resolution
@@ -168,8 +168,8 @@ func (s *EnrichStream) enrichStream(ctx context.Context, stream *StreamItem, con
 	case "":
 		return nil, errors.New("stream names no source")
 	default:
-		// A link, YouTube, a page, usenet, an archive: it plays from its
-		// source, and goes to Stremio as the addon sent it.
+		// A link, a video id (ytId), a page, usenet, an archive: it plays
+		// from its source, and goes to Stremio as the addon sent it.
 		return stream, nil
 	}
 

@@ -60,8 +60,8 @@ func (d *DedupStream) GetStreams(ctx context.Context, contentType, contentID str
 		}
 
 		// Only add the stream if we haven't seen this combination before.
-		// One that plays from anything but a torrent — a link, YouTube, a
-		// page, usenet, an archive — is never a duplicate.
+		// One that plays from anything but a torrent — a link, a video id
+		// (ytId), a page, usenet, an archive — is never a duplicate.
 		if !seen[key] {
 			seen[key] = true
 			dedupedStreams = append(dedupedStreams, stream)

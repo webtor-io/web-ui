@@ -160,7 +160,7 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"provider", "call", "result"}),
 		stremio: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Subsystem: "stremio", Name: "streams_total",
-			Help: "Streams in the Stremio addon's /stream answers, by kind (StremioKinds: infohash, url, yt, external, nzb, archive), hls (a url whose path ends in .m3u8 or .mpd; false for every other kind), headers (the addon sent proxyHeaders, which are not passed on) and paid (the viewer's tier is not free).",
+			Help: "Streams in the Stremio addon's /stream answers, by kind (StremioKinds: infohash, url, yt, external, nzb, archive; other = anything else), hls (a url whose path ends in .m3u8 or .mpd; false for every other kind), headers (the addon sent proxyHeaders, which are not passed on) and paid (the viewer's tier is not free).",
 		}, []string{"kind", "hls", "headers", "paid"}),
 	}
 	for _, k := range StremioKinds {
@@ -578,11 +578,13 @@ const (
 	StremioKindArchive  = "archive"
 )
 
-// StremioKinds is the closed set of stream kinds; every series exists at 0.
-var StremioKinds = []string{StremioKindInfoHash, StremioKindURL, StremioKindYT, StremioKindExternal, StremioKindNZB, StremioKindArchive}
+// StremioKinds is the closed set of stream kinds, other for a kind outside
+// it (a bug); every series exists at 0.
+var StremioKinds = []string{StremioKindInfoHash, StremioKindURL, StremioKindYT, StremioKindExternal, StremioKindNZB, StremioKindArchive, "other"}
 
 // StremioStream counts one stream of a /stremio/stream answer. kind is a
-// StremioKind* constant; hls is true only for a url.
+// StremioKind* constant, anything else counts as other; hls is true only for
+// a url.
 func StremioStream(kind string, hls, headers, paid bool) {
-	std.stremio.WithLabelValues(kind, strconv.FormatBool(hls), strconv.FormatBool(headers), strconv.FormatBool(paid)).Inc()
+	std.stremio.WithLabelValues(oneOf(kind, StremioKinds), strconv.FormatBool(hls), strconv.FormatBool(headers), strconv.FormatBool(paid)).Inc()
 }

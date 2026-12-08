@@ -12,8 +12,9 @@ import (
 type StreamBehaviorHints struct {
 	BingeGroup string `json:"bingeGroup,omitempty"`
 	Filename   string `json:"filename,omitempty"`
-	// raw is the hints object as the addon sent it, proxyHeaders cut; nil
-	// for hints we build ourselves.
+	// raw is the hints object as the addon sent it, proxyHeaders cut; for a
+	// torrent only videoSize and videoHash, nil without them; nil for hints
+	// we build ourselves.
 	raw          map[string]json.RawMessage
 	proxyHeaders bool
 }
@@ -36,10 +37,12 @@ func (h StreamBehaviorHints) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON keeps the whole stream an addon sent next to the typed
-// fields, so a stream we do not serve ourselves — a link, YouTube, a page,
-// usenet, an archive — reaches Stremio with its subtitles, hints and fields
-// no SDK names yet. A torrent keeps only the typed fields: EnrichStream turns
-// it into our own /stremio/resolve stream, which carries nothing else.
+// fields, so a stream we do not serve ourselves — a link, a video id
+// (ytId), a page, usenet, an archive — reaches Stremio with its subtitles,
+// hints and fields no SDK names yet. A torrent becomes our own
+// /stremio/resolve stream: it keeps the typed fields and what describes the
+// file (subtitles, videoSize, videoHash; filename is typed), nothing about
+// how to fetch it (notWebReady, countryWhitelist, proxyHeaders, the rest).
 func (s *StreamItem) UnmarshalJSON(b []byte) error {
 	type plain StreamItem
 	if err := json.Unmarshal(b, (*plain)(s)); err != nil {
@@ -51,12 +54,27 @@ func (s *StreamItem) UnmarshalJSON(b []byte) error {
 	cut(s.raw, "behaviorHints") // the typed hints carry their own raw
 	s.proxyHeaders = cutProxyHeaders(s.raw) || s.BehaviorHints != nil && s.BehaviorHints.proxyHeaders
 	if s.Url == "" && s.InfoHash != "" {
-		s.raw = nil
+		s.raw = only(s.raw, "subtitles")
 		if s.BehaviorHints != nil {
-			s.BehaviorHints.raw = nil
+			s.BehaviorHints.raw = only(s.BehaviorHints.raw, "videoSize", "videoHash")
 		}
 	}
 	return nil
+}
+
+// only is raw cut down to keys, nil when it has none of them: without them
+// a torrent is its typed fields alone, byte for byte as before.
+func only(raw map[string]json.RawMessage, keys ...string) map[string]json.RawMessage {
+	var out map[string]json.RawMessage
+	for _, k := range keys {
+		if v, ok := raw[k]; ok {
+			if out == nil {
+				out = map[string]json.RawMessage{}
+			}
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func (s StreamItem) MarshalJSON() ([]byte, error) {
@@ -121,7 +139,8 @@ type StreamItem struct {
 	// resolution bucket. Not serialised to Stremio.
 	Cached bool `json:"-"`
 	// raw is the stream as an addon sent it, behaviorHints and proxyHeaders
-	// cut; nil for torrents and for streams we build ourselves.
+	// cut; for a torrent only its subtitles, nil without them; nil for
+	// streams we build ourselves.
 	raw map[string]json.RawMessage
 	// proxyHeaders: the addon sent proxyHeaders with this stream (counted,
 	// never passed on).

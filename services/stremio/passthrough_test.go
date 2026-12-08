@@ -58,17 +58,20 @@ func serveAddon(t *testing.T, body string) *AddonStream {
 var resolveToken = regexp.MustCompile(`/stremio/resolve/[^"]+`)
 
 // ownStreamsSHA256 is the digest of TestOwnStreamsAreByteIdentical's JSON as
-// origin/main 45211ce answered it, before foreign streams were passed through.
-const ownStreamsSHA256 = "462a88d6634bf68fd7827978c043a0ba7257f7e24ae503eed9595e8c79bfcfcc"
+// origin/main 45211ce answered it, before foreign streams were passed through:
+// this test and torrentAddonFixture run on that commit.
+const ownStreamsSHA256 = "5e9e8bf1948002b227dc626c4820468c61128c079297f82f01e1ba455c5c4cf8"
 
 // TestOwnStreamsAreByteIdentical: the streams we serve ourselves — an addon's
-// torrents, a library torrent, an indexer's torrent — leave /stream exactly as
-// they did before foreign streams kept their fields. The resolve token carries
-// an expiry, so it is cut before hashing.
+// torrents without file hints, a library torrent, an indexer's torrent —
+// leave /stream exactly as they did before foreign streams kept their fields.
+// The resolve token carries an expiry, so it is cut before hashing.
 func TestOwnStreamsAreByteIdentical(t *testing.T) {
-	// The addon's torrents also carry what an addon may add to a torrent:
-	// an explicit fileIdx 0, subtitles, hints our types do not name. None of
-	// it is ours to pass on — a torrent becomes our /stremio/resolve stream.
+	// The addon's torrents also carry what an addon may add to a torrent
+	// about fetching it: an explicit fileIdx 0, hints and fields our types do
+	// not name. None of it is ours to pass on — a torrent becomes our
+	// /stremio/resolve stream. What describes the file is kept:
+	// TestAddonTorrentKeepsFileHints.
 	var wire struct {
 		Streams []map[string]any `json:"streams"`
 	}
@@ -77,11 +80,11 @@ func TestOwnStreamsAreByteIdentical(t *testing.T) {
 		t.Fatal(err)
 	}
 	wire.Streams[0]["fileIdx"] = 0
-	wire.Streams[0]["subtitles"] = []any{map[string]any{"id": "1", "url": "https://example.org/1.srt", "lang": "eng"}}
+	wire.Streams[0]["futureField"] = "dropped"
 	wire.Streams[0]["proxyHeaders"] = map[string]any{"request": map[string]any{"Referer": "https://example.net/"}}
 	hints := wire.Streams[0]["behaviorHints"].(map[string]any)
 	hints["notWebReady"] = true
-	hints["videoSize"] = 1234
+	hints["countryWhitelist"] = []string{"usa"}
 	hints["proxyHeaders"] = map[string]any{"request": map[string]any{"Referer": "https://example.net/"}}
 	fixture, err := json.Marshal(wire)
 	if err != nil {
@@ -203,8 +206,8 @@ func runForeign(t *testing.T, cla *claims.Data) []byte {
 	return b
 }
 
-// TestForeignStreamsPassThrough: a stream we do not serve — a link, a
-// YouTube id, a page, a usenet or archive source — survives every layer and
+// TestForeignStreamsPassThrough: a stream we do not serve — a link, a video
+// id (ytId), a page, a usenet or archive source — survives every layer and
 // reaches Stremio with every field and hint it came with, subtitles and
 // fields no SDK names yet included; only proxyHeaders is cut.
 func TestForeignStreamsPassThrough(t *testing.T) {
@@ -428,5 +431,86 @@ func TestMarshalLeavesTheStreamAlone(t *testing.T) {
 	}
 	if !reflect.DeepEqual(st.raw, stream) || !reflect.DeepEqual(st.BehaviorHints.raw, hints) {
 		t.Errorf("writing the stream out changed it:\n%v\n%v", st.raw, st.BehaviorHints.raw)
+	}
+}
+
+// TestAddonTorrentKeepsFileHints: an addon's torrent becomes our
+// /stremio/resolve stream and keeps what describes its file — subtitles,
+// videoSize, videoHash — and nothing about how to fetch it.
+func TestAddonTorrentKeepsFileHints(t *testing.T) {
+	addon := serveAddon(t, `{"streams":[{"name":"Example\n1080p","title":"Film 1080p",
+ "infoHash":"4444444444444444444444444444444444444444","fileIdx":3,
+ "subtitles":[{"id":"s1","url":"https://example.org/s1.srt","lang":"eng"}],
+ "proxyHeaders":{"request":{"Referer":"https://example.net/"}},"futureField":"x",
+ "behaviorHints":{"bingeGroup":"example|1080p","filename":"Film.1080p.mkv","videoSize":1234567890,"videoHash":"8e245d9679d31e12",
+  "notWebReady":true,"countryWhitelist":["usa"],"proxyHeaders":{"request":{"Referer":"https://example.net/"}}}}]}`)
+	avail := stubAvailability{&common.CheckAvailabilityResult{ServiceType: models.StreamingBackendTypeWebtor}}
+	resp, err := NewEnrichStream(addon, avail, &auth.User{}, nil, "https://webtor.io", "tok", "secret").
+		GetStreams(context.Background(), "movie", "tt0000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Streams []map[string]any `json:"streams"`
+	}
+	if err := json.Unmarshal(resolveToken.ReplaceAll(b, []byte("/stremio/resolve/<jwt>")), &got); err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]any
+	if err := json.Unmarshal([]byte(`{"name":"[WT]\nExample\n1080p","title":"Film 1080p",
+ "infoHash":"4444444444444444444444444444444444444444","fileIdx":3,"url":"https://webtor.io/token/tok/stremio/resolve/<jwt>",
+ "subtitles":[{"id":"s1","url":"https://example.org/s1.srt","lang":"eng"}],
+ "behaviorHints":{"bingeGroup":"example|1080p","filename":"Film.1080p.mkv","videoSize":1234567890,"videoHash":"8e245d9679d31e12"}}`), &want); err != nil {
+		t.Fatal(err)
+	}
+	if have, w := canonical(t, got.Streams), canonical(t, []map[string]any{want}); !reflect.DeepEqual(have, w) {
+		t.Errorf("addon torrent:\n got %v\nwant %v", have, w)
+	}
+}
+
+// TestEmptySourcesNameNothing: a usenet or archive key names a source only
+// when it holds one — null, "" or [] does not, and the stream is dropped as
+// before.
+func TestEmptySourcesNameNothing(t *testing.T) {
+	for _, in := range []string{`{"name":"a","nzbUrl":null}`, `{"name":"b","nzbUrl":""}`, `{"name":"c","rarUrls":[]}`, `{"name":"d","zipUrls":null}`} {
+		var st StreamItem
+		if err := json.Unmarshal([]byte(in), &st); err != nil {
+			t.Fatal(err)
+		}
+		if k := streamKind(&st); k != "" {
+			t.Errorf("%s: kind %q, want none", in, k)
+		}
+		out, err := NewEnrichStream(&mockStreamService{response: &StreamsResponse{Streams: []StreamItem{st}}}, stubAvailability{}, &auth.User{}, nil, "https://webtor.io", "tok", "secret").
+			GetStreams(context.Background(), "movie", "tt0000001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Streams) != 0 {
+			t.Errorf("%s: kept, want dropped", in)
+		}
+	}
+}
+
+// TestPaidLabelIsClaimsPaid: paid is web-ui's claims.Paid — no claims to read
+// a tier from counts as paid, the free tier does not.
+func TestPaidLabelIsClaimsPaid(t *testing.T) {
+	free := &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0, Name: "free"}}}
+	for _, c := range []struct {
+		cla  *claims.Data
+		paid string
+	}{{nil, "true"}, {free, "false"}} {
+		l := map[string]string{"kind": "yt", "hls": "false", "headers": "false", "paid": c.paid}
+		before := metricstest.Counter(t, "webui_stremio_streams_total", l)
+		es := NewEnrichStream(&mockStreamService{response: &StreamsResponse{Streams: []StreamItem{{YtId: "aaaaaaaaaaa"}}}}, stubAvailability{}, &auth.User{}, c.cla, "https://webtor.io", "tok", "secret")
+		if _, err := es.GetStreams(context.Background(), "movie", "tt0000001"); err != nil {
+			t.Fatal(err)
+		}
+		if d := metricstest.Counter(t, "webui_stremio_streams_total", l) - before; d != 1 {
+			t.Errorf("claims %v: paid=%s +%v, want +1", c.cla, c.paid, d)
+		}
 	}
 }
