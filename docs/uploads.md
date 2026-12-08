@@ -267,7 +267,12 @@ reads. On success the viewer goes back to the page the form was on with
 | the cleaner evicts it | NATS `resource.uncached` without `file_idx` (`docs/cache_index.md`) | marks it gone (`models.MarkUploadEvicted`); `uploads.Forget`, `certain` true: enrichment rows, pictures, watch history, user subtitle bindings |
 | a quota check or the owner's page finds it gone | `Service.Quota`, `handlers/resource/get.go` `forgetGone` | marks it gone; `uploads.Forget`, `certain` false: enrichment rows and pictures only |
 | its files changed | the owner's page | the stale enrichment and the pictures |
-| the account is deleted | `handlers/profile` (`Service.ForgetUser`), before the account row | all of the `certain` set, for every upload the account was ever given a token for, saved or not |
+| the account is deleted | `handlers/profile`, after Vault's pledger lists (they read an upload's manifest): first its uploads on the seeder through rest-api (`deleteAccountUploads`: `DELETE /internal/uploads/<id>` for every ID of `upload_reserve`; 204 and 410 are done, anything else stops the deletion and the user tries again; with upload calls off, skipped with a warning), then `Service.ForgetUser`, before the account row | the directories on the seeder (a tombstone ends the reads by links already given out), then all of the `certain` set, for every upload the account was ever given a token for, saved or not |
+
+A 410 to an account deletion's `DELETE` also comes from a node other than the
+upload's home -- a drain by role labels, or no ready seeder there -- and the
+directory then stays until the cleaner. The line `account deletion: uploads
+deleted on the seeder` counts those under `gone`, apart from `tombstoned`.
 
 `uploads.Forget` keeps the library row, the name in `torrent_resource` and
 `upload_reserve` — the owner still reads "this upload is gone" — and leaves an
