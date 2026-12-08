@@ -224,9 +224,14 @@ func Paid(d *Data) bool {
 }
 
 func IsPaid(c *gin.Context) {
-	if !Paid(GetFromContext(c)) {
-		c.AbortWithStatus(http.StatusPaymentRequired)
+	d := GetFromContext(c)
+	if d == nil {
+		c.Next()
 		return
 	}
-	c.Next()
+	if d.Context.Tier.Id == 0 {
+		c.AbortWithStatus(http.StatusPaymentRequired)
+	} else {
+		c.Next()
+	}
 }

@@ -160,7 +160,7 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"provider", "call", "result"}),
 		stremio: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Subsystem: "stremio", Name: "streams_total",
-			Help: "Streams in the Stremio addon's /stream answers, by kind (StremioKinds: infohash, url, yt, external, nzb, archive; other = anything else), hls (a url whose path ends in .m3u8 or .mpd; false for every other kind), headers (the addon sent proxyHeaders, which are not passed on) and paid (the viewer's tier is not free).",
+			Help: "Streams in the Stremio addon's /stream answers, by kind (StremioKinds: infohash, url, yt, external, nzb, archive; other = anything else), hls (a url whose path ends in .m3u8 or .mpd; false for every other kind), headers (the addon sent proxyHeaders, which are not passed on) and paid (claims.Paid: the viewer's tier is not free, or there are no claims to read one from).",
 		}, []string{"kind", "hls", "headers", "paid"}),
 	}
 	for _, k := range StremioKinds {
