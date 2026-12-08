@@ -250,6 +250,7 @@ func TestMetricNames(t *testing.T) {
 		"webui_link_opened_total":                  dto.MetricType_COUNTER,
 		"webui_link_precheck_total":                dto.MetricType_COUNTER,
 		"webui_ai_calls_total":                     dto.MetricType_COUNTER,
+		"webui_stremio_streams_total":              dto.MetricType_COUNTER,
 	}
 	for _, f := range families {
 		typ, ok := want[f.GetName()]
@@ -264,6 +265,44 @@ func TestMetricNames(t *testing.T) {
 	}
 	for name := range want {
 		t.Errorf("metric %s missing", name)
+	}
+}
+
+// TestStremioStreamSeriesExistAtZero: every kind × headers × paid, hls both
+// ways for a url only, exists before the first stream is counted — a series
+// born at 1 loses that first count to increase().
+func TestStremioStreamSeriesExistAtZero(t *testing.T) {
+	s := newSet(prometheus.NewRegistry())
+	if got, want := testutil.CollectAndCount(s.stremio), len(StremioKinds)*2*2+2*2; got != want {
+		t.Errorf("series = %d, want %d", got, want)
+	}
+	for _, l := range [][]string{{StremioKindURL, "true", "true", "true"}, {StremioKindArchive, "false", "false", "false"}} {
+		if got := testutil.ToFloat64(s.stremio.WithLabelValues(l...)); got != 0 {
+			t.Errorf("%v = %v, want 0", l, got)
+		}
+	}
+	if got := testutil.CollectAndCount(s.stremio); got != len(StremioKinds)*2*2+2*2 {
+		t.Errorf("reading the series made new ones: %d", got)
+	}
+}
+
+// TestStremioStreamKindIsBounded: a kind outside StremioKinds lands in the
+// other series made up front, not in a new one.
+func TestStremioStreamKindIsBounded(t *testing.T) {
+	s := newSet(prometheus.NewRegistry())
+	old := std
+	std = s
+	defer func() { std = old }()
+	n := testutil.CollectAndCount(s.stremio)
+
+	StremioStream("torrent", false, false, true)
+	StremioStream("", false, false, true)
+
+	if got := testutil.CollectAndCount(s.stremio); got != n {
+		t.Errorf("unknown kinds made new series: %d, want %d", got, n)
+	}
+	if got := testutil.ToFloat64(s.stremio.WithLabelValues("other", "false", "false", "true")); got != 2 {
+		t.Errorf("other = %v, want 2", got)
 	}
 }
 

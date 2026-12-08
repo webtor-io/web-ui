@@ -16,6 +16,7 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/link_resolver/common"
+	"github.com/webtor-io/web-ui/services/metrics"
 )
 
 // EnrichStream wraps another StreamsService to enrich streams with URLs.
@@ -103,11 +104,14 @@ func (s *EnrichStream) GetStreams(ctx context.Context, contentType, contentID st
 	wg.Wait()
 
 	var finalStreams []StreamItem
-	for _, stream := range enrichedStreams {
+	var served []*StreamItem // as their sources sent them: a torrent has its url from us
+	for i, stream := range enrichedStreams {
 		if stream != nil {
 			finalStreams = append(finalStreams, *stream)
+			served = append(served, &response.Streams[i])
 		}
 	}
+	reportStreams(served, claims.Paid(s.cla))
 
 	// Within each resolution bucket put cached (⚡) entries first so users
 	// see Vault hits at the top without disturbing the global resolution
@@ -159,11 +163,14 @@ func sortVaultFirstByResolution(streams []StreamItem) {
 
 // enrichStream sets the redirect URL and ⚡ marker for a single stream.
 func (s *EnrichStream) enrichStream(ctx context.Context, stream *StreamItem, contentID string) (*StreamItem, error) {
-	if stream.Url != "" {
+	switch streamKind(stream) {
+	case metrics.StremioKindInfoHash:
+	case "":
+		return nil, errors.New("stream names no source")
+	default:
+		// A link, a video id (ytId), a page, usenet, an archive: it plays
+		// from its source, and goes to Stremio as the addon sent it.
 		return stream, nil
-	}
-	if stream.InfoHash == "" {
-		return nil, errors.New("stream has no InfoHash")
 	}
 
 	// Two different questions. When the source named a file, ask about that
