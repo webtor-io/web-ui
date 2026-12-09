@@ -10,12 +10,18 @@ import (
 
 func renderLegal(t *testing.T, file string, links bool) string {
 	t.Helper()
+	return renderLegalWith(t, file, links, false)
+}
+
+func renderLegalWith(t *testing.T, file string, links, linkVault bool) string {
+	t.Helper()
 	tpl, err := template.New(file).
 		Funcs(template.FuncMap{
-			"aiProvider":   func() string { return "" },
-			"aiEnabled":    func() bool { return false },
-			"linksEnabled": func() bool { return links },
-			"domain":       func() string { return "https://example.org" },
+			"aiProvider":       func() string { return "" },
+			"aiEnabled":        func() bool { return false },
+			"linksEnabled":     func() bool { return links },
+			"linkVaultEnabled": func() bool { return linkVault },
+			"domain":           func() string { return "https://example.org" },
 		}).
 		ParseFiles("../../templates/views/legal/" + file)
 	if err != nil {
@@ -59,6 +65,22 @@ func TestTermsSayLinks(t *testing.T) {
 	for _, banned := range []string{"Vault", "post of a supported service", "parts"} {
 		if strings.Contains(sec, banned) {
 			t.Errorf("§12 mentions %q", banned)
+		}
+	}
+}
+
+// A link saved to Vault (url-import Э3): 12.5 says the copy is kept while
+// pledges support it and goes on a valid notice -- only where links and their
+// copies are on.
+func TestTermsSayLinkCopy(t *testing.T) {
+	const p = "12.5. Vault copy."
+	out := renderLegalWith(t, "tos.html", true, true)
+	if !strings.Contains(out, p) || !strings.Contains(out, "keeps a copy of the file while pledges support it") || !strings.Contains(out, "The copy is removed after a valid notice under §4.") {
+		t.Error("links and copies on: terms lack 12.5")
+	}
+	for _, c := range [][2]bool{{true, false}, {false, true}} {
+		if strings.Contains(renderLegalWith(t, "tos.html", c[0], c[1]), p) {
+			t.Errorf("links %v, copies %v: terms have 12.5", c[0], c[1])
 		}
 	}
 }
@@ -108,7 +130,7 @@ func TestLLMsTxtSaysLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(b)
-	for _, p := range []string{"links to media on other sites", "cached for at most a day"} {
+	for _, p := range []string{"links to media on other sites", "cached for at most a day", "a linked file saved to Vault is kept while pledges support it", "keeps a torrent or a linked file stored on Webtor"} {
 		if !strings.Contains(s, p) {
 			t.Errorf("pub/llms.txt lacks %q", p)
 		}

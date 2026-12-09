@@ -106,6 +106,9 @@
     <p class="text-[1.05rem] text-w-sub leading-relaxed mb-2"><span class="font-semibold">12.2. Shared resource.</span> A link resource is shared: anyone who adds the same address, or has the page link, opens the same resource.</p>
     <p class="text-[1.05rem] text-w-sub leading-relaxed mb-2"><span class="font-semibold">12.3. Reading and caching.</span> Our servers read the file from its source and keep the fragments they read for at most a day, to serve other viewers of the same page. A kept fragment is served only after the source has confirmed, within the last minute, that it still serves the same file; when the source says the file is gone or changed, the fragments are deleted.</p>
     <p class="text-[1.05rem] text-w-sub leading-relaxed mb-4"><span class="font-semibold">12.4. Your right to the address.</span> You must have the right to access the address and its content; links must not carry access keys or signatures, and those we recognise are refused.</p>
+    {{ if linkVaultEnabled }}
+    <p class="text-[1.05rem] text-w-sub leading-relaxed mb-4"><span class="font-semibold">12.5. Vault copy.</span> A signed-in user may save a link resource to Vault. Webtor then keeps a copy of the file while pledges support it, even after the source changes or removes the file. The copy is removed after a valid notice under §4.</p>
+    {{ end }}
     {{ end }}
   </div>
 </section>
