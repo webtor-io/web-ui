@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/pkg/errors"
 	ra "github.com/webtor-io/rest-api/services"
@@ -86,8 +87,14 @@ type PrivateError struct {
 	Candidates []LinkCandidate // link_several only
 }
 
+// Error is what "user error shown" logs: a link_* refusal reads as a link's,
+// any other code as a private torrent's, as it always did.
 func (e *PrivateError) Error() string {
-	return fmt.Sprintf("private torrent refused: status=%d code=%s reason=%s", e.Status, e.Code, e.Reason)
+	what := "private torrent"
+	if strings.HasPrefix(e.Code, LinkCodePrefix) {
+		what = "link"
+	}
+	return fmt.Sprintf("%s refused: status=%d code=%s reason=%s", what, e.Status, e.Code, e.Reason)
 }
 
 // Is keeps a coded private_magnet the ErrPrivateMagnet it was before rest-api
