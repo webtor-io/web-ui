@@ -78,7 +78,7 @@ func TestStatusRenewalOnAnotherView(t *testing.T) {
 			"canonicalURL": stub, "demoMagnet": stub, "domain": stub, "has": stub,
 			"isPaid": stub, "promoOffer": stub, "seoFriendly": stub, "withContext": stub,
 			"bitsForHumans": stub, "hasAuth": stub, "uploadCap": stub,
-			"platformSites": stub, "platformNames": stub,
+			"platformSites": stub, "platformNames": stub, "demoExamples": stub,
 		})
 	tm.MustRegisterViews("*")
 	tm.MustRegisterViews("resource/*")

@@ -9,7 +9,8 @@ import (
 // siteKeys: the texts that say what the site opens and name the platforms of
 // the platform list (LINK_PLATFORMS_FILE). Names come only through
 // placeholders: none is written into a locale.
-var siteKeys = []string{"home.placeholder_posts", "home.accepts", "home.acceptsPosts", "home.listSeparator"}
+var siteKeys = []string{"home.placeholder_posts", "home.accepts", "home.acceptsPosts", "home.listSeparator",
+	"home.demo.torrent", "home.demo.page", "home.demo.file", "home.demo.post"}
 
 var placeholder = regexp.MustCompile(`{{\.\w+}}`)
 

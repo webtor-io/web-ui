@@ -230,14 +230,45 @@
             </button>
             {{ end }}
             {{ if not $ownFiles }}
+            {{/* The demo (demoExamples, DEMO_EXAMPLES; docs/links.md "Demo
+                 menu"): one example is the one button it always was; more
+                 are a native <details> menu, each item its own form posting
+                 to / like the field, so a guest adds it to their own session.
+                 The menu opens upwards: the hero clips what overflows it, and
+                 under the row a guest's hero has little left. Umami counts
+                 the item chosen (try-demo, kind, platform), not the opening.
+                 No <div> inside: the row is cut at its first </div>
+                 (TestFolderLinkLeadsTheRowUnderTheZone). */}}
+            {{ $demos := demoExamples }}
+            {{ if eq (len $demos) 1 }}{{ with index $demos 0 }}
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
-                <input type="hidden" name="resource" value="{{ demoMagnet }}" />
-                <input name="instruction" value="{{ .Instruction }}" type="hidden" />
-                <button type="submit" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="try-demo">
+                <input type="hidden" name="resource" value="{{ .URL }}" />
+                <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
+                <button type="submit" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}
                 </button>
             </form>
+            {{ end }}{{ else }}
+            <details class="dropdown dropdown-top dropdown-center">
+                <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    {{ t $.Lang "home.tryDemo" }}
+                </summary>
+                <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 w-72 p-2 shadow-lg mb-2 text-left">
+                    {{ range $demos }}
+                    <li>
+                        <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main" class="flex flex-col items-stretch gap-0 p-0">
+                            <input type="hidden" name="resource" value="{{ .URL }}" />
+                            <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
+                            <button type="submit" class="w-full text-left px-3 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>{{ if eq .Kind "post" }}{{ tp $.Lang "home.demo.post" "Platform" .Label }}{{ else }}{{ t $.Lang (printf "home.demo.%s" .Kind) }}{{ end }}</button>
+                            {{ if .Credit }}{{ if .License }}<a href="{{ .License }}" rel="license noopener" target="_blank" class="block px-3 pb-1.5 text-xs text-w-muted hover:underline">{{ .Credit }}</a>{{ else }}<span class="block px-3 pb-1.5 text-xs text-w-muted">{{ .Credit }}</span>{{ end }}{{ end }}
+                        </form>
+                    </li>
+                    {{ end }}
+                </ul>
+            </details>
+            {{ end }}
             <a href="{{ langPath $.Lang "/speedtest" }}" data-async-target="main" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="speedtest-hero">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                 {{ t $.Lang "home.speedTest" }}

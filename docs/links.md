@@ -270,6 +270,48 @@ say `example`.
   fails. To take the mentions off as well, turn the rules off (`enabled:
   false`, or drop their `site`) in the same window.
 
+### Demo menu
+
+"Try the demo" is a menu of public examples the site can play, one per kind
+of input: a torrent, a web page with a torrent, a link to a video file and a
+public post of each platform named. The list is `DEMO_EXAMPLES` (README
+"Demo menu"), a JSON list of `{kind, url, platform, credit, license}` in the
+deployment values: legal and stable examples only (official accounts, public
+domain, free licences); the code and fixtures say `example.org`.
+
+- **What is shown** (`web.Helper.DemoExamples`, template `demoExamples`):
+  `torrent` always; `page` and `file` with `LINKS`; a `post` with `LINKS`
+  and while the list names its platform, so a platform turned off takes its
+  post off the menu within 30 s, like its mentions. A post's item says the
+  kind and the platform's label (`home.demo.post`, "Post with a video on
+  {{.Platform}}"), never the account that posted it. One item is the old
+  single button; none is the `DEMO_MAGNET` torrent; more is a native
+  `<details>` menu, each item a form of its own (`docs/uikit.html`, "Demo
+  menu"). No JavaScript.
+- **The sign-in gate is unchanged.** Each item posts to `/` like the field:
+  for a guest that is an add to their own session, a torrent through
+  `session.AddResource`, a link through the `?own=` token of its job's
+  redirect, so it opens under `RESOURCE_LINKS_REQUIRE_SIGN_IN`. No exemption
+  by ID was added: a link's ID is a function of its source key and version,
+  unknown to web-ui before rest-api answers (a clip's key is built by the
+  resolver from the platform's rule), and an exemption would need a shared
+  store of IDs with a TTL for one case, a demo link someone else shared with
+  a guest, who then signs in as for any link. `DEMO_MAGNET` stays what it
+  was: exempt by hash, shown without ads (`isDemoMagnet`), the embed
+  examples' torrent.
+- **Ads.** Only the `DEMO_MAGNET` torrent is shown without them. A link's
+  page has none anyway; the torrent behind a `page` item gets them.
+- **Credit.** A free licence asks for one (CC BY): `credit` is shown under
+  the item as written in the values, linked to `license`. No film titles in
+  it.
+- **Umami.** `try-demo` on the item chosen, not on opening the menu, with
+  `kind` and, for a post, `platform`. The series goes on from the old
+  `try-demo` of the single button, which now also carries `kind`.
+- **A switch the site does not see** applies here too: with the site's door
+  out of `LINK_MEDIA_DOORS` the `file` and `post` items are shown and fail.
+  Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when
+  closing the media door.
+
 ## Complaints
 
 The support form (`handlers/support`) takes a link two ways (docs/support.md):

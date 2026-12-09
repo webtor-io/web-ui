@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	hc "github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/platforms"
 )
 
@@ -49,8 +50,10 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 			f := reflect.Indirect(reflect.ValueOf(obj)).FieldByName(field)
 			return f.IsValid() && !f.IsNil()
 		},
-		"asset":        func(p string) template.HTML { return "" },
-		"demoMagnet":   func() string { return "magnet:?xt=urn:btih:demo" },
+		"asset": func(p string) template.HTML { return "" },
+		"demoExamples": func() []common.DemoExample {
+			return []common.DemoExample{{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo"}}
+		},
 		"seoFriendly":  func(s string) string { return s },
 		"canonicalURL": func(lang, p string) string { return p },
 		"domain":       func() string { return "" },
@@ -478,5 +481,52 @@ func TestHomeSaysWhatItOpens(t *testing.T) {
 		if _, ok := line(renderIndexMainWith(t, tool, funcs(true, two))); ok {
 			t.Errorf("tool page %s has the line", tool.Url)
 		}
+	}
+}
+
+// "Try the demo" is one button while there is one example, as it always was,
+// and a native <details> menu of examples otherwise: each item its own form
+// posting to / like the field (async.js posts FormData without the
+// submitter), with its kind (and platform) for Umami and the credit a free
+// licence asks for. No <div> inside: the row under the zone is cut at its
+// first </div> (TestFolderLinkLeadsTheRowUnderTheZone).
+func TestDemoMenu(t *testing.T) {
+	page := renderIndexMain(t, nil)
+	if strings.Contains(page, "<details") || strings.Count(page, `data-umami-event="try-demo"`) != 1 ||
+		!strings.Contains(page, `name="resource" value="magnet:?xt=urn:btih:demo"`) {
+		t.Errorf("one example: want the one demo button")
+	}
+	three := []common.DemoExample{
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/"},
+		{Kind: "file", URL: "https://example.org/f.mp4"},
+		{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example"},
+	}
+	page = renderIndexMainWith(t, nil, template.FuncMap{
+		"demoExamples": func() []common.DemoExample { return three },
+		"tp":           func(lang, key string, args ...any) string { return fmt.Sprintf("%s%v", key, args) },
+	}, map[string]interface{}{"Data": &indexData{Instruction: "instr"}})
+	if strings.Count(page, "<details") != 1 {
+		t.Fatalf("three examples: want one <details>:\n%s", page)
+	}
+	i := strings.Index(page, "<details")
+	menu := page[i : i+strings.Index(page[i:], "</details>")]
+	for s, n := range map[string]int{
+		"<form": 3, `name="resource" value="`: 3, `name="instruction" value="instr"`: 3,
+		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
+		`rel="license noopener"`: 1, `href="https://example.net/by/3.0/"`: 1, ">Example · CC BY 3.0<": 1,
+		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
+		"<div": 0,
+	} {
+		if got := strings.Count(menu, s); got != n {
+			t.Errorf("%s: %d in the menu, want %d", s, got, n)
+		}
+	}
+	for _, e := range three {
+		if !strings.Contains(menu, `name="resource" value="`+e.URL+`"`) {
+			t.Errorf("no item for %s", e.Kind)
+		}
+	}
+	if strings.Count(page, `data-umami-event="try-demo"`) != 3 {
+		t.Error("try-demo outside the items: the event is the choice, not the opening of the menu")
 	}
 }

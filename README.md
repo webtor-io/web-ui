@@ -233,6 +233,38 @@ and `platforms on the site: …` again whenever the set changes.
 Whether a platform's posts open is rest-api's to decide (its own switches,
 `LINK_DOORS` and `LINK_MEDIA_DOORS`, which the site does not see).
 
+### Demo menu (`DEMO_EXAMPLES`)
+
+`DEMO_EXAMPLES` (empty by default) turns "Try the demo" into a menu of public
+examples, a JSON list in the order shown:
+
+```json
+[{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…"},
+ {"kind": "page", "url": "https://…"},
+ {"kind": "file", "url": "https://…"},
+ {"kind": "post", "platform": "<a name of the platform list>", "url": "https://…"}]
+```
+
+A `torrent` is what the field reads as one (a magnet or an infohash); the
+other kinds are `https` addresses without a user. `credit` (up to 80
+characters, no `<>{}`) is shown under the item and links to `license`. An
+entry that does not hold is skipped with a warning `demo example skipped`
+naming its index and field, never the address. The examples live in the
+deployment values, never in the code.
+
+What is shown follows the dependencies: a `torrent` always; a `page` or a
+`file` only with `LINKS`; a `post` only with `LINKS` and while the site names
+its platform (`LINK_PLATFORMS_FILE`, live: a platform turned off takes its
+post with it), labelled from the list. One item left is the one button it
+always was; none is the `DEMO_MAGNET` torrent, as without the variable. Each
+item is a form posting to `/` like the field, so a guest adds it to their own
+session and opens it under `RESOURCE_LINKS_REQUIRE_SIGN_IN`; only
+`DEMO_MAGNET` is exempt by hash (and shown without ads). At start web-ui logs
+one line: `demo examples: off, DEMO_EXAMPLES is empty: the demo is
+DEMO_MAGNET`, `demo examples: off, no entry of DEMO_EXAMPLES holds: the demo
+is DEMO_MAGNET`, or the kinds and platforms, `demo examples: torrent, page,
+file, post x`. More in docs/links.md «Demo menu».
+
 ## Usage
 
 ```shell

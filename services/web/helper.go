@@ -205,6 +205,7 @@ type Helper struct {
 	uploadsEnabled bool
 	linksEnabled   bool
 	sites          *platforms.List
+	demo           []common.DemoExample
 }
 
 func NewHelper(c *cli.Context, sites *platforms.List) *Helper {
@@ -222,6 +223,7 @@ func NewHelper(c *cli.Context, sites *platforms.List) *Helper {
 		uploadsEnabled: uploads.Enabled(c),
 		linksEnabled:   c.Bool(common.LinksFlag),
 		sites:          sites,
+		demo:           common.DemoExamples(c),
 	}
 }
 
@@ -252,6 +254,33 @@ func (s *Helper) PlatformNames(sep string) string {
 		labels = append(labels, p.Label)
 	}
 	return strings.Join(labels, sep)
+}
+
+// DemoExamples: the items of the "Try the demo" menu, in DEMO_EXAMPLES order,
+// those this instance opens: a torrent always, a page or a file with LINKS, a
+// post with LINKS while the site names its platform (the list, live), its
+// Label taken from the list. Nothing to show, the DEMO_MAGNET torrent alone.
+// Template usage: {{ $demos := demoExamples }}
+func (s *Helper) DemoExamples() []common.DemoExample {
+	var out []common.DemoExample
+	for _, e := range s.demo {
+		switch {
+		case e.Kind == "torrent":
+		case !s.linksEnabled:
+			continue
+		case e.Kind == "post":
+			site, ok := s.sites.Site(e.Platform)
+			if !ok {
+				continue
+			}
+			e.Label = site.Label
+		}
+		out = append(out, e)
+	}
+	if len(out) == 0 {
+		return []common.DemoExample{{Kind: "torrent", URL: s.demoMagnet}}
+	}
+	return out
 }
 
 // UploadOwned: is id an account's own upload.

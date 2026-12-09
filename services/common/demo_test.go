@@ -1,0 +1,120 @@
+package common
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
+	"github.com/urfave/cli"
+)
+
+// DEMO_EXAMPLES is read once at start: every entry that holds is an item of
+// the "Try the demo" menu, in order; one that does not is skipped with a
+// warning naming its index and field, never its value (the addresses live in
+// the deployment values only).
+func TestParseDemoExamples(t *testing.T) {
+	hook := logtest.NewGlobal()
+	good := `{"kind":"torrent","url":"magnet:?xt=urn:btih:` + v1Hash + `","credit":"Example · CC BY 3.0","license":"https://example.net/by/3.0/"},` +
+		`{"kind":"page","url":"https://example.org/details/one"},` +
+		`{"kind":"file","url":"https://example.org/one.mp4"},` +
+		`{"kind":"post","platform":"example","url":"https://example.org/p/1"}`
+	got := ParseDemoExamples(`[` + good + `]`)
+	want := []DemoExample{
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + v1Hash, Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/"},
+		{Kind: "page", URL: "https://example.org/details/one"},
+		{Kind: "file", URL: "https://example.org/one.mp4"},
+		{Kind: "post", URL: "https://example.org/p/1", Platform: "example"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("good list:\n got %+v\nwant %+v", got, want)
+	}
+	if n := len(hook.AllEntries()); n != 0 {
+		t.Fatalf("good list: %d log lines", n)
+	}
+
+	bad := []struct{ entry, field string }{
+		{`{"kind":"video","url":"https://example.org/secret/v"}`, "kind"},
+		{`{"kind":"torrent","url":"magnet:?xt=urn:btih:zz"}`, "url"},
+		{`{"kind":"page","url":"http://example.org/p"}`, "url"},
+		{`{"kind":"file","url":"https://u:p@example.org/f.mp4"}`, "url"},
+		{`{"kind":"post","url":"https://example.org/secret/post"}`, "platform"},
+		{`{"kind":"file","url":"https://example.org/secret/f.mp4","credit":"<b>Example</b>"}`, "credit"},
+		{`{"kind":"file","url":"https://example.org/secret/g.mp4","license":"http://example.net/by/3.0/"}`, "license"},
+		{`{"kind":"page","url":"https://example.org/secret/nolabel","credit":"` + strings.Repeat("a", 81) + `"}`, "credit"},
+		{`"https://example.org/secret/str"`, "json"},
+	}
+	entries := []string{`{"kind":"page","url":"https://example.org/first"}`}
+	for _, b := range bad {
+		entries = append(entries, b.entry)
+	}
+	entries = append(entries, `{"kind":"file","url":"https://example.org/last.mp4"}`)
+	hook.Reset()
+	got = ParseDemoExamples("[" + strings.Join(entries, ",") + "]")
+	if len(got) != 2 || got[0].URL != "https://example.org/first" || got[1].URL != "https://example.org/last.mp4" {
+		t.Fatalf("bad entries kept: %+v", got)
+	}
+	warns := hook.AllEntries()
+	if len(warns) != len(bad) {
+		t.Fatalf("%d warnings for %d bad entries", len(warns), len(bad))
+	}
+	for i, e := range warns {
+		if e.Level != log.WarnLevel || e.Message != "demo example skipped" || e.Data["index"] != i+1 || e.Data["field"] != bad[i].field {
+			t.Errorf("entry %d: %s %q %v, want field %s", i+1, e.Level, e.Message, e.Data, bad[i].field)
+		}
+		if s, _ := e.String(); strings.Contains(s, "example.org/secret") || strings.Contains(s, "<b>") {
+			t.Errorf("entry %d: logged example.org/secret: %s", i+1, s)
+		}
+	}
+
+	for _, s := range []string{"{", `{"kind":"page"}`} {
+		hook.Reset()
+		if got := ParseDemoExamples(s); got != nil {
+			t.Fatalf("%s: %+v", s, got)
+		}
+		if e := hook.LastEntry(); e == nil || e.Level != log.WarnLevel || e.Message != "DEMO_EXAMPLES is not a JSON list" {
+			t.Fatalf("%s: no warning", s)
+		}
+	}
+}
+
+// At start DEMO_EXAMPLES says in one line what the menu holds: the kinds
+// and the platforms' names, never an address.
+func TestDemoExamplesStartLine(t *testing.T) {
+	for _, c := range []struct{ env, line string }{
+		{"", "demo examples: off, DEMO_EXAMPLES is empty: the demo is DEMO_MAGNET"},
+		{`[{"kind":"torrent","url":"` + v1Hash + `"},{"kind":"page","url":"https://example.org/p"},` +
+			`{"kind":"file","url":"https://example.org/f.mp4"},{"kind":"post","platform":"example","url":"https://example.org/x"}]`,
+			"demo examples: torrent, page, file, post example"},
+		{`[{"kind":"page","url":"http://example.org/p"}]`, "demo examples: off, no entry of DEMO_EXAMPLES holds: the demo is DEMO_MAGNET"},
+	} {
+		hook := logtest.NewGlobal()
+		var got []DemoExample
+		app := cli.NewApp()
+		app.Flags = RegisterFlags(nil)
+		app.Action = func(ctx *cli.Context) { got = DemoExamples(ctx) }
+		args := []string{"web-ui"}
+		if c.env != "" {
+			args = append(args, "--"+DemoExamplesFlag, c.env)
+		}
+		if err := app.Run(args); err != nil {
+			t.Fatal(err)
+		}
+		var infos []string
+		for _, e := range hook.AllEntries() {
+			if e.Level == log.InfoLevel {
+				infos = append(infos, e.Message)
+			}
+		}
+		if len(infos) != 1 || infos[0] != c.line {
+			t.Errorf("%q: info %q, want %q", c.env, infos, c.line)
+		}
+		if strings.Contains(strings.Join(infos, "\n"), "example.org") {
+			t.Errorf("%q: the start line has an address", c.env)
+		}
+		if c.line == "demo examples: torrent, page, file, post example" && len(got) != 4 {
+			t.Errorf("%q: %d examples", c.env, len(got))
+		}
+	}
+}
