@@ -14,6 +14,8 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
 	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.sourceLabel",
 	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff",
+	"link.vaultPledge", "link.vaultInsecure", "link.vaultClipNoCopy", "link.vaultCopying", "link.vaultCopied",
+	"link.vaultCopiedHint", "link.vaultFailed",
 	"link.clip_unavailable", "link.clip_noformat", "link.clip_broken", "link.severalClips",
 	"library.links", "library.links.empty", "library.links.removeConfirm", "support.linkAccepted"}
 
@@ -27,12 +29,13 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	for lang, msgs := range locales {
 		for _, k := range linkKeys {
 			v := msgs[k]
-			// link.source carries exactly one {{.Host}}; no other text has a placeholder.
+			// link.source carries exactly one {{.Host}}, link.vaultCopied one {{.Date}}; no other text has a placeholder.
+			ph := map[string]string{"link.source": "{{.Host}}", "link.vaultCopied": "{{.Date}}"}[k]
 			want := 0
-			if k == "link.source" {
+			if ph != "" {
 				want = 1
 			}
-			if strings.TrimSpace(v) == "" || strings.Count(v, "{{") != want || (want == 1 && strings.Count(v, "{{.Host}}") != 1) {
+			if strings.TrimSpace(v) == "" || strings.Count(v, "{{") != want || (want == 1 && strings.Count(v, ph) != 1) {
 				t.Errorf("%s: %s = %q", lang, k, v)
 			}
 			if re := finds[lang]; re != nil && re.MatchString(v) {
@@ -54,7 +57,7 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	}
 	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile",
 		"link.badge", "link.source", "link.newVersion", "link.clip_unavailable", "link.clip_noformat", "link.clip_broken",
-		"link.severalClips", "library.links"} {
+		"link.severalClips", "library.links", "link.vaultPledge", "link.vaultCopying", "link.vaultCopied"} {
 		if s, _ := en["@"+k].(string); s == "" {
 			t.Errorf("en: no @%s for translators", k)
 		}
