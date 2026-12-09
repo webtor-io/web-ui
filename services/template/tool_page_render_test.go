@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -499,5 +500,54 @@ func TestPlatformPageHasNoTorrentBlocks(t *testing.T) {
 	}
 	if out := render(nil); strings.Contains(out, `id="related-tools"`) || strings.Contains(out, "tool.related.more") {
 		t.Error("no other platform on the list: a related section rendered")
+	}
+}
+
+// TestOwnContentLineOnPlatformPagesOnly: every page about a platform's posts
+// ends with the line that it is a tool for one's own content, linking the
+// clause of the terms that says so (§12.6, #own-content) -- an anchor the
+// terms have. No other page carries it: the home page, the static tool pages
+// and the page about one's own files speak of other things.
+func TestOwnContentLineOnPlatformPagesOnly(t *testing.T) {
+	saved := slices.Clone(hc.Tools)
+	t.Cleanup(func() { hc.Tools = saved })
+	hc.AddPlatformPages([]platforms.Site{{Name: "example", Label: "Example", Slug: "example-video-downloader"}},
+		func(string) bool { return true }, func(string, string, map[string]any) error { return nil })
+	funcs := aboutPageFuncs()
+	funcs["tpHTML"] = func(lang, key string, args ...interface{}) template.HTML {
+		return template.HTML(key + fmt.Sprint(args))
+	}
+	tpl := parseAboutTemplates(t, funcs, "../../templates/partials/about.html", "../../templates/partials/about/*.html")
+	const line = `data-own-content>about.ownContent[TermsURL /legal/tos#own-content]</p>`
+	pages := map[string]*hc.Tool{"home": nil}
+	for i := range hc.Tools {
+		pages[hc.Tools[i].Url] = &hc.Tools[i]
+	}
+	for name, tool := range pages {
+		instruction := ""
+		if tool != nil {
+			instruction = tool.Url
+		}
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "about", map[string]interface{}{
+			"Lang": "en",
+			"Data": map[string]interface{}{"Tool": tool, "Instruction": instruction},
+		}); err != nil {
+			t.Fatalf("%s: render about: %v", name, err)
+		}
+		want := tool != nil && tool.Platform != ""
+		if got := strings.Count(buf.String(), line); got != map[bool]int{true: 1, false: 0}[want] {
+			t.Errorf("%s: the own-content line %d times, want it %v", name, got, want)
+		}
+		if !want && strings.Contains(buf.String(), "about.ownContent") {
+			t.Errorf("%s: about.ownContent rendered", name)
+		}
+	}
+	tos, err := os.ReadFile("../../templates/views/legal/tos.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tos), `<p id="own-content"`) {
+		t.Error("the line links #own-content, the terms have no such anchor")
 	}
 }

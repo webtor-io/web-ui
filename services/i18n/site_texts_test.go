@@ -24,7 +24,7 @@ var platformFields = []string{"title", "benefit", "description",
 // the platform list (LINK_PLATFORMS_FILE), the platform pages among them.
 // Names come only through placeholders: none is written into a locale.
 var siteKeys = append([]string{"home.placeholder_posts", "home.accepts", "home.acceptsPosts", "home.listSeparator",
-	"home.demo.torrent", "home.demo.page", "home.demo.file", "home.demo.post", "about.cta.post"},
+	"home.demo.torrent", "home.demo.page", "home.demo.file", "home.demo.post", "about.cta.post", "about.ownContent"},
 	prefixed("tool.platform.", platformFields)...)
 
 func prefixed(p string, keys []string) []string {
@@ -118,6 +118,57 @@ func TestPlatformPageCopy(t *testing.T) {
 				t.Errorf("%s: %q twice in %q – %q", lang, p, title, benefit)
 			}
 			seen[p] = true
+		}
+	}
+}
+
+// ownContentLink is the footer line's link to the terms' clause, the same in
+// every locale but for the word "Terms".
+// (zh with its full-width brackets and comma).
+var ownContentLink = regexp.MustCompile(`[(（]<a href='\{\{\.TermsURL\}\}' class='underline hover:text-w-text'>[^<]+[,，] ?§12\.6</a>[)）]`)
+
+var tag = regexp.MustCompile(`<[^>]+>`)
+
+// The platform pages and the home line say the site is a tool for one's own
+// content in the owner's words (2026-12-09), en and ru as written; and every
+// locale's footer line links the terms' §12.6 -- the number the terms carry.
+func TestOwnContentCopy(t *testing.T) {
+	locales := localeFiles(t)
+	owner := map[string]map[string]string{
+		"en": {
+			"home.acceptsPosts":         "Magnet links, .torrent files, torrent pages, video files and your posts on {{.Platforms}} — watch and download.",
+			"tool.platform.title":       "{{.Platform}} Video Downloader",
+			"tool.platform.benefit":     "Save Your Own Videos from {{.Platform}} Posts",
+			"tool.platform.description": "Paste a link to your public {{.Platform}} post: watch the video right in the browser or download the file. Nothing to install, no {{.Platform}} account needed.",
+		},
+		"ru": {
+			"home.acceptsPosts":         "Магнет-ссылки, .torrent-файлы, страницы раздач, видеофайлы и ваши посты в {{.Platforms}} — смотрите и скачивайте.",
+			"tool.platform.title":       "Скачать видео из {{.Platform}}",
+			"tool.platform.benefit":     "Сохраните свои ролики из постов в {{.Platform}}",
+			"tool.platform.description": "Вставьте ссылку на свой публичный пост в {{.Platform}} — ролик откроется прямо в браузере, его можно посмотреть или скачать. Ничего не нужно устанавливать, аккаунт в {{.Platform}} не нужен.",
+		},
+	}
+	for lang, want := range owner {
+		for k, v := range want {
+			if got := locales[lang][k]; got != v {
+				t.Errorf("%s: %s = %q, the owner's words are %q", lang, k, got, v)
+			}
+		}
+	}
+	lines := map[string]string{
+		"en": "Only for your own content or content you have permission to save (Terms, §12.6).",
+		"ru": "Только для своего контента или того, на который у вас есть разрешение (Условия, §12.6).",
+	}
+	for lang, msgs := range locales {
+		v := msgs["about.ownContent"]
+		if !ownContentLink.MatchString(v) {
+			t.Errorf("%s: about.ownContent does not link §12.6: %q", lang, v)
+			continue
+		}
+		if want, ok := lines[lang]; ok {
+			if got := tag.ReplaceAllString(v, ""); got != want {
+				t.Errorf("%s: about.ownContent reads %q, the owner's words are %q", lang, got, want)
+			}
 		}
 	}
 }

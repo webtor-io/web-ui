@@ -249,8 +249,9 @@ say `example`.
 - **The line under the field** (`data-home-accepts`), on the home page only: a
   tool page has its own pitch, and the home page stays a torrent page. Only
   with `LINKS`: without it pages and files are refused. `home.accepts` names
-  what the field opens; `home.acceptsPosts` adds the public posts of the
-  platforms named. Both end in "watch and download". The line hangs on `LINKS`
+  what the field opens; `home.acceptsPosts` adds "your posts on" the
+  platforms named: the site is a tool for one's own content (owner,
+  2026-12-09). Both end in "watch and download". The line hangs on `LINKS`
   alone, not on the list: with `LINKS` and no `LINK_PLATFORMS_FILE` it is
   `home.accepts`, so a release carrying it shows it at once wherever `LINKS`
   is on. Every render of the home view has it: `/`, `/<lang>/`, the job page
@@ -314,8 +315,9 @@ domain, free licences); the code and fixtures say `example.org`.
 
 ### Platform pages
 
-Each platform on the site has a tool page at its `site.slug` ("watch and
-download videos from public <platform> posts"), its copy written once under
+Each platform on the site has a tool page at its `site.slug` ("save your own
+videos from <platform> posts", a tool for one's own content; its last line
+links the terms, §12.6 `#own-content`), its copy written once under
 `tool.platform.*` and derived per platform at start. It follows the list as
 the mentions do: a platform turned off answers 404 and leaves the sitemap,
 the footer and the related cards within 30 s of the file changing. The page
