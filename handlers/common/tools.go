@@ -376,6 +376,12 @@ func AddPlatformPages(sites []platforms.Site, on func(name string) bool,
 	return added
 }
 
+// SpeaksOfTorrents says whether the page sits in the torrent frame: the
+// stats and trust strips, the torrent toolkit, the shared FAQ, the torrent
+// CTA (partials/about.html) and the navbar's own anchors to them. The pages
+// about one's own files and about a platform's posts do not.
+func (t Tool) SpeaksOfTorrents() bool { return !t.Uploads && t.Platform == "" }
+
 func listed(t Tool) bool {
 	return t.Platform == "" || (platformOn != nil && platformOn(t.Platform))
 }

@@ -233,6 +233,10 @@ and `platforms on the site: …` again whenever the set changes.
 Whether a platform's posts open is rest-api's to decide (its own switches,
 `LINK_DOORS` and `LINK_MEDIA_DOORS`, which the site does not see).
 
+Each platform on the site also gets a tool page at `/<slug>`, served while
+the list has the platform and 404 otherwise (`docs/tool_pages.md`, "Страницы
+площадок").
+
 ### Demo menu (`DEMO_EXAMPLES`)
 
 `DEMO_EXAMPLES` (empty by default) turns "Try the demo" into a menu of public

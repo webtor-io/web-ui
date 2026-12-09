@@ -312,6 +312,19 @@ domain, free licences); the code and fixtures say `example.org`.
   Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when
   closing the media door.
 
+### Platform pages
+
+Each platform on the site has a tool page at its `site.slug` ("watch and
+download videos from public <platform> posts"), its copy written once under
+`tool.platform.*` and derived per platform at start. It follows the list as
+the mentions do: a platform turned off answers 404 and leaves the sitemap,
+the footer and the related cards within 30 s of the file changing. The page
+sits outside the torrent frame (no stats, trust strip, toolkit or shared
+FAQ). How it is built, what is live and what waits for a restart:
+`docs/tool_pages.md`, "Страницы площадок". The same switch the site does not
+see applies: with the site's door out of `LINK_MEDIA_DOORS` the pages stay
+and every post pasted there fails.
+
 ## Complaints
 
 The support form (`handlers/support`) takes a link two ways (docs/support.md):

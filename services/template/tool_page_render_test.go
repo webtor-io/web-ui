@@ -455,3 +455,49 @@ func TestRelatedCardsFollowTheList(t *testing.T) {
 		t.Errorf("example alone on the list: related section rendered: %q", s)
 	}
 }
+
+// TestPlatformPageHasNoTorrentBlocks: a page about a platform's public posts
+// (Tool.Platform) leaves out what the page about one's own files leaves out --
+// the stats and trust strips, the torrent toolkit, the shared FAQ and its
+// JSON-LD, the torrent CTA line -- and says, under a neutral heading over the
+// other platform pages, to paste a post's link. With no other platform on the
+// list it has no related section at all.
+func TestPlatformPageHasNoTorrentBlocks(t *testing.T) {
+	tool := &hc.Tool{Url: "example-video-downloader", Platform: "example", Title: "tool.exampleVideoDownloader.title",
+		Benefit: "tool.exampleVideoDownloader.benefit", Description: "tool.exampleVideoDownloader.description",
+		Sections: []hc.AboutSection{{Kind: hc.AboutSteps, Key: "steps", Badge: "howItWorks", Accent: "pink",
+			Prefix: "tool.exampleVideoDownloader.about"}}}
+	other := hc.Tool{Url: "other-video-downloader", Platform: "other", Title: "tool.otherVideoDownloader.title",
+		Benefit: "tool.otherVideoDownloader.benefit", Description: "tool.otherVideoDownloader.description"}
+	render := func(related []hc.Tool) string {
+		funcs := aboutPageFuncs()
+		funcs["relatedTools"] = func(*hc.Tool) []hc.Tool { return related }
+		tpl := parseAboutTemplates(t, funcs, "../../templates/partials/about.html", "../../templates/partials/about/*.html")
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "about", map[string]interface{}{
+			"Lang": "en",
+			"Data": map[string]interface{}{"Tool": tool, "Instruction": tool.Url},
+		}); err != nil {
+			t.Fatalf("render about: %v", err)
+		}
+		return buf.String()
+	}
+	out := render([]hc.Tool{other})
+	for _, s := range []string{"about.stats.torrents", "about.trust.ipPrivate", `id="features"`, `id="faq"`, "<!--faq:",
+		"about.cta.subtitle", "about.cta.ownFiles", "about.cta.dropFiles", "tool.related.title", "tool.related.subtitle",
+		"querySelector('.dropzone')"} {
+		if strings.Contains(out, s) {
+			t.Errorf("%s rendered", s)
+		}
+	}
+	for _, s := range []string{`id="how"`, "tool.exampleVideoDownloader.about.steps.title", `id="related-tools"`,
+		"tool.related.more", `href="/other-video-downloader"`, "about.cta.title", "about.cta.post", "about.cta.button",
+		"window.scrollTo({top:0"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("no %s", s)
+		}
+	}
+	if out := render(nil); strings.Contains(out, `id="related-tools"`) || strings.Contains(out, "tool.related.more") {
+		t.Error("no other platform on the list: a related section rendered")
+	}
+}

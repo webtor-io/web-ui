@@ -17,9 +17,10 @@
         </a>
     </div>
     {{ if and .Data (eq (printf "%T" .Data) "*index.Data") (not (.User | hasAuth)) }}
-        {{/* A page about uploading one's own files (Tool.Uploads) has no
-             features or FAQ section: those two point at the home page's. */}}
-        {{ $sections := "" }}{{ with .Data.Tool }}{{ if .Uploads }}{{ $sections = langPath $.Lang "/" }}{{ end }}{{ end }}
+        {{/* A page outside the torrent frame (Tool.SpeaksOfTorrents: own
+             files, a platform's posts) has no features or FAQ section: those
+             two point at the home page's. */}}
+        {{ $sections := "" }}{{ with .Data.Tool }}{{ if not .SpeaksOfTorrents }}{{ $sections = langPath $.Lang "/" }}{{ end }}{{ end }}
         <div class="navbar-center hidden xl:flex">
         <ul class="menu menu-horizontal px-1 gap-1 text-sm font-medium">
             <li><a href="#how" class="text-w-sub hover:text-base-content transition-colors">{{ t $.Lang "nav.howItWorks" }}</a></li>
