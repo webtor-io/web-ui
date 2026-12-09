@@ -387,6 +387,15 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			badge: "muted down В кэше 43%", bar: Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "source_unavailable", in: anonFree(linkBar(linkT("caching", 43, 0, "unreachable")), zero), key: KeySourceUnavailable,
 			badge: "err warn Источник недоступен · сайт не отвечает", bar: Bar{Mode: "pieces", Tone: "flow"}, hint: "Сайт не ответил."},
+		// A link's copy in Vault (url-import Э3), added after the approval.
+		{design: "link_copying", in: anonFree(linkT("vaulting", 40, 0, "ok"), zero), key: KeyLinkCopying,
+			badge: "vault up+ Сохраняем копию в Vault", bar: Bar{Mode: "divider"}},
+		{design: "link_copied", in: anonFree(func() Torrent { tr := linkT("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), zero), key: KeyLinkCopied,
+			badge: "vault vault Копия в Vault от 2026-12-20", bar: Bar{Mode: "divider"},
+			hint: "Файл открывается из копии, даже если источник его изменит или удалит."},
+		{design: "link_copy_failed", in: anonFree(linkT("vault_failed", 37, 0, "ok"), zero), key: KeyLinkCopyFailed,
+			badge: "warn warn Перенос не удался, повторяем", bar: Bar{Mode: "divider"},
+			hint: "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -462,6 +471,7 @@ func TestDesignHasEveryState(t *testing.T) {
 		KeyCachedFlow, KeyCachedTier, KeyCached, KeyPaused, KeyNoSeed, KeyMissingIdle, KeyIdleTorrent, KeyUnknown,
 		KeyVaulting, KeyVaultingOnly, KeyVaultingIdle, KeyVaulted, KeyVaultedTier, KeyVaultedIdle, KeyVaultWait,
 		KeyVaultMissing, KeyVaultFailed, KeySourceCaching, KeySourceCached, KeySourceUnavailable,
+		KeyLinkCopying, KeyLinkCopied, KeyLinkCopyFailed,
 		// KeyTier is never shown as it is: the page refines it.
 		"tier_dl", "stream_ok", "stream_stall", "stream_over"} {
 		if !have[k] {

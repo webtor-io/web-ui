@@ -164,6 +164,10 @@ func txStates(t *testing.T) []txState {
 		// Nor this: the whole file kept, its source gone -- the bar still
 		// drawn (spec §11), where a torrent's whole one is the divider.
 		{design: "source_unavailable_whole", torrent: link("cached", 100, 0, "gone"), viewer: zero},
+		// A link's copy in Vault (url-import Э3).
+		{design: "link_copying", torrent: link("vaulting", 40, 0, "ok"), viewer: zero},
+		{design: "link_copied", torrent: func() statusview.Torrent { tr := link("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), viewer: zero},
+		{design: "link_copy_failed", torrent: link("vault_failed", 37, 0, "ok"), viewer: zero},
 	}
 	out := make([]txState, 0, len(rows))
 	for _, r := range rows {

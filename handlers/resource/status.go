@@ -893,7 +893,8 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 // wanted_missing / reader_missing count the wanted ones and the ones an open
 // reader waits on. link=1 previews a web link's source: host=<host>,
 // source_state=<ok|class>, the source's speed is rate; clip=1 makes it a clip
-// without a strong ETag (strong=1 with one). The JS client forwards these params from the page URL.
+// without a strong ETag (strong=1 with one); vaulted_on=YYYY-MM-DD dates a
+// vaulted link's copy (url-import Э3). The JS client forwards these params from the page URL.
 // Inert under GIN_MODE=release, like the other debug switches.
 func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	if gin.Mode() == gin.ReleaseMode {
@@ -912,6 +913,9 @@ func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	st.link, st.host, st.sourceState = c.Query("link") == "1", c.Query("host"), c.Query("source_state")
 	if c.Query("clip") == "1" {
 		st.restLink = &api.ResourceLink{Kind: api.LinkKindClip, Strong: c.Query("strong") == "1"}
+	}
+	if d, err := time.Parse("2006-01-02", c.Query("vaulted_on")); err == nil {
+		st.vaultedAt = &d
 	}
 	if c.Query("availability") != "" {
 		st.availKnown, st.availability = true, f("availability")
