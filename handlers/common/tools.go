@@ -1,6 +1,12 @@
 package common
 
-import "slices"
+import (
+	"slices"
+
+	log "github.com/sirupsen/logrus"
+
+	"github.com/webtor-io/web-ui/services/platforms"
+)
 
 // Tool represents a tool page with its URL and i18n translation keys
 // for the title, benefit, and description. These keys are resolved in
@@ -28,6 +34,11 @@ type Tool struct {
 	// shared strips and FAQ -- and its drop zone, badge and CTA speak of own
 	// files (views/index.html, partials/about.html).
 	Uploads bool
+	// Platform is the platform's name in the platform list on a page about
+	// its public posts, "" elsewhere. Such a page is added at startup from
+	// the list (AddPlatformPages) and listed while the list has it
+	// (ListedTools).
+	Platform string
 }
 
 // Tools contains the list of all available tool pages.
@@ -320,17 +331,83 @@ func DropUploadPages() {
 	Tools = slices.DeleteFunc(Tools, func(t Tool) bool { return t.Uploads })
 }
 
-// ToolByURL returns the tool page registered at url ("magnet-to-torrent", no
+// PlatformKeys is the shared copy of the platform pages, {{.Platform}} being
+// the platform's label; every page's own keys are derived from it.
+const PlatformKeys = "tool.platform"
+
+// platformSections is the body of every platform page. No CTA under the
+// steps: the field in the hero is the call to action.
+var platformSections = []AboutSection{
+	{Kind: AboutSteps, Key: "steps", Badge: "howItWorks", Accent: "pink"},
+	{Kind: AboutProse, Key: "explained", Badge: "explained", Accent: "purple", Alt: true, Paras: []string{"p1", "p2"}},
+	{Kind: AboutChecklist, Key: "benefits", Badge: "benefits", Accent: "pink", Items: 4},
+}
+
+// platformOn says whether the list has a platform now; nil until
+// AddPlatformPages, and then no platform page is listed.
+var platformOn func(name string) bool
+
+// AddPlatformPages appends a page per site, its keys derived from
+// PlatformKeys, and makes the platform pages follow on: a page is listed and
+// served while on(its platform). A slug some page already has, or copy that
+// does not derive, adds no page and says so. Once, at startup, before any
+// handler reads Tools: the routes are registered from Tools.
+func AddPlatformPages(sites []platforms.Site, on func(name string) bool,
+	derive func(from, to string, data map[string]any) error) (added []string) {
+	for _, s := range sites {
+		l := log.WithField("platform", s.Name)
+		if slices.ContainsFunc(Tools, func(t Tool) bool { return t.Url == s.Slug }) {
+			l.WithField("reason", "taken").Warn("platform page skipped")
+			continue
+		}
+		key := Tool{Url: s.Slug}.Key()
+		if err := derive(PlatformKeys, key, map[string]any{"Platform": s.Label}); err != nil {
+			l.WithError(err).WithField("reason", "keys").Warn("platform page skipped")
+			continue
+		}
+		Tools = append(Tools, Tool{Url: s.Slug, Title: key + ".title", Benefit: key + ".benefit",
+			Description: key + ".description", Platform: s.Name,
+			// Each page its own copy: the prefix is stamped into the sections.
+			Sections: slices.Clone(platformSections)})
+		added = append(added, s.Slug)
+	}
+	stampAboutPrefixes()
+	platformOn = on
+	return added
+}
+
+func listed(t Tool) bool {
+	return t.Platform == "" || (platformOn != nil && platformOn(t.Platform))
+}
+
+// ListedTools is Tools without the platform pages whose platform the list
+// does not have now: what the sitemap, the footer and the related cards show.
+func ListedTools() []Tool {
+	return slices.DeleteFunc(slices.Clone(Tools), func(t Tool) bool { return !listed(t) })
+}
+
+// Related are the listed pages of t's kind, t left out: a platform page
+// relates to the other platform pages, every other page to the rest, so the
+// static pages' cards stay as they were. A nil t gets the rest.
+func Related(t *Tool) []Tool {
+	platform := t != nil && t.Platform != ""
+	return slices.DeleteFunc(ListedTools(), func(o Tool) bool {
+		return (o.Platform != "") != platform || (t != nil && o.Url == t.Url)
+	})
+}
+
+// ToolByURL returns the listed tool page at url ("magnet-to-torrent", no
 // leading slash), or nil. It is the whitelist for every request value that
 // names a tool — the tool page's hidden `instruction` field, the `tool` query
 // parameter on a resource page — so a forged value selects nothing and is
-// never echoed back into a page.
+// never echoed back into a page. A platform page the list does not have now
+// is not found: its route answers 404.
 func ToolByURL(url string) *Tool {
 	if url == "" {
 		return nil
 	}
 	for i := range Tools {
-		if Tools[i].Url == url {
+		if Tools[i].Url == url && listed(Tools[i]) {
 			return &Tools[i]
 		}
 	}

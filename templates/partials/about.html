@@ -261,7 +261,7 @@
 </section>
 {{ end }}
 
-{{ if $.Data.Tool }}
+{{ if $.Data.Tool }}{{ $related := relatedTools $.Data.Tool }}{{ if $related }}
 <!-- Related tools (contextual cross-links) -->
 {{/* On the page about one's own files the cards are not "more torrent
      tools" of the same kind, and "no client" says nothing of an upload:
@@ -277,16 +277,16 @@
             {{ end }}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-[980px] mx-auto">
-            {{ range tools }}{{ if ne .Url $.Data.Tool.Url }}
+            {{ range $related }}
             <a href="{{ langPath $.Lang (printf "/%s" .Url) }}" data-async-target="main" class="block p-5 rounded-2xl border border-w-line hover:border-w-pink/40 transition-colors no-underline group">
                 <div class="text-base font-semibold mb-1 group-hover:text-w-pinkL">{{ t $.Lang .Benefit }}</div>
                 <div class="text-[0.9rem] text-w-sub leading-relaxed line-clamp-2">{{ t $.Lang .Description }}</div>
             </a>
-            {{ end }}{{ end }}
+            {{ end }}
         </div>
     </div>
 </section>
-{{ end }}
+{{ end }}{{ end }}
 
 {{ if not $ownFiles }}
 <!-- FAQ -->

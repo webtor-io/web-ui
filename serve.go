@@ -181,8 +181,11 @@ func serve(c *cli.Context) error {
 	// Setting i18n (must be before template manager for helper registration)
 	i18nSvc := newI18n()
 
-	// The platforms the site names, from the list rest-api reads.
+	// The platforms the site names, from the list rest-api reads, and a tool
+	// page for each: added before the routes are registered from hc.Tools, and
+	// served while the list has the platform.
 	sites := platforms.New(c)
+	hc.AddPlatformPages(sites.Sites(), sites.On, i18nSvc.Derive)
 
 	// Setting Payments client (shared by profile and donate) and the offers
 	// built on its storefront catalog. Before the template manager: every

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	hc "github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/platforms"
 )
 
 func renderHeading(t *testing.T, tpl *template.Template, tool *hc.Tool) string {
@@ -131,6 +133,8 @@ func aboutPageFuncs() template.FuncMap {
 	funcs["aiProvider"] = func() string { return "openai" }
 	funcs["blogLang"] = func(lang string) string { return lang }
 	funcs["tools"] = func() []hc.Tool { return hc.Tools }
+	// web.Helper.RelatedTools.
+	funcs["relatedTools"] = func(tool *hc.Tool) []hc.Tool { return hc.Related(tool) }
 	funcs["apiDocsURL"] = func() string { return "" }
 	// web.Helper.HasAuth; a context without a user is a guest's here.
 	funcs["hasAuth"] = func(u *auth.User) bool { return u != nil && u.HasAuth() }
@@ -404,5 +408,50 @@ func TestOwnFilesCTATellsOnlyAGuestToSignIn(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+var relatedSectionRe = regexp.MustCompile(`(?s)<section id="related-tools".*?</section>`)
+
+// TestRelatedCardsFollowTheList: under a platform page the cards are the other
+// platform pages the list has now, under a static page the static pages, as
+// before. A platform page with no other platform on the list renders no
+// "related" section rather than a heading over an empty grid.
+func TestRelatedCardsFollowTheList(t *testing.T) {
+	saved := slices.Clone(hc.Tools)
+	t.Cleanup(func() { hc.Tools = saved })
+	on := map[string]bool{"example": true, "other": true}
+	hc.AddPlatformPages([]platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "other", Label: "Other", Slug: "other-video-downloader"},
+	}, func(name string) bool { return on[name] }, func(string, string, map[string]any) error { return nil })
+	tpl := aboutPageTemplates(t)
+	related := func(page string) (string, bool) {
+		tool := hc.ToolByURL(page)
+		if tool == nil {
+			t.Fatalf("no page %s", page)
+		}
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "about", map[string]interface{}{
+			"Lang": "en",
+			"Data": map[string]interface{}{"Tool": tool, "Instruction": tool.Url},
+		}); err != nil {
+			t.Fatalf("render about: %v", err)
+		}
+		s := relatedSectionRe.FindString(buf.String())
+		return s, s != ""
+	}
+
+	s, ok := related("example-video-downloader")
+	if !ok || !strings.Contains(s, `href="/other-video-downloader"`) || strings.Contains(s, `href="/magnet-to-torrent"`) {
+		t.Errorf("example, other on: related %q, want the other platform page only", s)
+	}
+	s, _ = related("magnet-to-torrent")
+	if strings.Contains(s, "-video-downloader") || !strings.Contains(s, `href="/torrent-to-magnet"`) {
+		t.Errorf("magnet-to-torrent: related %q, want the static pages only", s)
+	}
+	on["other"] = false
+	if s, ok := related("example-video-downloader"); ok {
+		t.Errorf("example alone on the list: related section rendered: %q", s)
 	}
 }

@@ -475,9 +475,16 @@ func (s *Helper) Printf(format string, args ...any) string {
 	return fmt.Sprintf(format, args...)
 }
 
-// Tools returns the list of all available tool pages
+// Tools returns the tool pages listed now (hc.ListedTools): a platform page
+// only while the platform list has it.
 func (s *Helper) Tools() []hc.Tool {
-	return hc.Tools
+	return hc.ListedTools()
+}
+
+// RelatedTools are the cards under a tool page (hc.Related): the other
+// listed pages of its kind.
+func (s *Helper) RelatedTools(t *hc.Tool) []hc.Tool {
+	return hc.Related(t)
 }
 
 // ToolFaq is the page's own FAQ pairs (Tool.FaqPairs), nil on the home page,

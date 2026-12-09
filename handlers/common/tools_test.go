@@ -2,11 +2,15 @@ package common
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/webtor-io/web-ui/services/platforms"
 )
 
 // repoRoot is two levels up from handlers/common.
@@ -225,4 +229,123 @@ func TestIOSGuideKeepsToItsSources(t *testing.T) {
 			t.Errorf("%s: utorrent.subtitle does not quote Lite's platform list: %q", lang, v)
 		}
 	}
+}
+
+// TestAddPlatformPages: a page per platform the list names, after the static
+// pages, each with its own keys derived from the shared copy and its own
+// section prefixes. A slug a page already has, or copy that does not derive,
+// adds no page. The pages are listed and served while the list has their
+// platform, and a platform page relates only to the other platform pages.
+func TestAddPlatformPages(t *testing.T) {
+	saved, savedOn := slices.Clone(Tools), platformOn
+	t.Cleanup(func() { Tools, platformOn = saved, savedOn })
+	on := map[string]bool{"example": true, "other": true}
+	type call struct {
+		from, to string
+		data     map[string]any
+	}
+	var calls []call
+	derive := func(from, to string, data map[string]any) error {
+		calls = append(calls, call{from, to, data})
+		if to == "tool.brokenVideoDownloader" {
+			return errors.New("no key under tool.platform")
+		}
+		return nil
+	}
+	added := AddPlatformPages([]platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "other", Label: "Other", Slug: "other-video-downloader"},
+		{Name: "taken", Label: "Taken", Slug: "online-torrent-downloader"},
+		{Name: "broken", Label: "Broken", Slug: "broken-video-downloader"},
+	}, func(name string) bool { return on[name] }, derive)
+
+	for _, u := range added {
+		if u == "online-torrent-downloader" {
+			t.Errorf("added online-torrent-downloader: a static page's slug")
+		}
+	}
+	if want := []string{"example-video-downloader", "other-video-downloader"}; !slices.Equal(added, want) {
+		t.Fatalf("added %v, want %v", added, want)
+	}
+	// The taken slug is refused before its copy is derived.
+	if len(calls) != 3 || !reflect.DeepEqual(calls[0], call{"tool.platform", "tool.exampleVideoDownloader", map[string]any{"Platform": "Example"}}) ||
+		calls[1].to != "tool.otherVideoDownloader" || calls[2].to != "tool.brokenVideoDownloader" {
+		t.Errorf("derive calls %v", calls)
+	}
+
+	var urls, want []string
+	for _, tool := range Tools {
+		urls = append(urls, tool.Url)
+	}
+	for _, tool := range saved {
+		want = append(want, tool.Url)
+	}
+	want = append(want, added...)
+	if !slices.Equal(urls, want) {
+		t.Fatalf("Tools after AddPlatformPages:\n got %v\nwant %v", urls, want)
+	}
+
+	example, other := &Tools[len(saved)], &Tools[len(saved)+1]
+	if example.Title != "tool.exampleVideoDownloader.title" || example.Benefit != "tool.exampleVideoDownloader.benefit" ||
+		example.Description != "tool.exampleVideoDownloader.description" || example.Platform != "example" {
+		t.Errorf("example page %+v", *example)
+	}
+	for _, tc := range []struct {
+		tool   *Tool
+		prefix string
+	}{{example, "tool.exampleVideoDownloader.about"}, {other, "tool.otherVideoDownloader.about"}} {
+		if len(tc.tool.Sections) == 0 {
+			t.Fatalf("%s has no sections", tc.tool.Url)
+		}
+		for _, s := range tc.tool.Sections {
+			if s.Prefix != tc.prefix {
+				t.Errorf("%s prefix %s, want %s", tc.tool.Platform, s.Prefix, tc.prefix)
+			}
+		}
+	}
+
+	listed := func() (out []string) {
+		for _, tool := range ListedTools() {
+			out = append(out, tool.Url)
+		}
+		return
+	}
+	related := func(url string) (out []string) {
+		tool := ToolByURL(url)
+		if tool == nil {
+			t.Fatalf("ToolByURL(%q) = nil", url)
+		}
+		for _, r := range Related(tool) {
+			out = append(out, r.Url)
+		}
+		return
+	}
+	if got := listed(); !slices.Equal(got, want) {
+		t.Errorf("listed with both on: %v", got)
+	}
+	if got := related("example-video-downloader"); !slices.Equal(got, []string{"other-video-downloader"}) {
+		t.Errorf("related to example with other on: %v", got)
+	}
+	// A static page's related cards are the static pages, as before.
+	if got, wantStatic := related("magnet-to-torrent"), without(want[:len(saved)], "magnet-to-torrent"); !slices.Equal(got, wantStatic) {
+		t.Errorf("related to magnet-to-torrent:\n got %v\nwant %v", got, wantStatic)
+	}
+
+	on["other"] = false
+	if got := listed(); slices.Contains(got, "other-video-downloader") || !slices.Contains(got, "example-video-downloader") {
+		t.Errorf("listed with other off: %v", got)
+	}
+	if ToolByURL("other-video-downloader") != nil {
+		t.Error("ToolByURL(other-video-downloader) with other off: not nil")
+	}
+	if ToolByURL("example-video-downloader") == nil {
+		t.Error("ToolByURL(example-video-downloader) with example on: nil")
+	}
+	if got := related("example-video-downloader"); len(got) != 0 {
+		t.Errorf("related to example with other off: %v, want none", got)
+	}
+}
+
+func without(list []string, s string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return v == s })
 }

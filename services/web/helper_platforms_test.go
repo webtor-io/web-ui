@@ -3,10 +3,13 @@ package web
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	hc "github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/platforms"
 )
@@ -99,5 +102,43 @@ func TestDemoItemsFollowLinksAndPlatforms(t *testing.T) {
 	}
 	if got := (&Helper{}).DemoExamples(); len(got) != 1 || got[0].Kind != "torrent" {
 		t.Errorf("zero Helper: %+v", got)
+	}
+}
+
+// The footer (tools) and the related cards (relatedTools) follow the list the
+// way serve.go wires it: a platform turned off in the file leaves them on the
+// next read, and comes back when it is turned on again.
+func TestToolsFollowThePlatformList(t *testing.T) {
+	saved := slices.Clone(hc.Tools)
+	t.Cleanup(func() { hc.Tools = saved })
+	path := filepath.Join(t.TempDir(), "platforms.json")
+	write := func(enabled string) {
+		if err := os.WriteFile(path, []byte(`{"platforms":[`+
+			`{"name":"example","enabled":`+enabled+`,"site":{"label":"Example","slug":"example-video-downloader"}},`+
+			`{"name":"other","enabled":true,"site":{"label":"Other","slug":"other-video-downloader"}}]}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("true")
+	now := time.Unix(0, 0)
+	sites := platforms.NewList(path, "webtor.example", func() time.Time { return now })
+	hc.AddPlatformPages(sites.Sites(), sites.On, func(string, string, map[string]any) error { return nil })
+	h := &Helper{sites: sites}
+	listed := func(url string) bool {
+		return slices.ContainsFunc(h.Tools(), func(tool hc.Tool) bool { return tool.Url == url })
+	}
+	related := func() []hc.Tool { return h.RelatedTools(&hc.Tool{Url: "other-video-downloader", Platform: "other"}) }
+	for _, enabled := range []bool{true, false, true} {
+		write(strconv.FormatBool(enabled))
+		now = now.Add(platforms.Reload)
+		if got := listed("example-video-downloader"); got != enabled {
+			t.Errorf("enabled=%v: tools lists the page: %v", enabled, got)
+		}
+		if got := len(related()) == 1; got != enabled {
+			t.Errorf("enabled=%v: related %v", enabled, related())
+		}
+		if !listed("magnet-to-torrent") || !listed("other-video-downloader") {
+			t.Errorf("enabled=%v: the other pages left the list", enabled)
+		}
 	}
 }
