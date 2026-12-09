@@ -157,12 +157,13 @@ Why these rules:
   anywhere in the pipeline (btmh-only magnets were already refused), so the
   answer is "use a magnet with a v1 infohash, or the file".
 
-On the tool pages the submit button says `home.open` ("Open") and the field
-shows an arrow instead of the loupe; the home page keeps `home.search` for
-now. The Umami event stays `search` on both, with `page=<tool url>` on tool
-pages. Test tables: `TestResolveQueryHash_FormInputs` (services/common),
-`TestClassifyError_FormInput` (services/web), `TestIndexFormSaysOpenOnToolPagesOnly`
-(services/template).
+The submit button says `home.open` ("Open") and the field shows an arrow
+instead of the loupe: on the tool pages since 2026-09-23, on the home page
+since 2026-12-09 (owner). The Umami event stays `search` on both, with
+`page=<tool url>` on tool pages. The navbar's field on other pages keeps its
+loupe and `home.search`. Test tables: `TestResolveQueryHash_FormInputs`
+(services/common), `TestClassifyError_FormInput` (services/web),
+`TestIndexFormSaysOpen` (services/template).
 
 ## Streaming-chain classes (2026-09)
 

@@ -117,17 +117,21 @@ func submitButton(t *testing.T, page string) string {
 
 const loupePath = `M21 21l-4.35-4.35`
 
-// Tool pages open a magnet; the home page keeps its search wording until the
-// measurement window there closes (2026-10-02). Both keep the "search" event
-// name so the Umami series does not break.
-func TestIndexFormSaysOpenOnToolPagesOnly(t *testing.T) {
+// The field opens a magnet, an infohash or a link; it searches nothing. Tool
+// pages say so since 2026-09-23, the home page since 2026-12-09 (owner). The
+// "search" event name stays so the Umami series does not break; tool pages
+// add the page prop.
+func TestIndexFormSaysOpen(t *testing.T) {
 	home := renderIndexMain(t, nil)
 	homeButton := submitButton(t, home)
-	if !strings.Contains(homeButton, "home.search") || strings.Contains(homeButton, "home.open") {
-		t.Errorf("home page button changed: %s", homeButton)
+	if !strings.Contains(homeButton, "home.open") || strings.Contains(homeButton, "home.search") {
+		t.Errorf("home page button does not say Open: %s", homeButton)
 	}
-	if !strings.Contains(home, loupePath) {
-		t.Error("home page lost its loupe")
+	if !strings.Contains(homeButton, `data-umami-event="search"`) {
+		t.Errorf("home page event name changed: %s", homeButton)
+	}
+	if strings.Contains(home, loupePath) {
+		t.Error("home page still shows the loupe")
 	}
 	if strings.Contains(homeButton, "data-umami-event-page") {
 		t.Error("home page button gained an event prop")
