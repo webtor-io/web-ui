@@ -71,6 +71,8 @@ type Vault struct {
 }
 
 func New(c *cli.Context, vaultApi *Api, cl *claims.Claims, client *http.Client, pg *cs.PG, restApi *api.Api) *Vault {
+	// Said with Vault or without: LINK_VAULT alone changes nothing.
+	linkVault := common.LinkVault(c, vaultApi != nil)
 	// Return nil if vaultApi is not configured
 	if vaultApi == nil {
 		return nil
@@ -89,7 +91,7 @@ func New(c *cli.Context, vaultApi *Api, cl *claims.Claims, client *http.Client, 
 		freezePeriod:          freezePeriod,
 		expirePeriod:          expirePeriod,
 		transferTimeoutPeriod: transferTimeoutPeriod,
-		linkVault:             common.LinkVault(c),
+		linkVault:             linkVault,
 	}
 }
 

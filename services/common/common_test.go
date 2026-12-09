@@ -404,23 +404,28 @@ func TestLinksSaysAtStart(t *testing.T) {
 	}
 }
 
+// LINK_VAULT without Vault changes nothing, and the start line says why.
 func TestLinkVaultSaysAtStart(t *testing.T) {
 	hook := test.NewGlobal()
-	for i, args := range [][]string{nil, {"--" + LinkVaultFlag}} {
+	for _, c := range []struct {
+		flag, vault, want bool
+	}{{false, true, false}, {true, false, false}, {true, true, true}} {
 		fs := flag.NewFlagSet("test", flag.ContinueOnError)
 		for _, f := range RegisterFlags(nil) {
 			f.Apply(fs)
 		}
-		_ = fs.Parse(args)
-		if got := LinkVault(cli.NewContext(cli.NewApp(), fs, nil)); got != (i == 1) {
-			t.Errorf("LinkVault(%q) = %v", args, got)
+		if c.flag {
+			_ = fs.Parse([]string{"--" + LinkVaultFlag})
+		}
+		if got := LinkVault(cli.NewContext(cli.NewApp(), fs, nil), c.vault); got != c.want {
+			t.Errorf("LinkVault(flag %v, vault %v) = %v", c.flag, c.vault, got)
 		}
 	}
 	var got []string
 	for _, e := range hook.AllEntries() {
 		got = append(got, e.Message)
 	}
-	if strings.Join(got, "|") != "link vault: off, LINK_VAULT is not set|link vault: on" {
+	if strings.Join(got, "|") != "link vault: off, LINK_VAULT is not set|link vault: off, LINK_VAULT is set but Vault is not configured|link vault: on" {
 		t.Errorf("start lines %q", got)
 	}
 }

@@ -474,7 +474,7 @@ Every run logs `balance resync done` with `checked` / `changed` / `lowered`.
 
 ## Links (url-import Э3)
 
-A link (a resource whose ID is of the link class, `links.Is`) is pledged only under `LINK_VAULT` (flag `link-vault`), with Vault configured. `vault.New` says which at start: `link vault: on` or `link vault: off, LINK_VAULT is not set` (`common.LinkVault`). Without it `Vault.GetOrCreateResource` refuses a link first, before rest-api and the database, with `ErrLinkNoVault`: the JSON API answers 422 `link_vault`, the site `link.vaultOff`.
+A link (a resource whose ID is of the link class, `links.Is`) is pledged only under `LINK_VAULT` (flag `link-vault`), with Vault configured (`vault.Configured`: `VAULT_SERVICE_HOST`, the predicate `vault.NewApi` and so `vault.New` are nil by). Without Vault the flag changes nothing: no pledge slot on a link's page, no ToS 12.5 (`linkVaultEnabled`). `vault.New` says which at start, with Vault or without: `link vault: on`, `link vault: off, LINK_VAULT is not set` or `link vault: off, LINK_VAULT is set but Vault is not configured` (`common.LinkVault`). Without it `Vault.GetOrCreateResource` refuses a link first, before rest-api and the database, with `ErrLinkNoVault`: the JSON API answers 422 `link_vault`, the site `link.vaultOff`.
 
 A link's ID with upper-case letters is "not found" before rest-api is asked: the site does not lower the ID, and the Vault worker would take such an ID for a torrent's.
 

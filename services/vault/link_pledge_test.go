@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/pkg/errors"
+	"github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/api"
@@ -74,6 +75,24 @@ func TestGetOrCreateResourceRefusesLinks(t *testing.T) {
 		if !errors.Is(err, c.want) || calls.Load() != c.calls {
 			t.Errorf("%s: %v after %d rest-api calls, want %v after %d", c.name, err, calls.Load(), c.want, c.calls)
 		}
+	}
+}
+
+// LINK_VAULT without Vault: New is nil, and says at start that the flag
+// changes nothing.
+func TestNewSaysLinkVaultWithoutVault(t *testing.T) {
+	hook := test.NewGlobal()
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	for _, f := range RegisterFlags(RegisterApiFlags([]cli.Flag{cli.BoolFlag{Name: common.LinkVaultFlag}})) {
+		f.Apply(fs)
+	}
+	_ = fs.Parse([]string{"--" + common.LinkVaultFlag})
+	c := cli.NewContext(cli.NewApp(), fs, nil)
+	if v := New(c, NewApi(c, http.DefaultClient), nil, http.DefaultClient, nil, nil); v != nil {
+		t.Fatal("Vault without VAULT_SERVICE_HOST")
+	}
+	if e := hook.LastEntry(); e == nil || e.Message != "link vault: off, LINK_VAULT is set but Vault is not configured" {
+		t.Errorf("start line %v", e)
 	}
 }
 

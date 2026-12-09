@@ -73,15 +73,19 @@ type Api struct {
 	resourcesCache *lazymap.LazyMap[*Resource]
 }
 
+// Configured answers "is Vault configured here?" (VAULT_SERVICE_HOST):
+// NewApi, and so New, is nil exactly when it is not.
+func Configured(c *cli.Context) bool {
+	return c.String(apiHostFlag) != ""
+}
+
 // New creates a new Vault API client
 func NewApi(c *cli.Context, cl *http.Client) *Api {
-	host := c.String(apiHostFlag)
-
-	// Return nil if host is not configured
-	if host == "" {
+	if !Configured(c) {
 		return nil
 	}
 
+	host := c.String(apiHostFlag)
 	port := c.Int(apiPortFlag)
 	secure := c.Bool(apiSecureFlag)
 

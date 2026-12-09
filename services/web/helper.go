@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/vault"
 
 	"github.com/gin-gonic/gin"
 	"github.com/urfave/cli"
@@ -203,7 +204,7 @@ type Helper struct {
 	embedEnabled   bool
 	uploadsEnabled bool
 	linksEnabled   bool
-	// linkVaultEnabled: LINK_VAULT, see LinkVaultEnabled.
+	// linkVaultEnabled: LINK_VAULT with Vault, see LinkVaultEnabled.
 	linkVaultEnabled bool
 }
 
@@ -221,7 +222,7 @@ func NewHelper(c *cli.Context) *Helper {
 		embedEnabled:     embed.Enabled(c),
 		uploadsEnabled:   uploads.Enabled(c),
 		linksEnabled:     c.Bool(common.LinksFlag),
-		linkVaultEnabled: c.Bool(common.LinkVaultFlag),
+		linkVaultEnabled: c.Bool(common.LinkVaultFlag) && vault.Configured(c),
 	}
 }
 
@@ -237,8 +238,9 @@ func (s *Helper) LinksEnabled() bool {
 	return s.linksEnabled
 }
 
-// LinkVaultEnabled: LINK_VAULT: links may be saved to Vault here (url-import
-// Э3).
+// LinkVaultEnabled: LINK_VAULT with Vault configured: links may be saved to
+// Vault here (url-import Э3). The flag without Vault changes nothing; the
+// start line is vault.New's (common.LinkVault).
 // Template usage: {{ if linkVaultEnabled }}
 func (s *Helper) LinkVaultEnabled() bool {
 	return s.linkVaultEnabled

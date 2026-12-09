@@ -470,10 +470,15 @@ func Links(c *cli.Context) bool {
 // cannot check them, so the flag says it; without Vault it changes nothing.
 const LinkVaultFlag = "link-vault"
 
-// LinkVault is LINK_VAULT, and says so at start.
-func LinkVault(c *cli.Context) bool {
+// LinkVault is LINK_VAULT where Vault is configured (vault: vault.New is not
+// nil), and says so at start.
+func LinkVault(c *cli.Context, vault bool) bool {
 	if !c.Bool(LinkVaultFlag) {
 		log.Info("link vault: off, LINK_VAULT is not set")
+		return false
+	}
+	if !vault {
+		log.Info("link vault: off, LINK_VAULT is set but Vault is not configured")
 		return false
 	}
 	log.Info("link vault: on")
