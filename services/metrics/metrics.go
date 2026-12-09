@@ -384,6 +384,7 @@ var (
 		statusview.KeyVaultingOnly, statusview.KeyVaultingIdle, statusview.KeyVaulted, statusview.KeyVaultedTier,
 		statusview.KeyVaultedIdle, statusview.KeyVaultWait, statusview.KeyVaultMissing, statusview.KeyVaultFailed,
 		statusview.KeySourceCaching, statusview.KeySourceCached, statusview.KeySourceUnavailable,
+		statusview.KeyLinkCopying, statusview.KeyLinkCopied, statusview.KeyLinkCopyFailed,
 		"other",
 	}
 	statusModes = []string{statusview.ModeChain, statusview.ModeBadge, "other"}

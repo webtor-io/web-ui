@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/statusview"
 )
 
@@ -435,14 +435,13 @@ func TestStatusStream_LinkBannedReadsBlocked(t *testing.T) {
 }
 
 // A link's frames draw the source -- the chain while link-seeder reads it,
-// red once it refuses -- and Vault, which keeps no links, is never asked.
+// red once it refuses.
 func TestStatusStream_LinkFramesDrawTheSource(t *testing.T) {
 	node := newFakeNode(t, nil, func(n *fakeNode) {
 		n.rid = linkPageID
 		n.stats = []statFrame{{0, linkFrameJSON(43, "ok", 3355443)}, {2 * time.Second, linkFrameJSON(43, "unreachable", 0)}}
 	})
-	calls := &atomic.Int32{}
-	msgs := linkStream(t, node, blockingVault{calls})
+	msgs := linkStream(t, node, nil)
 	m := until(t, msgs, 5*time.Second, "the source moving", func(m map[string]any) bool { return get(m, "view", "key") == statusview.KeySourceCaching })
 	if get(m, "view", "mode") != statusview.ModeChain || get(m, "view", "nodes", 0, "kind") != "origin" {
 		t.Errorf("source_caching: %v", m["view"])
@@ -459,8 +458,21 @@ func TestStatusStream_LinkFramesDrawTheSource(t *testing.T) {
 	if get(m, "view", "bar", "mode") != "divider" || m["pieces"] != nil {
 		t.Errorf("no pieces: bar %v, pieces %v", get(m, "view", "bar"), m["pieces"])
 	}
-	if n := calls.Load(); n != 0 {
-		t.Errorf("Vault asked %d times for a link", n)
+}
+
+// A copy whose source is gone (url-import Э3): the stream says the copy, not
+// "source unavailable" -- with no LINK_VAULT anywhere: it gates pledges, not
+// what Vault holds. link-seeder's frames come without ~v, so they say gone.
+func TestStatusStream_LinkCopyOutranksTheSource(t *testing.T) {
+	node := newFakeNode(t, nil, func(n *fakeNode) {
+		n.rid = linkPageID
+		n.stats = []statFrame{{0, linkFrameJSON(43, "gone", 0)}}
+	})
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	msgs := linkStream(t, node, fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}})
+	m := until(t, msgs, 5*time.Second, "the copy", func(m map[string]any) bool { return get(m, "view", "key") == statusview.KeyLinkCopied })
+	if get(m, "view", "badge", "label") != "Vault copy of 2026-12-20" {
+		t.Errorf("badge %v", get(m, "view", "badge", "label"))
 	}
 }
 

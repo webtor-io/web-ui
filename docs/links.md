@@ -264,6 +264,15 @@ link read over http and a clip without a strong validator, and the page says
 why in place of the button. The copy is served by Vault's `~v` mod, which
 web-ui never builds or sees: docs/vault.md, "Links (url-import Э3)".
 
+A link's status reads Vault whenever Vault is configured, not by `LINK_VAULT`:
+copies play with the flag off (pledges closed, rollback step 1, `web-ui-alt`
+only during rollout step 5). The copy's states outrank the source's
+(`statusview.linkCopyKey`): `link_copying` (badge `link.vaultCopying`),
+`link_copied` ("Копия в Vault от YYYY-MM-DD", the day in UTC; without a date
+"В Vault") and `link_copy_failed` (`link.vaultFailed`). link-seeder's frames come
+without `~v` (TorrentStat), so for a link that lives only in its copy the source
+says `gone` while the page says the copy.
+
 ## Metrics
 
 - `webui_link_precheck_total{class}`: 13 classes, all series at 0 from the

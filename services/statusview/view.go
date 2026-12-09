@@ -71,6 +71,10 @@ const (
 	KeySourceCaching     = "source_caching"     // chain: Source ▸ Cache N% [▸ You]
 	KeySourceCached      = "source_cached"      // badge "In cache N%", nothing moves
 	KeySourceUnavailable = "source_unavailable" // the source refused; outranks the cache
+	// A link's copy in Vault (linkCopyKey, url-import Э3); outranks the source.
+	KeyLinkCopying    = "link_copying"     // Vault saves the file, queued or under way
+	KeyLinkCopied     = "link_copied"      // Vault keeps it: "Vault copy of <date>"
+	KeyLinkCopyFailed = "link_copy_failed" // the last attempt failed, Vault retries
 )
 
 // Modes: how a view is drawn.
@@ -367,12 +371,16 @@ type Torrent struct {
 	// 0..100, for the states whose own Progress is Vault's (vault_waiting,
 	// vault_failed); 0 when not known.
 	CacheProgress float64
-	// Link: a link's ID (links.Is) -- no swarm, no Vault; the source it reads
-	// from stands in the swarm's slot (linkKey, originNode).
+	// Link: a link's ID (links.Is) -- no swarm; Vault only for its copy
+	// (linkCopyKey, url-import Э3); the source it reads from stands in the
+	// swarm's slot (linkKey, originNode).
 	Link bool
 	// Host is the source's host (link-seeder's frame; the page's rest-api
 	// link on SSR).
 	Host string
+	// VaultedOn is the day Vault saved the resource, YYYY-MM-DD in UTC; ""
+	// not known.
+	VaultedOn string
 	// SourceState: "" not known yet, "ok", or the refusal class
 	// (link-seeder's X-Link-Error, web-ui's own "blocked").
 	SourceState string
@@ -566,6 +574,9 @@ func (b *builder) speed(v float64) string { return speedLabel(b.in.Loc, b.in.Lan
 // -- its fact, or its box still held (capped).
 func key(t Torrent, v Viewer, capMbps float64, swarmMoves bool) string {
 	if t.Link {
+		if k := linkCopyKey(t.State); k != "" {
+			return k
+		}
 		return linkKey(t, v, swarmMoves)
 	}
 	present := takesPart(v)
@@ -673,9 +684,25 @@ func key(t Torrent, v Viewer, capMbps float64, swarmMoves bool) string {
 	return KeyIdleTorrent
 }
 
-// linkKey is key() for a link: no swarm, no Vault. The source's refusal
-// outranks the cache: link-seeder serves even a cached chunk only after the
-// source confirmed its version, and never for a banned or denied ID.
+// linkCopyKey is a link's copy in Vault (url-import Э3), "" without one.
+// Vault's facts outrank the source's, as a torrent's do: link-seeder reads
+// the source without ~v, and a copy whose source is gone still plays.
+func linkCopyKey(state string) string {
+	switch state {
+	case "vaulting", "vault_waiting":
+		return KeyLinkCopying
+	case "vaulted":
+		return KeyLinkCopied
+	case "vault_failed":
+		return KeyLinkCopyFailed
+	}
+	return ""
+}
+
+// linkKey is key() for a link without a copy: no swarm, no Vault. The
+// source's refusal outranks the cache: link-seeder serves even a cached chunk
+// only after the source confirmed its version, and never for a banned or
+// denied ID.
 func linkKey(t Torrent, v Viewer, swarmMoves bool) string {
 	present := takesPart(v)
 	limited := present && capped(v)
@@ -944,7 +971,7 @@ func (b *builder) sourceNode() Node {
 		vault.Tone = "warn"
 		vault.Value = b.t("resource.status.chain.vaultRetrying")
 		return vault
-	case b.key == KeyVaulted || b.key == KeyVaultedTier || b.key == KeyVaultedIdle:
+	case b.key == KeyVaulted || b.key == KeyVaultedTier || b.key == KeyVaultedIdle || b.key == KeyLinkCopied:
 		vault.Value = b.t("resource.status.chain.saved")
 		return vault
 	case b.key == KeyUnknown:
@@ -1074,6 +1101,14 @@ func (b *builder) badge() Badge {
 		// Vault's purple and its layers, as approved (2026-09-25); the old
 		// one was the green shield.
 		return Badge{Tone: "vault", Icon: "vault", Label: b.t("resource.status.vaulted")}
+	case b.key == KeyLinkCopying:
+		return Badge{Tone: "vault", Icon: "up", Pulse: true, Label: b.t("link.vaultCopying")}
+	case b.key == KeyLinkCopied && t.VaultedOn != "":
+		return Badge{Tone: "vault", Icon: "vault", Label: b.td("link.vaultCopied", map[string]any{"Date": t.VaultedOn})}
+	case b.key == KeyLinkCopied:
+		return Badge{Tone: "vault", Icon: "vault", Label: b.t("resource.status.vaulted")}
+	case b.key == KeyLinkCopyFailed:
+		return Badge{Tone: "warn", Icon: "warn", Label: b.t("resource.status.vault_failed")}
 	case b.key == KeySourceUnavailable:
 		l := b.t("resource.status.sourceUnavailable")
 		if r := linkReasonKey(t.SourceState); r != "" {
@@ -1148,6 +1183,10 @@ func (b *builder) hint() string {
 	t := b.in.Torrent
 	missing := map[string]any{"Pct": availPct(t.Availability)}
 	switch {
+	case b.key == KeyLinkCopied:
+		return b.t("link.vaultCopiedHint")
+	case b.key == KeyLinkCopyFailed:
+		return b.t("link.vaultFailed")
 	case b.key == KeySourceUnavailable:
 		return b.t(LinkHintKey(t.SourceState))
 	case b.key == KeyStalled && t.Link:
@@ -1436,6 +1475,9 @@ func (b *builder) details(v *View) Details {
 		// The site the file is read from, and a cache that keeps it a day.
 		swarm.Key, swarm.Label, swarm.Sub = "origin", v.Nodes[0].Name, b.originSub()
 		source.Sub = b.t("resource.status.details.linkCacheSub")
+		if b.key == KeyLinkCopied {
+			source.Sub = b.t("link.vaultCopiedHint")
+		}
 	}
 	you := Row{Show: v.Nodes[2].Show, Key: "you", Label: b.t("resource.status.details.you"), Value: v.Segs[1].Speed}
 	if you.Show {

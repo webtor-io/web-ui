@@ -120,6 +120,9 @@ type TorrentStatus struct {
 	// restLink: rest-api's link field (nil: not read) -- whether it is a
 	// clip, and with a strong ETag (statusview.Torrent.Clip/Strong).
 	restLink *api.ResourceLink
+	// vaultedAt: when Vault saved the resource (nil: not known) --
+	// statusview.Torrent.VaultedOn, a link's "Vault copy of <date>".
+	vaultedAt *time.Time
 }
 
 // movingFor: the swarm moves while its bytes arrive -- Completed grew at most
@@ -497,7 +500,7 @@ func resolveVaultState(dbResource *vaultModels.Resource, apiResource *vault.Reso
 		return &TorrentStatus{State: "idle"}
 	}
 	if dbResource.Vaulted {
-		return &TorrentStatus{State: "vaulted"}
+		return &TorrentStatus{State: "vaulted", vaultedAt: dbResource.VaultedAt}
 	}
 	if !dbResource.Funded {
 		return &TorrentStatus{State: "idle"}
@@ -547,26 +550,25 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 	return (&TorrentStatus{State: "caching", Progress: progress}).withSwarm(stats)
 }
 
-// prepareInitialStatus computes the initial status for SSR (vault DB only, no SSE connection).
-// A link's is idle with its source's host (link, rest-api's; nil: none):
-// Vault keeps no links.
+// prepareInitialStatus computes the initial status for SSR (vault DB only, no
+// SSE connection). A link's carries its source's host (link, rest-api's; nil:
+// none) and its copy's state, Vault's word as a torrent's (url-import Э3).
 func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string, link *api.ResourceLink) *TorrentStatus {
+	st := &TorrentStatus{State: "idle"}
+	if s.statusVault != nil {
+		if db, err := s.statusVault.GetResource(ctx, resourceID); err != nil {
+			log.WithError(err).Warn("failed to get vault resource for initial status")
+		} else {
+			st = resolveStatus(db, nil, nil)
+		}
+	}
 	if links.Is(resourceID) {
-		st := &TorrentStatus{State: "idle", link: true, restLink: link}
+		st.link, st.restLink = true, link
 		if link != nil {
 			st.host = link.Host
 		}
-		return st
 	}
-	if s.statusVault == nil {
-		return &TorrentStatus{State: "idle"}
-	}
-	dbResource, err := s.statusVault.GetResource(ctx, resourceID)
-	if err != nil {
-		log.WithError(err).Warn("failed to get vault resource for initial status")
-		return &TorrentStatus{State: "idle"}
-	}
-	return resolveStatus(dbResource, nil, nil)
+	return st
 }
 
 // status is the SSE endpoint handler for real-time torrent status updates.
@@ -843,7 +845,7 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 	if t.swarmStill {
 		rate = 0
 	}
-	return statusview.Torrent{
+	tr := statusview.Torrent{
 		State:             t.State,
 		Pending:           pending,
 		Progress:          t.Progress,
@@ -870,6 +872,11 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		Clip:              t.restLink != nil && t.restLink.Kind == api.LinkKindClip,
 		Strong:            t.restLink != nil && t.restLink.Strong,
 	}
+	// ISO, as chargeDate: one format every locale reads the same way.
+	if t.vaultedAt != nil {
+		tr.VaultedOn = t.vaultedAt.UTC().Format("2006-01-02")
+	}
+	return tr
 }
 
 // debugStatus is the dev-only override for the status: with
@@ -1152,8 +1159,8 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 	}
 
 	// Fetch vault state before first send to avoid idle→vaulted flicker.
-	// Vault keeps no links: a link's status never asks it.
-	vaultOn := s.statusVault != nil && !links.Is(resourceID)
+	// A link's too: its copy (url-import Э3), whatever LINK_VAULT says.
+	vaultOn := s.statusVault != nil
 	if vaultOn {
 		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
 	}

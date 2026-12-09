@@ -289,16 +289,22 @@ func TestPrepareInitialStatus_NoVault(t *testing.T) {
 	}
 }
 
-// The page of a link renders its source (the host from rest-api's link) and
-// asks Vault nothing: Vault keeps no links.
-func TestPrepareInitialStatus_LinkAsksNoVault(t *testing.T) {
+// A link's page reads its copy from Vault whatever LINK_VAULT says -- copies
+// play with it off (url-import Э3) -- and keeps its source's host; a read
+// that fails leaves the source's idle status.
+func TestPrepareInitialStatus_LinkReadsItsCopy(t *testing.T) {
+	at := time.Date(2026, 12, 21, 1, 30, 0, 0, time.FixedZone("MSK", 3*3600)) // 2026-12-20 in UTC
+	link := &api.ResourceLink{Kind: "direct", Host: "files.example.org", Secure: true}
+	h := &Handler{statusVault: fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}}}
+	if tr := h.prepareInitialStatus(context.Background(), linkPageID, link).viewTorrent(true); tr.State != "vaulted" || !tr.Link || tr.Host != "files.example.org" || tr.VaultedOn != "2026-12-20" {
+		t.Errorf("copied: %+v", tr)
+	}
 	calls := &atomic.Int32{}
-	h := &Handler{statusVault: blockingVault{calls}}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	h = &Handler{statusVault: blockingVault{calls}}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	st := h.prepareInitialStatus(ctx, linkPageID, &api.ResourceLink{Kind: "direct", Host: "files.example.org"})
-	if st.State != "idle" || !st.link || st.host != "files.example.org" || calls.Load() != 0 {
-		t.Errorf("%+v, Vault asked %d times", st, calls.Load())
+	if st := h.prepareInitialStatus(ctx, linkPageID, link); st.State != "idle" || !st.link || st.host != "files.example.org" || calls.Load() != 1 {
+		t.Errorf("Vault down: %+v, asked %d times", st, calls.Load())
 	}
 }
 

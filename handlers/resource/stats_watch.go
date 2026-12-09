@@ -302,7 +302,13 @@ func (w *statsWatch) tick(now time.Time) {
 // stream's half of it -- the view's hold has the other (statusLoop).
 func (w *statsWatch) status(db *vaultModels.Resource, apiRes *vault.Resource, now time.Time) *TorrentStatus {
 	if w.link {
-		return w.linkStatus()
+		st := w.linkStatus()
+		// A link's copy in Vault (url-import Э3): Vault's state over the
+		// source's, its host and word kept for the details.
+		if v := resolveVaultState(db, apiRes); v.State != "idle" {
+			st.State, st.Progress, st.vaultedAt = v.State, v.Progress, v.vaultedAt
+		}
+		return st
 	}
 	if w.last != nil {
 		// Zero over a closed stream too: we do not know, as for the
