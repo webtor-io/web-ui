@@ -9,12 +9,12 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/thumbnail"
-	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -36,8 +36,8 @@ type Handler struct {
 	// winbackTrialEndedFrom: a cancelled trial earns the winback letter from
 	// this instant on; zero keeps that reason off.
 	winbackTrialEndedFrom time.Time
-	// up deletes a banned upload's files on the seeder; nil while uploads are off.
-	up *uploads.Service
+	// api deletes a banned upload's files on the seeder through rest-api (api.DeleteUpload).
+	api *api.Api
 	// thumb erases a banned or evicted upload's pictures; nil without a thumbnail bucket.
 	thumb *thumbnail.Service
 	// ci follows the seeder's cache events (cached.go); nil leaves them unread.
@@ -49,7 +49,7 @@ type Handler struct {
 }
 
 func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Claims, ns *notification.Service,
-	billing notification.Billing, offers *offer.Service, index *cache_index.CacheIndex, up *uploads.Service,
+	billing notification.Billing, offers *offer.Service, index *cache_index.CacheIndex, a *api.Api,
 	thumb *thumbnail.Service) *Handler {
 	if !c.Bool(useEventHandlerFlag) {
 		return nil
@@ -67,7 +67,7 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 		ns:      ns,
 		billing: billing,
 		offers:  offers,
-		up:      up,
+		api:     a,
 		thumb:   thumb,
 		done:    make(chan struct{}),
 

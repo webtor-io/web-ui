@@ -398,6 +398,23 @@ func TestReserveSecondTab(t *testing.T) {
 	}
 }
 
+// A new upload's limit is counted before rest-api gives its ID (М2.2): the
+// empty ID weighs what a fresh one does and writes no row.
+func TestReserveWithoutID(t *testing.T) {
+	s, db, f := newEnv(t)
+	u := newUser(t, db)
+	f.set(idA, ok(3*gib))
+	row(t, db, u, idA, 3*gib, expired, "NULL")
+	limE, usedE := issue(t, s, db, u, "", 0, FreeCap)
+	if hasReserve(t, db, u, "") {
+		t.Fatal(`a reserve row under ""`)
+	}
+	limN, usedN := issue(t, s, db, u, uid(0x9), 0, FreeCap)
+	if limE != limN || usedE != usedN || limE != FreeCap-3*gib || usedE != 3*gib {
+		t.Errorf(`"": lim %d, used %d; a fresh ID: lim %d, used %d; want both %d, %d`, limE, usedE, limN, usedN, FreeCap-3*gib, 3*gib)
+	}
+}
+
 func TestCheckDuringIssue(t *testing.T) {
 	s, db, f := newEnv(t)
 	for _, c := range []struct {

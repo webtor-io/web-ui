@@ -14,8 +14,8 @@ import (
 
 const (
 	// resourceBannedRetry: a Nak without a delay is a hot loop, and the
-	// handler fails for as long as uploads are off or the proxy or the
-	// storage is down.
+	// handler fails for as long as rest-api, the proxy or the storage is
+	// down, or upload calls are off.
 	resourceBannedRetry = 30 * time.Second
 	// resourceBannedTimeout bounds a banned upload's delete and erasure: a
 	// hung proxy must not hold every ban behind it.
@@ -72,13 +72,9 @@ func (h *Handler) resourceBanned(data []byte) error {
 // pictures — before PurgeResourceByID, while the thumbnail rows still name the
 // objects. A repeat finds the files gone (410, no error) and erases again.
 func (h *Handler) bannedUpload(id string) error {
-	if h.up == nil {
-		log.WithField("infohash", id).Warn("resource.banned for an upload while uploads are off: its files stay on the seeder")
-		return errors.New("uploads are off: the upload's files are not deleted")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), resourceBannedTimeout)
 	defer cancel()
-	if _, err := h.up.Delete(ctx, id); err != nil {
+	if _, err := h.api.DeleteUpload(ctx, id); err != nil {
 		return errors.Wrapf(err, "failed to delete banned upload infohash=%s", id)
 	}
 	if err := h.thumb.Erase(ctx, id); err != nil {

@@ -146,20 +146,25 @@ func TestUploadPledgeSeals(t *testing.T) {
 	if err != nil || res == nil || res.RequiredVP != 1 {
 		t.Fatalf("GetOrCreateResource = %v, %v; want the resource at 1 VP", res, err)
 	}
-	want := []string{"GET /resource", "PUT /" + uploadHash + "/", "GET /resource"}
+	want := []string{"GET /resource", "PUT /internal/uploads/" + uploadHash, "GET /resource"}
 	if got := e.journal(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("journal %v, want %v", got, want)
 	}
 	e.mu.Lock()
 	token := e.tokens[0]
 	e.mu.Unlock()
-	c := &api.Claims{}
+	// The seal's X-Token: web-ui's own claims, the upload only in the path.
+	c := jwt.MapClaims{}
 	if _, err := jwt.ParseWithClaims(token, c, func(*jwt.Token) (any, error) { return []byte("test"), nil }); err != nil {
-		t.Fatalf("the seal's token: %v", err)
+		t.Fatalf("the seal's X-Token: %v", err)
 	}
-	if !c.Internal || c.Hash != uploadHash || c.Up != "add" || c.Lim != 1 || c.Uid != "" {
-		t.Errorf("the seal's token: internal %v, hash %q, up %q, lim %d, uid %q; want web-ui's service token for the upload",
-			c.Internal, c.Hash, c.Up, c.Lim, c.Uid)
+	if c["internal"] != true {
+		t.Errorf("the seal's X-Token: internal %v, want true", c["internal"])
+	}
+	for _, k := range []string{"uid", "hash", "up", "lim"} {
+		if v, ok := c[k]; ok {
+			t.Errorf("the seal's X-Token carries %s %v", k, v)
+		}
 	}
 	if after, _ := reserveRow(t, e, u, uploadHash); after != before {
 		t.Errorf("reserve row %s, was %s", after, before)
@@ -212,7 +217,7 @@ func TestUploadPledgeSealGone(t *testing.T) {
 // A failed seal is no pledge; once the seeder answers, the pledge goes.
 func TestUploadPledgeSealFails(t *testing.T) {
 	e := newUIDsEnv(t)
-	e.setSealStatus(http.StatusInternalServerError)
+	e.setSealStatus(http.StatusBadGateway)
 
 	if _, err := e.pledgeUpload(t); err == nil || errors.Is(err, ErrResourceNotFound) {
 		t.Fatalf("err = %v, want the seal's failure", err)
@@ -377,16 +382,19 @@ func TestUploadPledgeUpperCase(t *testing.T) {
 	}
 }
 
-// Without uploads there is no seal, so there is no pledge.
-func TestUploadPledgeUploadsOff(t *testing.T) {
-	e := newUIDsEnv(t)
-	e.s.WithUploads(nil)
+// Without upload calls — no secret, or rest-api through RapidAPI — there is
+// no seal, so there is no pledge; UPLOAD_URL plays no part.
+func TestUploadPledgeUploadCallsOff(t *testing.T) {
+	e := newUIDsEnv(t, "--webtor-secret=")
 
-	if _, err := e.pledgeUpload(t); err == nil {
-		t.Fatal("no error")
+	if _, err := e.pledgeUpload(t); !errors.Is(err, api.ErrUploadCallsOff) {
+		t.Fatalf("err = %v, want ErrUploadCallsOff", err)
 	}
 	if n := e.resourceRows(t, uploadHash); n != 0 {
 		t.Errorf("%d vault.resource rows", n)
+	}
+	if n := e.puts(); n != 0 {
+		t.Errorf("%d PUTs", n)
 	}
 }
 

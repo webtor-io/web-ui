@@ -125,7 +125,7 @@ func (h *Handler) deleteUpload(ctx context.Context, u *auth.User, ac *api.Claims
 			}
 		}
 	}
-	tombstoned, err := h.up.Delete(ctx, id)
+	tombstoned, err := h.api.DeleteUpload(ctx, id)
 	if err != nil {
 		return err
 	}

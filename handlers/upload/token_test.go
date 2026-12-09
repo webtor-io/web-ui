@@ -3,6 +3,7 @@ package upload
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +21,8 @@ import (
 	"github.com/go-pg/pg/v10"
 	"github.com/golang-jwt/jwt/v5"
 	uuid "github.com/satori/go.uuid"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 	proto "github.com/webtor-io/claims-provider/proto"
 
@@ -50,15 +54,28 @@ type reply struct {
 
 func ok(n int64) reply { return reply{status: http.StatusOK, reserved: n} }
 
+const tokenDrop = -1 // fakeRest drops the token request's connection
+
 // fakeRest is rest-api's /resource/<id>, counting requests. An ID with no
-// reply set answers 503.
+// reply set answers 503. It is also POST /internal/uploads/token, counted
+// apart: it signs what it is sent, as rest-api does, unless tokenStatus is
+// set; tokenHold keeps the answer that long, or until the caller goes.
 type fakeRest struct {
+	t       *testing.T
 	mu      sync.Mutex
 	calls   int
 	replies map[string]reply
+
+	tokens      int
+	tokenStatus int
+	tokenHold   time.Duration
 }
 
 func (f *fakeRest) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/internal/uploads/token" && r.Method == http.MethodPost {
+		f.serveToken(w, r)
+		return
+	}
 	id, _ := strings.CutPrefix(r.URL.Path, "/resource/")
 	f.mu.Lock()
 	f.calls++
@@ -77,6 +94,87 @@ func (f *fakeRest) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		res["reserved"] = rp.reserved
 	}
 	_ = json.NewEncoder(w).Encode(res)
+}
+
+// serveToken checks the body against the contract (§1.2), gives a new
+// upload the next uid(0xf000+n), and signs the viewer's claims bound to the
+// ID under "test".
+func (f *fakeRest) serveToken(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	n := f.tokens
+	f.tokens++
+	status, hold := f.tokenStatus, f.tokenHold
+	f.mu.Unlock()
+	var body struct {
+		ID     string `json:"id"`
+		Up     string `json:"up"`
+		Lim    int64  `json:"lim"`
+		Exp    int64  `json:"exp"`
+		Viewer struct {
+			UID           string `json:"uid"`
+			SessionID     string `json:"sessionID"`
+			Domain        string `json:"domain"`
+			Role          string `json:"role"`
+			Rate          string `json:"rate"`
+			Agent         string `json:"agent"`
+			RemoteAddress string `json:"remoteAddress"`
+		} `json:"viewer"`
+	}
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(&body); err != nil || (body.Up == "new") != (body.ID == "") {
+		f.t.Errorf("token request: %v, up %q, id %q", err, body.Up, body.ID)
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":"upload token: body"}`)
+		return
+	}
+	if hold > 0 {
+		select {
+		case <-time.After(hold):
+		case <-r.Context().Done():
+			return
+		}
+	}
+	switch status {
+	case 0:
+	case tokenDrop:
+		panic(http.ErrAbortHandler)
+	default:
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, `{"error":"x"}`)
+		return
+	}
+	id := body.ID
+	if id == "" {
+		id = uid(0xf000 + n)
+	}
+	v := body.Viewer
+	c := api.Claims{Rate: v.Rate, Role: v.Role, SessionID: v.SessionID, Domain: v.Domain, Agent: v.Agent,
+		RemoteAddress: v.RemoteAddress, Uid: v.UID, Hash: id, Up: body.Up, Lim: body.Lim,
+		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Unix(body.Exp, 0))}}
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, &c).SignedString([]byte("test"))
+	if err != nil {
+		f.t.Error(err)
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": id, "token": token})
+}
+
+func (f *fakeRest) setToken(status int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tokenStatus = status
+}
+
+func (f *fakeRest) holdToken(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tokenHold = d
+}
+
+func (f *fakeRest) tokenCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.tokens
 }
 
 func (f *fakeRest) set(id string, r reply) {
@@ -105,7 +203,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	e := &env{db: pgtest.Start(t), rest: &fakeRest{replies: map[string]reply{}}}
+	e := &env{db: pgtest.Start(t), rest: &fakeRest{t: t, replies: map[string]reply{}}}
 	srv := httptest.NewServer(e.rest)
 	t.Cleanup(srv.Close)
 	u, _ := url.Parse(srv.URL)
@@ -178,7 +276,12 @@ type grant struct {
 // issued is the 200 answer to body, with its token's claims.
 func (e *env) issued(t *testing.T, body string) *grant {
 	t.Helper()
-	w := e.post(t, body)
+	return grantOf(t, body, e.post(t, body))
+}
+
+// grantOf is w, the 200 answer to body, with its token's claims.
+func grantOf(t *testing.T, body string, w *httptest.ResponseRecorder) *grant {
+	t.Helper()
 	if w.Code != http.StatusOK {
 		t.Fatalf("%s: %d %s, want 200", body, w.Code, w.Body)
 	}
@@ -516,4 +619,148 @@ func TestTokenForID(t *testing.T) {
 			t.Errorf("gone at %v, want NULL", r.GoneAt)
 		}
 	})
+}
+
+// rest-api failing the token — below M1, refusing, failing, the connection
+// dropped — is 503 to the browser, which retries "No connection" (contract
+// К4), never 500 or rest-api's own status; and it leaves no row: a new
+// upload's none, a renewal's reserve as it was (§7 п. 2).
+func TestTokenRestAPIFails(t *testing.T) {
+	e := newEnv(t)
+	hook := logtest.NewGlobal()
+	t.Cleanup(hook.Reset)
+	for n, status := range []int{400, 403, 404, 500, 502, 503, tokenDrop} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			e.signIn(t, tier(0))
+			x := uid(0x500 + n)
+			e.row(t, x, gib, live, "NULL")
+			e.rest.set(x, ok(gib))
+			e.rest.setToken(status)
+			t.Cleanup(func() { e.rest.setToken(0) })
+			before := e.reserve(t, x)
+			res0, lib0, rsv0 := e.rows(t)
+			hook.Reset()
+			for _, body := range []string{`{"name":"Failed","want":1}`, `{"id":"` + x + `","want":1}`} {
+				if w := e.post(t, body); w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "token") {
+					t.Errorf("%s: %d %s, want 503 without a token", body, w.Code, w.Body)
+				}
+			}
+			if res, lib, rsv := e.rows(t); res != res0 || lib != lib0 || rsv != rsv0 {
+				t.Errorf("rows %d %d %d, want %d %d %d", res, lib, rsv, res0, lib0, rsv0)
+			}
+			if after := e.reserve(t, x); !reflect.DeepEqual(after, before) {
+				t.Errorf("reserve %+v, was %+v", after, before)
+			}
+			warned := 0
+			for _, en := range hook.AllEntries() {
+				if en.Message == "failed to issue an upload token" && strings.Contains(fmt.Sprint(en.Data[log.ErrorKey]), "upload token:") {
+					warned++
+				}
+			}
+			if warned != 2 {
+				t.Errorf("%d warnings with the token's error, want 2: %v", warned, hook.AllEntries())
+			}
+		})
+	}
+}
+
+// rest-api gave the token, then the rows failed: the browser gets no token
+// and nothing stays (contract §3.4) -- a token without its reserve row would
+// be outside the quota and outside the account's deletion.
+func TestTokenRowsFailAfterGrant(t *testing.T) {
+	e := newEnv(t)
+	e.signIn(t, tier(0))
+	orig := createUpload
+	t.Cleanup(func() { createUpload = orig })
+	createUpload = func(ctx context.Context, db pg.DBI, uID uuid.UUID, id, name string) error {
+		if err := orig(ctx, db, uID, id, name); err != nil {
+			return err
+		}
+		return errors.New("disk full")
+	}
+	res0, lib0, rsv0 := e.rows(t)
+	tokens := e.rest.tokenCount()
+	if w := e.post(t, `{"name":"Name","want":1}`); w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "token") {
+		t.Errorf("%d %s, want 500 without a token", w.Code, w.Body)
+	}
+	if res, lib, rsv := e.rows(t); res != res0 || lib != lib0 || rsv != rsv0 {
+		t.Errorf("rows %d %d %d, want %d %d %d", res, lib, rsv, res0, lib0, rsv0)
+	}
+	if n := e.rest.tokenCount() - tokens; n != 1 {
+		t.Errorf("rest-api asked for %d tokens, want 1", n)
+	}
+}
+
+// Two tabs create an upload at once. The second waits for the account's
+// lock while the first is at rest-api, then sees the first one's reserve:
+// two IDs, 6 GiB and the 4 GiB left of the free 10.
+func TestTokenTwoNewUploads(t *testing.T) {
+	e := newEnv(t)
+	e.signIn(t, tier(0))
+	e.rest.holdToken(200 * time.Millisecond)
+	bodies := []string{`{"name":"T0","want":6442450944}`, `{"name":"T1","want":6442450944}`}
+	ws := make([]*httptest.ResponseRecorder, len(bodies))
+	var wg sync.WaitGroup
+	for i, body := range bodies {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ws[i] = e.post(t, body)
+		}()
+	}
+	wg.Wait()
+	var lims []int64
+	ids := map[string]bool{}
+	for i, body := range bodies {
+		g := grantOf(t, body, ws[i])
+		if !uploads.Owned(g.ID) || ids[g.ID] {
+			t.Errorf("%s: id %q, not an upload of kind 0 or given twice", body, g.ID)
+		}
+		ids[g.ID] = true
+		lims = append(lims, g.claims.Lim)
+		if r := e.reserve(t, g.ID); r == nil || r.ReservedBytes != g.claims.Lim {
+			t.Errorf("%s: reserve %+v, want %d", body, r, g.claims.Lim)
+		}
+		if _, lib := e.named(t, fmt.Sprintf("T%d", i)); lib != 1 {
+			t.Errorf("%s: %d library rows, want 1", body, lib)
+		}
+	}
+	slices.Sort(lims)
+	if want := []int64{4 * gib, 6 * gib}; !slices.Equal(lims, want) {
+		t.Errorf("lims %v, want %v", lims, want)
+	}
+}
+
+// rest-api hangs: the browser gets 503 at grantTimeout, nothing is written,
+// and the account's lock is free for the next request.
+func TestTokenRestAPIHangs(t *testing.T) {
+	e := newEnv(t)
+	hook := logtest.NewGlobal()
+	t.Cleanup(hook.Reset)
+	was := grantTimeout
+	grantTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { grantTimeout = was })
+	e.signIn(t, tier(0))
+	e.rest.holdToken(2 * time.Second)
+	_, _, rsv0 := e.rows(t)
+	start := time.Now()
+	if w := e.post(t, `{"name":"Slow","want":1}`); w.Code != http.StatusServiceUnavailable || time.Since(start) >= time.Second {
+		t.Errorf("%d after %v, want 503 within a second", w.Code, time.Since(start))
+	}
+	if res, lib := e.named(t, "Slow"); res+lib != 0 {
+		t.Errorf("rows named Slow: resource %d, library %d", res, lib)
+	}
+	if _, _, rsv := e.rows(t); rsv != rsv0 {
+		t.Errorf("reserve rows %d, want %d", rsv, rsv0)
+	}
+	warned := false
+	for _, en := range hook.AllEntries() {
+		s := fmt.Sprint(en.Data[log.ErrorKey])
+		warned = warned || en.Message == "failed to issue an upload token" && strings.Contains(s, "upload token:") && strings.Contains(s, "context deadline exceeded")
+	}
+	if !warned {
+		t.Errorf("no warning with the token's deadline: %v", hook.AllEntries())
+	}
+	e.rest.holdToken(0)
+	e.issued(t, `{"name":"Next","want":1}`)
 }
