@@ -47,7 +47,7 @@
     "home.placeholder_links": "Link magnet, infohash o link…",
     "home.placeholder_posts": "Magnet, infohash o link a una pagina, un file o un post…",
     "home.accepts": "Link magnet, file .torrent, pagine di torrent e file video — guarda e scarica.",
-    "home.acceptsPosts": "Link magnet, file .torrent, pagine di torrent, file video e i tuoi post su {{.Platforms}} — guarda e scarica.",
+    "home.acceptsPosts": "Link magnet, file .torrent, pagine di torrent, file video e i tuoi post e clip su {{.Platforms}} — guarda e scarica.",
     "home.listSeparator": ", ",
     "home.search": "Cerca",
     "home.open": "Apri",

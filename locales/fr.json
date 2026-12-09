@@ -47,7 +47,7 @@
     "home.placeholder_links": "Lien magnet, infohash ou lien…",
     "home.placeholder_posts": "Magnet, infohash ou lien vers une page, un fichier ou une publication…",
     "home.accepts": "Liens magnet, fichiers .torrent, pages de torrents et fichiers vidéo — regardez et téléchargez.",
-    "home.acceptsPosts": "Liens magnet, fichiers .torrent, pages de torrents, fichiers vidéo et vos publications sur {{.Platforms}} — regardez et téléchargez.",
+    "home.acceptsPosts": "Liens magnet, fichiers .torrent, pages de torrents, fichiers vidéo et vos publications et clips sur {{.Platforms}} — regardez et téléchargez.",
     "home.listSeparator": ", ",
     "home.search": "Rechercher",
     "home.open": "Ouvrir",

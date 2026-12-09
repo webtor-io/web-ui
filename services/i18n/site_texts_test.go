@@ -176,13 +176,13 @@ func TestOwnContentCopy(t *testing.T) {
 	locales := localeFiles(t)
 	owner := map[string]map[string]string{
 		"en": {
-			"home.acceptsPosts":         "Magnet links, .torrent files, torrent pages, video files and your posts on {{.Platforms}} — watch and download.",
+			"home.acceptsPosts":         "Magnet links, .torrent files, torrent pages, video files and your posts and clips on {{.Platforms}} — watch and download.",
 			"tool.platform.title":       "{{.Platform}} Video Downloader",
 			"tool.platform.benefit":     "Save Your Own Videos from {{.Platform}} Posts",
 			"tool.platform.description": "Paste a link to your public {{.Platform}} post: watch the video right in the browser or download the file. Nothing to install, no {{.Platform}} account needed.",
 		},
 		"ru": {
-			"home.acceptsPosts":         "Магнет-ссылки, .torrent-файлы, страницы раздач, видеофайлы и ваши посты в {{.Platforms}} — смотрите и скачивайте.",
+			"home.acceptsPosts":         "Магнет-ссылки, .torrent-файлы, страницы раздач, видеофайлы и ваши посты и клипы в {{.Platforms}} — смотрите и скачивайте.",
 			"tool.platform.title":       "Скачать видео из {{.Platform}}",
 			"tool.platform.benefit":     "Сохраните свои ролики из постов в {{.Platform}}",
 			"tool.platform.description": "Вставьте ссылку на свой публичный пост в {{.Platform}} — ролик откроется прямо в браузере, его можно посмотреть или скачать. Ничего не нужно устанавливать, аккаунт в {{.Platform}} не нужен.",

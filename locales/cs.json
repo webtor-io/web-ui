@@ -47,7 +47,7 @@
     "home.placeholder_links": "Magnet odkaz, infohash nebo odkaz…",
     "home.placeholder_posts": "Magnet, infohash nebo odkaz na stránku, soubor či příspěvek…",
     "home.accepts": "Magnet odkazy, soubory .torrent, stránky s torrenty a video soubory — sleduj a stahuj.",
-    "home.acceptsPosts": "Magnet odkazy, soubory .torrent, stránky s torrenty, video soubory a tvoje příspěvky ze služeb {{.Platforms}} — sleduj a stahuj.",
+    "home.acceptsPosts": "Magnet odkazy, soubory .torrent, stránky s torrenty, video soubory a tvoje příspěvky a klipy ze služeb {{.Platforms}} — sleduj a stahuj.",
     "home.listSeparator": ", ",
     "home.search": "Hledat",
     "home.open": "Otevřít",

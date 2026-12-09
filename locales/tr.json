@@ -47,7 +47,7 @@
     "home.placeholder_links": "Magnet bağlantısı, infohash veya bağlantı…",
     "home.placeholder_posts": "Magnet, infohash ya da bir sayfa, dosya veya gönderi bağlantısı…",
     "home.accepts": "Magnet linkleri, .torrent dosyaları, torrent sayfaları ve video dosyaları — izle ve indir.",
-    "home.acceptsPosts": "Magnet linkleri, .torrent dosyaları, torrent sayfaları, video dosyaları ve {{.Platforms}} üzerindeki kendi gönderilerin — izle ve indir.",
+    "home.acceptsPosts": "Magnet linkleri, .torrent dosyaları, torrent sayfaları, video dosyaları ve {{.Platforms}} üzerindeki kendi gönderilerin ve kliplerin — izle ve indir.",
     "home.listSeparator": ", ",
     "home.search": "Ara",
     "home.open": "Aç",

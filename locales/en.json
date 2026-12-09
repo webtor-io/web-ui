@@ -53,7 +53,7 @@
     "@home.accepts": "Line under the home page field: what it opens. No service names",
     "home.accepts": "Magnet links, .torrent files, torrent pages and video files — watch and download.",
     "@home.acceptsPosts": "The same line with the services; {{.Platforms}} is a list of brand names joined by home.listSeparator",
-    "home.acceptsPosts": "Magnet links, .torrent files, torrent pages, video files and your posts on {{.Platforms}} — watch and download.",
+    "home.acceptsPosts": "Magnet links, .torrent files, torrent pages, video files and your posts and clips on {{.Platforms}} — watch and download.",
     "@home.listSeparator": "Separator between brand names in a list (zh: 、)",
     "home.listSeparator": ", ",
     "home.search": "Search",

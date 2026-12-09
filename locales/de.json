@@ -47,7 +47,7 @@
     "home.placeholder_links": "Magnet-Link, Infohash oder Link…",
     "home.placeholder_posts": "Magnet-Link, Infohash oder Link zu Seite, Datei oder Beitrag…",
     "home.accepts": "Magnet-Links, .torrent-Dateien, Torrent-Seiten und Videodateien — ansehen und herunterladen.",
-    "home.acceptsPosts": "Magnet-Links, .torrent-Dateien, Torrent-Seiten, Videodateien und deine Beiträge auf {{.Platforms}} — ansehen und herunterladen.",
+    "home.acceptsPosts": "Magnet-Links, .torrent-Dateien, Torrent-Seiten, Videodateien und deine Beiträge und Clips auf {{.Platforms}} — ansehen und herunterladen.",
     "home.listSeparator": ", ",
     "home.search": "Suchen",
     "home.open": "Öffnen",
