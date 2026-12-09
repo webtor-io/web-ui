@@ -107,6 +107,7 @@
 		{{ if and $canStore .Data.Private }}
 			<p class="pb-2 text-sm text-w-sub">{{ t .Ctx.Lang "vault.private.warning" }}</p>
 		{{ end }}
+		{{ if and $canStore .Data.Link }}<p class="pb-2 text-sm text-w-sub">{{ t .Ctx.Lang "link.vaultPledge" }}</p>{{ end }}
 		{{ if and $canStore (uploadOwned .Data.ResourceID) }}
 			{{ template "vault/pledge-modal/freeze-note" (t .Ctx.Lang "vault.uploadNotice") }}
 		{{ else if and $canStore .Data.FreezePeriod }}

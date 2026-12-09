@@ -339,3 +339,19 @@ func TestUploadPledgeModalUnfinished(t *testing.T) {
 		t.Errorf("refused, no file finished: the text %d times, want once in the error, and no Store button:\n%s", n, out)
 	}
 }
+
+// The pledge modal of a link says what its Vault copy is (url-import Э3);
+// a torrent's does not.
+func TestPledgeModalSaysWhatALinkCopyIs(t *testing.T) {
+	tpl := vaultModal(t)
+	say := template.HTMLEscapeString(intentFuncs(t)["t"].(func(string, string) string)("ru", "link.vaultPledge"))
+	f := addForm(f64(250))
+	f.ResourceID = linkPageID
+	if out := renderModal(t, tpl, "ru", &GetData{VaultPledgeAddForm: f}); !strings.Contains(out, say) {
+		t.Error("a link's modal lacks link.vaultPledge")
+	}
+	f.ResourceID = intentHash
+	if out := renderModal(t, tpl, "ru", &GetData{VaultPledgeAddForm: f}); strings.Contains(out, say) {
+		t.Error("a torrent's modal says link.vaultPledge")
+	}
+}

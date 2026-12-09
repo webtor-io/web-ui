@@ -42,7 +42,8 @@ record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
   the torrent's report button; below `sm` its label wraps inside the card;
 - no ads and no preview frame (`thumbnail.Generate` answers `ErrNoSource` for a
   link: there is nothing to cut a frame from before the source is asked);
-- no pledge button and no pledge modal (see "Vault before Э3").
+- the pledge button under `LINK_VAULT`, or the line saying why no copy is made
+  (see "Vault (url-import Э3)").
 
 Nothing on the page, in a log line, a label, a card, a job log or Umami carries
 the address of the source (see "What web-ui never sees").
@@ -254,13 +255,14 @@ session (admin port of abuse-store) with those IDs, not by the `sk`. Until
 the owner decides on automatic moderation of links (decision 11), the agent
 only reports.
 
-## Vault before Э3
+## Vault (url-import Э3)
 
-A link is not saved to Vault: no copy of its file is made yet.
-`Vault.GetOrCreateResource` refuses the class first (`ErrLinkNoVault`, ID in any
-case), the JSON API answers 422 `link_vault`, the site shows `link.vaultOff`,
-and the page draws neither the pledge button nor the modal. Stage Э3 lifts it
-under `LINK_VAULT` (docs/vault.md, "Links before stage Э3").
+A link is saved to Vault only under `LINK_VAULT`; without it the pledge is
+refused (`ErrLinkNoVault`, 422 `link_vault`, `link.vaultOff`) and the page draws
+neither the pledge button nor the modal. Under it `vault.LinkRefusal` refuses a
+link read over http and a clip without a strong validator, and the page says
+why in place of the button. The copy is served by Vault's `~v` mod, which
+web-ui never builds or sees: docs/vault.md, "Links (url-import Э3)".
 
 ## Metrics
 

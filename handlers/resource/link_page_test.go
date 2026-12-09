@@ -3,6 +3,7 @@ package resource
 import (
 	"context"
 	"flag"
+	"html"
 	"html/template"
 	"net"
 	"net/http"
@@ -187,8 +188,8 @@ func TestLinkPageHostTurnedOff(t *testing.T) {
 	}
 }
 
-// A link's page offers no Vault: the pledge is refused by the server until
-// copies of links exist. A torrent's page keeps its button.
+// Without LINK_VAULT a link's page offers no Vault: the server refuses its
+// pledge (vault.ErrLinkNoVault). A torrent's page keeps its button.
 func TestLinkPageHasNoVault(t *testing.T) {
 	tpl := resourceTemplates(t)
 	if _, err := tpl.Parse(`{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
@@ -209,6 +210,54 @@ func TestLinkPageHasNoVault(t *testing.T) {
 	}
 	if !strings.Contains(page(false), "[vault]") {
 		t.Error("a torrent's page lost its pledge button")
+	}
+}
+
+// Under LINK_VAULT a link's page offers Vault when a copy of it may be made
+// and says why not otherwise (vault.LinkRefusal) -- on the server-rendered
+// slot and on its async refresh alike (url-import Э3).
+func TestLinkPageVaultUnderLinkVault(t *testing.T) {
+	tr := intentFuncs(t)["t"].(func(string, string) string)
+	parse := func() *template.Template {
+		tpl := resourceTemplates(t)
+		if _, err := tpl.Parse(`{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
+			t.Fatal(err)
+		}
+		return tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }, "linkVaultEnabled": func() bool { return true }})
+	}
+	layoutOf := regexp.MustCompile(`id="pledge-button"[^>]*data-async-layout="([^"]*)"`)
+	for _, c := range []struct {
+		name string
+		link *api.ResourceLink
+		key  string // "": the button
+	}{
+		{"https file", &api.ResourceLink{Kind: "direct", Host: "files.example.org", Secure: true, Strong: true}, ""},
+		{"http file", &api.ResourceLink{Kind: "direct", Host: "files.example.org", Strong: true}, "link.vaultInsecure"},
+		{"clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org", Secure: true}, "link.vaultClipNoCopy"},
+		{"strong clip", &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org", Secure: true, Strong: true}, ""},
+	} {
+		gd := intentPage("", false)
+		gd.Vault = true
+		gd.Args.ID, gd.Resource.ID, gd.Resource.MagnetURI = linkPageID, linkPageID, ""
+		gd.Resource.Link = c.link
+		ctx := pageContext("en", gd)
+		page := execute(t, parse(), "main", ctx)
+		m := layoutOf.FindStringSubmatch(page)
+		if m == nil {
+			t.Fatalf("%s: no #pledge-button with its layout", c.name)
+		}
+		lt, err := parse().New("layout").Parse(html.UnescapeString(m[1]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for where, out := range map[string]string{"page": page, "async": execute(t, lt, "layout", ctx)} {
+			if c.key == "" && !strings.Contains(out, "[vault]") {
+				t.Errorf("%s, %s: no pledge button", c.name, where)
+			}
+			if c.key != "" && (strings.Contains(out, "[vault]") || !strings.Contains(out, template.HTMLEscapeString(tr("en", c.key)))) {
+				t.Errorf("%s, %s: want %s instead of the button", c.name, where, c.key)
+			}
+		}
 	}
 }
 

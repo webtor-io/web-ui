@@ -203,22 +203,25 @@ type Helper struct {
 	embedEnabled   bool
 	uploadsEnabled bool
 	linksEnabled   bool
+	// linkVaultEnabled: LINK_VAULT, see LinkVaultEnabled.
+	linkVaultEnabled bool
 }
 
 func NewHelper(c *cli.Context) *Helper {
 	return &Helper{
-		demoMagnet:     c.String(common.DemoMagnetFlag),
-		demoTorrent:    c.String(common.DemoTorrentFlag),
-		assetsHost:     c.String(static.AssetsHostFlag),
-		assetsPath:     c.String(static.AssetsPathFlag),
-		useAbuseStore:  c.Bool(abuse_store.UseFlag),
-		domain:         c.String(common.DomainFlag),
-		ah:             static.NewAssetHashes(c.String(static.AssetsPathFlag)),
-		useSuperTokens: c.String(auth.SupertokensHostFlag) != "",
-		apiDocsURL:     libapi.PublicEndpoint(c) + "/docs/index.html",
-		embedEnabled:   embed.Enabled(c),
-		uploadsEnabled: uploads.Enabled(c),
-		linksEnabled:   c.Bool(common.LinksFlag),
+		demoMagnet:       c.String(common.DemoMagnetFlag),
+		demoTorrent:      c.String(common.DemoTorrentFlag),
+		assetsHost:       c.String(static.AssetsHostFlag),
+		assetsPath:       c.String(static.AssetsPathFlag),
+		useAbuseStore:    c.Bool(abuse_store.UseFlag),
+		domain:           c.String(common.DomainFlag),
+		ah:               static.NewAssetHashes(c.String(static.AssetsPathFlag)),
+		useSuperTokens:   c.String(auth.SupertokensHostFlag) != "",
+		apiDocsURL:       libapi.PublicEndpoint(c) + "/docs/index.html",
+		embedEnabled:     embed.Enabled(c),
+		uploadsEnabled:   uploads.Enabled(c),
+		linksEnabled:     c.Bool(common.LinksFlag),
+		linkVaultEnabled: c.Bool(common.LinkVaultFlag),
 	}
 }
 
@@ -232,6 +235,13 @@ func (s *Helper) UploadsEnabled() bool {
 // Template usage: {{ if linksEnabled }}
 func (s *Helper) LinksEnabled() bool {
 	return s.linksEnabled
+}
+
+// LinkVaultEnabled: LINK_VAULT: links may be saved to Vault here (url-import
+// Э3).
+// Template usage: {{ if linkVaultEnabled }}
+func (s *Helper) LinkVaultEnabled() bool {
+	return s.linkVaultEnabled
 }
 
 // UploadOwned: is id an account's own upload.

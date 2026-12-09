@@ -176,6 +176,12 @@
                     </div>
                     {{- end }}
 {{ end }}
+{{/* The pledge button, or for a link no Vault copy is made of the line
+     saying why (ExtendedResource.LinkVaultKey). Called with the page context,
+     on the server-rendered slot and on its async refresh alike. */}}
+{{ define "resource/pledge_button" }}
+{{- with .Data.Resource.LinkVaultKey }}<p class="text-sm text-w-sub">{{ t $.Lang . }}</p>{{ else }}{{ template "vault/button" (withContext $ .Data.VaultButton) }}{{ end }}
+{{- end }}
 {{/* The owner's actions on their own upload: add files while it is not in
      Vault, and delete it. Called with the view context. Nothing while uploads
      are off: their routes are not mounted then. */}}
@@ -424,12 +430,10 @@
             {{ end }}
             <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                    {{- /* A link's pledge is refused by the server until copies of links exist (vault.ErrLinkNoVault): no button. */}}
-                    {{- if not .Resource.Link }}
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ if not .Data.Resource.Link }}{{ template "vault/button" (withContext $ .Data.VaultButton) }}{{ end }}`}}" data-async-get="">
-                        {{ if .Vault }}
-                            {{ template "vault/button" (withContext $ .VaultButton) }}
-                        {{ end }}
+                    {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
+                    {{- if or (not .Resource.Link) linkVaultEnabled }}
+                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                        {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                     </div>
                     {{- end }}
                     {{- template "resource/upload_actions" $ }}
@@ -505,12 +509,10 @@
             {{ end }}
             <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                    {{- /* A link's pledge is refused by the server until copies of links exist (vault.ErrLinkNoVault): no button. */}}
-                    {{- if not .Resource.Link }}
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ if not .Data.Resource.Link }}{{ template "vault/button" (withContext $ .Data.VaultButton) }}{{ end }}`}}" data-async-get="">
-                        {{ if .Vault }}
-                            {{ template "vault/button" (withContext $ .VaultButton) }}
-                        {{ end }}
+                    {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
+                    {{- if or (not .Resource.Link) linkVaultEnabled }}
+                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                        {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                     </div>
                     {{- end }}
                     {{- template "resource/upload_actions" $ }}
@@ -562,7 +564,7 @@
     <div id="content" class="scroll-mt-18" data-async-layout="{{`{{ template "resource/content" . }}`}}" data-async-update-title="{{`{{ template "title" . }} | Webtor.io`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
     {{ template "resource/content" $ }}
     </div>
-    {{ if and ($.User | hasAuth) .Vault (not .Resource.Link) }}
+    {{ if and ($.User | hasAuth) .Vault (or (not .Resource.Link) linkVaultEnabled) }}
         <div id="pledge-modal" data-async-layout="{{`{{ template "vault/pledge-modal" (withContext $ .Data) }}`}}">
             {{ template "vault/pledge-modal" (withContext $ .) }}
         </div>
