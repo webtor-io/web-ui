@@ -2718,7 +2718,7 @@
     "link.note": "The file is read from the source site when someone watches or downloads it; fragments are kept on our servers for no more than a day.",
     "link.noteShare": "The speed of the first view depends on the source. Anyone who has the link to this page can open it.",
     "link.reportProblem": "Report a problem with this file",
-    "link.vaultOff": "A permanent copy of a link cannot be made yet. You can watch and download it.",
+    "link.vaultOff": "A Vault copy of this link cannot be made yet. You can still watch and download it.",
     "@link.vaultPledge": "Save to Vault dialog of a resource opened from a link: what its Vault copy is. Vault is a brand name, not translated",
     "link.vaultPledge": "Vault copy: we keep the file, and it stays available even if the source changes or removes it, for as long as pledges support it. The copy is removed after a valid complaint.",
     "link.vaultInsecure": "A Vault copy can only be made from an https link: over http anyone on the way could swap the file. You can still watch and download it.",

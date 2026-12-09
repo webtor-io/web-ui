@@ -24,8 +24,9 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	if len(locales) != 12 {
 		t.Fatalf("%d locales, want 12", len(locales))
 	}
-	// ponytail: only en and ru are checked for "Webtor searches"; the other ten locales have no regexp yet.
-	finds := map[string]*regexp.Regexp{"en": regexp.MustCompile(`(?i)\bsearch|\bfind`), "ru": regexp.MustCompile(`(?i)ищ|наход`)}
+	// Webtor does not search, and a Vault copy is kept while pledges support it, never "permanent" (owner, 09.12).
+	// ponytail: only en and ru are checked; the other ten locales have no regexp yet.
+	banned := map[string]*regexp.Regexp{"en": regexp.MustCompile(`(?i)\bsearch|\bfind|\bpermanent`), "ru": regexp.MustCompile(`(?i)ищ|наход|постоянн`)}
 	for lang, msgs := range locales {
 		for _, k := range linkKeys {
 			v := msgs[k]
@@ -38,8 +39,8 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 			if strings.TrimSpace(v) == "" || strings.Count(v, "{{") != want || (want == 1 && strings.Count(v, ph) != 1) {
 				t.Errorf("%s: %s = %q", lang, k, v)
 			}
-			if re := finds[lang]; re != nil && re.MatchString(v) {
-				t.Errorf("%s: %s says Webtor searches: %q", lang, k, v)
+			if re := banned[lang]; re != nil && re.MatchString(v) {
+				t.Errorf("%s: %s says Webtor searches or the copy is permanent: %q", lang, k, v)
 			}
 		}
 		if !strings.Contains(msgs["link.ownFile"], msgs["resource.upload"]) {

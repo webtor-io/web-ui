@@ -2517,7 +2517,7 @@
     "link.note": "Dosya, biri izlediğinde veya indirdiğinde kaynak siteden okunur; parçalar sunucularımızda en fazla bir gün tutulur.",
     "link.noteShare": "İlk izleme hızı kaynağa bağlıdır. Sayfayı bağlantısı olan herkes açabilir.",
     "link.reportProblem": "Bu dosyayla ilgili sorun bildir",
-    "link.vaultOff": "Bağlantının kalıcı kopyası henüz oluşturulamıyor. İzleyebilir ve indirebilirsiniz.",
+    "link.vaultOff": "Bu bağlantının Vault kopyası henüz oluşturulamıyor. İzlemek ve indirmek yine de mümkün.",
     "link.vaultPledge": "Vault kopyası: dosyayı kendi sunucularımızda saklarız; kaynak onu değiştirse veya kaldırsa bile, taahhütler kopyayı desteklediği sürece erişilebilir kalır. Kopya, geçerli bir şikâyet üzerine kaldırılır.",
     "link.vaultInsecure": "Vault kopyası yalnızca https bağlantısından oluşturulabilir: http üzerinden yoldaki herkes dosyayı değiştirebilir. İzlemek ve indirmek yine de mümkün.",
     "link.vaultClipNoCopy": "Bu videonun Vault kopyası oluşturulamaz: site dosyanın sürümünü bildirmiyor ve bir kopya iki farklı dosyayı birleştirebilir. İzlemek ve indirmek yine de mümkün.",

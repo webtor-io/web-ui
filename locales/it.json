@@ -2525,7 +2525,7 @@
     "link.note": "Il file viene letto dal sito di origine quando qualcuno lo guarda o lo scarica; i frammenti restano sui nostri server al massimo un giorno.",
     "link.noteShare": "La velocità della prima visione dipende dalla fonte. La pagina può essere aperta da chiunque abbia il suo link.",
     "link.reportProblem": "Segnala un problema con questo file",
-    "link.vaultOff": "Per ora non è possibile creare una copia permanente del link. Puoi guardarlo e scaricarlo.",
+    "link.vaultOff": "Per ora non è possibile fare una copia di questo link nel Vault. Puoi comunque guardarlo e scaricarlo.",
     "link.vaultPledge": "Copia nel Vault: conserviamo il file da noi, e resta disponibile anche se la fonte lo modifica o lo rimuove, finché gli impegni sostengono la copia. La copia viene rimossa dopo un reclamo fondato.",
     "link.vaultInsecure": "Una copia nel Vault si può fare solo da un link https: via http chiunque lungo il percorso potrebbe sostituire il file. Puoi comunque guardarlo e scaricarlo.",
     "link.vaultClipNoCopy": "Non è possibile fare una copia di questo video nel Vault: il sito non indica la versione del file, e una copia potrebbe unire due file diversi. Puoi comunque guardarlo e scaricarlo.",
