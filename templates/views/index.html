@@ -175,7 +175,7 @@
                 {{ else }}
                 <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
                 {{ end }}
-                <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
+                <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
             </div>
             <input name="instruction" value="{{ .Instruction }}" type="hidden" />
             {{ if .Tool }}
@@ -184,6 +184,12 @@
             <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search">{{ t $.Lang "home.search" }}</button>
             {{ end }}
         </form>
+        {{/* What the field opens, on the home page only (a tool page has its
+             own pitch) and only with links on: without them pages and files
+             are refused. The platforms are the list's (LINK_PLATFORMS_FILE,
+             docs/links.md "The site names the platforms"), never written
+             here. */}}
+        {{ if and (not .Tool) linksEnabled }}<p class="mt-3 text-sm text-w-muted" data-home-accepts>{{ with platformSites }}{{ tp $.Lang "home.acceptsPosts" "Platforms" (platformNames (t $.Lang "home.listSeparator")) }}{{ else }}{{ t $.Lang "home.accepts" }}{{ end }}</p>{{ end }}
 
         <!-- divider -->
         <div class="divider text-w-muted text-xs font-semibold tracking-widest uppercase my-5 before:bg-w-line after:bg-w-line">{{ t $.Lang "home.or" }}</div>

@@ -232,6 +232,39 @@ thumbnail service and enrichment.
   the classification: a failed lookup ends in an Error row (not retried
   without force) but the link is classified already.
 
+## The site names the platforms (2026-12)
+
+The site names only the platforms of the clip platform list rest-api reads
+(`LINK_PLATFORMS_FILE`, `services/platforms`; which rules count is README
+"Platforms on the site"): one source of truth, so a platform turned off there
+leaves the site within 30 s of the file changing, without a release. The
+names live in the deployment values only. Locales say `{{.Platforms}}`, the
+labels joined by `home.listSeparator` (`、` in zh), and the code and fixtures
+say `example`.
+
+- **The field.** The placeholder of the home field, of every tool page's field
+  and of the navbar's: `home.placeholder` without `LINKS`,
+  `home.placeholder_links` with it, `home.placeholder_posts` ("…or a link to a
+  page, file or post") while the list names a platform.
+- **The line under the field** (`data-home-accepts`), on the home page only: a
+  tool page has its own pitch, and the home page stays a torrent page. Only
+  with `LINKS`: without it pages and files are refused. `home.accepts` names
+  what the field opens; `home.acceptsPosts` adds the public posts of the
+  platforms named. Both end in "watch and download".
+- **The texts** (`siteKeys`, `services/i18n/site_texts_test.go`): every key in
+  12 locales, the placeholders of the English one, never "find"/"search" (en)
+  or "ищ"/"найд"/"поиск"/"стрим" (ru): Webtor is a player, not a search
+  engine. Nothing the resolver cannot do is promised: no private posts, no
+  sign-in, no quality above what the platform serves.
+- **A switch the site does not see.** "Video files" and the platforms' posts
+  open only at a media door of rest-api (`LINK_MEDIA_DOORS`): elsewhere a file
+  is refused `link_file` and a clip is closed (rest-api
+  `services/links_clip.go`, `clipsBy`). That list, and `LINK_DOORS`, are
+  rest-api's env, not the platform list. Emptied as the first means of
+  rollback, they leave the site naming the platforms and every post pasted
+  fails. To take the mentions off as well, turn the rules off (`enabled:
+  false`, or drop their `site`) in the same window.
+
 ## Complaints
 
 The support form (`handlers/support`) takes a link two ways (docs/support.md):

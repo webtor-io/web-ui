@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	hc "github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/services/platforms"
 )
 
 // indexData mirrors handlers/index.Data (importing it would be a cycle): the
@@ -61,6 +62,8 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		// Uploads are off here: their markup is TestDropzoneUploads' subject.
 		"uploadsEnabled": func() bool { return false },
 		"linksEnabled":   func() bool { return false },
+		"platformSites":  func() []platforms.Site { return nil },
+		"platformNames":  func(string) string { return "" },
 		"hasAuth":        func(any) bool { return false },
 		"tp":             func(lang, key string, args ...interface{}) string { return key },
 		"uploadCap":      func(any) string { return "" },
@@ -404,8 +407,76 @@ func TestSearchFieldSaysLinksOnlyWithLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
+	const want = `{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
 	if !strings.Contains(string(nav), want) {
 		t.Errorf("nav.html lacks %s", want)
+	}
+}
+
+// Under the home page's field one line says what the field opens: there only
+// with links on (without them pages and files are refused), naming the
+// platforms the list puts on the site (LINK_PLATFORMS_FILE) when it has any.
+// The field's placeholder follows the same two switches. A tool page keeps
+// its own pitch and has no line.
+func TestHomeSaysWhatItOpens(t *testing.T) {
+	two := []platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "other", Label: "Other", Slug: "other-video-downloader"},
+	}
+	funcs := func(links bool, sites []platforms.Site) template.FuncMap {
+		return template.FuncMap{
+			"linksEnabled":  func() bool { return links },
+			"platformSites": func() []platforms.Site { return sites },
+			"platformNames": func(sep string) string {
+				var labels []string
+				for _, s := range sites {
+					labels = append(labels, s.Label)
+				}
+				return strings.Join(labels, sep)
+			},
+			"t": func(lang, key string, args ...any) string {
+				if key == "home.listSeparator" {
+					return ", "
+				}
+				return key
+			},
+			"tp": func(lang, key string, args ...any) string { return fmt.Sprintf("%s%v", key, args) },
+		}
+	}
+	line := func(page string) (string, bool) {
+		const open = `<p class="mt-3 text-sm text-w-muted" data-home-accepts>`
+		i := strings.Index(page, open)
+		if i < 0 {
+			return "", false
+		}
+		rest := page[i+len(open):]
+		return rest[:strings.Index(rest, "</p>")], true
+	}
+	for _, tc := range []struct {
+		name              string
+		links             bool
+		sites             []platforms.Site
+		line, placeholder string
+	}{
+		{"links off", false, two, "", "home.placeholder"},
+		{"links on, no platforms", true, nil, "home.accepts", "home.placeholder_links"},
+		{"links on, platforms", true, two, "home.acceptsPosts[Platforms Example, Other]", "home.placeholder_posts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := renderIndexMainWith(t, nil, funcs(tc.links, tc.sites))
+			got, ok := line(page)
+			if ok != (tc.line != "") || got != tc.line {
+				t.Errorf("line %q (shown %v), want %q", got, ok, tc.line)
+			}
+			if !strings.Contains(page, `placeholder="`+tc.placeholder+`"`) {
+				t.Errorf("the field does not say %s", tc.placeholder)
+			}
+		})
+	}
+	for i := range hc.Tools {
+		tool := &hc.Tools[i]
+		if _, ok := line(renderIndexMainWith(t, tool, funcs(true, two))); ok {
+			t.Errorf("tool page %s has the line", tool.Url)
+		}
 	}
 }
