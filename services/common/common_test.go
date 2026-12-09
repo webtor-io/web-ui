@@ -404,6 +404,27 @@ func TestLinksSaysAtStart(t *testing.T) {
 	}
 }
 
+func TestLinkVaultSaysAtStart(t *testing.T) {
+	hook := test.NewGlobal()
+	for i, args := range [][]string{nil, {"--" + LinkVaultFlag}} {
+		fs := flag.NewFlagSet("test", flag.ContinueOnError)
+		for _, f := range RegisterFlags(nil) {
+			f.Apply(fs)
+		}
+		_ = fs.Parse(args)
+		if got := LinkVault(cli.NewContext(cli.NewApp(), fs, nil)); got != (i == 1) {
+			t.Errorf("LinkVault(%q) = %v", args, got)
+		}
+	}
+	var got []string
+	for _, e := range hook.AllEntries() {
+		got = append(got, e.Message)
+	}
+	if strings.Join(got, "|") != "link vault: off, LINK_VAULT is not set|link vault: on" {
+		t.Errorf("start lines %q", got)
+	}
+}
+
 func TestPickHash(t *testing.T) {
 	const h = "0123456789abcdef0123456789abcdef01234567"
 	for in, want := range map[string]string{h: h, strings.ToUpper(h): h} {

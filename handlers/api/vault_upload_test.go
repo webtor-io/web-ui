@@ -20,15 +20,18 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	restapi "github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
 const (
-	pledgeU = "9c5db5752b7c0123456789abcdef0123456789ab" // an upload
-	pledgeL = "a71016d624820123456789abcdef0123456789ab" // a link
-	pledgeT = "08ada5a7a6183aae1e09d831df6748d566095a10" // a torrent
+	pledgeU     = "9c5db5752b7c0123456789abcdef0123456789ab" // an upload
+	pledgeL     = "a71016d624820123456789abcdef0123456789ab" // a link
+	pledgeLHTTP = "a71016d62482fedcba9876543210fedcba987654" // a link read over http
+	pledgeLClip = "a71016d62482a5939f139a2e6119b74b34ee2998" // a clip without a strong validator
+	pledgeT     = "08ada5a7a6183aae1e09d831df6748d566095a10" // a torrent
 )
 
 // pledgeEnv is the JSON API's Vault on a disposable Postgres, against fakes
@@ -44,8 +47,10 @@ type pledgeEnv struct {
 }
 
 // newPledgeEnv: rest-api answers pledgeU with upload, pledgeT as a public
-// 1 GiB torrent.
-func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
+// 1 GiB torrent, pledgeL and pledgeLHTTP as 2 GiB links read over https and
+// http, pledgeLClip as a clip without a strong validator. args go after the
+// rest of the command line.
+func newPledgeEnv(t *testing.T, upload string, args ...string) *pledgeEnv {
 	t.Helper()
 	e := &pledgeEnv{db: pgtest.Start(t)}
 	rest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +59,10 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 			_, _ = io.WriteString(w, upload)
 		case pledgeT:
 			_, _ = fmt.Fprintf(w, `{"id":%q,"name":"n","size":1073741824,"files_count":1,"private":false}`, id)
+		case pledgeL, pledgeLHTTP:
+			_, _ = fmt.Fprintf(w, `{"id":%q,"name":"b.mp4","size":2147483648,"files_count":1,"link":{"kind":"direct","host":"files.example.org","secure":%t,"strong":true}}`, id, id == pledgeL)
+		case pledgeLClip:
+			_, _ = fmt.Fprintf(w, `{"id":%q,"name":"c.mp4","size":1048576,"files_count":1,"link":{"kind":"clip","host":"posts.example.org","secure":true,"strong":false}}`, id)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -85,15 +94,16 @@ func newPledgeEnv(t *testing.T, upload string) *pledgeEnv {
 	ru, _ := url.Parse(rest.URL)
 	vu, _ := url.Parse(vaultAPI.URL)
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, f := range vault.RegisterFlags(vault.RegisterApiFlags(uploads.RegisterFlags(restapi.RegisterFlags(nil)))) {
+	for _, f := range append(vault.RegisterFlags(vault.RegisterApiFlags(uploads.RegisterFlags(restapi.RegisterFlags(nil)))),
+		cli.BoolFlag{Name: common.LinkVaultFlag}) {
 		f.Apply(fs)
 	}
 	// Every flag that decides where a request goes is given: they read the
 	// environment on Apply.
-	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
+	if err := fs.Parse(append([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
 		"--upload-url=" + thp.URL, "--use-internal-torrent-http-proxy=false",
 		"--webtor-secret=test", "--webtor-key=k", "--rapidapi-host=", "--rapidapi-key=",
-		"--vault-service-host=" + vu.Hostname(), "--vault-service-port=" + vu.Port()}); err != nil {
+		"--vault-service-host=" + vu.Hostname(), "--vault-service-port=" + vu.Port()}, args...)); err != nil {
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
@@ -158,9 +168,9 @@ func TestPledgeUploadSealsAPI(t *testing.T) {
 	}
 }
 
-// A link's pledge is refused by the server until Э3, through the JSON API as
-// on the site, and nothing is written; an ID in upper case (the site does not
-// lower it) is refused the same.
+// Without LINK_VAULT a link's pledge is refused by the server, through the JSON
+// API as on the site, and nothing is written; an ID in upper case (the site
+// does not lower it) is refused the same.
 func TestPledgeLinkRefusedAPI(t *testing.T) {
 	e := newPledgeEnv(t, uploadReady)
 	_, err := e.h.createPledge(context.Background(), pledgeL, e.u, pledgeClaims)
@@ -172,6 +182,37 @@ func TestPledgeLinkRefusedAPI(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE lower(resource_id) = ?`, pledgeL); n != 0 {
 		t.Errorf("%d vault.resource rows, want none", n)
+	}
+}
+
+// Under LINK_VAULT a link read over https is pledged as a torrent is -- VP by
+// its size, its name, no seal -- and one read over http answers 422
+// link_insecure with nothing written (url-import Э3).
+func TestPledgeLinkAPI(t *testing.T) {
+	e := newPledgeEnv(t, uploadReady, "--"+common.LinkVaultFlag)
+	if p, err := e.h.createPledge(context.Background(), pledgeL, e.u, pledgeClaims); err != nil || p == nil {
+		t.Fatalf("createPledge = %v, %v; want the pledge", p, err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ? AND required_vp = 2 AND name = 'b.mp4'`, pledgeL); n != 1 {
+		t.Errorf("%d rows at 2 VP named b.mp4, want 1", n)
+	}
+	if n := e.sealed(); n != 0 {
+		t.Errorf("the seeder got %d PUTs for a link", n)
+	}
+	_, err := e.h.createPledge(context.Background(), pledgeLHTTP, e.u, pledgeClaims)
+	if err == nil || err.Status != http.StatusUnprocessableEntity || err.Code != libapi.CodeLinkInsecure {
+		t.Fatalf("createPledge(http) = %v, want 422 link_insecure", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, pledgeLHTTP); n != 0 {
+		t.Errorf("%d rows for a link read over http", n)
+	}
+	// Plan 3.2's control: a clip without a strong validator through the JSON API.
+	_, err = e.h.createPledge(context.Background(), pledgeLClip, e.u, pledgeClaims)
+	if err == nil || err.Status != http.StatusUnprocessableEntity || err.Code != libapi.CodeLinkClipNoCopy {
+		t.Fatalf("createPledge(clip) = %v, want 422 link_clip_nocopy", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, pledgeLClip); n != 0 {
+		t.Errorf("%d rows for a clip without a strong validator", n)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/uploads"
 )
 
@@ -66,6 +67,7 @@ type Vault struct {
 	expirePeriod          time.Duration
 	transferTimeoutPeriod time.Duration
 	up                    *uploads.Service // seals an upload before its pledge; nil: uploads are off
+	linkVault             bool             // LINK_VAULT: a link may be pledged
 }
 
 func New(c *cli.Context, vaultApi *Api, cl *claims.Claims, client *http.Client, pg *cs.PG, restApi *api.Api) *Vault {
@@ -87,6 +89,7 @@ func New(c *cli.Context, vaultApi *Api, cl *claims.Claims, client *http.Client, 
 		freezePeriod:          freezePeriod,
 		expirePeriod:          expirePeriod,
 		transferTimeoutPeriod: transferTimeoutPeriod,
+		linkVault:             common.LinkVault(c),
 	}
 }
 
@@ -547,9 +550,47 @@ var ErrPrivateNoRecord = errors.New("private torrent: no tracker record for this
 // there is nothing to save, and the pledge's seal would end the upload.
 var ErrUploadEmpty = errors.New("upload has no finished files")
 
-// ErrLinkNoVault refuses the pledge of a link: no copy of a link's file is
-// made until stage Э3 (LINK_VAULT), and the Vault run would fail on source.torrent.
+// ErrLinkNoVault refuses the pledge of a link where this server makes no
+// copies of links (LINK_VAULT off), or where rest-api sent no link field to
+// judge it by.
 var ErrLinkNoVault = errors.New("links cannot be saved to Vault yet")
+
+// ErrLinkInsecure refuses the pledge of a link read over http: anyone on the
+// way could have swapped the file the copy would keep.
+var ErrLinkInsecure = errors.New("a Vault copy of a link is made only from https")
+
+// ErrLinkClipNoCopy refuses the pledge of a clip whose source gives no strong
+// validator: a copy could join two different files.
+var ErrLinkClipNoCopy = errors.New("this clip has no strong validator to copy by")
+
+// LinkRefusal is the one rule for a link's Vault copy (url-import Э3), on the
+// link field rest-api sent: none at all, then https, then a clip's strong
+// validator. nil: the link may be pledged.
+func LinkRefusal(l *api.ResourceLink) error {
+	switch {
+	case l == nil:
+		return ErrLinkNoVault
+	case !l.Secure:
+		return ErrLinkInsecure
+	case l.Kind == api.LinkKindClip && !l.Strong:
+		return ErrLinkClipNoCopy
+	}
+	return nil
+}
+
+// LinkRefusalKey is the site's text of a LinkRefusal error, wrapped or not;
+// "" for any other error.
+func LinkRefusalKey(err error) string {
+	switch {
+	case errors.Is(err, ErrLinkNoVault):
+		return "link.vaultOff"
+	case errors.Is(err, ErrLinkInsecure):
+		return "link.vaultInsecure"
+	case errors.Is(err, ErrLinkClipNoCopy):
+		return "link.vaultClipNoCopy"
+	}
+	return ""
+}
 
 // errNoReserved: rest-api answers an upload with what it reserves, always.
 // An answer without it is a broken link's, and nothing is sealed on it.
@@ -562,25 +603,41 @@ var errNoReserved = errors.New("rest-api gave no reserved for an upload")
 // rest-api's failure refuse the pledge. The owner's upload is checked on that
 // answer too, before the early return: a row left by a pledge refused for VP
 // is not returned for an upload that is gone or has nothing finished. Without
-// a row the upload is sealed first (createUpload).
+// a row the upload is sealed first (createUpload). A link (url-import Э3) is
+// pledged only under LINK_VAULT, by its lower-case ID, and only as LinkRefusal
+// allows on rest-api's link field; then it goes the torrent's way.
 func (s *Vault) GetOrCreateResource(ctx context.Context, claims *api.Claims, resourceID string) (*vaultModels.Resource, error) {
 	// First, before rest-api and the database. The site does not lower the ID.
-	if links.Is(strings.ToLower(resourceID)) {
+	lower := strings.ToLower(resourceID)
+	link := links.Is(lower)
+	if link && !s.linkVault {
 		return nil, ErrLinkNoVault
+	}
+	// The Vault worker would take a link's ID in upper case for a torrent's.
+	if link && resourceID != lower {
+		return nil, ErrResourceNotFound
 	}
 	// An upload's ID is lower case. rest-api takes one in any case and would
 	// answer its owner, and the ID would go the torrent's way below: no seal,
 	// VP by size, a row under an ID nothing else names.
-	if uploads.HomeHosted(strings.ToLower(resourceID)) && !uploads.HomeHosted(resourceID) {
+	if uploads.HomeHosted(lower) && !uploads.HomeHosted(resourceID) {
 		return nil, ErrResourceNotFound
 	}
-	r, err := s.api.GetResource(ctx, claims, resourceID)
+	r, err := s.api.GetResourceWithLink(ctx, claims, resourceID)
 	var pe *api.PrivateError
 	if errors.As(err, &pe) && pe.Code == api.CodePrivateTorrent {
 		return nil, errors.Wrap(ErrPrivateNoRecord, "pledge refused")
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to check the resource")
+	}
+	if link {
+		if r == nil {
+			return nil, ErrResourceNotFound
+		}
+		if err := LinkRefusal(r.Link); err != nil {
+			return nil, err
+		}
 	}
 	owned := uploads.Owned(resourceID)
 	if owned {

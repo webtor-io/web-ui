@@ -28,8 +28,12 @@ const (
 	// CodeRateLimited comes with a Retry-After header; the wait is short
 	// (seconds), so the right client reaction is to back off, not to fail over.
 	CodeRateLimited = "rate_limited"
-	// CodeLinkVault: a link's pledge is refused until copies of links exist.
+	// CodeLinkVault: a link's pledge where this server makes no copies of links.
 	CodeLinkVault = "link_vault"
+	// CodeLinkInsecure: a link's pledge refused, the link was read over http.
+	CodeLinkInsecure = "link_insecure"
+	// CodeLinkClipNoCopy: a clip's pledge refused, it has no strong validator.
+	CodeLinkClipNoCopy = "link_clip_nocopy"
 	// Device-flow polling codes, named as RFC 8628 §3.5 names them so client
 	// libraries written against the RFC branch correctly. All answer 400,
 	// like the RFC's token endpoint.
