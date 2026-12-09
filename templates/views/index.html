@@ -81,11 +81,13 @@
      badge speak of own files only; a dropped .torrent still opens
      (lib/drop.js), the page just does not offer it. See docs/tool_pages.md. */}}
 {{ $ownFiles := and .Tool .Tool.Uploads }}
-{{/* Its hero has no bottom padding: elsewhere the stats and trust strips
-     stand between it and the first section's top padding, here the two
-     would stack into an empty band under the drop zone. */}}
+{{/* A hero is followed by the stats and trust strips only on pages that
+     speak of torrents (Tool.SpeaksOfTorrents, partials/about.html). Without
+     them -- own files, a platform's page -- its bottom padding and the first
+     section's top padding would stack into an empty band under the drop
+     zone, so such a hero has none. */}}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if not $ownFiles }}pb-16 {{ end }}px-3 sm:px-6">
+<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
     {{ template "hero_backdrop" }}
 
     <!-- big logo -->
@@ -189,7 +191,7 @@
              are refused. The platforms are the list's (LINK_PLATFORMS_FILE,
              docs/links.md "The site names the platforms"), never written
              here. */}}
-        {{ if and (not .Tool) linksEnabled }}<p class="mt-3 text-sm text-w-muted" data-home-accepts>{{ with platformSites }}{{ tp $.Lang "home.acceptsPosts" "Platforms" (platformNames (t $.Lang "home.listSeparator")) }}{{ else }}{{ t $.Lang "home.accepts" }}{{ end }}</p>{{ end }}
+        {{ if and (not .Tool) linksEnabled }}<p class="mt-3 text-xs text-w-muted/80" data-home-accepts>{{ with platformSites }}{{ tp $.Lang "home.acceptsPosts" "Platforms" (platformNames (t $.Lang "home.listSeparator")) }}{{ else }}{{ t $.Lang "home.accepts" }}{{ end }}</p>{{ end }}
 
         <!-- divider -->
         <div class="divider text-w-muted text-xs font-semibold tracking-widest uppercase my-5 before:bg-w-line after:bg-w-line">{{ t $.Lang "home.or" }}</div>
@@ -237,6 +239,8 @@
                  The menu opens upwards: the hero clips what overflows it, and
                  under the row a guest's hero has little left. Umami counts
                  the item chosen (try-demo, kind, platform), not the opening.
+                 An item says its kind only: a free licence's credit is on
+                 the example's own page (resource/get.html), not here.
                  No <div> inside: the row is cut at its first </div>
                  (TestFolderLinkLeadsTheRowUnderTheZone). */}}
             {{ $demos := demoExamples }}
@@ -262,7 +266,6 @@
                             <input type="hidden" name="resource" value="{{ .URL }}" />
                             <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
                             <button type="submit" class="w-full text-left px-3 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>{{ if eq .Kind "post" }}{{ tp $.Lang "home.demo.post" "Platform" .Label }}{{ else }}{{ t $.Lang (printf "home.demo.%s" .Kind) }}{{ end }}</button>
-                            {{ if .Credit }}{{ if .License }}<a href="{{ .License }}" rel="license noopener" target="_blank" class="block px-3 pb-1.5 text-xs text-w-muted hover:underline">{{ .Credit }}</a>{{ else }}<span class="block px-3 pb-1.5 text-xs text-w-muted">{{ .Credit }}</span>{{ end }}{{ end }}
                         </form>
                     </li>
                     {{ end }}

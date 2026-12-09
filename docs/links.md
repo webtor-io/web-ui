@@ -247,7 +247,9 @@ say `example`.
   `home.placeholder_links` with it, `home.placeholder_posts` ("…or a link to a
   page, file or post") while the list names a platform.
 - **The line under the field** (`data-home-accepts`), on the home page only: a
-  tool page has its own pitch, and the home page stays a torrent page. Only
+  tool page has its own pitch, and the home page stays a torrent page. It is
+  a footnote, not a pitch: `text-xs` in `w-muted` at 80% (about 4:1 on the
+  page, below the token's own 5.6:1; owner, 2026-12-09: smaller and quieter). Only
   with `LINKS`: without it pages and files are refused. `home.accepts` names
   what the field opens; `home.acceptsPosts` adds "your posts on" the
   platforms named: the site is a tool for one's own content (owner,
@@ -318,10 +320,13 @@ domain, free licences); the code and fixtures say `example.org`.
   stored instead, and its page lost its ads. The token, its session list
   and Umami's strip of it are gone (`TestDemoAddressBesideAnUploadIsNoDemo`).
 - **Credit.** A free licence asks for one (CC BY): `credit` is shown as
-  written in the values, linked to `license`, under the menu item and,
-  for the torrents above, under the header of the resource page
-  (`data-demo-credit`). A `file` or `post` item's credit is under the item
-  only. No film titles in it.
+  written in the values, linked to `license`, under the header of the
+  example's resource page (`data-demo-credit`), where the work is shown --
+  for the torrents above only. The menu says the kind and nothing else
+  (owner, 2026-12-09: the credit on the page is enough). A `file` or `post`
+  item's page is the link's and carries no credit, so such an item has to be
+  an example that asks for none (an official account, public domain). No
+  film titles in it.
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.

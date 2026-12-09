@@ -258,7 +258,10 @@ examples, a JSON list in the order shown:
 A `torrent` is what the field reads as one (a magnet or an infohash); the
 other kinds are `https` addresses without a user. A `page` carries `hash`,
 the infohash of the torrent behind it, which rest-api gives for the page. `credit` (up to 80
-characters, no `<>{}`) is shown under the item and links to `license`. An
+characters, no `<>{}`) links to `license` and is shown on the item's page
+only, under its header, never in the menu: so only the torrent items (`torrent`,
+and a `page` by its `hash`) show one, and a `file` or `post` item has to be an
+example that asks for no credit. An
 entry that does not hold is skipped with a warning `demo example skipped`
 naming its index and field, never the address. The examples live in the
 deployment values, never in the code.

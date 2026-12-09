@@ -320,7 +320,7 @@
     </div>
 
     <h3 class="text-base font-bold mt-8 mb-3">Demo menu</h3>
-    <p class="desc">"Try the demo" under the drop zone when <code>DEMO_EXAMPLES</code> gives more than one example (<code>views/index.html</code>; one example is the plain tertiary button). A native <code>&lt;details class="dropdown dropdown-top dropdown-center"&gt;</code>: the <code>&lt;summary&gt;</code> is dressed as the row's ghost links, the menu opens upwards because the hero clips what overflows it. Each item is its own <code>&lt;form&gt;</code>, as with the split button &mdash; async.js posts <code>FormData</code> without the submitter &mdash; with <code>p-0</code> on the form and the padding on its button, so the whole item submits. An optional credit (CC BY) sits under its item, linked to the licence. No <code>&lt;div&gt;</code> inside the row. Works without JS.</p>
+    <p class="desc">"Try the demo" under the drop zone when <code>DEMO_EXAMPLES</code> gives more than one example (<code>views/index.html</code>; one example is the plain tertiary button). A native <code>&lt;details class="dropdown dropdown-top dropdown-center"&gt;</code>: the <code>&lt;summary&gt;</code> is dressed as the row's ghost links, the menu opens upwards because the hero clips what overflows it. Each item is its own <code>&lt;form&gt;</code>, as with the split button &mdash; async.js posts <code>FormData</code> without the submitter &mdash; with <code>p-0</code> on the form and the padding on its button, so the whole item submits. An item says its kind only: a free licence's credit (CC BY) is under the header of the example's page, not in the menu. No <code>&lt;div&gt;</code> inside the row. Works without JS.</p>
     <div class="uikit-row pt-36">
       <details class="dropdown dropdown-top dropdown-center" open>
         <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
@@ -328,7 +328,7 @@
           Try the demo
         </summary>
         <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 w-72 p-2 shadow-lg mb-2 text-left">
-          <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Torrent (magnet link)</button><a href="#" rel="license noopener" class="block px-3 pb-1.5 text-xs text-w-muted hover:underline">© Example · CC BY 3.0</a></form></li>
+          <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Torrent (magnet link)</button></form></li>
           <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Link to a video file</button></form></li>
           <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Post with a video on Example</button></form></li>
         </ul>
