@@ -103,6 +103,7 @@ type uidsEnv struct {
 	sealStatus int              // rest-api's answer to a seal
 	seals      int              // seals rest-api got; never cleared, unlike calls
 	tokens     []string         // the X-Token of each seal
+	own        *auth.User       // owner's account, made on its first call
 }
 
 // newUIDsEnv is a Vault on a disposable Postgres holding privateHash and

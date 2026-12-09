@@ -231,8 +231,10 @@ Anyone else gets the 403 card (`error.upload_private_sign_in`,
 `error.upload_private_no_record`); the owner of an upload that is gone,
 `upload.gone` with a 404 (`docs/user_errors.md`, `docs/status_and_caching.md`).
 
-Saving to Vault seals the upload on the seeder first; its pledge cannot be
-removed, only the upload deleted (`docs/vault.md`, "An upload's pledge").
+Saving to Vault checks the owner's points against the finished files first:
+short of them, nothing is sealed and the upload still takes writes. Then it
+seals the upload on the seeder, and pledges; its pledge cannot be removed,
+only the upload deleted (`docs/vault.md`, "An upload's pledge").
 
 ## Deleting: `POST /upload/delete`
 
