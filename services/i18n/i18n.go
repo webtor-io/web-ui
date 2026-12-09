@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/nicksnyder/go-i18n/v2/i18n"
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/text/language"
 )
@@ -63,6 +66,8 @@ var LangNames = map[string]string{
 
 type Service struct {
 	Bundle *i18n.Bundle
+	// keys are DefaultLang's IDs, sorted: what Derive copies from.
+	keys []string
 }
 
 var globalService *Service
@@ -95,9 +100,74 @@ func New(localeFS fs.FS) *Service {
 			log.WithError(err).WithField("lang", lang).Error("failed to load locale file")
 		}
 	}
-	svc := &Service{Bundle: bundle}
+	svc := &Service{Bundle: bundle, keys: defaultKeys(localeFS)}
 	globalService = svc
 	return svc
+}
+
+// defaultKeys lists DefaultLang's keys, sorted. The "@" notes stay in: one is
+// never under a prefix without "@", and under one it is not in the bundle, so
+// Derive refuses it as a text that does not render. A file that does not read
+// gives none; the load above has logged it.
+func defaultKeys(localeFS fs.FS) []string {
+	data, err := fs.ReadFile(localeFS, DefaultLang+".json")
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(data, &m) != nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(m))
+}
+
+// Derive adds, in every language of the bundle, a message to+suffix for each
+// DefaultLang key from+suffix, rendered with data: one page's keys out of a
+// copy written once (handlers/common AddPlatformPages), so templates and key
+// checks take that page as any other. A language without the key gets the
+// English text, as T would show.
+//
+// It refuses, adding nothing, when no key is under from, or a text does not
+// render, keeps "{{" or says "<no value>" (data lacks a field).
+//
+// Startup only, before any request: go-i18n's Bundle is not safe to add to
+// while Localizers read it.
+func (s *Service) Derive(from, to string, data map[string]any) error {
+	type derived struct {
+		tag  language.Tag
+		msgs []*i18n.Message
+	}
+	var all []derived
+	for _, tag := range s.Bundle.LanguageTags() {
+		loc := s.Localizer(tag.String())
+		d := derived{tag: tag}
+		for _, k := range s.keys {
+			if !strings.HasPrefix(k, from+".") {
+				continue
+			}
+			id := to + k[len(from):]
+			text := TranslateWithLocalizerData(loc, k, data)
+			switch {
+			case text == k:
+				return errors.Errorf("derive %s (%s): the template does not render", id, tag)
+			case strings.Contains(text, "<no value>"):
+				return errors.Errorf("derive %s (%s): <no value> in the text, the data lacks a field", id, tag)
+			case strings.Contains(text, "{{"):
+				return errors.Errorf("derive %s (%s): {{ left in the text", id, tag)
+			}
+			d.msgs = append(d.msgs, &i18n.Message{ID: id, Other: text})
+		}
+		if len(d.msgs) == 0 {
+			return errors.Errorf("derive %s: no key under %s", to, from)
+		}
+		all = append(all, d)
+	}
+	for _, d := range all {
+		if err := s.Bundle.AddMessages(d.tag, d.msgs...); err != nil {
+			return errors.Wrapf(err, "derive %s (%s)", to, d.tag)
+		}
+	}
+	return nil
 }
 
 // discoverLocales lists files in the root of localeFS, keeps only 2-letter
