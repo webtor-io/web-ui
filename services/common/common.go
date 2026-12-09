@@ -480,6 +480,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			EnvVar: "DEMO_MAGNET",
 		},
 		cli.StringFlag{
+			Name:   DemoExamplesFlag,
+			Usage:  `the "Try the demo" menu: a JSON list of {"kind": "torrent|page|file|post", "url", "platform" (a post's, in the platform list), "credit", "license"}; empty, the demo is DEMO_MAGNET`,
+			EnvVar: "DEMO_EXAMPLES",
+		},
+		cli.StringFlag{
 			Name:   DemoTorrentFlag,
 			Usage:  "demo torrent",
 			Value:  "https://webtorrent.io/torrents/sintel.torrent",

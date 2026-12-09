@@ -319,6 +319,22 @@
       </div>
     </div>
 
+    <h3 class="text-base font-bold mt-8 mb-3">Demo menu</h3>
+    <p class="desc">"Try the demo" under the drop zone when <code>DEMO_EXAMPLES</code> gives more than one example (<code>views/index.html</code>; one example is the plain tertiary button). A native <code>&lt;details class="dropdown dropdown-top dropdown-center"&gt;</code>: the <code>&lt;summary&gt;</code> is dressed as the row's ghost links, the menu opens upwards because the hero clips what overflows it. Each item is its own <code>&lt;form&gt;</code>, as with the split button &mdash; async.js posts <code>FormData</code> without the submitter &mdash; with <code>p-0</code> on the form and the padding on its button, so the whole item submits. An optional credit (CC BY) sits under its item, linked to the licence. No <code>&lt;div&gt;</code> inside the row. Works without JS.</p>
+    <div class="uikit-row pt-36">
+      <details class="dropdown dropdown-top dropdown-center" open>
+        <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Try the demo
+        </summary>
+        <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 w-72 p-2 shadow-lg mb-2 text-left">
+          <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Torrent (magnet link)</button><a href="#" rel="license noopener" class="block px-3 pb-1.5 text-xs text-w-muted hover:underline">© Example · CC BY 3.0</a></form></li>
+          <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Link to a video file</button></form></li>
+          <li><form class="flex flex-col items-stretch gap-0 p-0"><button type="button" class="w-full text-left px-3 py-1.5 cursor-pointer">Post with a video on Example</button></form></li>
+        </ul>
+      </details>
+    </div>
+
     <h3 class="text-base font-bold mt-8 mb-3">Joined outlined-ghost pair (.torrent download + copy magnet)</h3>
     <p class="desc">Two outlined-ghost buttons sharing one edge (resource page header, <code>views/resource/get.html</code>). Same overlap mechanics as the split button above &mdash; <strong>not</strong> DaisyUI <code>join</code>: outer-only rounding (<code>rounded-r-none</code> / <code>rounded-l-none</code>), <code>-ml-px</code> overlap, and <code>relative hover:z-[1]</code> so the hovered button's full border paints over the shared edge. Hover recolors border + content, never <code>bg-*</code>: <code>hover:border-w-pink hover:text-base-content</code> on the download half, <code>hover:border-green-400 hover:text-green-400</code> on magnet (green = copy-magnet accent). A plain <code>join</code> with <code>hover:border-*</code> is the broken variant &mdash; the shared edge stays dark.</p>
     <div class="uikit-row">

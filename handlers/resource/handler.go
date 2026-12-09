@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,9 +57,13 @@ type Handler struct {
 	// linkLimiter is the form's links per visitor (api.VisitorKey), nil
 	// without LINKS; the same numbers as rest-api's own limiter.
 	linkLimiter *libapi.RateLimiter
+	// demos are the demo menu's examples (DEMO_EXAMPLES) and DEMO_MAGNET's
+	// torrent: the page of an example's infohash shows no ads and the
+	// example's credit, for anyone (get.go, common.DemoOf).
+	demos []common.DemoExample
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks, rdb redis.UniversalClient) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks, demos []common.DemoExample, rdb redis.UniversalClient) {
 	secret := c.String(common.SessionSecretFlag)
 	helper := NewHelper(secret)
 	h := &Handler{
@@ -75,6 +80,11 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		links:          links,
 		survey:         common.NewLinkSurvey(c),
 		linksOn:        common.Links(c),
+		demos:          demos,
+	}
+	if m := c.String(common.DemoMagnetFlag); m != "" {
+		// After the menu's: an example of the same torrent keeps its credit.
+		h.demos = append(slices.Clone(demos), common.DemoExample{Kind: "torrent", URL: m})
 	}
 	if v != nil {
 		h.statusVault = v

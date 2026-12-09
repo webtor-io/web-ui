@@ -525,6 +525,9 @@
     </div>
     {{ end }}
 
+    {{- /* A demo example's credit (DEMO_EXAMPLES: a free licence asks for it), as under its menu item. */}}
+    {{ with .Demo }}{{ if .Credit }}<p class="mb-4 text-xs text-w-muted" data-demo-credit>{{ if .License }}<a href="{{ .License }}" rel="license noopener" target="_blank" class="hover:underline">{{ .Credit }}</a>{{ else }}{{ .Credit }}{{ end }}</p>{{ end }}{{ end }}
+
     {{ if and .Resource.Private (not (uploadOwned .Resource.ID)) }}{{ template "resource/private_notice" $ }}{{ end }}
     {{/* The progress of "Add files" (lib/upload.js), on the page that has
          it: in the card of the files (partials/list.html), or here where
@@ -551,7 +554,8 @@
     {{/* A script block (window._ads), not a slot on the page: it used to sit
          between the file card and the list, and stays out of #content so that
          picking a file does not run it again. */}}
-    {{ if and ($.Claims | hasAds) (not .Resource.Link) (not (.Resource.MagnetURI | isDemoMagnet)) }}{{ template "get_ads" $ }}{{ end }}
+    {{- /* No ads on a link's page, nor on a demo example's (.Demo: DEMO_MAGNET, the menu's torrent and page items, by infohash). */}}
+    {{ if and ($.Claims | hasAds) (not .Resource.Link) (not .Demo) }}{{ template "get_ads" $ }}{{ end }}
 
     {{/* Picking a file reloads THIS and nothing above it (owner, 2026-09-20):
          the links in partials/list.html target #content. They used to target

@@ -116,6 +116,9 @@ type GetData struct {
 	VaultPledgeRemoveForm *VaultPledgeRemoveForm
 	Vault                 bool
 	TorrentStatus         *TorrentStatus
+	// Demo is the demo example the resource is (sv.DemoOf), nil for any
+	// other: its page shows no ads and the example's credit.
+	Demo *sv.DemoExample
 	// StatusView is the transfer status as the page first renders it
 	// (services/statusview): the Vault database's word only, the viewer's
 	// own link not drawn — the status stream (?session=1) sends the same
@@ -553,6 +556,7 @@ func (s *Handler) get(c *gin.Context) {
 	if d.Resource.Private {
 		noStoreNoIndex(c)
 	}
+	d.Demo = sv.DemoOf(s.demos, args.ID)
 
 	s.addTitleText(ctx, d, args.User, i18n.GetLang(c))
 

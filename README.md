@@ -179,7 +179,8 @@ with the torrent behind it, which the load job opens as it opens a magnet.
 Off, such an address gets the refusal it always had (`error.webpage_url`,
 `error.torrent_url`). On or off, an address without a scheme (`www.…`) is
 refused as before, and one with a standalone 40-hex token is read as that
-infohash, as before.
+infohash, as before. On, the home page also says under the field what it
+opens (`home.accepts`; docs/links.md «The site names the platforms»).
 
 Whether rest-api opens links at all is its own switch, `LINK_DOORS`: in
 front of a rest-api whose doors do not list this site, a link gets
@@ -187,6 +188,97 @@ rest-api's `link_door` refusal. Each submit of a link is a load job of its
 own (no lookup by hash, never replayed to the next visitor). At start
 web-ui logs `links: on` or `links: off, LINKS is not set`; links rest-api
 opened are counted in `webui_link_opened_total` (`docs/metrics.md`).
+
+### Platforms on the site (`LINK_PLATFORMS_FILE`)
+
+`LINK_PLATFORMS_FILE` names the clip platform list rest-api and the link
+resolver read: in the cluster `/etc/webtor/links/platforms.json`, key
+`platforms.json` of ConfigMap `links`, mounted as a directory. The site
+names a platform of that list only with `LINKS` on and only when its rule
+
+- is `enabled: true`,
+- serves this site's door, the host of `DOMAIN`: listed in `doors`
+  (case-insensitive) or `doors` empty,
+- has a `site` entry: `{"label": "…", "slug": "…-downloader"}`, and for a
+  platform whose posts are a thing of their own, `"noun": "clips"`.
+
+The platforms' names live in the deployment values, never in the code. The
+label is letters, digits, spaces and `.&+()-`, up to 32 characters; the slug
+is lower-case words joined by `-` and ending in `-downloader`, so it can
+never take a route the site already has. The noun, optional, is one
+lower-case word naming the copy of the platform's page: `clips` is
+`tool.platformClips.*` over the shared `tool.platform.*` ("Clip Downloader",
+clips of one's own channel, never past broadcasts or live streams), for a
+platform whose links open clips only; a noun with no copy in the locales
+adds no page (`platform page skipped`, `reason=keys`). A rule with a bad name, label,
+slug or noun, or a name or slug taken by a rule before it, is skipped with a warning
+`platform site skipped` that names its number and the field, not the value;
+a rule off or without `site` is left out silently. Other fields of a rule
+are ignored, as rest-api ignores `site`.
+
+The file is read again every 30 s. A platform turned off (`enabled: false`,
+its door taken out of `doors`, `site` removed) leaves the site within 30 s
+of the file changing; kubelet updates the mounted ConfigMap in about a
+minute. What the site builds from the list at start keeps that start's
+`label`, `slug` and platforms: a new label or slug, or a platform turned on
+later, reaches it at the next start. A missing file is an empty list; a file
+that does not read or parse keeps the list read before, with a warning on
+every read.
+
+At start web-ui logs one line:
+
+| Configuration | Line |
+|---|---|
+| `LINKS` off | `platforms on the site: off, LINKS is not set` |
+| no `LINK_PLATFORMS_FILE` | `platforms on the site: off, LINK_PLATFORMS_FILE is not set` |
+| platforms named | `platforms on the site: x, y (<path>, re-read every 30s)` |
+| none | `platforms on the site: none (<path>, re-read every 30s)` |
+
+and `platforms on the site: …` again whenever the set changes.
+
+Whether a platform's posts open is rest-api's to decide (its own switches,
+`LINK_DOORS` and `LINK_MEDIA_DOORS`, which the site does not see).
+
+Each platform on the site also gets a tool page at `/<slug>`, served while
+the list has the platform and 404 otherwise (`docs/tool_pages.md`, "Страницы
+площадок").
+
+### Demo menu (`DEMO_EXAMPLES`)
+
+`DEMO_EXAMPLES` (empty by default) turns "Try the demo" into a menu of public
+examples, a JSON list in the order shown:
+
+```json
+[{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…"},
+ {"kind": "page", "url": "https://…", "hash": "<40 hex>"},
+ {"kind": "file", "url": "https://…"},
+ {"kind": "post", "platform": "<a name of the platform list>", "url": "https://…"}]
+```
+
+A `torrent` is what the field reads as one (a magnet or an infohash); the
+other kinds are `https` addresses without a user. A `page` carries `hash`,
+the infohash of the torrent behind it, which rest-api gives for the page. `credit` (up to 80
+characters, no `<>{}`) is shown under the item and links to `license`. An
+entry that does not hold is skipped with a warning `demo example skipped`
+naming its index and field, never the address. The examples live in the
+deployment values, never in the code.
+
+What is shown follows the dependencies: a `torrent` always; a `page` or a
+`file` only with `LINKS`; a `post` only with `LINKS` and while the site names
+its platform (`LINK_PLATFORMS_FILE`, live: a platform turned off takes its
+post with it), labelled from the list. One item left is the one button it
+always was; none is the `DEMO_MAGNET` torrent, as without the variable. Each
+item is a form posting to `/` like the field, so a guest adds it to their own
+session and opens it under `RESOURCE_LINKS_REQUIRE_SIGN_IN`; only
+`DEMO_MAGNET` is exempt from the sign-in by hash. No demo item's page shows
+ads: a link's page has none, and a torrent's page with the infohash of
+`DEMO_MAGNET`, a `torrent` item or a `page` item's `hash` has none for
+anyone and carries the item's `credit` (docs/links.md «Demo menu»). At start
+web-ui logs
+one line: `demo examples: off, DEMO_EXAMPLES is empty: the demo is
+DEMO_MAGNET`, `demo examples: off, no entry of DEMO_EXAMPLES holds: the demo
+is DEMO_MAGNET`, or the kinds and platforms, `demo examples: torrent, page,
+file, post x`. More in docs/links.md «Demo menu».
 
 ## Usage
 

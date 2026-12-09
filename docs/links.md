@@ -232,6 +232,119 @@ thumbnail service and enrichment.
   the classification: a failed lookup ends in an Error row (not retried
   without force) but the link is classified already.
 
+## The site names the platforms (2026-12)
+
+The site names only the platforms of the clip platform list rest-api reads
+(`LINK_PLATFORMS_FILE`, `services/platforms`; which rules count is README
+"Platforms on the site"): one source of truth, so a platform turned off there
+leaves the site within 30 s of the file changing, without a release. The
+names live in the deployment values only. Locales say `{{.Platforms}}`, the
+labels joined by `home.listSeparator` (`、` in zh), and the code and fixtures
+say `example`.
+
+- **The field.** The placeholder of the home field, of every tool page's field
+  and of the navbar's: `home.placeholder` without `LINKS`,
+  `home.placeholder_links` with it, `home.placeholder_posts` ("…or a link to a
+  page, file or post") while the list names a platform.
+- **The line under the field** (`data-home-accepts`), on the home page only: a
+  tool page has its own pitch, and the home page stays a torrent page. Only
+  with `LINKS`: without it pages and files are refused. `home.accepts` names
+  what the field opens; `home.acceptsPosts` adds "your posts on" the
+  platforms named: the site is a tool for one's own content (owner,
+  2026-12-09). Both end in "watch and download". The line hangs on `LINKS`
+  alone, not on the list: with `LINKS` and no `LINK_PLATFORMS_FILE` it is
+  `home.accepts`, so a release carrying it shows it at once wherever `LINKS`
+  is on. Every render of the home view has it: `/`, `/<lang>/`, the job page
+  the home form answers with, and a resource's not-found page
+  (`handlers/resource/get.go`, empty data).
+- **The texts** (`siteKeys`, `services/i18n/site_texts_test.go`): every key in
+  12 locales, the placeholders of the English one, never "find"/"search" (en)
+  or "ищ"/"найд"/"поиск"/"стрим" (ru): Webtor is a player, not a search
+  engine. Nothing the resolver cannot do is promised: no private posts, no
+  sign-in, no quality above what the platform serves.
+- **A switch the site does not see.** "Video files" and the platforms' posts
+  open only at a media door of rest-api (`LINK_MEDIA_DOORS`): elsewhere a file
+  is refused `link_file` and a clip is closed (rest-api
+  `services/links_clip.go`, `clipsBy`). That list, and `LINK_DOORS`, are
+  rest-api's env, not the platform list. Emptied as the first means of
+  rollback, they leave the site naming the platforms and every post pasted
+  fails. To take the mentions off as well, turn the rules off (`enabled:
+  false`, or drop their `site`) in the same window.
+
+### Demo menu
+
+"Try the demo" is a menu of public examples the site can play, one per kind
+of input: a torrent, a web page with a torrent, a link to a video file and a
+public post of each platform named. The list is `DEMO_EXAMPLES` (README
+"Demo menu"), a JSON list of `{kind, url, platform, hash, credit, license}` in the
+deployment values: legal and stable examples only (official accounts, public
+domain, free licences); the code and fixtures say `example.org`.
+
+- **What is shown** (`web.Helper.DemoExamples`, template `demoExamples`):
+  `torrent` always; `page` and `file` with `LINKS`; a `post` with `LINKS`
+  and while the list names its platform, so a platform turned off takes its
+  post off the menu within 30 s, like its mentions. A post's item says the
+  kind and the platform's label (`home.demo.post`, "Post with a video on
+  {{.Platform}}"), never the account that posted it. One item is the old
+  single button; none is the `DEMO_MAGNET` torrent; more is a native
+  `<details>` menu, each item a form of its own (`docs/uikit.html`, "Demo
+  menu"). No JavaScript.
+- **The sign-in gate is unchanged.** Each item posts to `/` like the field:
+  for a guest that is an add to their own session, a torrent through
+  `session.AddResource`, a link through the `?own=` token of its job's
+  redirect, so it opens under `RESOURCE_LINKS_REQUIRE_SIGN_IN`. No exemption
+  by ID was added: a link's ID is a function of its source key and version,
+  unknown to web-ui before rest-api answers (a clip's key is built by the
+  resolver from the platform's rule), and an exemption would need a shared
+  store of IDs with a TTL for one case, a demo link someone else shared with
+  a guest, who then signs in as for any link. `DEMO_MAGNET` stays what it
+  was: exempt by hash, the embed examples' torrent.
+- **No ads on any demo item** (owner, 2026-12-09). A link's page (`file`,
+  `post`) has none anyway. A torrent's page is a demo example's by its
+  infohash alone, for anyone, in any session (`common.DemoOf`,
+  case-insensitive): `DEMO_MAGNET`'s, every `torrent` item's, and the
+  `hash` a `page` item carries -- the 40-hex infohash of the torrent behind
+  the page, written into the values next to its address; a `page` item
+  without one is skipped (`field=hash`). The old `isDemoMagnet` was a
+  prefix test of rest-api's magnet against `DEMO_MAGNET` as written, which
+  with `DEMO_MAGNET` empty matched every magnet. When the site regenerates
+  the page's .torrent (archive.org does on an edit of the item), the new
+  torrent's page shows ads and no credit until the values carry its hash:
+  the failure is ads, never a page without them.
+  Nothing a visitor posts makes a page a demo. Before the `hash` (never
+  released) a `page` item's load signed its resource on the redirect
+  (`?demo=`, kept in the session) when the form posted the item's address;
+  a `.torrent` uploaded in the same form with that address in the field was
+  stored instead, and its page lost its ads. The token, its session list
+  and Umami's strip of it are gone (`TestDemoAddressBesideAnUploadIsNoDemo`).
+- **Credit.** A free licence asks for one (CC BY): `credit` is shown as
+  written in the values, linked to `license`, under the menu item and,
+  for the torrents above, under the header of the resource page
+  (`data-demo-credit`). A `file` or `post` item's credit is under the item
+  only. No film titles in it.
+- **Umami.** `try-demo` on the item chosen, not on opening the menu, with
+  `kind` and, for a post, `platform`. The series goes on from the old
+  `try-demo` of the single button, which now also carries `kind`.
+- **A switch the site does not see** applies here too: with the site's door
+  out of `LINK_MEDIA_DOORS` the `file` and `post` items are shown and fail.
+  Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when
+  closing the media door.
+
+### Platform pages
+
+Each platform on the site has a tool page at its `site.slug` ("save your own
+videos from <platform> posts", a tool for one's own content; its last line
+links the terms, §12.6 `#own-content`; a platform with `site.noun: clips`
+speaks of clips of one's own channel instead, never of past broadcasts), its copy written once under
+`tool.platform.*` and derived per platform at start. It follows the list as
+the mentions do: a platform turned off answers 404 and leaves the sitemap,
+the footer and the related cards within 30 s of the file changing. The page
+sits outside the torrent frame (no stats, trust strip, toolkit or shared
+FAQ). How it is built, what is live and what waits for a restart:
+`docs/tool_pages.md`, "Страницы площадок". The same switch the site does not
+see applies: with the site's door out of `LINK_MEDIA_DOORS` the pages stay
+and every post pasted there fails.
+
 ## Complaints
 
 The support form (`handlers/support`) takes a link two ways (docs/support.md):

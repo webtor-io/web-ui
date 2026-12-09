@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 
 	hc "github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/platforms"
 )
 
 func renderHeading(t *testing.T, tpl *template.Template, tool *hc.Tool) string {
@@ -131,6 +134,8 @@ func aboutPageFuncs() template.FuncMap {
 	funcs["aiProvider"] = func() string { return "openai" }
 	funcs["blogLang"] = func(lang string) string { return lang }
 	funcs["tools"] = func() []hc.Tool { return hc.Tools }
+	// web.Helper.RelatedTools.
+	funcs["relatedTools"] = func(tool *hc.Tool) []hc.Tool { return hc.Related(tool) }
 	funcs["apiDocsURL"] = func() string { return "" }
 	// web.Helper.HasAuth; a context without a user is a guest's here.
 	funcs["hasAuth"] = func(u *auth.User) bool { return u != nil && u.HasAuth() }
@@ -404,5 +409,145 @@ func TestOwnFilesCTATellsOnlyAGuestToSignIn(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+var relatedSectionRe = regexp.MustCompile(`(?s)<section id="related-tools".*?</section>`)
+
+// TestRelatedCardsFollowTheList: under a platform page the cards are the other
+// platform pages the list has now, under a static page the static pages, as
+// before. A platform page with no other platform on the list renders no
+// "related" section rather than a heading over an empty grid.
+func TestRelatedCardsFollowTheList(t *testing.T) {
+	saved := slices.Clone(hc.Tools)
+	t.Cleanup(func() { hc.Tools = saved })
+	on := map[string]bool{"example": true, "other": true}
+	hc.AddPlatformPages([]platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "other", Label: "Other", Slug: "other-video-downloader"},
+	}, func(name string) bool { return on[name] }, func(string, string, map[string]any) error { return nil })
+	tpl := aboutPageTemplates(t)
+	related := func(page string) (string, bool) {
+		tool := hc.ToolByURL(page)
+		if tool == nil {
+			t.Fatalf("no page %s", page)
+		}
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "about", map[string]interface{}{
+			"Lang": "en",
+			"Data": map[string]interface{}{"Tool": tool, "Instruction": tool.Url},
+		}); err != nil {
+			t.Fatalf("render about: %v", err)
+		}
+		s := relatedSectionRe.FindString(buf.String())
+		return s, s != ""
+	}
+
+	s, ok := related("example-video-downloader")
+	if !ok || !strings.Contains(s, `href="/other-video-downloader"`) || strings.Contains(s, `href="/magnet-to-torrent"`) {
+		t.Errorf("example, other on: related %q, want the other platform page only", s)
+	}
+	s, _ = related("magnet-to-torrent")
+	if strings.Contains(s, "-video-downloader") || !strings.Contains(s, `href="/torrent-to-magnet"`) {
+		t.Errorf("magnet-to-torrent: related %q, want the static pages only", s)
+	}
+	on["other"] = false
+	if s, ok := related("example-video-downloader"); ok {
+		t.Errorf("example alone on the list: related section rendered: %q", s)
+	}
+}
+
+// TestPlatformPageHasNoTorrentBlocks: a page about a platform's public posts
+// (Tool.Platform) leaves out what the page about one's own files leaves out --
+// the stats and trust strips, the torrent toolkit, the shared FAQ and its
+// JSON-LD, the torrent CTA line -- and says, under a neutral heading over the
+// other platform pages, to paste a post's link. With no other platform on the
+// list it has no related section at all.
+func TestPlatformPageHasNoTorrentBlocks(t *testing.T) {
+	tool := &hc.Tool{Url: "example-video-downloader", Platform: "example", Title: "tool.exampleVideoDownloader.title",
+		Benefit: "tool.exampleVideoDownloader.benefit", Description: "tool.exampleVideoDownloader.description",
+		Sections: []hc.AboutSection{{Kind: hc.AboutSteps, Key: "steps", Badge: "howItWorks", Accent: "pink",
+			Prefix: "tool.exampleVideoDownloader.about"}}}
+	other := hc.Tool{Url: "other-video-downloader", Platform: "other", Title: "tool.otherVideoDownloader.title",
+		Benefit: "tool.otherVideoDownloader.benefit", Description: "tool.otherVideoDownloader.description"}
+	render := func(related []hc.Tool) string {
+		funcs := aboutPageFuncs()
+		funcs["relatedTools"] = func(*hc.Tool) []hc.Tool { return related }
+		tpl := parseAboutTemplates(t, funcs, "../../templates/partials/about.html", "../../templates/partials/about/*.html")
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "about", map[string]interface{}{
+			"Lang": "en",
+			"Data": map[string]interface{}{"Tool": tool, "Instruction": tool.Url},
+		}); err != nil {
+			t.Fatalf("render about: %v", err)
+		}
+		return buf.String()
+	}
+	out := render([]hc.Tool{other})
+	for _, s := range []string{"about.stats.torrents", "about.trust.ipPrivate", `id="features"`, `id="faq"`, "<!--faq:",
+		"about.cta.subtitle", "about.cta.ownFiles", "about.cta.dropFiles", "tool.related.title", "tool.related.subtitle",
+		"querySelector('.dropzone')"} {
+		if strings.Contains(out, s) {
+			t.Errorf("%s rendered", s)
+		}
+	}
+	for _, s := range []string{`id="how"`, "tool.exampleVideoDownloader.about.steps.title", `id="related-tools"`,
+		"tool.related.more", `href="/other-video-downloader"`, "about.cta.title", "about.cta.post", "about.cta.button",
+		"window.scrollTo({top:0"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("no %s", s)
+		}
+	}
+	if out := render(nil); strings.Contains(out, `id="related-tools"`) || strings.Contains(out, "tool.related.more") {
+		t.Error("no other platform on the list: a related section rendered")
+	}
+}
+
+// TestOwnContentLineOnPlatformPagesOnly: every page about a platform's posts
+// ends with the line that it is a tool for one's own content, linking the
+// clause of the terms that says so (§12.6, #own-content) -- an anchor the
+// terms have. No other page carries it: the home page, the static tool pages
+// and the page about one's own files speak of other things.
+func TestOwnContentLineOnPlatformPagesOnly(t *testing.T) {
+	saved := slices.Clone(hc.Tools)
+	t.Cleanup(func() { hc.Tools = saved })
+	hc.AddPlatformPages([]platforms.Site{{Name: "example", Label: "Example", Slug: "example-video-downloader"}},
+		func(string) bool { return true }, func(string, string, map[string]any) error { return nil })
+	funcs := aboutPageFuncs()
+	funcs["tpHTML"] = func(lang, key string, args ...interface{}) template.HTML {
+		return template.HTML(key + fmt.Sprint(args))
+	}
+	tpl := parseAboutTemplates(t, funcs, "../../templates/partials/about.html", "../../templates/partials/about/*.html")
+	const line = `data-own-content>about.ownContent[TermsURL /legal/tos#own-content]</p>`
+	pages := map[string]*hc.Tool{"home": nil}
+	for i := range hc.Tools {
+		pages[hc.Tools[i].Url] = &hc.Tools[i]
+	}
+	for name, tool := range pages {
+		instruction := ""
+		if tool != nil {
+			instruction = tool.Url
+		}
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "about", map[string]interface{}{
+			"Lang": "en",
+			"Data": map[string]interface{}{"Tool": tool, "Instruction": instruction},
+		}); err != nil {
+			t.Fatalf("%s: render about: %v", name, err)
+		}
+		want := tool != nil && tool.Platform != ""
+		if got := strings.Count(buf.String(), line); got != map[bool]int{true: 1, false: 0}[want] {
+			t.Errorf("%s: the own-content line %d times, want it %v", name, got, want)
+		}
+		if !want && strings.Contains(buf.String(), "about.ownContent") {
+			t.Errorf("%s: about.ownContent rendered", name)
+		}
+	}
+	tos, err := os.ReadFile("../../templates/views/legal/tos.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tos), `<p id="own-content"`) {
+		t.Error("the line links #own-content, the terms have no such anchor")
 	}
 }

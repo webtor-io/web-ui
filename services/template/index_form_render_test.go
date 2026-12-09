@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	hc "github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/platforms"
 )
 
 // indexData mirrors handlers/index.Data (importing it would be a cycle): the
@@ -48,8 +50,10 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 			f := reflect.Indirect(reflect.ValueOf(obj)).FieldByName(field)
 			return f.IsValid() && !f.IsNil()
 		},
-		"asset":        func(p string) template.HTML { return "" },
-		"demoMagnet":   func() string { return "magnet:?xt=urn:btih:demo" },
+		"asset": func(p string) template.HTML { return "" },
+		"demoExamples": func() []common.DemoExample {
+			return []common.DemoExample{{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo"}}
+		},
 		"seoFriendly":  func(s string) string { return s },
 		"canonicalURL": func(lang, p string) string { return p },
 		"domain":       func() string { return "" },
@@ -61,6 +65,8 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		// Uploads are off here: their markup is TestDropzoneUploads' subject.
 		"uploadsEnabled": func() bool { return false },
 		"linksEnabled":   func() bool { return false },
+		"platformSites":  func() []platforms.Site { return nil },
+		"platformNames":  func(string) string { return "" },
 		"hasAuth":        func(any) bool { return false },
 		"tp":             func(lang, key string, args ...interface{}) string { return key },
 		"uploadCap":      func(any) string { return "" },
@@ -404,8 +410,123 @@ func TestSearchFieldSaysLinksOnlyWithLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
+	const want = `{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
 	if !strings.Contains(string(nav), want) {
 		t.Errorf("nav.html lacks %s", want)
+	}
+}
+
+// Under the home page's field one line says what the field opens: there only
+// with links on (without them pages and files are refused), naming the
+// platforms the list puts on the site (LINK_PLATFORMS_FILE) when it has any.
+// The field's placeholder follows the same two switches. A tool page keeps
+// its own pitch and has no line.
+func TestHomeSaysWhatItOpens(t *testing.T) {
+	two := []platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "other", Label: "Other", Slug: "other-video-downloader"},
+	}
+	funcs := func(links bool, sites []platforms.Site) template.FuncMap {
+		return template.FuncMap{
+			"linksEnabled":  func() bool { return links },
+			"platformSites": func() []platforms.Site { return sites },
+			"platformNames": func(sep string) string {
+				var labels []string
+				for _, s := range sites {
+					labels = append(labels, s.Label)
+				}
+				return strings.Join(labels, sep)
+			},
+			"t": func(lang, key string, args ...any) string {
+				if key == "home.listSeparator" {
+					return ", "
+				}
+				return key
+			},
+			"tp": func(lang, key string, args ...any) string { return fmt.Sprintf("%s%v", key, args) },
+		}
+	}
+	line := func(page string) (string, bool) {
+		const open = `<p class="mt-3 text-sm text-w-muted" data-home-accepts>`
+		i := strings.Index(page, open)
+		if i < 0 {
+			return "", false
+		}
+		rest := page[i+len(open):]
+		return rest[:strings.Index(rest, "</p>")], true
+	}
+	for _, tc := range []struct {
+		name              string
+		links             bool
+		sites             []platforms.Site
+		line, placeholder string
+	}{
+		{"links off", false, two, "", "home.placeholder"},
+		{"links on, no platforms", true, nil, "home.accepts", "home.placeholder_links"},
+		{"links on, platforms", true, two, "home.acceptsPosts[Platforms Example, Other]", "home.placeholder_posts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := renderIndexMainWith(t, nil, funcs(tc.links, tc.sites))
+			got, ok := line(page)
+			if ok != (tc.line != "") || got != tc.line {
+				t.Errorf("line %q (shown %v), want %q", got, ok, tc.line)
+			}
+			if !strings.Contains(page, `placeholder="`+tc.placeholder+`"`) {
+				t.Errorf("the field does not say %s", tc.placeholder)
+			}
+		})
+	}
+	for i := range hc.Tools {
+		tool := &hc.Tools[i]
+		if _, ok := line(renderIndexMainWith(t, tool, funcs(true, two))); ok {
+			t.Errorf("tool page %s has the line", tool.Url)
+		}
+	}
+}
+
+// "Try the demo" is one button while there is one example, as it always was,
+// and a native <details> menu of examples otherwise: each item its own form
+// posting to / like the field (async.js posts FormData without the
+// submitter), with its kind (and platform) for Umami and the credit a free
+// licence asks for. No <div> inside: the row under the zone is cut at its
+// first </div> (TestFolderLinkLeadsTheRowUnderTheZone).
+func TestDemoMenu(t *testing.T) {
+	page := renderIndexMain(t, nil)
+	if strings.Contains(page, "<details") || strings.Count(page, `data-umami-event="try-demo"`) != 1 ||
+		!strings.Contains(page, `name="resource" value="magnet:?xt=urn:btih:demo"`) {
+		t.Errorf("one example: want the one demo button")
+	}
+	three := []common.DemoExample{
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/"},
+		{Kind: "file", URL: "https://example.org/f.mp4"},
+		{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example"},
+	}
+	page = renderIndexMainWith(t, nil, template.FuncMap{
+		"demoExamples": func() []common.DemoExample { return three },
+		"tp":           func(lang, key string, args ...any) string { return fmt.Sprintf("%s%v", key, args) },
+	}, map[string]interface{}{"Data": &indexData{Instruction: "instr"}})
+	if strings.Count(page, "<details") != 1 {
+		t.Fatalf("three examples: want one <details>:\n%s", page)
+	}
+	i := strings.Index(page, "<details")
+	menu := page[i : i+strings.Index(page[i:], "</details>")]
+	for s, n := range map[string]int{
+		"<form": 3, `name="resource" value="`: 3, `name="instruction" value="instr"`: 3,
+		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
+		`rel="license noopener"`: 1, `href="https://example.net/by/3.0/"`: 1, ">Example · CC BY 3.0<": 1,
+		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
+		"<div": 0,
+	} {
+		if got := strings.Count(menu, s); got != n {
+			t.Errorf("%s: %d in the menu, want %d", s, got, n)
+		}
+	}
+	for _, e := range three {
+		if !strings.Contains(menu, `name="resource" value="`+e.URL+`"`) {
+			t.Errorf("no item for %s", e.Kind)
+		}
+	}
+	if strings.Count(page, `data-umami-event="try-demo"`) != 3 {
+		t.Error("try-demo outside the items: the event is the choice, not the opening of the menu")
 	}
 }

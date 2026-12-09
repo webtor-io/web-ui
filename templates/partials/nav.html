@@ -17,9 +17,10 @@
         </a>
     </div>
     {{ if and .Data (eq (printf "%T" .Data) "*index.Data") (not (.User | hasAuth)) }}
-        {{/* A page about uploading one's own files (Tool.Uploads) has no
-             features or FAQ section: those two point at the home page's. */}}
-        {{ $sections := "" }}{{ with .Data.Tool }}{{ if .Uploads }}{{ $sections = langPath $.Lang "/" }}{{ end }}{{ end }}
+        {{/* A page outside the torrent frame (Tool.SpeaksOfTorrents: own
+             files, a platform's posts) has no features or FAQ section: those
+             two point at the home page's. */}}
+        {{ $sections := "" }}{{ with .Data.Tool }}{{ if not .SpeaksOfTorrents }}{{ $sections = langPath $.Lang "/" }}{{ end }}{{ end }}
         <div class="navbar-center hidden xl:flex">
         <ul class="menu menu-horizontal px-1 gap-1 text-sm font-medium">
             <li><a href="#how" class="text-w-sub hover:text-base-content transition-colors">{{ t $.Lang "nav.howItWorks" }}</a></li>
@@ -71,7 +72,7 @@
             </label>
             <div tabindex="0" class="dropdown-content absolute top-full inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[400px] bg-base-200 border border-w-line rounded-box z-[1] p-3 shadow-lg mt-2">
                 <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main" onsubmit="document.activeElement && document.activeElement.blur()">
-                    <input type="text" name="resource" placeholder="{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input input-sm join-item flex-1 min-w-0 bg-base-300 border border-w-line focus:outline-none focus:border-w-cyan text-sm placeholder:text-w-muted font-sans" required />
+                    <input type="text" name="resource" placeholder="{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input input-sm join-item flex-1 min-w-0 bg-base-300 border border-w-line focus:outline-none focus:border-w-cyan text-sm placeholder:text-w-muted font-sans" required />
                     {{/* relative: DaisyUI's .input is position:relative, so it paints its grey
      border over the join's overlapped 1px edge — a non-positioned button's
      left border is invisible no matter its color. Positioning the button
