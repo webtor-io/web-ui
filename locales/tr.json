@@ -1944,7 +1944,7 @@
     "tool.platform.about.explained.title": "Neler açılır, neler açılmaz",
     "tool.platform.about.explained.p1": "Webtor <strong>herkese açık</strong> gönderileri açar: {{.Platform}} üzerinde giriş yapmadan herkesin görebildiği gönderileri. Gönderinin senin olduğundan ya da sahibinin kaydetmene izin verdiğinden emin ol: Webtor bunu senin yerine kontrol etmez. Gönderiyi ve videoyu sunucularımız okur, bu yüzden {{.Platform}} seni değil sunucularımızı görür.",
     "tool.platform.about.explained.p2": "Gizli gönderiler, giriş gerektiren gönderiler, kaldırılmış ya da bölgende kısıtlanmış videolar açılmaz. Kalite, {{.Platform}} platformunun giriş yapmamış herkese sunduğu kalitedir; Webtor bunu yükseltmez.",
-    "tool.platform.about.benefits.title": "Neden Webtor",
+    "tool.platform.about.benefits.title": "Videolarını neden Webtor ile kaydetmelisin",
     "tool.platform.about.benefits.subtitle": "Bir uygulama daha değil, tarayıcıda bir oynatıcı.",
     "tool.platform.about.benefits.item1": "Bilgisayara da telefona da hiçbir şey kurmana gerek yok",
     "tool.platform.about.benefits.item2": "Önce izle, sadece saklamak istediğini indir",

@@ -250,13 +250,14 @@ examples, a JSON list in the order shown:
 
 ```json
 [{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…"},
- {"kind": "page", "url": "https://…"},
+ {"kind": "page", "url": "https://…", "hash": "<40 hex>"},
  {"kind": "file", "url": "https://…"},
  {"kind": "post", "platform": "<a name of the platform list>", "url": "https://…"}]
 ```
 
 A `torrent` is what the field reads as one (a magnet or an infohash); the
-other kinds are `https` addresses without a user. `credit` (up to 80
+other kinds are `https` addresses without a user. A `page` carries `hash`,
+the infohash of the torrent behind it, which rest-api gives for the page. `credit` (up to 80
 characters, no `<>{}`) is shown under the item and links to `license`. An
 entry that does not hold is skipped with a warning `demo example skipped`
 naming its index and field, never the address. The examples live in the
@@ -270,10 +271,10 @@ always was; none is the `DEMO_MAGNET` torrent, as without the variable. Each
 item is a form posting to `/` like the field, so a guest adds it to their own
 session and opens it under `RESOURCE_LINKS_REQUIRE_SIGN_IN`; only
 `DEMO_MAGNET` is exempt from the sign-in by hash. No demo item's page shows
-ads, and the page carries the item's `credit`: a torrent's by its infohash
-(`DEMO_MAGNET` too), a link's because its load signs the resource it got
-from the item's address (`?demo=`, recorded in the session, docs/links.md
-«Demo menu»). At start web-ui logs
+ads: a link's page has none, and a torrent's page with the infohash of
+`DEMO_MAGNET`, a `torrent` item or a `page` item's `hash` has none for
+anyone and carries the item's `credit` (docs/links.md «Demo menu»). At start
+web-ui logs
 one line: `demo examples: off, DEMO_EXAMPLES is empty: the demo is
 DEMO_MAGNET`, `demo examples: off, no entry of DEMO_EXAMPLES holds: the demo
 is DEMO_MAGNET`, or the kinds and platforms, `demo examples: torrent, page,

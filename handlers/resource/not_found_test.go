@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-contrib/multitemplate"
 	"github.com/gin-contrib/sessions"
@@ -194,6 +195,21 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	r.GET("/test/loads", func(c *gin.Context) {
 		_, ok := queues.Get("load")
 		c.String(http.StatusOK, strconv.FormatBool(ok))
+	})
+	// Where the load job :id sent the browser at its end, "" for nowhere.
+	r.GET("/test/redirect/:id", func(c *gin.Context) {
+		loc := ""
+		if q, ok := queues.Get("load"); ok {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+			defer cancel()
+			items, _, _ := q.Log(ctx, c.Param("id"))
+			for i := range items {
+				if i.Level == job.Redirect {
+					loc = i.Location
+				}
+			}
+		}
+		c.String(http.StatusOK, loc)
 	})
 	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil)
 	index.RegisterHandler(r, tm, nil)

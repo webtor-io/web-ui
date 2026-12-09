@@ -1974,7 +1974,7 @@
     "tool.platform.about.explained.title": "Co se otevře a co ne",
     "tool.platform.about.explained.p1": "Webtor otevírá <strong>veřejné</strong> příspěvky — ty, které ve službě {{.Platform}} vidí každý bez přihlášení. Ověř si, že je příspěvek tvůj nebo že ti jeho autor dovolil si ho uložit: Webtor to za tebe nekontroluje. Příspěvek i video čtou naše servery, takže {{.Platform}} vidí naše servery, ne tebe.",
     "tool.platform.about.explained.p2": "Soukromé příspěvky, příspěvky dostupné až po přihlášení a smazaná nebo regionálně blokovaná videa se neotevřou. Kvalita je taková, jakou {{.Platform}} dává komukoli bez přihlášení; Webtor ji nezvyšuje.",
-    "tool.platform.about.benefits.title": "Proč Webtor",
+    "tool.platform.about.benefits.title": "Proč ukládat svá videa přes Webtor",
     "tool.platform.about.benefits.subtitle": "Přehrávač v prohlížeči, ne další aplikace.",
     "tool.platform.about.benefits.item1": "Nic se neinstaluje do počítače ani do telefonu",
     "tool.platform.about.benefits.item2": "Nejdřív se podívej, stáhni jen to, co si chceš nechat",

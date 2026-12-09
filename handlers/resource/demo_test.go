@@ -1,17 +1,20 @@
 package resource
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
 
-	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 )
@@ -20,25 +23,138 @@ import (
 var demoPage = common.DemoExample{Kind: "page", URL: "https://example.org/details/one",
 	Credit: "© Example · CC BY 4.0", License: "https://creativecommons.org/licenses/by/4.0/"}
 
-// The form's add is the demo menu's when it posts a demo example's link
-// exactly, as the menu does, and picks nothing: a page's other torrents are
-// not the example. Its load then signs the resource it gets as that
-// example's (jobs resourcePath).
-func TestDemoKeyOnlyForTheMenusLink(t *testing.T) {
-	s := &Handler{useDirectLinks: true, demos: []common.DemoExample{demoPage, {Kind: "torrent", URL: "magnet:?xt=urn:btih:" + demoHash}}}
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	for name, tc := range map[string]struct {
-		args *PostArgs
-		want string
-	}{
-		"the menu's page":         {&PostArgs{Query: demoPage.URL, Link: true}, demoPage.Key()},
-		"spaces around":           {&PostArgs{Query: " " + demoPage.URL + "\n", Link: true}, demoPage.Key()},
-		"picked one of its links": {&PostArgs{Query: demoPage.URL, Link: true, Pick: linkHash}, ""},
-		"another page":            {&PostArgs{Query: demoPage.URL + "/other", Link: true}, ""},
-		"not a link":              {&PostArgs{Query: "magnet:?xt=urn:btih:" + demoHash}, ""},
+const (
+	// pageHash is the torrent behind demoPage, given with it in the values
+	// (DEMO_EXAMPLES "hash"); torrentHash is a torrent item's.
+	pageHash    = "abcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	torrentHash = "2222222222222222222222222222222222222222"
+)
+
+// demoExamples is DEMO_EXAMPLES for these routers: demoPage with its
+// torrent's hash (upper case, as an operator may copy it) and a torrent item.
+var demoExamples = `[{"kind":"page","url":"` + demoPage.URL + `","hash":"` + strings.ToUpper(pageHash) + `","credit":"` + demoPage.Credit + `","license":"` + demoPage.License + `"},` +
+	`{"kind":"torrent","url":"magnet:?xt=urn:btih:` + torrentHash + `","credit":"T"}]`
+
+// demoRestAPI is rest-api for the demo routers: it knows linkHash, pageHash,
+// torrentHash and demoHash, and stores demoPage's address as pageHash and
+// anything else posted (another link, an uploaded .torrent) as linkHash.
+func demoRestAPI(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		id := strings.TrimPrefix(r.URL.Path, "/resource/")
+		if r.Method == http.MethodPost && r.URL.Path == "/resource" {
+			b, _ := io.ReadAll(r.Body)
+			id = linkHash
+			if string(b) == demoPage.URL {
+				id = pageHash
+			}
+		}
+		switch id {
+		case linkHash, pageHash, torrentHash, demoHash:
+			_, _ = w.Write([]byte(`{"id":"` + id + `","name":"n-` + id + `"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not found"}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// demoRouter is the resource router with LINKS, DEMO_MAGNET and the demo
+// menu, the sign-in wall for guests on or off.
+func demoRouter(t *testing.T, wall bool) *gin.Engine {
+	flags := []string{"--" + common.LinksFlag, "--" + common.DemoMagnetFlag, linksDemoMagnet, "--" + common.DemoExamplesFlag, demoExamples}
+	if wall {
+		flags = append(flags, "--"+common.ResourceLinksRequireSignIn)
+	}
+	return newResourceRouterFlags(t, demoRestAPI(t), nil, nil, &cs.PG{}, nil, nil, flags...)
+}
+
+// addThroughForm posts the home form as a guest -- query in the field, and
+// file as the .torrent when set -- waits for its load job and opens the page
+// the job sent the browser to, its own-add token dropped. It returns that
+// page's [demo=] (kind:credit, "" for none).
+func addThroughForm(t *testing.T, r http.Handler, query string, file []byte, want string) string {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	if file != nil {
+		fw, err := mw.CreateFormFile("resource", "upload.torrent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = fw.Write(file)
+	}
+	_ = mw.WriteField("resource", query)
+	_ = mw.Close()
+	req := httptest.NewRequest(http.MethodPost, "/", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Accept", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	var res struct {
+		Log string `json:"job_log_url"` // /queue/load/job/<id>/log
+	}
+	if w.Code != http.StatusAccepted || json.Unmarshal(w.Body.Bytes(), &res) != nil {
+		t.Fatalf("POST /: status %d body %q, want 202 and the job", w.Code, w.Body.String())
+	}
+	loc := do(r, http.MethodGet, "/test/redirect/"+path.Base(path.Dir(res.Log)), "", nil).Body.String()
+	if p, _, _ := strings.Cut(loc, "?"); p != "/"+want {
+		t.Fatalf("the load went to %q, want /%s", loc, want)
+	}
+	opened, _ := followOwn(t, r, loc, "/"+want, sessionCookie(w))
+	if !strings.Contains(opened.Body.String(), "[name=n-"+want+"]") {
+		t.Fatalf("status %d body %q: want the page of %s", opened.Code, opened.Body.String(), want)
+	}
+	return demoOf(t, opened.Body.String())
+}
+
+// demoOf is the page's [demo=] (kind:credit, "" for none).
+func demoOf(t *testing.T, s string) string {
+	t.Helper()
+	i := strings.Index(s, "[demo=")
+	if i < 0 {
+		t.Fatalf("no [demo=] in %q", s)
+	}
+	return s[i+len("[demo=") : i+strings.Index(s[i:], "]")]
+}
+
+// The bypass of 2026-12-09: a .torrent uploaded together with the demo
+// page's address in the field. The upload is what the job stores, so its
+// page is any torrent the visitor chose: it keeps its ads.
+func TestDemoAddressBesideAnUploadIsNoDemo(t *testing.T) {
+	r := demoRouter(t, true)
+	upload := []byte("d4:infod6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:" + strings.Repeat("\x00", 20) + "ee")
+	if got := addThroughForm(t, r, demoPage.URL, upload, linkHash); got != "" {
+		t.Errorf("an upload beside the demo page's address: demo %q, want none (ads)", got)
+	}
+}
+
+// A guest choosing the page item lands on its torrent's page through the
+// own add of the load's redirect, as for any link, and that page is the
+// example's: no ads, its credit.
+func TestDemoPageItemOpensForAGuest(t *testing.T) {
+	r := demoRouter(t, true)
+	if got := addThroughForm(t, r, demoPage.URL, nil, pageHash); got != "page:"+demoPage.Credit {
+		t.Errorf("the page item: demo %q, want page:%s", got, demoPage.Credit)
+	}
+}
+
+// A page is a demo example's by its infohash alone, for anyone, with no
+// session behind it: DEMO_MAGNET's, a torrent item's, the page item's hash
+// from the values. Any other torrent keeps its ads.
+func TestDemoPageByHash(t *testing.T) {
+	r := demoRouter(t, false)
+	for id, want := range map[string]string{
+		pageHash:    "page:" + demoPage.Credit,
+		torrentHash: "torrent:T",
+		demoHash:    "torrent:",
+		linkHash:    "",
 	} {
-		if got := s.loadArgs(c, tc.args).Demo; got != tc.want {
-			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		if got := demoOf(t, do(r, http.MethodGet, "/"+id, "", page).Body.String()); got != want {
+			t.Errorf("/%s: demo %q, want %q", id, got, want)
 		}
 	}
 }
@@ -71,53 +187,5 @@ func TestDemoPageHasNoAdsAndItsCredit(t *testing.T) {
 	}
 	if out := page(nil); !strings.Contains(out, "[ads]") || strings.Contains(out, "data-demo-credit") {
 		t.Error("another page: no ads, or a credit")
-	}
-}
-
-// The demo token on a link's redirect marks its resource as the example's
-// for this session: the page answers 302 without the token, and from then
-// on the page, in this session, is the example's. A forged token, one for
-// another resource or one of no example configured does nothing, nor does
-// the token in another session. DEMO_MAGNET's torrent is a demo for anyone.
-func TestDemoPageFromItsToken(t *testing.T) {
-	ex := `[{"kind":"page","url":"` + demoPage.URL + `","credit":"` + demoPage.Credit + `","license":"` + demoPage.License + `"}]`
-	r := linksRouterPG(t, false, nil, &cs.PG{}, "--"+common.DemoExamplesFlag, ex)
-	demoOf := func(w interface{ String() string }) string {
-		s := w.String()
-		i := strings.Index(s, "[demo=")
-		if i < 0 {
-			t.Fatalf("no [demo=] in %q", s)
-		}
-		return s[i+len("[demo=") : i+strings.Index(s[i:], "]")]
-	}
-	sign := func(secret, id, key string) string {
-		tok, err := session.SignDemo(secret, id, key, time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
-		return tok
-	}
-	want := "page:" + demoPage.Credit
-	opened, cookie := followOwn(t, r, "/"+linkHash+"?demo="+sign("test-secret", linkHash, demoPage.Key()), "/"+linkHash, "")
-	if got := demoOf(opened.Body); got != want {
-		t.Errorf("with its token: demo %q, want %q", got, want)
-	}
-	if got := demoOf(do(r, http.MethodGet, "/"+linkHash, cookie, page).Body); got != want {
-		t.Errorf("again in the session: demo %q, want %q", got, want)
-	}
-	if got := demoOf(do(r, http.MethodGet, "/"+linkHash, "", page).Body); got != "" {
-		t.Errorf("another session: demo %q", got)
-	}
-	for name, tok := range map[string]string{
-		"forged":           sign("another-secret", linkHash, demoPage.Key()),
-		"another resource": sign("test-secret", demoHash, demoPage.Key()),
-		"no such example":  sign("test-secret", linkHash, common.DemoExample{URL: "https://example.org/other"}.Key()),
-	} {
-		if opened, _ := followOwn(t, r, "/"+linkHash+"?demo="+tok, "/"+linkHash, ""); demoOf(opened.Body) != "" {
-			t.Errorf("%s token: demo %q", name, demoOf(opened.Body))
-		}
-	}
-	if got := demoOf(do(r, http.MethodGet, "/"+demoHash, "", page).Body); got != "torrent:" {
-		t.Errorf("DEMO_MAGNET's torrent: demo %q, want torrent:", got)
 	}
 }

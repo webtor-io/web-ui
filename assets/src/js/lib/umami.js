@@ -58,16 +58,15 @@ export function init(window, config) {
     // every other page keeps its query (UTM and the like).
     // The login page is one more when a magnet asked to sign in first: its
     // return-url is that magnet page. It keeps the rest of its query (from).
-    // Any other page drops own= and demo=, the tokens a link's load signs
-    // (/<hash>?own=…&demo=…: the session's own add, a demo example's
-    // resource): the async path pushes them into the address before the
-    // server's 302 drops them.
+    // Any other page drops own=, the token a link's load signs for the
+    // session (/<hash>?own=…): the async path pushes it into the address
+    // before the server's 302 drops it.
     const magnetPage = /^((?:\/[a-z]{2})?\/)(magnet(?::|%3a)|(?:ext\/magnet|support\/confirm)(?=[?#]|$))/i;
     const loginPage = /^((?:\/[a-z]{2})?\/login)\?([^#]*)/i;
-    const dropParam = (path, query, ...names) => {
+    const dropParam = (path, query, name) => {
         const q = new URLSearchParams(query);
-        if (!names.some(n => q.has(n))) return null;
-        names.forEach(n => q.delete(n));
+        if (!q.has(name)) return null;
+        q.delete(name);
         const s = q.toString();
         return path + (s ? '?' + s : '');
     };
@@ -77,7 +76,7 @@ export function init(window, config) {
         const m = magnetPage.exec(path);
         if (!m) {
             const i = path.indexOf('?');
-            return i < 0 ? path : dropParam(path.slice(0, i), path.slice(i + 1), 'own', 'demo') ?? path;
+            return i < 0 ? path : dropParam(path.slice(0, i), path.slice(i + 1), 'own') ?? path;
         }
         return m[1] + (/^magnet/i.test(m[2]) ? 'magnet:' : m[2].toLowerCase());
     };

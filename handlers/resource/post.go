@@ -164,7 +164,22 @@ func (s *Handler) post(c *gin.Context) {
 		}
 	}
 
-	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), s.loadArgs(c, args))
+	la := &scripts.LoadArgs{
+		Query:       args.Query,
+		File:        args.File,
+		HintVideoID: args.HintVideoID,
+		MagnetWait:  args.MagnetWait,
+		Debug:       args.Debug,
+		Link:        args.Link,
+		Pick:        args.Pick,
+		Source:      "site",
+	}
+	// A link has no hash until rest-api answers inside the job: the job
+	// signs its redirect for this session's key instead (session.OwnKey).
+	if args.Link && s.keepsOwnAdds(c) {
+		la.OwnKey = session.OwnKey(c)
+	}
+	loadJob, hash, err := s.jobs.Load(c.Request.Context(), web.NewContext(c), la)
 	if errors.Is(err, context.Canceled) {
 		// The client left before its job was queued: nobody to answer.
 		// web.ErrorHandler records it as 499.
@@ -198,42 +213,6 @@ func (s *Handler) post(c *gin.Context) {
 	}
 
 	s.tb.Build("index").HTML(http.StatusAccepted, web.NewContext(c).WithData(newPostData(loadJob, args)))
-}
-
-// loadArgs are the load job's arguments for the form's add. A link has no
-// hash until rest-api answers inside the job: the job signs its redirect for
-// this session's key instead (session.OwnKey), and as a demo example's
-// resource when the form posted one (demoKey).
-func (s *Handler) loadArgs(c *gin.Context, args *PostArgs) *scripts.LoadArgs {
-	la := &scripts.LoadArgs{
-		Query:       args.Query,
-		File:        args.File,
-		HintVideoID: args.HintVideoID,
-		MagnetWait:  args.MagnetWait,
-		Debug:       args.Debug,
-		Link:        args.Link,
-		Pick:        args.Pick,
-		Source:      "site",
-		Demo:        s.demoKey(args),
-	}
-	if args.Link && s.keepsOwnAdds(c) {
-		la.OwnKey = session.OwnKey(c)
-	}
-	return la
-}
-
-// demoKey is the key of the demo example the form posted, for its load to
-// sign on the redirect: a link only (a torrent example is known by its
-// hash), its address exactly as the menu sends it, and no pick -- another
-// torrent of the example's page is not the example. "" for anything else.
-func (s *Handler) demoKey(args *PostArgs) string {
-	if !args.Link || args.Pick != "" {
-		return ""
-	}
-	if e := sv.DemoByURL(s.demos, args.Query); e != nil {
-		return e.Key()
-	}
-	return ""
 }
 
 // keepsOwnAdds says whether this visitor's own adds are kept in the session:

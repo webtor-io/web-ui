@@ -1944,7 +1944,7 @@
     "tool.platform.about.explained.title": "Was sich öffnen lässt und was nicht",
     "tool.platform.about.explained.p1": "Webtor öffnet <strong>öffentliche</strong> Beiträge, also solche, die auf {{.Platform}} jeder ohne Anmeldung sehen kann. Achte darauf, dass der Beitrag von dir ist oder dass sein Autor dir das Speichern erlaubt hat: Webtor prüft das nicht für dich. Beitrag und Video lesen unsere Server, daher sieht {{.Platform}} sie und nicht dich.",
     "tool.platform.about.explained.p2": "Private Beiträge, Beiträge, die eine Anmeldung verlangen, sowie gelöschte oder regional gesperrte Videos öffnen sich nicht. Die Qualität ist die, die {{.Platform}} jedem ohne Anmeldung liefert; Webtor erhöht sie nicht.",
-    "tool.platform.about.benefits.title": "Warum Webtor",
+    "tool.platform.about.benefits.title": "Warum deine Videos mit Webtor speichern",
     "tool.platform.about.benefits.subtitle": "Ein Player im Browser statt einer weiteren App.",
     "tool.platform.about.benefits.item1": "Nichts zu installieren, weder am Computer noch auf dem Handy",
     "tool.platform.about.benefits.item2": "Erst ansehen, dann nur herunterladen, was du behalten willst",

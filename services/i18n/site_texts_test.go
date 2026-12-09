@@ -212,3 +212,15 @@ func TestOwnContentCopy(t *testing.T) {
 		}
 	}
 }
+
+// The platform page's «why» heading speaks of saving one's videos, as the
+// rest of the page does, in every language: more than the bare "Why Webtor"
+// it said before the page became a tool for one's own content.
+func TestPlatformWhyHeadingIsOwnContent(t *testing.T) {
+	for lang, msgs := range localeFiles(t) {
+		h := msgs["tool.platform.about.benefits.title"]
+		if len(strings.Fields(strings.ReplaceAll(h, "Webtor", ""))) < 2 {
+			t.Errorf("%s: tool.platform.about.benefits.title is %q", lang, h)
+		}
+	}
+}

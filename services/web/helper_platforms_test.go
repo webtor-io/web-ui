@@ -59,7 +59,7 @@ func TestDemoItemsFollowLinksAndPlatforms(t *testing.T) {
 	clock := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	sites := platforms.NewList(path, "webtor.example", func() time.Time { return clock })
 	demo := common.ParseDemoExamples(`[{"kind":"torrent","url":"magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10"},` +
-		`{"kind":"page","url":"https://example.org/p"},{"kind":"file","url":"https://example.org/f.mp4"},` +
+		`{"kind":"page","url":"https://example.org/p","hash":"0123456789abcdef0123456789abcdef01234567"},{"kind":"file","url":"https://example.org/f.mp4"},` +
 		`{"kind":"post","platform":"example","url":"https://example.org/x"},` +
 		`{"kind":"post","platform":"other","url":"https://example.net/y"}]`)
 	if len(demo) != 5 {

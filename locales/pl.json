@@ -1974,7 +1974,7 @@
     "tool.platform.about.explained.title": "Co się otworzy, a co nie",
     "tool.platform.about.explained.p1": "Webtor otwiera <strong>publiczne</strong> wpisy — te, które w serwisie {{.Platform}} każdy widzi bez logowania. Upewnij się, że wpis jest twój albo że jego autor pozwolił ci go zapisać: Webtor nie sprawdza tego za ciebie. Wpis i wideo odczytują nasze serwery, więc {{.Platform}} widzi nasze serwery, a nie ciebie.",
     "tool.platform.about.explained.p2": "Prywatne wpisy, wpisy widoczne dopiero po zalogowaniu oraz filmy usunięte lub zablokowane w twoim regionie nie otworzą się. Jakość jest taka, jaką {{.Platform}} daje każdemu niezalogowanemu; Webtor jej nie podnosi.",
-    "tool.platform.about.benefits.title": "Dlaczego Webtor",
+    "tool.platform.about.benefits.title": "Dlaczego zapisywać swoje filmy przez Webtor",
     "tool.platform.about.benefits.subtitle": "Odtwarzacz w przeglądarce, a nie kolejna aplikacja.",
     "tool.platform.about.benefits.item1": "Nic do instalowania ani na komputerze, ani na telefonie",
     "tool.platform.about.benefits.item2": "Najpierw obejrzyj, pobierz tylko to, co chcesz zachować",

@@ -495,19 +495,14 @@ func (s *Handler) get(c *gin.Context) {
 		return
 	}
 	// A link's own add, signed by its load job for this session's key
-	// (session.OwnKey), and a demo example's, signed for its resource
-	// (session.SignDemo). Once read, valid or not, the tokens leave the URL:
-	// the same path and query without them, so they stay out of the address
+	// (session.OwnKey). Once read, valid or not, the token leaves the URL:
+	// the same path and query without it, so it stays out of the address
 	// bar, the history, analytics and a sign-in's return URL.
-	if q := c.Request.URL.Query(); q.Has(session.OwnAddParam) || q.Has(session.DemoParam) {
-		if q.Has(session.OwnAddParam) && s.keepsOwnAdds(c) {
+	if q := c.Request.URL.Query(); q.Has(session.OwnAddParam) {
+		if s.keepsOwnAdds(c) {
 			session.AddOwnFromToken(c, s.secret, q.Get(session.OwnAddParam), args.ID, time.Now())
 		}
-		if q.Has(session.DemoParam) {
-			session.AddDemoFromToken(c, s.secret, q.Get(session.DemoParam), args.ID, time.Now())
-		}
 		q.Del(session.OwnAddParam)
-		q.Del(session.DemoParam)
 		loc := i18n.LangPath(i18n.GetLang(c), c.Request.URL.EscapedPath())
 		if len(q) > 0 {
 			loc += "?" + q.Encode()
@@ -561,7 +556,7 @@ func (s *Handler) get(c *gin.Context) {
 	if d.Resource.Private {
 		noStoreNoIndex(c)
 	}
-	d.Demo = sv.DemoOf(s.demos, args.ID, session.DemoKeys(c, args.ID))
+	d.Demo = sv.DemoOf(s.demos, args.ID)
 
 	s.addTitleText(ctx, d, args.User, i18n.GetLang(c))
 

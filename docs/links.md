@@ -276,7 +276,7 @@ say `example`.
 "Try the demo" is a menu of public examples the site can play, one per kind
 of input: a torrent, a web page with a torrent, a link to a video file and a
 public post of each platform named. The list is `DEMO_EXAMPLES` (README
-"Demo menu"), a JSON list of `{kind, url, platform, credit, license}` in the
+"Demo menu"), a JSON list of `{kind, url, platform, hash, credit, license}` in the
 deployment values: legal and stable examples only (official accounts, public
 domain, free licences); the code and fixtures say `example.org`.
 
@@ -300,28 +300,28 @@ domain, free licences); the code and fixtures say `example.org`.
   a guest, who then signs in as for any link. `DEMO_MAGNET` stays what it
   was: exempt by hash, the embed examples' torrent.
 - **No ads on any demo item** (owner, 2026-12-09). A link's page (`file`,
-  `post`) has none anyway. A torrent is a demo example's page by its
-  infohash: `DEMO_MAGNET` and every `torrent` item, for anyone
-  (`common.DemoOf`, case-insensitive; the old `isDemoMagnet` was a prefix
-  test of rest-api's magnet against `DEMO_MAGNET` as written, which with
-  `DEMO_MAGNET` empty matched every magnet). The torrent behind a `page` item has no
-  hash web-ui could know in advance (the site regenerates its .torrent), so
-  its load signs it: when the form posted a demo item's link exactly as the
-  menu sends it (`common.DemoByURL`) and picked nothing, the job's redirect
-  carries `?demo=<token>` (`session.SignDemo`: the resource id, the
-  example's key -- 16 hex of the SHA-256 of its address --, 10 minutes,
-  the session secret). The page records it in the session (`demo-adds`,
-  the last 10 "id key" pairs) and drops it with the same 302 as `?own=`;
-  Umami never gets it (`lib/umami.js`). From then on that resource's page
-  is the example's in that session, while the example is in
-  `DEMO_EXAMPLES`. Safe by construction: only rest-api's answer to a
-  configured address is ever signed, so no address a visitor chooses, and
-  no other torrent of the example's page, loses its ads. The same torrent
-  opened from a shared link in another browser shows ads.
+  `post`) has none anyway. A torrent's page is a demo example's by its
+  infohash alone, for anyone, in any session (`common.DemoOf`,
+  case-insensitive): `DEMO_MAGNET`'s, every `torrent` item's, and the
+  `hash` a `page` item carries -- the 40-hex infohash of the torrent behind
+  the page, written into the values next to its address; a `page` item
+  without one is skipped (`field=hash`). The old `isDemoMagnet` was a
+  prefix test of rest-api's magnet against `DEMO_MAGNET` as written, which
+  with `DEMO_MAGNET` empty matched every magnet. When the site regenerates
+  the page's .torrent (archive.org does on an edit of the item), the new
+  torrent's page shows ads and no credit until the values carry its hash:
+  the failure is ads, never a page without them.
+  Nothing a visitor posts makes a page a demo. Before the `hash` (never
+  released) a `page` item's load signed its resource on the redirect
+  (`?demo=`, kept in the session) when the form posted the item's address;
+  a `.torrent` uploaded in the same form with that address in the field was
+  stored instead, and its page lost its ads. The token, its session list
+  and Umami's strip of it are gone (`TestDemoAddressBesideAnUploadIsNoDemo`).
 - **Credit.** A free licence asks for one (CC BY): `credit` is shown as
-  written in the values, linked to `license`, under the menu item and under
-  the header of the example's resource page (`data-demo-credit`), wherever
-  the page is the example's (above). No film titles in it.
+  written in the values, linked to `license`, under the menu item and,
+  for the torrents above, under the header of the resource page
+  (`data-demo-credit`). A `file` or `post` item's credit is under the item
+  only. No film titles in it.
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.

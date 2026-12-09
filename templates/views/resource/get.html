@@ -554,7 +554,7 @@
     {{/* A script block (window._ads), not a slot on the page: it used to sit
          between the file card and the list, and stays out of #content so that
          picking a file does not run it again. */}}
-    {{- /* No ads on a link's page, nor on a demo example's (.Demo: DEMO_MAGNET, the menu's torrents by hash, a link of the menu by the token its load signed). */}}
+    {{- /* No ads on a link's page, nor on a demo example's (.Demo: DEMO_MAGNET, the menu's torrent and page items, by infohash). */}}
     {{ if and ($.Claims | hasAds) (not .Resource.Link) (not .Demo) }}{{ template "get_ads" $ }}{{ end }}
 
     {{/* Picking a file reloads THIS and nothing above it (owner, 2026-09-20):

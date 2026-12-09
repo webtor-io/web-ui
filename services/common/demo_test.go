@@ -17,13 +17,13 @@ import (
 func TestParseDemoExamples(t *testing.T) {
 	hook := logtest.NewGlobal()
 	good := `{"kind":"torrent","url":"magnet:?xt=urn:btih:` + v1Hash + `","credit":"Example · CC BY 3.0","license":"https://example.net/by/3.0/"},` +
-		`{"kind":"page","url":"https://example.org/details/one"},` +
+		`{"kind":"page","url":"https://example.org/details/one","hash":"` + pageHash + `"},` +
 		`{"kind":"file","url":"https://example.org/one.mp4"},` +
 		`{"kind":"post","platform":"example","url":"https://example.org/p/1"}`
 	got := ParseDemoExamples(`[` + good + `]`)
 	want := []DemoExample{
 		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + v1Hash, Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/"},
-		{Kind: "page", URL: "https://example.org/details/one"},
+		{Kind: "page", URL: "https://example.org/details/one", Hash: pageHash},
 		{Kind: "file", URL: "https://example.org/one.mp4"},
 		{Kind: "post", URL: "https://example.org/p/1", Platform: "example"},
 	}
@@ -40,12 +40,15 @@ func TestParseDemoExamples(t *testing.T) {
 		{`{"kind":"page","url":"http://example.org/p"}`, "url"},
 		{`{"kind":"file","url":"https://u:p@example.org/f.mp4"}`, "url"},
 		{`{"kind":"post","url":"https://example.org/secret/post"}`, "platform"},
+		{`{"kind":"page","url":"https://example.org/secret/nohash"}`, "hash"},
+		{`{"kind":"page","url":"https://example.org/secret/shorthash","hash":"` + pageHash[1:] + `"}`, "hash"},
+		{`{"kind":"page","url":"https://example.org/secret/magnet","hash":"magnet:?xt=urn:btih:` + pageHash + `"}`, "hash"},
 		{`{"kind":"file","url":"https://example.org/secret/f.mp4","credit":"<b>Example</b>"}`, "credit"},
 		{`{"kind":"file","url":"https://example.org/secret/g.mp4","license":"http://example.net/by/3.0/"}`, "license"},
-		{`{"kind":"page","url":"https://example.org/secret/nolabel","credit":"` + strings.Repeat("a", 81) + `"}`, "credit"},
+		{`{"kind":"page","url":"https://example.org/secret/nolabel","hash":"` + pageHash + `","credit":"` + strings.Repeat("a", 81) + `"}`, "credit"},
 		{`"https://example.org/secret/str"`, "json"},
 	}
-	entries := []string{`{"kind":"page","url":"https://example.org/first"}`}
+	entries := []string{`{"kind":"page","url":"https://example.org/first","hash":"` + strings.ToUpper(pageHash) + `"}`}
 	for _, b := range bad {
 		entries = append(entries, b.entry)
 	}
@@ -84,7 +87,7 @@ func TestParseDemoExamples(t *testing.T) {
 func TestDemoExamplesStartLine(t *testing.T) {
 	for _, c := range []struct{ env, line string }{
 		{"", "demo examples: off, DEMO_EXAMPLES is empty: the demo is DEMO_MAGNET"},
-		{`[{"kind":"torrent","url":"` + v1Hash + `"},{"kind":"page","url":"https://example.org/p"},` +
+		{`[{"kind":"torrent","url":"` + v1Hash + `"},{"kind":"page","url":"https://example.org/p","hash":"` + pageHash + `"},` +
 			`{"kind":"file","url":"https://example.org/f.mp4"},{"kind":"post","platform":"example","url":"https://example.org/x"}]`,
 			"demo examples: torrent, page, file, post example"},
 		{`[{"kind":"page","url":"http://example.org/p"}]`, "demo examples: off, no entry of DEMO_EXAMPLES holds: the demo is DEMO_MAGNET"},
@@ -119,87 +122,38 @@ func TestDemoExamplesStartLine(t *testing.T) {
 	}
 }
 
-// A demo example's key is a short hash of its address: the same address the
-// same key, another address another, and never the address itself.
-func TestDemoExampleKey(t *testing.T) {
-	a := DemoExample{Kind: "page", URL: "https://example.org/details/one"}
-	k := a.Key()
-	if len(k) != 16 || strings.Trim(k, "0123456789abcdef") != "" || strings.Contains(k, "example") {
-		t.Errorf("key %q: want 16 hex", k)
-	}
-	if (DemoExample{Kind: "file", URL: a.URL}).Key() != k {
-		t.Error("the key depends on more than the address")
-	}
-	if (DemoExample{Kind: "page", URL: a.URL + "x"}).Key() == k {
-		t.Error("two addresses, one key")
-	}
-}
+// pageHash is the torrent behind the page examples here.
+const pageHash = "0123456789abcdef0123456789abcdef01234567"
 
-// The form's query is a demo example only when it is that example's address,
-// as the menu posts it: spaces around trimmed, nothing else forgiven.
-func TestDemoByURL(t *testing.T) {
+// A resource is a demo example's -- no ads on its page, the example's credit
+// shown -- by its id alone: a torrent item's infohash (any case, any magnet
+// form of it) or the hash a page item carries. Nothing else: not another
+// torrent, not a page's address, not a file or a post item.
+func TestDemoOf(t *testing.T) {
+	const other = "89abcdef0123456789abcdef0123456789abcdef"
 	ex := []DemoExample{
-		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + v1Hash},
-		{Kind: "page", URL: "https://example.org/details/one"},
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + strings.ToUpper(v1Hash) + "&dn=Demo", Credit: "Example · CC BY 3.0"},
+		{Kind: "page", URL: "https://example.org/details/one", Hash: strings.ToUpper(pageHash)},
+		{Kind: "file", URL: "https://example.org/" + other + ".mp4", Hash: other},
+		{Kind: "post", Platform: "example", URL: "https://example.org/p/" + other, Hash: other},
 	}
-	for q, want := range map[string]string{
-		"https://example.org/details/one":        "page",
-		" https://example.org/details/one\n":     "page",
-		"https://example.org/details/one/":       "",
-		"https://example.org/details/one?x=1":    "",
-		"https://example.org/details/one#x":      "",
-		"https://EXAMPLE.org/details/one":        "",
-		"https://example.org/details/":           "",
-		"https://example.org/details/one/other":  "",
-		"magnet:?xt=urn:btih:" + v1Hash:          "torrent",
-		"magnet:?xt=urn:btih:" + v1Hash + "&x=1": "",
-		"":                                       "",
+	for id, want := range map[string]string{
+		v1Hash:                            "torrent",
+		strings.ToUpper(v1Hash):           "torrent",
+		pageHash:                          "page",
+		other:                             "",
+		"":                                "",
+		"https://example.org/details/one": "",
 	} {
 		got := ""
-		if e := DemoByURL(ex, q); e != nil {
+		if e := DemoOf(ex, id); e != nil {
 			got = e.Kind
 		}
 		if got != want {
-			t.Errorf("%q: %q, want %q", q, got, want)
+			t.Errorf("%q: %q, want %q", id, got, want)
 		}
 	}
-}
-
-// A resource is a demo example's -- no ads on its page, the example's credit
-// shown -- when it is a torrent example's infohash (any case, any magnet
-// form of it), or when its load signed it for this session with the
-// example's key. Nothing else: not a key of no example, not a page's
-// address taken for a hash.
-func TestDemoOf(t *testing.T) {
-	const other = "0123456789abcdef0123456789abcdef01234567"
-	ex := []DemoExample{
-		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + strings.ToUpper(v1Hash) + "&dn=Demo", Credit: "Example · CC BY 3.0"},
-		{Kind: "page", URL: "https://example.org/details/one"},
-		{Kind: "post", Platform: "example", URL: "https://example.org/p/1", Credit: "Example"},
-	}
-	page, post := ex[1].Key(), ex[2].Key()
-	for name, tc := range map[string]struct {
-		id   string
-		keys []string
-		want string
-	}{
-		"the torrent by hash":            {v1Hash, nil, "torrent"},
-		"the torrent, upper case":        {strings.ToUpper(v1Hash), nil, "torrent"},
-		"another torrent":                {other, nil, ""},
-		"the page's resource, its key":   {other, []string{page}, "page"},
-		"the post's resource, its key":   {other, []string{"0000000000000000", post}, "post"},
-		"a key of no example":            {other, []string{"0000000000000000"}, ""},
-		"no keys, not a torrent example": {other, []string{}, ""},
-	} {
-		got := ""
-		if e := DemoOf(ex, tc.id, tc.keys); e != nil {
-			got = e.Kind
-		}
-		if got != tc.want {
-			t.Errorf("%s: %q, want %q", name, got, tc.want)
-		}
-	}
-	if e := DemoOf(ex, v1Hash, nil); e == nil || e.Credit != "Example · CC BY 3.0" {
+	if e := DemoOf(ex, v1Hash); e == nil || e.Credit != "Example · CC BY 3.0" {
 		t.Errorf("the torrent's example %+v, want its credit", e)
 	}
 }

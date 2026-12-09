@@ -80,14 +80,16 @@ func addedHere(t *testing.T, r http.Handler, cookie string) bool {
 	return do(r, http.MethodGet, "/test/added", cookie, nil).Body.String() == "true"
 }
 
-// sessionCookie is the session cookie w set, or "" when it set none.
+// sessionCookie is the session cookie w set, or "" when it set none: the
+// last one, as a browser keeps it when a response saved the session twice.
 func sessionCookie(w *httptest.ResponseRecorder) string {
+	s := ""
 	for _, c := range w.Result().Cookies() {
 		if c.Name == "session" {
-			return c.Name + "=" + c.Value
+			s = c.Name + "=" + c.Value
 		}
 	}
-	return ""
+	return s
 }
 
 func postAdd(r http.Handler) *httptest.ResponseRecorder {

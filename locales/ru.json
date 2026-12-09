@@ -1974,7 +1974,7 @@
     "tool.platform.about.explained.title": "Что откроется, а что нет",
     "tool.platform.about.explained.p1": "Webtor открывает <strong>публичные</strong> посты — те, что в {{.Platform}} видны без входа. Убедитесь, что пост ваш или что его автор разрешил вам его сохранить: Webtor этого за вас не проверяет. Пост и ролик читают наши серверы, поэтому {{.Platform}} видит их, а не вас.",
     "tool.platform.about.explained.p2": "Закрытые посты, посты, которые видны только после входа, удалённые и ограниченные по региону ролики не откроются. Качество — то, что {{.Platform}} отдаёт любому без входа; Webtor его не повышает.",
-    "tool.platform.about.benefits.title": "Почему Webtor",
+    "tool.platform.about.benefits.title": "Зачем сохранять свои ролики через Webtor",
     "tool.platform.about.benefits.subtitle": "Плеер в браузере, а не ещё одно приложение.",
     "tool.platform.about.benefits.item1": "Ничего не нужно ставить ни на компьютер, ни на телефон",
     "tool.platform.about.benefits.item2": "Сначала посмотрите, скачайте только то, что нужно",

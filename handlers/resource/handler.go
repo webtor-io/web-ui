@@ -58,9 +58,8 @@ type Handler struct {
 	// without LINKS; the same numbers as rest-api's own limiter.
 	linkLimiter *libapi.RateLimiter
 	// demos are the demo menu's examples (DEMO_EXAMPLES) and DEMO_MAGNET's
-	// torrent: a link posted as one is signed as its example's on the load's
-	// redirect (post.go), and the page of an example's resource shows no ads
-	// and the example's credit (get.go, common.DemoOf).
+	// torrent: the page of an example's infohash shows no ads and the
+	// example's credit, for anyone (get.go, common.DemoOf).
 	demos []common.DemoExample
 }
 
