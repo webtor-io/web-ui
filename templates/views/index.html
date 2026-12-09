@@ -81,11 +81,13 @@
      badge speak of own files only; a dropped .torrent still opens
      (lib/drop.js), the page just does not offer it. See docs/tool_pages.md. */}}
 {{ $ownFiles := and .Tool .Tool.Uploads }}
-{{/* Its hero has no bottom padding: elsewhere the stats and trust strips
-     stand between it and the first section's top padding, here the two
-     would stack into an empty band under the drop zone. */}}
+{{/* A hero is followed by the stats and trust strips only on pages that
+     speak of torrents (Tool.SpeaksOfTorrents, partials/about.html). Without
+     them -- own files, a platform's page -- its bottom padding and the first
+     section's top padding would stack into an empty band under the drop
+     zone, so such a hero has none. */}}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if not $ownFiles }}pb-16 {{ end }}px-3 sm:px-6">
+<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
     {{ template "hero_backdrop" }}
 
     <!-- big logo -->
@@ -164,32 +166,26 @@
         <!-- search -->
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
             <div class="join-item flex items-center bg-base-300 border border-w-line rounded-l-[14px] flex-1 h-12 focus-within:border-w-pink focus-within:shadow-[0_0_40px_rgba(232,67,147,0.12)] transition-all">
-                {{/* Tool pages say "Open" and show no loupe: the field takes a
-                     magnet or an infohash, and a search affordance is what
-                     brought titles into it (two thirds of refused inputs,
-                     2026-09-23). The home page keeps "Search" for now. The
-                     event name stays "search" so the series is continuous;
-                     the page prop follows the CTA partials. */}}
-                {{ if .Tool }}
+                {{/* Every page says "Open" and shows an arrow, not a loupe:
+                     the field takes a magnet, an infohash or a link, and a
+                     search affordance is what brought titles into it (two
+                     thirds of refused inputs on the tool pages, 2026-09-23;
+                     the home page followed on the owner's word, 2026-12-09).
+                     The event name stays "search" so the series is
+                     continuous; tool pages add the page prop the CTA
+                     partials send. */}}
                 <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                {{ else }}
-                <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-                {{ end }}
                 <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
             </div>
             <input name="instruction" value="{{ .Instruction }}" type="hidden" />
-            {{ if .Tool }}
-            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search" data-umami-event-page="{{ .Tool.Url }}">{{ t $.Lang "home.open" }}</button>
-            {{ else }}
-            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search">{{ t $.Lang "home.search" }}</button>
-            {{ end }}
+            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search"{{ with .Tool }} data-umami-event-page="{{ .Url }}"{{ end }}>{{ t $.Lang "home.open" }}</button>
         </form>
         {{/* What the field opens, on the home page only (a tool page has its
              own pitch) and only with links on: without them pages and files
              are refused. The platforms are the list's (LINK_PLATFORMS_FILE,
              docs/links.md "The site names the platforms"), never written
              here. */}}
-        {{ if and (not .Tool) linksEnabled }}<p class="mt-3 text-sm text-w-muted" data-home-accepts>{{ with platformSites }}{{ tp $.Lang "home.acceptsPosts" "Platforms" (platformNames (t $.Lang "home.listSeparator")) }}{{ else }}{{ t $.Lang "home.accepts" }}{{ end }}</p>{{ end }}
+        {{ if and (not .Tool) linksEnabled }}<p class="mt-3 text-xs text-w-muted/80" data-home-accepts>{{ with platformSites }}{{ tp $.Lang "home.acceptsPosts" "Platforms" (platformNames (t $.Lang "home.listSeparator")) }}{{ else }}{{ t $.Lang "home.accepts" }}{{ end }}</p>{{ end }}
 
         <!-- divider -->
         <div class="divider text-w-muted text-xs font-semibold tracking-widest uppercase my-5 before:bg-w-line after:bg-w-line">{{ t $.Lang "home.or" }}</div>
@@ -237,6 +233,8 @@
                  The menu opens upwards: the hero clips what overflows it, and
                  under the row a guest's hero has little left. Umami counts
                  the item chosen (try-demo, kind, platform), not the opening.
+                 An item says its kind only: a free licence's credit is on
+                 the example's own page (resource/get.html), not here.
                  No <div> inside: the row is cut at its first </div>
                  (TestFolderLinkLeadsTheRowUnderTheZone). */}}
             {{ $demos := demoExamples }}
@@ -262,7 +260,6 @@
                             <input type="hidden" name="resource" value="{{ .URL }}" />
                             <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
                             <button type="submit" class="w-full text-left px-3 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>{{ if eq .Kind "post" }}{{ tp $.Lang "home.demo.post" "Platform" .Label }}{{ else }}{{ t $.Lang (printf "home.demo.%s" .Kind) }}{{ end }}</button>
-                            {{ if .Credit }}{{ if .License }}<a href="{{ .License }}" rel="license noopener" target="_blank" class="block px-3 pb-1.5 text-xs text-w-muted hover:underline">{{ .Credit }}</a>{{ else }}<span class="block px-3 pb-1.5 text-xs text-w-muted">{{ .Credit }}</span>{{ end }}{{ end }}
                         </form>
                     </li>
                     {{ end }}

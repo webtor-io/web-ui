@@ -117,17 +117,21 @@ func submitButton(t *testing.T, page string) string {
 
 const loupePath = `M21 21l-4.35-4.35`
 
-// Tool pages open a magnet; the home page keeps its search wording until the
-// measurement window there closes (2026-10-02). Both keep the "search" event
-// name so the Umami series does not break.
-func TestIndexFormSaysOpenOnToolPagesOnly(t *testing.T) {
+// The field opens a magnet, an infohash or a link; it searches nothing. Tool
+// pages say so since 2026-09-23, the home page since 2026-12-09 (owner). The
+// "search" event name stays so the Umami series does not break; tool pages
+// add the page prop.
+func TestIndexFormSaysOpen(t *testing.T) {
 	home := renderIndexMain(t, nil)
 	homeButton := submitButton(t, home)
-	if !strings.Contains(homeButton, "home.search") || strings.Contains(homeButton, "home.open") {
-		t.Errorf("home page button changed: %s", homeButton)
+	if !strings.Contains(homeButton, "home.open") || strings.Contains(homeButton, "home.search") {
+		t.Errorf("home page button does not say Open: %s", homeButton)
 	}
-	if !strings.Contains(home, loupePath) {
-		t.Error("home page lost its loupe")
+	if !strings.Contains(homeButton, `data-umami-event="search"`) {
+		t.Errorf("home page event name changed: %s", homeButton)
+	}
+	if strings.Contains(home, loupePath) {
+		t.Error("home page still shows the loupe")
 	}
 	if strings.Contains(homeButton, "data-umami-event-page") {
 		t.Error("home page button gained an event prop")
@@ -275,19 +279,22 @@ func TestFolderLinkLeadsTheRowUnderTheZone(t *testing.T) {
 }
 
 // Elsewhere the hero's bottom padding and the first section's top padding are
-// kept apart by the stats and trust strips. The page about one's own files has
-// neither (TestUploadsPageHasNoTorrentBlocks), and the two paddings stacked
-// into 152px of nothing under the drop zone, against 88px at most on a tool
-// page. Its hero has no bottom padding of its own; every other hero keeps it.
-func TestUploadsPageHeroLeavesNoGapToTheSteps(t *testing.T) {
-	pages := map[string]*hc.Tool{"home": nil}
+// kept apart by the stats and trust strips. A page that does not speak of
+// torrents -- one's own files (TestUploadsPageHasNoTorrentBlocks), a
+// platform's (TestPlatformPageHasNoTorrentBlocks) -- has neither, and the two
+// paddings stacked into 152px of nothing under the drop zone, against 88px at
+// most on a torrent tool page. Such a hero has no bottom padding of its own;
+// every other hero keeps it.
+func TestHeroLeavesNoGapToTheStepsWithoutTheStrips(t *testing.T) {
+	pages := map[string]*hc.Tool{"home": nil,
+		"platform": {Url: "example-video-downloader", Platform: "example", Title: "tool.exampleVideoDownloader.title"}}
 	for i := range hc.Tools {
 		pages[hc.Tools[i].Url] = &hc.Tools[i]
 	}
 	own := 0
 	for name, tool := range pages {
-		uploads := tool != nil && tool.Uploads
-		if uploads {
+		bare := tool != nil && !tool.SpeaksOfTorrents()
+		if bare {
 			own++
 		}
 		t.Run(name, func(t *testing.T) {
@@ -297,13 +304,13 @@ func TestUploadsPageHeroLeavesNoGapToTheSteps(t *testing.T) {
 				t.Fatal("no hero section")
 			}
 			hero := page[i : i+strings.Index(page[i:], ">")]
-			if got := strings.Contains(hero, " pb-16 "); got == uploads {
-				t.Errorf("the hero's bottom padding rendered: %v, want %v: %s", got, !uploads, hero)
+			if got := strings.Contains(hero, " pb-16 "); got == bare {
+				t.Errorf("the hero's bottom padding rendered: %v, want %v: %s", got, !bare, hero)
 			}
 		})
 	}
-	if own == 0 {
-		t.Fatal("no tool is marked Uploads — the test ran against nothing")
+	if own < 2 {
+		t.Fatal("no uploads page among the tools — the test ran against the platform page only")
 	}
 }
 
@@ -447,7 +454,7 @@ func TestHomeSaysWhatItOpens(t *testing.T) {
 		}
 	}
 	line := func(page string) (string, bool) {
-		const open = `<p class="mt-3 text-sm text-w-muted" data-home-accepts>`
+		const open = `<p class="mt-3 text-xs text-w-muted/80" data-home-accepts>`
 		i := strings.Index(page, open)
 		if i < 0 {
 			return "", false
@@ -487,8 +494,9 @@ func TestHomeSaysWhatItOpens(t *testing.T) {
 // "Try the demo" is one button while there is one example, as it always was,
 // and a native <details> menu of examples otherwise: each item its own form
 // posting to / like the field (async.js posts FormData without the
-// submitter), with its kind (and platform) for Umami and the credit a free
-// licence asks for. No <div> inside: the row under the zone is cut at its
+// submitter), with its kind (and platform) for Umami. A free licence's credit
+// is on the example's page (TestDemoPageHasNoAdsAndItsCredit), never in the
+// menu, which says the kind only. No <div> inside: the row under the zone is cut at its
 // first </div> (TestFolderLinkLeadsTheRowUnderTheZone).
 func TestDemoMenu(t *testing.T) {
 	page := renderIndexMain(t, nil)
@@ -513,7 +521,7 @@ func TestDemoMenu(t *testing.T) {
 	for s, n := range map[string]int{
 		"<form": 3, `name="resource" value="`: 3, `name="instruction" value="instr"`: 3,
 		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
-		`rel="license noopener"`: 1, `href="https://example.net/by/3.0/"`: 1, ">Example · CC BY 3.0<": 1,
+		`rel="license noopener"`: 0, `href="https://example.net/by/3.0/"`: 0, "CC BY 3.0": 0,
 		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
 		"<div": 0,
 	} {

@@ -437,7 +437,7 @@ false`, дверь убрана из `doors`, снят `site`) — её стра
 | `services/template.TestAboutSnapshots` | правка `sections.html` тихо меняет разметку всех 18 страниц. Снапшоты в `services/template/testdata/about/`; `go test ./services/template/ -run TestAbout -update` перезаписывает их — **читать диф, а не обновлять вслепую** |
 | `services/template.TestAboutCopyExistsInEveryLocale` | ключ, который страница реально рендерит, отсутствует в каком-то языке (на SEO-странице это выводит сырой ключ). Список ключей берётся из отрендеренной разметки, а не из догадки о том, что просит шаблон |
 | `services/template.TestAboutPartialsUseTheirOwnKeys` | страница рендерит чужой префикс |
-| `services/template.TestIndexFormSaysOpenOnToolPagesOnly` | поле ввода в hero: на tool-страницах кнопка `home.open` («Open»), стрелка вместо лупы и `data-umami-event-page=<url>`; на главной — прежние `home.search` и лупа. Событие Umami на обеих — `search`. Почему — `docs/user_errors.md`, «What the form accepts» |
+| `services/template.TestIndexFormSaysOpen` | поле ввода в hero: кнопка `home.open` («Open») и стрелка вместо лупы — на tool-страницах с `data-umami-event-page=<url>`, на главной (с 2026-12-09) без него. Событие Umami на обеих — `search`. Почему — `docs/user_errors.md`, «What the form accepts» |
 | `services/template.TestGuideHeadingIsTheQuestion` | у гайда H1 снова не вопрос (`Title`) или `Benefit` пропал из-под него |
 | `services/template.TestToolHeadingIsUnchangedOutsideGuides` | H1 обычной tool-страницы отличается от прежней разметки (`Benefit`, байт в байт) |
 | `services/template.TestFreeCapLineFollowsTheCatalog` | строка `Cap` рендерится без каталога, без планов или без лимита у free-тарифа, либо цитирует не число из каталога |
