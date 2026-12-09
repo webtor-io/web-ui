@@ -213,6 +213,7 @@ case.
 | `upload.gone` (404) | `handlers/resource/get.go` `uploadGone`: the viewer's own upload, rest-api 404 or 403 `no_record`, the viewer's library row there; the home page answers 404 (`docs/status_and_caching.md`) | the upload's files are gone: a temporary upload evicted, a Vault copy no longer funded | the text says what keeps an upload: Save to Vault |
 | `vault.uploadNotice` | `handlers/vault/remove.go`: removing the pledge of an upload, before the freeze check | an upload's Vault copy is its only one, its pledge is not removed | delete the upload to get the VP back |
 | `vault.uploadEmpty` | `vault.ErrUploadEmpty` through `handlers/vault/add.go` `pledgeErr`: rest-api shows no finished file (JSON API: 409 `conflict`) | there is nothing to save yet | finish uploading a file first |
+| `vault.noPoints` | `vault.ErrInsufficientVP` through `handlers/vault/add.go` `pledgeErr`, any pledge: before an upload's seal, or in `CreatePledge` (JSON API: 403 `forbidden`) | not enough available Vault Points; an upload is not sealed | free points or upgrade the plan |
 | `link.vaultOff` | `vault.ErrLinkNoVault` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_vault`) | a link's pledge, refused before rest-api and the database | watch or download the link; no copy until stage Э3 |
 
 ## Links (url-import Э1, 2026-12)

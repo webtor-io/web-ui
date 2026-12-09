@@ -403,49 +403,9 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	var result *vaultModels.Pledge
 	var vaultPutDone bool // tracks whether PUT was sent to vault API inside the tx
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		// Lock user VP for update
-		userVP := &vaultModels.UserVP{}
-		err := tx.Model(userVP).
-			Where("user_id = ?", user.ID).
-			For("UPDATE").
-			Select()
-
-		if err != nil {
-			if errors.Is(err, pg.ErrNoRows) {
-				return errors.New("user vault points not found")
-			}
-			return errors.Wrap(err, "failed to lock user vault points")
-		}
-
-		// Check if user has unlimited VP (Total = nil)
-		if userVP.Total == nil {
-			// Unlimited VP - allow pledge creation
-		} else {
-			// Calculate available VP
-			// Get all funded pledges for user
-			var pledges []vaultModels.Pledge
-			err := tx.Model(&pledges).
-				Context(ctx).
-				Where("user_id = ?", user.ID).
-				Select()
-			if err != nil {
-				return errors.Wrap(err, "failed to get user pledges")
-			}
-
-			// Sum funded pledges
-			fundedSum := float64(0)
-			for _, pledge := range pledges {
-				if pledge.Funded {
-					fundedSum += pledge.Amount
-				}
-			}
-
-			available := *userVP.Total - fundedSum
-
-			// Check if user has enough available VP
-			if available < resource.RequiredVP {
-				return errors.New("insufficient vault points")
-			}
+		// Holds the user's points row until the commit.
+		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
+			return err
 		}
 
 		// Create pledge with Funded=true, FrozenAt=now()
@@ -458,7 +418,7 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 			FrozenAt:   now,
 		}
 
-		_, err = tx.Model(pledge).
+		_, err := tx.Model(pledge).
 			Context(ctx).
 			Insert()
 		if err != nil {
@@ -528,6 +488,47 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	return result, nil
 }
 
+// ErrInsufficientVP refuses a pledge the user's available points do not
+// cover.
+var ErrInsufficientVP = errors.New("insufficient vault points")
+
+// requireVP refuses with ErrInsufficientVP when the user's available points
+// -- the total less the funded pledges -- are under required; unlimited
+// points (total NULL) cover anything. The one place they are counted for a
+// pledge: createUpload asks before the seal, CreatePledge in its transaction,
+// where FOR UPDATE holds the user's row until the commit (on a plain
+// connection the lock ends with the query).
+func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float64) error {
+	userVP := &vaultModels.UserVP{}
+	err := db.ModelContext(ctx, userVP).
+		Where("user_id = ?", userID).
+		For("UPDATE").
+		Select()
+	if errors.Is(err, pg.ErrNoRows) {
+		return errors.New("user vault points not found")
+	}
+	if err != nil {
+		return errors.Wrap(err, "failed to lock user vault points")
+	}
+	if userVP.Total == nil {
+		return nil
+	}
+	var pledges []vaultModels.Pledge
+	if err := db.ModelContext(ctx, &pledges).Where("user_id = ?", userID).Select(); err != nil {
+		return errors.Wrap(err, "failed to get user pledges")
+	}
+	funded := float64(0)
+	for _, p := range pledges {
+		if p.Funded {
+			funded += p.Amount
+		}
+	}
+	if *userVP.Total-funded < required {
+		return ErrInsufficientVP
+	}
+	return nil
+}
+
 // ErrPrivateNoRecord refuses a pledge rest-api answered with private_torrent:
 // a private torrent the pledger has no tracker record for.
 var ErrPrivateNoRecord = errors.New("private torrent: no tracker record for this user")
@@ -551,8 +552,9 @@ var errNoReserved = errors.New("rest-api gave no reserved for an upload")
 // rest-api's failure refuse the pledge. The owner's upload is checked on that
 // answer too, before the early return: a row left by a pledge refused for VP
 // is not returned for an upload that is gone or has nothing finished. Without
-// a row the upload is sealed first (createUpload).
-func (s *Vault) GetOrCreateResource(ctx context.Context, claims *api.Claims, resourceID string) (*vaultModels.Resource, error) {
+// a row the owner's points are checked, then the upload is sealed
+// (createUpload).
+func (s *Vault) GetOrCreateResource(ctx context.Context, user *auth.User, claims *api.Claims, resourceID string) (*vaultModels.Resource, error) {
 	// First, before rest-api and the database. The site does not lower the ID.
 	if links.Is(strings.ToLower(resourceID)) {
 		return nil, ErrLinkNoVault
@@ -600,7 +602,7 @@ func (s *Vault) GetOrCreateResource(ctx context.Context, claims *api.Claims, res
 	}
 
 	if owned {
-		return s.createUpload(ctx, db, claims, resourceID)
+		return s.createUpload(ctx, db, user, claims, resourceID, r.Size)
 	}
 
 	requiredVP, err := s.GetRequiredVP(ctx, claims, resourceID)
@@ -622,13 +624,24 @@ func (s *Vault) GetOrCreateResource(ctx context.Context, claims *api.Claims, res
 	return resource, nil
 }
 
-// createUpload makes the row of the owner's upload: it seals the upload on
+// createUpload makes the row of the owner's upload. The seal is for good, so
+// the owner's points are checked first, against size -- the finished files
+// in rest-api's answer before the seal, what the modal asks for -- and short
+// of them nothing is sealed (ErrInsufficientVP). Then it seals the upload on
 // the seeder -- a saved upload takes no more writes, and a pledge without the
-// seal does not happen -- then reads rest-api again and takes the VP from
-// what is reserved after the seal, the finished files alone. The seal is for
-// good: a pledge refused for VP after it leaves the upload sealed with its
-// row, and the next pledge takes the row.
-func (s *Vault) createUpload(ctx context.Context, db *pg.DB, claims *api.Claims, resourceID string) (*vaultModels.Resource, error) {
+// seal does not happen -- reads rest-api again and takes the VP from what is
+// reserved after the seal, the finished files alone: size, unless a file
+// finished in between (below).
+func (s *Vault) createUpload(ctx context.Context, db *pg.DB, user *auth.User, claims *api.Claims, resourceID string, size int64) (*vaultModels.Resource, error) {
+	// ponytail: the check and CreatePledge's are not under one lock. Another
+	// pledge spending the points in between, or a file finishing between
+	// rest-api's answer and the seal, still gets the pledge refused after
+	// the seal: the upload stays sealed with its row, and the next pledge
+	// with points takes the row. Take the pledge before the seal if that
+	// ever happens.
+	if err := requireVP(ctx, db, user.ID, float64(size)/(1<<30)); err != nil {
+		return nil, err
+	}
 	if err := s.api.SealUpload(ctx, resourceID); errors.Is(err, api.ErrUploadGone) {
 		return nil, errors.Wrap(ErrResourceNotFound, "upload is gone")
 	} else if err != nil {

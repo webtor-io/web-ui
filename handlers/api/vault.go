@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/webtor-io/web-ui/services/api"
@@ -214,7 +213,7 @@ func (s *Handler) createPledge(ctx context.Context, resourceID string, u *auth.U
 	if cl == nil {
 		return nil, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to get claims", nil)
 	}
-	res, err := s.vault.GetOrCreateResource(ctx, cl, resourceID)
+	res, err := s.vault.GetOrCreateResource(ctx, u, cl, resourceID)
 	if err != nil {
 		return nil, pledgeError(err)
 	}
@@ -231,9 +230,8 @@ func (s *Handler) createPledge(ctx context.Context, resourceID string, u *auth.U
 		// the transaction can fail with is a wrapped DB error, and passing
 		// err.Error() straight to the client would both mislabel a server fault
 		// as "forbidden" and put our internals in the response body.
-		if strings.Contains(err.Error(), "insufficient vault points") {
-			return nil, libapi.NewError(http.StatusForbidden, libapi.CodeForbidden,
-				"not enough vault points available for this resource", err)
+		if errors.Is(err, vault.ErrInsufficientVP) {
+			return nil, pledgeError(err)
 		}
 		return nil, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to create the pledge", err)
 	}
@@ -249,10 +247,14 @@ func (s *Handler) createPledge(ctx context.Context, resourceID string, u *auth.U
 // without the user's own record is 422 private_torrent / no_record; any other
 // rest-api code passes as it came (403 private_unavailable where the
 // deployment does not serve private torrents); an upload with no finished
-// file is 409 conflict; a link is 422 link_vault.
+// file is 409 conflict; a link is 422 link_vault; too few points, before an
+// upload's seal or in CreatePledge, 403 forbidden.
 func pledgeError(err error) *libapi.Error {
 	var pe *api.PrivateError
 	switch {
+	case errors.Is(err, vault.ErrInsufficientVP):
+		return libapi.NewError(http.StatusForbidden, libapi.CodeForbidden,
+			"not enough vault points available for this resource", err)
 	case errors.Is(err, vault.ErrPrivateNoRecord):
 		return &libapi.Error{Status: http.StatusUnprocessableEntity, Code: api.CodePrivateTorrent, Reason: api.ReasonNoRecord,
 			Message: "private torrent: upload your own .torrent file of it before saving it to Vault", Err: err}

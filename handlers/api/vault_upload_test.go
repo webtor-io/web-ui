@@ -168,7 +168,7 @@ func TestPledgeLinkRefusedAPI(t *testing.T) {
 	if err == nil || err.Status != http.StatusUnprocessableEntity || err.Code != libapi.CodeLinkVault {
 		t.Fatalf("createPledge = %v, want 422 link_vault", err)
 	}
-	if _, gerr := e.h.vault.GetOrCreateResource(context.Background(), pledgeClaims, strings.ToUpper(pledgeL)); !errors.Is(gerr, vault.ErrLinkNoVault) {
+	if _, gerr := e.h.vault.GetOrCreateResource(context.Background(), e.u, pledgeClaims, strings.ToUpper(pledgeL)); !errors.Is(gerr, vault.ErrLinkNoVault) {
 		t.Errorf("upper case: %v, want ErrLinkNoVault", gerr)
 	}
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE lower(resource_id) = ?`, pledgeL); n != 0 {
@@ -222,5 +222,28 @@ func TestPledgeUploadEmptyAPI(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, pledgeU) +
 		e.count(t, `SELECT count(*) FROM vault.pledge WHERE resource_id = ?`, pledgeU); n != 0 {
 		t.Errorf("%d vault.resource and pledge rows, want none", n)
+	}
+}
+
+// Too few points answer 403 forbidden through the API, both before an
+// upload's seal (nothing sealed, no row) and in a torrent's pledge
+// transaction (its row made as before).
+func TestPledgeShortOfVPAPI(t *testing.T) {
+	e := newPledgeEnv(t, uploadReady)
+	e.exec(t, `UPDATE vault.user_vp SET total = 0.5 WHERE user_id = ?`, e.u.ID)
+
+	for _, id := range []string{pledgeU, pledgeT} {
+		_, err := e.h.createPledge(context.Background(), id, e.u, pledgeClaims)
+		if err == nil || err.Status != http.StatusForbidden || err.Code != libapi.CodeForbidden {
+			t.Errorf("%s: createPledge = %v, want 403 forbidden", id, err)
+		}
+	}
+	if n := e.sealed(); n != 0 {
+		t.Errorf("the seeder got %d PUTs, want none", n)
+	}
+	for id, want := range map[string]int{pledgeU: 0, pledgeT: 1} {
+		if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, id); n != want {
+			t.Errorf("%s: %d vault.resource rows, want %d", id, n, want)
+		}
 	}
 }
