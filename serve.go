@@ -186,6 +186,9 @@ func serve(c *cli.Context) error {
 	// served while the list has the platform.
 	sites := platforms.New(c)
 	hc.AddPlatformPages(sites.Sites(), sites.On, i18nSvc.Derive)
+	// The demo menu (DEMO_EXAMPLES), read once: the template helper shows
+	// it, the resource handler knows its examples' pages (no ads, credit).
+	demos := common.DemoExamples(c)
 
 	// Setting Payments client (shared by profile and donate) and the offers
 	// built on its storefront catalog. Before the template manager: every
@@ -200,7 +203,7 @@ func serve(c *cli.Context) error {
 	defer offers.Close()
 
 	tm := template.NewManager[*w.Context](re).
-		WithHelper(w.NewHelper(c, sites)).
+		WithHelper(w.NewHelper(c, sites, demos)).
 		WithHelper(umami.NewHelper(c)).
 		WithHelper(rec.NewHelper(c)).
 		WithHelper(si18n.NewHelper(i18nSvc)).
@@ -541,7 +544,7 @@ func serve(c *cli.Context) error {
 	links := sess.NewResourceLinks(c)
 
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, redis.Get())
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get())
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {

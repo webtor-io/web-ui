@@ -1,9 +1,12 @@
 package common
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -109,4 +112,38 @@ func DemoExamples(c *cli.Context) []DemoExample {
 	}
 	log.Info("demo examples: " + strings.Join(kinds, ", "))
 	return ex
+}
+
+// Key names the example in its load's demo token and in the session
+// (handlers/session, the demo add): 16 hex of the SHA-256 of its address.
+// Not the address itself: the session is a 4 KB cookie.
+func (e DemoExample) Key() string {
+	sum := sha256.Sum256([]byte(e.URL))
+	return hex.EncodeToString(sum[:8])
+}
+
+// DemoByURL is the example whose address the form posted, nil for any other
+// query: the address exactly as the menu sends it, spaces around trimmed.
+func DemoByURL(examples []DemoExample, query string) *DemoExample {
+	q := strings.TrimSpace(query)
+	for _, e := range examples {
+		if e.URL == q {
+			return &e
+		}
+	}
+	return nil
+}
+
+// DemoOf is the example the resource id is, nil for any other resource: an
+// example whose address is the id's torrent (a torrent example, by its
+// infohash), or one whose load signed the id for this session (keys:
+// handlers/session DemoKeys). Nothing else makes a resource a demo, so no
+// address a visitor chooses gets its page without ads.
+func DemoOf(examples []DemoExample, id string, keys []string) *DemoExample {
+	for _, e := range examples {
+		if h, _, err := ResolveQueryHash(e.URL); slices.Contains(keys, e.Key()) || (err == nil && strings.EqualFold(h, id)) {
+			return &e
+		}
+	}
+	return nil
 }

@@ -118,3 +118,88 @@ func TestDemoExamplesStartLine(t *testing.T) {
 		}
 	}
 }
+
+// A demo example's key is a short hash of its address: the same address the
+// same key, another address another, and never the address itself.
+func TestDemoExampleKey(t *testing.T) {
+	a := DemoExample{Kind: "page", URL: "https://example.org/details/one"}
+	k := a.Key()
+	if len(k) != 16 || strings.Trim(k, "0123456789abcdef") != "" || strings.Contains(k, "example") {
+		t.Errorf("key %q: want 16 hex", k)
+	}
+	if (DemoExample{Kind: "file", URL: a.URL}).Key() != k {
+		t.Error("the key depends on more than the address")
+	}
+	if (DemoExample{Kind: "page", URL: a.URL + "x"}).Key() == k {
+		t.Error("two addresses, one key")
+	}
+}
+
+// The form's query is a demo example only when it is that example's address,
+// as the menu posts it: spaces around trimmed, nothing else forgiven.
+func TestDemoByURL(t *testing.T) {
+	ex := []DemoExample{
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + v1Hash},
+		{Kind: "page", URL: "https://example.org/details/one"},
+	}
+	for q, want := range map[string]string{
+		"https://example.org/details/one":        "page",
+		" https://example.org/details/one\n":     "page",
+		"https://example.org/details/one/":       "",
+		"https://example.org/details/one?x=1":    "",
+		"https://example.org/details/one#x":      "",
+		"https://EXAMPLE.org/details/one":        "",
+		"https://example.org/details/":           "",
+		"https://example.org/details/one/other":  "",
+		"magnet:?xt=urn:btih:" + v1Hash:          "torrent",
+		"magnet:?xt=urn:btih:" + v1Hash + "&x=1": "",
+		"":                                       "",
+	} {
+		got := ""
+		if e := DemoByURL(ex, q); e != nil {
+			got = e.Kind
+		}
+		if got != want {
+			t.Errorf("%q: %q, want %q", q, got, want)
+		}
+	}
+}
+
+// A resource is a demo example's -- no ads on its page, the example's credit
+// shown -- when it is a torrent example's infohash (any case, any magnet
+// form of it), or when its load signed it for this session with the
+// example's key. Nothing else: not a key of no example, not a page's
+// address taken for a hash.
+func TestDemoOf(t *testing.T) {
+	const other = "0123456789abcdef0123456789abcdef01234567"
+	ex := []DemoExample{
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + strings.ToUpper(v1Hash) + "&dn=Demo", Credit: "Example · CC BY 3.0"},
+		{Kind: "page", URL: "https://example.org/details/one"},
+		{Kind: "post", Platform: "example", URL: "https://example.org/p/1", Credit: "Example"},
+	}
+	page, post := ex[1].Key(), ex[2].Key()
+	for name, tc := range map[string]struct {
+		id   string
+		keys []string
+		want string
+	}{
+		"the torrent by hash":            {v1Hash, nil, "torrent"},
+		"the torrent, upper case":        {strings.ToUpper(v1Hash), nil, "torrent"},
+		"another torrent":                {other, nil, ""},
+		"the page's resource, its key":   {other, []string{page}, "page"},
+		"the post's resource, its key":   {other, []string{"0000000000000000", post}, "post"},
+		"a key of no example":            {other, []string{"0000000000000000"}, ""},
+		"no keys, not a torrent example": {other, []string{}, ""},
+	} {
+		got := ""
+		if e := DemoOf(ex, tc.id, tc.keys); e != nil {
+			got = e.Kind
+		}
+		if got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+	if e := DemoOf(ex, v1Hash, nil); e == nil || e.Credit != "Example · CC BY 3.0" {
+		t.Errorf("the torrent's example %+v, want its credit", e)
+	}
+}

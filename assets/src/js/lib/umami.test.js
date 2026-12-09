@@ -183,6 +183,24 @@ test('a link\'s resource page reaches Umami without its own token', async () => 
     assert.ok(!JSON.stringify(sent).includes(OWN));
 });
 
+// A link of the demo menu lands on /<hash>?demo=<token> (with own= too for a
+// guest behind the wall): Umami gets the page without either, the rest of
+// the query kept.
+test('a demo link\'s resource page reaches Umami without its demo token', async () => {
+    const DEMO = 'eyJhbGciOiJIUzI1NiJ9.eyJleGFtcGxlIjoiazEifQ.ZGVtb3NpZ24';
+    const OWN = 'eyJhbGciOiJIUzI1NiJ9.eyJrZXkiOiJrIn0.c2lnbmF0dXJl';
+    for (const [page, want] of [
+        [`https://webtor.io/${HASH}?demo=${DEMO}`, `/${HASH}`],
+        [`https://webtor.io/${HASH}?demo=${DEMO}&own=${OWN}`, `/${HASH}`],
+        [`https://webtor.io/ru/${HASH}?utm_source=x&demo=${DEMO}`, `/ru/${HASH}?utm_source=x`],
+    ]) {
+        const { umami, sent } = setup({ url: page });
+        await umami.track('x');
+        assert.equal(sent.at(-1).payload.url, want, page);
+        assert.ok(!JSON.stringify(sent).includes(DEMO), page);
+    }
+});
+
 test('every other page keeps its query', async () => {
     for (const [page, want] of [
         ['https://webtor.io/?utm_source=reddit&utm_medium=post', '/?utm_source=reddit&utm_medium=post'],

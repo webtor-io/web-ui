@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -221,20 +222,33 @@ func (s *Jobs) waitPoster(ctx context.Context, claims *api.Claims, rID string) {
 
 // resourcePath is where a finished load goes: the resource page, and for a
 // link with an own key (a guest under RESOURCE_LINKS_REQUIRE_SIGN_IN) the
-// session's own add signed for that key, which the page records. A failed
-// signature costs the guest the sign-in page, not the load. Only a link's
-// own run: a query whose hash token won (scripts.Load clears Link) runs the
-// hash's shared run, whose log is replayed to every later visitor.
+// session's own add signed for that key, which the page records; for a link
+// of the demo menu (args.Demo) the demo token, which the page records too.
+// A failed signature costs the guest the sign-in page, or the demo its ads,
+// not the load. Only a link's own run: a query whose hash token won
+// (scripts.Load clears Link) runs the hash's shared run, whose log is
+// replayed to every later visitor.
 func (s *Jobs) resourcePath(j *job.Job, args *scripts.LoadArgs, rID string) string {
-	if !args.Link || args.OwnKey == "" {
+	q := url.Values{}
+	sign := func(param string, tok string, err error) {
+		if err != nil {
+			j.Warn(err)
+			return
+		}
+		q.Set(param, tok)
+	}
+	if args.Link && args.OwnKey != "" {
+		tok, err := session.SignOwnAdd(s.secret, args.OwnKey, rID, time.Now())
+		sign(session.OwnAddParam, tok, err)
+	}
+	if args.Link && args.Demo != "" {
+		tok, err := session.SignDemo(s.secret, rID, args.Demo, time.Now())
+		sign(session.DemoParam, tok, err)
+	}
+	if len(q) == 0 {
 		return "/" + rID
 	}
-	tok, err := session.SignOwnAdd(s.secret, args.OwnKey, rID, time.Now())
-	if err != nil {
-		j.Warn(err)
-		return "/" + rID
-	}
-	return "/" + rID + "?" + session.OwnAddParam + "=" + tok
+	return "/" + rID + "?" + q.Encode()
 }
 
 // MagnetErrorData feeds templates/views/load/errors/magnet.html.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -121,6 +122,63 @@ func TestLinkRedirectCarriesTheOwnAdd(t *testing.T) {
 	jobs.secret = ""
 	if loc := redirect("k"); loc != "/"+h {
 		t.Errorf("unsigned: Location %q, want /%s", loc, h)
+	}
+}
+
+// A link the form posted from the demo menu (LoadArgs.Demo, the example's
+// key) carries a demo token on its redirect: the resource rest-api gave for
+// the example's address, signed for anyone, so the page drops its ads and
+// shows the example's credit. With an own key too, both ride along. Not on a
+// hash token's shared run, and not unsigned.
+func TestLinkRedirectCarriesTheDemo(t *testing.T) {
+	const h = "0123456789abcdef0123456789abcdef01234567"
+	st := &memStorage{logs: map[string][]job.LogItem{}, closed: make(chan string, 8)}
+	jobs := testJobsWith(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"` + h + `"}`))
+	}), st)()
+	jobs.secret = "s"
+	redirect := func(query, ownKey, demo string) url.Values {
+		t.Helper()
+		if _, _, err := jobs.Load(context.Background(), &web.Context{Lang: "en", ApiClaims: &api.Claims{}},
+			&scripts.LoadArgs{Query: query, Link: true, OwnKey: ownKey, Demo: demo, Source: "site"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range st.log(st.waitClosed(t, query)) {
+			if i.Level == job.Redirect {
+				path, raw, _ := strings.Cut(i.Location, "?")
+				if path != "/"+h {
+					t.Errorf("Location %q, want /%s", i.Location, h)
+				}
+				q, err := url.ParseQuery(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return q
+			}
+		}
+		t.Fatal("no redirect")
+		return nil
+	}
+	q := redirect("https://example.org/p", "", "k1")
+	if key, err := session.CheckDemo("s", q.Get(session.DemoParam), h, time.Now()); err != nil || key != "k1" {
+		t.Errorf("the demo token: key %q, %v", key, err)
+	}
+	if q.Has(session.OwnAddParam) {
+		t.Error("no own key, an own token")
+	}
+	q = redirect("https://example.org/p", "ok", "k1")
+	if !q.Has(session.DemoParam) || session.CheckOwnAdd("s", q.Get(session.OwnAddParam), "ok", h, time.Now()) != nil {
+		t.Errorf("own key and demo: %v", q)
+	}
+	if q := redirect("https://example.org/p", "", ""); len(q) != 0 {
+		t.Errorf("not from the menu: %v", q)
+	}
+	if q := redirect("https://example.org/dl/"+h+".torrent", "", "k1"); len(q) != 0 {
+		t.Errorf("hash token: %v, want the shared run's plain redirect", q)
+	}
+	jobs.secret = ""
+	if q := redirect("https://example.org/p", "", "k1"); len(q) != 0 {
+		t.Errorf("unsigned: %v", q)
 	}
 }
 

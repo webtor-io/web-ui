@@ -269,7 +269,11 @@ post with it), labelled from the list. One item left is the one button it
 always was; none is the `DEMO_MAGNET` torrent, as without the variable. Each
 item is a form posting to `/` like the field, so a guest adds it to their own
 session and opens it under `RESOURCE_LINKS_REQUIRE_SIGN_IN`; only
-`DEMO_MAGNET` is exempt by hash (and shown without ads). At start web-ui logs
+`DEMO_MAGNET` is exempt from the sign-in by hash. No demo item's page shows
+ads, and the page carries the item's `credit`: a torrent's by its infohash
+(`DEMO_MAGNET` too), a link's because its load signs the resource it got
+from the item's address (`?demo=`, recorded in the session, docs/links.md
+«Demo menu»). At start web-ui logs
 one line: `demo examples: off, DEMO_EXAMPLES is empty: the demo is
 DEMO_MAGNET`, `demo examples: off, no entry of DEMO_EXAMPLES holds: the demo
 is DEMO_MAGNET`, or the kinds and platforms, `demo examples: torrent, page,

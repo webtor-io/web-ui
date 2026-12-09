@@ -53,6 +53,11 @@ type LoadArgs struct {
 	// OwnKey is the visitor's session key a link's add is signed for, so a
 	// guest under RESOURCE_LINKS_REQUIRE_SIGN_IN opens what they added.
 	OwnKey string
+	// Demo is the key of the demo example whose address the form posted
+	// (common.DemoExample.Key): the resource the link gives is signed as
+	// that example's for the page, which then shows no ads and the
+	// example's credit (session.SignDemo).
+	Demo string
 }
 
 const (

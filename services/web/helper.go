@@ -208,7 +208,9 @@ type Helper struct {
 	demo           []common.DemoExample
 }
 
-func NewHelper(c *cli.Context, sites *platforms.List) *Helper {
+// NewHelper reads its flags; demo is DEMO_EXAMPLES as common.DemoExamples
+// read it at start, once for the helper and the resource handler.
+func NewHelper(c *cli.Context, sites *platforms.List, demo []common.DemoExample) *Helper {
 	return &Helper{
 		demoMagnet:     c.String(common.DemoMagnetFlag),
 		demoTorrent:    c.String(common.DemoTorrentFlag),
@@ -223,7 +225,7 @@ func NewHelper(c *cli.Context, sites *platforms.List) *Helper {
 		uploadsEnabled: uploads.Enabled(c),
 		linksEnabled:   c.Bool(common.LinksFlag),
 		sites:          sites,
-		demo:           common.DemoExamples(c),
+		demo:           demo,
 	}
 }
 
@@ -395,10 +397,6 @@ func (s *Helper) DemoMagnet() template.URL {
 
 func (s *Helper) DemoTorrent() template.URL {
 	return template.URL(s.demoTorrent)
-}
-
-func (s *Helper) IsDemoMagnet(m string) bool {
-	return strings.HasPrefix(m, s.demoMagnet)
 }
 
 func (s *Helper) Obfuscate(in string) string {

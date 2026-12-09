@@ -298,13 +298,30 @@ domain, free licences); the code and fixtures say `example.org`.
   resolver from the platform's rule), and an exemption would need a shared
   store of IDs with a TTL for one case, a demo link someone else shared with
   a guest, who then signs in as for any link. `DEMO_MAGNET` stays what it
-  was: exempt by hash, shown without ads (`isDemoMagnet`), the embed
-  examples' torrent.
-- **Ads.** Only the `DEMO_MAGNET` torrent is shown without them. A link's
-  page has none anyway; the torrent behind a `page` item gets them.
-- **Credit.** A free licence asks for one (CC BY): `credit` is shown under
-  the item as written in the values, linked to `license`. No film titles in
-  it.
+  was: exempt by hash, the embed examples' torrent.
+- **No ads on any demo item** (owner, 2026-12-09). A link's page (`file`,
+  `post`) has none anyway. A torrent is a demo example's page by its
+  infohash: `DEMO_MAGNET` and every `torrent` item, for anyone
+  (`common.DemoOf`, case-insensitive; the old `isDemoMagnet` was a prefix
+  test of rest-api's magnet against `DEMO_MAGNET` as written, which with
+  `DEMO_MAGNET` empty matched every magnet). The torrent behind a `page` item has no
+  hash web-ui could know in advance (the site regenerates its .torrent), so
+  its load signs it: when the form posted a demo item's link exactly as the
+  menu sends it (`common.DemoByURL`) and picked nothing, the job's redirect
+  carries `?demo=<token>` (`session.SignDemo`: the resource id, the
+  example's key -- 16 hex of the SHA-256 of its address --, 10 minutes,
+  the session secret). The page records it in the session (`demo-adds`,
+  the last 10 "id key" pairs) and drops it with the same 302 as `?own=`;
+  Umami never gets it (`lib/umami.js`). From then on that resource's page
+  is the example's in that session, while the example is in
+  `DEMO_EXAMPLES`. Safe by construction: only rest-api's answer to a
+  configured address is ever signed, so no address a visitor chooses, and
+  no other torrent of the example's page, loses its ads. The same torrent
+  opened from a shared link in another browser shows ads.
+- **Credit.** A free licence asks for one (CC BY): `credit` is shown as
+  written in the values, linked to `license`, under the menu item and under
+  the header of the example's resource page (`data-demo-credit`), wherever
+  the page is the example's (above). No film titles in it.
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.
