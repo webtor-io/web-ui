@@ -1,6 +1,7 @@
 package platforms
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -71,8 +72,8 @@ func TestSitesFollowTheRules(t *testing.T) {
 	defer hook.Reset()
 	l, _, _ := open(t, text, door)
 	want := []Site{
-		{"example", "Example", "example-video-downloader"},
-		{"upper", "Upper", "upper-video-downloader"},
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "upper", Label: "Upper", Slug: "upper-video-downloader"},
 	}
 	if got := l.Sites(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
@@ -101,11 +102,50 @@ func TestSitesFollowTheRules(t *testing.T) {
 
 	l, _, _ = open(t, text, "stage.example.org")
 	want = []Site{
-		{"example", "Example", "example-video-downloader"},
-		{"stage", "Stage", "stage-video-downloader"},
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "stage", Label: "Stage", Slug: "stage-video-downloader"},
 	}
 	if got := l.Sites(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("at stage.example.org: got %v, want %v", got, want)
+	}
+}
+
+// A rule's site may name the noun its posts are (site.noun, e.g. clips): the
+// page's copy is then that noun's (handlers/common AddPlatformPages). One
+// lower-case word; anything else skips the rule with field=noun and never
+// the value: a page whose copy is not the platform's would promise what the
+// platform does not give.
+func TestSiteNoun(t *testing.T) {
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	l, _, _ := open(t, list(example,
+		`{"name":"clip","enabled":true,"site":{"label":"Clip","slug":"clip-clip-downloader","noun":"clips"}}`,
+		`{"name":"upper","enabled":true,"site":{"label":"Upper","slug":"upper-clip-downloader","noun":"Clips"}}`,
+		`{"name":"braces","enabled":true,"site":{"label":"Braces","slug":"braces-clip-downloader","noun":"{{.X}}"}}`,
+		`{"name":"dash","enabled":true,"site":{"label":"Dash","slug":"dash-clip-downloader","noun":"short-clips"}}`,
+	), door)
+	want := []Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "clip", Label: "Clip", Slug: "clip-clip-downloader", Noun: "clips"},
+	}
+	if got := l.Sites(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	var skipped []string
+	for _, e := range hook.AllEntries() {
+		if e.Message == "platform site skipped" {
+			skipped = append(skipped, fmt.Sprintf("%v %v", e.Data["rule"], e.Data["field"]))
+		}
+	}
+	if want := []string{"2 noun", "3 noun", "4 noun"}; !reflect.DeepEqual(skipped, want) {
+		t.Errorf("skipped %v, want %v", skipped, want)
+	}
+	for _, s := range lines(hook) {
+		for _, v := range []string{"Clips", "{{.X}}", "short-clips"} {
+			if strings.Contains(s, v) {
+				t.Errorf("logged %q: %q", v, s)
+			}
+		}
 	}
 }
 

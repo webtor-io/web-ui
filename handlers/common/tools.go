@@ -2,6 +2,7 @@ package common
 
 import (
 	"slices"
+	"strings"
 
 	log "github.com/sirupsen/logrus"
 
@@ -335,6 +336,13 @@ func DropUploadPages() {
 // the platform's label; every page's own keys are derived from it.
 const PlatformKeys = "tool.platform"
 
+// nounKeys is the copy of a platform whose posts are a noun of their own
+// (Site.Noun: "clips" is tool.platformClips): only the keys that differ,
+// derived over the shared ones. A new noun is locale keys, not code.
+func nounKeys(noun string) string {
+	return PlatformKeys + strings.ToUpper(noun[:1]) + noun[1:]
+}
+
 // platformSections is the body of every platform page. No CTA under the
 // steps: the field in the hero is the call to action.
 var platformSections = []AboutSection{
@@ -348,10 +356,11 @@ var platformSections = []AboutSection{
 var platformOn func(name string) bool
 
 // AddPlatformPages appends a page per site, its keys derived from
-// PlatformKeys, and makes the platform pages follow on: a page is listed and
-// served while on(its platform). A slug some page already has, or copy that
-// does not derive, adds no page and says so. Once, at startup, before any
-// handler reads Tools: the routes are registered from Tools.
+// PlatformKeys (and its noun's over them, nounKeys), and makes the platform
+// pages follow on: a page is listed and served while on(its platform). A
+// slug some page already has, or copy that does not derive, adds no page and
+// says so. Once, at startup, before any handler reads Tools: the routes are
+// registered from Tools.
 func AddPlatformPages(sites []platforms.Site, on func(name string) bool,
 	derive func(from, to string, data map[string]any) error) (added []string) {
 	for _, s := range sites {
@@ -360,8 +369,12 @@ func AddPlatformPages(sites []platforms.Site, on func(name string) bool,
 			l.WithField("reason", "taken").Warn("platform page skipped")
 			continue
 		}
-		key := Tool{Url: s.Slug}.Key()
-		if err := derive(PlatformKeys, key, map[string]any{"Platform": s.Label}); err != nil {
+		key, data := Tool{Url: s.Slug}.Key(), map[string]any{"Platform": s.Label}
+		err := derive(PlatformKeys, key, data)
+		if err == nil && s.Noun != "" {
+			err = derive(nounKeys(s.Noun), key, data)
+		}
+		if err != nil {
 			l.WithError(err).WithField("reason", "keys").Warn("platform page skipped")
 			continue
 		}

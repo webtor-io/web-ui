@@ -7,9 +7,10 @@
 // The file is {"platforms":[rule, ...]}; of a rule the site reads
 //
 //	{"name":"example","enabled":true,"doors":[],
-//	 "site":{"label":"Example","slug":"example-video-downloader"}}
+//	 "site":{"label":"Example","slug":"example-video-downloader","noun":""}}
 //
-// and ignores the rest. A rule with a bad name, label or slug, or a name
+// and ignores the rest. The noun, optional, says the platform's posts are a
+// thing of their own (clips): its page then speaks of that. A rule with a bad name, label or slug, or a name
 // taken by a rule before it, is skipped with its number and the field, never
 // the value. The file is read again every Reload, so turning a platform off
 // (enabled, doors, site) takes it off the site without a restart.
@@ -40,8 +41,11 @@ const FileFlag = "link-platforms-file"
 const Reload = 30 * time.Second
 
 // Site is a platform the site names: enabled in the clip platform list,
-// open at this instance's door, with a label and a page slug.
-type Site struct{ Name, Label, Slug string }
+// open at this instance's door, with a label and a page slug. Noun, "" for
+// most, is what its posts are when the shared copy's "videos from posts"
+// would promise more than the platform gives ("clips": its page's copy is
+// tool.platformClips over tool.platform, handlers/common AddPlatformPages).
+type Site struct{ Name, Label, Slug, Noun string }
 
 // List is the platform list file as the site sees it, read again every
 // Reload.
@@ -169,6 +173,8 @@ var (
 	// off every route the site has (login, about), whose second
 	// registration panics, a crash loop out of the values.
 	slugRe = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*-downloader$`)
+	// The noun names a key prefix (tool.platform<Noun>): one word.
+	nounRe = regexp.MustCompile(`^[a-z]{1,16}$`)
 )
 
 type rule struct {
@@ -178,6 +184,7 @@ type rule struct {
 	Site    *struct {
 		Label string `json:"label"`
 		Slug  string `json:"slug"`
+		Noun  string `json:"noun"`
 	} `json:"site"`
 }
 
@@ -205,6 +212,8 @@ func sites(raws []json.RawMessage, door string) []Site {
 			field = "label"
 		case len(r.Site.Slug) > 64 || !slugRe.MatchString(r.Site.Slug) || slugs[r.Site.Slug]:
 			field = "slug"
+		case r.Site.Noun != "" && !nounRe.MatchString(r.Site.Noun):
+			field = "noun"
 		}
 		if field != "" {
 			skipped(i, field)
@@ -214,7 +223,7 @@ func sites(raws []json.RawMessage, door string) []Site {
 			continue
 		}
 		slugs[r.Site.Slug] = true
-		out = append(out, Site{Name: r.Name, Label: r.Site.Label, Slug: r.Site.Slug})
+		out = append(out, Site{Name: r.Name, Label: r.Site.Label, Slug: r.Site.Slug, Noun: r.Site.Noun})
 	}
 	return out
 }

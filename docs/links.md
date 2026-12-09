@@ -317,7 +317,8 @@ domain, free licences); the code and fixtures say `example.org`.
 
 Each platform on the site has a tool page at its `site.slug` ("save your own
 videos from <platform> posts", a tool for one's own content; its last line
-links the terms, §12.6 `#own-content`), its copy written once under
+links the terms, §12.6 `#own-content`; a platform with `site.noun: clips`
+speaks of clips of one's own channel instead, never of past broadcasts), its copy written once under
 `tool.platform.*` and derived per platform at start. It follows the list as
 the mentions do: a platform turned off answers 404 and leaves the sitemap,
 the footer and the related cards within 30 s of the file changing. The page

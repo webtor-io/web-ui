@@ -349,3 +349,40 @@ func TestAddPlatformPages(t *testing.T) {
 func without(list []string, s string) []string {
 	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return v == s })
 }
+
+// TestPlatformPageNoun: a platform whose posts are a noun of their own
+// (site.noun: clips) gets the shared copy and then that noun's over it,
+// tool.platformClips, in that order, so the noun's keys win. A noun without
+// copy adds no page, as copy that does not derive. Every other platform gets
+// the shared copy alone.
+func TestPlatformPageNoun(t *testing.T) {
+	saved, savedOn := slices.Clone(Tools), platformOn
+	t.Cleanup(func() { Tools, platformOn = saved, savedOn })
+	var calls []string
+	derive := func(from, to string, data map[string]any) error {
+		calls = append(calls, from+" > "+to)
+		if from == "tool.platformNone" {
+			return errors.New("no key under tool.platformNone")
+		}
+		return nil
+	}
+	added := AddPlatformPages([]platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "clip", Label: "Clip", Slug: "clip-clip-downloader", Noun: "clips"},
+		{Name: "none", Label: "None", Slug: "none-clip-downloader", Noun: "none"},
+	}, func(string) bool { return true }, derive)
+	if want := []string{"example-video-downloader", "clip-clip-downloader"}; !slices.Equal(added, want) {
+		t.Errorf("added %v, want %v", added, want)
+	}
+	want := []string{
+		"tool.platform > tool.exampleVideoDownloader",
+		"tool.platform > tool.clipClipDownloader", "tool.platformClips > tool.clipClipDownloader",
+		"tool.platform > tool.noneClipDownloader", "tool.platformNone > tool.noneClipDownloader",
+	}
+	if !slices.Equal(calls, want) {
+		t.Errorf("derive calls\n got %v\nwant %v", calls, want)
+	}
+	if tool := ToolByURL("clip-clip-downloader"); tool == nil || tool.Title != "tool.clipClipDownloader.title" || tool.Platform != "clip" {
+		t.Errorf("clip page %+v", tool)
+	}
+}

@@ -363,6 +363,19 @@ Videos from Example Posts», ru «Скачать видео из Example – С�
 значения `home.open` и `resource.download` той же локали: при их
 переименовании текст надо поправить руками.
 
+**Свой предмет у площадки (`site.noun`).** Общие тексты говорят о «видео из
+постов». У площадки, чьи ссылки открывают только клипы, нарезанные из
+трансляций, это обещало бы записи эфиров, которых резолвер не берёт. Для
+неё в values `site.noun: clips`: `AddPlatformPages` выводит общие ключи, а
+поверх — `tool.platformClips.*` (`nounKeys`: префикс + слово с заглавной).
+Там только ключи, которые отличаются: Title («… Clip Downloader», ru
+«Скачать клипы …»), H1, описание, шаги и `explained` — клипы своего канала
+или разрешённые, только клипы, без записей эфиров, хайлайтов и прямых
+трансляций. Новый предмет — ключи в локалях, кода нет; предмет без ключей
+страницу не добавляет (Warn `reason=keys`). `services/platforms` пропускает
+правило с `noun` не из одного слова латиницей в нижнем регистре
+(`field=noun`).
+
 Тело — три секции (`platformSections` в `tools.go`): шаги без CTA (CTA —
 поле в hero), `explained` (p1 — что открывается, что пост должен быть своим или
 разрешённым и что площадка видит наши серверы, а не человека; p2 — что не открывается и что качество не
@@ -447,7 +460,10 @@ false`, дверь убрана из `doors`, снят `site`) — её стра
 | `services/template.TestRelatedCardsFollowTheList` | у страницы площадки в «связанных» статические страницы или нет других площадок; при одной площадке — заголовок над пустой сеткой |
 | `services/template.TestPlatformPageHasNoTorrentBlocks` | на странице площадки есть полосы статистики и доверия, `#features`, общий FAQ или его JSON-LD, торрентный текст CTA или заголовок перелинковки; нет `about.cta.post` или `tool.related.more` |
 | `handlers/resource.TestNavOnUploadsPagePointsHome` (страница площадки) | «Возможности» и «FAQ» навбара на странице площадки ведут на якоря, которых на ней нет |
-| `services/i18n.TestPlatformPageCopy` | выведенный для `Example` текст в какой-то локали без `Example` в Title/Benefit/Description, не рендерится, Benefit (H1) начинается с первого слова Title или склейка `<title>` повторяет три слова |
+| `services/i18n.TestPlatformPageCopy` | выведенный текст — общий и клипы поверх него, для label `Example` и `Example (Other)` (метка из двух слов, как бывает в values) — в какой-то локали без label в Title/Benefit/Description, не рендерится, ключ клипов не заменил общий, Benefit (H1) начинается с первого слова Title или склейка `<title>` повторяет три слова. Метка из двух слов поймала «do Example (Other)» дважды в pt и «de Example (Other)» в es (клипы) |
+| `services/i18n.TestClipsCopyReplacesSharedKeys` | у `tool.platformClips.*` ключ, которого нет в `tool.platform.*`: выведется и никем не прочтётся |
+| `handlers/common.TestPlatformPageNoun` | `site.noun` не выводит свои ключи, выводит их до общих (общие перепишут их) или страница с предметом без ключей добавляется |
+| `services/platforms.TestSiteNoun` | `noun` не из одного слова в нижнем регистре принят или попал в лог значением |
 | `services/i18n.TestSiteTextsInEveryLocale` | ключа `tool.platform.*`, `about.cta.post` или `about.ownContent` нет в какой-то локали, плейсхолдеры не те, что в en, en говорит find/search, ru — «ищ/найд/поиск/стрим» |
 | `services/i18n.TestOwnContentCopy` | строка главной, Title, H1 и описание страницы площадки разошлись со словами владельца (en, ru); последняя строка в какой-то локали не ссылается на §12.6 (`{{.TermsURL}}`) или в en/ru не та |
 | `services/template.TestOwnContentLineOnPlatformPagesOnly` | последней строки нет на странице площадки, она есть на главной, статической странице или странице загрузок, ссылка ведёт не на `/legal/tos#own-content` или в условиях нет такого якоря |

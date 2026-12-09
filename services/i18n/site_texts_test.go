@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"slices"
@@ -20,12 +21,20 @@ var platformFields = []string{"title", "benefit", "description",
 	"about.benefits.title", "about.benefits.subtitle",
 	"about.benefits.item1", "about.benefits.item2", "about.benefits.item3", "about.benefits.item4"}
 
+// clipsFields are the keys of tool.platformClips, the copy of a platform
+// whose posts are clips (site.noun "clips", handlers/common nounKeys): the
+// fields of platformFields that speak of videos and posts, derived over
+// them. Clips only: never past broadcasts, highlights or live streams.
+var clipsFields = []string{"title", "benefit", "description", "about.steps.title",
+	"about.steps.step1.title", "about.steps.step1.text", "about.steps.step2.text", "about.steps.step3.text",
+	"about.explained.p1", "about.explained.p2"}
+
 // siteKeys: the texts that say what the site opens and name the platforms of
 // the platform list (LINK_PLATFORMS_FILE), the platform pages among them.
 // Names come only through placeholders: none is written into a locale.
 var siteKeys = append([]string{"home.placeholder_posts", "home.accepts", "home.acceptsPosts", "home.listSeparator",
 	"home.demo.torrent", "home.demo.page", "home.demo.file", "home.demo.post", "about.cta.post", "about.ownContent"},
-	prefixed("tool.platform.", platformFields)...)
+	append(prefixed("tool.platform.", platformFields), prefixed("tool.platformClips.", clipsFields)...)...)
 
 func prefixed(p string, keys []string) []string {
 	out := make([]string, len(keys))
@@ -77,47 +86,78 @@ func words(s string) []string {
 	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 }
 
-// A platform page's copy, derived for a platform labelled Example, in every
-// language: the name is in the title, the benefit and the description, every
-// text renders, and the <title> ("Title – Benefit") does not say one thing
-// twice: the benefit, the page's H1 as well, does not open with the title's
-// first word, and no three words come twice.
+// A platform page's copy, derived as AddPlatformPages derives it -- the
+// shared copy, and for clips tool.platformClips over it -- for a one-word
+// label and one with brackets (as a label may be: letters, digits and
+// " .&+()-"), in every language: the label is in the title, the benefit and
+// the description, every text renders, a clips page's own keys did replace
+// the shared ones, and the <title> ("Title – Benefit") does not say one
+// thing twice: the benefit, the page's H1 as well, does not open with the
+// title's first word, and no three words come twice.
 func TestPlatformPageCopy(t *testing.T) {
 	oldLangs, oldGlobal := SupportedLangs, globalService
 	t.Cleanup(func() { SupportedLangs, globalService = oldLangs, oldGlobal })
 	svc := New(os.DirFS("../../locales"))
-	const to = "tool.exampleVideoDownloader"
-	if err := svc.Derive("tool.platform", to, map[string]any{"Platform": "Example"}); err != nil {
-		t.Fatalf("Derive: %v", err)
-	}
 	if len(SupportedLangs) != 12 {
 		t.Fatalf("%d languages, want 12", len(SupportedLangs))
 	}
 	h := NewHelper(svc)
-	for _, lang := range SupportedLangs {
-		get := func(f string) string { return h.T(lang, to+"."+f) }
-		for _, f := range []string{"title", "benefit", "description"} {
-			if !strings.Contains(get(f), "Example") {
-				t.Errorf("%s: %s lacks Example: %q", lang, f, get(f))
+	for i, tc := range []struct{ noun, label string }{
+		{"", "Example"}, {"", "Example (Other)"}, {"Clips", "Example"}, {"Clips", "Example (Other)"},
+	} {
+		to := fmt.Sprintf("tool.case%dVideoDownloader", i)
+		data := map[string]any{"Platform": tc.label}
+		if err := svc.Derive("tool.platform", to, data); err != nil {
+			t.Fatalf("Derive: %v", err)
+		}
+		if tc.noun != "" {
+			if err := svc.Derive("tool.platform"+tc.noun, to, data); err != nil {
+				t.Fatalf("Derive %s: %v", tc.noun, err)
 			}
 		}
-		for _, f := range platformFields {
-			if v := get(f); v == to+"."+f || strings.Contains(v, "{{") || strings.Contains(v, "<no value>") {
-				t.Errorf("%s: %s did not render: %q", lang, f, v)
+		for _, lang := range SupportedLangs {
+			name := lang + " " + tc.noun + " " + tc.label
+			get := func(f string) string { return h.T(lang, to+"."+f) }
+			for _, f := range []string{"title", "benefit", "description"} {
+				if !strings.Contains(get(f), tc.label) {
+					t.Errorf("%s: %s lacks %s: %q", name, f, tc.label, get(f))
+				}
+			}
+			for _, f := range platformFields {
+				if v := get(f); v == to+"."+f || strings.Contains(v, "{{") || strings.Contains(v, "<no value>") {
+					t.Errorf("%s: %s did not render: %q", name, f, v)
+				}
+			}
+			if tc.noun != "" {
+				for _, f := range clipsFields {
+					if own := h.Tp(lang, "tool.platform"+tc.noun+"."+f, "Platform", tc.label); get(f) != own {
+						t.Errorf("%s: %s is %q, not the noun's %q", name, f, get(f), own)
+					}
+				}
+			}
+			title, benefit := get("title"), get("benefit")
+			if tw, bw := words(title), words(benefit); len(tw) > 0 && len(bw) > 0 && tw[0] == bw[0] {
+				t.Errorf("%s: benefit starts as title: %q – %q", name, title, benefit)
+			}
+			w := words(title + " – " + benefit)
+			seen := map[string]bool{}
+			for i := 0; i+3 <= len(w); i++ {
+				p := strings.Join(w[i:i+3], " ")
+				if seen[p] {
+					t.Errorf("%s: %q twice in %q – %q", name, p, title, benefit)
+				}
+				seen[p] = true
 			}
 		}
-		title, benefit := get("title"), get("benefit")
-		if tw, bw := words(title), words(benefit); len(tw) > 0 && len(bw) > 0 && tw[0] == bw[0] {
-			t.Errorf("%s: benefit starts as title: %q – %q", lang, title, benefit)
-		}
-		w := words(title + " – " + benefit)
-		seen := map[string]bool{}
-		for i := 0; i+3 <= len(w); i++ {
-			p := strings.Join(w[i:i+3], " ")
-			if seen[p] {
-				t.Errorf("%s: %q twice in %q – %q", lang, p, title, benefit)
-			}
-			seen[p] = true
+	}
+}
+
+// The clips copy only replaces keys of the shared one: a key of its own
+// would be derived for that page and read by nothing.
+func TestClipsCopyReplacesSharedKeys(t *testing.T) {
+	for k := range localeFiles(t)[DefaultLang] {
+		if f, ok := strings.CutPrefix(k, "tool.platformClips."); ok && !slices.Contains(platformFields, f) {
+			t.Errorf("%s is not a key of tool.platform", k)
 		}
 	}
 }

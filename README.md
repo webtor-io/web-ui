@@ -199,13 +199,19 @@ names a platform of that list only with `LINKS` on and only when its rule
 - is `enabled: true`,
 - serves this site's door, the host of `DOMAIN`: listed in `doors`
   (case-insensitive) or `doors` empty,
-- has a `site` entry: `{"label": "…", "slug": "…-downloader"}`.
+- has a `site` entry: `{"label": "…", "slug": "…-downloader"}`, and for a
+  platform whose posts are a thing of their own, `"noun": "clips"`.
 
 The platforms' names live in the deployment values, never in the code. The
 label is letters, digits, spaces and `.&+()-`, up to 32 characters; the slug
 is lower-case words joined by `-` and ending in `-downloader`, so it can
-never take a route the site already has. A rule with a bad name, label or
-slug, or a name or slug taken by a rule before it, is skipped with a warning
+never take a route the site already has. The noun, optional, is one
+lower-case word naming the copy of the platform's page: `clips` is
+`tool.platformClips.*` over the shared `tool.platform.*` ("Clip Downloader",
+clips of one's own channel, never past broadcasts or live streams), for a
+platform whose links open clips only; a noun with no copy in the locales
+adds no page (`platform page skipped`, `reason=keys`). A rule with a bad name, label,
+slug or noun, or a name or slug taken by a rule before it, is skipped with a warning
 `platform site skipped` that names its number and the field, not the value;
 a rule off or without `site` is left out silently. Other fields of a rule
 are ignored, as rest-api ignores `site`.
