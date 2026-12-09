@@ -67,6 +67,7 @@ import (
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/onboarding"
 	npg "github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/platforms"
 	rec "github.com/webtor-io/web-ui/services/recommendations"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
@@ -121,6 +122,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = api.RegisterFlags(c.Flags)
 	c.Flags = w.RegisterFlags(c.Flags)
 	c.Flags = common.RegisterFlags(c.Flags)
+	c.Flags = platforms.RegisterFlags(c.Flags)
 	c.Flags = libapi.RegisterRateLimitFlags(c.Flags)
 	c.Flags = auth.RegisterFlags(c.Flags)
 	c.Flags = claims.RegisterClientFlags(c.Flags)
@@ -179,6 +181,9 @@ func serve(c *cli.Context) error {
 	// Setting i18n (must be before template manager for helper registration)
 	i18nSvc := newI18n()
 
+	// The platforms the site names, from the list rest-api reads.
+	sites := platforms.New(c)
+
 	// Setting Payments client (shared by profile and donate) and the offers
 	// built on its storefront catalog. Before the template manager: every
 	// upsell template reads the offers through its helper.
@@ -192,7 +197,7 @@ func serve(c *cli.Context) error {
 	defer offers.Close()
 
 	tm := template.NewManager[*w.Context](re).
-		WithHelper(w.NewHelper(c)).
+		WithHelper(w.NewHelper(c, sites)).
 		WithHelper(umami.NewHelper(c)).
 		WithHelper(rec.NewHelper(c)).
 		WithHelper(si18n.NewHelper(i18nSvc)).

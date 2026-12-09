@@ -188,6 +188,50 @@ own (no lookup by hash, never replayed to the next visitor). At start
 web-ui logs `links: on` or `links: off, LINKS is not set`; links rest-api
 opened are counted in `webui_link_opened_total` (`docs/metrics.md`).
 
+### Platforms on the site (`LINK_PLATFORMS_FILE`)
+
+`LINK_PLATFORMS_FILE` names the clip platform list rest-api and the link
+resolver read: in the cluster `/etc/webtor/links/platforms.json`, key
+`platforms.json` of ConfigMap `links`, mounted as a directory. The site
+names a platform of that list only with `LINKS` on and only when its rule
+
+- is `enabled: true`,
+- serves this site's door, the host of `DOMAIN`: listed in `doors`
+  (case-insensitive) or `doors` empty,
+- has a `site` entry: `{"label": "…", "slug": "…-downloader"}`.
+
+The platforms' names live in the deployment values, never in the code. The
+label is letters, digits, spaces and `.&+()-`, up to 32 characters; the slug
+is lower-case words joined by `-` and ending in `-downloader`, so it can
+never take a route the site already has. A rule with a bad name, label or
+slug, or a name or slug taken by a rule before it, is skipped with a warning
+`platform site skipped` that names its number and the field, not the value;
+a rule off or without `site` is left out silently. Other fields of a rule
+are ignored, as rest-api ignores `site`.
+
+The file is read again every 30 s. A platform turned off (`enabled: false`,
+its door taken out of `doors`, `site` removed) leaves the site within 30 s
+of the file changing; kubelet updates the mounted ConfigMap in about a
+minute. What the site builds from the list at start keeps that start's
+`label`, `slug` and platforms: a new label or slug, or a platform turned on
+later, reaches it at the next start. A missing file is an empty list; a file
+that does not read or parse keeps the list read before, with a warning on
+every read.
+
+At start web-ui logs one line:
+
+| Configuration | Line |
+|---|---|
+| `LINKS` off | `platforms on the site: off, LINKS is not set` |
+| no `LINK_PLATFORMS_FILE` | `platforms on the site: off, LINK_PLATFORMS_FILE is not set` |
+| platforms named | `platforms on the site: x, y (<path>, re-read every 30s)` |
+| none | `platforms on the site: none (<path>, re-read every 30s)` |
+
+and `platforms on the site: …` again whenever the set changes.
+
+Whether a platform's posts open is rest-api's to decide (its own switches,
+`LINK_DOORS` and `LINK_MEDIA_DOORS`, which the site does not see).
+
 ## Usage
 
 ```shell

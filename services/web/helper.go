@@ -22,6 +22,7 @@ import (
 	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
+	"github.com/webtor-io/web-ui/services/platforms"
 	"github.com/webtor-io/web-ui/services/uploads"
 
 	"github.com/gin-gonic/gin"
@@ -203,9 +204,10 @@ type Helper struct {
 	embedEnabled   bool
 	uploadsEnabled bool
 	linksEnabled   bool
+	sites          *platforms.List
 }
 
-func NewHelper(c *cli.Context) *Helper {
+func NewHelper(c *cli.Context, sites *platforms.List) *Helper {
 	return &Helper{
 		demoMagnet:     c.String(common.DemoMagnetFlag),
 		demoTorrent:    c.String(common.DemoTorrentFlag),
@@ -219,6 +221,7 @@ func NewHelper(c *cli.Context) *Helper {
 		embedEnabled:   embed.Enabled(c),
 		uploadsEnabled: uploads.Enabled(c),
 		linksEnabled:   c.Bool(common.LinksFlag),
+		sites:          sites,
 	}
 }
 
@@ -232,6 +235,23 @@ func (s *Helper) UploadsEnabled() bool {
 // Template usage: {{ if linksEnabled }}
 func (s *Helper) LinksEnabled() bool {
 	return s.linksEnabled
+}
+
+// PlatformSites: the platforms the site names now, in list order
+// (LINK_PLATFORMS_FILE, services/platforms); none without the list.
+// Template usage: {{ with platformSites }}
+func (s *Helper) PlatformSites() []platforms.Site {
+	return s.sites.Sites()
+}
+
+// PlatformNames: the labels of PlatformSites joined by sep, "" with none.
+// Template usage: {{ platformNames (t $.Lang "home.listSeparator") }}
+func (s *Helper) PlatformNames(sep string) string {
+	var labels []string
+	for _, p := range s.sites.Sites() {
+		labels = append(labels, p.Label)
+	}
+	return strings.Join(labels, sep)
 }
 
 // UploadOwned: is id an account's own upload.
