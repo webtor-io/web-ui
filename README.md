@@ -179,7 +179,8 @@ with the torrent behind it, which the load job opens as it opens a magnet.
 Off, such an address gets the refusal it always had (`error.webpage_url`,
 `error.torrent_url`). On or off, an address without a scheme (`www.…`) is
 refused as before, and one with a standalone 40-hex token is read as that
-infohash, as before.
+infohash, as before. On, the home page also says under the field what it
+opens (`home.accepts`; docs/links.md «The site names the platforms»).
 
 Whether rest-api opens links at all is its own switch, `LINK_DOORS`: in
 front of a rest-api whose doors do not list this site, a link gets

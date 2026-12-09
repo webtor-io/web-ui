@@ -250,7 +250,12 @@ say `example`.
   tool page has its own pitch, and the home page stays a torrent page. Only
   with `LINKS`: without it pages and files are refused. `home.accepts` names
   what the field opens; `home.acceptsPosts` adds the public posts of the
-  platforms named. Both end in "watch and download".
+  platforms named. Both end in "watch and download". The line hangs on `LINKS`
+  alone, not on the list: with `LINKS` and no `LINK_PLATFORMS_FILE` it is
+  `home.accepts`, so a release carrying it shows it at once wherever `LINKS`
+  is on. Every render of the home view has it: `/`, `/<lang>/`, the job page
+  the home form answers with, and a resource's not-found page
+  (`handlers/resource/get.go`, empty data).
 - **The texts** (`siteKeys`, `services/i18n/site_texts_test.go`): every key in
   12 locales, the placeholders of the English one, never "find"/"search" (en)
   or "ищ"/"найд"/"поиск"/"стрим" (ru): Webtor is a player, not a search
