@@ -532,8 +532,8 @@ func TestDemoMenu(t *testing.T) {
 		// A row: the poster (decorative: the title says it), the title, the
 		// kind under it; the kind alone without a title.
 		`<img src="/pub/demo/torrent.jpg" alt=""`: 1, "<img": 1,
-		`<span class="text-sm font-medium text-w-text truncate">Example film</span>`: 1,
-		`<span class="text-sm font-medium text-w-text truncate">Example post</span>`: 1,
+		`<span class="text-sm font-medium text-w-text line-clamp-2">Example film</span>`: 1,
+		`<span class="text-sm font-medium text-w-text line-clamp-2">Example post</span>`: 1,
 		`<span class="text-xs text-w-muted truncate">home.demo.torrent</span>`: 1,
 		`<span class="truncate">home.demo.file</span>`: 1,
 		// Each item starts playing; the file only where the values name it.
