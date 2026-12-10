@@ -38,6 +38,12 @@ type PostArgs struct {
 	// link_several card; the same link goes to rest-api with it. Only for a
 	// link.
 	Pick string
+	// Autoplay is a demo item's submit (autoplay=1): the resource page
+	// starts playing once loaded, Play (the file, when the values name one)
+	// or its own choice. The log host carries both to the redirect
+	// (partials/load/progress), not the job: its log is replayed to others.
+	Autoplay bool
+	Play     string
 }
 
 // errLinkRate is the form's link limiter turning a visitor away (link.rate).
@@ -121,7 +127,15 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		pick, _ = sv.PickHash(pv)
 	}
 
+	autoplay := c.PostForm("autoplay") == "1"
+	play := ""
+	if v := c.PostForm("play"); autoplay && sv.ValidPlayPath(v) {
+		play = v
+	}
+
 	return &PostArgs{
+		Autoplay:    autoplay,
+		Play:        play,
 		Pick:        pick,
 		File:        fd,
 		Query:       query,

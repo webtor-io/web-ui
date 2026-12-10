@@ -55,6 +55,9 @@ type GetArgs struct {
 	// is not in common.Tools. It only adds a line and analytics props to the
 	// page header — never a canonical, a robots header or a link.
 	FromTool *common.Tool
+	// Autoplay: ?autoplay=1, a demo item's arrival (partials/load/progress):
+	// the page presses Watch on the file it shows (data-autoplay, get.js).
+	Autoplay bool
 	Claims   *api.Claims
 	User     *auth.User
 }
@@ -88,6 +91,7 @@ func (s *Handler) bindGetArgs(c *gin.Context) (*GetArgs, error) {
 		File:     c.Query("file"),
 		FileIdx:  fileIdx,
 		FromTool: common.ToolByURL(c.Query("tool")),
+		Autoplay: c.Query("autoplay") == "1",
 		Claims:   api.GetClaimsFromContext(c),
 		User:     auth.GetUserFromContext(c),
 	}, nil
