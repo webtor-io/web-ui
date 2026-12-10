@@ -102,9 +102,7 @@ av( async function() {
     }
     const query = window.location.hash.replace('#', '');
     const urlParams = new URLSearchParams(query);
-    // A demo item's arrival (?autoplay=1, views/resource/get.html) presses
-    // Watch like #action=stream; the hash's other switches are not implied.
-    const action = urlParams.get('action') || (this.querySelector('[data-autoplay]') ? 'stream' : null);
+    const action = urlParams.get('action');
     const modal = urlParams.get('modal');
     const purge = urlParams.get('purge');
     // The slow-download modal already answered "watch as is" for this file:

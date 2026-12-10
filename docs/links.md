@@ -314,46 +314,18 @@ fixtures say `example.org`.
   id and shows its own name and picture again until the values follow.
 - **The item starts playing** (`autoplay=1`, and `play`, the path of the
   file, when the values name one; without it the page's own choice of
-  file). The log host of that submit carries them as hidden inputs
-  (`partials/load/progress`), which the redirect turns into
-  `?autoplay=1&file=…`, as `?tool=` rides: never the load job, whose log is
-  replayed to whoever loads the same torrent. The page, asked with
-  `?autoplay=1` and a file to show, renders `data-autoplay`, and
-  `app/resource/get.js` presses Watch as for `#action=stream`. In the
-  markup, not read off the address: the home form's redirect reaches the
-  history after the view has run, and without a fragment (`async.js`). The
-  player autoplays as it does for every start; a browser that refuses
-  sound without a tap (an iPhone) leaves it paused with its play button.
-  `autoplay=1` stays in the address: a reload starts again, the existing
-  `hasJob` guard keeps a swap of the view from starting twice.
-- **The sign-in gate is unchanged.** Each item posts to `/` like the field:
-  for a guest that is an add to their own session, a torrent through
-  `session.AddResource`, a link through the `?own=` token of its job's
-  redirect, so it opens under `RESOURCE_LINKS_REQUIRE_SIGN_IN`. No exemption
-  by ID was added: a link's ID is a function of its source key and version,
-  unknown to web-ui before rest-api answers (a clip's key is built by the
-  resolver from the platform's rule), and an exemption would need a shared
-  store of IDs with a TTL for one case, a demo link someone else shared with
-  a guest, who then signs in as for any link. `DEMO_MAGNET` stays what it
-  was: exempt by hash, the embed examples' torrent.
-- **No ads on any demo item** (owner, 2026-12-09). A link's page (`file`,
-  `post`) has none anyway. A torrent's page is a demo example's by its
-  infohash alone, for anyone, in any session (`common.DemoOf`,
-  case-insensitive): `DEMO_MAGNET`'s, every `torrent` item's, and the
-  `hash` a `page` item carries -- the 40-hex infohash of the torrent behind
-  the page, written into the values next to its address; a `page` item
-  without one is skipped (`field=hash`). The old `isDemoMagnet` was a
-  prefix test of rest-api's magnet against `DEMO_MAGNET` as written, which
-  with `DEMO_MAGNET` empty matched every magnet. When the site regenerates
-  the page's .torrent (archive.org does on an edit of the item), the new
-  torrent's page shows ads and no credit until the values carry its hash:
-  the failure is ads, never a page without them.
-  Nothing a visitor posts makes a page a demo. Before the `hash` (never
-  released) a `page` item's load signed its resource on the redirect
-  (`?demo=`, kept in the session) when the form posted the item's address;
-  a `.torrent` uploaded in the same form with that address in the field was
-  stored instead, and its page lost its ads. The token, its session list
-  and Umami's strip of it are gone (`TestDemoAddressBesideAnUploadIsNoDemo`).
+  file). The log host of that submit (`partials/load/progress`) carries the
+  file as a hidden input and `data-redirect-hash="action=stream"`;
+  `progressLog.js` (`redirectURL`) puts both on the redirect, as `?tool=`
+  rides: `/<id>?file=…#action=stream`, the resource view's own deep link,
+  the one continue-watching uses. Never the load job, whose log is replayed
+  to whoever loads the same torrent. The fragment survives because the
+  redirect of a div host is an async link, pushed to the history before the
+  page loads (a form's answer is pushed after, without it). The player
+  autoplays as it does for every start; a browser that refuses sound
+  without a tap (an iPhone) leaves it paused with its play button. The
+  fragment stays in the address, as continue-watching's does: a reload
+  starts again, `hasJob` keeps a swap of the view from starting twice.
 - **Credit.** A free licence asks for one (CC BY): `credit` is shown as
   written in the values, linked to `license`, under the header of the
   example's resource page (`data-demo-credit`), where the work is shown --

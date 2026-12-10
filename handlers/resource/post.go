@@ -40,8 +40,9 @@ type PostArgs struct {
 	Pick string
 	// Autoplay is a demo item's submit (autoplay=1): the resource page
 	// starts playing once loaded, Play (the file, when the values name one)
-	// or its own choice. The log host carries both to the redirect
-	// (partials/load/progress), not the job: its log is replayed to others.
+	// or its own choice. The log host puts both on the redirect, ?file= and
+	// #action=stream (partials/load/progress), not the job: its log is
+	// replayed to others.
 	Autoplay bool
 	Play     string
 }

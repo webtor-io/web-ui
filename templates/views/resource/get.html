@@ -282,10 +282,6 @@
      from being positioned against the card instead of the viewport), which
      is why nothing appeared. */}}
 {{ with .Data }}{{ if .TorrentStatus }}{{ template "resource/status_sticky" $ }}{{ end }}{{ end }}
-{{/* A demo item's arrival (?autoplay=1) with a file to play: get.js presses
-     Watch, as for #action=stream. In the markup and not read off the address:
-     the home form's redirect is pushed to the history after this view runs. */}}
-{{ with .Data }}{{ if and .Args .Args.Autoplay .Item }}<span hidden data-autoplay></span>{{ end }}{{ end }}
 <section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
   <div class="max-w-[900px] mx-auto">
     {{/* Shown to whoever does not have a paid plan yet: a sales banner
