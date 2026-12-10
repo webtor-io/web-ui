@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	hc "github.com/webtor-io/web-ui/handlers/common"
+	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/platforms"
 )
 
 // indexData mirrors handlers/index.Data (importing it would be a cycle): the
@@ -48,8 +50,10 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 			f := reflect.Indirect(reflect.ValueOf(obj)).FieldByName(field)
 			return f.IsValid() && !f.IsNil()
 		},
-		"asset":        func(p string) template.HTML { return "" },
-		"demoMagnet":   func() string { return "magnet:?xt=urn:btih:demo" },
+		"asset": func(p string) template.HTML { return "" },
+		"demoExamples": func() []common.DemoExample {
+			return []common.DemoExample{{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo"}}
+		},
 		"seoFriendly":  func(s string) string { return s },
 		"canonicalURL": func(lang, p string) string { return p },
 		"domain":       func() string { return "" },
@@ -61,6 +65,8 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		// Uploads are off here: their markup is TestDropzoneUploads' subject.
 		"uploadsEnabled": func() bool { return false },
 		"linksEnabled":   func() bool { return false },
+		"platformSites":  func() []platforms.Site { return nil },
+		"platformNames":  func(string) string { return "" },
 		"hasAuth":        func(any) bool { return false },
 		"tp":             func(lang, key string, args ...interface{}) string { return key },
 		"uploadCap":      func(any) string { return "" },
@@ -111,17 +117,21 @@ func submitButton(t *testing.T, page string) string {
 
 const loupePath = `M21 21l-4.35-4.35`
 
-// Tool pages open a magnet; the home page keeps its search wording until the
-// measurement window there closes (2026-10-02). Both keep the "search" event
-// name so the Umami series does not break.
-func TestIndexFormSaysOpenOnToolPagesOnly(t *testing.T) {
+// The field opens a magnet, an infohash or a link; it searches nothing. Tool
+// pages say so since 2026-09-23, the home page since 2026-12-09 (owner). The
+// "search" event name stays so the Umami series does not break; tool pages
+// add the page prop.
+func TestIndexFormSaysOpen(t *testing.T) {
 	home := renderIndexMain(t, nil)
 	homeButton := submitButton(t, home)
-	if !strings.Contains(homeButton, "home.search") || strings.Contains(homeButton, "home.open") {
-		t.Errorf("home page button changed: %s", homeButton)
+	if !strings.Contains(homeButton, "home.open") || strings.Contains(homeButton, "home.search") {
+		t.Errorf("home page button does not say Open: %s", homeButton)
 	}
-	if !strings.Contains(home, loupePath) {
-		t.Error("home page lost its loupe")
+	if !strings.Contains(homeButton, `data-umami-event="search"`) {
+		t.Errorf("home page event name changed: %s", homeButton)
+	}
+	if strings.Contains(home, loupePath) {
+		t.Error("home page still shows the loupe")
 	}
 	if strings.Contains(homeButton, "data-umami-event-page") {
 		t.Error("home page button gained an event prop")
@@ -236,7 +246,7 @@ func TestFolderLinkLeadsTheRowUnderTheZone(t *testing.T) {
 				if f >= 0 != enabled {
 					t.Fatalf("the folder link rendered: %v, want %v", f >= 0, enabled)
 				}
-				if !strings.Contains(page, `<div class="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 mt-4">`) != (uploads && !enabled) {
+				if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center items-center gap-x-4 gap-y-1 mt-4">`) != (uploads && !enabled) {
 					t.Fatalf("the row under the zone: want it unless the page has nothing for it:\n%s", page[zoneEnd:])
 				}
 				if !enabled {
@@ -247,7 +257,7 @@ func TestFolderLinkLeadsTheRowUnderTheZone(t *testing.T) {
 				}
 				rowStart := strings.LastIndex(page[:f], "<div")
 				row := page[rowStart : rowStart+strings.Index(page[rowStart:], "</div>")]
-				if rowStart < zoneEnd || !strings.HasPrefix(row, `<div class="flex flex-wrap justify-center`) {
+				if rowStart < zoneEnd || !strings.HasPrefix(row, `<div class="relative flex flex-wrap justify-center`) {
 					t.Fatalf("the folder link is not in the row under the zone:\n%s", page[zoneEnd:])
 				}
 				if uploads {
@@ -269,19 +279,22 @@ func TestFolderLinkLeadsTheRowUnderTheZone(t *testing.T) {
 }
 
 // Elsewhere the hero's bottom padding and the first section's top padding are
-// kept apart by the stats and trust strips. The page about one's own files has
-// neither (TestUploadsPageHasNoTorrentBlocks), and the two paddings stacked
-// into 152px of nothing under the drop zone, against 88px at most on a tool
-// page. Its hero has no bottom padding of its own; every other hero keeps it.
-func TestUploadsPageHeroLeavesNoGapToTheSteps(t *testing.T) {
-	pages := map[string]*hc.Tool{"home": nil}
+// kept apart by the stats and trust strips. A page that does not speak of
+// torrents -- one's own files (TestUploadsPageHasNoTorrentBlocks), a
+// platform's (TestPlatformPageHasNoTorrentBlocks) -- has neither, and the two
+// paddings stacked into 152px of nothing under the drop zone, against 88px at
+// most on a torrent tool page. Such a hero has no bottom padding of its own;
+// every other hero keeps it.
+func TestHeroLeavesNoGapToTheStepsWithoutTheStrips(t *testing.T) {
+	pages := map[string]*hc.Tool{"home": nil,
+		"platform": {Url: "example-video-downloader", Platform: "example", Title: "tool.exampleVideoDownloader.title"}}
 	for i := range hc.Tools {
 		pages[hc.Tools[i].Url] = &hc.Tools[i]
 	}
 	own := 0
 	for name, tool := range pages {
-		uploads := tool != nil && tool.Uploads
-		if uploads {
+		bare := tool != nil && !tool.SpeaksOfTorrents()
+		if bare {
 			own++
 		}
 		t.Run(name, func(t *testing.T) {
@@ -291,13 +304,13 @@ func TestUploadsPageHeroLeavesNoGapToTheSteps(t *testing.T) {
 				t.Fatal("no hero section")
 			}
 			hero := page[i : i+strings.Index(page[i:], ">")]
-			if got := strings.Contains(hero, " pb-16 "); got == uploads {
-				t.Errorf("the hero's bottom padding rendered: %v, want %v: %s", got, !uploads, hero)
+			if got := strings.Contains(hero, " pb-16 "); got == bare {
+				t.Errorf("the hero's bottom padding rendered: %v, want %v: %s", got, !bare, hero)
 			}
 		})
 	}
-	if own == 0 {
-		t.Fatal("no tool is marked Uploads — the test ran against nothing")
+	if own < 2 {
+		t.Fatal("no uploads page among the tools — the test ran against the platform page only")
 	}
 }
 
@@ -404,8 +417,143 @@ func TestSearchFieldSaysLinksOnlyWithLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
+	const want = `{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}`
 	if !strings.Contains(string(nav), want) {
 		t.Errorf("nav.html lacks %s", want)
+	}
+}
+
+// Under the home page's field one line says what the field opens: there only
+// with links on (without them pages and files are refused), naming the
+// platforms the list puts on the site (LINK_PLATFORMS_FILE) when it has any.
+// The field's placeholder follows the same two switches. A tool page keeps
+// its own pitch and has no line.
+func TestHomeSaysWhatItOpens(t *testing.T) {
+	two := []platforms.Site{
+		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "other", Label: "Other", Slug: "other-video-downloader"},
+	}
+	funcs := func(links bool, sites []platforms.Site) template.FuncMap {
+		return template.FuncMap{
+			"linksEnabled":  func() bool { return links },
+			"platformSites": func() []platforms.Site { return sites },
+			"platformNames": func(sep string) string {
+				var labels []string
+				for _, s := range sites {
+					labels = append(labels, s.Label)
+				}
+				return strings.Join(labels, sep)
+			},
+			"t": func(lang, key string, args ...any) string {
+				if key == "home.listSeparator" {
+					return ", "
+				}
+				return key
+			},
+			"tp": func(lang, key string, args ...any) string { return fmt.Sprintf("%s%v", key, args) },
+		}
+	}
+	line := func(page string) (string, bool) {
+		const open = `<p class="mt-3 text-xs text-w-muted/80" data-home-accepts>`
+		i := strings.Index(page, open)
+		if i < 0 {
+			return "", false
+		}
+		rest := page[i+len(open):]
+		return rest[:strings.Index(rest, "</p>")], true
+	}
+	for _, tc := range []struct {
+		name              string
+		links             bool
+		sites             []platforms.Site
+		line, placeholder string
+	}{
+		{"links off", false, two, "", "home.placeholder"},
+		{"links on, no platforms", true, nil, "home.accepts", "home.placeholder_links"},
+		{"links on, platforms", true, two, "home.acceptsPosts[Platforms Example, Other]", "home.placeholder_posts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := renderIndexMainWith(t, nil, funcs(tc.links, tc.sites))
+			got, ok := line(page)
+			if ok != (tc.line != "") || got != tc.line {
+				t.Errorf("line %q (shown %v), want %q", got, ok, tc.line)
+			}
+			if !strings.Contains(page, `placeholder="`+tc.placeholder+`"`) {
+				t.Errorf("the field does not say %s", tc.placeholder)
+			}
+		})
+	}
+	for i := range hc.Tools {
+		tool := &hc.Tools[i]
+		if _, ok := line(renderIndexMainWith(t, tool, funcs(true, two))); ok {
+			t.Errorf("tool page %s has the line", tool.Url)
+		}
+	}
+}
+
+// "Try the demo" is one button while there is one example, as it always was,
+// and a native <details> menu of examples otherwise: each item its own form
+// posting to / like the field (async.js posts FormData without the
+// submitter), with its kind (and platform) for Umami. A free licence's credit
+// is on the example's page (TestDemoPageHasNoAdsAndItsCredit), never in the
+// menu, which says the kind only. No <div> inside: the row under the zone is cut at its
+// first </div> (TestFolderLinkLeadsTheRowUnderTheZone).
+func TestDemoMenu(t *testing.T) {
+	page := renderIndexMain(t, nil)
+	if strings.Contains(page, "<details") || strings.Count(page, `data-umami-event="try-demo"`) != 1 ||
+		!strings.Contains(page, `name="resource" value="magnet:?xt=urn:btih:demo"`) ||
+		strings.Count(page, `name="autoplay" value="1"`) != 1 || strings.Contains(page, `name="play"`) {
+		t.Errorf("one example: want the one demo button, starting to play")
+	}
+	three := []common.DemoExample{
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/",
+			Title: "Example film", Poster: "/pub/demo/torrent.jpg", Play: "/Example/example.mp4"},
+		{Kind: "file", URL: "https://example.org/f.mp4"},
+		{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example", Title: "Example post"},
+	}
+	page = renderIndexMainWith(t, nil, template.FuncMap{
+		"demoExamples": func() []common.DemoExample { return three },
+		"tp":           func(lang, key string, args ...any) string { return fmt.Sprintf("%s%v", key, args) },
+	}, map[string]interface{}{"Data": &indexData{Instruction: "instr"}})
+	if strings.Count(page, "<details") != 1 {
+		t.Fatalf("three examples: want one <details>:\n%s", page)
+	}
+	i := strings.Index(page, "<details")
+	// Placed against the row, centred, never wider than it: centred on its
+	// button it ran off a phone's right edge (owner, 2026-12-10).
+	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top static" data-demo-menu>`) {
+		t.Errorf("the menu is not static, or not marked for lib/demoMenu.js: %.80s", page[i:])
+	}
+	if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center`) {
+		t.Error("the row the menu is placed against is not relative")
+	}
+	menu := page[i+1 : i+strings.Index(page[i:], "</details>")]
+	for s, n := range map[string]int{
+		"<form": 3, `name="resource" value="`: 3, `name="instruction" value="instr"`: 3,
+		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
+		`rel="license noopener"`: 0, `href="https://example.net/by/3.0/"`: 0, "CC BY 3.0": 0,
+		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
+		"<div": 0, "data-demo-menu": 1, "left-1/2 -translate-x-1/2 w-[26rem] max-w-full": 1, "dropdown-center": 0,
+		// A row: the poster (decorative: the title says it), the title, the
+		// kind under it; the kind alone without a title.
+		`<img src="/pub/demo/torrent.jpg" alt=""`: 1, "<img": 1,
+		`<span class="text-sm font-medium text-w-text line-clamp-2">Example film</span>`: 1,
+		`<span class="text-sm font-medium text-w-text line-clamp-2">Example post</span>`: 1,
+		`<span class="text-xs text-w-muted truncate">home.demo.torrent</span>`: 1,
+		`<span class="truncate">home.demo.file</span>`: 1,
+		// Each item starts playing; the file only where the values name it.
+		`name="autoplay" value="1"`: 3, `name="play" value="/Example/example.mp4"`: 1, `name="play"`: 1,
+	} {
+		if got := strings.Count(menu, s); got != n {
+			t.Errorf("%s: %d in the menu, want %d", s, got, n)
+		}
+	}
+	for _, e := range three {
+		if !strings.Contains(menu, `name="resource" value="`+e.URL+`"`) {
+			t.Errorf("no item for %s", e.Kind)
+		}
+	}
+	if strings.Count(page, `data-umami-event="try-demo"`) != 3 {
+		t.Error("try-demo outside the items: the event is the choice, not the opening of the menu")
 	}
 }

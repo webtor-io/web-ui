@@ -1,9 +1,16 @@
 package uploads
 
 import (
+	"context"
 	"flag"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
@@ -38,23 +45,52 @@ func TestPredicates(t *testing.T) {
 	}
 }
 
-func TestNewID(t *testing.T) {
-	seen := map[string]bool{}
-	for range 100 {
-		id, err := NewID()
-		if err != nil {
-			t.Fatal(err)
+// rest-api's answer keys the rows of the upload, so Grant takes only an ID
+// of kind 0 for a new upload, the asked one for "add", and a token (К8).
+func TestGrantChecksTheAnswer(t *testing.T) {
+	const (
+		x = "9c5db5752b7c0123456789abcdef0123456789ab"
+		y = "9c5db5752b7c0fedcba9876543210fedcba98765"
+	)
+	var answer atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/internal/uploads/token" {
+			w.WriteHeader(http.StatusNotFound)
+			return
 		}
-		if len(id) != 40 || strings.Trim(id, "0123456789abcdef") != "" {
-			t.Fatalf("%q is not 40 lower-case hex", id)
-		}
-		if !strings.HasPrefix(id, "9c5db5752b7c") || id[12] != '0' || !Owned(id) {
-			t.Fatalf("%q is not an upload ID of kind 0", id)
-		}
-		if seen[id] {
-			t.Fatalf("%q twice", id)
-		}
-		seen[id] = true
+		_, _ = io.WriteString(w, answer.Load().(string))
+	}))
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	c := cliContext(t, "--upload-url=https://up.example.invalid", "--webtor-secret=test", "--webtor-key=k",
+		"--rapidapi-host=", "--rapidapi-key=", "--webtor-rest-api-host=127.0.0.1", "--webtor-rest-api-port="+u.Port())
+	s := New(c, nil, api.New(c, srv.Client()))
+	for _, tc := range []struct {
+		name, id, up, answer string
+		ok                   bool
+	}{
+		{"new", "", "new", `{"id":"` + x + `","token":"t"}`, true},
+		{"add", x, "add", `{"id":"` + x + `","token":"t"}`, true},
+		{"new, kind 1", "", "new", `{"id":"9c5db5752b7c1123456789abcdef0123456789ab","token":"t"}`, false},
+		{"new, an infohash", "", "new", `{"id":"0123456789abcdef0123456789abcdef01234567","token":"t"}`, false},
+		{"new, upper case", "", "new", `{"id":"9C5DB5752B7C0123456789ABCDEF0123456789AB","token":"t"}`, false},
+		{"add, another upload", x, "add", `{"id":"` + y + `","token":"t"}`, false},
+		{"no token", "", "new", `{"id":"` + x + `","token":""}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			answer.Store(tc.answer)
+			g, err := s.Grant(context.Background(), &api.Claims{Uid: strings.Repeat("a", 40)}, tc.id, tc.up, 7, 10, 3, time.Now().Add(TokenTTL))
+			if tc.ok {
+				want := Grant{ID: x, URL: "https://up.example.invalid/" + x, Token: "t", APIKey: "k", Cap: 10, Used: 3}
+				if err != nil || g == nil || *g != want {
+					t.Errorf("%+v, %v; want %+v", g, err, want)
+				}
+				return
+			}
+			if g != nil || err == nil || err.Error() != "upload token: rest-api answered no usable token" {
+				t.Errorf("%+v, %v; want no grant and the error", g, err)
+			}
+		})
 	}
 }
 

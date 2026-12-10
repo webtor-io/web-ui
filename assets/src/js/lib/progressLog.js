@@ -1,4 +1,20 @@
 import loadAsyncView from "./loadAsyncView";
+
+// redirectURL is where a div host's redirect goes: the job's location with
+// the host's hidden inputs as query params (file-idx, tool, a demo item's
+// file) and the host's data-redirect-hash as the fragment (a demo item's
+// action=stream, partials/load/progress). The async link pushes it to the
+// history before the page loads, so the resource view finds the fragment in
+// the address, as for continue-watching's ?file=…#action=stream.
+export function redirectURL(el, location, origin) {
+    const u = new URL(location, origin);
+    for (const inp of el.querySelectorAll('input[type=hidden]')) {
+        if (inp.name) u.searchParams.set(inp.name, inp.value);
+    }
+    const hash = el.getAttribute('data-redirect-hash');
+    if (hash) u.hash = hash;
+    return u;
+}
 class Entry {
     constructor(sdk, tag) {
         this.sdk = sdk;
@@ -350,10 +366,7 @@ class Renderer {
                     window.location.href = data.location;
                     return;
                 }
-                const u = new URL(data.location, window.location.origin);
-                for (const inp of this.el.querySelectorAll('input[type=hidden]')) {
-                    if (inp.name) u.searchParams.set(inp.name, inp.value);
-                }
+                const u = redirectURL(this.el, data.location, window.location.origin);
                 const a = document.createElement('a');
                 a.href = u.toString();
                 a.setAttribute('data-async-target', target);

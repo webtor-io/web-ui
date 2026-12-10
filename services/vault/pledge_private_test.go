@@ -47,7 +47,7 @@ func TestPledgeCheckRunsBeforeTheEarlyReturn(t *testing.T) {
 	s := withResourceRow(t, answering(http.StatusForbidden,
 		`{"error":"private torrent: only a signed-in user who added it with their own tracker can play it","code":"private_torrent","reason":"no_record"}`))
 
-	res, err := s.GetOrCreateResource(context.Background(), pledgerClaims, privateHash)
+	res, err := s.GetOrCreateResource(context.Background(), nil, pledgerClaims, privateHash)
 	if !errors.Is(err, ErrPrivateNoRecord) {
 		t.Fatalf("err = %v, want ErrPrivateNoRecord", err)
 	}
@@ -62,7 +62,7 @@ func TestPrivatePledgeGoesOn(t *testing.T) {
 	s := newTestVault(t, answering(http.StatusOK, fmt.Sprintf(`{"id":%q,"name":"n","size":1,"private":true}`, privateHash)))
 	s.pg = &cs.PG{} // no database: the open path ends there
 
-	_, err := s.GetOrCreateResource(context.Background(), pledgerClaims, privateHash)
+	_, err := s.GetOrCreateResource(context.Background(), nil, pledgerClaims, privateHash)
 	var pe *api.PrivateError
 	if errors.As(err, &pe) {
 		t.Fatalf("err = %v, want the pledge to go on", err)
@@ -75,7 +75,7 @@ func TestPrivatePledgeGoesOn(t *testing.T) {
 func TestPledgeRestAPIErrorRejects(t *testing.T) {
 	s := withResourceRow(t, answering(http.StatusServiceUnavailable, `{"error":"service unavailable"}`))
 
-	res, err := s.GetOrCreateResource(context.Background(), pledgerClaims, privateHash)
+	res, err := s.GetOrCreateResource(context.Background(), nil, pledgerClaims, privateHash)
 	if err == nil || errors.Is(err, ErrPrivateNoRecord) {
 		t.Fatalf("err = %v, want rest-api's failure, not ErrPrivateNoRecord", err)
 	}

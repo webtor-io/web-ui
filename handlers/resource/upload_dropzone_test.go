@@ -2,6 +2,7 @@ package resource
 
 import (
 	"html/template"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/platforms"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -280,16 +282,26 @@ func TestNavOnUploadsPagePointsHome(t *testing.T) {
 			Data: &index.Data{Tool: common.ToolByURL(tool)}})
 	}
 	const bare = `<li><a href="#features" class="text-w-sub hover:text-base-content transition-colors">`
-	own := nav("private-cloud-media-server")
-	for _, want := range []string{`<li><a href="/#features" class="text-w-sub hover:text-base-content transition-colors">`,
-		`<li><a href="/#faq" class="text-w-sub hover:text-base-content transition-colors">`,
-		`<li><a href="#how" class="text-w-sub hover:text-base-content transition-colors">`} {
-		if !strings.Contains(own, want) {
-			t.Errorf("uploads page: no %q", want)
+	// A platform page has neither section either.
+	saved := slices.Clone(common.Tools)
+	t.Cleanup(func() { common.Tools = saved })
+	common.AddPlatformPages([]platforms.Site{{Name: "example", Label: "Example", Slug: "example-video-downloader"}},
+		func(string) bool { return true }, func(string, string, map[string]any) error { return nil })
+	for _, page := range []string{"private-cloud-media-server", "example-video-downloader"} {
+		if common.ToolByURL(page) == nil {
+			t.Fatalf("no page %s", page)
 		}
-	}
-	if strings.Contains(own, bare) {
-		t.Error("uploads page: Features points at an anchor the page does not have")
+		own := nav(page)
+		for _, want := range []string{`<li><a href="/#features" class="text-w-sub hover:text-base-content transition-colors">`,
+			`<li><a href="/#faq" class="text-w-sub hover:text-base-content transition-colors">`,
+			`<li><a href="#how" class="text-w-sub hover:text-base-content transition-colors">`} {
+			if !strings.Contains(own, want) {
+				t.Errorf("%s: no %q", page, want)
+			}
+		}
+		if strings.Contains(own, bare) {
+			t.Errorf("%s: Features points at an anchor the page does not have", page)
+		}
 	}
 	for _, tool := range []string{"", "magnet-to-torrent"} {
 		if out := nav(tool); !strings.Contains(out, bare) || !strings.Contains(out, `<li><a href="#faq" class="text-w-sub`) {

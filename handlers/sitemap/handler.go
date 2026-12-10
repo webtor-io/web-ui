@@ -13,10 +13,10 @@ import (
 )
 
 type Link struct {
-	XMLName xml.Name `xml:"xhtml:link"`
-	Rel     string   `xml:"rel,attr"`
-	Hreflang string  `xml:"hreflang,attr"`
-	Href    string   `xml:"href,attr"`
+	XMLName  xml.Name `xml:"xhtml:link"`
+	Rel      string   `xml:"rel,attr"`
+	Hreflang string   `xml:"hreflang,attr"`
+	Href     string   `xml:"href,attr"`
 }
 
 type URL struct {
@@ -81,7 +81,7 @@ func (h *Handler) sitemap(c *gin.Context) {
 		Links:      h.langLinks("/about"),
 	})
 
-	for _, tool := range common.Tools {
+	for _, tool := range common.ListedTools() {
 		urls = append(urls, URL{
 			Loc:        h.baseURL + "/" + tool.Url,
 			LastMod:    now,

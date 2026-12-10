@@ -35,7 +35,8 @@ const (
 )
 
 // pledgeEnv is the JSON API's Vault on a disposable Postgres, against fakes
-// of rest-api, the seeder behind torrent-http-proxy and the Vault service.
+// of rest-api, with the seeder behind its /internal/uploads, and the Vault
+// service.
 // u is an account with unlimited points and a live write token on pledgeU.
 type pledgeEnv struct {
 	h  *Handler
@@ -43,7 +44,7 @@ type pledgeEnv struct {
 	u  *auth.User
 
 	mu    sync.Mutex
-	seals int // PUT /pledgeU/ the seeder got
+	seals int // PUT /internal/uploads/pledgeU rest-api got
 }
 
 // newPledgeEnv: rest-api answers pledgeU with upload, pledgeT as a public
@@ -54,6 +55,17 @@ func newPledgeEnv(t *testing.T, upload string, args ...string) *pledgeEnv {
 	t.Helper()
 	e := &pledgeEnv{db: pgtest.Start(t)}
 	rest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/uploads/"+pledgeU {
+			if r.Method != http.MethodPut {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			e.mu.Lock()
+			e.seals++
+			e.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		switch id := strings.TrimPrefix(r.URL.Path, "/resource/"); id {
 		case pledgeU:
 			_, _ = io.WriteString(w, upload)
@@ -67,16 +79,6 @@ func newPledgeEnv(t *testing.T, upload string, args ...string) *pledgeEnv {
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	thp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPut || r.URL.Path != "/"+pledgeU+"/" {
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		e.mu.Lock()
-		e.seals++
-		e.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
-	}))
 	vaultAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
@@ -88,7 +90,7 @@ func newPledgeEnv(t *testing.T, upload string, args ...string) *pledgeEnv {
 			_, _ = io.WriteString(w, `{}`)
 		}
 	}))
-	for _, s := range []*httptest.Server{rest, thp, vaultAPI} {
+	for _, s := range []*httptest.Server{rest, vaultAPI} {
 		t.Cleanup(s.Close)
 	}
 	ru, _ := url.Parse(rest.URL)
@@ -101,7 +103,7 @@ func newPledgeEnv(t *testing.T, upload string, args ...string) *pledgeEnv {
 	// Every flag that decides where a request goes is given: they read the
 	// environment on Apply.
 	if err := fs.Parse(append([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
-		"--upload-url=" + thp.URL, "--use-internal-torrent-http-proxy=false",
+		"--upload-url=https://up.example.invalid", "--use-internal-torrent-http-proxy=false",
 		"--webtor-secret=test", "--webtor-key=k", "--rapidapi-host=", "--rapidapi-key=",
 		"--vault-service-host=" + vu.Hostname(), "--vault-service-port=" + vu.Port()}, args...)); err != nil {
 		t.Fatal(err)
@@ -109,10 +111,9 @@ func newPledgeEnv(t *testing.T, upload string, args ...string) *pledgeEnv {
 	c := cli.NewContext(cli.NewApp(), fs, nil)
 	a := restapi.New(c, http.DefaultClient)
 	pgCS := pgtest.CS(t, e.db)
-	up := uploads.New(c, pgCS, a)
-	v := vault.New(c, vault.NewApi(c, http.DefaultClient), nil, http.DefaultClient, pgCS, a).WithUploads(up)
-	if up == nil || v == nil {
-		t.Fatal("uploads or Vault are off")
+	v := vault.New(c, vault.NewApi(c, http.DefaultClient), nil, http.DefaultClient, pgCS, a)
+	if v == nil {
+		t.Fatal("Vault is off")
 	}
 	e.h = &Handler{api: a, vault: v}
 
@@ -177,7 +178,7 @@ func TestPledgeLinkRefusedAPI(t *testing.T) {
 	if err == nil || err.Status != http.StatusUnprocessableEntity || err.Code != libapi.CodeLinkVault {
 		t.Fatalf("createPledge = %v, want 422 link_vault", err)
 	}
-	if _, gerr := e.h.vault.GetOrCreateResource(context.Background(), pledgeClaims, strings.ToUpper(pledgeL)); !errors.Is(gerr, vault.ErrLinkNoVault) {
+	if _, gerr := e.h.vault.GetOrCreateResource(context.Background(), e.u, pledgeClaims, strings.ToUpper(pledgeL)); !errors.Is(gerr, vault.ErrLinkNoVault) {
 		t.Errorf("upper case: %v, want ErrLinkNoVault", gerr)
 	}
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE lower(resource_id) = ?`, pledgeL); n != 0 {
@@ -262,5 +263,28 @@ func TestPledgeUploadEmptyAPI(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, pledgeU) +
 		e.count(t, `SELECT count(*) FROM vault.pledge WHERE resource_id = ?`, pledgeU); n != 0 {
 		t.Errorf("%d vault.resource and pledge rows, want none", n)
+	}
+}
+
+// Too few points answer 403 forbidden through the API, both before an
+// upload's seal (nothing sealed, no row) and in a torrent's pledge
+// transaction (its row made as before).
+func TestPledgeShortOfVPAPI(t *testing.T) {
+	e := newPledgeEnv(t, uploadReady)
+	e.exec(t, `UPDATE vault.user_vp SET total = 0.5 WHERE user_id = ?`, e.u.ID)
+
+	for _, id := range []string{pledgeU, pledgeT} {
+		_, err := e.h.createPledge(context.Background(), id, e.u, pledgeClaims)
+		if err == nil || err.Status != http.StatusForbidden || err.Code != libapi.CodeForbidden {
+			t.Errorf("%s: createPledge = %v, want 403 forbidden", id, err)
+		}
+	}
+	if n := e.sealed(); n != 0 {
+		t.Errorf("the seeder got %d PUTs, want none", n)
+	}
+	for id, want := range map[string]int{pledgeU: 0, pledgeT: 1} {
+		if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, id); n != want {
+			t.Errorf("%s: %d vault.resource rows, want %d", id, n, want)
+		}
 	}
 }

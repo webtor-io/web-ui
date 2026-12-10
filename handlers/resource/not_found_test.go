@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-contrib/multitemplate"
 	"github.com/gin-contrib/sessions"
@@ -130,7 +131,8 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 			`[incomplete={{ with .Data.Upload }}{{ .Incomplete }}{{ end }}]` +
 			`[required={{ with .Data.VaultPledgeAddForm }}{{ printf "%.2f" .Required }}{{ end }}]` +
 			`[pledgeEmpty={{ with .Data.VaultPledgeAddForm }}{{ .UploadEmpty }}{{ end }}]` +
-			`[pledgeIncomplete={{ with .Data.VaultPledgeAddForm }}{{ .UploadIncomplete }}{{ end }}]{{ end }}`,
+			`[pledgeIncomplete={{ with .Data.VaultPledgeAddForm }}{{ .UploadIncomplete }}{{ end }}]` +
+			`[demo={{ with .Data.Demo }}{{ .Kind }}:{{ .Credit }}{{ end }}]{{ end }}`,
 		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][vault={{ .Data.VaultKept }}][target={{ .Data.Target }}]{{ end }}`,
 	}
 	for name, body := range files {
@@ -194,7 +196,22 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 		_, ok := queues.Get("load")
 		c.String(http.StatusOK, strconv.FormatBool(ok))
 	})
-	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), nil)
+	// Where the load job :id sent the browser at its end, "" for nowhere.
+	r.GET("/test/redirect/:id", func(c *gin.Context) {
+		loc := ""
+		if q, ok := queues.Get("load"); ok {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+			defer cancel()
+			items, _, _ := q.Log(ctx, c.Param("id"))
+			for i := range items {
+				if i.Level == job.Redirect {
+					loc = i.Location
+				}
+			}
+		}
+		c.String(http.StatusOK, loc)
+	})
+	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil)
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

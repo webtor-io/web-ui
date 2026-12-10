@@ -71,7 +71,7 @@ func TestGetOrCreateResourceRefusesLinks(t *testing.T) {
 		{"clip without a strong validator", true, clip, ErrLinkClipNoCopy, 1},
 	} {
 		calls := &atomic.Int32{}
-		_, err := linkRuleVault(t, c.on, answers, calls).GetOrCreateResource(context.Background(), &api.Claims{}, c.id)
+		_, err := linkRuleVault(t, c.on, answers, calls).GetOrCreateResource(context.Background(), nil, &api.Claims{}, c.id)
 		if !errors.Is(err, c.want) || calls.Load() != c.calls {
 			t.Errorf("%s: %v after %d rest-api calls, want %v after %d", c.name, err, calls.Load(), c.want, c.calls)
 		}

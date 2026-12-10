@@ -77,10 +77,11 @@ type AboutSection struct {
 	Prefix string
 }
 
-// AboutKey is the i18n prefix of a tool's page copy. The convention — kebab
-// URL, camel key — is what the locale guard in tools_test.go checks, so it is
-// derived rather than repeated per tool.
-func (t Tool) AboutKey() string {
+// Key is the i18n prefix of a tool's copy: kebab URL, camel key
+// (torrent-to-mp4 → tool.torrentToMp4). The convention is what the locale
+// guard in tools_test.go checks, so it is derived rather than repeated per
+// tool.
+func (t Tool) Key() string {
 	parts := strings.Split(t.Url, "-")
 	out := parts[0]
 	for _, p := range parts[1:] {
@@ -89,8 +90,11 @@ func (t Tool) AboutKey() string {
 		}
 		out += strings.ToUpper(p[:1]) + p[1:]
 	}
-	return "tool." + out + ".about"
+	return "tool." + out
 }
+
+// AboutKey is the i18n prefix of a tool's page body.
+func (t Tool) AboutKey() string { return t.Key() + ".about" }
 
 // FaqPairs are the i18n keys of the page's own FAQ, one {question, answer}
 // per item: {"tool.torrentToDdl.about.faq.q1.question", "…q1.answer"}. The

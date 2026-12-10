@@ -46,6 +46,15 @@ func (s *Handler) index(c *gin.Context) {
 
 	// Find the matching tool based on the current URL
 	currentTool := common.ToolByURL(instruction)
+	// Every tool page has its route from startup, but a platform page is
+	// served only while the platform list has it: off, its URL answers what
+	// an unknown /<id> answers (handlers/resource notFound).
+	if instruction != "" && currentTool == nil {
+		web.Noindex(c)
+		c.Header("Cache-Control", "private, no-store")
+		Render(c, s.tb, s.pg, http.StatusNotFound, &Data{}, "error.invalid_resource", nil)
+		return
+	}
 
 	// A form that failed sends the visitor back here with ?err= (see
 	// web.RedirectWithErrorAndPath). That URL is the state of one visit, not

@@ -233,6 +233,129 @@ thumbnail service and enrichment.
   the classification: a failed lookup ends in an Error row (not retried
   without force) but the link is classified already.
 
+## The site names the platforms (2026-12)
+
+The site names only the platforms of the clip platform list rest-api reads
+(`LINK_PLATFORMS_FILE`, `services/platforms`; which rules count is README
+"Platforms on the site"): one source of truth, so a platform turned off there
+leaves the site within 30 s of the file changing, without a release. The
+names live in the deployment values only. Locales say `{{.Platforms}}`, the
+labels joined by `home.listSeparator` (`、` in zh), and the code and fixtures
+say `example`.
+
+- **The field.** The placeholder of the home field, of every tool page's field
+  and of the navbar's: `home.placeholder` without `LINKS`,
+  `home.placeholder_links` with it, `home.placeholder_posts` ("…or a link to a
+  page, file or post") while the list names a platform.
+- **The line under the field** (`data-home-accepts`), on the home page only: a
+  tool page has its own pitch, and the home page stays a torrent page. It is
+  a footnote, not a pitch: `text-xs` in `w-muted` at 80% (about 4:1 on the
+  page, below the token's own 5.6:1; owner, 2026-12-09: smaller and quieter). Only
+  with `LINKS`: without it pages and files are refused. `home.accepts` names
+  what the field opens; `home.acceptsPosts` adds "your posts on" the
+  platforms named: the site is a tool for one's own content (owner,
+  2026-12-09). Both end in "watch and download". The line hangs on `LINKS`
+  alone, not on the list: with `LINKS` and no `LINK_PLATFORMS_FILE` it is
+  `home.accepts`, so a release carrying it shows it at once wherever `LINKS`
+  is on. Every render of the home view has it: `/`, `/<lang>/`, the job page
+  the home form answers with, and a resource's not-found page
+  (`handlers/resource/get.go`, empty data).
+- **The texts** (`siteKeys`, `services/i18n/site_texts_test.go`): every key in
+  12 locales, the placeholders of the English one, never "find"/"search" (en)
+  or "ищ"/"найд"/"поиск"/"стрим" (ru): Webtor is a player, not a search
+  engine. Nothing the resolver cannot do is promised: no private posts, no
+  sign-in, no quality above what the platform serves.
+- **A switch the site does not see.** "Video files" and the platforms' posts
+  open only at a media door of rest-api (`LINK_MEDIA_DOORS`): elsewhere a file
+  is refused `link_file` and a clip is closed (rest-api
+  `services/links_clip.go`, `clipsBy`). That list, and `LINK_DOORS`, are
+  rest-api's env, not the platform list. Emptied as the first means of
+  rollback, they leave the site naming the platforms and every post pasted
+  fails. To take the mentions off as well, turn the rules off (`enabled:
+  false`, or drop their `site`) in the same window.
+
+### Demo menu
+
+"Try the demo" is a menu of public examples the site can play, one per kind
+of input: a torrent, a web page with a torrent, a link to a video file and a
+public post of each platform named. The list is `DEMO_EXAMPLES` (README
+"Demo menu"), a JSON list of `{kind, url, platform, hash, id, title, poster,
+play, credit, license}` in the deployment values: legal and stable examples
+only (official accounts, public domain, free licences); the code and
+fixtures say `example.org`.
+
+- **What is shown** (`web.Helper.DemoExamples`, template `demoExamples`):
+  `torrent` always; `page` and `file` with `LINKS`; a `post` with `LINKS`
+  and while the list names its platform, so a platform turned off takes its
+  post off the menu within 30 s, like its mentions. A post's item says the
+  kind and the platform's label (`home.demo.post`, "Post with a video on
+  {{.Platform}}"), never the account that posted it. One item is the old
+  single button; none is the `DEMO_MAGNET` torrent; more is a native
+  `<details>` menu, each item a form of its own (`docs/uikit.html`, "Demo
+  menu"). It works without JavaScript; with it a click outside the open
+  menu and Esc close it (`lib/demoMenu.js`, wired once per window on the
+  document; the native `<details>` closed by its own button only).
+- **A row is poster, title, kind** (owner, 2026-12-10, the "rich popup" of
+  three layouts). `title` (up to 80 characters, no `<>{}`) is the content's
+  name, not translated; `poster` is a picture of this site, a path under
+  `/pub/` (`.jpg`, `.png`, `.webp`; anything else skips the item,
+  `field=poster`), shown 40×60 (2:3). The deployment ships the files with
+  the chart's `public` files (helmfile `values/web-ui/pub/demo/`, 320×480).
+  Without a title the row is the kind alone, as before. Not from
+  enrichment: of the five items of 2026-12-09 two had nothing to enrich
+  from (an archive's identifier with a black first frame, a stock file's
+  name with no picture).
+- **The item's page says the same** (`GetData.ShownName`,
+  `GetResourcePosterURL`): the header, `<title>` and `og:title` of a page
+  without enrichment use the item's `title`, and the header's picture is
+  its `poster`. A page is an item's by `common.DemoOf`, the id alone: a
+  `file` or `post` item names its resource `id` (40 hex) in the values,
+  stable for every visitor (checked 2026-12-09) but a function of the
+  link's source key and version: when the source changes the page has a new
+  id and shows its own name and picture again until the values follow.
+- **The item starts playing** (`autoplay=1`, and `play`, the path of the
+  file, when the values name one; without it the page's own choice of
+  file). The log host of that submit (`partials/load/progress`) carries the
+  file as a hidden input and `data-redirect-hash="action=stream"`;
+  `progressLog.js` (`redirectURL`) puts both on the redirect, as `?tool=`
+  rides: `/<id>?file=…#action=stream`, the resource view's own deep link,
+  the one continue-watching uses. Never the load job, whose log is replayed
+  to whoever loads the same torrent. The fragment survives because the
+  redirect of a div host is an async link, pushed to the history before the
+  page loads (a form's answer is pushed after, without it). The player
+  autoplays as it does for every start; a browser that refuses sound
+  without a tap (an iPhone) leaves it paused with its play button. The
+  fragment stays in the address, as continue-watching's does: a reload
+  starts again, `hasJob` keeps a swap of the view from starting twice.
+- **Credit.** A free licence asks for one (CC BY): `credit` is shown as
+  written in the values, linked to `license`, under the header of the
+  example's resource page (`data-demo-credit`), where the work is shown --
+  for the torrents above and for a `file` or `post` item with its `id`. The
+  menu never shows it (owner, 2026-12-09: the credit on the page is
+  enough). No film titles in it.
+- **Umami.** `try-demo` on the item chosen, not on opening the menu, with
+  `kind` and, for a post, `platform`. The series goes on from the old
+  `try-demo` of the single button, which now also carries `kind`.
+- **A switch the site does not see** applies here too: with the site's door
+  out of `LINK_MEDIA_DOORS` the `file` and `post` items are shown and fail.
+  Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when
+  closing the media door.
+
+### Platform pages
+
+Each platform on the site has a tool page at its `site.slug` ("save your own
+videos from <platform> posts", a tool for one's own content; its last line
+links the terms, §12.6 `#own-content`; a platform with `site.noun: clips`
+speaks of clips of one's own channel instead, never of past broadcasts), its copy written once under
+`tool.platform.*` and derived per platform at start. It follows the list as
+the mentions do: a platform turned off answers 404 and leaves the sitemap,
+the footer and the related cards within 30 s of the file changing. The page
+sits outside the torrent frame (no stats, trust strip, toolkit or shared
+FAQ). How it is built, what is live and what waits for a restart:
+`docs/tool_pages.md`, "Страницы площадок". The same switch the site does not
+see applies: with the site's door out of `LINK_MEDIA_DOORS` the pages stay
+and every post pasted there fails.
+
 ## Complaints
 
 The support form (`handlers/support`) takes a link two ways (docs/support.md):

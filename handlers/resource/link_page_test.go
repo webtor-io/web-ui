@@ -32,9 +32,6 @@ func TestLinkPageHeader(t *testing.T) {
 	if _, err := tpl.Parse(`{{ define "get_ads" }}[ads]{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
-	// The zero helper's demo prefix is "", which every magnet starts with: no
-	// page would show ads.
-	tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }})
 	funcs := intentFuncs(t)
 	tr := funcs["t"].(func(string, string) string)
 	size := funcs["bitsForHumans"].(func(int64) string)(734003200)
@@ -195,7 +192,6 @@ func TestLinkPageHasNoVault(t *testing.T) {
 	if _, err := tpl.Parse(`{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
-	tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }})
 	page := func(link bool) string {
 		gd := intentPage("", false)
 		gd.Vault = true
@@ -268,7 +264,6 @@ func TestClipPageIsALinkPage(t *testing.T) {
 	if _, err := tpl.Parse(`{{ define "get_ads" }}[ads]{{ end }}{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
-	tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }})
 	tr := intentFuncs(t)["t"].(func(string, string) string)
 	gd := intentPage("", false)
 	gd.Vault = true

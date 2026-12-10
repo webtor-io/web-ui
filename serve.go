@@ -67,6 +67,7 @@ import (
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/onboarding"
 	npg "github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/platforms"
 	rec "github.com/webtor-io/web-ui/services/recommendations"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
@@ -121,6 +122,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = api.RegisterFlags(c.Flags)
 	c.Flags = w.RegisterFlags(c.Flags)
 	c.Flags = common.RegisterFlags(c.Flags)
+	c.Flags = platforms.RegisterFlags(c.Flags)
 	c.Flags = libapi.RegisterRateLimitFlags(c.Flags)
 	c.Flags = auth.RegisterFlags(c.Flags)
 	c.Flags = claims.RegisterClientFlags(c.Flags)
@@ -179,6 +181,15 @@ func serve(c *cli.Context) error {
 	// Setting i18n (must be before template manager for helper registration)
 	i18nSvc := newI18n()
 
+	// The platforms the site names, from the list rest-api reads, and a tool
+	// page for each: added before the routes are registered from hc.Tools, and
+	// served while the list has the platform.
+	sites := platforms.New(c)
+	hc.AddPlatformPages(sites.Sites(), sites.On, i18nSvc.Derive)
+	// The demo menu (DEMO_EXAMPLES), read once: the template helper shows
+	// it, the resource handler knows its examples' pages (no ads, credit).
+	demos := common.DemoExamples(c)
+
 	// Setting Payments client (shared by profile and donate) and the offers
 	// built on its storefront catalog. Before the template manager: every
 	// upsell template reads the offers through its helper.
@@ -192,7 +203,7 @@ func serve(c *cli.Context) error {
 	defer offers.Close()
 
 	tm := template.NewManager[*w.Context](re).
-		WithHelper(w.NewHelper(c)).
+		WithHelper(w.NewHelper(c, sites, demos)).
 		WithHelper(umami.NewHelper(c)).
 		WithHelper(rec.NewHelper(c)).
 		WithHelper(si18n.NewHelper(i18nSvc)).
@@ -516,7 +527,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Vault (vaultApi is built earlier — the onboarding middleware
 	// needs to know whether Vault is configured before any route is mounted)
-	v := vault.New(c, vaultApi, uc, cl, pg, sapi).WithUploads(up)
+	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
 
 	// Setting VaultHandler
 	if v != nil {
@@ -533,7 +544,7 @@ func serve(c *cli.Context) error {
 	links := sess.NewResourceLinks(c)
 
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, redis.Get())
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get())
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {
@@ -691,7 +702,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Events
 	if nats != nil {
-		eh := event.New(c, nats, pg, v, uc, ns, donate.Billing(c), offers, cacheIndex, up, thumbnailSvc)
+		eh := event.New(c, nats, pg, v, uc, ns, donate.Billing(c), offers, cacheIndex, sapi, thumbnailSvc)
 		if eh != nil {
 			servers = append(servers, eh)
 			defer eh.Close()
