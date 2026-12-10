@@ -230,9 +230,9 @@
         {{ if . | hasEnrichment }}
             {{ . | getEnrichedTitle }}{{ if . | hasEnrichedYear }} ({{ . | getEnrichedYear }}){{ end }}
         {{ else if and (has . "Item") (not .Resource.IsClip) }}
-            {{ .Item.PathStr }} | {{ .Resource.Name }}
+            {{ .Item.PathStr }} | {{ .ShownName }}
         {{ else }}
-            {{ .Resource.ShownName }}
+            {{ .ShownName }}
         {{ end }}
     {{ end }}
 {{ end }}
@@ -251,7 +251,7 @@
     {{ $plot := . | getEnrichedPlot }}{{ if $plot }}<meta property="og:description" content="{{ $plot }}">{{ else }}<meta property="og:description" content="{{ t $.Lang "resource.ogShareTagline" }}">{{ end }}
     {{ else }}
     <meta property="og:type" content="website">
-    <meta property="og:title" content="{{ .Resource.ShownName }} | Webtor.io">
+    <meta property="og:title" content="{{ .ShownName }} | Webtor.io">
     {{ $desc := "" }}{{ with .Resource.Link }}{{ $desc = .Desc }}{{ end }}
     <meta property="og:description" content="{{ or $desc (t $.Lang "resource.ogShareTagline") }}">
     {{ end }}
@@ -476,9 +476,9 @@
                  shared link sees consistent artwork. -->
             <div class="col-[1/2] row-[1/3] sm:row-[1/4] self-stretch w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
                 <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
-                    <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ .Resource.ShownName }}</div>
+                    <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ .ShownName }}</div>
                 </div>
-                <img src="{{ getResourcePosterURL . 480 $ }}" alt="{{ .Resource.ShownName }}" class="absolute inset-0 w-full h-full object-cover" loading="lazy"
+                <img src="{{ getResourcePosterURL . 480 $ }}" alt="{{ .ShownName }}" class="absolute inset-0 w-full h-full object-cover" loading="lazy"
                      onerror="this.remove()">
                 {{ if showAdultBadge (isAdult .) $ }}
                 <div class="w-adult-badge absolute inset-0 grid place-items-center pointer-events-none" data-resource-id="{{ .Resource.ID }}">
@@ -488,7 +488,7 @@
             </div>
             <div class="col-[2/3] row-start-1 min-w-0">
                 <div class="flex items-center gap-2">
-                    <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 text-balance" title="{{ .Resource.ShownName }}">{{ .Resource.ShownName }}</h1>
+                    <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 text-balance" title="{{ .ShownName }}">{{ .ShownName }}</h1>
                     {{- /* An upload's page opens for its owner alone: no link to share. */}}
                     {{- if not (uploadOwned .Resource.ID) }}
                     <button type="button" class="shrink-0 text-w-muted hover:text-base-content transition-colors duration-200 cursor-pointer" onclick="shareResource({location:'header'})" aria-label="Share">
@@ -527,6 +527,9 @@
     </div>
     {{ end }}
 
+    {{- /* A demo example's credit (DEMO_EXAMPLES: a free licence asks for it), as under its menu item. */}}
+    {{ with .Demo }}{{ if .Credit }}<p class="mb-4 text-xs text-w-muted" data-demo-credit>{{ if .License }}<a href="{{ .License }}" rel="license noopener" target="_blank" class="hover:underline">{{ .Credit }}</a>{{ else }}{{ .Credit }}{{ end }}</p>{{ end }}{{ end }}
+
     {{ if and .Resource.Private (not (uploadOwned .Resource.ID)) }}{{ template "resource/private_notice" $ }}{{ end }}
     {{/* The progress of "Add files" (lib/upload.js), on the page that has
          it: in the card of the files (partials/list.html), or here where
@@ -553,7 +556,8 @@
     {{/* A script block (window._ads), not a slot on the page: it used to sit
          between the file card and the list, and stays out of #content so that
          picking a file does not run it again. */}}
-    {{ if and ($.Claims | hasAds) (not .Resource.Link) (not (.Resource.MagnetURI | isDemoMagnet)) }}{{ template "get_ads" $ }}{{ end }}
+    {{- /* No ads on a link's page, nor on a demo example's (.Demo: DEMO_MAGNET, the menu's torrent and page items, by infohash). */}}
+    {{ if and ($.Claims | hasAds) (not .Resource.Link) (not .Demo) }}{{ template "get_ads" $ }}{{ end }}
 
     {{/* Picking a file reloads THIS and nothing above it (owner, 2026-09-20):
          the links in partials/list.html target #content. They used to target

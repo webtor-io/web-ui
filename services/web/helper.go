@@ -22,6 +22,7 @@ import (
 	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
+	"github.com/webtor-io/web-ui/services/platforms"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
 
@@ -206,9 +207,13 @@ type Helper struct {
 	linksEnabled   bool
 	// linkVaultEnabled: LINK_VAULT with Vault, see LinkVaultEnabled.
 	linkVaultEnabled bool
+	sites            *platforms.List
+	demo             []common.DemoExample
 }
 
-func NewHelper(c *cli.Context) *Helper {
+// NewHelper reads its flags; demo is DEMO_EXAMPLES as common.DemoExamples
+// read it at start, once for the helper and the resource handler.
+func NewHelper(c *cli.Context, sites *platforms.List, demo []common.DemoExample) *Helper {
 	return &Helper{
 		demoMagnet:       c.String(common.DemoMagnetFlag),
 		demoTorrent:      c.String(common.DemoTorrentFlag),
@@ -223,6 +228,8 @@ func NewHelper(c *cli.Context) *Helper {
 		uploadsEnabled:   uploads.Enabled(c),
 		linksEnabled:     c.Bool(common.LinksFlag),
 		linkVaultEnabled: c.Bool(common.LinkVaultFlag) && vault.Configured(c),
+		sites:            sites,
+		demo:             demo,
 	}
 }
 
@@ -244,6 +251,50 @@ func (s *Helper) LinksEnabled() bool {
 // Template usage: {{ if linkVaultEnabled }}
 func (s *Helper) LinkVaultEnabled() bool {
 	return s.linkVaultEnabled
+}
+
+// PlatformSites: the platforms the site names now, in list order
+// (LINK_PLATFORMS_FILE, services/platforms); none without the list.
+// Template usage: {{ with platformSites }}
+func (s *Helper) PlatformSites() []platforms.Site {
+	return s.sites.Sites()
+}
+
+// PlatformNames: the labels of PlatformSites joined by sep, "" with none.
+// Template usage: {{ platformNames (t $.Lang "home.listSeparator") }}
+func (s *Helper) PlatformNames(sep string) string {
+	var labels []string
+	for _, p := range s.sites.Sites() {
+		labels = append(labels, p.Label)
+	}
+	return strings.Join(labels, sep)
+}
+
+// DemoExamples: the items of the "Try the demo" menu, in DEMO_EXAMPLES order,
+// those this instance opens: a torrent always, a page or a file with LINKS, a
+// post with LINKS while the site names its platform (the list, live), its
+// Label taken from the list. Nothing to show, the DEMO_MAGNET torrent alone.
+// Template usage: {{ $demos := demoExamples }}
+func (s *Helper) DemoExamples() []common.DemoExample {
+	var out []common.DemoExample
+	for _, e := range s.demo {
+		switch {
+		case e.Kind == "torrent":
+		case !s.linksEnabled:
+			continue
+		case e.Kind == "post":
+			site, ok := s.sites.Site(e.Platform)
+			if !ok {
+				continue
+			}
+			e.Label = site.Label
+		}
+		out = append(out, e)
+	}
+	if len(out) == 0 {
+		return []common.DemoExample{{Kind: "torrent", URL: s.demoMagnet}}
+	}
+	return out
 }
 
 // UploadOwned: is id an account's own upload.
@@ -360,10 +411,6 @@ func (s *Helper) DemoTorrent() template.URL {
 	return template.URL(s.demoTorrent)
 }
 
-func (s *Helper) IsDemoMagnet(m string) bool {
-	return strings.HasPrefix(m, s.demoMagnet)
-}
-
 func (s *Helper) Obfuscate(in string) string {
 	return obfuscator.Obfuscate(in)
 }
@@ -438,9 +485,16 @@ func (s *Helper) Printf(format string, args ...any) string {
 	return fmt.Sprintf(format, args...)
 }
 
-// Tools returns the list of all available tool pages
+// Tools returns the tool pages listed now (hc.ListedTools): a platform page
+// only while the platform list has it.
 func (s *Helper) Tools() []hc.Tool {
-	return hc.Tools
+	return hc.ListedTools()
+}
+
+// RelatedTools are the cards under a tool page (hc.Related): the other
+// listed pages of its kind.
+func (s *Helper) RelatedTools(t *hc.Tool) []hc.Tool {
+	return hc.Related(t)
 }
 
 // ToolFaq is the page's own FAQ pairs (Tool.FaqPairs), nil on the home page,

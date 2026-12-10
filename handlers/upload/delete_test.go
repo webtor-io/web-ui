@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"flag"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -30,8 +31,8 @@ import (
 )
 
 // deleteEnv is POST /upload/delete on one database, against fakes of
-// rest-api, the seeder behind torrent-http-proxy and the Vault service. The
-// fakes answer by ID, so each case has its own upload.
+// rest-api, with the seeder behind its /internal/uploads, and the Vault
+// service. The fakes answer by ID, so each case has its own upload.
 type deleteEnv struct {
 	db   *pg.DB
 	pgCS *cs.PG
@@ -41,8 +42,8 @@ type deleteEnv struct {
 
 	mu           sync.Mutex
 	rest         map[string]int   // rest-api's status for /resource/<id>; 200 is the upload, empty
-	restCalls    int              // every rest-api request
-	seeder       map[string][]int // the seeder's statuses for DELETE /<id>/, in turn; the last repeats
+	restCalls    int              // rest-api's /resource requests
+	seeder       map[string][]int // the seeder's statuses behind rest-api's DELETE /internal/uploads/<id>, in turn; the last repeats
 	seederCalls  map[string]int
 	vaultDeletes map[string]int
 }
@@ -54,9 +55,8 @@ func newDeleteEnv(t *testing.T) *deleteEnv {
 		seederCalls: map[string]int{}, vaultDeletes: map[string]int{}}
 	e.pgCS = pgtest.CS(t, e.db)
 	restSrv := httptest.NewServer(http.HandlerFunc(e.serveRest))
-	seederSrv := httptest.NewServer(http.HandlerFunc(e.serveSeeder))
 	vaultSrv := httptest.NewServer(http.HandlerFunc(e.serveVault))
-	for _, s := range []*httptest.Server{restSrv, seederSrv, vaultSrv} {
+	for _, s := range []*httptest.Server{restSrv, vaultSrv} {
 		t.Cleanup(s.Close)
 	}
 	ru, _ := url.Parse(restSrv.URL)
@@ -66,7 +66,7 @@ func newDeleteEnv(t *testing.T) *deleteEnv {
 		fl.Apply(fs)
 	}
 	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
-		"--upload-url=" + seederSrv.URL, "--use-internal-torrent-http-proxy=false",
+		"--upload-url=https://up.example.invalid", "--use-internal-torrent-http-proxy=false",
 		"--webtor-secret=test", "--webtor-key=k", "--rapidapi-host=", "--rapidapi-key=",
 		"--vault-service-host=" + vu.Hostname(), "--vault-service-port=" + vu.Port()}); err != nil {
 		t.Fatal(err)
@@ -82,6 +82,10 @@ func newDeleteEnv(t *testing.T) *deleteEnv {
 }
 
 func (e *deleteEnv) serveRest(w http.ResponseWriter, r *http.Request) {
+	if id, ok := strings.CutPrefix(r.URL.Path, "/internal/uploads/"); ok {
+		e.serveUploads(w, r, id)
+		return
+	}
 	id := strings.TrimPrefix(r.URL.Path, "/resource/")
 	e.mu.Lock()
 	e.restCalls++
@@ -101,8 +105,10 @@ func (e *deleteEnv) serveRest(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (e *deleteEnv) serveSeeder(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(r.URL.Path, "/")
+// serveUploads is rest-api's DELETE /internal/uploads/<id>: the seeder's next
+// status, 500 when none is set, answered as rest-api does -- 204 and 410 as
+// they are, anything else 502.
+func (e *deleteEnv) serveUploads(w http.ResponseWriter, r *http.Request, id string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if r.Method != http.MethodDelete {
@@ -110,15 +116,19 @@ func (e *deleteEnv) serveSeeder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.seederCalls[id]++
-	statuses := e.seeder[id]
-	if len(statuses) == 0 {
-		w.WriteHeader(http.StatusInternalServerError)
+	status := http.StatusInternalServerError
+	if statuses := e.seeder[id]; len(statuses) > 0 {
+		status = statuses[0]
+		if len(statuses) > 1 {
+			e.seeder[id] = statuses[1:]
+		}
+	}
+	if status != http.StatusNoContent && status != http.StatusGone {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = fmt.Fprintf(w, `{"error":"seeder status %d"}`, status)
 		return
 	}
-	w.WriteHeader(statuses[0])
-	if len(statuses) > 1 {
-		e.seeder[id] = statuses[1:]
-	}
+	w.WriteHeader(status)
 }
 
 func (e *deleteEnv) serveVault(w http.ResponseWriter, r *http.Request) {

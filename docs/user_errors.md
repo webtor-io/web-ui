@@ -157,12 +157,13 @@ Why these rules:
   anywhere in the pipeline (btmh-only magnets were already refused), so the
   answer is "use a magnet with a v1 infohash, or the file".
 
-On the tool pages the submit button says `home.open` ("Open") and the field
-shows an arrow instead of the loupe; the home page keeps `home.search` for
-now. The Umami event stays `search` on both, with `page=<tool url>` on tool
-pages. Test tables: `TestResolveQueryHash_FormInputs` (services/common),
-`TestClassifyError_FormInput` (services/web), `TestIndexFormSaysOpenOnToolPagesOnly`
-(services/template).
+The submit button says `home.open` ("Open") and the field shows an arrow
+instead of the loupe: on the tool pages since 2026-09-23, on the home page
+since 2026-12-09 (owner). The Umami event stays `search` on both, with
+`page=<tool url>` on tool pages. The navbar's field on other pages keeps its
+loupe and `home.search`. Test tables: `TestResolveQueryHash_FormInputs`
+(services/common), `TestClassifyError_FormInput` (services/web),
+`TestIndexFormSaysOpen` (services/template).
 
 ## Streaming-chain classes (2026-09)
 
@@ -213,6 +214,7 @@ case.
 | `upload.gone` (404) | `handlers/resource/get.go` `uploadGone`: the viewer's own upload, rest-api 404 or 403 `no_record`, the viewer's library row there; the home page answers 404 (`docs/status_and_caching.md`) | the upload's files are gone: a temporary upload evicted, a Vault copy no longer funded | the text says what keeps an upload: Save to Vault |
 | `vault.uploadNotice` | `handlers/vault/remove.go`: removing the pledge of an upload, before the freeze check | an upload's Vault copy is its only one, its pledge is not removed | delete the upload to get the VP back |
 | `vault.uploadEmpty` | `vault.ErrUploadEmpty` through `handlers/vault/add.go` `pledgeErr`: rest-api shows no finished file (JSON API: 409 `conflict`) | there is nothing to save yet | finish uploading a file first |
+| `vault.noPoints` | `vault.ErrInsufficientVP` through `handlers/vault/add.go` `pledgeErr`, any pledge: before an upload's seal, or in `CreatePledge` (JSON API: 403 `forbidden`) | not enough available Vault Points; an upload is not sealed | free points or upgrade the plan |
 | `link.vaultOff` | `vault.ErrLinkNoVault` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_vault`) | a link's pledge where this server makes no copies of links (LINK_VAULT off) or rest-api sent no link field | watch or download the link |
 | `link.vaultInsecure` | `vault.ErrLinkInsecure` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_insecure`); the same line stands on the link's page in place of the button | a link read over http: a Vault copy is made only from https | watch or download the link |
 | `link.vaultClipNoCopy` | `vault.ErrLinkClipNoCopy` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_clip_nocopy`) | a clip without a strong validator: a copy could join two different files | watch or download the clip |
@@ -238,7 +240,7 @@ Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the 
 | `link_rate` (429) | `link.rate` | `link.titleWait` | too many links in a row | wait a minute |
 | `link_busy` (429) | `link.busy` | `link.titleWait` | the site or the service is busy | try later |
 
-The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure reads `error.load_failed` and carries rest-api's status alone, `failed to load resource by link: status=500` (`api.LinkFailure`; the Go type of a failure with no answer), never its text, which may quote the link in any form (host case, escaping, `user:pass@`). The address is in no log, key or card. `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
+The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure reads `error.load_failed` and carries rest-api's status alone, `failed to load resource by link: status=500` (`api.LinkFailure`; the Go type of a failure with no answer), never its text, which may quote the link in any form (host case, escaping, `user:pass@`). The address is in no log, key or card. A refusal with a `link_*` code is logged as `link refused: status=… code=…` (`PrivateError.Error`, the line `user error shown`), any other coded refusal as before (`private torrent refused: …`). `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
 
 Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
 

@@ -81,11 +81,13 @@
      badge speak of own files only; a dropped .torrent still opens
      (lib/drop.js), the page just does not offer it. See docs/tool_pages.md. */}}
 {{ $ownFiles := and .Tool .Tool.Uploads }}
-{{/* Its hero has no bottom padding: elsewhere the stats and trust strips
-     stand between it and the first section's top padding, here the two
-     would stack into an empty band under the drop zone. */}}
+{{/* A hero is followed by the stats and trust strips only on pages that
+     speak of torrents (Tool.SpeaksOfTorrents, partials/about.html). Without
+     them -- own files, a platform's page -- its bottom padding and the first
+     section's top padding would stack into an empty band under the drop
+     zone, so such a hero has none. */}}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if not $ownFiles }}pb-16 {{ end }}px-3 sm:px-6">
+<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
     {{ template "hero_backdrop" }}
 
     <!-- big logo -->
@@ -164,26 +166,26 @@
         <!-- search -->
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
             <div class="join-item flex items-center bg-base-300 border border-w-line rounded-l-[14px] flex-1 h-12 focus-within:border-w-pink focus-within:shadow-[0_0_40px_rgba(232,67,147,0.12)] transition-all">
-                {{/* Tool pages say "Open" and show no loupe: the field takes a
-                     magnet or an infohash, and a search affordance is what
-                     brought titles into it (two thirds of refused inputs,
-                     2026-09-23). The home page keeps "Search" for now. The
-                     event name stays "search" so the series is continuous;
-                     the page prop follows the CTA partials. */}}
-                {{ if .Tool }}
+                {{/* Every page says "Open" and shows an arrow, not a loupe:
+                     the field takes a magnet, an infohash or a link, and a
+                     search affordance is what brought titles into it (two
+                     thirds of refused inputs on the tool pages, 2026-09-23;
+                     the home page followed on the owner's word, 2026-12-09).
+                     The event name stays "search" so the series is
+                     continuous; tool pages add the page prop the CTA
+                     partials send. */}}
                 <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                {{ else }}
-                <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-                {{ end }}
-                <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ if linksEnabled }}{{ t $.Lang "home.placeholder_links" }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
+                <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
             </div>
             <input name="instruction" value="{{ .Instruction }}" type="hidden" />
-            {{ if .Tool }}
-            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search" data-umami-event-page="{{ .Tool.Url }}">{{ t $.Lang "home.open" }}</button>
-            {{ else }}
-            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search">{{ t $.Lang "home.search" }}</button>
-            {{ end }}
+            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search"{{ with .Tool }} data-umami-event-page="{{ .Url }}"{{ end }}>{{ t $.Lang "home.open" }}</button>
         </form>
+        {{/* What the field opens, on the home page only (a tool page has its
+             own pitch) and only with links on: without them pages and files
+             are refused. The platforms are the list's (LINK_PLATFORMS_FILE,
+             docs/links.md "The site names the platforms"), never written
+             here. */}}
+        {{ if and (not .Tool) linksEnabled }}<p class="mt-3 text-xs text-w-muted/80" data-home-accepts>{{ with platformSites }}{{ tp $.Lang "home.acceptsPosts" "Platforms" (platformNames (t $.Lang "home.listSeparator")) }}{{ else }}{{ t $.Lang "home.accepts" }}{{ end }}</p>{{ end }}
 
         <!-- divider -->
         <div class="divider text-w-muted text-xs font-semibold tracking-widest uppercase my-5 before:bg-w-line after:bg-w-line">{{ t $.Lang "home.or" }}</div>
@@ -216,7 +218,7 @@
              outline. */}}
         {{ if or uploadsEnabled (not $ownFiles) }}
         <!-- folder, demo & speedtest links -->
-        <div class="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 mt-4">
+        <div class="relative flex flex-wrap justify-center items-center gap-x-4 gap-y-1 mt-4">
             {{ if uploadsEnabled }}
             <button type="button" class="dropzone-folder btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -224,14 +226,63 @@
             </button>
             {{ end }}
             {{ if not $ownFiles }}
+            {{/* The demo (demoExamples, DEMO_EXAMPLES; docs/links.md "Demo
+                 menu"): one example is the one button it always was; more
+                 are a native <details> menu, each item its own form posting
+                 to / like the field, so a guest adds it to their own session.
+                 The menu opens upwards: the hero clips what overflows it, and
+                 under the row a guest's hero has little left. It is placed
+                 against this row (the <details> is static, the row relative),
+                 centred and never wider than the row: centred on its button,
+                 it ran off a phone's right edge, the button sitting off the
+                 middle of a wrapped row (owner, 2026-12-10). Umami counts
+                 the item chosen (try-demo, kind, platform), not the opening.
+                 A row is the item's poster, its title and its kind when the
+                 values give them (the kind alone otherwise); a free
+                 licence's credit is on the example's own page
+                 (resource/get.html), not here. Every item starts playing
+                 once loaded: autoplay=1, and play, the file, when the values
+                 name one (the load job's redirect carries both). A click
+                 outside and Esc close the menu (lib/demoMenu.js).
+                 No <div> inside: the row is cut at its first </div>
+                 (TestFolderLinkLeadsTheRowUnderTheZone). */}}
+            {{ $demos := demoExamples }}
+            {{ if eq (len $demos) 1 }}{{ with index $demos 0 }}
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
-                <input type="hidden" name="resource" value="{{ demoMagnet }}" />
-                <input name="instruction" value="{{ .Instruction }}" type="hidden" />
-                <button type="submit" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="try-demo">
+                <input type="hidden" name="resource" value="{{ .URL }}" />
+                <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
+                {{ template "demo_autoplay" . }}
+                <button type="submit" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}
                 </button>
             </form>
+            {{ end }}{{ else }}
+            <details class="dropdown dropdown-top static" data-demo-menu>
+                <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    {{ t $.Lang "home.tryDemo" }}
+                </summary>
+                <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 left-1/2 -translate-x-1/2 w-[26rem] max-w-full p-2 shadow-lg mb-2 text-left">
+                    {{ range $demos }}
+                    <li>
+                        <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main" class="flex flex-col items-stretch gap-0 p-0">
+                            <input type="hidden" name="resource" value="{{ .URL }}" />
+                            <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
+                            {{ template "demo_autoplay" . }}
+                            <button type="submit" class="w-full flex items-center gap-3 text-left px-2 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>
+                                {{- if .Poster }}<img src="{{ .Poster }}" alt="" width="40" height="60" loading="lazy" class="w-10 h-[60px] shrink-0 rounded-md object-cover bg-w-card border border-w-line">{{ end -}}
+                                <span class="flex flex-col min-w-0">
+                                    {{- with .Title }}<span class="text-sm font-medium text-w-text line-clamp-2">{{ . }}</span>{{ end -}}
+                                    <span class="{{ if .Title }}text-xs text-w-muted {{ end }}truncate">{{ if eq .Kind "post" }}{{ tp $.Lang "home.demo.post" "Platform" .Label }}{{ else }}{{ t $.Lang (printf "home.demo.%s" .Kind) }}{{ end }}</span>
+                                </span>
+                            </button>
+                        </form>
+                    </li>
+                    {{ end }}
+                </ul>
+            </details>
+            {{ end }}
             <a href="{{ langPath $.Lang "/speedtest" }}" data-async-target="main" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="speedtest-hero">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                 {{ t $.Lang "home.speedTest" }}
@@ -268,3 +319,8 @@
 {{ template "about" $ }}
 {{ end }}
 {{ end }}
+
+{{/* What a demo item posts besides its address: start playing once loaded
+     (handlers/resource/post.go reads autoplay and play; the load job's
+     redirect carries them to the page). */}}
+{{ define "demo_autoplay" }}<input type="hidden" name="autoplay" value="1" />{{ with .Play }}<input type="hidden" name="play" value="{{ . }}" />{{ end }}{{ end }}

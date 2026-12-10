@@ -29,7 +29,9 @@ sends files to. Uploads are on when all of these hold (`uploads.Enabled`), and
 the process says at start which (`uploads: on`, or `uploads: off, <why>`):
 
 - `UPLOAD_URL` is set;
-- `WEBTOR_API_SECRET` is set — without it web-ui signs no write token;
+- `WEBTOR_API_SECRET` is set — without it rest-api trusts no request of
+  web-ui's for a write token (`/internal/uploads` takes web-ui's internal
+  claims only);
 - rest-api is not reached through RapidAPI — there rest-api sees one account
   for every user and cannot keep an upload to its owner.
 
@@ -41,16 +43,22 @@ dropped from routes, sitemap and footer (`DropUploadPages`,
 stays in the library menu while it has rows, to list and open them; its bulk
 delete is not offered.
 
-web-ui's own calls to the seeder (delete, seal) do not go to `UPLOAD_URL`, which
-the server side may not reach: they take the way of web-ui's other
-server-side requests to torrent-http-proxy (`api.ProxyURL`, the internal proxy
-with `--use-internal-torrent-http-proxy`), with a service token of web-ui's own
-bound to the upload.
+web-ui's own calls to the seeder (delete, seal) go through rest-api:
+`api.DeleteUpload` and `api.SealUpload` send `DELETE` and `PUT
+/internal/uploads/<id>` with web-ui's internal claims
+(`services/api/uploads.go`), and rest-api sends its own service token to the
+seeder by the address of its upload manifest. 204 and 410 are the answers;
+anything else -- rest-api below M1 answers 404 -- is an error carrying the
+status only, never rest-api's text. They do not depend on `UPLOAD_URL`, which
+gates the browser's way alone (`/upload/*`, `Grant.URL`): a ban, a seal before
+a pledge and an account deletion need `WEBTOR_API_SECRET` and rest-api not
+through RapidAPI (`api.UploadCallsAvailable`), and rest-api with M1.
 
 ## IDs
 
 40 lower-case hex characters: the prefix `9c5db5752b7c` (`models.UploadPrefix`),
-one hex digit of kind, then 27 random hex (`uploads.NewID`). The prefix tells an
+one hex digit of kind, then 27 random hex (rest-api gives it: `POST
+/internal/uploads/token` with `up` `new`). The prefix tells an
 upload from an infohash without asking anyone:
 
 - `uploads.HomeHosted(id)` — any kind: the content lives on its home node, not
@@ -71,15 +79,17 @@ Signed-in only (`auth.HasAuth`: 401 to a script). JSON body, exactly one of:
 
 - `{"name": "<root>", "want": <bytes>}` — a new upload; `want` ≥ 1. Its
   `torrent_resource` and library rows are written in the transaction of its
-  reserve (`models.CreateUpload`), so a refusal leaves none.
+  reserve, after rest-api answered with the ID and the token
+  (`models.CreateUpload`), so a refusal leaves none.
 - `{"id": "<upload>", "want": <bytes>}` — more files into an upload, or a
   renewal: `want` 0 renews at what the upload already holds.
 
 `200 {"id", "url", "token", "apiKey", "cap", "used"}`: `url` is
-`UPLOAD_URL/<id>`; the token is the viewer's api claims bound to the ID with
-`up` (`new` or `add`) and `lim`, the write limit, for 15 minutes
-(`uploads.TokenTTL`). Rules and the internal mark of the viewer's claims are
-dropped.
+`UPLOAD_URL/<id>`; the token is rest-api's (`uploads.Grant` →
+`api.IssueUploadToken`): the viewer's seven claims (`api.ViewerOf`) bound to the
+ID with `up` (`new` or `add`) and `lim`, the write limit, for 15 minutes
+(`uploads.TokenTTL`); rest-api knows no quota and signs the `lim` web-ui sends.
+Rules and the internal mark of the viewer's claims never reach it.
 
 | Status | When |
 |---|---|
@@ -89,8 +99,8 @@ dropped.
 | 409 `{"code":"frozen"}` | the upload is saved to Vault: the seeder takes no more writes |
 | 410 | rest-api does not know the upload (gone) |
 | 413 `{"code":"quota","used","cap"}` | no room left in the account's quota |
-| 503 | rest-api or the quota check did not answer (10 s for rest-api, 5 s for the check) |
-| 500 | no claims, a database failure, or the token could not be signed |
+| 503 | rest-api or the quota check did not answer (10 s for the owner's check, 5 s for the quota check), or rest-api did not give the token (3 s, `grantTimeout`; any answer but 200 — the browser shows "No connection" and retries) |
+| 500 | no claims, or a database failure |
 
 ## Quota
 
@@ -221,8 +231,10 @@ Anyone else gets the 403 card (`error.upload_private_sign_in`,
 `error.upload_private_no_record`); the owner of an upload that is gone,
 `upload.gone` with a 404 (`docs/user_errors.md`, `docs/status_and_caching.md`).
 
-Saving to Vault seals the upload on the seeder first; its pledge cannot be
-removed, only the upload deleted (`docs/vault.md`, "An upload's pledge").
+Saving to Vault checks the owner's points against the finished files first:
+short of them, nothing is sealed and the upload still takes writes. Then it
+seals the upload on the seeder, and pledges; its pledge cannot be removed,
+only the upload deleted (`docs/vault.md`, "An upload's pledge").
 
 ## Deleting: `POST /upload/delete`
 
@@ -233,8 +245,9 @@ Each ID (`deleteUpload`):
 1. Not an upload ID → error. Kind other than 0 → only the viewer's library row.
 2. rest-api shows it to the viewer (the owner): every Vault pledge of it is
    removed and its `vault.resource` too (the VP come back); the seeder deletes
-   it (`uploads.Delete`: 204 — tombstoned, it can never grow back; 410 —
-   already gone; anything else is an error and stops here); the reserve is
+   it (`api.DeleteUpload` through rest-api: 204 — tombstoned, it can never
+   grow back; 410 — already gone; anything else is an error and stops here);
+   the reserve is
    marked deleted (tombstoned: it weighs nothing at once); its pictures are
    erased; `models.PurgeResourceByID` takes every row.
 3. rest-api does not show it (404, 403): the viewer's own pledge is released;
@@ -252,11 +265,16 @@ reads. On success the viewer goes back to the page the form was on with
 | When | Who calls | What web-ui erases |
 |---|---|---|
 | the owner deletes it | `POST /upload/delete` | its Vault copy, its files, its pictures, every row (`PurgeResourceByID`); `upload_reserve` stays, marked gone |
-| a DMCA ban | NATS `resource.banned` (`handlers/event/banned.go`) | its files, its pictures, every row; retried every 30 s until all succeed (`docs/adult_classification.md`) |
+| a DMCA ban | NATS `resource.banned` (`handlers/event/banned.go`) | its files, its pictures, every row; retried every 30 s until all succeed, with or without `UPLOAD_URL` (`docs/adult_classification.md`) |
 | the cleaner evicts it | NATS `resource.uncached` without `file_idx` (`docs/cache_index.md`) | marks it gone (`models.MarkUploadEvicted`); `uploads.Forget`, `certain` true: enrichment rows, pictures, watch history, user subtitle bindings |
 | a quota check or the owner's page finds it gone | `Service.Quota`, `handlers/resource/get.go` `forgetGone` | marks it gone; `uploads.Forget`, `certain` false: enrichment rows and pictures only |
 | its files changed | the owner's page | the stale enrichment and the pictures |
-| the account is deleted | `handlers/profile` (`Service.ForgetUser`), before the account row | all of the `certain` set, for every upload the account was ever given a token for, saved or not |
+| the account is deleted | `handlers/profile`, after Vault's pledger lists (they read an upload's manifest): first its uploads on the seeder through rest-api (`deleteAccountUploads`: `DELETE /internal/uploads/<id>` for every ID of `upload_reserve`; 204 and 410 are done, anything else stops the deletion and the user tries again; with upload calls off, skipped with a warning), then `Service.ForgetUser`, before the account row | the directories on the seeder (a tombstone ends the reads by links already given out), then all of the `certain` set, for every upload the account was ever given a token for, saved or not |
+
+A 410 to an account deletion's `DELETE` also comes from a node other than the
+upload's home -- a drain by role labels, or no ready seeder there -- and the
+directory then stays until the cleaner. The line `account deletion: uploads
+deleted on the seeder` counts those under `gone`, apart from `tombstoned`.
 
 `uploads.Forget` keeps the library row, the name in `torrent_resource` and
 `upload_reserve` — the owner still reads "this upload is gone" — and leaves an

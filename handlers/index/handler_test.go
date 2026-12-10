@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/platforms"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -126,6 +128,46 @@ func TestHomeReportsServerTiming(t *testing.T) {
 	for _, part := range []string{"mw;dur=", "db;dur=", "ctx;dur="} {
 		if !strings.Contains(st, part) {
 			t.Errorf("Server-Timing %q lacks %q", st, part)
+		}
+	}
+}
+
+// A platform page is served while the platform list has the platform. Off,
+// its route stays registered and answers what an unknown /<id> answers: 404,
+// the home page with error.invalid_resource, out of the index. On again, the
+// page is back without a restart.
+func TestPlatformPageFollowsTheList(t *testing.T) {
+	saved := slices.Clone(common.Tools)
+	// The platform pages go with the restored list; the filter AddPlatformPages
+	// left behind reads nothing else.
+	t.Cleanup(func() { common.Tools = saved })
+	on := true
+	common.AddPlatformPages([]platforms.Site{{Name: "example", Label: "Example", Slug: "example-video-downloader"}},
+		func(string) bool { return on }, func(string, string, map[string]any) error { return nil })
+	r := newHomeRouter(t)
+	for _, tc := range []struct {
+		on     bool
+		status int
+		body   string
+		robots string
+	}{
+		{true, http.StatusOK, "[err=][args=][instruction=example-video-downloader]", "index, follow"},
+		{false, http.StatusNotFound, "[err=error.invalid_resource]", "noindex"},
+		{true, http.StatusOK, "[instruction=example-video-downloader]", "index, follow"},
+	} {
+		on = tc.on
+		w := get(r, "/example-video-downloader")
+		if w.Code != tc.status {
+			t.Errorf("on=%v: status %d, want %d", tc.on, w.Code, tc.status)
+		}
+		if !strings.Contains(w.Body.String(), tc.body) {
+			t.Errorf("on=%v: body %q, want it to contain %q", tc.on, w.Body.String(), tc.body)
+		}
+		if got := w.Header().Get("X-Robots-Tag"); got != tc.robots {
+			t.Errorf("on=%v: X-Robots-Tag %q, want %q", tc.on, got, tc.robots)
+		}
+		if !tc.on && w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Errorf("on=false: Cache-Control %q, want private, no-store", w.Header().Get("Cache-Control"))
 		}
 	}
 }

@@ -362,6 +362,42 @@ var forgetVaultPledger = func(ctx context.Context, v *vault.Vault, userID uuid.U
 	return v.ForgetUser(ctx, userID)
 }
 
+// deleteAccountUploads deletes every upload the account was given a write token
+// for on its seeder, through rest-api, while upload_reserve still names them.
+// 204 and 410 are done; any other answer stops at that ID and is returned.
+// With upload calls off nothing is sent: such an instance never issued a token.
+var deleteAccountUploads = func(ctx context.Context, a *api.Api, db *pg.DB, userID uuid.UUID) error {
+	if db == nil {
+		return errors.New("no database")
+	}
+	ids, err := models.UploadReserveIDs(ctx, db, userID)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	if !a.UploadCallsAvailable() {
+		log.WithFields(log.Fields{"user_hash": auth.LogHash(userID), "uploads": len(ids)}).
+			Warn("account deletion: upload calls are off, the account's uploads stay on the seeder until the cleaner")
+		return nil
+	}
+	// 410 is also a call THP sent to another node than the upload's home
+	// (a drain by role labels): those show as gone.
+	tombstoned, gone := 0, 0
+	for _, id := range ids {
+		t, err := a.DeleteUpload(ctx, id)
+		if err != nil {
+			return err
+		}
+		if t {
+			tombstoned++
+		} else {
+			gone++
+		}
+	}
+	log.WithFields(log.Fields{"user_hash": auth.LogHash(userID), "tombstoned": tombstoned, "gone": gone}).
+		Info("account deletion: uploads deleted on the seeder")
+	return nil
+}
+
 // forgetUploads erases what web-ui derived from the account's uploads, saved in Vault or not, while
 // upload_reserve still names them: the row cascade takes that list away with the account.
 var forgetUploads = func(ctx context.Context, up *uploads.Service, userID uuid.UUID) error {
@@ -372,11 +408,12 @@ func (s *Handler) delete(c *gin.Context) {
 	u := auth.GetUserFromContext(c)
 	db := s.pg.Get()
 	ctx := c.Request.Context()
-	// The private tracker records, the uid on Vault's pledger lists and what
-	// web-ui derived from the account's uploads go first, while the session
-	// and the account are still there to try again from: once the row is
-	// gone, nothing deletes them. Any of them failing stops the deletion.
-	// The log names the account by its hash, never by uid.
+	// The private tracker records, the uid on Vault's pledger lists, the
+	// account's uploads on the seeder -- after the pledger lists, which read an
+	// upload's manifest -- and what web-ui derived from them go first, while
+	// the session and the account are still there to try again from: once the
+	// row is gone, nothing deletes them. Any of them failing stops the
+	// deletion. The log names the account by its hash, never by uid.
 	if err := deletePrivateRecords(ctx, s.restAPI, api.GenerateSessionIDFromUser(u)); err != nil {
 		log.WithError(err).WithField("user_hash", auth.LogHash(u.ID)).Warn("account deletion: failed to delete private tracker records")
 		web.RedirectWithError(c, web.NewUserError("error.generic", err))
@@ -384,6 +421,11 @@ func (s *Handler) delete(c *gin.Context) {
 	}
 	if err := forgetVaultPledger(ctx, s.vault, u.ID); err != nil {
 		log.WithError(err).WithField("user_hash", auth.LogHash(u.ID)).Warn("account deletion: failed to take the account off vault pledger lists")
+		web.RedirectWithError(c, web.NewUserError("error.generic", err))
+		return
+	}
+	if err := deleteAccountUploads(ctx, s.restAPI, db, u.ID); err != nil {
+		log.WithError(err).WithField("user_hash", auth.LogHash(u.ID)).Warn("account deletion: failed to delete the account's uploads on the seeder")
 		web.RedirectWithError(c, web.NewUserError("error.generic", err))
 		return
 	}

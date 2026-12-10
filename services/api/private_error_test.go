@@ -209,6 +209,27 @@ func TestIsPrivateRefusal(t *testing.T) {
 	}
 }
 
+// A refused link is logged as a link ("user error shown" carries Error()),
+// every other coded refusal keeps the text it always had.
+func TestPrivateErrorSaysWhatWasRefused(t *testing.T) {
+	for _, c := range []struct {
+		status       int
+		code, reason string
+		want         string
+	}{
+		{422, "link_none", "", "link refused: status=422 code=link_none reason="},
+		{429, "link_rate", "", "link refused: status=429 code=link_rate reason="},
+		{422, "link_clip_broken", "", "link refused: status=422 code=link_clip_broken reason="},
+		{422, "private_magnet", "", "private torrent refused: status=422 code=private_magnet reason="},
+		{503, "store_outdated", "", "private torrent refused: status=503 code=store_outdated reason="}, // pin: not this task's
+	} {
+		e := &PrivateError{Status: c.status, Code: c.code, Reason: c.reason}
+		if got := e.Error(); got != c.want {
+			t.Errorf("%s: Error() = %q, want %q", c.code, got, c.want)
+		}
+	}
+}
+
 func TestStoreResourcePickSendsPick(t *testing.T) {
 	const link = "https://example.org/t/1-name"
 	const h = "0123456789abcdef0123456789abcdef01234567"

@@ -52,6 +52,13 @@ func failure(status int, err error) *refusal {
 	return &refusal{status: status, err: err}
 }
 
+// grantTimeout bounds rest-api's token inside the transaction: the account's
+// lock and a PG connection are held while it runs; tests shorten it.
+var grantTimeout = 3 * time.Second
+
+// createUpload writes a new upload's rows; a test makes it fail after them.
+var createUpload = models.CreateUpload
+
 func (h *Handler) token(c *gin.Context) {
 	var req tokenRequest
 	if err := c.ShouldBindJSON(&req); err != nil || !req.valid() {
@@ -78,9 +85,11 @@ func (h *Handler) token(c *gin.Context) {
 	}
 }
 
-// issue reserves the account's quota for the request and signs its token. A
-// new upload gets its resource and library rows in the transaction of its
-// reserve, so a refusal leaves none of them.
+// issue reserves the account's quota for the request and asks rest-api for
+// its token inside the reserve's transaction: a new upload's ID comes with the
+// token, and its reserve, resource and library rows are written after it under
+// that ID. Any refusal, rest-api's included (503: the browser retries), leaves
+// none of them.
 func (h *Handler) issue(ctx context.Context, u *auth.User, cd *claims.Data, ac *api.Claims, req *tokenRequest) (*uploads.Grant, error) {
 	if ac == nil {
 		return nil, failure(http.StatusInternalServerError, errors.New("no api claims"))
@@ -90,15 +99,13 @@ func (h *Handler) issue(ctx context.Context, u *auth.User, cd *claims.Data, ac *
 	}
 	exp := time.Now().Add(uploads.TokenTTL)
 	id, up, reported := req.ID, "add", int64(0)
-	var err error
-	if id != "" {
-		reported, err = h.reported(ctx, ac, id)
+	if id == "" {
+		up = "new" // rest-api gives the ID with the token
 	} else {
-		id, err = uploads.NewID()
-		up = "new"
-	}
-	if err != nil {
-		return nil, err
+		var err error
+		if reported, err = h.reported(ctx, ac, id); err != nil {
+			return nil, err
+		}
 	}
 	qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	_, cp, err := h.up.Quota(qctx, u, cd, ac, req.ID, true)
@@ -106,6 +113,7 @@ func (h *Handler) issue(ctx context.Context, u *auth.User, cd *claims.Data, ac *
 	if err != nil {
 		return nil, failure(http.StatusServiceUnavailable, err)
 	}
+	var g *uploads.Grant
 	var lim, used int64
 	err = h.pg.Get().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		var err error
@@ -117,19 +125,24 @@ func (h *Handler) issue(ctx context.Context, u *auth.User, cd *claims.Data, ac *
 			return err
 		case lim <= 0:
 			return &refusal{status: http.StatusRequestEntityTooLarge, body: gin.H{"code": "quota", "used": used, "cap": cp}}
-		case req.Name != "":
-			return models.CreateUpload(ctx, tx, u.ID, id, req.Name)
 		}
-		return nil
+		gctx, cancel := context.WithTimeout(ctx, grantTimeout)
+		defer cancel()
+		if g, err = h.up.Grant(gctx, ac, id, up, lim, cp, used, exp); err != nil {
+			return failure(http.StatusServiceUnavailable, err)
+		}
+		if up == "add" {
+			return nil
+		}
+		if err := models.UpsertUploadReserve(ctx, tx, u.ID, g.ID, lim, exp); err != nil {
+			return err
+		}
+		return createUpload(ctx, tx, u.ID, g.ID, req.Name)
 	})
 	if err != nil {
 		return nil, err
 	}
-	g, err := h.up.Grant(ac, id, up, lim, cp, used, exp)
-	if err != nil {
-		return nil, err
-	}
-	log.WithFields(log.Fields{"user": auth.LogHash(u.ID), "id": id, "up": up, "lim": lim}).Info("upload token")
+	log.WithFields(log.Fields{"user": auth.LogHash(u.ID), "id": g.ID, "up": up, "lim": lim}).Info("upload token")
 	return g, nil
 }
 

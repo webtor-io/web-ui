@@ -36,7 +36,8 @@ func uploadAnswer(files int, size, reserved int64) http.HandlerFunc {
 var noReserved = answering(http.StatusOK, fmt.Sprintf(`{"id":%q,"name":"n","size":1073741824,"files_count":1,"private":true}`, uploadHash))
 
 // restReserved: rest-api answers the upload with before reserved until the
-// seeder got its first PUT, and with after from then on.
+// seeder got its first PUT, and with after from then on; its size, the
+// finished files, is after throughout.
 func restReserved(t *testing.T, e *uidsEnv, before, after int64) {
 	t.Helper()
 	e.setRest(func(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +45,7 @@ func restReserved(t *testing.T, e *uidsEnv, before, after int64) {
 		if e.sealed() > 0 {
 			reserved = after
 		}
-		uploadAnswer(1, 0, reserved)(w, r)
+		uploadAnswer(1, after, reserved)(w, r)
 	})
 }
 
@@ -118,9 +119,26 @@ func (e *uidsEnv) gets() int {
 	return n
 }
 
+// owner is the account that pledges uploadHash in pledgeUpload: one per env,
+// with unlimited points until a test sets them.
+func (e *uidsEnv) owner(t *testing.T) *auth.User {
+	t.Helper()
+	if e.own == nil {
+		e.own = e.user(t)
+	}
+	return e.own
+}
+
+func (e *uidsEnv) setTotal(t *testing.T, u *auth.User, total float64) {
+	t.Helper()
+	if _, err := e.db.Exec(`UPDATE vault.user_vp SET total = ? WHERE user_id = ?`, total, u.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (e *uidsEnv) pledgeUpload(t *testing.T) (*vaultModels.Resource, error) {
 	t.Helper()
-	return e.s.GetOrCreateResource(context.Background(), pledgerClaims, uploadHash)
+	return e.s.GetOrCreateResource(context.Background(), e.owner(t), pledgerClaims, uploadHash)
 }
 
 // The pledge seals the upload while its write token is alive, reads rest-api
@@ -146,20 +164,25 @@ func TestUploadPledgeSeals(t *testing.T) {
 	if err != nil || res == nil || res.RequiredVP != 1 {
 		t.Fatalf("GetOrCreateResource = %v, %v; want the resource at 1 VP", res, err)
 	}
-	want := []string{"GET /resource", "PUT /" + uploadHash + "/", "GET /resource"}
+	want := []string{"GET /resource", "PUT /internal/uploads/" + uploadHash, "GET /resource"}
 	if got := e.journal(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("journal %v, want %v", got, want)
 	}
 	e.mu.Lock()
 	token := e.tokens[0]
 	e.mu.Unlock()
-	c := &api.Claims{}
+	// The seal's X-Token: web-ui's own claims, the upload only in the path.
+	c := jwt.MapClaims{}
 	if _, err := jwt.ParseWithClaims(token, c, func(*jwt.Token) (any, error) { return []byte("test"), nil }); err != nil {
-		t.Fatalf("the seal's token: %v", err)
+		t.Fatalf("the seal's X-Token: %v", err)
 	}
-	if !c.Internal || c.Hash != uploadHash || c.Up != "add" || c.Lim != 1 || c.Uid != "" {
-		t.Errorf("the seal's token: internal %v, hash %q, up %q, lim %d, uid %q; want web-ui's service token for the upload",
-			c.Internal, c.Hash, c.Up, c.Lim, c.Uid)
+	if c["internal"] != true {
+		t.Errorf("the seal's X-Token: internal %v, want true", c["internal"])
+	}
+	for _, k := range []string{"uid", "hash", "up", "lim"} {
+		if v, ok := c[k]; ok {
+			t.Errorf("the seal's X-Token carries %s %v", k, v)
+		}
 	}
 	if after, _ := reserveRow(t, e, u, uploadHash); after != before {
 		t.Errorf("reserve row %s, was %s", after, before)
@@ -179,8 +202,9 @@ func TestUploadPledgeStrangerDoesNotSeal(t *testing.T) {
 	}
 }
 
-// A second pledge, or one after a refusal for VP, finds the row and does not
-// seal again.
+// A second pledge, or one after a refusal for VP that left a row (before the
+// check moved ahead of the seal, or the race createUpload names), finds the
+// row and does not seal again.
 func TestUploadPledgeExistingRowDoesNotSeal(t *testing.T) {
 	e := newUIDsEnv(t)
 	if _, err := vaultModels.CreateResource(context.Background(), e.db, uploadHash, 3, "n"); err != nil {
@@ -212,7 +236,7 @@ func TestUploadPledgeSealGone(t *testing.T) {
 // A failed seal is no pledge; once the seeder answers, the pledge goes.
 func TestUploadPledgeSealFails(t *testing.T) {
 	e := newUIDsEnv(t)
-	e.setSealStatus(http.StatusInternalServerError)
+	e.setSealStatus(http.StatusBadGateway)
 
 	if _, err := e.pledgeUpload(t); err == nil || errors.Is(err, ErrResourceNotFound) {
 		t.Fatalf("err = %v, want the seal's failure", err)
@@ -230,45 +254,74 @@ func TestUploadPledgeSealFails(t *testing.T) {
 	}
 }
 
-// Refused for VP: the row stays, the upload stays sealed, no token is given,
-// and a pledge with points later takes the same row without a second seal.
-func TestUploadPledgeAfterVPRefusal(t *testing.T) {
+// The owner's available points are checked against the upload's size before
+// the seal. Short of them: refused, nothing sealed, no row, and the upload
+// still takes writes. The size, not reserved: the modal asks for the size,
+// and the seal drops what is declared beyond it. Unlimited points pass.
+// rest-api: 2 GiB finished, 3 GiB reserved before the seal, 2 GiB after; the
+// owner already pledged 1 VP to a torrent.
+func TestUploadPledgeChecksVPBeforeSeal(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		total float64 // < 0: unlimited
+		ok    bool
+	}{
+		{"short", 2.5, false}, // 1.5 available
+		{"the size exactly", 3, true},
+		{"unlimited", -1, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newUIDsEnv(t)
+			restReserved(t, e, 3*gib, 2*gib)
+			u := e.owner(t)
+			e.pledge(t, u, publicHash)
+			if c.total >= 0 {
+				e.setTotal(t, u, c.total)
+			}
+
+			res, err := e.pledgeUpload(t)
+			if !c.ok {
+				if !errors.Is(err, ErrInsufficientVP) || res != nil {
+					t.Fatalf("GetOrCreateResource = %v, %v; want ErrInsufficientVP", res, err)
+				}
+				if e.sealed() != 0 || e.resourceRows(t, uploadHash) != 0 {
+					t.Fatalf("seals %d, rows %d; want neither", e.sealed(), e.resourceRows(t, uploadHash))
+				}
+				if _, err := issueToken(t, e, u, uploadHash); err != nil {
+					t.Errorf("a token after the refusal: %v, want one", err)
+				}
+				return
+			}
+			if err != nil || res == nil || res.RequiredVP != 2 {
+				t.Fatalf("GetOrCreateResource = %v, %v; want the row at 2 VP", res, err)
+			}
+			if e.sealed() != 1 {
+				t.Errorf("%d seals, want 1", e.sealed())
+			}
+			if _, err := e.s.CreatePledge(context.Background(), u, res); err != nil {
+				t.Errorf("CreatePledge: %v", err)
+			}
+		})
+	}
+}
+
+// A torrent is not sealed and not checked before its row: the row is made at
+// its size, and the pledge's own check refuses it with the same error.
+func TestTorrentPledgeShortOfVP(t *testing.T) {
+	const hash = "00112233445566778899aabbccddeeff00112233"
 	e := newUIDsEnv(t)
-	u := e.user(t)
-	setTotal := func(total float64) {
-		if _, err := e.db.Exec(`UPDATE vault.user_vp SET total = ? WHERE user_id = ?`, total, u.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	pledges := func() int {
-		return e.count(t, `SELECT count(*) FROM vault.pledge WHERE resource_id = ?`, uploadHash)
-	}
-	setTotal(0)
+	u := e.owner(t)
+	e.setTotal(t, u, 0.5)
 
-	res, err := e.pledgeUpload(t)
-	if err != nil {
-		t.Fatal(err)
+	res, err := e.s.GetOrCreateResource(context.Background(), u, pledgerClaims, hash)
+	if err != nil || res == nil || res.RequiredVP != 1 {
+		t.Fatalf("GetOrCreateResource = %v, %v; want the row at 1 VP", res, err)
 	}
-	if _, err := e.s.CreatePledge(context.Background(), u, res); err == nil || !strings.Contains(err.Error(), "insufficient vault points") {
-		t.Fatalf("CreatePledge with 0 VP: %v, want insufficient vault points", err)
+	if _, err := e.s.CreatePledge(context.Background(), u, res); !errors.Is(err, ErrInsufficientVP) {
+		t.Fatalf("CreatePledge = %v, want ErrInsufficientVP", err)
 	}
-	if e.resourceRows(t, uploadHash) != 1 || pledges() != 0 || e.puts() != 1 {
-		t.Fatalf("rows %d, pledges %d, journal %v; want the row, no pledge, one PUT", e.resourceRows(t, uploadHash), pledges(), e.journal())
-	}
-	if _, err := issueToken(t, e, u, uploadHash); !errors.Is(err, uploads.ErrFrozen) {
-		t.Errorf("a token after the seal: %v, want ErrFrozen", err)
-	}
-
-	setTotal(10)
-	res, err = e.pledgeUpload(t)
-	if err != nil || res == nil || res.ResourceID != uploadHash {
-		t.Fatalf("second GetOrCreateResource = %v, %v", res, err)
-	}
-	if e.resourceRows(t, uploadHash) != 1 || e.puts() != 1 {
-		t.Errorf("rows %d, journal %v; want the one row and still one PUT", e.resourceRows(t, uploadHash), e.journal())
-	}
-	if _, err := e.s.CreatePledge(context.Background(), u, res); err != nil {
-		t.Errorf("CreatePledge with 10 VP: %v", err)
+	if e.sealed() != 0 {
+		t.Errorf("%d seals", e.sealed())
 	}
 }
 
@@ -362,7 +415,7 @@ func TestUploadPledgeUpperCase(t *testing.T) {
 	e := newUIDsEnv(t)
 	upper := strings.ToUpper(uploadHash)
 
-	if _, err := e.s.GetOrCreateResource(context.Background(), pledgerClaims, upper); !errors.Is(err, ErrResourceNotFound) {
+	if _, err := e.s.GetOrCreateResource(context.Background(), e.owner(t), pledgerClaims, upper); !errors.Is(err, ErrResourceNotFound) {
 		t.Fatalf("err = %v, want ErrResourceNotFound", err)
 	}
 	if j := e.journal(); len(j) != 0 {
@@ -372,21 +425,24 @@ func TestUploadPledgeUpperCase(t *testing.T) {
 		t.Errorf("%d vault.resource rows", n)
 	}
 
-	if res, err := e.s.GetOrCreateResource(context.Background(), pledgerClaims, strings.ToUpper(publicHash)); err != nil || res == nil {
+	if res, err := e.s.GetOrCreateResource(context.Background(), e.owner(t), pledgerClaims, strings.ToUpper(publicHash)); err != nil || res == nil {
 		t.Errorf("a torrent in upper case: %v, %v; want it to go on", res, err)
 	}
 }
 
-// Without uploads there is no seal, so there is no pledge.
-func TestUploadPledgeUploadsOff(t *testing.T) {
-	e := newUIDsEnv(t)
-	e.s.WithUploads(nil)
+// Without upload calls — no secret, or rest-api through RapidAPI — there is
+// no seal, so there is no pledge; UPLOAD_URL plays no part.
+func TestUploadPledgeUploadCallsOff(t *testing.T) {
+	e := newUIDsEnv(t, "--webtor-secret=")
 
-	if _, err := e.pledgeUpload(t); err == nil {
-		t.Fatal("no error")
+	if _, err := e.pledgeUpload(t); !errors.Is(err, api.ErrUploadCallsOff) {
+		t.Fatalf("err = %v, want ErrUploadCallsOff", err)
 	}
 	if n := e.resourceRows(t, uploadHash); n != 0 {
 		t.Errorf("%d vault.resource rows", n)
+	}
+	if n := e.puts(); n != 0 {
+		t.Errorf("%d PUTs", n)
 	}
 }
 
