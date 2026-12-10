@@ -307,9 +307,15 @@ func (s *Helper) GetOGImageURL(gd *GetData) string {
 //
 // Delegates the /raw/ switch to web.PosterURL so the adult-opt-in
 // behaviour stays consistent with library cards and continue-watching.
+//
+// A demo item's page shows the item's poster instead (DEMO_EXAMPLES poster,
+// a file of this site's /pub/), the picture its row in the menu shows.
 func (s *Helper) GetResourcePosterURL(gd *GetData, width int, ctx *w.Context) string {
 	if gd == nil || gd.Resource == nil {
 		return ""
+	}
+	if gd.Demo != nil && gd.Demo.Poster != "" {
+		return gd.Demo.Poster
 	}
 	return w.PosterURL(gd.Resource.ID, width, s.IsAdult(gd), ctx)
 }
