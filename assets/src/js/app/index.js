@@ -1,10 +1,13 @@
 import av from '../lib/av';
+import { initDemoMenu } from '../lib/demoMenu';
 
 // The hero section is re-rendered on every async nav into "main", so the
 // pointer listeners have to be torn down with it — hence the destroy hook.
 let destroyHeroPointer = null;
 
 av(async function() {
+    // A click outside the demo menu and Esc close it (once per window).
+    initDemoMenu(window);
     const dropzone = this.querySelector('.dropzone');
     if (dropzone) {
         const initDrop = (await import('../lib/drop')).initDrop;

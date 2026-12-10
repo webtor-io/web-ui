@@ -501,13 +501,15 @@ func TestHomeSaysWhatItOpens(t *testing.T) {
 func TestDemoMenu(t *testing.T) {
 	page := renderIndexMain(t, nil)
 	if strings.Contains(page, "<details") || strings.Count(page, `data-umami-event="try-demo"`) != 1 ||
-		!strings.Contains(page, `name="resource" value="magnet:?xt=urn:btih:demo"`) {
-		t.Errorf("one example: want the one demo button")
+		!strings.Contains(page, `name="resource" value="magnet:?xt=urn:btih:demo"`) ||
+		strings.Count(page, `name="autoplay" value="1"`) != 1 || strings.Contains(page, `name="play"`) {
+		t.Errorf("one example: want the one demo button, starting to play")
 	}
 	three := []common.DemoExample{
-		{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/"},
+		{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/",
+			Title: "Example film", Poster: "/pub/demo/torrent.jpg", Play: "/Example/example.mp4"},
 		{Kind: "file", URL: "https://example.org/f.mp4"},
-		{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example"},
+		{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example", Title: "Example post"},
 	}
 	page = renderIndexMainWith(t, nil, template.FuncMap{
 		"demoExamples": func() []common.DemoExample { return three },
@@ -517,13 +519,25 @@ func TestDemoMenu(t *testing.T) {
 		t.Fatalf("three examples: want one <details>:\n%s", page)
 	}
 	i := strings.Index(page, "<details")
-	menu := page[i : i+strings.Index(page[i:], "</details>")]
+	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top dropdown-center" data-demo-menu>`) {
+		t.Errorf("the menu is not marked for lib/demoMenu.js: %.80s", page[i:])
+	}
+	menu := page[i+1 : i+strings.Index(page[i:], "</details>")]
 	for s, n := range map[string]int{
 		"<form": 3, `name="resource" value="`: 3, `name="instruction" value="instr"`: 3,
 		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
 		`rel="license noopener"`: 0, `href="https://example.net/by/3.0/"`: 0, "CC BY 3.0": 0,
 		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
-		"<div": 0,
+		"<div": 0, "data-demo-menu": 1,
+		// A row: the poster (decorative: the title says it), the title, the
+		// kind under it; the kind alone without a title.
+		`<img src="/pub/demo/torrent.jpg" alt=""`: 1, "<img": 1,
+		`<span class="text-sm font-medium text-w-text truncate">Example film</span>`: 1,
+		`<span class="text-sm font-medium text-w-text truncate">Example post</span>`: 1,
+		`<span class="text-xs text-w-muted truncate">home.demo.torrent</span>`: 1,
+		`<span class="truncate">home.demo.file</span>`: 1,
+		// Each item starts playing; the file only where the values name it.
+		`name="autoplay" value="1"`: 3, `name="play" value="/Example/example.mp4"`: 1, `name="play"`: 1,
 	} {
 		if got := strings.Count(menu, s); got != n {
 			t.Errorf("%s: %d in the menu, want %d", s, got, n)
