@@ -246,7 +246,7 @@ func TestFolderLinkLeadsTheRowUnderTheZone(t *testing.T) {
 				if f >= 0 != enabled {
 					t.Fatalf("the folder link rendered: %v, want %v", f >= 0, enabled)
 				}
-				if !strings.Contains(page, `<div class="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 mt-4">`) != (uploads && !enabled) {
+				if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center items-center gap-x-4 gap-y-1 mt-4">`) != (uploads && !enabled) {
 					t.Fatalf("the row under the zone: want it unless the page has nothing for it:\n%s", page[zoneEnd:])
 				}
 				if !enabled {
@@ -257,7 +257,7 @@ func TestFolderLinkLeadsTheRowUnderTheZone(t *testing.T) {
 				}
 				rowStart := strings.LastIndex(page[:f], "<div")
 				row := page[rowStart : rowStart+strings.Index(page[rowStart:], "</div>")]
-				if rowStart < zoneEnd || !strings.HasPrefix(row, `<div class="flex flex-wrap justify-center`) {
+				if rowStart < zoneEnd || !strings.HasPrefix(row, `<div class="relative flex flex-wrap justify-center`) {
 					t.Fatalf("the folder link is not in the row under the zone:\n%s", page[zoneEnd:])
 				}
 				if uploads {
@@ -519,8 +519,13 @@ func TestDemoMenu(t *testing.T) {
 		t.Fatalf("three examples: want one <details>:\n%s", page)
 	}
 	i := strings.Index(page, "<details")
-	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top dropdown-center" data-demo-menu>`) {
-		t.Errorf("the menu is not marked for lib/demoMenu.js: %.80s", page[i:])
+	// Placed against the row, centred, never wider than it: centred on its
+	// button it ran off a phone's right edge (owner, 2026-12-10).
+	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top static" data-demo-menu>`) {
+		t.Errorf("the menu is not static, or not marked for lib/demoMenu.js: %.80s", page[i:])
+	}
+	if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center`) {
+		t.Error("the row the menu is placed against is not relative")
 	}
 	menu := page[i+1 : i+strings.Index(page[i:], "</details>")]
 	for s, n := range map[string]int{
@@ -528,7 +533,7 @@ func TestDemoMenu(t *testing.T) {
 		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
 		`rel="license noopener"`: 0, `href="https://example.net/by/3.0/"`: 0, "CC BY 3.0": 0,
 		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
-		"<div": 0, "data-demo-menu": 1,
+		"<div": 0, "data-demo-menu": 1, "left-1/2 -translate-x-1/2 w-[26rem] max-w-full": 1, "dropdown-center": 0,
 		// A row: the poster (decorative: the title says it), the title, the
 		// kind under it; the kind alone without a title.
 		`<img src="/pub/demo/torrent.jpg" alt=""`: 1, "<img": 1,
