@@ -22,14 +22,26 @@ type DemoExample struct {
 	URL      string `json:"url"`      // a magnet or infohash (torrent), an https address (the rest)
 	Platform string `json:"platform"` // post: the platform's name in the platform list
 	Hash     string `json:"hash"`     // page: the infohash of the torrent behind it (DemoOf)
-	Credit   string `json:"credit"`   // optional, shown as is under the item
+	Credit   string `json:"credit"`   // optional, shown under the header of the item's page
 	License  string `json:"license"`  // optional https address the credit links to
-	Label    string `json:"-"`        // a post's platform label, filled when shown
+	// Title and Poster are what the menu row shows, and the item's page
+	// instead of its own name and picture: the content's name, and a picture
+	// served by this site (/pub/..., the deployment's public files).
+	Title  string `json:"title"`
+	Poster string `json:"poster"`
+	// ID is the resource id of the item's page, for a link (file, post),
+	// whose id is not in its address: DemoOf finds its page by it.
+	ID string `json:"id"`
+	// Play is the path of the file the item starts playing; empty, the
+	// page's own choice of file.
+	Play  string `json:"play"`
+	Label string `json:"-"` // a post's platform label, filled when shown
 }
 
 var (
 	demoPlatformRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	demoHashRe     = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+	demoPosterRe   = regexp.MustCompile(`^/pub/[a-z0-9_-]+(/[a-z0-9_-]+)*\.(jpg|png|webp)$`)
 )
 
 // ParseDemoExamples reads DEMO_EXAMPLES. An entry that does not hold is
@@ -81,12 +93,40 @@ func (e DemoExample) invalid() string {
 		return "platform"
 	case e.Kind == "page" && !demoHashRe.MatchString(e.Hash):
 		return "hash"
-	case utf8.RuneCountInString(e.Credit) > 80 || strings.ContainsAny(e.Credit, "<>{}"):
+	case !shortText(e.Credit):
 		return "credit"
 	case e.License != "" && !plainHTTPS(e.License):
 		return "license"
+	case !shortText(e.Title):
+		return "title"
+	case e.Poster != "" && !demoPosterRe.MatchString(e.Poster):
+		return "poster"
+	case e.ID != "" && !demoHashRe.MatchString(e.ID):
+		return "id"
+	case e.Play != "" && !ValidPlayPath(e.Play):
+		return "play"
 	}
 	return ""
+}
+
+// shortText is a line of the values shown as it is: 80 characters at most,
+// nothing a template or markup would read.
+func shortText(s string) bool {
+	return utf8.RuneCountInString(s) <= 80 && !strings.ContainsAny(s, "<>{}")
+}
+
+// ValidPlayPath: a file's path inside a resource, as ?file= takes it: from
+// the root, 512 bytes at most, no control characters.
+func ValidPlayPath(p string) bool {
+	if !strings.HasPrefix(p, "/") || len(p) > 512 {
+		return false
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 func plainHTTPS(s string) bool {
@@ -120,10 +160,13 @@ func DemoExamples(c *cli.Context) []DemoExample {
 
 // DemoOf is the example whose page the resource id is, nil for any other: a
 // torrent item by its address's infohash, a page item by the hash the values
-// give it (any case). By the id alone, for anyone: nothing a visitor posts
-// makes a page a demo. A file or a post item is a link, whose page has no
-// ads anyway.
+// give it, any item by its id (any case). By the id alone, for anyone:
+// nothing a visitor posts makes a page a demo. A file or a post item is a
+// link, whose page has no ads anyway; it is found by its id only.
 func DemoOf(examples []DemoExample, id string) *DemoExample {
+	if id == "" {
+		return nil
+	}
 	for _, e := range examples {
 		h := ""
 		switch e.Kind {
@@ -132,7 +175,7 @@ func DemoOf(examples []DemoExample, id string) *DemoExample {
 		case "page":
 			h = e.Hash
 		}
-		if h != "" && strings.EqualFold(h, id) {
+		if strings.EqualFold(h, id) || strings.EqualFold(e.ID, id) {
 			return &e
 		}
 	}

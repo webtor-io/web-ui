@@ -38,6 +38,13 @@ type PostArgs struct {
 	// link_several card; the same link goes to rest-api with it. Only for a
 	// link.
 	Pick string
+	// Autoplay is a demo item's submit (autoplay=1): the resource page
+	// starts playing once loaded, Play (the file, when the values name one)
+	// or its own choice. The log host puts both on the redirect, ?file= and
+	// #action=stream (partials/load/progress), not the job: its log is
+	// replayed to others.
+	Autoplay bool
+	Play     string
 }
 
 // errLinkRate is the form's link limiter turning a visitor away (link.rate).
@@ -121,7 +128,15 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		pick, _ = sv.PickHash(pv)
 	}
 
+	autoplay := c.PostForm("autoplay") == "1"
+	play := ""
+	if v := c.PostForm("play"); autoplay && sv.ValidPlayPath(v) {
+		play = v
+	}
+
 	return &PostArgs{
+		Autoplay:    autoplay,
+		Play:        play,
 		Pick:        pick,
 		File:        fd,
 		Query:       query,
@@ -140,6 +155,17 @@ type PostData struct {
 	Instruction      string
 	Tool             *common.Tool
 	ContinueWatching []*models.WatchHistory
+	// Autoplay is a demo item's submit (PostArgs.Autoplay): the log host puts
+	// its File, when named, and #action=stream on the redirect
+	// (partials/load/progress). A pointer the partial asks `has . "Autoplay"`
+	// of: other data render it too, with Args of their own.
+	Autoplay *Autoplay
+}
+
+// Autoplay is what a demo item starts once loaded: File, or the page's own
+// choice of file when empty.
+type Autoplay struct {
+	File string
 }
 
 func (s *Handler) post(c *gin.Context) {
@@ -238,6 +264,9 @@ func (s *Handler) keepsOwnAdds(c *gin.Context) bool {
 // an unknown instruction used to render neither the home body nor a tool's.
 func newPostData(j *job.Job, args *PostArgs) PostData {
 	d := PostData{Job: j, Args: args}
+	if args.Autoplay {
+		d.Autoplay = &Autoplay{File: args.Play}
+	}
 	if t := common.ToolByURL(args.Instruction); t != nil {
 		d.Tool = t
 		d.Instruction = t.Url

@@ -189,3 +189,41 @@ func TestDemoPageHasNoAdsAndItsCredit(t *testing.T) {
 		t.Error("another page: no ads, or a credit")
 	}
 }
+
+// A demo item's page says the item's title and shows its poster, as its row
+// in the menu does: an archive's torrent is named by its identifier and its
+// first frame may be black, a stock file by its file name. Without them, and
+// on any other page, the resource's own name and picture.
+func TestDemoPageTitleAndPoster(t *testing.T) {
+	tpl := resourceTemplates(t)
+	render := func(demo *common.DemoExample) (title, main string) {
+		gd := intentPage("", false)
+		gd.Demo = demo
+		ctx := pageContext("en", gd)
+		return strings.TrimSpace(execute(t, tpl, "title", ctx)), execute(t, tpl, "main", ctx)
+	}
+	title, main := render(&common.DemoExample{Kind: "page", Title: "Example film", Poster: "/pub/demo/page.jpg"})
+	if !strings.HasSuffix(title, "| Example film") {
+		t.Errorf("title %q, want the item's", title)
+	}
+	for _, want := range []string{
+		`<img src="/pub/demo/page.jpg" alt="Example film"`,
+		`title="Example film"`,
+	} {
+		if !strings.Contains(main, want) {
+			t.Errorf("an item with a title and a poster: no %s", want)
+		}
+	}
+	if strings.Contains(main, "/lib/poster/") {
+		t.Error("the item's page still asks for the resource's poster")
+	}
+	for name, demo := range map[string]*common.DemoExample{
+		"an item without them": {Kind: "page"},
+		"another page":         nil,
+	} {
+		title, main := render(demo)
+		if !strings.HasSuffix(title, "| Sintel") || !strings.Contains(main, `<img src="/lib/poster/`+intentHash+`/480.jpg" alt="Sintel"`) {
+			t.Errorf("%s: title %q, or not the resource's poster and name", name, title)
+		}
+	}
+}

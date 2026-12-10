@@ -18,14 +18,14 @@ func TestParseDemoExamples(t *testing.T) {
 	hook := logtest.NewGlobal()
 	good := `{"kind":"torrent","url":"magnet:?xt=urn:btih:` + v1Hash + `","credit":"Example · CC BY 3.0","license":"https://example.net/by/3.0/"},` +
 		`{"kind":"page","url":"https://example.org/details/one","hash":"` + pageHash + `"},` +
-		`{"kind":"file","url":"https://example.org/one.mp4"},` +
-		`{"kind":"post","platform":"example","url":"https://example.org/p/1"}`
+		`{"kind":"file","url":"https://example.org/one.mp4","title":"Example clip","poster":"/pub/demo/file.jpg","id":"` + strings.ToUpper(linkID) + `"},` +
+		`{"kind":"post","platform":"example","url":"https://example.org/p/1","play":"/One/one.mp4"}`
 	got := ParseDemoExamples(`[` + good + `]`)
 	want := []DemoExample{
 		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + v1Hash, Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/"},
 		{Kind: "page", URL: "https://example.org/details/one", Hash: pageHash},
-		{Kind: "file", URL: "https://example.org/one.mp4"},
-		{Kind: "post", URL: "https://example.org/p/1", Platform: "example"},
+		{Kind: "file", URL: "https://example.org/one.mp4", Title: "Example clip", Poster: "/pub/demo/file.jpg", ID: strings.ToUpper(linkID)},
+		{Kind: "post", URL: "https://example.org/p/1", Platform: "example", Play: "/One/one.mp4"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("good list:\n got %+v\nwant %+v", got, want)
@@ -46,6 +46,15 @@ func TestParseDemoExamples(t *testing.T) {
 		{`{"kind":"file","url":"https://example.org/secret/f.mp4","credit":"<b>Example</b>"}`, "credit"},
 		{`{"kind":"file","url":"https://example.org/secret/g.mp4","license":"http://example.net/by/3.0/"}`, "license"},
 		{`{"kind":"page","url":"https://example.org/secret/nolabel","hash":"` + pageHash + `","credit":"` + strings.Repeat("a", 81) + `"}`, "credit"},
+		{`{"kind":"file","url":"https://example.org/secret/t.mp4","title":"<i>Example</i>"}`, "title"},
+		{`{"kind":"file","url":"https://example.org/secret/u.mp4","title":"` + strings.Repeat("a", 81) + `"}`, "title"},
+		{`{"kind":"file","url":"https://example.org/secret/v.mp4","poster":"https://example.org/secret/p.jpg"}`, "poster"},
+		{`{"kind":"file","url":"https://example.org/secret/w.mp4","poster":"/pub/../secret/p.jpg"}`, "poster"},
+		{`{"kind":"file","url":"https://example.org/secret/x.mp4","poster":"javascript:alert(1)"}`, "poster"},
+		{`{"kind":"file","url":"https://example.org/secret/y.mp4","id":"` + linkID[1:] + `"}`, "id"},
+		{`{"kind":"file","url":"https://example.org/secret/z.mp4","play":"One/one.mp4"}`, "play"},
+		{`{"kind":"file","url":"https://example.org/secret/za.mp4","play":"/One/\u0007.mp4"}`, "play"},
+		{`{"kind":"file","url":"https://example.org/secret/zb.mp4","play":"/` + strings.Repeat("a", 512) + `"}`, "play"},
 		{`"https://example.org/secret/str"`, "json"},
 	}
 	entries := []string{`{"kind":"page","url":"https://example.org/first","hash":"` + strings.ToUpper(pageHash) + `"}`}
@@ -123,24 +132,29 @@ func TestDemoExamplesStartLine(t *testing.T) {
 }
 
 // pageHash is the torrent behind the page examples here.
-const pageHash = "0123456789abcdef0123456789abcdef01234567"
+const (
+	pageHash = "0123456789abcdef0123456789abcdef01234567"
+	linkID   = "fedcba9876543210fedcba9876543210fedcba98"
+)
 
-// A resource is a demo example's -- no ads on its page, the example's credit
-// shown -- by its id alone: a torrent item's infohash (any case, any magnet
-// form of it) or the hash a page item carries. Nothing else: not another
-// torrent, not a page's address, not a file or a post item.
+// A resource is a demo example's -- no ads on its page, the example's credit,
+// title and poster shown -- by its id alone, as the values give it: a torrent
+// item's infohash (any case, any magnet form of it), the hash a page item
+// carries, or any item's id (a link's resource id). Nothing else: not another
+// torrent, not an address, not a hash on a file or a post item.
 func TestDemoOf(t *testing.T) {
 	const other = "89abcdef0123456789abcdef0123456789abcdef"
 	ex := []DemoExample{
 		{Kind: "torrent", URL: "magnet:?xt=urn:btih:" + strings.ToUpper(v1Hash) + "&dn=Demo", Credit: "Example · CC BY 3.0"},
 		{Kind: "page", URL: "https://example.org/details/one", Hash: strings.ToUpper(pageHash)},
 		{Kind: "file", URL: "https://example.org/" + other + ".mp4", Hash: other},
-		{Kind: "post", Platform: "example", URL: "https://example.org/p/" + other, Hash: other},
+		{Kind: "post", Platform: "example", URL: "https://example.org/p/" + other, Hash: other, ID: strings.ToUpper(linkID)},
 	}
 	for id, want := range map[string]string{
 		v1Hash:                            "torrent",
 		strings.ToUpper(v1Hash):           "torrent",
 		pageHash:                          "page",
+		linkID:                            "post",
 		other:                             "",
 		"":                                "",
 		"https://example.org/details/one": "",

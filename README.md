@@ -249,9 +249,10 @@ the list has the platform and 404 otherwise (`docs/tool_pages.md`, "Страни
 examples, a JSON list in the order shown:
 
 ```json
-[{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…"},
- {"kind": "page", "url": "https://…", "hash": "<40 hex>"},
- {"kind": "file", "url": "https://…"},
+[{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…",
+  "title": "…", "poster": "/pub/demo/torrent.jpg"},
+ {"kind": "page", "url": "https://…", "hash": "<40 hex>", "play": "/<dir>/<file>.mp4"},
+ {"kind": "file", "url": "https://…", "id": "<40 hex>"},
  {"kind": "post", "platform": "<a name of the platform list>", "url": "https://…"}]
 ```
 
@@ -261,7 +262,12 @@ the infohash of the torrent behind it, which rest-api gives for the page. `credi
 characters, no `<>{}`) links to `license` and is shown on the item's page
 only, under its header, never in the menu: so only the torrent items (`torrent`,
 and a `page` by its `hash`) show one, and a `file` or `post` item has to be an
-example that asks for no credit. An
+example that asks for no credit, unless it names its page by `id` (the
+link's resource id, 40 hex). `title` (as `credit`) and `poster` (a path of
+this site under `/pub/`, a 2:3 picture) make the item's row in the menu, and
+its page's name and picture instead of the resource's own. Every item starts
+playing once loaded: `play` names the file (a path from the resource's root),
+otherwise the page's own choice. An
 entry that does not hold is skipped with a warning `demo example skipped`
 naming its index and field, never the address. The examples live in the
 deployment values, never in the code.

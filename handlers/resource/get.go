@@ -232,6 +232,15 @@ func (r *ExtendedResource) ShownName() string {
 	return strings.TrimSuffix(r.Name, path.Ext(r.Name))
 }
 
+// ShownName is the name the page says: a demo item's title when the values
+// give one (common.DemoOf: by the resource id alone), else the resource's.
+func (d *GetData) ShownName() string {
+	if d.Demo != nil && d.Demo.Title != "" {
+		return d.Demo.Title
+	}
+	return d.Resource.ShownName()
+}
+
 // IsClip: a post's video. Its one file is the clip itself, so the page's
 // title says no file of it.
 func (r *ExtendedResource) IsClip() bool {
