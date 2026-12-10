@@ -214,6 +214,19 @@ SELECT
   (SELECT count(*) FROM done) AS done_sessions;
 ```
 
+## View scripts that outlive their element
+
+`view-script-detached` (`lib/asyncView.js`, props `name` — the script's path
+without `.js` — and `started`): a view's script ran after its `<script>`
+element had left the document, its view rendered again while the script was
+still loading. Before 2026-12-10 `av()` threw on the missing parent and, as
+`executeScriptElements` runs a script once per page, that view never started
+on the page again: the demo's player stayed hidden behind "Starting the
+player" (owner, Chrome 158, `action/stream`). Now the view is started where
+it is in the document (`started: true`) or by the next render's
+`async:<name>` event. What renders the view again that early is not known:
+the count says how often, and on which script.
+
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and
