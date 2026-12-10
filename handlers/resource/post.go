@@ -155,6 +155,17 @@ type PostData struct {
 	Instruction      string
 	Tool             *common.Tool
 	ContinueWatching []*models.WatchHistory
+	// Autoplay is a demo item's submit (PostArgs.Autoplay): the log host puts
+	// its File, when named, and #action=stream on the redirect
+	// (partials/load/progress). A pointer the partial asks `has . "Autoplay"`
+	// of: other data render it too, with Args of their own.
+	Autoplay *Autoplay
+}
+
+// Autoplay is what a demo item starts once loaded: File, or the page's own
+// choice of file when empty.
+type Autoplay struct {
+	File string
 }
 
 func (s *Handler) post(c *gin.Context) {
@@ -253,6 +264,9 @@ func (s *Handler) keepsOwnAdds(c *gin.Context) bool {
 // an unknown instruction used to render neither the home body nor a tool's.
 func newPostData(j *job.Job, args *PostArgs) PostData {
 	d := PostData{Job: j, Args: args}
+	if args.Autoplay {
+		d.Autoplay = &Autoplay{File: args.Play}
+	}
 	if t := common.ToolByURL(args.Instruction); t != nil {
 		d.Tool = t
 		d.Instruction = t.Url

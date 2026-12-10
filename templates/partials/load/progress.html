@@ -32,13 +32,13 @@
      hidden input: those become query params of the redirect. */}}
 <div class="hidden progress-alert progress-alert-block mb-10 closeable relative z-10 w-full max-w-[680px] text-left" data-async-progress-log="{{ makeJobLogURL .Lang .Data.Job }}" data-async-target="main"
     {{- with .Data }}{{ if has . "Args" }}{{ with .Args.Query }} data-load-query="{{ . }}"{{ end }}{{ end }}{{ end }}
-    {{- with .Data }}{{ if has . "Args" }}{{ with .Args }}{{ if .Autoplay }} data-redirect-hash="action=stream"{{ end }}{{ end }}{{ end }}{{ end }}>
+    {{- with .Data }}{{ if has . "Autoplay" }} data-redirect-hash="action=stream"{{ end }}{{ end }}>
     {{- with .Data }}{{ if has . "Tool" }}{{ with .Tool }}
     <input type="hidden" name="tool" value="{{ .Url }}" />
     {{- end }}{{ end }}{{ end }}
-    {{- with .Data }}{{ if has . "Args" }}{{ with .Args }}{{ with .Play }}
+    {{- with .Data }}{{ if has . "Autoplay" }}{{ with .Autoplay.File }}
     <input type="hidden" name="file" value="{{ . }}" />
-    {{- end }}{{ end }}{{ end }}{{ end }}
+    {{- end }}{{ end }}{{ end }}
     {{ template "job/log" .Lang }}
     <div class="pt-3 justify-end flex hidden alert-close-wrapper">
         <a class="closeable-close close">{{ t .Lang "home.gotIt" }}</a>
