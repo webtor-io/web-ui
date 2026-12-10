@@ -278,9 +278,10 @@ say `example`.
 "Try the demo" is a menu of public examples the site can play, one per kind
 of input: a torrent, a web page with a torrent, a link to a video file and a
 public post of each platform named. The list is `DEMO_EXAMPLES` (README
-"Demo menu"), a JSON list of `{kind, url, platform, hash, credit, license}` in the
-deployment values: legal and stable examples only (official accounts, public
-domain, free licences); the code and fixtures say `example.org`.
+"Demo menu"), a JSON list of `{kind, url, platform, hash, id, title, poster,
+play, credit, license}` in the deployment values: legal and stable examples
+only (official accounts, public domain, free licences); the code and
+fixtures say `example.org`.
 
 - **What is shown** (`web.Helper.DemoExamples`, template `demoExamples`):
   `torrent` always; `page` and `file` with `LINKS`; a `post` with `LINKS`
@@ -290,7 +291,41 @@ domain, free licences); the code and fixtures say `example.org`.
   {{.Platform}}"), never the account that posted it. One item is the old
   single button; none is the `DEMO_MAGNET` torrent; more is a native
   `<details>` menu, each item a form of its own (`docs/uikit.html`, "Demo
-  menu"). No JavaScript.
+  menu"). It works without JavaScript; with it a click outside the open
+  menu and Esc close it (`lib/demoMenu.js`, wired once per window on the
+  document; the native `<details>` closed by its own button only).
+- **A row is poster, title, kind** (owner, 2026-12-10, the "rich popup" of
+  three layouts). `title` (up to 80 characters, no `<>{}`) is the content's
+  name, not translated; `poster` is a picture of this site, a path under
+  `/pub/` (`.jpg`, `.png`, `.webp`; anything else skips the item,
+  `field=poster`), shown 40×60 (2:3). The deployment ships the files with
+  the chart's `public` files (helmfile `values/web-ui/pub/demo/`, 320×480).
+  Without a title the row is the kind alone, as before. Not from
+  enrichment: of the five items of 2026-12-09 two had nothing to enrich
+  from (an archive's identifier with a black first frame, a stock file's
+  name with no picture).
+- **The item's page says the same** (`GetData.ShownName`,
+  `GetResourcePosterURL`): the header, `<title>` and `og:title` of a page
+  without enrichment use the item's `title`, and the header's picture is
+  its `poster`. A page is an item's by `common.DemoOf`, the id alone: a
+  `file` or `post` item names its resource `id` (40 hex) in the values,
+  stable for every visitor (checked 2026-12-09) but a function of the
+  link's source key and version: when the source changes the page has a new
+  id and shows its own name and picture again until the values follow.
+- **The item starts playing** (`autoplay=1`, and `play`, the path of the
+  file, when the values name one; without it the page's own choice of
+  file). The log host of that submit carries them as hidden inputs
+  (`partials/load/progress`), which the redirect turns into
+  `?autoplay=1&file=…`, as `?tool=` rides: never the load job, whose log is
+  replayed to whoever loads the same torrent. The page, asked with
+  `?autoplay=1` and a file to show, renders `data-autoplay`, and
+  `app/resource/get.js` presses Watch as for `#action=stream`. In the
+  markup, not read off the address: the home form's redirect reaches the
+  history after the view has run, and without a fragment (`async.js`). The
+  player autoplays as it does for every start; a browser that refuses
+  sound without a tap (an iPhone) leaves it paused with its play button.
+  `autoplay=1` stays in the address: a reload starts again, the existing
+  `hasJob` guard keeps a swap of the view from starting twice.
 - **The sign-in gate is unchanged.** Each item posts to `/` like the field:
   for a guest that is an add to their own session, a torrent through
   `session.AddResource`, a link through the `?own=` token of its job's
@@ -322,11 +357,9 @@ domain, free licences); the code and fixtures say `example.org`.
 - **Credit.** A free licence asks for one (CC BY): `credit` is shown as
   written in the values, linked to `license`, under the header of the
   example's resource page (`data-demo-credit`), where the work is shown --
-  for the torrents above only. The menu says the kind and nothing else
-  (owner, 2026-12-09: the credit on the page is enough). A `file` or `post`
-  item's page is the link's and carries no credit, so such an item has to be
-  an example that asks for none (an official account, public domain). No
-  film titles in it.
+  for the torrents above and for a `file` or `post` item with its `id`. The
+  menu never shows it (owner, 2026-12-09: the credit on the page is
+  enough). No film titles in it.
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.
