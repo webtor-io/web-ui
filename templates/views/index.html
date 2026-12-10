@@ -259,7 +259,7 @@
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}
                 </summary>
-                <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 w-80 max-w-[calc(100vw-2rem)] p-2 shadow-lg mb-2 text-left">
+                <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 w-[26rem] max-w-[calc(100vw-2rem)] p-2 shadow-lg mb-2 text-left">
                     {{ range $demos }}
                     <li>
                         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main" class="flex flex-col items-stretch gap-0 p-0">
@@ -269,7 +269,7 @@
                             <button type="submit" class="w-full flex items-center gap-3 text-left px-2 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>
                                 {{- if .Poster }}<img src="{{ .Poster }}" alt="" width="40" height="60" loading="lazy" class="w-10 h-[60px] shrink-0 rounded-md object-cover bg-w-card border border-w-line">{{ end -}}
                                 <span class="flex flex-col min-w-0">
-                                    {{- with .Title }}<span class="text-sm font-medium text-w-text truncate">{{ . }}</span>{{ end -}}
+                                    {{- with .Title }}<span class="text-sm font-medium text-w-text line-clamp-2">{{ . }}</span>{{ end -}}
                                     <span class="{{ if .Title }}text-xs text-w-muted {{ end }}truncate">{{ if eq .Kind "post" }}{{ tp $.Lang "home.demo.post" "Platform" .Label }}{{ else }}{{ t $.Lang (printf "home.demo.%s" .Kind) }}{{ end }}</span>
                                 </span>
                             </button>
