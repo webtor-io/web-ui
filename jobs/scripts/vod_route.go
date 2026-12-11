@@ -67,6 +67,10 @@ const (
 	vodRerouteUnserved = "unserved_audio" // audio nginx-vod serves none of: silence on nginx-vod
 	vodRerouteHEVC     = "hevc"           // HEVC the declaration does not cover
 	vodRerouteFallback = "fallback"       // a restart after the browser failed the file
+
+	// Video nginx-vod serves none of (MPEG-4 Part 2, H.263, VP9...): it
+	// serves the audio alone, under a black picture.
+	vodRerouteUnservedVideo = "unserved_video"
 )
 
 // vodVideoCodecs are the video codecs nginx-vod's HLS serves (ffprobe names).
@@ -99,10 +103,10 @@ func vodReroute(mp *api.MediaProbe, decl models.DecodeRequest) string {
 	// HEVC.
 	answered := decl.Decode != "" && decl.Decode != models.DecodeUnknown
 	// MPEG-TS unless the first video nginx-vod serves is not H.264.
-	ts := true
+	ts, unserved := true, false
 	for _, st := range mp.Streams {
 		if st.CodecType == "video" && vodVideoCodecs[st.CodecName] {
-			ts = st.CodecName == "h264"
+			ts, unserved = st.CodecName == "h264", false
 			if st.CodecName == "hevc" && answered {
 				if !decl.Declares("hevc8") {
 					return vodRerouteHEVC
@@ -113,6 +117,14 @@ func vodReroute(mp *api.MediaProbe, decl models.DecodeRequest) string {
 			}
 			break
 		}
+		// Cover art is not a picture to lose: the transcoder skips it too
+		// (content-transcoder services/hls.go, mjpeg and png).
+		if st.CodecType == "video" && st.CodecName != "mjpeg" && st.CodecName != "png" {
+			unserved = true
+		}
+	}
+	if unserved {
+		return vodRerouteUnservedVideo
 	}
 	audio := false
 	for _, st := range mp.Streams {
