@@ -3,6 +3,8 @@ package enrich
 import (
 	"testing"
 
+	ra "github.com/webtor-io/rest-api/services"
+
 	"github.com/webtor-io/web-ui/services/tmdb"
 )
 
@@ -53,6 +55,14 @@ func TestAcceptableTMDBMatch(t *testing.T) {
 		{"00", "Music Videos That Defined the 00s", false, "numeric query, no shared token"},
 		{"R", "Dhurandhar: The Revenge", false, "single short query, no shared token"},
 		{"v34", "Creep", false, "single short query, no shared token"},
+		{"e3-test", "Sample Feature Film", false, "a code and one word: a file label, not a title"},
+
+		// === Accept: a code token, the result carries it or the words ===
+		{"Movie 3D", "Movie 3D", true, "exact, with a code token"},
+		{"Movie 3D", "Movie", true, "the word matches, half the query"},
+		{"B4KER", "B4KER", true, "a single code token, exact"},
+		{"Movie3", "Movie³", true, "superscript folded to a digit"},
+		{"Le Petit Village 3D", "The Small Village", true, "three words beside the code: confident, localized match kept"},
 
 		// === Accept: confident (multi-token) query — localized / aka
 		// matches MUST survive even with zero token overlap ===
@@ -104,6 +114,7 @@ func TestIsRejectableMatch(t *testing.T) {
 		{"01", "0187 UFO", true, "leading-zero numeric + no overlap"},
 		{"0006", "Five Couple To Marry, Or Not?", true, "leading-zero numeric"},
 		{"v34", "Creep", true, "short single-token query, no overlap"},
+		{"e3-test", "Sample Feature Film", true, "a code and one word, no overlap (cleanup-matches detaches it)"},
 		// Legit matches must be kept.
 		{"1917", "1917", false, "exact numeric"},
 		{"The Matrix", "The Matrix", false, "exact"},
@@ -116,5 +127,18 @@ func TestIsRejectableMatch(t *testing.T) {
 			t.Errorf("IsRejectableMatch(%q, %q) = %v, want %v (%s)",
 				c.query, c.result, got, c.want, c.why)
 		}
+	}
+}
+
+// A direct link's only file is named by its source: "/e3-test.mp4" (a 60 s
+// test pattern) parses to the title "e3-test", and TMDB's first result for
+// that search was an unrelated 1973 film, taken as a match (2026-12-11).
+func TestFileLabelIsNotAMatch(t *testing.T) {
+	ti, err := parseItem(&ra.ListItem{PathStr: "/e3-test.mp4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if acceptableTMDBMatch(ti.Title, &tmdb.SearchResult{Title: "Sample Feature Film"}) {
+		t.Errorf("title %q accepted an unrelated result", ti.Title)
 	}
 }

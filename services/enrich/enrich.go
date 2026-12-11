@@ -1634,6 +1634,15 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		if md == nil {
 			continue
 		}
+		// The title guard holds for every mapper's search, not only
+		// TMDB's: OMDB and Kinopoisk take their first result too, so a
+		// weak title TMDB refused would come back from them unchecked
+		// (a direct link's "/e3-test.mp4", 2026-12-11). See
+		// acceptableTMDBMatch for what is weak and what is trusted.
+		if IsRejectableMatch(vc.Title, md.Title) {
+			log.WithField("mapper", m.GetName()).WithField("title", vc.Title).Info("rejected a match unrelated to a weak title")
+			continue
+		}
 		// Try to upgrade through higher-priority mappers using the
 		// videoID just resolved. The most common payoff is the
 		// Kinopoisk-only-resolvable Russian-titled torrents whose
