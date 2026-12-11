@@ -10,8 +10,8 @@ import { t, tf } from '../../i18n';
 // dispatches `SHOW_MODAL` into the parent discover reducer when a card is
 // clicked, which hands control back to the existing StreamModal flow.
 //
-// The section hides itself entirely when the feature flag is off (the
-// server returns 404 on /discover/ai/chips and we flip to `disabled`).
+// The section hides itself entirely when the feature is off (the server
+// renders window._aiEnabled = false and we flip to `disabled`).
 
 // formatRelativeReset turns a future unix-seconds timestamp into a
 // localised "in 10h 30m" / "через 10ч 30мин" string. Returns:

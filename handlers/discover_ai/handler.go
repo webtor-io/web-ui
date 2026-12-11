@@ -3,8 +3,8 @@
 //
 // HTTP contract
 //
-//	GET  /discover/ai/chips                  → 200 { chips, generated_at, tier, remaining_quota }
-//	POST /discover/ai/chips/refresh          → 200 same shape, consumes 1 quota unit
+//	GET  /discover/ai/chips/stream           → text/event-stream (SSE)
+//	POST /discover/ai/chips/refresh          → 200 { chips, generated_at, tier, remaining_quota }, consumes 1 quota unit
 //	GET  /discover/ai/recommend/stream       → text/event-stream (SSE)
 //	GET  /discover/ai/refine/stream          → text/event-stream (SSE), with history
 //
@@ -64,7 +64,6 @@ func RegisterHandler(r *gin.Engine, svc rec.Service) {
 	h := &Handler{svc: svc}
 	gr := r.Group("/discover/ai")
 	gr.Use(auth.HasAuth)
-	gr.GET("/chips", h.getChips)
 	gr.GET("/chips/stream", metrics.Streaming, h.getChipsStream)
 	gr.POST("/chips/refresh", h.refreshChips)
 	gr.GET("/recommend/stream", metrics.Streaming, h.recommendStream)
@@ -116,8 +115,7 @@ type errorBody struct {
 	ResetAt      int64  `json:"reset_at,omitempty"`
 }
 
-// chipsResponseBody is the JSON shape returned by both GET /chips and
-// POST /chips/refresh so the frontend can use a single parser.
+// chipsResponseBody is the JSON shape POST /chips/refresh returns.
 // DailyQuota is the per-day cap for the user's current tier — sent
 // alongside RemainingQuota so the UI can render "N / M left" without a
 // second round trip.
@@ -130,42 +128,6 @@ type chipsResponseBody struct {
 }
 
 // --- Level 1: gin handlers ---
-
-func (h *Handler) getChips(c *gin.Context) {
-	// A cache miss is a paid LLM call, so a GET from another site must not
-	// make one: the same _csrf query check as the streams below.
-	if token := c.Query("_csrf"); token == "" || token != csrf.GetToken(c) {
-		c.String(http.StatusForbidden, "CSRF token mismatch")
-		return
-	}
-	user := auth.GetUserFromContext(c)
-	tier := tierFromClaims(claims.GetFromContext(c))
-	clock, locale := readClockLocaleFromQuery(c)
-
-	resp, err := h.svc.GenerateChips(c.Request.Context(), rec.ChipsRequest{
-		UserID: user.ID,
-		Tier:   tier,
-		Locale: locale,
-		Clock:  clock,
-	})
-	if err != nil {
-		h.writeServiceError(c, err, tier)
-		return
-	}
-
-	remaining, rerr := h.svc.Remaining(c.Request.Context(), user.ID, tier)
-	if rerr != nil {
-		log.WithError(rerr).WithField("feature", "ai_rec").Warn("remaining quota lookup failed")
-		remaining = -1
-	}
-	c.JSON(http.StatusOK, chipsResponseBody{
-		Chips:          resp.Chips,
-		GeneratedAt:    resp.GeneratedAt,
-		Tier:           resp.Tier,
-		RemainingQuota: remaining,
-		DailyQuota:     h.svc.DailyQuota(tier),
-	})
-}
 
 func (h *Handler) refreshChips(c *gin.Context) {
 	user := auth.GetUserFromContext(c)

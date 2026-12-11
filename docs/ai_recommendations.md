@@ -187,7 +187,7 @@ may have consumed additional unreported tokens. No deployment followed this prob
 
 ```
 Discover mount
-  └→ GET /discover/ai/chips                  (Redis 4h TTL, no quota)
+  └→ EventSource: GET /discover/ai/chips/stream (Redis 4h TTL, no quota)
      └→ 6 chips appear
         │  • cold-start user (no history AND empty watchlist) → static set
         │    from default_chips.go
