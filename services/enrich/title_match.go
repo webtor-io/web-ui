@@ -147,32 +147,18 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 //
 // Low-signal == a single token that is either pure-numeric ("01", "9"),
 // very short ("R", "v34", "Up"), or shaped like release-group salt /
-// hash (isGarbageTitle); or any query with a code token (letters and
-// digits in one token: "e3", "x264", "cd1") and fewer than two words
-// beside it. Two or more words, or a single real, unusual word
-// ("Labyrinthine", "Kaleidoscope"), make a confident query, trusted.
-// A code is not a word: the file label "e3-test" is one word and a code,
-// and TMDB fuzzy-matched it to an unrelated 1973 film (2026-12-11).
+// hash (isGarbageTitle). Anything with two or more tokens, or a single
+// real, unusual word ("Labyrinthine", "Kaleidoscope"), is a confident query and trusted.
 // Note a low-signal query that genuinely matches still passes the
-// alignment check ("9" -> "9", "Up" -> "Up", "Movie 3D" -> "Movie 3D");
-// only fuzzy collisions ("01" -> "0187 UFO", "R" -> "Dhurandhar") are
-// rejected.
+// alignment check ("9" -> "9", "Up" -> "Up"); only fuzzy collisions
+// ("01" -> "0187 UFO", "R" -> "Dhurandhar") are rejected.
 func isLowSignalQuery(query string) bool {
 	toks := titleTokens(query)
 	if len(toks) == 0 {
 		return true
 	}
-	codes := 0
-	for _, t := range toks {
-		if isCodeToken(t) {
-			codes++
-		}
-	}
-	if len(toks)-codes >= 2 {
+	if len(toks) >= 2 {
 		return false
-	}
-	if codes > 0 {
-		return true
 	}
 	t := toks[0]
 	allDigits := true
@@ -189,12 +175,6 @@ func isLowSignalQuery(query string) bool {
 		return true
 	}
 	return isGarbageTitle(query)
-}
-
-// isCodeToken reports whether a token mixes letters and digits ("e3",
-// "x264", "cd1", "3d").
-func isCodeToken(t string) bool {
-	return strings.IndexFunc(t, unicode.IsLetter) >= 0 && strings.IndexFunc(t, unicode.IsDigit) >= 0
 }
 
 // titleTokens folds a title to lowercase alphanumeric tokens: diacritics

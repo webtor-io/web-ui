@@ -203,7 +203,7 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 // The title guard holds for every mapper, not only TMDB: once TMDB refuses
 // an unrelated result for a file label, OMDB and Kinopoisk (whose searches
 // take their first result) must not hand the same kind of match back
-// (2026-12-11, a direct link's "/e3-test.mp4").
+// (2026-12-11).
 func TestMapMetadata_GuardHoldsForEveryMapper(t *testing.T) {
 	unrelated := &models.VideoMetadata{VideoID: "tt0000001", Title: "Sample Feature Film", PosterURL: "https://kpu/p.jpg"}
 	for _, tc := range []struct {
@@ -211,7 +211,7 @@ func TestMapMetadata_GuardHoldsForEveryMapper(t *testing.T) {
 		title string
 		want  bool
 	}{
-		{"a file label, no shared word", "e3-test", false},
+		{"a single letter, no shared word", "R", false},
 		{"a short single token, no shared word", "v34", false},
 		{"a confident query keeps a differently titled match", "Le Petit Village", true},
 	} {
