@@ -120,15 +120,30 @@ func magnetCountdown(tp func(string, map[string]any) string, left time.Duration)
 	return fmt.Sprintf("%d:%02d", sec/60, sec%60)
 }
 
-// countdown redraws the job status line every second until ctx ends or the
-// deadline passes; stop() ends it early.
-func countdown(ctx context.Context, j *job.Job, tp func(string, map[string]any) string, until time.Time) (stop func()) {
+// countdownQuiet: how long a wait on rest-api goes without a number. Most
+// links and magnets answer within seconds, and "Checking the link 57 s" on a
+// home page that opened at 12 s promised a minute (demo audit, 2026-12): the
+// step's line and its running bar say enough until then.
+const countdownQuiet = 10 * time.Second
+
+// countdownLine is the status line at now: nothing before from, then the
+// seconds left until until.
+func countdownLine(tp func(string, map[string]any) string, now, from, until time.Time) string {
+	if now.Before(from) {
+		return ""
+	}
+	return magnetCountdown(tp, until.Sub(now))
+}
+
+// countdown redraws the job status line every second from `from` until ctx
+// ends or the deadline passes; stop() ends it early.
+func countdown(ctx context.Context, j *job.Job, tp func(string, map[string]any) string, from, until time.Time) (stop func()) {
 	cctx, cancel := context.WithCancel(ctx)
 	go func() {
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 		for {
-			if line := magnetCountdown(tp, time.Until(until)); line != "" {
+			if line := countdownLine(tp, time.Now(), from, until); line != "" {
 				j.StatusUpdate(line)
 			}
 			select {
@@ -308,8 +323,8 @@ func (s *LoadScript) storeWaiting(ctx context.Context, j *job.Job, body []byte, 
 	}
 	wctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
-	stop := countdown(wctx, j, s.tp, time.Now().Add(wait))
 	started := time.Now()
+	stop := countdown(wctx, j, s.tp, started.Add(countdownQuiet), started.Add(wait))
 	res, err = s.api.StoreResourceWithLink(wctx, s.c.ApiClaims, body, pick)
 	stop()
 	return res, time.Since(started), wait > MagnetWaitDefault, err
@@ -345,9 +360,11 @@ func (s *LoadScript) debugMagnet(ctx context.Context, j *job.Job, mode string) e
 		return &MagnetError{Kind: "private", Cause: fmt.Errorf("%w url=debug", api.ErrPrivateMagnet)}
 	}
 	if mode != "magnet_invalid" {
+		// The whole countdown, no quiet start: it is what is looked at.
 		wait := 8 * time.Second
 		cctx, cancel := context.WithTimeout(ctx, wait)
-		stop := countdown(cctx, j, s.tp, time.Now().Add(wait))
+		now := time.Now()
+		stop := countdown(cctx, j, s.tp, now, now.Add(wait))
 		<-cctx.Done()
 		stop()
 		cancel()

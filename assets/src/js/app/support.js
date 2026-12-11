@@ -1,4 +1,5 @@
 import av from '../lib/av';
+import { turnstileLanguage } from '../lib/turnstileLang';
 
 // data-required marks a field mandatory whenever shown; data-required-select
 // narrows that to the listed causes (the infohash is shown for questions too,
@@ -43,7 +44,8 @@ function renderTurnstile(container) {
     if (!sitekey) return;
     function doRender() {
         if (typeof turnstile !== 'undefined') {
-            turnstile.render(el, { sitekey });
+            // In the page's language, as the job-start widget (lib/turnstileLang.js).
+            turnstile.render(el, { sitekey, language: turnstileLanguage() });
         } else {
             setTimeout(doRender, 100);
         }

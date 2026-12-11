@@ -67,3 +67,31 @@ func TestMagnetCountdown(t *testing.T) {
 		}
 	}
 }
+
+// A wait on rest-api (a link being checked, a magnet resolving) says no
+// number for its first ten seconds: most answer within them, and "57 s" on a
+// link that opened at 12 promised a minute. Then the seconds left, as ever.
+func TestCountdownLine_QuietStart(t *testing.T) {
+	start := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	from, until := start.Add(countdownQuiet), start.Add(MagnetWaitDefault)
+	cases := []struct {
+		at   time.Duration
+		want string
+	}{
+		{0, ""},
+		{3 * time.Second, ""},
+		{9*time.Second + 900*time.Millisecond, ""},
+		{10 * time.Second, "job.magnetCountdown{Seconds=50}"},
+		{43 * time.Second, "job.magnetCountdown{Seconds=17}"},
+		{MagnetWaitDefault, ""},
+	}
+	for _, c := range cases {
+		if got := countdownLine(tpStub, start.Add(c.at), from, until); got != c.want {
+			t.Errorf("at %s: got %q, want %q", c.at, got, c.want)
+		}
+	}
+	// The ten-minute retry the same way: m:ss once it speaks.
+	if got := countdownLine(tpStub, start.Add(countdownQuiet), from, start.Add(MagnetWaitLong)); got != "9:50" {
+		t.Errorf("long wait at 10 s: got %q, want 9:50", got)
+	}
+}
