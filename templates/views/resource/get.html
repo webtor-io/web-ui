@@ -355,9 +355,20 @@
              poster. The title block is display: contents there, so its head
              and the description are grid items, placed in turn under the
              poster row (no empty row when there is no description); the status
-             is order-last. From sm the block is one cell again, as before. */}}
-        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] sm:grid-cols-[140px_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] gap-x-3 sm:gap-x-5 gap-y-3.5 sm:gap-y-3">
-            <div class="col-[1/2] row-start-1 sm:row-[1/4] self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
+             is order-last.
+             From sm no grid (owner, 2026-12-11: no empty space under the poster
+             on a desktop): the header is flow-root and the poster floats left,
+             140 px with 20 px right and 12 px bottom margin. Its other boxes --
+             the flex rows, the clamped plot, the status's .tx, the action row,
+             each a formatting context of its own -- stand beside the poster
+             when they start beside it, and take the full width under it after.
+             The 12 px before the status and the actions is padding, not margin:
+             a margin collapsed with the source row's mb-2 (a link's status went
+             8 px up). The actions' bottom padding and the header's -mb-3 cancel
+             out, so a header the poster outgrows ends at the poster, not 12 px
+             under it at the end of its margin. */}}
+        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-3.5 sm:flow-root sm:-mb-3">
+            <div class="col-[1/2] row-start-1 sm:float-left sm:w-[140px] sm:mr-5 sm:mb-3 self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
                 <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
                     <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ . | getEnrichedTitle }}</div>
                 </div>
@@ -451,11 +462,11 @@
                 {{ end }}
             </div>
             {{ if .TorrentStatus }}
-            <div class="col-[1/-1] max-sm:order-last sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
+            <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:border-t-0">
                 {{ template "resource/status_container" $ }}
             </div>
             {{ end }}
-            <div class="col-[1/-1] sm:col-[2/3] sm:row-start-3 min-w-0">
+            <div class="col-[1/-1] min-w-0 sm:py-3">
                 <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                     {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                     {{- if or (not .Resource.Link) linkVaultEnabled }}
@@ -495,15 +506,15 @@
         {{/* The same grid as the enriched header's: the status block between
              the title and the actions; on a phone the title and the source row
              beside the poster, a clip's description, the actions and the
-             status under it at full width. */}}
-        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] sm:grid-cols-[140px_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] gap-x-3 sm:gap-x-5 gap-y-3.5 sm:gap-y-3">
+             status under it at full width; from sm the floated poster. */}}
+        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-3.5 sm:flow-root sm:-mb-3">
             <!-- Poster slot: shows the per-resource thumbnail when one
                  exists (generated during stream/download), otherwise the
                  onerror handler hides the <img> and the gradient
                  placeholder underneath shows through. Same picture as
                  the OG share preview, so a visitor arriving via a
                  shared link sees consistent artwork. -->
-            <div class="col-[1/2] row-start-1 sm:row-[1/4] self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
+            <div class="col-[1/2] row-start-1 sm:float-left sm:w-[140px] sm:mr-5 sm:mb-3 self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
                 <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
                     <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ .ShownName }}</div>
                 </div>
@@ -534,11 +545,11 @@
                 {{ with .Resource.Link }}{{ with .Desc }}<p data-plot-clamp class="col-[1/-1] text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}{{ end }}
             </div>
             {{ if .TorrentStatus }}
-            <div class="col-[1/-1] max-sm:order-last sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
+            <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:border-t-0">
                 {{ template "resource/status_container" $ }}
             </div>
             {{ end }}
-            <div class="col-[1/-1] sm:col-[2/3] sm:row-start-3 min-w-0">
+            <div class="col-[1/-1] min-w-0 sm:py-3">
                 <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                     {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                     {{- if or (not .Resource.Link) linkVaultEnabled }}
