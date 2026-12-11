@@ -288,3 +288,31 @@ func TestClipPageIsALinkPage(t *testing.T) {
 		}
 	}
 }
+
+// A line said in place of the pledge button (vault.LinkRefusal) wraps inside
+// the row: the slot is shrink-0, and without max-w-full the line stretched it
+// to one 1100 px line in a 690 px row, cut mid-word by the card's clip
+// (2026-12-11). Both slots: the link layout and the torrent one.
+func TestPledgeSlotWrapsItsLine(t *testing.T) {
+	tpl := resourceTemplates(t)
+	if _, err := tpl.Parse(`{{ define "vault/button" }}[vault]{{ end }}`); err != nil {
+		t.Fatal(err)
+	}
+	tpl = tpl.Funcs(template.FuncMap{"isDemoMagnet": func(string) bool { return false }, "linkVaultEnabled": func() bool { return true }})
+	slot := regexp.MustCompile(`id="pledge-button" class="([^"]*)"`)
+	for _, link := range []*api.ResourceLink{nil, {Kind: "direct", Host: "files.example.org", Strong: true}} {
+		gd := intentPage("", false)
+		gd.Vault = true
+		if link != nil {
+			gd.Args.ID, gd.Resource.ID, gd.Resource.MagnetURI = linkPageID, linkPageID, ""
+			gd.Resource.Link = link
+		}
+		m := slot.FindStringSubmatch(execute(t, tpl, "main", pageContext("en", gd)))
+		if m == nil {
+			t.Fatalf("link=%v: no #pledge-button", link != nil)
+		}
+		if !strings.Contains(" "+m[1]+" ", " max-w-full ") {
+			t.Errorf("link=%v: #pledge-button class %q: a refusal line would not wrap", link != nil, m[1])
+		}
+	}
+}
