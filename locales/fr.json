@@ -191,6 +191,7 @@
     "auth.password.tooShort": "Le mot de passe doit contenir au moins 8 caractères.",
     "auth.logout.title": "Déconnexion",
     "auth.logout.subtitle": "Nous vous déconnectons de votre compte",
+    "auth.logout.confirm": "Vous déconnecter de votre compte dans ce navigateur ?",
     "auth.logout.loginAgain": "se reconnecter",
     "auth.logout.goHome": "aller à l'accueil",
     "auth.verify.title": "Vérification",

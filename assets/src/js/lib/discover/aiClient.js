@@ -118,26 +118,6 @@ function withTimeout(signal, ms) {
     };
 }
 
-// fetchChips — GET /discover/ai/chips.
-// Does not consume quota; the server reads from its distributed cache.
-export async function fetchChips({ signal } = {}) {
-    const { day, hour } = currentClock();
-    const locale = currentLocale();
-    const params = new URLSearchParams({ day, hour: String(hour), locale });
-    const t = withTimeout(signal, AI_TIMEOUT_MS);
-    try {
-        const resp = await fetch(`/discover/ai/chips?${params.toString()}`, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            signal: t.signal,
-        });
-        if (!resp.ok) await parseError(resp);
-        return await resp.json();
-    } finally {
-        t.cancel();
-    }
-}
-
 // refreshChips — POST /discover/ai/chips/refresh.
 // Explicit user action; consumes 1 quota unit.
 export async function refreshChips({ signal } = {}) {

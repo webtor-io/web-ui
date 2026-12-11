@@ -28,6 +28,8 @@ import (
 const (
 	linkHash = "89abcdef0123456789abcdef0123456789abcdef"
 	demoHash = "fedcba9876543210fedcba9876543210fedcba98"
+	// linkID is a link-class resource ID (torrent-store links.Prefix).
+	linkID = "a71016d624820123456789abcdef0123456789ab"
 )
 
 // extRouter serves /ext/magnet under links, for user (nil: anonymous); the
@@ -169,11 +171,12 @@ func TestExtMagnet_Renders(t *testing.T) {
 // embeds send, render as before.
 func TestExtMagnetPassesNoWebLink(t *testing.T) {
 	h := extRouter(t, session.ResourceLinks{}, nil)
-	for link, key := range map[string]string{"https://example.org/t/1": "error.webpage_url", "https://example.org/t/1.torrent": "error.torrent_url"} {
+	// "link:<id>" is a web link too: POST / opens its new version.
+	for link, key := range map[string]string{"https://example.org/t/1": "error.webpage_url", "https://example.org/t/1.torrent": "error.torrent_url", "link:" + linkID: "error.webpage_url", "LINK:" + strings.ToUpper(linkID): "error.webpage_url"} {
 		w := get(h, "/ext/magnet?url="+url.QueryEscape(link), page)
 		loc, _ := url.Parse(w.Header().Get("Location"))
 		if w.Code != http.StatusFound || loc == nil || loc.Path != "/" || loc.Query().Get("err") != key ||
-			strings.Contains(loc.String(), "example.org") || strings.Contains(w.Body.String(), "example.org") {
+			strings.Contains(loc.String(), "example.org") || strings.Contains(w.Body.String(), "example.org") || strings.Contains(w.Body.String(), "[ext]") {
 			t.Errorf("%s: status %d Location %q body %q, want 302 / with %s, without the link", link, w.Code, w.Header().Get("Location"), w.Body.String(), key)
 		}
 	}

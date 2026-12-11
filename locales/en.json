@@ -216,6 +216,7 @@
     "auth.password.tooShort": "Password must be at least 8 characters.",
     "auth.logout.title": "Sign Out",
     "auth.logout.subtitle": "Logging you out of your account",
+    "auth.logout.confirm": "Sign out of your account in this browser?",
     "auth.logout.loginAgain": "login again",
     "auth.logout.goHome": "go home",
     "auth.verify.title": "Verifying",

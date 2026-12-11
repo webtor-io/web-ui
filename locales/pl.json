@@ -191,6 +191,7 @@
     "auth.password.tooShort": "Hasło musi mieć co najmniej 8 znaków.",
     "auth.logout.title": "Wyloguj",
     "auth.logout.subtitle": "Wylogowujemy cię z konta",
+    "auth.logout.confirm": "Wylogować się z konta w tej przeglądarce?",
     "auth.logout.loginAgain": "zaloguj ponownie",
     "auth.logout.goHome": "wróć do strony głównej",
     "auth.verify.title": "Weryfikacja",

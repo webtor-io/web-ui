@@ -191,6 +191,7 @@
     "auth.password.tooShort": "密码至少需要 8 个字符。",
     "auth.logout.title": "退出登录",
     "auth.logout.subtitle": "正在退出账号",
+    "auth.logout.confirm": "要在此浏览器中退出账号吗？",
     "auth.logout.loginAgain": "重新登录",
     "auth.logout.goHome": "返回首页",
     "auth.verify.title": "验证中",

@@ -116,7 +116,10 @@ func loginCardFor(from string) *LoginCard {
 	return nil
 }
 
-type LogoutData struct{}
+// LogoutData: Confirm renders the sign-out button instead of signing out.
+type LogoutData struct {
+	Confirm bool
+}
 
 type ProcessAuthData struct {
 	ReturnURL string
@@ -172,7 +175,8 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], a *auth.
 	// address. Gate on the capability and the surface simply is not there.
 	r.GET("/login", h.login)
 	r.POST("/login", h.passwordLogin)
-	r.GET("/logout", h.logout)
+	r.GET("/logout", h.logoutPage)
+	r.POST("/logout", h.logout)
 
 	if !a.IdentityManagedExternally() {
 		return
@@ -380,15 +384,25 @@ func (s *Handler) passwordLogin(c *gin.Context) {
 	c.Redirect(http.StatusFound, returnURL)
 }
 
+// logoutPage signs nobody out: any site can send a browser here, by a link,
+// and on a self-hosted https instance (SameSite=None session cookie) by an
+// <img>. A visitor with a session to end gets a button that POSTs with the
+// page's CSRF token. One without gets the page as the POST renders it:
+// account deletion ends the session and redirects here, and the SuperTokens
+// client still has its own state to clear.
+func (s *Handler) logoutPage(c *gin.Context) {
+	u := auth.GetUserFromContext(c)
+	confirm := u.HasAuth() || u.Expired || sessions.Default(c).Get(auth.AdminSessionKey) != nil
+	s.tb.Build("auth/logout").HTML(http.StatusOK, web.NewContext(c).WithData(LogoutData{Confirm: confirm}))
+}
+
+// logout is POST, behind the session's CSRF check.
 func (s *Handler) logout(c *gin.Context) {
-	session := sessions.Default(c)
-	session.Delete(auth.AdminSessionKey)
-	_ = session.Save()
 	// Before building the context, not after: NewContext reads the user the
 	// middleware resolved on the way in, which is still the admin whose
-	// session was deleted two lines up. Without this the sign-out page renders
-	// its own navbar as signed in.
-	auth.ForgetAdmin(c)
+	// session this ends (EndAdminSession forgets them). Without that the
+	// sign-out page renders its own navbar as signed in.
+	_ = auth.EndAdminSession(c)
 	s.tb.Build("auth/logout").HTML(http.StatusOK, web.NewContext(c).WithData(LogoutData{}))
 }
 

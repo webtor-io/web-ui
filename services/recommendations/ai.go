@@ -363,12 +363,6 @@ func (s *AIService) GenerateChipsStream(ctx context.Context, req ChipsRequest, e
 
 // --- Quota pass-through ---
 
-// Remaining reports how many quota units the user has left today.
-// Non-mutating; safe for GET handlers.
-func (s *AIService) Remaining(ctx context.Context, userID uuid.UUID, tier Tier) (int, error) {
-	return s.quota.Remaining(ctx, userID, tier)
-}
-
 // ConsumeQuota atomically charges one unit. Returns ErrQuotaExceeded if
 // the user is already at their daily cap.
 func (s *AIService) ConsumeQuota(ctx context.Context, userID uuid.UUID, tier Tier) (int, error) {

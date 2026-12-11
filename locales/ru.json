@@ -191,6 +191,7 @@
     "auth.password.tooShort": "Пароль должен содержать не менее 8 символов.",
     "auth.logout.title": "Выход",
     "auth.logout.subtitle": "Выходим из вашего аккаунта",
+    "auth.logout.confirm": "Выйти из аккаунта в этом браузере?",
     "auth.logout.loginAgain": "войти снова",
     "auth.logout.goHome": "на главную",
     "auth.verify.title": "Проверка",

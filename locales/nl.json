@@ -191,6 +191,7 @@
     "auth.password.tooShort": "Het wachtwoord moet minstens 8 tekens bevatten.",
     "auth.logout.title": "Uitloggen",
     "auth.logout.subtitle": "We loggen je uit van je account",
+    "auth.logout.confirm": "Uitloggen bij je account in deze browser?",
     "auth.logout.loginAgain": "opnieuw inloggen",
     "auth.logout.goHome": "ga naar home",
     "auth.verify.title": "Verifiëren",
