@@ -123,11 +123,13 @@
                     {{- /* No magnet (an upload): no .torrent, no magnet, no report
                          about a torrent. A link has none either: its one button is
                          the same report form, with the link's ID. Its label is a
-                         sentence: below sm it wraps inside the column instead of
-                         running past the card (ru at 390px: 21px over). "shrink"
-                         undoes .btn's flex-shrink: 0, without which it cannot. */}}
+                         sentence: below sm it wraps inside the row instead of
+                         running past the card (es at 320px: 5px over). "shrink"
+                         undoes .btn's flex-shrink: 0, without which it cannot;
+                         max-w-full caps the group at the row's width, which a
+                         wrapping row does not. */}}
                     {{- if .Data.Link }}
-                    <div class="md:ml-auto shrink-0 flex items-stretch">
+                    <div class="md:ml-auto shrink-0 max-w-full flex items-stretch">
                         <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan shrink whitespace-normal sm:whitespace-nowrap h-auto min-h-8 py-1.5 text-left leading-snug" data-umami-event="report-problem">
                             {{ t .Ctx.Lang "link.reportProblem" }}
                         </a>
@@ -345,9 +347,17 @@
              to the rows it spans it beat its 2:3 and object-cover cut the art
              to a 1:3 strip; the title takes three lines, not two -- two cut a
              32-character name in a ~215 px column; every action is 44 px tall
-             (min-h-11 on each .btn of the row; btn-sm is 32). Both headers. */}}
-        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] sm:grid-cols-[140px_minmax(0,1fr)] grid-rows-[auto_1fr] sm:grid-rows-[auto_auto_1fr] gap-x-3 sm:gap-x-5 gap-y-3.5 sm:gap-y-3">
-            <div class="col-[1/2] row-[1/3] sm:row-[1/4] self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
+             (min-h-11 on each .btn of the row; btn-sm is 32). Both headers.
+             On a phone only the title and its short meta stand beside the
+             poster (owner, 2026-12-11): the description, the actions (one
+             wrapping row) and the status follow it at full width, in that order
+             -- stacked in the ~215 px column they left an empty one under the
+             poster. The title block is display: contents there, so its head
+             and the description are grid items, placed in turn under the
+             poster row (no empty row when there is no description); the status
+             is order-last. From sm the block is one cell again, as before. */}}
+        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] sm:grid-cols-[140px_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] gap-x-3 sm:gap-x-5 gap-y-3.5 sm:gap-y-3">
+            <div class="col-[1/2] row-start-1 sm:row-[1/4] self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
                 <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
                     <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ . | getEnrichedTitle }}</div>
                 </div>
@@ -365,50 +375,52 @@
                 </div>
                 {{ end }}
             </div>
-            <div class="col-[2/3] row-start-1 min-w-0 [&>*:last-child]:mb-0">
-                <div class="flex items-center gap-2">
-                    <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ . | getEnrichedTitle }}">{{ . | getEnrichedTitle }}</h1>
-                    {{- /* An upload's page opens for its owner alone: no link to share. */}}
-                    {{- if not (uploadOwned .Resource.ID) }}
-                    <button type="button" class="shrink-0 text-w-muted hover:text-base-content transition-colors duration-200 cursor-pointer" onclick="shareResource({location:'header'})" aria-label="Share">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-7 h-7">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
-                        </svg>
-                    </button>
-                    {{- end }}
-                </div>
-                {{ template "resource/link_source" $ }}
-                <div class="flex flex-wrap items-center gap-2 mb-1 text-sm text-w-sub">
-                    {{ if . | hasEnrichedYear }}<span>{{ . | getEnrichedYear }}</span>{{ end }}
-                    {{ if . | hasEnrichedRating }}
-                    <span class="flex items-center gap-1 text-yellow-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4"><path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" /></svg>
-                        {{ printf "%.1f" (. | getEnrichedRating) }}
-                    </span>
-                    {{ end }}
-                    {{ if . | isEnrichedSeries }}<span class="badge badge-sm bg-w-cyan/10 text-w-cyan border-0">{{ t $.Lang "resource.series" }}</span>{{ end }}
-                    {{/* Up to four, for everyone and on adult torrents too, like year and rating (docs/genres.md). One flex item, last: on a phone it wraps to its own line and then within it, so it goes after the Series badge (the only Series marker there) or that badge would sit alone below it. */}}
-                    {{ with . | getEnrichedGenres }}<span>{{ range $i, $g := . }}{{ if lt $i 4 }}{{ if $i }}, {{ end }}{{ t $.Lang (printf "genre.%s" $g) }}{{ end }}{{ end }}</span>{{ end }}
-                </div>
-                {{ if or .Movie .Series }}
-                {{- /* The pair is btn-sm on a phone, btn-xs from sm, as Discover's
-                     (user_video_status/*_button.html, StreamModal.jsx): 24 px
-                     was too small a tap. */}}
-                <div class="flex items-center gap-2 mt-2 mb-3">
-                    <div class="join">
-                        <div id="watched-button" data-async-layout="{{`{{ if .Data.Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}`}}">
-                            {{ if .Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}
-                        </div>
-                        <div id="rate-button" data-async-layout="{{`{{ template "user_video_status/rate_button" $ }}`}}">
-                            {{ template "user_video_status/rate_button" $ }}
+            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 [&>*:last-child]:mb-0">
+                <div class="col-[2/3] row-start-1 min-w-0 max-sm:[&>*:last-child]:mb-0 [&:last-child>*:last-child]:mb-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ . | getEnrichedTitle }}">{{ . | getEnrichedTitle }}</h1>
+                        {{- /* An upload's page opens for its owner alone: no link to share. */}}
+                        {{- if not (uploadOwned .Resource.ID) }}
+                        <button type="button" class="shrink-0 text-w-muted hover:text-base-content transition-colors duration-200 cursor-pointer" onclick="shareResource({location:'header'})" aria-label="Share">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-7 h-7">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
+                            </svg>
+                        </button>
+                        {{- end }}
+                    </div>
+                    {{ template "resource/link_source" $ }}
+                    <div class="flex flex-wrap items-center gap-2 mb-1 text-sm text-w-sub">
+                        {{ if . | hasEnrichedYear }}<span>{{ . | getEnrichedYear }}</span>{{ end }}
+                        {{ if . | hasEnrichedRating }}
+                        <span class="flex items-center gap-1 text-yellow-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4"><path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" /></svg>
+                            {{ printf "%.1f" (. | getEnrichedRating) }}
+                        </span>
+                        {{ end }}
+                        {{ if . | isEnrichedSeries }}<span class="badge badge-sm bg-w-cyan/10 text-w-cyan border-0">{{ t $.Lang "resource.series" }}</span>{{ end }}
+                        {{/* Up to four, for everyone and on adult torrents too, like year and rating (docs/genres.md). One flex item, last: on a phone it wraps to its own line and then within it, so it goes after the Series badge (the only Series marker there) or that badge would sit alone below it. */}}
+                        {{ with . | getEnrichedGenres }}<span>{{ range $i, $g := . }}{{ if lt $i 4 }}{{ if $i }}, {{ end }}{{ t $.Lang (printf "genre.%s" $g) }}{{ end }}{{ end }}</span>{{ end }}
+                    </div>
+                    {{ if or .Movie .Series }}
+                    {{- /* The pair is btn-sm on a phone, btn-xs from sm, as Discover's
+                         (user_video_status/*_button.html, StreamModal.jsx): 24 px
+                         was too small a tap. */}}
+                    <div class="flex items-center gap-2 mt-2 mb-3">
+                        <div class="join">
+                            <div id="watched-button" data-async-layout="{{`{{ if .Data.Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}`}}">
+                                {{ if .Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}
+                            </div>
+                            <div id="rate-button" data-async-layout="{{`{{ template "user_video_status/rate_button" $ }}`}}">
+                                {{ template "user_video_status/rate_button" $ }}
+                            </div>
                         </div>
                     </div>
+                    {{ end }}
                 </div>
-                {{ end }}
                 {{ $plot := . | getEnrichedPlot }}{{ $cr := .Credits }}
                 {{ if or $plot (and $cr (or $cr.Directors $cr.Creators $cr.Cast)) }}
                 {{/* The plot and the credits lines are one text block: 4px between its lines, 16px after it, as in the Discover modal. */}}
-                <div class="mb-4 space-y-1 text-sm text-w-sub leading-relaxed">
+                <div class="col-[1/-1] mb-4 space-y-1 text-sm text-w-sub leading-relaxed">
                     {{ if $plot }}
                     {{/* Clamped to 3 lines via max-h in em (3 × leading-relaxed 1.625). resource/get.js cuts the text at the fitting prefix and appends a clickable inline "…" when it overflows; the expanded text ends with an inline "↑" that collapses it back. Without JS the plot stays clamped with no toggle. */}}
                     <p data-plot-clamp class="text-sm text-w-sub leading-relaxed overflow-hidden max-h-[4.875em]">{{ $plot }}</p>
@@ -439,12 +451,12 @@
                 {{ end }}
             </div>
             {{ if .TorrentStatus }}
-            <div class="col-[1/-1] row-start-3 sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
+            <div class="col-[1/-1] max-sm:order-last sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
                 {{ template "resource/status_container" $ }}
             </div>
             {{ end }}
-            <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
-                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 max-sm:[&_.btn]:min-h-11">
+            <div class="col-[1/-1] sm:col-[2/3] sm:row-start-3 min-w-0">
+                <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                     {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                     {{- if or (not .Resource.Link) linkVaultEnabled }}
                     <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
@@ -481,15 +493,17 @@
             <form method="dialog" class="modal-backdrop"><button tabindex="-1" aria-hidden="true">close</button></form>
         </dialog>
         {{/* The same grid as the enriched header's: the status block between
-             the title and the actions, under the poster row on a phone. */}}
-        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] sm:grid-cols-[140px_minmax(0,1fr)] grid-rows-[auto_1fr] sm:grid-rows-[auto_auto_1fr] gap-x-3 sm:gap-x-5 gap-y-3.5 sm:gap-y-3">
+             the title and the actions; on a phone the title and the source row
+             beside the poster, a clip's description, the actions and the
+             status under it at full width. */}}
+        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] sm:grid-cols-[140px_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] gap-x-3 sm:gap-x-5 gap-y-3.5 sm:gap-y-3">
             <!-- Poster slot: shows the per-resource thumbnail when one
                  exists (generated during stream/download), otherwise the
                  onerror handler hides the <img> and the gradient
                  placeholder underneath shows through. Same picture as
                  the OG share preview, so a visitor arriving via a
                  shared link sees consistent artwork. -->
-            <div class="col-[1/2] row-[1/3] sm:row-[1/4] self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
+            <div class="col-[1/2] row-start-1 sm:row-[1/4] self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
                 <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
                     <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ .ShownName }}</div>
                 </div>
@@ -501,29 +515,31 @@
                 </div>
                 {{ end }}
             </div>
-            <div class="col-[2/3] row-start-1 min-w-0">
-                <div class="flex items-center gap-2">
-                    <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ .ShownName }}">{{ .ShownName }}</h1>
-                    {{- /* An upload's page opens for its owner alone: no link to share. */}}
-                    {{- if not (uploadOwned .Resource.ID) }}
-                    <button type="button" class="shrink-0 text-w-muted hover:text-base-content transition-colors duration-200 cursor-pointer" onclick="shareResource({location:'header'})" aria-label="Share">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-7 h-7">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
-                        </svg>
-                    </button>
-                    {{- end }}
+            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0">
+                <div class="col-[2/3] row-start-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ .ShownName }}">{{ .ShownName }}</h1>
+                        {{- /* An upload's page opens for its owner alone: no link to share. */}}
+                        {{- if not (uploadOwned .Resource.ID) }}
+                        <button type="button" class="shrink-0 text-w-muted hover:text-base-content transition-colors duration-200 cursor-pointer" onclick="shareResource({location:'header'})" aria-label="Share">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-7 h-7">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
+                            </svg>
+                        </button>
+                        {{- end }}
+                    </div>
+                    {{ template "resource/link_source" $ }}
                 </div>
-                {{ template "resource/link_source" $ }}
                 {{- /* A clip's post description: the author's text, escaped, no links made of its addresses; its own line breaks, clamped as the plot is (resource/get.js). */}}
-                {{ with .Resource.Link }}{{ with .Desc }}<p data-plot-clamp class="text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}{{ end }}
+                {{ with .Resource.Link }}{{ with .Desc }}<p data-plot-clamp class="col-[1/-1] text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}{{ end }}
             </div>
             {{ if .TorrentStatus }}
-            <div class="col-[1/-1] row-start-3 sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
+            <div class="col-[1/-1] max-sm:order-last sm:col-[2/3] sm:row-start-2 min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
                 {{ template "resource/status_container" $ }}
             </div>
             {{ end }}
-            <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
-                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 max-sm:[&_.btn]:min-h-11">
+            <div class="col-[1/-1] sm:col-[2/3] sm:row-start-3 min-w-0">
+                <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                     {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                     {{- if or (not .Resource.Link) linkVaultEnabled }}
                     <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
