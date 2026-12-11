@@ -343,3 +343,37 @@ func TestOpenInstanceWhenNoPasswordConfigured(t *testing.T) {
 	}
 	_ = admin
 }
+
+// POST /logout and account deletion render their page from the request that
+// signed the administrator out, so EndAdminSession has to clear the admin from
+// it -- not only delete the session mark the next request would read.
+func TestEndAdminSessionClearsAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	withSession(r)
+	var (
+		err   error
+		admin bool
+		mark  any
+	)
+	r.POST("/logout", func(c *gin.Context) {
+		// What the auth middleware leaves behind for a password login.
+		s := sessions.Default(c)
+		s.Set(AdminSessionKey, true)
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), IsAdminContext{}, true))
+
+		err = EndAdminSession(c)
+		admin, mark = IsAdmin(c), s.Get(AdminSessionKey)
+	})
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/logout", nil))
+
+	if err != nil {
+		t.Fatalf("EndAdminSession: %v", err)
+	}
+	if admin {
+		t.Error("IsAdmin is still true after EndAdminSession")
+	}
+	if mark != nil {
+		t.Errorf("session still carries the admin mark: %v", mark)
+	}
+}
