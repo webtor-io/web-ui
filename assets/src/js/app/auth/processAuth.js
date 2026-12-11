@@ -1,5 +1,14 @@
 import { init as initI18n, t, tf } from '../../lib/auth/i18n';
 
+// The message for a status other than OK that the SDK answered with.
+export function failureKey(name, status) {
+    if (status === 'RESTART_FLOW_ERROR') return 'auth.progress.magicLinkExpired';
+    // The server refuses an address the provider has not verified this way
+    // (services/auth verifiedEmailOnly).
+    if (status === 'NO_EMAIL_GIVEN_BY_PROVIDER') return 'auth.progress.emailNotConfirmed';
+    return `auth.progress.${name}Failed`;
+}
+
 export async function processAuth(el, name, descriptionKey, action) {
     await initI18n();
     const initProgressLog = (await import('../../lib/progressLog')).initProgressLog;
@@ -16,14 +25,8 @@ export async function processAuth(el, name, descriptionKey, action) {
             if (r) {
                 r.click();
             }
-        } else if (res.status === 'RESTART_FLOW_ERROR') {
-            e.error(t('auth.progress.magicLinkExpired'));
-        } else if (res.status === 'NO_EMAIL_GIVEN_BY_PROVIDER') {
-            // The server refuses an address the provider has not verified
-            // this way (services/auth verifiedEmailOnly).
-            e.error(t('auth.progress.emailNotConfirmed'));
         } else {
-            e.error(t(`auth.progress.${name}Failed`));
+            e.error(t(failureKey(name, res.status)));
         }
     } catch (err) {
         const {describeAuthError} = await import('../../lib/auth/errors');
