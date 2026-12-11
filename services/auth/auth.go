@@ -198,6 +198,7 @@ func (s *Auth) Init() error {
 				ContactMethodEmail: plessmodels.ContactMethodEmailConfig{
 					Enabled: true,
 				},
+				Override: &plessmodels.OverrideStruct{APIs: linkCodeOnly},
 				EmailDelivery: &emaildelivery.TypeInput{
 					Service: passwordless.MakeSMTPService(emaildelivery.SMTPServiceConfig{
 						Settings: smtpSettings,
