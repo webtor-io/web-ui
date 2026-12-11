@@ -1093,22 +1093,38 @@ func (s *Handler) readVault(ctx context.Context, resourceID string, db *vaultMod
 	return db, apiRes
 }
 
+// linkCopyStored: rid is a link whose copy Vault holds (its row vaulted).
+func linkCopyStored(rid string, db *vaultModels.Resource) bool {
+	return links.Is(rid) && db != nil && db.Vaulted
+}
+
 // statusLoop runs in a background goroutine, computing status updates and sending them to the channel.
 // For the resource page (env.withView) it also follows the viewer's own thp
 // session stream and puts the view on every status.
 func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID string, out chan<- statusMsg, env *viewEnv) {
 	defer close(out)
 
+	var lastDBResource *vaultModels.Resource
+	var lastAPIResource *vault.Resource
+	// Fetch vault state before first send to avoid idle→vaulted flicker.
+	// A link's too: its copy (url-import Э3), whatever LINK_VAULT says.
+	vaultOn := s.statusVault != nil
+	if vaultOn {
+		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
+	}
+	// A link whose copy Vault holds plays from the copy (~v): its source is
+	// not asked about. link-seeder's stats stream checks the source on open,
+	// and a source that is gone was refused and logged on every view of the
+	// page (url-import Э3 stage test, 2026-12-11).
+	copyStored := linkCopyStored(resourceID, lastDBResource)
 	stats := newStatsWatch(resourceID, func(ctx context.Context) statsConn {
-		return s.tryConnectStats(ctx, claims, resourceID, env.file)
+		return s.tryConnectStats(ctx, claims, resourceID, env.file, copyStored)
 	}, realAfter)
 	defer stats.stop()
 	var lastJSON string
 	// shown: the states (key and mode) this stream has sent, each counted
 	// once (metrics.StatusView): which states the page shows at all.
 	shown := map[string]bool{}
-	var lastDBResource *vaultModels.Resource
-	var lastAPIResource *vault.Resource
 
 	// The viewer's own link (thp /session-stats), opened once the export
 	// response says which node serves them — cached content included. Each
@@ -1160,13 +1176,6 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 			return false
 		}
 		return !msg.end
-	}
-
-	// Fetch vault state before first send to avoid idle→vaulted flicker.
-	// A link's too: its copy (url-import Э3), whatever LINK_VAULT says.
-	vaultOn := s.statusVault != nil
-	if vaultOn {
-		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
 	}
 
 	for {

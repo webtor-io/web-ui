@@ -404,7 +404,10 @@ type statsConn struct {
 // then uses ExportResourceContent to get the stat URL for the whole torrent. The
 // same export response yields the viewer's /session-stats location — no extra
 // call. file is the page's path, whose size prices the ETA.
-func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resourceID string, file string) statsConn {
+// copyStored: a link whose copy Vault holds (linkCopyStored) -- the export
+// and rest-api's link are read (the viewer's node, the size, the source's
+// host for the panel), the stats stream, whose open checks the source, is not.
+func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resourceID string, file string, copyStored bool) statsConn {
 	connCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -447,6 +450,10 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 		} else {
 			rl = r.Link
 		}
+	}
+
+	if link && copyStored {
+		return statsConn{msg: "link copy in Vault", session: sess, size: size, link: rl}
 	}
 
 	statItem, ok := exportResp.ExportItems["torrent_client_stat"]
