@@ -113,16 +113,7 @@ function show(form, btn, now, timeoutMs, press = nextPress()) {
     // to "preparing…" lost the one word that said which of the two buttons
     // the viewer had pressed.
     btn.dataset.busyLabel = btn.innerHTML;
-    const spinner = document.createElement('span');
-    spinner.className = 'loading loading-spinner loading-xs';
-    spinner.setAttribute('aria-hidden', 'true');
-    // In the icon's place, not beside it (owner): every action button leads
-    // with one (partials/icons.html), and a spinner next to it made the
-    // button wider and said the same thing twice. Restored wholesale by
-    // clearBusy, which puts the saved innerHTML back.
-    const icon = btn.querySelector('svg');
-    if (icon) icon.replaceWith(spinner);
-    else btn.insertBefore(spinner, btn.firstChild);
+    spin(btn);
     // Dimmed, not disabled (owner): the button is not refusing, it is
     // working. `.btn-busy` takes the pointer off it; a press that gets
     // through anyway (keyboard) is swallowed by the guard in async.js.
@@ -137,12 +128,50 @@ function show(form, btn, now, timeoutMs, press = nextPress()) {
     form._busyTimer = timeoutMs > 0 ? setTimeout(() => clearBusy(form), timeoutMs) : null;
 }
 
+// spin puts the spinner in the icon's place, not beside it (owner): every
+// action button leads with one (partials/icons.html), and a spinner next to
+// it made the button wider and said the same thing twice. Restored wholesale
+// by clearBusy, which puts the saved innerHTML back.
+function spin(btn) {
+    const spinner = document.createElement('span');
+    spinner.className = 'loading loading-spinner loading-xs';
+    spinner.setAttribute('aria-hidden', 'true');
+    const icon = btn.querySelector('svg');
+    if (icon) icon.replaceWith(spinner);
+    else btn.insertBefore(spinner, btn.firstChild);
+}
+
+// awaitHuman: the job waits on the viewer now, not on us -- a Turnstile
+// checkbox to tick (lib/turnstileAction.js askForClick), for up to two
+// minutes. A spinner there said "working" over a wait that was theirs (demo
+// audit, 2026-12): the button gets its icon back and stays inactive --
+// dimmed, no pointer, a second press swallowed, still busy -- and the form
+// says so with data-await-human. waiting=false: the box ticked, the request
+// on its way -- working again, spinner and all.
+export function awaitHuman(form, waiting = true) {
+    if (!isBusy(form) || waiting === ('awaitHuman' in form.dataset)) return false;
+    const btn = submitButton(form);
+    if (!btn || btn.dataset.busyLabel === undefined) return false;
+    if (waiting) {
+        form.dataset.awaitHuman = '';
+        // SAFETY: the button's own markup, captured by show().
+        btn.innerHTML = btn.dataset.busyLabel;
+        btn.removeAttribute('aria-busy');
+    } else {
+        delete form.dataset.awaitHuman;
+        spin(btn);
+        btn.setAttribute('aria-busy', 'true');
+    }
+    return true;
+}
+
 export function clearBusy(form) {
     if (!form || !isBusy(form)) return false;
     delete form.dataset.busy;
     delete form.dataset.busySince;
     delete form.dataset.busyPress;
     delete form.dataset.busyPressed;
+    delete form.dataset.awaitHuman;
     if (form._busyTimer) {
         clearTimeout(form._busyTimer);
         form._busyTimer = null;

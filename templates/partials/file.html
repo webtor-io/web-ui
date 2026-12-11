@@ -34,10 +34,12 @@
                 </button>
             </form>
             {{ else }}
-            {{/* Neutral on a phone, where it is an icon beside the two actions
-                 (variant D): pink there read as a third primary button. */}}
+            {{/* Neutral on every width: pink read as a third primary button
+                 on a phone, where it is an icon beside the two actions
+                 (variant D), and on a desktop too, coming up pink a second
+                 after the player started (demo audit, 2026-12). */}}
             <form class="shrink-0" method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.MarkURL }}" data-async-target="main" data-async-no-scroll="true">
-                <button type="submit" aria-pressed="false" class="btn btn-soft whitespace-nowrap max-sm:w-11 max-sm:px-0 max-sm:bg-transparent! max-sm:border-white/15! max-sm:text-slate-300!" data-umami-event="mark-file-watched-preview">
+                <button type="submit" aria-pressed="false" class="btn btn-soft whitespace-nowrap max-sm:w-11 max-sm:px-0 bg-transparent! border-white/15! text-slate-300! hover:border-white/30!" data-umami-event="mark-file-watched-preview">
                     <svg class="size-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />

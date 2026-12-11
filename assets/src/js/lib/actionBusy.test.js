@@ -6,7 +6,7 @@ const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://webtor.io/
 global.window = dom.window;
 global.document = dom.window.document;
 
-const { BUSY_MAX_MS, clearBusy, clearBusyFor, isActionForm, isBusy, markBusy, countBusyPress, resubmit } = await import('./actionBusy.js');
+const { BUSY_MAX_MS, awaitHuman, clearBusy, clearBusyFor, isActionForm, isBusy, markBusy, countBusyPress, resubmit } = await import('./actionBusy.js');
 
 function card({ action = '/ru/stream-video', label = 'Смотреть' } = {}) {
     document.body.innerHTML = `
@@ -191,4 +191,28 @@ test('a card\'s retry inside the log marks the page\'s start form for that log t
     cardForm.remove();
     assert.equal(clearBusyFor(p.logTarget), true);
     assert.equal(isBusy(p.stream), false);
+});
+
+// A Turnstile checkbox waiting for the viewer (lib/turnstileAction.js): the
+// button stops spinning, stays inactive. Released while it waits (the
+// backstop, another press into the same log), the form keeps no trace of it:
+// a stale mark made the next check's awaitHuman a no-op, spinner and all.
+test('awaiting the viewer: icon back, still inactive; released, nothing of it stays', () => {
+    const p = card();
+    assert.equal(awaitHuman(p.stream), false, 'not busy: nothing to wait on');
+    markBusy(p.stream, { timeoutMs: 50 });
+    assert.equal(awaitHuman(p.stream), true);
+    assert.ok('awaitHuman' in p.stream.dataset);
+    assert.ok(p.btn.querySelector('svg.icon') && !p.btn.querySelector('.loading-spinner'));
+    assert.equal(p.btn.getAttribute('aria-disabled'), 'true');
+    assert.equal(p.btn.classList.contains('btn-busy'), true);
+    assert.equal(p.btn.hasAttribute('aria-busy'), false);
+    clearBusy(p.stream);
+    assert.equal('awaitHuman' in p.stream.dataset, false);
+    markBusy(p.stream, { timeoutMs: 50 });
+    assert.equal(awaitHuman(p.stream), true, 'the next check waits the same way');
+    assert.equal(awaitHuman(p.stream, false), true);
+    assert.ok(p.btn.querySelector('.loading-spinner') && !p.btn.querySelector('svg.icon'));
+    clearBusy(p.stream);
+    assert.match(p.btn.innerHTML, /<svg class="icon"><\/svg>Смотреть/, 'the button as it was');
 });

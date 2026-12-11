@@ -176,3 +176,32 @@ test('a log in a closed dialog: the check opens it, and is written in it', async
     await settle();
     assert.deepEqual(shown, ['dl-dlg'], 'not opened again by the re-submit');
 });
+
+// Cloudflare wants a click: the wait is the viewer's then, for up to two
+// minutes. A spinner on the button said "working" over it (demo audit,
+// 2026-12), yet a press must still not start a second check.
+test('the checkbox up: the button stops spinning and stays inactive; ticked, it works again', async (t) => {
+    t.after(() => clearBusy(watch));
+    watch.requestSubmit();
+    const btn = watch.querySelector('button');
+    assert.ok(btn.querySelector('.loading-spinner') && !btn.querySelector('svg'), 'spinning from the press');
+    widgets[window.__turnstileAction.warmId]['before-interactive-callback']();
+    assert.ok(btn.querySelector('.loading-spinner'), 'still ours while the live widget loads');
+    assert.equal('awaitHuman' in watch.dataset, false);
+    const live = widgets.at(-1);
+    live['before-interactive-callback']();
+    assert.ok('awaitHuman' in watch.dataset, 'data-await-human');
+    assert.equal(btn.querySelector('.loading-spinner'), null, "no spinner over the viewer's wait");
+    assert.ok(btn.querySelector('svg.icon'), 'its icon back');
+    assert.ok(btn.classList.contains('btn-busy'), 'dimmed, no pointer');
+    assert.equal(btn.getAttribute('aria-disabled'), 'true');
+    assert.equal(isBusy(watch), true, 'still busy');
+    const before = executes;
+    watch.requestSubmit(); // Enter: the pointer cannot reach it
+    assert.equal(executes, before, 'a press starts no second check');
+    live.callback('tok');
+    assert.equal('awaitHuman' in watch.dataset, false);
+    assert.ok(btn.querySelector('.loading-spinner') && !btn.querySelector('svg'), 'working again');
+    assert.equal(btn.getAttribute('aria-busy'), 'true');
+    await settle();
+});

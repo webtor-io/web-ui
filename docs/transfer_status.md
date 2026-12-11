@@ -342,6 +342,24 @@ an empty swarm for tens of seconds while it reaches trackers and the DHT —
 version kept the spinner for that whole window, which read as stuck. A piece
 boundary cannot flicker a live download into "paused". Review:
 `?debug_status=caching&progress=40&checking=1|paused=1|noseeders=1`.
+
+The paused hint ("Nobody is downloading this right now — caching resumes as
+soon as someone starts watching") is not shown while this page starts a
+stream: Watch or Listen busy (`lib/actionBusy.js`), from the press through
+the Turnstile check and the request. The press is what wakes the seeder, so
+"paused" came up a few seconds after it, saying something false about this
+viewer, and on a phone its three lines pushed the button and the checkbox 64
+px down under the thumb (demo audit, 2026-12). The server has had no request
+of the viewer's to know better, so it is the page's: one style.css rule,
+`body:has(form[data-busy="true"][action*="/stream-"]) .tx[data-key="paused"]
+.tx-hint`. From the job's answer on the page's phase is "preparing" and the
+block draws `View.Resting`, built with the viewer on the route — never
+`paused` (`TestBuild_RestingNeverSaysNobodyDownloads`). The badge stays: the
+cache is paused, and its row does not change height. A download being
+prepared keeps the line: its busy state ends at the link card, before any
+byte, and the line would go and come back. Known: a torrent already paused
+when the page loaded shows the line until the press, so there the press moves
+the card up once instead. Pinned by `lib/statusMarkup.test.js`.
 The page renders `checking` (statusview `Pending`) and only the stream
 moves it on, so without JS it is the status for good: a `<noscript>` style
 in `partials/resource/status.html` gives it the still dots of reduced

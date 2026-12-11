@@ -627,6 +627,18 @@ html {
 .tx-hint[data-tone="plan"] {
   color: #fbcfe8;
 }
+/* "Nobody is downloading this right now" (paused) while this page is
+   starting a stream: Watch or Listen busy (lib/actionBusy.js) -- the
+   Turnstile check, the request, the job until its player is shown. The
+   press is what wakes the seeder, so the line came up a few seconds after
+   it, false (the viewer is about to download), and on a phone it pushed the
+   button and the checkbox 64 px down under the thumb (demo audit, 2026-12).
+   From the job's answer on the page's phase is "preparing" and the view the
+   block draws is no longer paused (transferStatus.js forPhase); this covers
+   the seconds before it. The server cannot see a press it has not had. */
+body:has(form[data-busy="true"][action*="/stream-"]) .tx[data-key="paused"] .tx-hint {
+  display: none;
+}
 /* The link wraps: "Save to Vault — it finishes the download on its own" is
    340px in English, wider than the block on most phones (viewport - 58px),
    where nowrap had the card's edge cut it mid-word. */

@@ -221,3 +221,37 @@ test('the sticky bar is not a status region: no empty role around buttons, nothi
     assert.equal(said.length, 1, 'one region says it');
     assert.equal(said[0].closest('.tx, #torrent-status-sticky'), null);
 });
+
+// The press on Watch wakes the seeder, and a few seconds later "Caching paused
+// · nobody is downloading this right now" came up -- false for this viewer, and
+// on a phone it pushed the button and the Turnstile checkbox 64 px down (demo
+// audit, 2026-12). style.css hides it while a stream start is pending here.
+test('"nobody is downloading this" is not said while this page starts a stream', () => {
+    const hiding = STYLE.filter((r) => r.decls.display === 'none' && r.at.length === 0)
+        .flatMap((r) => r.sel.split(',').map((s) => s.trim()))
+        .filter((s) => /\.tx-hint$/.test(s));
+    assert.ok(hiding.length, 'a rule hides the hint');
+    // The forms as partials/button.html renders them: the action is the
+    // job's route (handlers/resource helper.go), under the language prefix.
+    const doc = new JSDOM(`<!doctype html><body>${PAGE}
+        <form class="stream" action="/ru/stream-audio"><button type="submit">Listen</button></form>
+        <form class="download" action="/ru/download-file"><button type="submit">Download</button></form></body>`).window.document;
+    const block = doc.querySelector('.tx[data-key]');
+    const hint = block.querySelector('[data-tx-hint]');
+    const hidden = () => hiding.some((s) => hint.matches(s));
+    const [stream, download] = doc.querySelectorAll('form');
+    block.setAttribute('data-key', 'paused');
+    assert.equal(hidden(), false, 'nothing pressed: true, and said');
+    stream.dataset.busy = 'true';
+    assert.equal(hidden(), true, 'Listen working: not said');
+    stream.setAttribute('action', '/stream-video');
+    assert.equal(hidden(), true, 'Watch, without a language prefix, the same');
+    block.setAttribute('data-key', 'missing_idle');
+    assert.equal(hidden(), false, 'a cause of its own still is: pieces nobody has');
+    block.setAttribute('data-key', 'paused');
+    delete stream.dataset.busy;
+    download.dataset.busy = 'true';
+    // Download's busy ends at the link card, before the bytes: the line
+    // would go and come back, moving the page twice.
+    assert.equal(hidden(), false, 'a download being prepared: said');
+});

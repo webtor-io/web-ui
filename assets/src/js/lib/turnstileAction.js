@@ -37,8 +37,9 @@
 // dropped and a live one is shown in the step block (appearance "always"),
 // with INTERACTIVE_TIMEOUT_MS to finish. A bot that cannot pass a widget
 // is refused all the same, only later.
-import { isBusy, markBusy } from './actionBusy';
+import { awaitHuman, isBusy, markBusy } from './actionBusy';
 import { reveal } from './stickyStatus';
+import { turnstileLanguage } from './turnstileLang';
 
 // The same routes as actionBusy.js's ACTION_RE and as handlers/action's
 // TestJobStartRoutesRequireTurnstile: a route missing here is refused to
@@ -85,6 +86,8 @@ function hasTurnstile() {
 function widgetOptions(onInteractive) {
     return {
         sitekey: container().dataset.sitekey,
+        // The page's language, not the browser's (lib/turnstileLang.js).
+        language: turnstileLanguage(),
         appearance: 'interaction-only',
         execution: 'execute',
         callback: (token) => { if (st.pending) st.pending.finish(token); },
@@ -120,6 +123,13 @@ function renderWarm() {
             // to show a checkbox and nobody waiting to click it.
             if (st.pending.silentOnly) { st.pending.finish('', 'needs-interaction'); return; }
             dropWarm();
+            // A click is wanted: the two-minute deadline from now, not the
+            // silent one. Its fifteen seconds could run out while the live
+            // widget was still loading its box (4-12 s, demo audit 2026-12),
+            // and the fallback then rendered a second widget into the same
+            // slot -- likely the "live-render-failed" refusals at exactly
+            // 15 s seen on 2026-10-24.
+            st.pending.interactive();
             renderLive(st.pending.slot);
         }));
     } catch (e) {
@@ -136,7 +146,11 @@ function dropWarm() {
 
 // askForClick: the checkbox waits for a click for up to two minutes, so the
 // line says what to do -- the wait is the viewer's now, not ours (no
-// spinner, no bar).
+// spinner, no bar), and the pressed button stops spinning too, still
+// inactive (lib/actionBusy.js awaitHuman). Only from the live widget's own
+// before-interactive-callback, when its checkbox is about to show: said at
+// its render, the line asked to tick a box that took 4-12 s to appear, over
+// an empty panel (demo audit, 2026-12).
 function askForClick(slot) {
     const block = slot.closest('.progress-alert');
     const stage = block && block.querySelector('.job-stage');
@@ -145,12 +159,14 @@ function askForClick(slot) {
         stage.querySelector('.job-stage-title').textContent = ask;
         stage.classList.add('job-stage-done');
     }
+    if (st.pending && st.pending.form) awaitHuman(st.pending.form);
 }
 
 // renderLive shows a widget in the step block. Without `always` it is there
-// because Cloudflare wants a click; with it, because the warm one stayed
-// silent: the widget shows its own "verifying" state, and the line asks for
-// a click only if Cloudflare does.
+// because the warm one was asked for a click; with it, because the warm one
+// stayed silent and the widget shows its own "verifying" state. Either way
+// the line keeps saying "checking" until this widget's own Cloudflare asks
+// for the click (askForClick).
 function renderLive(slot, always) {
     if (!slot || !hasTurnstile()) { if (st.pending) st.pending.finish('', 'no-live-slot'); return; }
     // The normal widget is 300 px wide: on a phone narrower than about 350 px
@@ -166,7 +182,6 @@ function renderLive(slot, always) {
         // height (65 px, Turnstile's normal size) from now.
         slot.classList.remove('empty:hidden');
         slot.style.minHeight = narrow ? '140px' : '65px';
-        if (!always) askForClick(slot);
         // The slot itself, not the block: in a card's log (a retry form) the
         // block is the whole job log, taller than the screen, and pinning
         // its top pushed the checkbox out of view.
@@ -293,6 +308,8 @@ function getToken(form) {
                 step.stage.classList.remove('job-stage-done');
                 step.slot.style.minHeight = '';
             }
+            // The button, too: the request is ours to wait on again.
+            awaitHuman(form, false);
             step.detach();
             // A used warm widget is reset for the next start; one that
             // failed is dropped and rendered anew, an errored widget stays
@@ -315,7 +332,7 @@ function getToken(form) {
             timer = setTimeout(() => finish('', 'fallback-timeout'), INTERACTIVE_TIMEOUT_MS);
             renderLive(step.slot, true);
         };
-        st.pending = { finish, interactive, slot: step.slot };
+        st.pending = { finish, interactive, slot: step.slot, form };
         timer = setTimeout(fallBack, SILENT_TIMEOUT_MS);
         if (st.warmId === null) renderWarm();
         if (st.warmId === null) { finish('', 'no-widget'); return; }

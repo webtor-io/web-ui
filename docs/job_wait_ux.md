@@ -22,6 +22,16 @@ where it is, under the buttons.
   write its step over the running job's log. Turnstile's own re-submit with the token
   carries `data-turnstile-ready` and is let through. A press dropped because another
   form's check is running closes the dialog its onclick opened (TAR/ZIP).
+- **Waiting on the viewer** (since 2026-12, demo audit): while the Turnstile checkbox is
+  up the wait is theirs, and a spinner said "working" over it. `awaitHuman` gives the
+  button its icon back and leaves it inactive -- still busy, `.btn-busy`,
+  `aria-disabled`, a press swallowed -- and marks the form `data-await-human`; the
+  spinner comes back once the check ends (the box ticked, or the deadline), the request
+  being ours to wait on again. Only `lib/turnstileAction.js` calls it, from the live
+  widget's own `before-interactive-callback`; `clearBusy` drops the mark.
+- **The transfer status keeps quiet meanwhile.** While Watch or Listen is busy the
+  paused state's "nobody is downloading this right now" is hidden (style.css, `:has()` on
+  a busy `/stream-*` form); see docs/transfer_status.md, "Caching".
 - **Released** by the job log (`lib/progressLog.js`, first thing in `renderMessage`) on
   `error`, `download`, `redirect`, and `close` of a job that rendered nothing; a job that
   rendered a player is released by `app/action.js` when the player is shown
@@ -72,6 +82,9 @@ Two measurements were added to follow it:
   press lands on its form and no `data-umami-event` sees it. The listener sits on the
   form, not on document: iOS Safari sends no click for a tap on an element without a
   click listener of its own (or an ancestor's below `<body>`) or `cursor: pointer`.
+  A press while the button waits on the viewer's checkbox (`data-await-human`, no
+  spinner) counts too, its `wait` the check's time so far; the event carries no flag for
+  it (since 2026-12).
 - `download-start` (Umami, the "start download" link of `action/download_file`, props
   `kind` file|dir, `cached`, `tier`, `own`) over `webui_download_ready_total{kind,cached}`
   (Prometheus, counted where the job emits that card): how many finished downloads the
@@ -171,11 +184,19 @@ suffix "(37%)". Now:
   and images go through too). Past the countdown with nothing yet the status is
   "looking for peers" with no deadline, and seconds round up -- never "0 s left". The
   magnet wait on the home page keeps its short "43 s" (`job.magnetCountdown`, m:ss from
-  a minute, both rounded up).
+  a minute, both rounded up) -- from its 10th second only (`countdownQuiet`,
+  `jobs/scripts/load.go`, since 2026-12): a link being checked ("Checking the link") and
+  a magnet resolving ("Getting the torrent from peers") mostly answer within seconds,
+  and "57 s" on a link that opened at 12 promised a minute. Before it the step's words
+  and its running bar. The dev-only `debug=magnet_*` countdown keeps all its 8 s.
   Only action.go and hls.go use them; nothing (agents, alerts) matches their text.
 - Turnstile's check (`lib/turnstileAction.js`) draws the same line; when Cloudflare wants
   a click it says "Tick the box to continue" (`data-label-interactive` on
-  `#turnstile-action`) and stops spinning: the wait is the viewer's then.
+  `#turnstile-action`) and stops spinning: the wait is the viewer's then. Said when the
+  visible widget's own `before-interactive-callback` comes, not when it is rendered: its
+  box took 4-12 s to appear, under a line that already asked to tick it (demo audit,
+  2026-12). The pressed button stops spinning at the same moment (`data-await-human`,
+  above).
 - Every log on the site looks like this one (owner, 2026-10-18): Download/Watch and the
   TAR/ZIP dialog, the magnet load on the home page and in Discover's stream modal, the
   crypto payment wait, sign-in, the login-link check and sign-out. Their hosts render
