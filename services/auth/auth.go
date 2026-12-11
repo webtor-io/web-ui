@@ -308,6 +308,10 @@ type User struct {
 	PatreonUserID *string
 	IsNew         bool
 	Tier          string
+	// PatreonLinkedAt mirrors models.User.PatreonLinkedAt: set when the
+	// Patreon id was linked with the profile button, nil when a Patreon
+	// sign-in attached it or there is none.
+	PatreonLinkedAt *time.Time
 	// CreatedAt is the account's registration time, surfaced so handlers can
 	// answer "how old is this account" without a query. Populated on every
 	// path that yields a user: GetOrCreateUser selects the full row on lookup
@@ -341,6 +345,7 @@ func makeUserFromContext(c *gin.Context) *User {
 		u.ID = su.UserID
 		u.Email = su.Email
 		u.PatreonUserID = su.PatreonUserID
+		u.PatreonLinkedAt = su.PatreonLinkedAt
 		u.Tier = su.Tier
 		u.CreatedAt = su.CreatedAt
 		u.NotificationEmail = su.NotificationEmail
@@ -466,6 +471,26 @@ func (s *Auth) resolveUser(ctx context.Context, sess sessmodels.SessionContainer
 			defer mark("pg-user")
 			return models.GetUserByID(ctx, db, id)
 		})
+}
+
+// ForgetPatreonSignIn drops the remembered web-ui user of whoever signs in
+// with the Patreon account patreonUserID, so their next request resolves it
+// through GetOrCreateUser again. The link flow calls it after it moves that
+// id: otherwise a Patreon sign-in kept landing on the old account for up to
+// userIDsExpire. Without SuperTokens there is no Patreon sign-in to forget.
+func (s *Auth) ForgetPatreonSignIn(patreonUserID string) error {
+	if !s.hasSupetokens {
+		return nil
+	}
+	u, err := thirdparty.GetUserByThirdPartyInfo(supertokens.DefaultTenantId, "patreon", patreonUserID)
+	if err != nil {
+		return err
+	}
+	// nil: nobody has signed in with this Patreon account.
+	if u != nil {
+		s.userIDs.Drop(u.ID)
+	}
+	return nil
 }
 
 // errNoUser is create's (nil, nil): createUser's "no user" when no
