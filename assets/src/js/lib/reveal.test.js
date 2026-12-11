@@ -8,6 +8,7 @@ const dom = new JSDOM(`<!doctype html><body>
     <div id="torrent-status-sticky" hidden></div>
     <div id="log"></div>
     <dialog open><div id="in-dialog"></div></dialog>
+    <div id="file"><div id="player"></div></div>
 </body>`, { url: 'https://webtor.io/' });
 const w = dom.window;
 global.window = w;
@@ -89,6 +90,58 @@ test('reduced motion: an instant scroll -- not auto, which follows html.scroll-s
     box(log, 900, 94);
     reveal(log);
     assert.equal(scrolls[0].behavior, 'instant');
+});
+
+// `card` (the player, the Turnstile step): the file's card from its top,
+// under the bars -- the least scroll left the video at a phone's bottom edge
+// and the cards above sliced under the navbar (2026-12-11 audit).
+const player = w.document.getElementById('player');
+const file = w.document.getElementById('file');
+
+test('card: the file card\'s top under the navbar, when the card down to it fits', () => {
+    fresh();
+    box(file, 560, 340);
+    box(player, 700, 187); // a 390x844 phone's player, its bottom past the fold
+    assert.equal(reveal(player, w.document, { card: true }), true);
+    assert.deepEqual(scrolls, [{ top: 560 - (NAVBAR_H + 12), behavior: 'smooth' }]);
+    fresh();
+    reveal(player);
+    assert.equal(scrolls[0].top, 887 - (844 - 12), 'without it: the least scroll, as for a step of the log');
+});
+
+test('card: under the sticky status bar too, when that will be up', () => {
+    fresh();
+    const bar = w.document.getElementById('torrent-status-sticky');
+    bar.setAttribute('data-moving', '');
+    Object.defineProperty(bar, 'offsetHeight', { value: 58, configurable: true });
+    box(file, 560, 340);
+    box(player, 700, 187);
+    reveal(player, w.document, { card: true });
+    assert.equal(scrolls[0].top, 560 - (NAVBAR_H + 58 + 12));
+    bar.removeAttribute('data-moving');
+});
+
+test('card: a card that does not fit down to it -- the least scroll', () => {
+    fresh();
+    box(file, 300, 1100);
+    box(player, 700, 600);
+    reveal(player, w.document, { card: true });
+    assert.equal(scrolls[0].top, 1300 - (844 - 12));
+});
+
+test('card: already wholly in view -- nothing moves, though the card\'s top is under the navbar', () => {
+    fresh();
+    box(file, 20, 600);
+    box(player, 300, 187);
+    assert.equal(reveal(player, w.document, { card: true }), false);
+    assert.deepEqual(scrolls, []);
+});
+
+test('card: outside a file card (an embed) -- the least scroll', () => {
+    fresh();
+    box(log, 775, 94);
+    reveal(log, w.document, { card: true });
+    assert.equal(scrolls[0].top, 775 + 94 - (844 - 12));
 });
 
 test('a touch scroll is the viewer going somewhere; Space on a button and keys in a field are not', () => {

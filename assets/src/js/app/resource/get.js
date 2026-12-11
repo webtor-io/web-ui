@@ -1,6 +1,6 @@
 import av from '../../lib/av';
 import { waitForElement } from '../../lib/waitForElement';
-import { findTextCut, trimTextCut } from '../../lib/textClamp';
+import { findTextCut, trimTextCut, CLAMP_TOGGLE_CLASS } from '../../lib/textClamp';
 import { initStickyStatus, stickyBottom } from '../../lib/stickyStatus';
 import { initLandscapeFocus } from '../../lib/landscapeFocus';
 import { initToolIntent } from '../../lib/toolIntent';
@@ -33,7 +33,7 @@ function initPlotClamp() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = label;
-        btn.className = 'text-w-cyan hover:underline cursor-pointer font-bold';
+        btn.className = CLAMP_TOGGLE_CLASS;
         btn.addEventListener('click', onClick);
         return btn;
     }

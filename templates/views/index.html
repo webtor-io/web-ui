@@ -87,7 +87,7 @@
      section's top padding would stack into an empty band under the drop
      zone, so such a hero has none. */}}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
+<section class="flex flex-col items-center text-center relative overflow-hidden max-sm:overflow-x-clip max-sm:overflow-y-visible pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
     {{ template "hero_backdrop" }}
 
     <!-- big logo -->
@@ -161,7 +161,7 @@
     {{ end }}
 
     <!-- input area -->
-    <div class="relative z-10 w-full max-w-[680px]">
+    <div class="relative z-20 w-full max-w-[680px]">
         {{ if not $ownFiles }}
         <!-- search -->
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
@@ -230,8 +230,13 @@
                  menu"): one example is the one button it always was; more
                  are a native <details> menu, each item its own form posting
                  to / like the field, so a guest adds it to their own session.
-                 The menu opens upwards: the hero clips what overflows it, and
-                 under the row a guest's hero has little left. It is placed
+                 The menu opens upwards from sm: the hero clips what overflows
+                 it, and under the row a guest's hero has little left. Below sm
+                 it opens downwards (max-sm:dropdown-bottom): upwards, five
+                 items ran under the navbar even at the top of the page
+                 (2026-12-11 audit). There the hero clips across only (overflow-x-clip,
+                 overflow-y-visible), and the block of the form and this row is
+                 z-20, over the z-10 ribbons and promo after it. It is placed
                  against this row (the <details> is static, the row relative),
                  centred and never wider than the row: centred on its button,
                  it ran off a phone's right edge, the button sitting off the
@@ -258,12 +263,12 @@
                 </button>
             </form>
             {{ end }}{{ else }}
-            <details class="dropdown dropdown-top static" data-demo-menu>
+            <details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu>
                 <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}
                 </summary>
-                <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 left-1/2 -translate-x-1/2 w-[26rem] max-w-full p-2 shadow-lg mb-2 text-left">
+                <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 left-1/2 -translate-x-1/2 w-[26rem] max-w-full p-2 shadow-lg my-2 text-left">
                     {{ range $demos }}
                     <li>
                         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main" class="flex flex-col items-stretch gap-0 p-0">

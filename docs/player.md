@@ -16,6 +16,12 @@ the embed. This file covers the viewer-facing controls; subtitles and AI transla
 | `advancedtracks`, `fullscreen`, `chromecast`, `embed` | video only | |
 | `share`, `logo`, `availableprogress` | see code | |
 
+The big Play button (paused, `.wt-player-big-play`) is at most 30% of the player's height:
+`min(5rem, 30cqh)`, its overlay (`.wt-player-overlay--play`, the player's box) a `size`
+container. In a phone's 187 px player the 80 px button ran onto the seek bar (2026-12-11
+audit). One size for every screen: the phone block's 4rem came earlier in `player.css` than
+the base rule and never applied. Guard: `lib/player/big-play.test.js`.
+
 ## Remembered settings — `player-prefs.js`
 
 Volume, mute and playback speed are kept in `localStorage` (`wt-player-prefs`), per browser —

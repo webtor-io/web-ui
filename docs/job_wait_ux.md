@@ -111,6 +111,15 @@ the fold on 768-844 px tall screens. Nothing moved the page toward it.
   bundle. Not seen: the scrollbar dragged, Tab, a wheel over the Turnstile iframe; and
   one press counts for every job on the page. Smooth, or `instant` under
   `prefers-reduced-motion` (`auto` would follow `html.scroll-smooth`).
+- `reveal(el, root, { card: true })` -- the shown player (and an image preview once it
+  loads, `app/action.js`) and the live Turnstile checkbox (`lib/turnstileAction.js`):
+  where the page has to move at all, the file's card (`#file`) goes from its top to
+  just under the bars, when the card down to `el` fits the window; otherwise the
+  least scroll as above. The least scroll put the player at the fold: on a desktop the
+  header card was sliced under the navbar with no title left on screen, on a phone the
+  video sat at the bottom edge and the trial banner was cut in half (2026-12-11 audit).
+  The job log's own steps keep the least scroll. Outside a `#file` (an embed) `card`
+  does nothing.
 - Called by `app/action.js` on each new step, card, verdict (`inprogress`, `custom`,
   `error`, `warn`, a `done` with a message -- never `statusupdate`), on the shown player,
   and on a refused start's card, and on an image preview once it loads; by

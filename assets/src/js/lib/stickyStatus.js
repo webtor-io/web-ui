@@ -231,7 +231,15 @@ export function fixedBottom(root = document) {
 //     iframe -- and a press anywhere on the page counts for every job on it.
 //   - a player that takes the window (a phone on its side, FOCUS_MEDIA):
 //     its stage to the very top, under nothing -- the navbar slides away
-//     once it is there (lib/landscapeFocus.js).
+//     once it is there (lib/landscapeFocus.js);
+//   - `card`, for the player (an image preview too; app/action.js) and the
+//     live Turnstile checkbox (lib/turnstileAction.js): where it has to
+//     move, the file's card (#file) from its top, under the bars, when the
+//     card down to el fits. The least scroll put the player at the fold and
+//     sliced the cards above under the bars: on a desktop no title was left
+//     on screen, on a phone the video sat at the bottom edge and the trial
+//     banner was cut in half (2026-12-11 audit). Only those: every step of
+//     the job's log still moves the page as little as possible.
 // Smooth, unless the viewer asked for reduced motion: then 'instant' -- not
 // 'auto', which defers to <html class="scroll-smooth"> and animates anyway.
 const GAP = 12;
@@ -270,7 +278,7 @@ export function stillAtPress(w = window) {
     return r.scrollAt <= r.pressAt;
 }
 
-export function reveal(el, root = document) {
+export function reveal(el, root = document, { card = false } = {}) {
     if (!el || !el.isConnected || el.closest('dialog')) return false;
     const w = el.ownerDocument.defaultView;
     if (!stillAtPress(w)) return false;
@@ -286,6 +294,11 @@ export function reveal(el, root = document) {
         const bottom = w.innerHeight - GAP;
         if (box.bottom > bottom) dy = box.bottom - bottom;
         if (box.top - dy < top) dy = box.top - top;
+        const file = card && dy ? el.closest('#file') : null;
+        if (file) {
+            const to = file.getBoundingClientRect().top - top;
+            if (box.bottom - to <= bottom) dy = to;
+        }
     }
     if (Math.abs(dy) < 1) return false;
     const reduce = typeof w.matchMedia === 'function' && w.matchMedia('(prefers-reduced-motion: reduce)').matches;

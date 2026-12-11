@@ -55,7 +55,9 @@ av(async function() {
         el.classList.remove('hidden');
         endPreparation();
         release();
-        bringIntoView(el);
+        // The file's card from its top, not the least scroll (stickyStatus.js
+        // reveal, `card`).
+        bringIntoView(el, document, { card: true });
     };
     const notReady = () => {
         backstop = null;
@@ -129,7 +131,7 @@ av(async function() {
         if (!el.querySelector('video, audio')) {
             reveal();
             const img = el.querySelector('img');
-            if (img && !img.complete) img.addEventListener('load', () => bringIntoView(el), { once: true });
+            if (img && !img.complete) img.addEventListener('load', () => bringIntoView(el, document, { card: true }), { once: true });
         }
     });
 }, function() {

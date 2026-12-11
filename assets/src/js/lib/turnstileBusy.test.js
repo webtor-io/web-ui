@@ -156,6 +156,36 @@ test('the live checkbox itself is brought into view, holding its height while th
     clearBusy(watch);
 });
 
+// In a file's card (#file, partials/file.html): the card from its top, under
+// the navbar. The least scroll left the slot at the fold and the trial
+// banner above sliced under the navbar (lib/stickyStatus.js reveal, `card`).
+test('the live checkbox in a file card brings the card from its top', async () => {
+    const scrolls = [];
+    dom.window.innerHeight = 844;
+    dom.window.matchMedia = () => ({ matches: false });
+    dom.window.scrollTo = (o) => scrolls.push(o);
+    const log = document.getElementById('log-1');
+    const file = document.createElement('div');
+    file.id = 'file';
+    log.before(file);
+    file.append(log);
+    file.getBoundingClientRect = () => ({ top: 600, bottom: 1000, height: 400 });
+    watch.requestSubmit();
+    const slot = document.querySelector('#log-1 [data-turnstile-step]').lastElementChild;
+    slot.getBoundingClientRect = () => ({ top: 900, bottom: 965, height: 65 });
+    scrolls.length = 0;
+    widgets[0]['before-interactive-callback']();
+    const got = scrolls.map((s) => s.top);
+    // The check is finished first: a failure left running would hold every
+    // later test's press.
+    answer();
+    await settle();
+    clearBusy(watch);
+    file.before(log);
+    file.remove();
+    assert.deepEqual(got, [600 - (72 + 12)]);
+});
+
 // A file's Download reports into its dialog (partials/file.html), opened by
 // the form's onsubmit -- which this capture listener stops before it runs.
 test('a log in a closed dialog: the check opens it, and is written in it', async (t) => {

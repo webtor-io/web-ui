@@ -29,8 +29,35 @@ export function findTextCut(meas, text) {
     return lo;
 }
 
+// How far trimTextCut backs off a cut that fell inside a word: a word
+// longer than this (an address, a run of text without spaces) is cut where
+// it is rather than dropped whole.
+export const CUT_BACKOFF = 20;
+
 // trimTextCut slices at the cut point and drops trailing whitespace /
-// punctuation so the inline "…" doesn't trail a comma or period.
+// punctuation so the inline "…" doesn't trail a comma or period. A cut inside
+// a word goes back to the space before it when that is near ("В м …" was the
+// plot's last line, 2026-12-11 audit). Inside a word means between two
+// letters or digits: a cut before a period or a closing quote is at the
+// word's end and stays ("The end" of "The end. Next"). Han text has no spaces
+// and every character is a word: a cut there or next to it stays.
 export function trimTextCut(text, cut) {
-    return text.slice(0, cut).replace(/[\s.,;:!?]*$/u, '');
+    let s = text.slice(0, cut);
+    const word = /(?!\p{sc=Han})[\p{L}\p{N}]/u;
+    if (word.test(text.charAt(cut)) && word.test(s.slice(-1))) {
+        const space = s.search(/\s\S*$/u);
+        if (space >= 0 && s.length - space <= CUT_BACKOFF) s = s.slice(0, space);
+    }
+    return s.replace(/[\s.,;:!?]*$/u, '');
 }
+
+// The inline "…" / "↑" toggle, both call sites (app/resource/get.js and
+// ExpandableText). Its tap target is at least 24x24 down to text-xs (Reviews;
+// AI recs below sm): in Chrome with Inter "↑" is 25.8x25.5 and "…" 27.5x25.5
+// at text-xs, 27.3x28.8 and 29.2x28.8 at text-sm; the glyph alone is 10-13 px
+// wide. The padding is taken back by an equal negative margin, so the text
+// around it is laid out exactly as findTextCut measured it and the toggle
+// still fits the line findTextCut kept room on. Padding on top only: the
+// clamped <p> is overflow-hidden and cuts whatever hangs under its last line
+// (with py-0.5 the 2 px below; at text-xs that left 21.5 px to tap).
+export const CLAMP_TOGGLE_CLASS = 'text-w-cyan hover:underline cursor-pointer font-bold bg-transparent px-2 -mx-2 pt-1.5 -mt-1.5';

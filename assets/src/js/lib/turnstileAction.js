@@ -169,8 +169,9 @@ function renderLive(slot, always) {
         if (!always) askForClick(slot);
         // The slot itself, not the block: in a card's log (a retry form) the
         // block is the whole job log, taller than the screen, and pinning
-        // its top pushed the checkbox out of view.
-        reveal(slot);
+        // its top pushed the checkbox out of view. The file's card from its
+        // top when it fits (stickyStatus.js reveal, `card`).
+        reveal(slot, document, { card: true });
     } catch (e) {
         st.liveId = null;
         if (st.pending) st.pending.finish('', 'live-render-failed');

@@ -116,7 +116,11 @@ func TestClipHeaderNameWithoutExt(t *testing.T) {
 }
 
 // A clip's <title> is its post's title too: the file is the clip, so no path
-// and no extension. A torrent's and a direct link's say the file and the name.
+// and no extension. The file picked is said only where there is a choice of
+// file (more than one): a resource of one file -- a direct link, a
+// single-file torrent, a torrent of one file in a folder (rest-api's
+// MultiFile is true for it) -- is its name alone; its one path repeated the
+// name ("/a.mp4 | a.mp4", 2026-12-11 audit).
 func TestClipTitleWithoutExt(t *testing.T) {
 	tpl := resourceTemplates(t)
 	withItem := func(gd *GetData) *GetData {
@@ -130,8 +134,16 @@ func TestClipTitleWithoutExt(t *testing.T) {
 	}{
 		{"clip", withItem(clipPage(api.LinkKindClip, "A post.mp4", "")), "A post"},
 		{"clip without item", func() *GetData { gd := clipPage(api.LinkKindClip, "A post.mp4", ""); gd.Item = nil; return gd }(), "A post"},
-		{"direct link", withItem(clipPage("direct", "b.mp4", "")), "/b.mp4 | b.mp4"},
-		{"torrent", intentPage("", false), "/Sintel/Sintel.mp4 | Sintel"},
+		{"direct link", withItem(clipPage("direct", "b.mp4", "")), "b.mp4"},
+		{"single-file torrent", intentPage("", false), "Sintel"},
+		{"multi-file torrent", intentPage("", true), "/Sintel/Sintel.mp4 | Sintel"},
+		{"multi-file torrent, no file picked", func() *GetData { gd := intentPage("", true); gd.Item = nil; return gd }(), "Sintel"},
+		{"one file in a folder", func() *GetData {
+			gd := intentPage("", true)
+			gd.Resource.FilesCount, gd.List.Items, gd.List.Count = 1, gd.List.Items[:1], 1
+			gd.Item = &gd.List.Items[0]
+			return gd
+		}(), "Sintel"},
 	}
 	for _, tc := range cases {
 		if got := strings.TrimSpace(execute(t, tpl, "title", pageContext("en", tc.gd))); got != tc.want {
