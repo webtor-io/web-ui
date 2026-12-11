@@ -75,6 +75,7 @@ export function markBusy(form, { now = Date.now, timeoutMs = BUSY_MAX_MS } = {})
     // makes on its own (resubmit): nobody pressed, and a viewer reading the
     // list under a playing file must not be pulled back up to it.
     if (!form._quietPress) notePress(form.ownerDocument.defaultView);
+    keepHint(form);
     show(form, btn, now, timeoutMs);
     // A form inside the log it targets -- the no-peers card's "try again",
     // the slow card's "continue at slow speed": the response replaces the
@@ -88,10 +89,25 @@ export function markBusy(form, { now = Date.now, timeoutMs = BUSY_MAX_MS } = {})
             if (page === form || host.contains(page) || isBusy(page)) continue;
             if (page.getAttribute('data-async-target') !== target || actionPath(page) !== path) continue;
             const pageBtn = submitButton(page);
-            if (pageBtn) show(page, pageBtn, now, timeoutMs, form.dataset.busyPress);
+            if (!pageBtn) continue;
+            keepHint(page);
+            show(page, pageBtn, now, timeoutMs, form.dataset.busyPress);
         }
     }
     return true;
+}
+
+// keepHint: the paused hint ("nobody is downloading this right now") on
+// screen at the press stays through it. style.css hides the one that comes
+// up after a press on Watch or Listen -- the press woke the seeder -- but
+// taking away a line the viewer already had moved the button up under the
+// thumb (demo audit, 2026-12). Read from the hidden attribute
+// transferStatus.js keeps, not from the style: a hint this rule already hides
+// is not on screen. Copied by carryBusy, dropped by clearBusy.
+function keepHint(form) {
+    if (form.ownerDocument.querySelector('.tx[data-key="paused"] [data-tx-hint]:not([hidden])')) {
+        form.dataset.keepHint = '';
+    }
 }
 
 // Which press a busy form is busy from: app/action.js releases the forms of
@@ -147,9 +163,22 @@ function spin(btn) {
 // audit, 2026-12): the button gets its icon back and stays inactive --
 // dimmed, no pointer, a second press swallowed, still busy -- and the form
 // says so with data-await-human. waiting=false: the box ticked, the request
-// on its way -- working again, spinner and all.
+// on its way -- working again, spinner and all. Every form busy from the
+// same press goes with it: a card's retry in the log made the page's own
+// start form busy too (markBusy), and that one spun on over the viewer's
+// wait.
 export function awaitHuman(form, waiting = true) {
-    if (!isBusy(form) || waiting === ('awaitHuman' in form.dataset)) return false;
+    if (!isBusy(form)) return false;
+    const press = form.dataset.busyPress;
+    let changed = awaitOne(form, waiting);
+    for (const f of document.querySelectorAll('form[data-busy="true"]')) {
+        if (f !== form && f.dataset.busyPress === press) changed = awaitOne(f, waiting) || changed;
+    }
+    return changed;
+}
+
+function awaitOne(form, waiting) {
+    if (waiting === ('awaitHuman' in form.dataset)) return false;
     const btn = submitButton(form);
     if (!btn || btn.dataset.busyLabel === undefined) return false;
     if (waiting) {
@@ -172,6 +201,7 @@ export function clearBusy(form) {
     delete form.dataset.busyPress;
     delete form.dataset.busyPressed;
     delete form.dataset.awaitHuman;
+    delete form.dataset.keepHint;
     if (form._busyTimer) {
         clearTimeout(form._busyTimer);
         form._busyTimer = null;
@@ -246,12 +276,13 @@ export function carryBusy(from, to, { now = Date.now } = {}) {
     if (!isBusy(from) || isBusy(to)) return false;
     const btn = submitButton(to);
     if (!btn) return false;
-    const { busySince, busyPress, busyPressed } = from.dataset;
+    const { busySince, busyPress, busyPressed, keepHint: kept } = from.dataset;
     const timeoutMs = from._busyTimer ? Math.max(1, BUSY_MAX_MS - (now() - Number(busySince))) : 0;
     clearBusy(from);
     show(to, btn, now, timeoutMs, busyPress);
     to.dataset.busySince = busySince;
     if (busyPressed) to.dataset.busyPressed = busyPressed;
+    if (kept !== undefined) to.dataset.keepHint = '';
     return true;
 }
 

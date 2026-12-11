@@ -635,8 +635,10 @@ html {
    button and the checkbox 64 px down under the thumb (demo audit, 2026-12).
    From the job's answer on the page's phase is "preparing" and the view the
    block draws is no longer paused (transferStatus.js forPhase); this covers
-   the seconds before it. The server cannot see a press it has not had. */
-body:has(form[data-busy="true"][action*="/stream-"]) .tx[data-key="paused"] .tx-hint {
+   the seconds before it. The server cannot see a press it has not had.
+   A hint already on screen at the press stays (data-keep-hint, markBusy):
+   taking it away moved the button up under the thumb instead. */
+body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[data-key="paused"] .tx-hint {
   display: none;
 }
 /* The link wraps: "Save to Vault — it finishes the download on its own" is

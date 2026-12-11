@@ -30,8 +30,10 @@ where it is, under the buttons.
   being ours to wait on again. Only `lib/turnstileAction.js` calls it, from the live
   widget's own `before-interactive-callback`; `clearBusy` drops the mark.
 - **The transfer status keeps quiet meanwhile.** While Watch or Listen is busy the
-  paused state's "nobody is downloading this right now" is hidden (style.css, `:has()` on
-  a busy `/stream-*` form); see docs/transfer_status.md, "Caching".
+  paused state's "nobody is downloading this right now" does not come up (style.css,
+  `:has()` on a busy `/stream-*` form); one already on screen at the press stays
+  (`data-keep-hint`, `markBusy`), or the press would move the button up. See
+  docs/transfer_status.md, "Caching".
 - **Released** by the job log (`lib/progressLog.js`, first thing in `renderMessage`) on
   `error`, `download`, `redirect`, and `close` of a job that rendered nothing; a job that
   rendered a player is released by `app/action.js` when the player is shown
@@ -196,7 +198,8 @@ suffix "(37%)". Now:
   visible widget's own `before-interactive-callback` comes, not when it is rendered: its
   box took 4-12 s to appear, under a line that already asked to tick it (demo audit,
   2026-12). The pressed button stops spinning at the same moment (`data-await-human`,
-  above).
+  above), and so does every button busy from the same press (a card's retry and the
+  page's own Watch).
 - Every log on the site looks like this one (owner, 2026-10-18): Download/Watch and the
   TAR/ZIP dialog, the magnet load on the home page and in Discover's stream modal, the
   crypto payment wait, sign-in, the login-link check and sign-out. Their hosts render

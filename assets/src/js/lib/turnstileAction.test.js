@@ -226,5 +226,25 @@ test('asked for a click, the live box gets two minutes: no second widget at 15 s
     t.mock.timers.tick(1000);
     await resubmit(t);
     assert.deepEqual(seen, [{ ready: true, connected: true }]);
+    // The live box never showed: a widget that did not load, not a person
+    // who did not click.
+    assert.match(form.querySelector('[name="cf-turnstile-reason"]').value, /^no-box-timeout:\d+$/);
+});
+
+test('the live box shown and left unclicked: two minutes from the box, and the refusal says so', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    silent = true;
+    document.getElementById('log-1').innerHTML = '';
+    const form = document.getElementById('watch');
+    const seen = watchSecondPass(form);
+    form.requestSubmit();
+    widgets[window.__turnstileAction.warmId]['before-interactive-callback']();
+    t.mock.timers.tick(8000);
+    widgets.at(-1)['before-interactive-callback'](); // its box, 8 s after the ask
+    t.mock.timers.tick(119000);
+    assert.deepEqual(seen, [], 'two minutes from the box, not from the ask');
+    t.mock.timers.tick(1000);
+    await resubmit(t);
+    assert.deepEqual(seen, [{ ready: true, connected: true }]);
     assert.match(form.querySelector('[name="cf-turnstile-reason"]').value, /^interactive-timeout:\d+$/);
 });

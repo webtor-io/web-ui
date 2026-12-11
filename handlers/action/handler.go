@@ -439,7 +439,7 @@ func logRefusal(c *gin.Context, action string, err error) {
 	}
 	// reason is what the client says happened when it sent no token
 	// (turnstileAction.js: no-script, fallback-timeout, interactive-timeout,
-	// widget-error…, with the elapsed ms; silent-fallback comes with a
+	// no-box-timeout, widget-error…, with the elapsed ms; silent-fallback comes with a
 	// token); "absent" means the request did not carry the field at all —
 	// no script ran the interception.
 	reason := c.PostForm("cf-turnstile-reason")

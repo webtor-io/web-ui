@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -336,5 +337,45 @@ func TestStoreLinkWaitIsTheDeadCard(t *testing.T) {
 	var me *MagnetError
 	if !errors.As(err, &me) || me.Kind != "dead" || me.Long {
 		t.Fatalf("err %#v, want the dead card", err)
+	}
+}
+
+// statusLines records the status lines a job publishes.
+type statusLines struct {
+	job.NilStorage
+	mu    sync.Mutex
+	lines []string
+}
+
+func (s *statusLines) Pub(_ context.Context, _ string, _ string, l job.LogItem) error {
+	if l.Level == job.StatusUpdate {
+		s.mu.Lock()
+		s.lines = append(s.lines, l.Status)
+		s.mu.Unlock()
+	}
+	return nil
+}
+
+// storeWaiting is where the quiet start is wired (countdownLine only knows
+// the rule): a rest-api that answers within the quiet seconds leaves the
+// status line without a number. Without the quiet start the countdown's
+// first line ("1:00") goes out the moment the wait begins.
+func TestStoreWaitingQuietStart(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"id":"0123456789abcdef0123456789abcdef01234567"}`))
+	}))
+	defer srv.Close()
+	s := testLoadScript(t, srv, &api.Claims{})
+	st := &statusLines{}
+	j := job.New(context.Background(), "t", "test", nil, st, false, nil)
+	res, _, _, err := s.storeWaiting(context.Background(), j, []byte("https://example.org/t/1"), "")
+	if err != nil || res == nil {
+		t.Fatalf("store: %+v, %v", res, err)
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if len(st.lines) != 0 {
+		t.Fatalf("status lines %q in the quiet seconds, want none", st.lines)
 	}
 }

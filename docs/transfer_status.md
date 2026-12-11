@@ -63,6 +63,16 @@ plan box only with the chain at the cap. A press on the chain is Umami's
 where the ≈ MB/s and the plan's line are. The chain toggles the popover, so
 the rarer press that closes it counts too.
 
+Two casings, on purpose: the full chain names its nodes with a capital
+("Swarm", "Cache", "You" — `resource.status.chain.swarm` / `.cache` / `.you`),
+the compact phone chain writes them as captions in lower case under the icon
+("swarm", "cache", "you" — the `*Caption` keys). That is how the approved
+design draws them (`docs/transfer_status.approved.html`: `<b>Рой</b>`,
+`<b>Вы</b>` on the full chain, `<span>рой</span>`, `<span>вы</span>` on the
+compact one). Not an inconsistency to fix (raised by the demo audit, 2026-12,
+and left): one casing on both widths is a change to the approved design, the
+owner's call, not the code's.
+
 `statusview.View.Mode` is `chain` or `badge`, and the key (the cause) is
 separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
 `stream_ok` / `stream_stall` on the page; `stream_over` added 2026-09-26),
@@ -344,22 +354,28 @@ boundary cannot flicker a live download into "paused". Review:
 `?debug_status=caching&progress=40&checking=1|paused=1|noseeders=1`.
 
 The paused hint ("Nobody is downloading this right now — caching resumes as
-soon as someone starts watching") is not shown while this page starts a
+soon as someone starts watching") does not come up while this page starts a
 stream: Watch or Listen busy (`lib/actionBusy.js`), from the press through
 the Turnstile check and the request. The press is what wakes the seeder, so
 "paused" came up a few seconds after it, saying something false about this
 viewer, and on a phone its three lines pushed the button and the checkbox 64
 px down under the thumb (demo audit, 2026-12). The server has had no request
 of the viewer's to know better, so it is the page's: one style.css rule,
-`body:has(form[data-busy="true"][action*="/stream-"]) .tx[data-key="paused"]
-.tx-hint`. From the job's answer on the page's phase is "preparing" and the
-block draws `View.Resting`, built with the viewer on the route — never
-`paused` (`TestBuild_RestingNeverSaysNobodyDownloads`). The badge stays: the
-cache is paused, and its row does not change height. A download being
-prepared keeps the line: its busy state ends at the link card, before any
-byte, and the line would go and come back. Known: a torrent already paused
-when the page loaded shows the line until the press, so there the press moves
-the card up once instead. Pinned by `lib/statusMarkup.test.js`.
+`body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint]))
+.tx[data-key="paused"] .tx-hint`. Only a hint that comes up after the press
+is hidden. One already on screen at the press (a torrent paused when the page
+loaded) stays: taking it away would move the button up under the thumb
+instead. `markBusy` marks such a press `data-keep-hint` (`keepHint`, read from
+the `hidden` attribute transferStatus.js keeps, not from the style), on the
+pressed form and on the page's start form a card's retry marks busy;
+`carryBusy` copies it, `clearBusy` drops it. From the job's answer on the
+page's phase is "preparing" and the block draws `View.Resting`, built with
+the viewer on the route — never `paused`
+(`TestBuild_RestingNeverSaysNobodyDownloads`). The badge stays: the cache is paused, and its
+row does not change height. A download being prepared keeps the line: its
+busy state ends at the link card, before any byte, and the line would go and
+come back. Pinned by `lib/statusMarkup.test.js`.
+
 The page renders `checking` (statusview `Pending`) and only the stream
 moves it on, so without JS it is the status for good: a `<noscript>` style
 in `partials/resource/status.html` gives it the still dots of reduced

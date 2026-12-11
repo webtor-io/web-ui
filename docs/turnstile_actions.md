@@ -44,8 +44,10 @@ Cloudflare may ask a click from a suspicious environment (VPN, proxy).
   audit, 2026-12). Until then it keeps "Checking…" with its spinner. At the
   same moment the pressed button stops spinning but stays inactive
   (`lib/actionBusy.js` `awaitHuman`, `data-await-human` on the form; a press
-  is still swallowed); once the check ends it spins again until the job
-  answers.
+  is still swallowed), and with it every button busy from the same press: a
+  card's "try again" marks the page's own Watch busy too, which spun on over
+  the viewer's wait until 2026-12. Once the check ends they spin again until
+  the job answers.
 - Both widgets, and the support form's, speak the page's language:
   `language` is `<html lang>` in Turnstile's code (`lib/turnstileLang.js`) --
   two letters, `zh-cn` and `pt-br` for the site's Simplified Chinese and
@@ -78,7 +80,10 @@ Cloudflare may ask a click from a suspicious environment (VPN, proxy).
   sign in); script loaded but silent → after 15 s the hidden widget is
   dropped and a visible one (`appearance: always`) is rendered in the step
   block, with 120 s to finish (`fallback-timeout`); checkbox wanted → 120 s
-  from the warm widget's ask (`interactive-timeout`). Until 2026-12 the ask
+  from the warm widget's ask, and 120 s again from the moment the live box
+  shows (`interactive-timeout`: the box was there, nobody clicked;
+  `no-box-timeout`: the live widget never showed its box -- a widget that did
+  not load, not a person who walked away). Until 2026-12 the ask
   left the silent 15 s running from the press: a live box still loading at
   15 s (they take 4-12 s) got a second widget rendered into its slot by the
   fallback -- likely the `live-render-failed` refusals "at exactly 15 s" of

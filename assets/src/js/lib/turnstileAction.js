@@ -28,8 +28,10 @@
 // form goes out at once without a token and the server answers with the
 // "couldn't confirm you're not a robot" card. Letting it through untagged
 // would make "don't load the script" the bypass. A loaded script that
-// stays silent gets SILENT_TIMEOUT_MS; a visible checkbox gets
-// INTERACTIVE_TIMEOUT_MS — a person needs time to click.
+// stays silent gets SILENT_TIMEOUT_MS; a check Cloudflare wants a click for
+// gets INTERACTIVE_TIMEOUT_MS from the warm widget's ask (the live box takes
+// seconds to load), and again from the moment the live box shows — a person
+// needs time to click.
 //
 // Silent past SILENT_TIMEOUT_MS is not refused on the spot: a slow phone
 // looks the same as a bot there (2026-10-23, a person in India refused twice
@@ -147,10 +149,11 @@ function dropWarm() {
 // askForClick: the checkbox waits for a click for up to two minutes, so the
 // line says what to do -- the wait is the viewer's now, not ours (no
 // spinner, no bar), and the pressed button stops spinning too, still
-// inactive (lib/actionBusy.js awaitHuman). Only from the live widget's own
-// before-interactive-callback, when its checkbox is about to show: said at
-// its render, the line asked to tick a box that took 4-12 s to appear, over
-// an empty panel (demo audit, 2026-12).
+// inactive (lib/actionBusy.js awaitHuman) -- with every button busy from the
+// same press: a card's retry made the page's own Watch busy as well. Only
+// from the live widget's own before-interactive-callback, when its checkbox
+// is about to show: said at its render, the line asked to tick a box that
+// took 4-12 s to appear, over an empty panel (demo audit, 2026-12).
 function askForClick(slot) {
     const block = slot.closest('.progress-alert');
     const stage = block && block.querySelector('.job-stage');
@@ -174,7 +177,7 @@ function renderLive(slot, always) {
     const narrow = slot.clientWidth > 0 && slot.clientWidth < 300;
     try {
         st.liveId = turnstile.render(slot, { ...widgetOptions(() => {
-            if (st.pending) st.pending.interactive();
+            if (st.pending) st.pending.interactive(true);
             askForClick(slot);
         }), size: narrow ? 'compact' : 'normal', ...(always ? { appearance: 'always' } : {}) });
         turnstile.execute(st.liveId);
@@ -319,9 +322,15 @@ function getToken(form) {
             if (st.warmId === null) renderWarm();
             resolve(t || '');
         };
-        const interactive = () => {
+        // shown: the live widget's own box is up (its before-interactive
+        // callback), not only the warm one's ask. Two minutes without a box
+        // is a widget that never loaded, not a person who did not click, and
+        // the refusal says which (no-box-timeout, interactive-timeout).
+        let boxShown = false;
+        const interactive = (shown) => {
+            if (shown) boxShown = true;
             clearTimeout(timer);
-            timer = setTimeout(() => finish('', 'interactive-timeout'), INTERACTIVE_TIMEOUT_MS);
+            timer = setTimeout(() => finish('', boxShown ? 'interactive-timeout' : 'no-box-timeout'), INTERACTIVE_TIMEOUT_MS);
         };
         const fallBack = () => {
             // The step went with its log (another file, the page swapped):
@@ -392,9 +401,12 @@ function hidden(form, name, value) {
 
 // setToken writes the token and, when there is none, why — the server logs
 // the reason next to siteverify's code, so a refusal can be read as "the
-// script never ran", "the widget was silent and its visible fallback went
-// unanswered" or "the checkbox was shown and nobody clicked it for two
-// minutes". A token that needed the fallback carries a reason as well.
+// script never ran" (no-script), "the widget was silent and its visible
+// fallback went unanswered" (fallback-timeout), "a click was asked for and
+// the live box never showed in two minutes" (no-box-timeout) or "the
+// checkbox was shown and nobody clicked it for two minutes"
+// (interactive-timeout). A token that needed the fallback carries a reason
+// as well.
 function setToken(form, token) {
     hidden(form, 'cf-turnstile-response', token);
     hidden(form, 'cf-turnstile-reason', form.dataset.turnstileReason || (token ? '' : 'unknown'));

@@ -226,10 +226,11 @@ test('the sticky bar is not a status region: no empty role around buttons, nothi
 // · nobody is downloading this right now" came up -- false for this viewer, and
 // on a phone it pushed the button and the Turnstile checkbox 64 px down (demo
 // audit, 2026-12). style.css hides it while a stream start is pending here.
+const HIDING = STYLE.filter((r) => r.decls.display === 'none' && r.at.length === 0)
+    .flatMap((r) => r.sel.split(',').map((s) => s.trim()))
+    .filter((s) => /\.tx-hint$/.test(s));
 test('"nobody is downloading this" is not said while this page starts a stream', () => {
-    const hiding = STYLE.filter((r) => r.decls.display === 'none' && r.at.length === 0)
-        .flatMap((r) => r.sel.split(',').map((s) => s.trim()))
-        .filter((s) => /\.tx-hint$/.test(s));
+    const hiding = HIDING;
     assert.ok(hiding.length, 'a rule hides the hint');
     // The forms as partials/button.html renders them: the action is the
     // job's route (handlers/resource helper.go), under the language prefix.
@@ -254,4 +255,50 @@ test('"nobody is downloading this" is not said while this page starts a stream',
     // Download's busy ends at the link card, before the bytes: the line
     // would go and come back, moving the page twice.
     assert.equal(hidden(), false, 'a download being prepared: said');
+});
+
+// Only a hint that comes up after the press is hidden. One already on screen
+// at it stays (lib/actionBusy.js keepHint): taking away a line the viewer had
+// moved the button up 64 px under the thumb instead. The mark is the press's:
+// a swap's fresh form carries it, the release drops it.
+test('a paused hint on screen at the press stays through it; one that comes up after does not', async () => {
+    const dom = new JSDOM(`<!doctype html><body>${PAGE}
+        <form class="stream" action="/ru/stream-video" data-async-target="#log-1"><button type="submit"><svg></svg>Watch</button></form>
+        <div id="log-1"></div></body>`, { url: 'https://webtor.io/' });
+    global.window = dom.window;
+    global.document = dom.window.document;
+    const { markBusy, clearBusy, carryBusy } = await import('./actionBusy.js');
+    const doc = dom.window.document;
+    const block = doc.querySelector('.tx[data-key]');
+    const hint = block.querySelector('[data-tx-hint]');
+    const hidden = () => HIDING.some((s) => hint.matches(s));
+    const stream = doc.querySelector('form.stream');
+
+    block.setAttribute('data-key', 'paused');
+    hint.hidden = false;
+    assert.equal(markBusy(stream, { timeoutMs: 0 }), true);
+    assert.equal(hidden(), false, 'on screen at the press: stays');
+    stream.insertAdjacentHTML('afterend', '<form class="fresh" action="/ru/stream-video"><button type="submit">Watch</button></form>');
+    const fresh = doc.querySelector('form.fresh');
+    assert.equal(carryBusy(stream, fresh), true);
+    assert.equal(hidden(), false, 'a swap mid-press keeps it');
+    clearBusy(fresh);
+    assert.equal('keepHint' in fresh.dataset, false, 'released: the mark goes with the press');
+    // A card's retry in the log marks the page's Watch busy too: both keep it.
+    doc.querySelector('#log-1').innerHTML = '<form class="retry" action="/ru/stream-video" data-async-target="#log-1"><button type="submit">Try again</button></form>';
+    const retry = doc.querySelector('form.retry');
+    assert.equal(markBusy(retry, { timeoutMs: 0 }), true);
+    assert.equal(stream.dataset.busy, 'true', 'the page\'s Watch is busy with it');
+    assert.equal(hidden(), false, 'a retry\'s press keeps it too');
+    clearBusy(retry);
+    clearBusy(stream);
+
+    block.setAttribute('data-key', 'checking');
+    hint.hidden = true;
+    assert.equal(markBusy(stream, { timeoutMs: 0 }), true);
+    block.setAttribute('data-key', 'paused');
+    hint.hidden = false;
+    assert.equal(hidden(), true, 'up after the press: not said');
+    clearBusy(stream);
+    assert.equal(hidden(), false, 'the press over: said');
 });
