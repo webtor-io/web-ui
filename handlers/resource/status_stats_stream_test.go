@@ -460,9 +460,44 @@ func TestStatusStream_LinkFramesDrawTheSource(t *testing.T) {
 	}
 }
 
+// A link whose copy Vault holds is played from the copy: the stream says the
+// copy and never opens link-seeder's stats stream, whose open checks the
+// source -- a source that was gone was refused and logged on every view of
+// the page (url-import Э3 stage test, 2026-12-11). A copy still being made
+// leaves the stream as it was: the source is what is read.
+func TestStatusStream_LinkCopyAsksNothingOfTheSource(t *testing.T) {
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name  string
+		res   *vaultModels.Resource
+		opens bool
+	}{
+		{"copy stored", &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, false},
+		{"copy being made", &vaultModels.Resource{Funded: true}, true},
+		{"no copy", nil, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			node := newFakeNode(t, nil, func(n *fakeNode) {
+				n.rid = linkPageID
+				n.stats = []statFrame{{0, linkFrameJSON(43, "ok", 1000)}}
+			})
+			msgs := linkStream(t, node, fakeStatusVault{res: c.res})
+			m := until(t, msgs, 6*time.Second, "a status", func(m map[string]any) bool { return m["view"] != nil })
+			if c.res != nil && c.res.Vaulted && get(m, "view", "key") != statusview.KeyLinkCopied {
+				t.Errorf("copy stored: view %v, want the copy", get(m, "view", "key"))
+			}
+			time.Sleep(500 * time.Millisecond)
+			if got := node.statOpens.Load() > 0; got != c.opens {
+				t.Errorf("stats streams opened: %v (%d), want %v", got, node.statOpens.Load(), c.opens)
+			}
+		})
+	}
+}
+
 // A copy whose source is gone (url-import Э3): the stream says the copy, not
 // "source unavailable" -- with no LINK_VAULT anywhere: it gates pledges, not
-// what Vault holds. link-seeder's frames come without ~v, so they say gone.
+// what Vault holds. link-seeder is not asked (above); were it, its frames
+// would say gone.
 func TestStatusStream_LinkCopyOutranksTheSource(t *testing.T) {
 	node := newFakeNode(t, nil, func(n *fakeNode) {
 		n.rid = linkPageID
