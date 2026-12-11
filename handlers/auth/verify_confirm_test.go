@@ -33,14 +33,17 @@ func TestVerifyViewCarriesTheContinueButton(t *testing.T) {
 			t.Fatalf("%s: %v", view, err)
 		}
 		out := sb.String()
-		// The ids and data-* are what magicLink.js swaps the "Verifying" header
-		// with while it waits for the click.
-		has := strings.Contains(out, `id="magic-link-confirm"`) && strings.Contains(out, "Продолжить вход здесь") &&
-			strings.Contains(out, `id="auth-title"`) && strings.Contains(out, `id="auth-subtitle"`) &&
-			strings.Contains(out, `data-title="Подтвердите вход"`) &&
-			strings.Contains(out, `data-subtitle="Прочитайте предупреждение ниже, прежде чем продолжить"`)
+		has := strings.Contains(out, `id="magic-link-confirm"`) && strings.Contains(out, "Продолжить вход здесь")
 		if has != want {
 			t.Errorf("%s: confirm button rendered = %v, want %v:\n%s", view, has, want, out)
+		}
+		// The ids and data-* are what magicLink.js swaps the "Verifying" header
+		// with while it waits for the click.
+		swap := strings.Contains(out, `id="auth-title"`) && strings.Contains(out, `id="auth-subtitle"`) &&
+			strings.Contains(out, `data-title="Подтвердите вход"`) &&
+			strings.Contains(out, `data-subtitle="Прочитайте предупреждение ниже, прежде чем продолжить"`)
+		if swap != want {
+			t.Errorf("%s: header swap (#auth-title, #auth-subtitle, data-title, data-subtitle) rendered = %v, want %v:\n%s", view, swap, want, out)
 		}
 	}
 }
