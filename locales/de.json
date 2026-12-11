@@ -2560,7 +2560,6 @@
     "link.vaultOff": "Von diesem Link lässt sich noch keine Vault-Kopie erstellen. Ansehen und Herunterladen ist weiterhin möglich.",
     "link.vaultPledge": "Vault-Kopie: Wir speichern die Datei bei uns, und sie bleibt verfügbar, auch wenn die Quelle sie ändert oder entfernt, solange Zusagen die Kopie unterstützen. Die Kopie wird nach einer berechtigten Beschwerde entfernt.",
     "link.vaultInsecure": "Eine Vault-Kopie lässt sich nur von einem https-Link erstellen: Über http könnte jeder auf dem Weg die Datei austauschen. Ansehen und Herunterladen ist weiterhin möglich.",
-    "link.vaultClipNoCopy": "Von diesem Video lässt sich keine Vault-Kopie erstellen: Die Website nennt die Version der Datei nicht, und eine Kopie könnte zwei verschiedene Dateien zusammenfügen. Ansehen und Herunterladen ist weiterhin möglich.",
     "link.vaultCopying": "Vault-Kopie wird gespeichert",
     "link.vaultCopied": "Vault-Kopie vom {{.Date}}",
     "link.vaultCopiedHint": "Die Datei öffnet sich aus der Kopie, auch wenn die Quelle sie ändert oder entfernt.",

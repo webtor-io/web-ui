@@ -479,7 +479,10 @@ another viewer's read with this one absent is `idle_torrent`, the badge.
 `Clip` and `Strong` come from rest-api's `link`: the page's on SSR, and
 `GET /resource/<ID>` on each open of the stream (`tryConnectStats`). Not
 read (both false), the cache is drawn as for any link. A strong clip and a
-file keep the cache. Review: `?debug_status=caching&link=1&clip=1&rate=3000000&user_rate=1000000`.
+file keep the cache. Once Vault keeps the clip's copy (`vaulted`, pledges of
+such clips since 2026-12-11) the viewer reads the copy: Vault's node and its
+details row, as for any link (`keepsNothing` is false there); while it is
+being copied, or the copy failed, the chain stays "Source ▸ You". Review: `?debug_status=caching&link=1&clip=1&rate=3000000&user_rate=1000000`.
 
 `statsWatch` for a link: no `judgeSwarm`; the stream is reopened at any progress
 (within 5 in a row), the speed is `source.rate`; a read without cache

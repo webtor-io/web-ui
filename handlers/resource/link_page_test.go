@@ -228,7 +228,8 @@ func TestLinkPageVaultUnderLinkVault(t *testing.T) {
 	}{
 		{"https file", &api.ResourceLink{Kind: "direct", Host: "files.example.org", Secure: true, Strong: true}, ""},
 		{"http file", &api.ResourceLink{Kind: "direct", Host: "files.example.org", Strong: true}, "link.vaultInsecure"},
-		{"clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org", Secure: true}, "link.vaultClipNoCopy"},
+		{"clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org", Secure: true}, ""},
+		{"http clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org"}, "link.vaultInsecure"},
 		{"strong clip", &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org", Secure: true, Strong: true}, ""},
 	} {
 		gd := intentPage("", false)

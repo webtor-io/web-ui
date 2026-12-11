@@ -68,7 +68,7 @@ func (s *Handler) getVault(c *gin.Context) {
 //	@Failure		403		{object}	libapi.ErrorResponse	"Not enough Vault Points, or `private_unavailable` (this deployment does not serve private torrents)"
 //	@Failure		404		{object}	libapi.ErrorResponse	"No such resource"
 //	@Failure		409		{object}	libapi.ErrorResponse	"A pledge for this resource already exists, or the upload has no finished files yet"
-//	@Failure		422		{object}	libapi.ErrorResponse	"A private torrent refused: code `private_torrent` with `reason` `no_record` (store its .torrent file with your own tracker first); a link: `link_vault` (this server makes no copies of links), `link_insecure` (a link read over http), `link_clip_nocopy` (a clip without a strong validator)"
+//	@Failure		422		{object}	libapi.ErrorResponse	"A private torrent refused: code `private_torrent` with `reason` `no_record` (store its .torrent file with your own tracker first); a link: `link_vault` (this server makes no copies of links), `link_insecure` (a link read over http)"
 //	@Failure		503		{object}	libapi.ErrorResponse	"Vault is not configured on this deployment"
 //	@Failure		429		{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait"
 //	@Router			/vault/pledges [post]
@@ -247,9 +247,8 @@ func (s *Handler) createPledge(ctx context.Context, resourceID string, u *auth.U
 // without the user's own record is 422 private_torrent / no_record; any other
 // rest-api code passes as it came (403 private_unavailable where the
 // deployment does not serve private torrents); an upload with no finished
-// file is 409 conflict; a link is 422 link_vault, link_insecure or
-// link_clip_nocopy; too few points, before an upload's seal or in
-// CreatePledge, 403 forbidden.
+// file is 409 conflict; a link is 422 link_vault or link_insecure; too few
+// points, before an upload's seal or in CreatePledge, 403 forbidden.
 func pledgeError(err error) *libapi.Error {
 	var pe *api.PrivateError
 	switch {
@@ -267,9 +266,6 @@ func pledgeError(err error) *libapi.Error {
 	case errors.Is(err, vault.ErrLinkInsecure):
 		return &libapi.Error{Status: http.StatusUnprocessableEntity, Code: libapi.CodeLinkInsecure,
 			Message: vault.ErrLinkInsecure.Error(), Err: err}
-	case errors.Is(err, vault.ErrLinkClipNoCopy):
-		return &libapi.Error{Status: http.StatusUnprocessableEntity, Code: libapi.CodeLinkClipNoCopy,
-			Message: vault.ErrLinkClipNoCopy.Error(), Err: err}
 	case errors.Is(err, vault.ErrUploadEmpty):
 		return libapi.NewError(http.StatusConflict, libapi.CodeConflict, "the upload has no finished files yet", err)
 	case errors.Is(err, vault.ErrResourceNotFound):

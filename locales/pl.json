@@ -2600,7 +2600,6 @@
     "link.vaultOff": "Kopii tego linku w Vault nie można jeszcze zrobić. Nadal można go oglądać i pobierać.",
     "link.vaultPledge": "Kopia w Vault: przechowamy plik u siebie i pozostanie dostępny, nawet jeśli źródło go zmieni lub usunie, dopóki zobowiązania wspierają kopię. Kopia jest usuwana po zasadnej skardze.",
     "link.vaultInsecure": "Kopię w Vault można zrobić tylko z linku https: przez http każdy po drodze mógłby podmienić plik. Nadal można go oglądać i pobierać.",
-    "link.vaultClipNoCopy": "Kopii tego filmu w Vault nie można zrobić: serwis nie podaje wersji pliku, a kopia mogłaby skleić dwa różne pliki. Nadal można go oglądać i pobierać.",
     "link.vaultCopying": "Zapisywanie kopii w Vault",
     "link.vaultCopied": "Kopia w Vault z {{.Date}}",
     "link.vaultCopiedHint": "Plik otwiera się z kopii, nawet jeśli źródło go zmieni lub usunie.",

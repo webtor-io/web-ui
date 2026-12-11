@@ -1163,7 +1163,7 @@ const docTemplatelibraryapi = `{
                         }
                     },
                     "422": {
-                        "description": "A private torrent refused: code ` + "`" + `private_torrent` + "`" + ` with ` + "`" + `reason` + "`" + ` ` + "`" + `no_record` + "`" + ` (store its .torrent file with your own tracker first); a link: ` + "`" + `link_vault` + "`" + ` (this server makes no copies of links), ` + "`" + `link_insecure` + "`" + ` (a link read over http), ` + "`" + `link_clip_nocopy` + "`" + ` (a clip without a strong validator)",
+                        "description": "A private torrent refused: code ` + "`" + `private_torrent` + "`" + ` with ` + "`" + `reason` + "`" + ` ` + "`" + `no_record` + "`" + ` (store its .torrent file with your own tracker first); a link: ` + "`" + `link_vault` + "`" + ` (this server makes no copies of links), ` + "`" + `link_insecure` + "`" + ` (a link read over http)",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }

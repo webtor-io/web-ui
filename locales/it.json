@@ -2568,7 +2568,6 @@
     "link.vaultOff": "Per ora non è possibile fare una copia di questo link nel Vault. Puoi comunque guardarlo e scaricarlo.",
     "link.vaultPledge": "Copia nel Vault: conserviamo il file da noi, e resta disponibile anche se la fonte lo modifica o lo rimuove, finché gli impegni sostengono la copia. La copia viene rimossa dopo un reclamo fondato.",
     "link.vaultInsecure": "Una copia nel Vault si può fare solo da un link https: via http chiunque lungo il percorso potrebbe sostituire il file. Puoi comunque guardarlo e scaricarlo.",
-    "link.vaultClipNoCopy": "Non è possibile fare una copia di questo video nel Vault: il sito non indica la versione del file, e una copia potrebbe unire due file diversi. Puoi comunque guardarlo e scaricarlo.",
     "link.vaultCopying": "Salvataggio di una copia nel Vault",
     "link.vaultCopied": "Copia nel Vault del {{.Date}}",
     "link.vaultCopiedHint": "Il file si apre dalla copia anche se la fonte lo modifica o lo rimuove.",

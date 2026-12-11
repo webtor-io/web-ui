@@ -551,21 +551,19 @@ var ErrLinkNoVault = errors.New("links cannot be saved to Vault yet")
 // way could have swapped the file the copy would keep.
 var ErrLinkInsecure = errors.New("a Vault copy of a link is made only from https")
 
-// ErrLinkClipNoCopy refuses the pledge of a clip whose source gives no strong
-// validator: a copy could join two different files.
-var ErrLinkClipNoCopy = errors.New("this clip has no strong validator to copy by")
-
 // LinkRefusal is the one rule for a link's Vault copy (url-import Э3), on the
-// link field rest-api sent: none at all, then https, then a clip's strong
-// validator. nil: the link may be pledged.
+// link field rest-api sent: none at all, then https. nil: the link may be
+// pledged. A clip without a strong validator is pledged too (owner,
+// 2026-12-11): Vault copies it in one go and starts over on a break, never
+// resuming a tail that could come from another encode (vault c4bb6d2,
+// image sha-76fc9b3), and link-seeder checks the version at every locator
+// it reads the clip from (link-seeder 881e3090, image sha-881e309).
 func LinkRefusal(l *api.ResourceLink) error {
 	switch {
 	case l == nil:
 		return ErrLinkNoVault
 	case !l.Secure:
 		return ErrLinkInsecure
-	case l.Kind == api.LinkKindClip && !l.Strong:
-		return ErrLinkClipNoCopy
 	}
 	return nil
 }
@@ -578,8 +576,6 @@ func LinkRefusalKey(err error) string {
 		return "link.vaultOff"
 	case errors.Is(err, ErrLinkInsecure):
 		return "link.vaultInsecure"
-	case errors.Is(err, ErrLinkClipNoCopy):
-		return "link.vaultClipNoCopy"
 	}
 	return ""
 }

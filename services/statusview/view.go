@@ -392,8 +392,10 @@ type Torrent struct {
 
 // keepsNothing: a link whose chunks link-seeder never writes -- a clip
 // without a strong ETag (ruling R13; link-seeder's keep). The source sends
-// straight to the viewer: no cache to draw, nothing "in cache" to say.
-func (t Torrent) keepsNothing() bool { return t.Link && t.Clip && !t.Strong }
+// straight to the viewer: no cache to draw, nothing "in cache" to say. Once
+// Vault keeps its copy (vaulted, owner 2026-12-11) the viewer reads that copy:
+// Vault's node, as for any link.
+func (t Torrent) keepsNothing() bool { return t.Link && t.Clip && !t.Strong && t.State != "vaulted" }
 
 // Offers is what is on sale (*offer.Service; nil-safe there).
 type Offers interface {

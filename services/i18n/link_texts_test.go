@@ -14,7 +14,7 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
 	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.sourceLabel",
 	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff",
-	"link.vaultPledge", "link.vaultInsecure", "link.vaultClipNoCopy", "link.vaultCopying", "link.vaultCopied",
+	"link.vaultPledge", "link.vaultInsecure", "link.vaultCopying", "link.vaultCopied",
 	"link.vaultCopiedHint", "link.vaultFailed",
 	"link.clip_unavailable", "link.clip_noformat", "link.clip_broken", "link.severalClips",
 	"library.links", "library.links.empty", "library.links.removeConfirm", "support.linkAccepted"}

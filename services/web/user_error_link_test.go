@@ -39,7 +39,7 @@ func TestClassifyLinkError(t *testing.T) {
 		{"link_clip_unavailable", 422, "link.clip_unavailable", "link.title"}, // Э4: removed, restricted, sign-in
 		{"link_clip_noformat", 422, "link.clip_noformat", "link.title"},
 		{"link_clip_broken", 422, "link.clip_broken", "link.titleWait"}, // the engine, not the clip: later
-		{"link_clip_nocopy", 422, "error.webpage_url", "link.title"},    // a code with no text here (Э3's)
+		{"link_later", 422, "error.webpage_url", "link.title"},          // a later stage's code, with no text here
 	} {
 		pe := &api.PrivateError{Status: c.status, Code: c.code}
 		if got := ClassifyError(errors.Wrap(pe, "failed to store resource by link")); got != c.key {
