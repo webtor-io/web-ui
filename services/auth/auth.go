@@ -239,6 +239,7 @@ func (s *Auth) Init() error {
 									},
 								},
 							},
+							Override: verifiedEmailOnly,
 						},
 						{
 							Config: tpmodels.ProviderConfig{

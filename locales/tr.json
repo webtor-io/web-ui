@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Giriş kontrol ediliyor",
     "auth.progress.callbackSuccessful": "Giriş yaptın",
     "auth.progress.callbackFailed": "Giriş yapılamadı. Tekrar dene",
+    "auth.progress.emailNotConfirmed": "Seçtiğin hizmet e-posta adresini doğrulamadı. Orada doğrula veya e-postayla giriş yap",
     "auth.progress.checkingMagicLink": "Giriş linki kontrol ediliyor",
     "auth.progress.verifySuccessful": "Giriş yaptın",
     "auth.progress.verifyFailed": "Giriş yapılamadı. Tekrar dene",

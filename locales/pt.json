@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Verificando o login",
     "auth.progress.callbackSuccessful": "Você entrou na conta",
     "auth.progress.callbackFailed": "Não foi possível entrar. Tente de novo",
+    "auth.progress.emailNotConfirmed": "O serviço escolhido não confirmou seu endereço de e-mail. Confirme-o lá ou entre por e-mail",
     "auth.progress.checkingMagicLink": "Verificando o link de login",
     "auth.progress.verifySuccessful": "Você entrou na conta",
     "auth.progress.verifyFailed": "Não foi possível entrar. Tente de novo",

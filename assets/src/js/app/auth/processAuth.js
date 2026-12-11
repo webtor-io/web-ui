@@ -18,6 +18,10 @@ export async function processAuth(el, name, descriptionKey, action) {
             }
         } else if (res.status === 'RESTART_FLOW_ERROR') {
             e.error(t('auth.progress.magicLinkExpired'));
+        } else if (res.status === 'NO_EMAIL_GIVEN_BY_PROVIDER') {
+            // The server refuses an address the provider has not verified
+            // this way (services/auth verifiedEmailOnly).
+            e.error(t('auth.progress.emailNotConfirmed'));
         } else {
             e.error(t(`auth.progress.${name}Failed`));
         }

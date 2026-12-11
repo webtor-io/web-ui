@@ -238,6 +238,8 @@
     "auth.progress.checkingAuthCode": "Checking the sign-in",
     "auth.progress.callbackSuccessful": "You're logged in",
     "auth.progress.callbackFailed": "Couldn't log in. Try again",
+    "@auth.progress.emailNotConfirmed": "Sign-in log line after Google (or another sign-in service) answered without a confirmed email address, so we refused the sign-in. 'The service you chose' = the button the viewer pressed on the Sign In page; 'use email' = the one-time login link form on the same page.",
+    "auth.progress.emailNotConfirmed": "The service you chose didn't confirm your email address. Confirm it there, or use email to sign in",
     "auth.progress.checkingMagicLink": "Checking the login link",
     "auth.progress.verifySuccessful": "You're logged in",
     "auth.progress.verifyFailed": "Couldn't log in. Try again",

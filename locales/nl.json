@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Inloggen controleren",
     "auth.progress.callbackSuccessful": "Je bent ingelogd",
     "auth.progress.callbackFailed": "Inloggen is mislukt. Probeer het opnieuw",
+    "auth.progress.emailNotConfirmed": "De gekozen dienst heeft je e-mailadres niet bevestigd. Bevestig het daar of log in via e-mail",
     "auth.progress.checkingMagicLink": "Login-link controleren",
     "auth.progress.verifySuccessful": "Je bent ingelogd",
     "auth.progress.verifyFailed": "Inloggen is mislukt. Probeer het opnieuw",

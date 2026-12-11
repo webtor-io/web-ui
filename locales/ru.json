@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Проверяем вход",
     "auth.progress.callbackSuccessful": "Вы вошли в аккаунт",
     "auth.progress.callbackFailed": "Не удалось войти. Попробуйте ещё раз",
+    "auth.progress.emailNotConfirmed": "Выбранный сервис не подтвердил ваш email. Подтвердите его там или войдите по email",
     "auth.progress.checkingMagicLink": "Проверяем ссылку для входа",
     "auth.progress.verifySuccessful": "Вы вошли в аккаунт",
     "auth.progress.verifyFailed": "Не удалось войти. Попробуйте ещё раз",

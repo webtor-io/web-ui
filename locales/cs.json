@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Ověřujeme přihlášení",
     "auth.progress.callbackSuccessful": "Přihlášení dokončeno",
     "auth.progress.callbackFailed": "Přihlášení se nezdařilo. Zkus to znovu",
+    "auth.progress.emailNotConfirmed": "Vybraná služba nepotvrdila tvou e-mailovou adresu. Potvrď ji tam, nebo se přihlas přes e-mail",
     "auth.progress.checkingMagicLink": "Ověřujeme přihlašovací odkaz",
     "auth.progress.verifySuccessful": "Přihlášení dokončeno",
     "auth.progress.verifyFailed": "Přihlášení se nezdařilo. Zkus to znovu",

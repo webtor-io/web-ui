@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Sprawdzamy logowanie",
     "auth.progress.callbackSuccessful": "Zalogowano",
     "auth.progress.callbackFailed": "Nie udało się zalogować. Spróbuj ponownie",
+    "auth.progress.emailNotConfirmed": "Wybrany serwis nie potwierdził twojego adresu e-mail. Potwierdź go tam albo zaloguj się przez e-mail",
     "auth.progress.checkingMagicLink": "Sprawdzamy link logowania",
     "auth.progress.verifySuccessful": "Zalogowano",
     "auth.progress.verifyFailed": "Nie udało się zalogować. Spróbuj ponownie",
