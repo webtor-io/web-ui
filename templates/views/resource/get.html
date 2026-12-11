@@ -227,13 +227,16 @@
 </div>
 {{ end }}
 {{/* The file picked and the name -- only where there is a choice of file:
-     a resource of one file (a single-file torrent, any link) is named by its
-     name alone. Its one path repeated the name, slash and all ("/a.mp4 | a.mp4"). */}}
+     a resource of one file (a single-file torrent, any link, a folder with
+     one file in it) is named by its name alone. Its one path repeated the
+     name, slash and all ("/a.mp4 | a.mp4"). FilesCount, not MultiFile:
+     rest-api's MultiFile is the torrent's multi-file mode, true for one file
+     in a folder too. */}}
 {{ define "title" }}
     {{ with .Data }}
         {{ if . | hasEnrichment }}
             {{ . | getEnrichedTitle }}{{ if . | hasEnrichedYear }} ({{ . | getEnrichedYear }}){{ end }}
-        {{ else if and (has . "Item") .Resource.MultiFile }}
+        {{ else if and (has . "Item") (gt .Resource.FilesCount 1) }}
             {{ .Item.PathStr }} | {{ .ShownName }}
         {{ else }}
             {{ .ShownName }}

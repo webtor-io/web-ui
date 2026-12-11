@@ -218,9 +218,12 @@ thumbnail service and enrichment.
   otherwise. The name — `<title>`, `<h1>`, `og:title`, the poster's alt — is
   `ShownName`: a clip's without the file's extension. A torrent's or a
   direct link's name stays as it is. `<title>` names the file picked
-  (`/path | name`) only for a multi-file torrent: a resource of one file --
-  any link, a single-file torrent -- is its name alone; the path repeated
-  it, slash and all (2026-12-11 audit; `handlers/resource/clip_header_test.go`).
+  (`/path | name`) only for a torrent of more than one file (rest-api's
+  `files_count`, not `multi_file`: that is the torrent's multi-file mode,
+  true for one file in a folder too): a resource of one file -- any link, a
+  single-file torrent, one file in a folder -- is its name alone; the path
+  repeated it, slash and all (2026-12-11 audit;
+  `handlers/resource/clip_header_test.go`).
 - **Poster.** The post's picture: `services/thumbnail` fetches thp's
   `poster.jpg` — the clip's export (download) address with `poster.jpg` for
   the file name, served by link-seeder — once, capped at `MaxImageBytes`; a

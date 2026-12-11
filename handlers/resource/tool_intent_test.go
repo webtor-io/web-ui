@@ -105,10 +105,11 @@ func intentPage(tool string, multi bool) *GetData {
 	gd := &GetData{
 		Args: &GetArgs{ID: intentHash, Page: 1, PageSize: pageSize, FromTool: common.ToolByURL(tool)},
 		Resource: &ExtendedResource{ResourceResponse: &ra.ResourceResponse{
-			ID: intentHash, Name: "Sintel", MagnetURI: "magnet:?xt=urn:btih:" + intentHash, MultiFile: multi,
+			ID: intentHash, Name: "Sintel", MagnetURI: "magnet:?xt=urn:btih:" + intentHash, MultiFile: multi, FilesCount: 1,
 		}},
 	}
 	if multi {
+		gd.Resource.FilesCount = 2
 		subs := ra.ListItem{ID: "item-srt", Name: "Sintel.en.srt", PathStr: "/Sintel/Sintel.en.srt", Type: ra.ListTypeFile, Size: 1652}
 		gd.List = &ra.ListResponse{
 			ListItem: ra.ListItem{ID: "dir-sintel", Name: "Sintel", PathStr: "/Sintel", Type: ra.ListTypeDirectory, Size: video.Size + subs.Size},
