@@ -71,17 +71,17 @@ func missing(c *cli.Context, pg *cs.PG, cl *claims.Claims) []string {
 // A closed gate is said once at startup, naming what is missing: the profile
 // button, the /donate hint and the welcome hint vanish without a word
 // otherwise.
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, cl *claims.Claims, v *vault.Vault, httpClient *http.Client) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, cl *claims.Claims, v *vault.Vault, a *auth.Auth, httpClient *http.Client) {
 	if m := missing(c, pg, cl); len(m) > 0 {
 		log.WithField("missing", strings.Join(m, ", ")).Info("patreon link is off: profile button, /donate hint and welcome hint hidden")
 		return
 	}
-	register(c, r, tm, pg.Get(), cl, v, httpClient)
+	register(c, r, tm, pg.Get(), cl, v, a, httpClient)
 }
 
 // register is RegisterHandler past its gate; tests reach it with a fake
-// tierSource.
-func register(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], db *pg.DB, tiers tierSource, v *vault.Vault, httpClient *http.Client) {
+// tierSource and signInCache.
+func register(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], db *pg.DB, tiers tierSource, v *vault.Vault, signIns signInCache, httpClient *http.Client) {
 	l := &linker{
 		clientID:     c.String(auth.PatreonClientIDFlag),
 		clientSecret: c.String(auth.PatreonClientSecretFlag),
@@ -89,6 +89,7 @@ func register(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context],
 		cl:           httpClient,
 		db:           db,
 		tiers:        tiers,
+		signIns:      signIns,
 	}
 	// Only a non-nil Vault goes into the interface: a nil *vault.Vault there
 	// is not == nil, and complete would call it.
@@ -104,6 +105,8 @@ func (h *Handler) routes(r *gin.Engine) {
 	g.GET("/link", h.confirm)
 	g.POST("/link", h.link)
 	g.GET("/callback", h.callback)
+	g.GET("/unlink", h.confirmUnlink)
+	g.POST("/unlink", h.unlink)
 }
 
 // confirm answers the GET that the /donate hint, the letters and the return
@@ -182,6 +185,27 @@ func (h *Handler) callback(c *gin.Context) {
 		} else {
 			l.Error("patreon link: failed")
 		}
+	}
+	h.done(c, key)
+}
+
+// confirmUnlink asks, as confirm does for the link: the profile's Unlink
+// button leads here, and only the POST from this page unlinks.
+func (h *Handler) confirmUnlink(c *gin.Context) {
+	h.tb.Build("patreonlink/unlink").HTML(http.StatusOK, web.NewContext(c))
+}
+
+// unlink undoes the signed-in user's own link. A database failure is the
+// error page: no result key says "could not unlink".
+func (h *Handler) unlink(c *gin.Context) {
+	u := auth.GetUserFromContext(c)
+	key, err := h.l.unlink(c.Request.Context(), u)
+	if err != nil && key == "" {
+		_ = c.AbortWithError(http.StatusInternalServerError, err)
+		return
+	}
+	if err != nil {
+		log.WithError(err).WithField("user_id", u.ID).Warn("patreon unlink: unlinked, tier not synced")
 	}
 	h.done(c, key)
 }

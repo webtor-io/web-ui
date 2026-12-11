@@ -236,6 +236,24 @@ func LinkPatreon(ctx context.Context, db *pg.DB, userID uuid.UUID, patreonUserID
 	return errors.Wrap(err, "failed to link patreon")
 }
 
+// UnlinkPatreon undoes LinkPatreon on userID: it clears patreon_user_id and
+// patreon_linked_at, and only on an account linked with the button. An id a
+// Patreon sign-in attached is left alone: the next sign-in would attach it
+// again by email. It returns the id it cleared, "" when nothing was linked.
+func UnlinkPatreon(ctx context.Context, db *pg.DB, userID uuid.UUID) (string, error) {
+	var id string
+	_, err := db.WithContext(ctx).QueryOne(pg.Scan(&id), `WITH old AS (
+			SELECT user_id, patreon_user_id FROM "user"
+			WHERE user_id = ? AND patreon_linked_at IS NOT NULL FOR UPDATE)
+		UPDATE "user" u SET patreon_user_id = NULL, patreon_linked_at = NULL
+		FROM old WHERE u.user_id = old.user_id
+		RETURNING old.patreon_user_id`, userID)
+	if errors.Is(err, pg.ErrNoRows) {
+		return "", nil
+	}
+	return id, errors.Wrap(err, "failed to unlink patreon")
+}
+
 // GetUserByLinkedPatreonID returns the account that pressed "Link Patreon"
 // for patreonUserID, or (nil, nil) when there is none. An account created by
 // Patreon sign-in does not count: it has no patreon_linked_at.

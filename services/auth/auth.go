@@ -118,9 +118,10 @@ type Auth struct {
 	userIDs *lazymap.LazyMap[uuid.UUID]
 }
 
-// userIDsExpire bounds the one staleness the userIDs cache adds: a Patreon
+// userIDsExpire bounds the staleness the userIDs cache adds: a Patreon
 // user's email, which GetOrCreateUser rewrites when Patreon reports a new
-// one, waits for the entry to expire.
+// one, waits for the entry to expire, and so does a Patreon id a link or
+// unlink moved, for a session on another replica (ForgetPatreonSignIn).
 const userIDsExpire = 10 * time.Minute
 
 func New(c *cli.Context, cl *http.Client, pg *cs.PG) *Auth {
@@ -291,7 +292,9 @@ func (s *Auth) Init() error {
 						},
 					},
 				},
-				Override: &tpmodels.OverrideStruct{APIs: codeFlowOnly},
+				Override: &tpmodels.OverrideStruct{APIs: func(a tpmodels.APIInterface) tpmodels.APIInterface {
+					return s.forgetOnSignIn(codeFlowOnly(a))
+				}},
 			}),
 			session.Init(nil), // initializes session features
 			dashboard.Init(nil),
@@ -308,6 +311,10 @@ type User struct {
 	PatreonUserID *string
 	IsNew         bool
 	Tier          string
+	// PatreonLinkedAt mirrors models.User.PatreonLinkedAt: set when the
+	// Patreon id was linked with the profile button, nil when a Patreon
+	// sign-in attached it or there is none.
+	PatreonLinkedAt *time.Time
 	// CreatedAt is the account's registration time, surfaced so handlers can
 	// answer "how old is this account" without a query. Populated on every
 	// path that yields a user: GetOrCreateUser selects the full row on lookup
@@ -341,6 +348,7 @@ func makeUserFromContext(c *gin.Context) *User {
 		u.ID = su.UserID
 		u.Email = su.Email
 		u.PatreonUserID = su.PatreonUserID
+		u.PatreonLinkedAt = su.PatreonLinkedAt
 		u.Tier = su.Tier
 		u.CreatedAt = su.CreatedAt
 		u.NotificationEmail = su.NotificationEmail
@@ -466,6 +474,58 @@ func (s *Auth) resolveUser(ctx context.Context, sess sessmodels.SessionContainer
 			defer mark("pg-user")
 			return models.GetUserByID(ctx, db, id)
 		})
+}
+
+// ForgetPatreonSignIn drops this process's remembered web-ui user of
+// whoever signs in with the Patreon account patreonUserID, so their next
+// request here resolves it through GetOrCreateUser again. The link flow calls
+// it after it moves that id. Without SuperTokens there is no Patreon sign-in
+// to forget.
+//
+// ponytail: userIDs is per process, so only the replica that served the link
+// or unlink forgets. A session of that sign-in pinned to another replica
+// (another browser; ingress cookie affinity) keeps the old account for up to
+// userIDsExpire. A new sign-in does not (forgetOnSignIn). Upgrade: broadcast
+// the drop to every replica (NATS), or a shorter userIDsExpire.
+func (s *Auth) ForgetPatreonSignIn(patreonUserID string) error {
+	if !s.hasSupetokens {
+		return nil
+	}
+	u, err := thirdparty.GetUserByThirdPartyInfo(supertokens.DefaultTenantId, "patreon", patreonUserID)
+	if err != nil {
+		// A transport failure is a *url.Error, whose text is the core URL
+		// with the Patreon user id in its query.
+		var ue *url.Error
+		if defaultErrors.As(err, &ue) {
+			err = ue.Err
+		}
+		return fmt.Errorf("supertokens: patreon sign-in lookup: %w", err)
+	}
+	// nil: nobody has signed in with this Patreon account.
+	if u != nil {
+		s.userIDs.Drop(u.ID)
+	}
+	return nil
+}
+
+// forgetOnSignIn makes a third-party sign-in resolve its web-ui user afresh
+// on the replica it lands on, which also serves the session's next requests
+// (cookie affinity): a link or unlink served by another replica may have
+// moved its Patreon id after this one remembered where it led.
+func (s *Auth) forgetOnSignIn(apis tpmodels.APIInterface) tpmodels.APIInterface {
+	if apis.SignInUpPOST == nil {
+		return apis
+	}
+	orig := *apis.SignInUpPOST
+	f := func(p *tpmodels.TypeProvider, in tpmodels.TypeSignInUpInput, tenantID string, opt tpmodels.APIOptions, uc supertokens.UserContext) (tpmodels.SignInUpPOSTResponse, error) {
+		res, err := orig(p, in, tenantID, opt, uc)
+		if err == nil && res.OK != nil {
+			s.userIDs.Drop(res.OK.User.ID)
+		}
+		return res, err
+	}
+	apis.SignInUpPOST = &f
+	return apis
 }
 
 // errNoUser is create's (nil, nil): createUser's "no user" when no

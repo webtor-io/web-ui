@@ -83,6 +83,39 @@ func startPatreon(t *testing.T, p *patreon) {
 	})
 }
 
+// fakeSignIns records the Patreon ids whose sign-in services/auth was told
+// to forget, and runs onForget, when set, at each.
+type fakeSignIns struct {
+	forgot   []string
+	onForget func()
+}
+
+func (f *fakeSignIns) ForgetPatreonSignIn(id string) error {
+	f.forgot = append(f.forgot, id)
+	if f.onForget != nil {
+		f.onForget()
+	}
+	return nil
+}
+
+// sameIDs compares forgotten ids as sets: the order and a repeat are not
+// behaviour.
+func sameIDs(got []string, want ...string) bool {
+	set := map[string]bool{}
+	for _, id := range got {
+		set[id] = true
+	}
+	if len(set) != len(want) {
+		return false
+	}
+	for _, id := range want {
+		if !set[id] {
+			return false
+		}
+	}
+	return true
+}
+
 func newTestLinker(db *pg.DB, tiers tierSource) *linker {
 	return &linker{
 		clientID:     "cid",
@@ -91,6 +124,7 @@ func newTestLinker(db *pg.DB, tiers tierSource) *linker {
 		cl:           http.DefaultClient,
 		db:           db,
 		tiers:        tiers,
+		signIns:      &fakeSignIns{},
 	}
 }
 
@@ -131,6 +165,52 @@ func TestCompleteLinksAndReportsPaid(t *testing.T) {
 	}
 }
 
+// After the link moves id 777 here, a Patreon sign-in with it must resolve
+// afresh (it was remembered on the account the id came from), and so must
+// one with the id this account held before, which no longer opens it.
+func TestCompleteForgetsTheSignInsTheLinkMoved(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	u := newTestUser(t, db, "viewer@example.com")
+	if err := models.LinkPatreon(context.Background(), db, u.ID, "555"); err != nil {
+		t.Fatal(err)
+	}
+	u.PatreonUserID = reload(t, db, u).PatreonUserID
+	l := newTestLinker(db, &fakeTiers{tier: "silver"})
+
+	if _, err := l.complete(context.Background(), u, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := l.signIns.(*fakeSignIns).forgot; !sameIDs(got, "777", "555") {
+		t.Fatalf("forgot sign-ins %q, want 777 and 555", got)
+	}
+}
+
+// The tier is written before SuperTokens is asked to forget: its client has
+// no timeout, and a core that hangs must not hold back the tier and Vault
+// sync of a link or unlink that is already saved.
+func TestTierIsWrittenBeforeSignInsAreForgotten(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	ctx := context.Background()
+	u := newTestUser(t, db, "viewer@example.com")
+	tiers := &fakeTiers{tier: "silver"}
+	l := newTestLinker(db, tiers)
+	var seen []string
+	l.signIns = &fakeSignIns{onForget: func() { seen = append(seen, reload(t, db, u).Tier) }}
+
+	if _, err := l.complete(ctx, u, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	tiers.tier = "free"
+	if key, err := l.unlink(ctx, u); err != nil || key != keyUnlinked {
+		t.Fatalf("unlink = (%q, %v)", key, err)
+	}
+	if strings.Join(seen, ",") != "silver,free" {
+		t.Fatalf("tier at each forget %q, want silver after the link, free after the unlink", seen)
+	}
+}
+
 func TestCompleteReportsFreeWhenPatreonHasNoMembership(t *testing.T) {
 	db := pgtest.Start(t)
 	startPatreon(t, &patreon{})
@@ -168,7 +248,8 @@ func TestCompleteLeavesUserUntouchedWhenTokenExchangeFails(t *testing.T) {
 	u := newTestUser(t, db, "viewer@example.com")
 	tiers := &fakeTiers{tier: "silver"}
 
-	key, err := newTestLinker(db, tiers).complete(context.Background(), u, "c1")
+	l := newTestLinker(db, tiers)
+	key, err := l.complete(context.Background(), u, "c1")
 	if err == nil || key != "profile.patreon.failed" {
 		t.Fatalf("complete = (%q, %v), want failed with an error", key, err)
 	}
@@ -177,6 +258,9 @@ func TestCompleteLeavesUserUntouchedWhenTokenExchangeFails(t *testing.T) {
 	}
 	if tiers.got != nil {
 		t.Fatal("claims asked after a failed exchange")
+	}
+	if got := l.signIns.(*fakeSignIns).forgot; len(got) != 0 {
+		t.Fatalf("forgot sign-ins %q after a failed exchange", got)
 	}
 }
 
