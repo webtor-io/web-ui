@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"html/template"
 	"os"
 	"regexp"
 	"strings"
@@ -189,53 +190,57 @@ func TestHeaderPhoneLayout(t *testing.T) {
 		"plain":    clipPage(api.LinkKindClip, "A post.mp4", "the post's own words"),
 		"enriched": enriched,
 	} {
-		gd.Vault, gd.TorrentStatus = true, &TorrentStatus{State: "cached"}
-		tree := markupTree(execute(t, tpl, "main", pageContext("en", gd)))
-		grid := tree.find(func(e *markupNode) bool { return hasClass(e.class(), "grid-cols-[100px_minmax(0,1fr)]") })
-		if grid == nil {
-			t.Fatalf("%s: no header grid", name)
-		}
-		isDesc := func(e *markupNode) bool {
-			return strings.Contains(e.attrs, "data-plot-clamp") || hasClass(e.class(), "space-y-1")
-		}
-		poster := grid.kid(func(e *markupNode) bool { return hasClass(e.class(), "aspect-[2/3]") })
-		title := grid.kid(byTag("h1"))
-		status := grid.kid(byAttr(`id="torrent-status"`))
-		actions := grid.kid(byAttr(`id="library-button"`))
-		if poster != 0 || title != 1 || status != 2 || actions != 3 || len(grid.kids) != 4 {
-			t.Fatalf("%s: grid cells poster %d, title %d, status %d, actions %d of %d; want 0..3 of 4", name, poster, title, status, actions, len(grid.kids))
-		}
+		t.Run(name, func(t *testing.T) { headerPhoneLayout(t, tpl, name, gd) })
+	}
+}
 
-		// One row beside the title: spanning two, it left a column under itself.
-		if c := grid.kids[poster].class(); !hasClass(c, "row-start-1") || !hasClass(c, "sm:row-[1/4]") || hasClass(c, "row-[1/3]") {
-			t.Errorf("%s: poster %q, want row-start-1 sm:row-[1/4]", name, c)
-		}
+func headerPhoneLayout(t *testing.T, tpl *template.Template, name string, gd *GetData) {
+	gd.Vault, gd.TorrentStatus = true, &TorrentStatus{State: "cached"}
+	tree := markupTree(execute(t, tpl, "main", pageContext("en", gd)))
+	grid := tree.find(func(e *markupNode) bool { return hasClass(e.class(), "grid-cols-[100px_minmax(0,1fr)]") })
+	if grid == nil {
+		t.Fatalf("%s: no header grid", name)
+	}
+	isDesc := func(e *markupNode) bool {
+		return strings.Contains(e.attrs, "data-plot-clamp") || hasClass(e.class(), "space-y-1")
+	}
+	poster := grid.kid(func(e *markupNode) bool { return hasClass(e.class(), "aspect-[2/3]") })
+	title := grid.kid(byTag("h1"))
+	status := grid.kid(byAttr(`id="torrent-status"`))
+	actions := grid.kid(byAttr(`id="library-button"`))
+	if poster != 0 || title != 1 || status != 2 || actions != 3 || len(grid.kids) != 4 {
+		t.Fatalf("%s: grid cells poster %d, title %d, status %d, actions %d of %d; want 0..3 of 4", name, poster, title, status, actions, len(grid.kids))
+	}
 
-		block := grid.kids[title]
-		if c := block.class(); !hasClass(c, "max-sm:contents") || !hasClass(c, "col-[2/3]") || !hasClass(c, "row-start-1") {
-			t.Errorf("%s: title block %q, want max-sm:contents col-[2/3] row-start-1", name, c)
-		}
-		head, desc := block.kid(byTag("h1")), block.kid(isDesc)
-		if head != 0 || desc != 1 || len(block.kids) != 2 {
-			t.Fatalf("%s: title block holds head %d, description %d of %d; want the description beside the head, not in it", name, head, desc, len(block.kids))
-		}
-		if c := block.kids[head].class(); !hasClass(c, "col-[2/3]") || !hasClass(c, "row-start-1") {
-			t.Errorf("%s: title head %q, want col-[2/3] row-start-1", name, c)
-		}
-		if c := block.kids[desc].class(); !hasClass(c, "col-[1/-1]") || unprefixedRow(c) {
-			t.Errorf("%s: description %q, want col-[1/-1] and no row below sm", name, c)
-		}
+	// One row beside the title: spanning two, it left a column under itself.
+	if c := grid.kids[poster].class(); !hasClass(c, "row-start-1") || !hasClass(c, "sm:row-[1/4]") || hasClass(c, "row-[1/3]") {
+		t.Errorf("%s: poster %q, want row-start-1 sm:row-[1/4]", name, c)
+	}
 
-		if c := grid.kids[actions].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "sm:col-[2/3]") || !hasClass(c, "sm:row-start-3") || unprefixedRow(c) {
-			t.Errorf("%s: actions %q, want col-[1/-1] sm:col-[2/3] sm:row-start-3 and no row below sm", name, c)
-		}
-		if row := grid.kids[actions].kids[0].class(); !hasClass(row, "flex") || !hasClass(row, "flex-wrap") || hasClass(row, "flex-col") {
-			t.Errorf("%s: action row %q, want one wrapping row (flex flex-wrap, no flex-col)", name, row)
-		}
-		// Before the actions in the markup (as from sm), after them below sm.
-		if c := grid.kids[status].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "max-sm:order-last") || !hasClass(c, "sm:col-[2/3]") || !hasClass(c, "sm:row-start-2") || unprefixedRow(c) {
-			t.Errorf("%s: status %q, want col-[1/-1] max-sm:order-last sm:col-[2/3] sm:row-start-2 and no row below sm", name, c)
-		}
+	block := grid.kids[title]
+	if c := block.class(); !hasClass(c, "max-sm:contents") || !hasClass(c, "col-[2/3]") || !hasClass(c, "row-start-1") {
+		t.Errorf("%s: title block %q, want max-sm:contents col-[2/3] row-start-1", name, c)
+	}
+	head, desc := block.kid(byTag("h1")), block.kid(isDesc)
+	if head != 0 || desc != 1 || len(block.kids) != 2 {
+		t.Fatalf("%s: title block holds head %d, description %d of %d; want the description beside the head, not in it", name, head, desc, len(block.kids))
+	}
+	if c := block.kids[head].class(); !hasClass(c, "col-[2/3]") || !hasClass(c, "row-start-1") {
+		t.Errorf("%s: title head %q, want col-[2/3] row-start-1", name, c)
+	}
+	if c := block.kids[desc].class(); !hasClass(c, "col-[1/-1]") || unprefixedRow(c) {
+		t.Errorf("%s: description %q, want col-[1/-1] and no row below sm", name, c)
+	}
+
+	if c := grid.kids[actions].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "sm:col-[2/3]") || !hasClass(c, "sm:row-start-3") || unprefixedRow(c) {
+		t.Errorf("%s: actions %q, want col-[1/-1] sm:col-[2/3] sm:row-start-3 and no row below sm", name, c)
+	}
+	if row := grid.kids[actions].kids[0].class(); !hasClass(row, "flex") || !hasClass(row, "flex-wrap") || hasClass(row, "flex-col") {
+		t.Errorf("%s: action row %q, want one wrapping row (flex flex-wrap, no flex-col)", name, row)
+	}
+	// Before the actions in the markup (as from sm), after them below sm.
+	if c := grid.kids[status].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "max-sm:order-last") || !hasClass(c, "sm:col-[2/3]") || !hasClass(c, "sm:row-start-2") || unprefixedRow(c) {
+		t.Errorf("%s: status %q, want col-[1/-1] max-sm:order-last sm:col-[2/3] sm:row-start-2 and no row below sm", name, c)
 	}
 }
 
