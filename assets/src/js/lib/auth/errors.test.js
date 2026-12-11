@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isCsrfMismatch, claimReload, describeAuthError} from './errors.js';
+import {isCsrfMismatch, claimReload, describeAuthError, failureKey} from './errors.js';
 
 const i18n = {t: (k) => k, tf: (k, ...a) => `${k}:${a.join(',')}`};
 
@@ -83,4 +83,15 @@ test('withoutStorage decides when storage is unavailable', () => {
     assert.equal(claimReload(broken, 1, 'a', true), true);
     assert.equal(claimReload(undefined, 1, 'a', true), true);
     assert.equal(claimReload(broken, 1, 'a', false), false);
+});
+
+// A Google account whose address Google has not verified is refused by the
+// server with this status; the viewer is told why, not "login failed".
+test('NO_EMAIL_GIVEN_BY_PROVIDER says the provider did not confirm the email', () => {
+    assert.equal(failureKey('callback', 'NO_EMAIL_GIVEN_BY_PROVIDER'), 'auth.progress.emailNotConfirmed');
+});
+
+test('other statuses keep their messages', () => {
+    assert.equal(failureKey('verify', 'RESTART_FLOW_ERROR'), 'auth.progress.magicLinkExpired');
+    assert.equal(failureKey('callback', 'SIGN_IN_UP_NOT_ALLOWED'), 'auth.progress.callbackFailed');
 });

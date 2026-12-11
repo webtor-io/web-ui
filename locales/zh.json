@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "正在验证登录",
     "auth.progress.callbackSuccessful": "已登录",
     "auth.progress.callbackFailed": "登录失败，请重试",
+    "auth.progress.emailNotConfirmed": "所选服务未确认你的邮箱地址。请在该服务中确认，或改用邮箱登录",
     "auth.progress.checkingMagicLink": "正在检查登录链接",
     "auth.progress.verifySuccessful": "已登录",
     "auth.progress.verifyFailed": "登录失败，请重试",

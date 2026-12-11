@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Vérification de la connexion",
     "auth.progress.callbackSuccessful": "Vous êtes connecté",
     "auth.progress.callbackFailed": "Impossible de vous connecter. Réessayez",
+    "auth.progress.emailNotConfirmed": "Le service choisi n'a pas confirmé votre adresse e-mail. Confirmez-la sur ce service ou connectez-vous par e-mail",
     "auth.progress.checkingMagicLink": "Vérification du lien de connexion",
     "auth.progress.verifySuccessful": "Vous êtes connecté",
     "auth.progress.verifyFailed": "Impossible de vous connecter. Réessayez",

@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Comprobando el inicio de sesión",
     "auth.progress.callbackSuccessful": "Has iniciado sesión",
     "auth.progress.callbackFailed": "No se pudo iniciar sesión. Inténtalo de nuevo",
+    "auth.progress.emailNotConfirmed": "El servicio que elegiste no confirmó tu dirección de email. Confírmala allí o inicia sesión con tu email",
     "auth.progress.checkingMagicLink": "Comprobando el enlace de inicio de sesión",
     "auth.progress.verifySuccessful": "Has iniciado sesión",
     "auth.progress.verifyFailed": "No se pudo iniciar sesión. Inténtalo de nuevo",

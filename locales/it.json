@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Verifica dell'accesso",
     "auth.progress.callbackSuccessful": "Accesso effettuato",
     "auth.progress.callbackFailed": "Impossibile accedere. Riprova",
+    "auth.progress.emailNotConfirmed": "Il servizio scelto non ha confermato il tuo indirizzo email. Confermalo lì oppure accedi con l'email",
     "auth.progress.checkingMagicLink": "Verifica del link di accesso",
     "auth.progress.verifySuccessful": "Accesso effettuato",
     "auth.progress.verifyFailed": "Impossibile accedere. Riprova",

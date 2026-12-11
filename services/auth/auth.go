@@ -23,7 +23,6 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/supertokens/supertokens-golang/ingredients/emaildelivery"
-	"github.com/supertokens/supertokens-golang/recipe/dashboard"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless/plessmodels"
 	"github.com/supertokens/supertokens-golang/recipe/session"
@@ -41,6 +40,7 @@ import (
 const (
 	SupertokensHostFlag     = "supertokens-host"
 	SupertokensPortFlag     = "supertokens-port"
+	supertokensAPIKeyFlag   = "supertokens-api-key"
 	googleClientIDFlag      = "google-client-id"
 	googleClientSecretFlag  = "google-client-secret"
 	PatreonClientIDFlag     = "patreon-client-id"
@@ -61,6 +61,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Name:   SupertokensPortFlag,
 			Usage:  "supertokens port",
 			EnvVar: "SUPERTOKENS_SERVICE_PORT",
+		},
+		cli.StringFlag{
+			Name:   supertokensAPIKeyFlag,
+			Usage:  "supertokens core api key; empty sends none, for a core without API_KEYS",
+			EnvVar: "SUPERTOKENS_API_KEY",
 		},
 		cli.StringFlag{
 			Name:   googleClientIDFlag,
@@ -97,6 +102,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 
 type Auth struct {
 	url                 string
+	apiKey              string
 	smtpUser            string
 	smtpPass            string
 	smtpFrom            string
@@ -128,6 +134,7 @@ func New(c *cli.Context, cl *http.Client, pg *cs.PG) *Auth {
 	return &Auth{
 		url:                 "http://" + c.String(SupertokensHostFlag) + ":" + c.String(SupertokensPortFlag),
 		hasSupetokens:       c.String(SupertokensHostFlag) != "" && c.String(SupertokensPortFlag) != "",
+		apiKey:              c.String(supertokensAPIKeyFlag),
 		smtpUser:            c.String(sv.SMTPUserFlag),
 		smtpPass:            c.String(sv.SMTPPassFlag),
 		smtpFrom:            c.String(sv.SMTPFromFlag),
@@ -170,8 +177,7 @@ func (s *Auth) Init() error {
 		Password: s.smtpPass,
 		Secure:   s.smtpSecure,
 		TLSConfig: &tls.Config{
-			InsecureSkipVerify: true,
-			ServerName:         s.smtpHost,
+			ServerName: s.smtpHost,
 		},
 	}
 	apiBasePath := "/auth"
@@ -182,7 +188,9 @@ func (s *Auth) Init() error {
 		Supertokens: &supertokens.ConnectionInfo{
 			// https://try.supertokens.com is for demo purposes. Replace this with the address of your core instance (sign up on supertokens.com), or self host a core.
 			ConnectionURI: s.url,
-			// APIKey: <API_KEY(if configured)>,
+			// Sent as the api-key header on every core call; the SDK omits
+			// the header when this is empty.
+			APIKey: s.apiKey,
 		},
 		AppInfo: supertokens.AppInfo{
 			AppName:         "webtor",
@@ -197,6 +205,7 @@ func (s *Auth) Init() error {
 				ContactMethodEmail: plessmodels.ContactMethodEmailConfig{
 					Enabled: true,
 				},
+				Override: &plessmodels.OverrideStruct{APIs: linkCodeOnly},
 				EmailDelivery: &emaildelivery.TypeInput{
 					Service: passwordless.MakeSMTPService(emaildelivery.SMTPServiceConfig{
 						Settings: smtpSettings,
@@ -237,6 +246,7 @@ func (s *Auth) Init() error {
 									},
 								},
 							},
+							Override: verifiedEmailOnly,
 						},
 						{
 							Config: tpmodels.ProviderConfig{
@@ -297,7 +307,10 @@ func (s *Auth) Init() error {
 				}},
 			}),
 			session.Init(nil), // initializes session features
-			dashboard.Init(nil),
+			// No dashboard recipe: it served user management at
+			// /auth/dashboard to anyone holding a dashboard login, and such a
+			// login can be created on the core by any pod that reaches it.
+			// Nobody used it.
 			usermetadata.Init(nil),
 			userroles.Init(nil),
 		},

@@ -213,6 +213,7 @@
     "auth.progress.checkingAuthCode": "Anmeldung wird geprüft",
     "auth.progress.callbackSuccessful": "Angemeldet",
     "auth.progress.callbackFailed": "Anmelden fehlgeschlagen. Bitte erneut versuchen",
+    "auth.progress.emailNotConfirmed": "Der gewählte Dienst hat Ihre E-Mail-Adresse nicht bestätigt. Bitte dort bestätigen oder per E-Mail anmelden",
     "auth.progress.checkingMagicLink": "Login-Link wird geprüft",
     "auth.progress.verifySuccessful": "Angemeldet",
     "auth.progress.verifyFailed": "Anmelden fehlgeschlagen. Bitte erneut versuchen",
