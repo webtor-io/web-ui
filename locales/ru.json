@@ -2553,7 +2553,7 @@
     "profile.patreon.noMembershipYet": "На этом аккаунте Patreon пока нет активной подписки. Тариф появится здесь, когда вы её оформите.",
     "profile.patreon.unlinkCta": "Отвязать",
     "profile.patreon.unlinkTitle": "Отвязать Patreon от этого аккаунта?",
-    "profile.patreon.unlinkText": "Вход через Patreon перестанет открывать {{.Email}} и будет открывать аккаунт Webtor с почтой вашего Patreon (или создаст его). Подписка Patreon будет действовать на {{.Email}}, только если у него та же почта, что и у вашего аккаунта Patreon.",
+    "profile.patreon.unlinkText": "После отвязки вход через Patreon откроет аккаунт Webtor с почтой вашего Patreon, а если такого нет — создаст его. Подписка Patreon будет действовать здесь, только если {{.Email}} — это и почта вашего Patreon. Если вы вошли сюда через Patreon, этот браузер сразу перейдёт в тот аккаунт.",
     "profile.patreon.unlinked": "Patreon отвязан. Вход через Patreon теперь открывает аккаунт Webtor с почтой вашего Patreon.",
     "profile.email.verified": "Адрес подтверждён.",
     "profile.email.expired": "Эта ссылка для подтверждения недействительна или устарела.",

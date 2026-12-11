@@ -2553,7 +2553,7 @@
     "profile.patreon.noMembershipYet": "Tento účet Patreon zatím nemá aktivní členství. Tarif se tu objeví, jakmile si ho předplatíš.",
     "profile.patreon.unlinkCta": "Odpojit",
     "profile.patreon.unlinkTitle": "Odpojit Patreon od tohoto účtu?",
-    "profile.patreon.unlinkText": "Přihlášení přes Patreon přestane otevírat {{.Email}} a místo toho otevře účet Webtor s e-mailem tvého Patreonu (nebo ho vytvoří). Členství na Patreonu bude pro {{.Email}} platit, jen pokud má stejný e-mail jako tvůj účet Patreon.",
+    "profile.patreon.unlinkText": "Po odpojení otevře přihlášení přes Patreon účet Webtor s e-mailem tvého Patreonu, nebo ho vytvoří. Členství na Patreonu tu bude platit, jen pokud je {{.Email}} zároveň e-mail tvého Patreonu. Je-li tento prohlížeč přihlášen přes Patreon, hned se do toho účtu přepne.",
     "profile.patreon.unlinked": "Patreon odpojen. Přihlášení přes Patreon teď otevře účet Webtor s e-mailem tvého Patreonu.",
     "profile.email.verified": "E-mailová adresa potvrzena.",
     "profile.email.expired": "Tenhle ověřovací odkaz je neplatný nebo mu vypršela platnost.",

@@ -84,12 +84,36 @@ func startPatreon(t *testing.T, p *patreon) {
 }
 
 // fakeSignIns records the Patreon ids whose sign-in services/auth was told
-// to forget.
-type fakeSignIns struct{ forgot []string }
+// to forget, and runs onForget, when set, at each.
+type fakeSignIns struct {
+	forgot   []string
+	onForget func()
+}
 
 func (f *fakeSignIns) ForgetPatreonSignIn(id string) error {
 	f.forgot = append(f.forgot, id)
+	if f.onForget != nil {
+		f.onForget()
+	}
 	return nil
+}
+
+// sameIDs compares forgotten ids as sets: the order and a repeat are not
+// behaviour.
+func sameIDs(got []string, want ...string) bool {
+	set := map[string]bool{}
+	for _, id := range got {
+		set[id] = true
+	}
+	if len(set) != len(want) {
+		return false
+	}
+	for _, id := range want {
+		if !set[id] {
+			return false
+		}
+	}
+	return true
 }
 
 func newTestLinker(db *pg.DB, tiers tierSource) *linker {
@@ -157,8 +181,33 @@ func TestCompleteForgetsTheSignInsTheLinkMoved(t *testing.T) {
 	if _, err := l.complete(context.Background(), u, "c1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := l.signIns.(*fakeSignIns).forgot; strings.Join(got, ",") != "777,555" {
-		t.Fatalf("forgot sign-ins %q, want 777 then 555", got)
+	if got := l.signIns.(*fakeSignIns).forgot; !sameIDs(got, "777", "555") {
+		t.Fatalf("forgot sign-ins %q, want 777 and 555", got)
+	}
+}
+
+// The tier is written before SuperTokens is asked to forget: its client has
+// no timeout, and a core that hangs must not hold back the tier and Vault
+// sync of a link or unlink that is already saved.
+func TestTierIsWrittenBeforeSignInsAreForgotten(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	ctx := context.Background()
+	u := newTestUser(t, db, "viewer@example.com")
+	tiers := &fakeTiers{tier: "silver"}
+	l := newTestLinker(db, tiers)
+	var seen []string
+	l.signIns = &fakeSignIns{onForget: func() { seen = append(seen, reload(t, db, u).Tier) }}
+
+	if _, err := l.complete(ctx, u, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	tiers.tier = "free"
+	if key, err := l.unlink(ctx, u); err != nil || key != keyUnlinked {
+		t.Fatalf("unlink = (%q, %v)", key, err)
+	}
+	if strings.Join(seen, ",") != "silver,free" {
+		t.Fatalf("tier at each forget %q, want silver after the link, free after the unlink", seen)
 	}
 }
 

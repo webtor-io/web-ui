@@ -2710,7 +2710,7 @@
     "profile.patreon.noMembershipYet": "This Patreon account has no active membership yet. Your plan will appear here once you subscribe.",
     "profile.patreon.unlinkCta": "Unlink",
     "profile.patreon.unlinkTitle": "Unlink Patreon from this account?",
-    "profile.patreon.unlinkText": "Signing in with Patreon will stop opening {{.Email}} and will open the Webtor account with your Patreon email instead (or create one). Your Patreon membership will apply to {{.Email}} only if it has the same email as your Patreon account.",
+    "profile.patreon.unlinkText": "After unlinking, signing in with Patreon opens the Webtor account that has your Patreon email, or creates one. Your Patreon membership counts here only if {{.Email}} is also your Patreon email. If you signed in here with Patreon, this browser moves to that account right away.",
     "profile.patreon.unlinked": "Patreon unlinked. Signing in with Patreon now opens the Webtor account with your Patreon email.",
     "profile.email.verified": "Email address confirmed.",
     "profile.email.expired": "That verification link is invalid or has expired.",

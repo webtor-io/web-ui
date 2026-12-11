@@ -2,12 +2,16 @@ package patreonlink
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/go-pg/pg/v10"
+	"github.com/pkg/errors"
+	"github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
@@ -54,6 +58,7 @@ func TestUnlinkGivesPatreonSignInBackToTheEmailAccount(t *testing.T) {
 		t.Fatalf("after the link Patreon sign-in opens %s, want %s", got.Email, a.Email)
 	}
 
+	signIns.forgot = nil
 	w, _ = press(t, r, fresh(t, db, a), "/profile/patreon/unlink")
 	wantRedirect(t, w, "/profile?err=profile.patreon.unlinked")
 	got := patreonSignIn()
@@ -67,9 +72,8 @@ func TestUnlinkGivesPatreonSignInBackToTheEmailAccount(t *testing.T) {
 	if tiers.got == nil || tiers.got.Email != a.Email || tiers.got.PatreonUserID != nil {
 		t.Fatalf("claims asked with %+v after the unlink, want a's email and no Patreon id", tiers.got)
 	}
-	// Once by the link, once by the unlink.
-	if strings.Join(signIns.forgot, ",") != "777,777" {
-		t.Fatalf("forgot sign-ins %q, want 777 twice", signIns.forgot)
+	if !sameIDs(signIns.forgot, "777") {
+		t.Fatalf("the unlink forgot sign-ins %q, want 777's", signIns.forgot)
 	}
 }
 
@@ -139,5 +143,37 @@ func TestUnlinkDatabaseFailureIsAnError(t *testing.T) {
 
 	if w, _ := press(t, r, a, "/profile/patreon/unlink"); w.Code != http.StatusInternalServerError {
 		t.Fatalf("got %d to %q, want 500", w.Code, w.Header().Get("Location"))
+	}
+}
+
+// The unlink is saved even when the tier cannot be read after it: the user
+// is told it is done, and the failure is a warning (the claims middleware
+// resyncs on the next page), not the error page.
+func TestUnlinkTierSyncFailureStillReportsUnlinked(t *testing.T) {
+	db := pgtest.Start(t)
+	r := newRegisteredRouter(t, db, &fakeTiers{err: errors.New("claims down")}, &fakeSignIns{})
+	ctx := context.Background()
+	a, _, err := models.GetOrCreateUser(ctx, db, "viewer@example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := models.LinkPatreon(ctx, db, a.UserID, "777"); err != nil {
+		t.Fatal(err)
+	}
+
+	hook := logtest.NewGlobal()
+	w, _ := press(t, r, fresh(t, db, a), "/profile/patreon/unlink")
+	wantRedirect(t, w, "/profile?err=profile.patreon.unlinked")
+	if ua := fresh(t, db, a); ua.PatreonUserID != nil || ua.PatreonLinkedAt != nil {
+		t.Fatalf("a still linked: patreon=%v linked_at=%v", ua.PatreonUserID, ua.PatreonLinkedAt)
+	}
+	var found bool
+	for _, e := range hook.AllEntries() {
+		if e.Level == logrus.WarnLevel && e.Message == "patreon unlink: unlinked, tier not synced" && strings.Contains(fmt.Sprint(e.Data[logrus.ErrorKey]), "claims down") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no warning carrying the claims error: %+v", hook.AllEntries())
 	}
 }

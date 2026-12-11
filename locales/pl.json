@@ -2553,7 +2553,7 @@
     "profile.patreon.noMembershipYet": "To konto Patreon nie ma jeszcze aktywnej subskrypcji. Plan pojawi się tutaj, gdy tylko ją wykupisz.",
     "profile.patreon.unlinkCta": "Odłącz",
     "profile.patreon.unlinkTitle": "Odłączyć Patreon od tego konta?",
-    "profile.patreon.unlinkText": "Logowanie przez Patreon przestanie otwierać {{.Email}} i otworzy konto Webtor z adresem e-mail Twojego Patreona (albo je utworzy). Subskrypcja Patreon będzie działać na {{.Email}} tylko wtedy, gdy ma ono ten sam adres e-mail co Twoje konto Patreon.",
+    "profile.patreon.unlinkText": "Po odłączeniu logowanie przez Patreon otworzy konto Webtor z adresem e-mail Twojego Patreona albo je utworzy. Subskrypcja Patreon będzie tu działać tylko wtedy, gdy {{.Email}} jest też adresem e-mail Twojego Patreona. Jeśli ta przeglądarka jest zalogowana przez Patreon, od razu przełączy się na tamto konto.",
     "profile.patreon.unlinked": "Patreon odłączony. Logowanie przez Patreon otwiera teraz konto Webtor z adresem e-mail Twojego Patreona.",
     "profile.email.verified": "Adres e-mail potwierdzony.",
     "profile.email.expired": "Ten link potwierdzający jest nieprawidłowy albo wygasł.",

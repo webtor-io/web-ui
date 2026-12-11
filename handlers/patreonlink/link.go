@@ -93,15 +93,14 @@ func (l *linker) complete(ctx context.Context, u *auth.User, code string) (strin
 	if err := models.LinkPatreon(ctx, l.db, u.ID, p.ID); err != nil {
 		return keyFailed, err
 	}
+	tier, read, err := l.resync(ctx, u, &p.ID)
 	// A Patreon sign-in with the new id must now open u, and one with the id
-	// u held before (a second link from the /donate hint) must stop opening
-	// it.
+	// u held before (attached by a Patreon sign-in, or an earlier link) must
+	// stop opening it.
 	l.forgetSignIn(p.ID)
 	if prev := u.PatreonUserID; prev != nil && *prev != p.ID {
 		l.forgetSignIn(*prev)
 	}
-
-	tier, read, err := l.resync(ctx, u, &p.ID)
 	switch {
 	case !read:
 		return keyLinkedPending, err
@@ -121,14 +120,16 @@ func (l *linker) unlink(ctx context.Context, u *auth.User) (string, error) {
 	if err != nil || id == "" {
 		return "", err
 	}
-	l.forgetSignIn(id)
 	_, _, err = l.resync(ctx, u, nil)
+	l.forgetSignIn(id)
 	return keyUnlinked, err
 }
 
 // forgetSignIn drops services/auth's memory of where a Patreon sign-in with
-// id lands. Failing that only delays the move by up to 10 minutes, so it is
-// logged and the flow goes on.
+// id lands, on this replica only (see auth.ForgetPatreonSignIn for the
+// others). Failing that only delays the move by up to 10 minutes, so it is
+// logged and the flow goes on. It runs after resync: the SuperTokens client
+// has no timeout, and a core that hangs must not hold back the tier write.
 func (l *linker) forgetSignIn(id string) {
 	if err := l.signIns.ForgetPatreonSignIn(id); err != nil {
 		log.WithError(err).Warn("patreon link: sign-in cache not dropped, a Patreon sign-in may land on the old account for up to 10 minutes")

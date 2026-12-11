@@ -133,7 +133,9 @@ Set only by `LinkPatreon`. It separates an account the patron chose from one
 - **The link is never replaced by a sign-in.** A Patreon sign-in with another
   Patreon account whose email matches the linked account finds it by email
   (step 2 of `GetOrCreateUser`) and gets it unchanged: the id the user linked
-  stays. Only another press of "Link Patreon", or Unlink, changes it.
+  stays. Only Unlink or a new link changes it. The profile and the `/donate`
+  hint offer "Link Patreon" only to an account without a link; an old letter's
+  URL still reaches the confirmation page, and that link replaces the old one.
 - **The second account stays paid** while it has the Patreon email:
   claims-provider looks up both id and email and takes the higher tier. One
   payment, two paid accounts — accepted by the owner (2026-12-11).
@@ -265,7 +267,7 @@ whenever the flow is mounted (`templates/partials/profile/tier.html`, from
 
 | Account | Shown |
 |---|---|
-| Linked with the button (`patreon_linked_at` set) | "Patreon linked on <date>" (UTC, ISO) and "Signing in with Patreon opens this account"; on the free tier also "no active membership yet, your plan appears once you subscribe". An Unlink button. No "Link Patreon": unlink first to link another |
+| Linked with the button (`patreon_linked_at` set) | "Patreon linked on <date>" (UTC, ISO) and "Signing in with Patreon opens this account"; on the free tier also "no active membership yet, your plan appears once you subscribe". An Unlink button. No "Link Patreon", here or in the `/donate` hint: unlink first to link another |
 | Patreon id from a Patreon sign-in (`patreon_linked_at` null) | "Signing in with Patreon opens this account". No Unlink: the next Patreon sign-in would attach the id again by email. "Link Patreon" stays on the free tier |
 | No Patreon id | "Link Patreon" on the free tier, as before |
 
@@ -280,8 +282,9 @@ Unlink follows the link's pattern:
 2. `POST /profile/patreon/unlink` with `_csrf` — `models.UnlinkPatreon`
    clears `patreon_user_id` and `patreon_linked_at` on the signed-in account,
    only where `patreon_linked_at` is set, and returns the id it cleared. Then
-   the sign-in cache is dropped for that id and `linker.resync` reads the tier
-   by email alone, writes it and recalculates Vault points. 302 to
+   `linker.resync` reads the tier by email alone, writes it and recalculates
+   Vault points, and the sign-in cache is dropped for that id (after the
+   tier: the SuperTokens client has no timeout). 302 to
    `/profile?err=profile.patreon.unlinked`. Nothing linked (a second press, an
    account from a Patreon sign-in): 302 to `/profile`, no banner. A database
    failure is the error page. A failed tier or Vault write after the unlink is
@@ -291,18 +294,34 @@ Unlink follows the link's pattern:
 After an unlink a Patreon sign-in (email E, id P) goes back to the state
 before the link: `GetOrCreateUser` finds no account by P, finds the account
 with email E and attaches P there, or creates one
-(`TestUnlinkGivesPatreonSignInBackToTheEmailAccount`).
+(`TestUnlinkGivesPatreonSignInBackToTheEmailAccount`). When E is the
+account's own email, that is the same account again, with P attached as by a
+sign-in (no Unlink then). The confirmation page says it this way, true in
+either case. A browser that signed in **with Patreon** and unlinks moves to
+the account with email E on its next page (the confirmation page says so
+too): its session is the Patreon sign-in.
 
 **The sign-in cache.** `services/auth` remembers which web-ui user a
-SuperTokens user resolved to for 10 minutes (`userIDs`). After a link or an
-unlink moves a Patreon id, `auth.ForgetPatreonSignIn` asks SuperTokens for the
-user that signs in with that Patreon account
-(`thirdparty.GetUserByThirdPartyInfo`, tenant `public`, third party
-`patreon`, the Patreon user id) and drops its entry, so the next request of
-that session resolves through `GetOrCreateUser` again. Without SuperTokens it
-does nothing. If the SuperTokens call fails, the flow goes on with a warning
-(`sign-in cache not dropped`), and that sign-in can land on the old account
-for up to 10 minutes.
+SuperTokens user resolved to for 10 minutes (`userIDs`), in each web-ui
+process. Two drops keep a moved Patreon id from landing on the old account:
+
+- After a link or unlink, `auth.ForgetPatreonSignIn` asks SuperTokens for the
+  user that signs in with that Patreon account
+  (`thirdparty.GetUserByThirdPartyInfo`, tenant `public`, third party
+  `patreon`, the Patreon user id) and drops its entry **on the replica that
+  served the request**. Without SuperTokens it does nothing. If the call fails,
+  the flow goes on with a warning (`sign-in cache not dropped`), and a session
+  already open there keeps the old account for up to 10 minutes. The error
+  text leaves out the core URL, which carries the Patreon id.
+- Every third-party sign-in drops its own entry on the replica it lands on
+  (`forgetOnSignIn`), which serves the session's next requests (ingress cookie
+  affinity). So a new "Sign in with Patreon" after a link or unlink opens the
+  new account wherever it lands.
+
+What stays: a session that was already open on another replica (another
+browser or device) keeps the old account for up to 10 minutes
+(`userIDsExpire`). The `ponytail:` note on `ForgetPatreonSignIn` names the
+upgrade (broadcast the drop, or a shorter expiry).
 
 ## Code
 

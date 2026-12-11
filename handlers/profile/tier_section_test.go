@@ -137,7 +137,8 @@ func TestTierHidesPatreonLinkWhenPaidOrUnconfigured(t *testing.T) {
 func TestTierShowsWherePatreonSignInLands(t *testing.T) {
 	tmpl := newTierRenderer(t)
 	id := "777"
-	at := time.Date(2026, 12, 11, 23, 30, 0, 0, time.FixedZone("MSK", 3*3600))
+	// 01:30 MSK on the 12th is still the 11th in UTC, the date shown.
+	at := time.Date(2026, 12, 12, 1, 30, 0, 0, time.FixedZone("MSK", 3*3600))
 	linked := &auth.User{PatreonUserID: &id, PatreonLinkedAt: &at}
 	signedIn := &auth.User{PatreonUserID: &id}
 	const (
@@ -146,6 +147,8 @@ func TestTierShowsWherePatreonSignInLands(t *testing.T) {
 		noTier   = "no active membership yet"
 		unlink   = `href="[en]/profile/patreon/unlink"`
 		link     = `action="[en]/profile/patreon/link"`
+		// The linkedPaid banner's claim; the status itself never makes it.
+		fromPatreon = "your plan is now active"
 	)
 	for name, c := range map[string]struct {
 		tier    string
@@ -155,7 +158,7 @@ func TestTierShowsWherePatreonSignInLands(t *testing.T) {
 		mustNot []string
 	}{
 		"linked, free":     {"free", linked, false, []string{linkedOn, signIn, noTier, unlink, `data-umami-event="profile-patreon-unlink"`}, []string{link}},
-		"linked, paid":     {"silver", linked, false, []string{linkedOn, signIn, unlink}, []string{noTier, link}},
+		"linked, paid":     {"silver", linked, false, []string{linkedOn, signIn, unlink}, []string{noTier, link, fromPatreon}},
 		"sign-in, paid":    {"silver", signedIn, false, []string{signIn}, []string{linkedOn, unlink, link}},
 		"sign-in, free":    {"free", signedIn, false, []string{signIn, link}, []string{linkedOn, unlink, noTier}},
 		"no id, free":      {"free", &auth.User{}, false, []string{link}, []string{signIn, linkedOn, unlink}},

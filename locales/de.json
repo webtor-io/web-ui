@@ -2513,7 +2513,7 @@
     "profile.patreon.noMembershipYet": "Dieses Patreon-Konto hat noch keine aktive Mitgliedschaft. Dein Tarif erscheint hier, sobald du ein Abo abschließt.",
     "profile.patreon.unlinkCta": "Trennen",
     "profile.patreon.unlinkTitle": "Patreon von diesem Konto trennen?",
-    "profile.patreon.unlinkText": "Die Anmeldung mit Patreon öffnet dann nicht mehr {{.Email}}, sondern das Webtor-Konto mit der E-Mail deines Patreon-Kontos (oder legt es an). Deine Patreon-Mitgliedschaft gilt für {{.Email}} nur, wenn es dieselbe E-Mail wie dein Patreon-Konto hat.",
+    "profile.patreon.unlinkText": "Nach dem Trennen öffnet die Anmeldung mit Patreon das Webtor-Konto mit der E-Mail deines Patreon-Kontos oder legt es an. Deine Patreon-Mitgliedschaft gilt hier nur, wenn {{.Email}} auch die E-Mail deines Patreon-Kontos ist. Hast du dich hier mit Patreon angemeldet, wechselt dieser Browser sofort dorthin.",
     "profile.patreon.unlinked": "Patreon getrennt. Die Anmeldung mit Patreon öffnet jetzt das Webtor-Konto mit der E-Mail deines Patreon-Kontos.",
     "profile.email.verified": "E-Mail-Adresse bestätigt.",
     "profile.email.expired": "Dieser Bestätigungslink ist ungültig oder abgelaufen.",

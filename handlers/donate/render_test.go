@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	uuid "github.com/satori/go.uuid"
 	cp "github.com/webtor-io/claims-provider/proto"
@@ -28,12 +29,12 @@ func (s catalogSource) Catalog(context.Context) (*np.Catalog, error) { return s.
 // offerCat (the same catalog in production, read through its own cache).
 func renderDonate(t *testing.T, lang string, cat, offerCat *np.Catalog, patreonOn bool) string {
 	t.Helper()
-	return renderDonateAs(t, lang, cat, offerCat, patreonOn, false, "", "")
+	return renderDonateAs(t, lang, cat, offerCat, patreonOn, false, &auth.User{}, "")
 }
 
-// renderDonateAs renders as a viewer: signedIn with the claims tier, the
-// link offered or not.
-func renderDonateAs(t *testing.T, lang string, cat, offerCat *np.Catalog, patreonOn, linkOn bool, signedIn, tier string) string {
+// renderDonateAs renders as viewer u with the claims tier, the link offered
+// or not.
+func renderDonateAs(t *testing.T, lang string, cat, offerCat *np.Catalog, patreonOn, linkOn bool, u *auth.User, tier string) string {
 	t.Helper()
 	locales, err := os.OpenRoot("../../locales")
 	if err != nil {
@@ -74,10 +75,7 @@ func renderDonateAs(t *testing.T, lang string, cat, offerCat *np.Catalog, patreo
 		Data               *donateData
 		User               *auth.User
 		Claims             *claims.Data
-	}{Lang: lang, Data: d, User: &auth.User{}, Claims: &claims.Data{}}
-	if signedIn != "" {
-		data.User = &auth.User{ID: uuid.NewV4(), Email: signedIn}
-	}
+	}{Lang: lang, Data: d, User: u, Claims: &claims.Data{}}
 	data.Claims.Context = &cp.Context{Tier: &cp.Tier{Name: tier}}
 	if err := tpl.ExecuteTemplate(&buf, "main", data); err != nil {
 		t.Fatalf("execute: %v", err)
@@ -172,11 +170,19 @@ func TestDonateKeepsDirectLinksWithoutAPromoTrial(t *testing.T) {
 	}
 }
 
+var linkedAt = time.Date(2026, 12, 11, 20, 0, 0, 0, time.UTC)
+
+// viewer is a signed-in viewer, linked to Patreon with the button at
+// linkedAt when it is set.
+func viewer(linkedAt *time.Time) *auth.User {
+	return &auth.User{ID: uuid.NewV4(), Email: "a@b.c", PatreonLinkedAt: linkedAt}
+}
+
 func TestDonateOffersPatreonLinkToSignedInFree(t *testing.T) {
 	cat := catalog(prodPrices()...)
 	const link, event = "/profile/patreon/link", `data-umami-event="donate-patreon-link"`
 	for _, lang := range []string{"en", "ru"} {
-		out := renderDonateAs(t, lang, cat, cat, true, true, "a@b.c", "free")
+		out := renderDonateAs(t, lang, cat, cat, true, true, viewer(nil), "free")
 		if !strings.Contains(out, i18n.LangPath(lang, link)) || !strings.Contains(out, event) {
 			t.Errorf("%s: signed-in free viewer must get the link", lang)
 		}
@@ -185,10 +191,12 @@ func TestDonateOffersPatreonLinkToSignedInFree(t *testing.T) {
 		}
 	}
 	for name, out := range map[string]string{
-		"anonymous":   renderDonateAs(t, "en", cat, cat, true, true, "", "free"),
-		"paid":        renderDonateAs(t, "en", cat, cat, true, true, "a@b.c", "silver"),
-		"disabled":    renderDonateAs(t, "en", cat, cat, true, false, "a@b.c", "free"),
-		"patreon off": renderDonateAs(t, "en", cat, cat, false, true, "a@b.c", "free"),
+		"anonymous":   renderDonateAs(t, "en", cat, cat, true, true, &auth.User{}, "free"),
+		"paid":        renderDonateAs(t, "en", cat, cat, true, true, viewer(nil), "silver"),
+		"disabled":    renderDonateAs(t, "en", cat, cat, true, false, viewer(nil), "free"),
+		"patreon off": renderDonateAs(t, "en", cat, cat, false, true, viewer(nil), "free"),
+		// As on the profile: unlink first to link another.
+		"linked": renderDonateAs(t, "en", cat, cat, true, true, viewer(&linkedAt), "free"),
 	} {
 		if strings.Contains(out, link) {
 			t.Errorf("%s: link must not render", name)

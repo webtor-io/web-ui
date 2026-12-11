@@ -2513,7 +2513,7 @@
     "profile.patreon.noMembershipYet": "Dit Patreon-account heeft nog geen actief lidmaatschap. Je abonnement verschijnt hier zodra je lid wordt.",
     "profile.patreon.unlinkCta": "Ontkoppelen",
     "profile.patreon.unlinkTitle": "Patreon ontkoppelen van dit account?",
-    "profile.patreon.unlinkText": "Inloggen met Patreon opent dan niet meer {{.Email}}, maar het Webtor-account met het e-mailadres van je Patreon (of maakt er een aan). Je Patreon-lidmaatschap geldt alleen voor {{.Email}} als het hetzelfde e-mailadres heeft als je Patreon-account.",
+    "profile.patreon.unlinkText": "Na het ontkoppelen opent inloggen met Patreon het Webtor-account met het e-mailadres van je Patreon, of maakt het er een aan. Je Patreon-lidmaatschap telt hier alleen als {{.Email}} ook het e-mailadres van je Patreon is. Ben je hier met Patreon ingelogd, dan schakelt deze browser meteen over naar dat account.",
     "profile.patreon.unlinked": "Patreon ontkoppeld. Inloggen met Patreon opent nu het Webtor-account met het e-mailadres van je Patreon.",
     "profile.email.verified": "E-mailadres bevestigd.",
     "profile.email.expired": "Die verificatielink is ongeldig of verlopen.",

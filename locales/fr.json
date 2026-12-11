@@ -2521,7 +2521,7 @@
     "profile.patreon.noMembershipYet": "Ce compte Patreon n'a pas encore d'abonnement actif. Votre offre apparaîtra ici dès que vous vous abonnerez.",
     "profile.patreon.unlinkCta": "Dissocier",
     "profile.patreon.unlinkTitle": "Dissocier Patreon de ce compte ?",
-    "profile.patreon.unlinkText": "La connexion avec Patreon n'ouvrira plus {{.Email}}, mais le compte Webtor à l'adresse e-mail de votre Patreon (ou en créera un). Votre abonnement Patreon ne s'appliquera à {{.Email}} que s'il a la même adresse e-mail que votre compte Patreon.",
+    "profile.patreon.unlinkText": "Après la dissociation, la connexion avec Patreon ouvrira le compte Webtor à l'adresse e-mail de votre Patreon, ou en créera un. Votre abonnement Patreon ne comptera ici que si {{.Email}} est aussi l'adresse e-mail de votre Patreon. Si ce navigateur est connecté via Patreon, il passera aussitôt sur ce compte.",
     "profile.patreon.unlinked": "Patreon dissocié. La connexion avec Patreon ouvre désormais le compte Webtor à l'adresse e-mail de votre Patreon.",
     "profile.email.verified": "Adresse e-mail confirmée.",
     "profile.email.expired": "Ce lien de vérification est invalide ou a expiré.",

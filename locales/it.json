@@ -2521,7 +2521,7 @@
     "profile.patreon.noMembershipYet": "Questo account Patreon non ha ancora un abbonamento attivo. Il tuo piano apparirà qui non appena ti abboni.",
     "profile.patreon.unlinkCta": "Scollega",
     "profile.patreon.unlinkTitle": "Scollegare Patreon da questo account?",
-    "profile.patreon.unlinkText": "L'accesso con Patreon non aprirà più {{.Email}}, ma l'account Webtor con l'email del tuo Patreon (o ne creerà uno). Il tuo abbonamento Patreon varrà per {{.Email}} solo se ha la stessa email del tuo account Patreon.",
+    "profile.patreon.unlinkText": "Dopo lo scollegamento, l'accesso con Patreon aprirà l'account Webtor con l'email del tuo Patreon, o ne creerà uno. Il tuo abbonamento Patreon varrà qui solo se {{.Email}} è anche l'email del tuo Patreon. Se questo browser ha effettuato l'accesso con Patreon, passerà subito a quell'account.",
     "profile.patreon.unlinked": "Patreon scollegato. L'accesso con Patreon ora apre l'account Webtor con l'email del tuo Patreon.",
     "profile.email.verified": "Indirizzo email confermato.",
     "profile.email.expired": "Questo link di verifica non è valido o è scaduto.",

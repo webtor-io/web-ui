@@ -2521,7 +2521,7 @@
     "profile.patreon.noMembershipYet": "Esta conta do Patreon ainda não tem assinatura ativa. Seu plano vai aparecer aqui assim que você assinar.",
     "profile.patreon.unlinkCta": "Desvincular",
     "profile.patreon.unlinkTitle": "Desvincular o Patreon desta conta?",
-    "profile.patreon.unlinkText": "Entrar com o Patreon vai deixar de abrir {{.Email}} e passará a abrir a conta Webtor com o e-mail do seu Patreon (ou criar uma). Sua assinatura do Patreon só vai valer para {{.Email}} se ela tiver o mesmo e-mail da sua conta do Patreon.",
+    "profile.patreon.unlinkText": "Depois de desvincular, entrar com o Patreon vai abrir a conta Webtor com o e-mail do seu Patreon, ou criar uma. Sua assinatura do Patreon só vai valer aqui se {{.Email}} também for o e-mail do seu Patreon. Se este navegador entrou com o Patreon, ele vai passar para essa conta na hora.",
     "profile.patreon.unlinked": "Patreon desvinculado. Entrar com o Patreon agora abre a conta Webtor com o e-mail do seu Patreon.",
     "profile.email.verified": "Endereço de e-mail confirmado.",
     "profile.email.expired": "Esse link de verificação é inválido ou expirou.",

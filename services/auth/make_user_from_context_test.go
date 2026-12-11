@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	uuid "github.com/satori/go.uuid"
 
 	"github.com/webtor-io/web-ui/models"
 )
@@ -40,5 +42,27 @@ func TestMakeUserFromContextDoesNotPanicOnTypedNilUser(t *testing.T) {
 	}
 	if u.HasAuth() {
 		t.Errorf("HasAuth() = true for a context that only ever held a nil user")
+	}
+}
+
+// The profile's "linked with the button" status and its Unlink button read
+// PatreonLinkedAt from here; a Patreon sign-in's id comes without it.
+func TestUserFromContextCarriesPatreonLinkedAt(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	at := time.Date(2026, 12, 11, 20, 0, 0, 0, time.UTC)
+	id := "777"
+	for name, c := range map[string]struct {
+		row  *models.User
+		want *time.Time
+	}{
+		"linked":  {&models.User{UserID: uuid.NewV4(), PatreonUserID: &id, PatreonLinkedAt: &at}, &at},
+		"sign-in": {&models.User{UserID: uuid.NewV4(), PatreonUserID: &id}, nil},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req = req.WithContext(context.WithValue(req.Context(), UserContext{}, c.row))
+		got := GetUserFromContext(&gin.Context{Request: req}).PatreonLinkedAt
+		if (got == nil) != (c.want == nil) || got != nil && !got.Equal(*c.want) {
+			t.Errorf("%s: PatreonLinkedAt = %v, want %v", name, got, c.want)
+		}
 	}
 }

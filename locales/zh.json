@@ -2493,7 +2493,7 @@
     "profile.patreon.noMembershipYet": "该 Patreon 账号暂无有效订阅。订阅后，你的套餐会显示在这里。",
     "profile.patreon.unlinkCta": "解除绑定",
     "profile.patreon.unlinkTitle": "从此账号解除绑定 Patreon？",
-    "profile.patreon.unlinkText": "使用 Patreon 登录将不再打开 {{.Email}}，而是打开使用你 Patreon 邮箱的 Webtor 账号（如没有则新建）。只有当 {{.Email}} 与你的 Patreon 账号邮箱相同时，Patreon 会员资格才会作用于它。",
+    "profile.patreon.unlinkText": "解除绑定后，使用 Patreon 登录将打开使用你 Patreon 邮箱的 Webtor 账号（如没有则新建）。只有当 {{.Email}} 也是你的 Patreon 邮箱时，Patreon 会员资格才会在这里生效。如果你是用 Patreon 登录到这里的，此浏览器会立即切换到那个账号。",
     "profile.patreon.unlinked": "Patreon 已解除绑定。现在使用 Patreon 登录会打开使用你 Patreon 邮箱的 Webtor 账号。",
     "profile.email.verified": "邮箱地址已确认。",
     "profile.email.expired": "验证链接无效或已过期。",

@@ -2513,7 +2513,7 @@
     "profile.patreon.noMembershipYet": "Bu Patreon hesabında henüz etkin üyelik yok. Abone olduğunda planın burada görünecek.",
     "profile.patreon.unlinkCta": "Bağlantıyı kaldır",
     "profile.patreon.unlinkTitle": "Patreon bağlantısı bu hesaptan kaldırılsın mı?",
-    "profile.patreon.unlinkText": "Patreon ile giriş artık {{.Email}} hesabını açmayacak; bunun yerine Patreon e-postanla kayıtlı Webtor hesabını açacak (yoksa oluşturacak). Patreon üyeliğin {{.Email}} hesabında yalnızca Patreon hesabınla aynı e-postaya sahipse geçerli olur.",
+    "profile.patreon.unlinkText": "Bağlantıyı kaldırdıktan sonra Patreon ile giriş, Patreon e-postanla kayıtlı Webtor hesabını açar ya da yoksa oluşturur. Patreon üyeliğin burada yalnızca {{.Email}} aynı zamanda Patreon e-postansa geçerli olur. Buraya Patreon ile giriş yaptıysan bu tarayıcı hemen o hesaba geçer.",
     "profile.patreon.unlinked": "Patreon bağlantısı kaldırıldı. Patreon ile giriş artık Patreon e-postanla kayıtlı Webtor hesabını açıyor.",
     "profile.email.verified": "E-posta adresi onaylandı.",
     "profile.email.expired": "Bu doğrulama bağlantısı geçersiz ya da süresi dolmuş.",
