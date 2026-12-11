@@ -232,10 +232,9 @@
                  to / like the field, so a guest adds it to their own session.
                  The menu opens upwards from sm: the hero clips what overflows
                  it, and under the row a guest's hero has little left. Below sm
-                 it opens downwards (dropdown-bottom sm:dropdown-top, DaisyUI's
-                 own sm: class -- it ships no max-sm: one): upwards, five items
-                 ran under the navbar even at the top of the page (2026-12-11
-                 audit). There the hero clips across only (overflow-x-clip,
+                 it opens downwards (max-sm:dropdown-bottom): upwards, five
+                 items ran under the navbar even at the top of the page
+                 (2026-12-11 audit). There the hero clips across only (overflow-x-clip,
                  overflow-y-visible), and the block of the form and this row is
                  z-20, over the z-10 ribbons and promo after it. It is placed
                  against this row (the <details> is static, the row relative),
@@ -264,7 +263,7 @@
                 </button>
             </form>
             {{ end }}{{ else }}
-            <details class="dropdown dropdown-bottom sm:dropdown-top static" data-demo-menu>
+            <details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu>
                 <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}
