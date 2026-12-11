@@ -191,6 +191,7 @@
     "auth.password.tooShort": "Heslo musí mít alespoň 8 znaků.",
     "auth.logout.title": "Odhlášení",
     "auth.logout.subtitle": "Odhlašujeme tě z tvého účtu",
+    "auth.logout.confirm": "Odhlásit se z účtu v tomto prohlížeči?",
     "auth.logout.loginAgain": "přihlásit znovu",
     "auth.logout.goHome": "domů",
     "auth.verify.title": "Ověřuji",

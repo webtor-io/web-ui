@@ -191,6 +191,7 @@
     "auth.password.tooShort": "La password deve contenere almeno 8 caratteri.",
     "auth.logout.title": "Esci",
     "auth.logout.subtitle": "Ti stiamo disconnettendo dal tuo account",
+    "auth.logout.confirm": "Uscire dal tuo account in questo browser?",
     "auth.logout.loginAgain": "accedi di nuovo",
     "auth.logout.goHome": "vai alla home",
     "auth.verify.title": "Verifica",

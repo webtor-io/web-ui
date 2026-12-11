@@ -191,6 +191,7 @@
     "auth.password.tooShort": "A senha deve ter pelo menos 8 caracteres.",
     "auth.logout.title": "Sair",
     "auth.logout.subtitle": "Encerrando sua sessão",
+    "auth.logout.confirm": "Sair da sua conta neste navegador?",
     "auth.logout.loginAgain": "entrar de novo",
     "auth.logout.goHome": "ir pra home",
     "auth.verify.title": "Verificando",

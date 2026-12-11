@@ -13,8 +13,18 @@
         </svg>
       </div>
       <h1 class="text-[clamp(1.8rem,4vw,2.4rem)] font-extrabold tracking-tight leading-tight mb-2">{{ t $.Lang "auth.logout.title" }}</h1>
-      <p class="text-w-sub text-sm">{{ t $.Lang "auth.logout.subtitle" }}</p>
+      <p class="text-w-sub text-sm">{{ if .Data.Confirm }}{{ t $.Lang "auth.logout.confirm" }}{{ else }}{{ t $.Lang "auth.logout.subtitle" }}{{ end }}</p>
     </div>
+
+    {{/* A GET signs nobody out (handlers/auth logoutPage): a signed-in
+         visitor confirms with a POST carrying the CSRF token, and the panel
+         below runs on its answer. */}}
+    {{ if .Data.Confirm }}
+    <form method="post" action="{{ langPath $.Lang "/logout" }}" data-async-target="main">
+      <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
+      <button type="submit" class="btn btn-pink w-full" data-umami-event="logout">{{ t $.Lang "profile.logout" }}</button>
+    </form>
+    {{ else }}
 
     {{/* The panel is the same in both worlds; only who fills it differs.
          With a provider, logout.js runs the sign-out through it and reports
@@ -35,12 +45,15 @@
         <a data-async-target="main" class="close closeable-close" href="{{ langPath $.Lang "/" }}">{{ t $.Lang "auth.logout.goHome" }}</a>
       </div>
     </form>
+    {{ end }}
 
   </div>
 </section>
+{{ if not .Data.Confirm }}
 {{ if useSuperTokens }}
 {{ "auth/logout.js" | asset }}
 {{ else }}
 {{ "auth/logout_local.js" | asset }}
+{{ end }}
 {{ end }}
 {{ end }}

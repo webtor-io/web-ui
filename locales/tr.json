@@ -191,6 +191,7 @@
     "auth.password.tooShort": "Parola en az 8 karakter olmalıdır.",
     "auth.logout.title": "Çıkış yap",
     "auth.logout.subtitle": "Hesabından çıkış yapılıyor",
+    "auth.logout.confirm": "Bu tarayıcıda hesabından çıkış yapılsın mı?",
     "auth.logout.loginAgain": "tekrar giriş yap",
     "auth.logout.goHome": "ana sayfaya git",
     "auth.verify.title": "Doğrulanıyor",
