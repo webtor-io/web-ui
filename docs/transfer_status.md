@@ -491,7 +491,14 @@ time, because the new web-ui reads its 404 as `status_unknown`.
 A link pledged to Vault (`LINK_VAULT`, docs/vault.md "Links (url-import Э3)")
 has Vault's states, and they come before the source's, as a torrent's do
 (`statusview.linkCopyKey`): link-seeder's frames read the source without `~v`
-and say `gone` for a file the source removed, while the copy plays.
+and say `gone` for a file the source removed, while the copy plays. Once the
+copy is stored (`vault.resource.vaulted` at the stream's start,
+`linkCopyStored`) the stream does not open link-seeder's stats at all: its
+open checks the source, and a source that was gone was refused and logged on
+every view of the page (stage test 2026-12-11). The export and rest-api's
+link are still read (the viewer's node, the size, the source's host for the
+details). A copy still being made keeps the stream: the source is what is
+read until the copy is there.
 
 | Key | Mode | Meaning |
 |---|---|---|
