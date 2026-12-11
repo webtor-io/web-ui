@@ -6,6 +6,31 @@
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                 {{ .Claims.Context.Tier.Name }}
             </h2>
+            {{/* Result of /profile/patreon/callback (?err=profile.patreon.*). Not
+                 an error unless it failed; the plan itself is in the heading.
+                 The impressions are sent by private_refusal.js, the generic av
+                 binding that runs trackImpressions on the element its script
+                 sits in (as the upload-gone block on the index page does). */}}
+            {{ if eq $.Data.PatreonResult "profile.patreon.linkedPaid" }}
+            <div class="bg-success/10 border border-success/30 rounded-2xl p-3 mb-4" data-umami-impression="patreon-link-paid">
+                <p class="text-sm text-success">{{ t $.Lang "profile.patreon.linkedPaid" }}</p>
+                {{ "private_refusal.js" | asset }}
+            </div>
+            {{ else if eq $.Data.PatreonResult "profile.patreon.linkedPending" }}
+            <div class="bg-success/10 border border-success/30 rounded-2xl p-3 mb-4">
+                <p class="text-sm text-success">{{ t $.Lang "profile.patreon.linkedPending" }}</p>
+            </div>
+            {{ else if eq $.Data.PatreonResult "profile.patreon.linkedFree" }}
+            <div class="bg-base-300/60 border border-w-line/50 rounded-2xl p-3 mb-4" data-umami-impression="patreon-link-free">
+                <p class="text-sm text-w-sub">{{ t $.Lang "profile.patreon.linkedFree" }}</p>
+                {{ "private_refusal.js" | asset }}
+            </div>
+            {{ else if eq $.Data.PatreonResult "profile.patreon.failed" }}
+            <div class="bg-error/10 border border-error/30 rounded-2xl p-3 mb-4" data-umami-impression="patreon-link-failed">
+                <p class="text-sm text-error">{{ t $.Lang "profile.patreon.failed" }}</p>
+                {{ "private_refusal.js" | asset }}
+            </div>
+            {{ end }}
             <div class="flex flex-wrap gap-2 items-center">
                 {{ if not .Claims.Claims.Connection.Rate }}
                     <span class="badge badge-sm bg-base-300/80 border-w-line/50 text-w-sub gap-1">
@@ -59,6 +84,21 @@
                         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
                     </a>
                 </div>
+            </div>
+            {{ end }}
+            {{ if and $.Data.PatreonLinkEnabled (eq (.Claims | tierName) "free") }}
+            <div class="mt-5 pt-4 border-t border-w-line/40 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm font-semibold">{{ t $.Lang "profile.patreon.linkQuestion" }}</p>
+                    <p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.linkText" }}</p>
+                </div>
+                {{/* A POST with the CSRF token: only this starts the flow. A
+                     plain form, not data-async: the answer is a redirect to
+                     Patreon. */}}
+                <form method="post" action="{{ langPath $.Lang "/profile/patreon/link" }}" class="w-full sm:w-auto">
+                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}">
+                    <button type="submit" data-umami-event="profile-patreon-link" class="btn btn-soft btn-sm w-full sm:w-auto">{{ t $.Lang "profile.patreon.linkCta" }}</button>
+                </form>
             </div>
             {{ end }}
         </div>

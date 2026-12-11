@@ -1,0 +1,205 @@
+package patreonlink
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/go-pg/pg/v10"
+	"github.com/pkg/errors"
+	proto "github.com/webtor-io/claims-provider/proto"
+
+	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/models/pgtest"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
+)
+
+const testRedirectURI = "https://webtor.example/profile/patreon/callback"
+
+type fakeTiers struct {
+	tier string
+	err  error
+	got  *claims.Request
+}
+
+func (f *fakeTiers) Refresh(r *claims.Request) (*claims.Data, error) {
+	f.got = r
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Name: f.tier}}}, nil
+}
+
+// patreon stands in for both Patreon endpoints: a token server that checks
+// the exchange form and answers tokenStatus, and an identity server that
+// answers with id 777 for the token it issued. tokenCalls counts exchanges.
+type patreon struct {
+	tokenStatus int
+	tokenCalls  int
+}
+
+func startPatreon(t *testing.T, p *patreon) {
+	t.Helper()
+	token := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.tokenCalls++
+		if err := r.ParseForm(); err != nil {
+			t.Errorf("token form: %v", err)
+		}
+		want := url.Values{
+			"grant_type":    {"authorization_code"},
+			"code":          {"c1"},
+			"client_id":     {"cid"},
+			"client_secret": {"csecret"},
+			"redirect_uri":  {testRedirectURI},
+		}
+		for k, v := range want {
+			if r.PostForm.Get(k) != v[0] {
+				t.Errorf("token form %s = %q, want %q", k, r.PostForm.Get(k), v[0])
+			}
+		}
+		if p.tokenStatus != 0 && p.tokenStatus != http.StatusOK {
+			w.WriteHeader(p.tokenStatus)
+			return
+		}
+		_, _ = w.Write([]byte(`{"access_token":"tok"}`))
+	}))
+	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"id":"777","attributes":{}}}`))
+	}))
+	oldToken, oldIdentity := patreonTokenURL, auth.PatreonIdentityURL
+	patreonTokenURL, auth.PatreonIdentityURL = token.URL, identity.URL
+	t.Cleanup(func() {
+		patreonTokenURL, auth.PatreonIdentityURL = oldToken, oldIdentity
+		token.Close()
+		identity.Close()
+	})
+}
+
+func newTestLinker(db *pg.DB, tiers tierSource) *linker {
+	return &linker{
+		clientID:     "cid",
+		clientSecret: "csecret",
+		redirectURI:  testRedirectURI,
+		cl:           http.DefaultClient,
+		db:           db,
+		tiers:        tiers,
+	}
+}
+
+func newTestUser(t *testing.T, db *pg.DB, email string) *auth.User {
+	t.Helper()
+	u, _, err := models.GetOrCreateUser(context.Background(), db, email, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &auth.User{ID: u.UserID, Email: u.Email}
+}
+
+func reload(t *testing.T, db *pg.DB, u *auth.User) *models.User {
+	t.Helper()
+	mu, err := models.GetUserByID(context.Background(), db, u.ID)
+	if err != nil || mu == nil {
+		t.Fatalf("reload %s: %v", u.ID, err)
+	}
+	return mu
+}
+
+func TestCompleteLinksAndReportsPaid(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	tiers := &fakeTiers{tier: "silver"}
+	u := newTestUser(t, db, "viewer@example.com")
+
+	key, err := newTestLinker(db, tiers).complete(context.Background(), u, "c1")
+	if err != nil || key != "profile.patreon.linkedPaid" {
+		t.Fatalf("complete = (%q, %v), want linkedPaid", key, err)
+	}
+	mu := reload(t, db, u)
+	if mu.PatreonUserID == nil || *mu.PatreonUserID != "777" || mu.PatreonLinkedAt == nil || mu.Tier != "silver" {
+		t.Fatalf("user row: patreon=%v linked_at=%v tier=%q", mu.PatreonUserID, mu.PatreonLinkedAt, mu.Tier)
+	}
+	if tiers.got == nil || tiers.got.Email != u.Email || tiers.got.PatreonUserID == nil || *tiers.got.PatreonUserID != "777" {
+		t.Fatalf("claims asked with %+v", tiers.got)
+	}
+}
+
+func TestCompleteReportsFreeWhenPatreonHasNoMembership(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	u := newTestUser(t, db, "viewer@example.com")
+
+	key, err := newTestLinker(db, &fakeTiers{tier: "free"}).complete(context.Background(), u, "c1")
+	if err != nil || key != "profile.patreon.linkedFree" {
+		t.Fatalf("complete = (%q, %v), want linkedFree", key, err)
+	}
+	if mu := reload(t, db, u); mu.PatreonUserID == nil || *mu.PatreonUserID != "777" {
+		t.Fatalf("link not saved: %v", mu.PatreonUserID)
+	}
+}
+
+// A claims-provider that does not answer is not "no subscription": the link
+// is saved and the banner says the tier is on its way. The error still goes
+// up, for the log.
+func TestCompleteReportsPendingWhenClaimsFail(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	u := newTestUser(t, db, "viewer@example.com")
+
+	key, err := newTestLinker(db, &fakeTiers{err: errors.New("claims down")}).complete(context.Background(), u, "c1")
+	if err == nil || !strings.Contains(err.Error(), "claims down") || key != "profile.patreon.linkedPending" {
+		t.Fatalf("complete = (%q, %v), want linkedPending with the claims error", key, err)
+	}
+	if mu := reload(t, db, u); mu.PatreonUserID == nil || *mu.PatreonUserID != "777" {
+		t.Fatalf("link not saved: %v", mu.PatreonUserID)
+	}
+}
+
+func TestCompleteLeavesUserUntouchedWhenTokenExchangeFails(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{tokenStatus: http.StatusInternalServerError})
+	u := newTestUser(t, db, "viewer@example.com")
+	tiers := &fakeTiers{tier: "silver"}
+
+	key, err := newTestLinker(db, tiers).complete(context.Background(), u, "c1")
+	if err == nil || key != "profile.patreon.failed" {
+		t.Fatalf("complete = (%q, %v), want failed with an error", key, err)
+	}
+	if mu := reload(t, db, u); mu.PatreonUserID != nil || mu.PatreonLinkedAt != nil {
+		t.Fatalf("user changed: patreon=%v linked_at=%v", mu.PatreonUserID, mu.PatreonLinkedAt)
+	}
+	if tiers.got != nil {
+		t.Fatal("claims asked after a failed exchange")
+	}
+}
+
+func TestAuthorizeURLCarriesStateScopeAndRedirect(t *testing.T) {
+	raw := newTestLinker(nil, nil).authorizeURL("st8")
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := u.Scheme + "://" + u.Host + u.Path; got != patreonAuthorizeURL {
+		t.Fatalf("endpoint = %q", got)
+	}
+	q := u.Query()
+	want := map[string]string{
+		"response_type": "code",
+		"client_id":     "cid",
+		"scope":         "identity",
+		"state":         "st8",
+		"redirect_uri":  testRedirectURI,
+	}
+	for k, v := range want {
+		if q.Get(k) != v {
+			t.Errorf("%s = %q, want %q", k, q.Get(k), v)
+		}
+	}
+}

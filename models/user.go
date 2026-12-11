@@ -28,9 +28,15 @@ type User struct {
 	// every SuperTokens-backed deployment.
 	Password      string
 	PatreonUserID *string `pg:"patreon_user_id"`
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Tier          string
+	// PatreonLinkedAt (migration 79) is set only by LinkPatreon, i.e. when the
+	// user pressed "Link Patreon" in the profile. It separates an account the
+	// patron chose from one GetOrCreateUser made out of a Patreon sign-in:
+	// both carry patreon_user_id, but only the linked one must keep its own
+	// email when Patreon reports another.
+	PatreonLinkedAt *time.Time `pg:"patreon_linked_at"`
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Tier            string
 	// NotificationEmail (migration 71) is the confirmed address mail
 	// actually goes to, kept deliberately separate from Email/identity --
 	// see the comment on Email for why the two must never merge into one
@@ -121,10 +127,13 @@ func VerifyPendingEmail(ctx context.Context, db *pg.DB, token string) (bool, err
 
 // GetOrCreateUser finds or creates a user.
 // If patreonID is provided (non-nil), it first looks up by patreon_member_id.
-// - If found, it updates the email if different and returns the user.
+//   - If found, it updates the email if different and returns the user -- except
+//     for an account linked by LinkPatreon, whose email is its own identity.
+//
 // If not found (or patreonID is nil), it falls back to lookup by email.
-// - If an email user is found and patreonID is provided but missing on the record, it links it.
-// - Otherwise, it creates a new user with provided email (and patreonID if given).
+//   - If an email user is found and patreonID is provided but missing on the record, it links it,
+//     unless the account was linked by LinkPatreon: that one is returned unchanged.
+//   - Otherwise, it creates a new user with provided email (and patreonID if given).
 func GetOrCreateUser(ctx context.Context, db *pg.DB, email string, patreonUserID *string) (*User, bool, error) {
 	user := &User{}
 
@@ -140,7 +149,7 @@ func GetOrCreateUser(ctx context.Context, db *pg.DB, email string, patreonUserID
 			// already names another account, keep the old one: failing here
 			// fails every request of the session and locks the patron out of
 			// the paid account.
-			if user.Email != email && email != "" {
+			if user.Email != email && email != "" && user.PatreonLinkedAt == nil {
 				prev := user.Email
 				user.Email = email
 				_, uerr := db.Model(user).
@@ -168,8 +177,10 @@ func GetOrCreateUser(ctx context.Context, db *pg.DB, email string, patreonUserID
 		Limit(1).
 		Select()
 	if err == nil {
-		// Link patreonUserID if provided and not already set
-		if patreonUserID != nil && (user.PatreonUserID == nil || *user.PatreonUserID != *patreonUserID) {
+		// Link patreonUserID if provided and not already set. An account
+		// linked with the button keeps the id its user chose: a sign-in with
+		// another Patreon account that carries this email must not replace it.
+		if patreonUserID != nil && user.PatreonLinkedAt == nil && (user.PatreonUserID == nil || *user.PatreonUserID != *patreonUserID) {
 			user.PatreonUserID = patreonUserID
 			if _, uerr := db.Model(user).
 				Context(ctx).
@@ -205,6 +216,66 @@ func GetOrCreateUser(ctx context.Context, db *pg.DB, email string, patreonUserID
 func isUniqueViolation(err error) bool {
 	var pgErr pg.Error
 	return errors.As(err, &pgErr) && pgErr.Field('C') == "23505"
+}
+
+// LinkPatreon binds patreonUserID to userID and stamps patreon_linked_at. A
+// link held by another account moves: it is cleared first, in the same
+// transaction, because the unique index on patreon_user_id (migration 79)
+// rejects the second UPDATE otherwise. Repeating the call for the same pair
+// is harmless apart from refreshing the timestamp.
+func LinkPatreon(ctx context.Context, db *pg.DB, userID uuid.UUID, patreonUserID string) error {
+	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if _, err := tx.Exec(`UPDATE "user" SET patreon_user_id = NULL, patreon_linked_at = NULL
+			WHERE patreon_user_id = ? AND user_id <> ?`, patreonUserID, userID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`UPDATE "user" SET patreon_user_id = ?, patreon_linked_at = now()
+			WHERE user_id = ?`, patreonUserID, userID)
+		return err
+	})
+	return errors.Wrap(err, "failed to link patreon")
+}
+
+// GetUserByLinkedPatreonID returns the account that pressed "Link Patreon"
+// for patreonUserID, or (nil, nil) when there is none. An account created by
+// Patreon sign-in does not count: it has no patreon_linked_at.
+func GetUserByLinkedPatreonID(ctx context.Context, db *pg.DB, patreonUserID string) (*User, error) {
+	u := &User{}
+	err := db.Model(u).
+		Context(ctx).
+		Where("patreon_user_id = ? AND patreon_linked_at IS NOT NULL", patreonUserID).
+		Limit(1).
+		Select()
+	if errors.Is(err, pg.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to get user by linked patreon id")
+	}
+	return u, nil
+}
+
+// AccountUnused reports whether userID has no trace of use in any of the
+// per-user tables below. It is the same criterion as the 2026-12-11
+// measurement in the patreon-link design. GetOnboardingProgress is not
+// used for it because it looks at only some of these tables.
+func AccountUnused(ctx context.Context, db *pg.DB, userID uuid.UUID) (bool, error) {
+	var unused bool
+	_, err := db.WithContext(ctx).QueryOne(pg.Scan(&unused), `SELECT NOT (
+		EXISTS (SELECT 1 FROM library WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM access_token WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM stremio_addon_url WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM stremio_settings WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM user_settings WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM watch_history WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM movie_watchlist WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM series_watchlist WHERE user_id = ?0)
+		OR EXISTS (SELECT 1 FROM vault.pledge WHERE user_id = ?0)
+	)`, userID)
+	if err != nil {
+		return false, errors.Wrap(err, "failed to check account usage")
+	}
+	return unused, nil
 }
 
 // GetUserByID loads a user record by primary key. Returns (nil, nil) when no

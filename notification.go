@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"fmt"
+	"io"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -11,6 +16,7 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
@@ -37,7 +43,14 @@ func configureNotification(c *cli.Command) {
 		Action:  sendExpiringNotifications,
 	}
 	configureNotificationSend(&sendCmd)
-	c.Subcommands = []cli.Command{sendCmd}
+	hintCmd := cli.Command{
+		Name:   "patreon-link-hint",
+		Usage:  "One-off letter to patrons whose Patreon email landed on an unused account (user ids on stdin, one per line; dry run without --send)",
+		Flags:  []cli.Flag{cli.BoolFlag{Name: patreonLinkHintSendFlag, Usage: "actually send the letters; without it only print who would get one"}},
+		Action: sendPatreonLinkHints,
+	}
+	configureNotificationSend(&hintCmd)
+	c.Subcommands = []cli.Command{sendCmd, hintCmd}
 }
 
 func configureNotificationSend(c *cli.Command) {
@@ -211,4 +224,175 @@ func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePerio
 		}
 	}
 	return nil
+}
+
+const patreonLinkHintSendFlag = "send"
+
+// patreonLinkHintSkip decides whether the letter goes to an account: it
+// returns the reason to skip, or "" to send. Pure, so it is tested without a
+// database. tier is the tier the claims provider reports for the account's
+// Patreon email; linkedTo is the account the patron's Patreon id is linked to
+// with the button, uuid.Nil when none.
+func patreonLinkHintSkip(u *models.User, unused bool, tier string, linkedTo uuid.UUID) string {
+	switch {
+	case u == nil:
+		return "no such user"
+	case u.PatreonLinkedAt != nil:
+		return "already linked"
+	case linkedTo != uuid.Nil && linkedTo != u.UserID:
+		return "patreon linked elsewhere"
+	case !unused:
+		return "account in use"
+	case tier == "" || tier == "free":
+		return "free tier"
+	}
+	return ""
+}
+
+// maskEmail keeps the first character and the domain: the output of the
+// command is pasted into a chat.
+func maskEmail(email string) string {
+	at := strings.LastIndexByte(email, '@')
+	if at < 1 {
+		return "***"
+	}
+	return email[:1] + "***" + email[at:]
+}
+
+type patreonLinkHintDeps struct {
+	// load returns the user (nil when missing), whether the account is
+	// unused, the tier the claims provider reports, and the account the
+	// patron's Patreon id is linked to (uuid.Nil when none). An error means
+	// "skip this user": it is never read as "free".
+	load func(ctx context.Context, id uuid.UUID) (*models.User, bool, string, uuid.UUID, error)
+	send func(ctx context.Context, to string, id uuid.UUID, tier string) (bool, error)
+}
+
+// runPatreonLinkHint reads user ids from in, one per line, and prints one line
+// per id. Without send nothing is mailed. It returns an error when any user
+// could not be decided or sent to, so the exit code shows it.
+func runPatreonLinkHint(ctx context.Context, in io.Reader, out io.Writer, send bool, d patreonLinkHintDeps) error {
+	var nSend, nSkip, nFail int
+	sc := bufio.NewScanner(in)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		id, err := uuid.FromString(line)
+		if err != nil {
+			_, _ = fmt.Fprintf(out, "%s skip bad id\n", line)
+			nSkip++
+			continue
+		}
+		u, unused, tier, linkedTo, err := d.load(ctx, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(out, "%s skip %s\n", line, err.Error())
+			nFail++
+			continue
+		}
+		if reason := patreonLinkHintSkip(u, unused, tier, linkedTo); reason != "" {
+			_, _ = fmt.Fprintf(out, "%s skip %s\n", line, reason)
+			nSkip++
+			continue
+		}
+		if !notification.Deliverable(u.Email) {
+			_, _ = fmt.Fprintf(out, "%s skip undeliverable email\n", line)
+			nSkip++
+			continue
+		}
+		if send {
+			sent, err := d.send(ctx, u.Email, id, tier)
+			if err != nil {
+				_, _ = fmt.Fprintf(out, "%s skip send error: %s\n", line, err.Error())
+				nFail++
+				continue
+			}
+			if !sent {
+				_, _ = fmt.Fprintf(out, "%s skip already-sent\n", line)
+				nSkip++
+				continue
+			}
+		}
+		_, _ = fmt.Fprintf(out, "%s send %s\n", line, maskEmail(u.Email))
+		nSend++
+	}
+	if err := sc.Err(); err != nil {
+		return errors.Wrap(err, "failed to read ids")
+	}
+	mode := "dry run, nothing sent"
+	if send {
+		mode = "sent"
+	}
+	_, _ = fmt.Fprintf(out, "total: send %d (%s), skip %d, errors %d\n", nSend, mode, nSkip, nFail)
+	if nFail > 0 {
+		return errors.Errorf("%d users failed, see the lines above", nFail)
+	}
+	return nil
+}
+
+func sendPatreonLinkHints(c *cli.Context) error {
+	ctx := context.Background()
+	send := c.Bool(patreonLinkHintSendFlag)
+
+	pg := cs.NewPG(c)
+	defer pg.Close()
+	db := pg.Get()
+	if db == nil {
+		return errors.New("db is nil")
+	}
+
+	ns := notification.New(c, db, newI18n())
+	// Before stdin is read: a --send that cannot mail must not look like a run.
+	if send && !ns.MailConfigured() {
+		return errors.New("mail is not configured (SMTP host), refusing --send")
+	}
+
+	claimsCl := claims.NewClient(c)
+	defer claimsCl.Close()
+	claimsSvc := claims.New(c, claimsCl, pg)
+	// Without a provider Fetch answers made-up free-tier claims; every user
+	// would be a quiet "free tier" skip.
+	if !claimsSvc.HasProvider() {
+		return errors.New("claims provider is not configured")
+	}
+
+	return runPatreonLinkHint(ctx, os.Stdin, c.App.Writer, send, patreonLinkHintDeps{
+		load: func(ctx context.Context, id uuid.UUID) (*models.User, bool, string, uuid.UUID, error) {
+			u, err := models.GetUserByID(ctx, db, id)
+			if err != nil {
+				return nil, false, "", uuid.Nil, err
+			}
+			if u == nil {
+				return nil, false, "", uuid.Nil, nil
+			}
+			unused, err := models.AccountUnused(ctx, db, id)
+			if err != nil {
+				return nil, false, "", uuid.Nil, err
+			}
+			cl, err := claimsSvc.Get(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
+			if err != nil {
+				return nil, false, "", uuid.Nil, errors.Errorf("claims error: %v", err)
+			}
+			tier := ""
+			if cl.GetContext().GetTier() != nil {
+				tier = cl.GetContext().GetTier().GetName()
+			}
+			// The id claims found by this email, the same one pickAccount
+			// routes events by: the patron may have linked it to the account
+			// they use since the list was made.
+			linkedTo := uuid.Nil
+			if pid := cl.GetContext().GetPatreonUserId(); pid != "" {
+				lu, err := models.GetUserByLinkedPatreonID(ctx, db, pid)
+				if err != nil {
+					return nil, false, "", uuid.Nil, err
+				}
+				if lu != nil {
+					linkedTo = lu.UserID
+				}
+			}
+			return u, unused, tier, linkedTo, nil
+		},
+		send: ns.SendPatreonLinkHint,
+	})
 }

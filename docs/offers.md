@@ -74,6 +74,7 @@ Two rules fall out of this:
 | Stremio paywall clip (`handlers/stremio/paywall.go`, `pub/stremio/paywall-<lang>.mp4`) | free, on a stream only Webtor's servers could play; only when the plan has a trial the checkout can start | "start a free trial" at `webtor.io/trial` (→ the plan's checkout) — no numbers, the clip is a static video | none: `stremio paywall video` / `trial shortlink` log lines and `webui_*` counters (docs/stremio.md) | none — the QR code carries `utm_campaign=paywall` (counted as `campaign="paywall"`, `from="none"`); the clips are not re-rendered for this |
 | Onboarding locked steps (`partials/onboarding_checklist.html`, `services/onboarding`) | free | trial length | `onboarding-pro-*` | `onboarding` |
 | `/donate` cards | everyone | speed, Vault, trial plaque, RECOMMENDED | `donate-trial-plaque`, `donate-patreon-join` | `donate` — the promo card's trial plaque and its **monthly** Join only |
+| `/donate` Patreon link (under the `#patreon` card) | signed in, free | none — a question and a link to link the Patreon account paid from; not an upsell, carries no catalog figures. Gate: `patreonlink.Enabled` (the same predicate that mounts the routes) | `donate-patreon-link` | — |
 | `/speedtest` plans | everyone | tiers and caps from the catalog | `donate-speedtest` | — (links `/donate`, starts no trial) |
 | `/watch-torrents-ios` comparison (`about/sections.html`, `Cap`) | everyone | the free cap and that a plan raises it; only with `hasPlans` and a capped free tier | — | — |
 

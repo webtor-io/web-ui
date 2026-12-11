@@ -39,6 +39,14 @@ func New(c *cli.Context, cl *Client, pg *cs.PG) *Claims {
 	}
 }
 
+// HasProvider answers "is a tier provider configured": by configuration, not
+// reachability, so a provider that is down still counts (CLAUDE.md, gating by
+// capability). Without one, Fetch answers made-up free-tier claims, which say
+// nothing about anyone's subscription.
+func (s *Claims) HasProvider() bool {
+	return s != nil && s.cl != nil
+}
+
 type Request struct {
 	Email         string
 	PatreonUserID *string

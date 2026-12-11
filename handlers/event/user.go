@@ -55,9 +55,19 @@ func (h *Handler) userUpdated(msg []byte) error {
 	}
 
 	db := h.pg.Get()
-	user, _, err := models.GetOrCreateUser(ctx, db, m.Email, nil)
+	user, linked, isNew, err := pickAccount(ctx, db, m, cl)
 	if err != nil {
 		return err
+	}
+	// The linked account's tier is its own answer (its email and Patreon
+	// id), not the one for Patreon's email. Refresh, not Get, drops web-ui's
+	// own one-minute entry, which the user's page views keep warm. It does
+	// not reach claims-provider's own per-key cache (about 60 s), so the
+	// answer can still be up to a minute older than the event.
+	if linked {
+		if cl, err = h.claims.Refresh(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID}); err != nil {
+			return err
+		}
 	}
 
 	// 2. UpdateUserTier
@@ -76,7 +86,18 @@ func (h *Handler) userUpdated(msg []byte) error {
 	// dedupe key makes a second trigger safe should one ever be added.
 	// Failing to greet must not fail the tier sync: log and carry on.
 	if h.ns != nil && welcomeNeeded(prevTier, user.Tier) {
-		if err := h.sendTierWelcome(ctx, db, user, m); err != nil {
+		// The usage check costs a query, so only where it decides the link
+		// hint. A failed check means no hint, not no letter.
+		unused := false
+		if h.patreonLink && m.Source == "patreon" && !linked && !isNew {
+			if u, err := models.AccountUnused(ctx, db, user.UserID); err != nil {
+				log.WithError(err).WithField("email", m.Email).Warn("tier welcome goes without the link hint: account usage unknown")
+			} else {
+				unused = u
+			}
+		}
+		unlinked := h.patreonLink && unlinkedHint(m, linked, isNew, unused)
+		if err := h.sendTierWelcome(ctx, db, user, m, unlinked); err != nil {
 			log.WithError(err).WithField("email", m.Email).Warn("failed to send tier welcome")
 		}
 	}
@@ -104,8 +125,43 @@ func (h *Handler) userUpdated(msg []byte) error {
 		}
 	}
 
-	log.WithField("email", m.Email).Info("user updated successfully")
+	log.WithField("email", m.Email).WithField("linked", linked).Info("user updated successfully")
 	return nil
+}
+
+// pickAccount chooses the account an event updates. The account that
+// pressed "Link Patreon" for the patron in the claims (Context.PatreonUserId)
+// comes first: Patreon's email may name another account or none, and must
+// then neither touch the other one nor create a ghost. Without a link, the
+// account is found or created by email, as before.
+//
+// claims-provider returns PatreonUserId only for an active member. An event
+// that ends a membership (declined, former, members:delete) carries none and
+// goes by email to the account with the Patreon email, even when the patron
+// linked another one; the linked account's tier follows on its next page view
+// (claims middleware) and its Vault points on the next `vault reap` resync
+// (hourly in production). The fix is the Patreon user id in user.updated
+// itself, routed here first: a webhook change, not done yet.
+func pickAccount(ctx context.Context, db *pg.DB, m userUpdatedMsg, cl *claims.Data) (u *models.User, linked, isNew bool, err error) {
+	if id := cl.GetContext().GetPatreonUserId(); id != "" {
+		u, err = models.GetUserByLinkedPatreonID(ctx, db, id)
+		if err != nil {
+			return nil, false, false, err
+		}
+		if u != nil {
+			return u, true, false, nil
+		}
+	}
+	u, isNew, err = models.GetOrCreateUser(ctx, db, m.Email, nil)
+	return u, false, isNew, err
+}
+
+// unlinkedHint says whether the welcome tells the patron how to link Patreon
+// to the account they use: a Patreon membership (crypto payments carry no
+// Patreon email), not linked, on an account this event created or one with
+// no trace of use — a sign the patron uses Webtor under another email.
+func unlinkedHint(m userUpdatedMsg, linked, isNew, unused bool) bool {
+	return m.Source == "patreon" && !linked && (isNew || unused)
 }
 
 // welcomeNeeded is the one decision worth pinning with a test: greet on the
@@ -206,7 +262,7 @@ func winbackHeldOut(userID uuid.UUID, percent int) bool {
 	return int(v%100) < percent
 }
 
-func (h *Handler) sendTierWelcome(ctx context.Context, db *pg.DB, user *models.User, m userUpdatedMsg) error {
+func (h *Handler) sendTierWelcome(ctx context.Context, db *pg.DB, user *models.User, m userUpdatedMsg, unlinked bool) error {
 	w := notification.TierWelcome{
 		Tier:         user.Tier,
 		Benefits:     donate.TierBenefits(user.Tier, h.offers.Catalog().TierNamed(user.Tier)),
@@ -229,6 +285,10 @@ func (h *Handler) sendTierWelcome(ctx context.Context, db *pg.DB, user *models.U
 		w.ShowStremio = !p.HasStremio
 		w.ShowVault = h.vault != nil && !p.HasVault
 		w.ShowDiscover = !p.HasWatchlist
+	}
+	if unlinked {
+		w.Unlinked = true
+		w.PatreonEmail = m.Email
 	}
 	to := notification.RecipientEmail(user.Email, user.NotificationEmail)
 	return h.ns.SendTierWelcome(to, user.UserID, w)

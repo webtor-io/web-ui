@@ -156,6 +156,37 @@ func TestPreviewTierWelcomeRendersWithoutSending(t *testing.T) {
 	}
 }
 
+// A patron whose Patreon email landed on an unused account is told which
+// email the membership is on and how to move it to the account they use.
+func TestSendTierWelcome_UnlinkedBlock(t *testing.T) {
+	store := &mockStore{}
+	svc := newTierWelcomeService(t, store, &mockMailer{})
+
+	if err := svc.SendTierWelcome("b@example.com", testUserID, TierWelcome{Tier: "silver", Unlinked: true, PatreonEmail: "b@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"b@example.com", ">Link Patreon<", "/profile/patreon/link?utm_source=webtor"} {
+		if !strings.Contains(store.created.Body, want) {
+			t.Errorf("body lacks %q:\n%s", want, store.created.Body)
+		}
+	}
+	if strings.Contains(store.created.Body, "email.patreonLink.") {
+		t.Errorf("unresolved translation key in body:\n%s", store.created.Body)
+	}
+}
+
+func TestSendTierWelcome_NoUnlinkedBlockByDefault(t *testing.T) {
+	store := &mockStore{}
+	svc := newTierWelcomeService(t, store, &mockMailer{})
+
+	if err := svc.SendTierWelcome("b@example.com", testUserID, TierWelcome{Tier: "silver"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(store.created.Body, "/profile/patreon/link") {
+		t.Errorf("block without Unlinked:\n%s", store.created.Body)
+	}
+}
+
 // With the membership facts on the event, the letter states them: a trial
 // names the day it converts, a paid member the next charge — and the
 // conditional "if you started with a trial" sentence goes away.

@@ -9,6 +9,7 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
@@ -26,6 +27,9 @@ type Handler struct {
 	ns     *notification.Service
 	// billing feeds the tier-welcome message; zero when no provider is on.
 	billing notification.Billing
+	// patreonLink is patreonlink.Enabled: the welcome's link hint points at
+	// its route, which exists only then.
+	patreonLink bool
 	// offers is the storefront catalog: the tier's benefit lines and trial
 	// length in that message come from it, and so does the discount code of
 	// the winback letter.
@@ -73,6 +77,7 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 
 		winbackHoldout:        c.Int(winbackHoldoutFlag),
 		winbackTrialEndedFrom: parseWinbackFrom(c.String(winbackTrialEndedFromFlag)),
+		patreonLink:           patreonlink.Enabled(c, pg, cl),
 	}
 }
 

@@ -30,6 +30,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/library"
 	wm "github.com/webtor-io/web-ui/handlers/migration"
 	"github.com/webtor-io/web-ui/handlers/notifications"
+	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	p "github.com/webtor-io/web-ui/handlers/profile"
 	"github.com/webtor-io/web-ui/handlers/release_subscription"
 	wr "github.com/webtor-io/web-ui/handlers/resource"
@@ -581,6 +582,10 @@ func serve(c *cli.Context) error {
 	// Setting ProfileHandler
 	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, payClient, releaseSubSvc, ns, redis.Get(), sapi, up)
 
+	// Setting PatreonLinkHandler ("Link Patreon" in the profile; same http.Client
+	// as auth.New, which runs the Patreon sign-in)
+	patreonlink.RegisterHandler(c, r, tm, pg, uc, v, cl)
+
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)
 	wdev.RegisterHandler(r, tm, pg, redis.Get())
@@ -601,7 +606,7 @@ func serve(c *cli.Context) error {
 	ext.RegisterHandler(r, tm, links)
 
 	// Setting Donate (crypto checkout appears when the gateway is configured)
-	donate.RegisterHandler(c, r, tm, payClient, jobs)
+	donate.RegisterHandler(c, r, tm, payClient, jobs, patreonlink.Enabled(c, pg, uc))
 
 	// Setting RequestURLMapper
 	requestURLMapper, err := rum.NewRequestURLMapper(c)

@@ -65,12 +65,13 @@ type Export struct {
 }
 
 type UserData struct {
-	UserID        uuid.UUID `json:"user_id"`
-	Email         string    `json:"email"`
-	PatreonUserID *string   `json:"patreon_user_id,omitempty"`
-	Tier          string    `json:"tier"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	UserID          uuid.UUID  `json:"user_id"`
+	Email           string     `json:"email"`
+	PatreonUserID   *string    `json:"patreon_user_id,omitempty"`
+	PatreonLinkedAt *time.Time `json:"patreon_linked_at,omitempty"`
+	Tier            string     `json:"tier"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 type LibraryItem struct {
@@ -311,12 +312,13 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		SchemaVersion: SchemaVersion,
 		GeneratedAt:   time.Now().UTC(),
 		User: UserData{
-			UserID:        u.UserID,
-			Email:         u.Email,
-			PatreonUserID: u.PatreonUserID,
-			Tier:          u.Tier,
-			CreatedAt:     u.CreatedAt,
-			UpdatedAt:     u.UpdatedAt,
+			UserID:          u.UserID,
+			Email:           u.Email,
+			PatreonUserID:   u.PatreonUserID,
+			PatreonLinkedAt: u.PatreonLinkedAt,
+			Tier:            u.Tier,
+			CreatedAt:       u.CreatedAt,
+			UpdatedAt:       u.UpdatedAt,
 		},
 	}
 

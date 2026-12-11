@@ -1,0 +1,24 @@
+{{ define "title" }}{{ t $.Lang "profile.patreon.confirmTitle" }}{{ end }}
+{{ define "description" }}
+    <meta name="robots" content="noindex">
+{{ end }}
+{{ define "main" }}
+<section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
+    <div class="max-w-[480px] mx-auto">
+        <div class="bg-base-300/50 border border-w-line rounded-2xl p-8">
+            <h1 class="text-[1.4rem] font-bold tracking-tight mb-2">{{ t $.Lang "profile.patreon.confirmTitle" }}</h1>
+            <p class="text-sm text-w-sub leading-relaxed mb-6">{{ tp $.Lang "profile.patreon.confirmText" "Email" .User.Email }}</p>
+            {{/* The flow starts here, on the POST. The GET that rendered this
+                 page starts nothing, so a link another site opens cannot bind
+                 the Patreon account this browser is signed in to. */}}
+            <form method="post" action="{{ langPath $.Lang "/profile/patreon/link" }}">
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}">
+                <button type="submit" data-umami-event="patreon-link-confirm" class="btn btn-soft w-full">{{ t $.Lang "profile.patreon.linkCta" }}</button>
+            </form>
+            <div class="text-center mt-4">
+                <a href="{{ langPath $.Lang "/profile" }}" data-async-target="main" class="text-sm text-w-muted hover:text-w-sub link link-hover">{{ t $.Lang "profile.patreon.confirmBack" }}</a>
+            </div>
+        </div>
+    </div>
+</section>
+{{ end }}

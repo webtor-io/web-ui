@@ -125,6 +125,9 @@
             </div>
             <p class="text-sm text-w-sub leading-relaxed text-center sm:text-left mb-5">{{ t $.Lang "donate.patreon.description" }}</p>
             <a href="{{ langPath $.Lang "/donate/patreon" }}" target="_blank" rel="noopener" class="btn bg-[#FF424D] hover:bg-[#e03c46] text-white border-0 w-full" data-umami-event="donate-patreon">{{ t $.Lang "donate.patreon.cta" }}</a>
+            {{ if and .PatreonLinkEnabled ($.User | hasAuth) (eq ($.Claims | tierName) "free") }}
+            <p class="text-xs text-w-muted text-center mt-4">{{ t $.Lang "donate.patreon.linkHint" }} <a href="{{ langPath $.Lang "/profile/patreon/link" }}" class="link link-hover text-w-sub" data-umami-event="donate-patreon-link">{{ t $.Lang "profile.patreon.linkCta" }}</a></p>
+            {{ end }}
         </div>
         {{ end }}
     {{ end }}

@@ -59,6 +59,11 @@ type TierWelcome struct {
 	// the trial rule conditionally.
 	IsFreeTrial *bool
 	NextCharge  *time.Time
+	// Unlinked: a Patreon membership whose email landed on an account made by
+	// this event or never used — likely not the account the patron uses. The
+	// letter then names PatreonEmail and points at "Link Patreon".
+	Unlinked     bool
+	PatreonEmail string
 }
 
 // SendTierWelcome tells a freshly paid account what its tier unlocks and, when
@@ -115,6 +120,9 @@ func (s *Service) tierWelcomeData(lang string, w TierWelcome) map[string]any {
 		"TrialKnown":     w.IsFreeTrial != nil,
 		"IsTrial":        w.IsFreeTrial != nil && *w.IsFreeTrial,
 		"NextChargeDate": chargeDate(w.NextCharge),
+		"Unlinked":       w.Unlinked,
+		"PatreonEmail":   w.PatreonEmail,
+		"LinkURL":        withUTM(s.domain+"/profile/patreon/link", "tier-welcome"),
 		"Domain":         s.domain,
 	}
 }

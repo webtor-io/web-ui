@@ -20,6 +20,7 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/donate"
+	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	"github.com/webtor-io/web-ui/models"
 	at "github.com/webtor-io/web-ui/services/access_token"
 	"github.com/webtor-io/web-ui/services/adminauth"
@@ -91,10 +92,14 @@ type Data struct {
 	UploadQuota           *uploads.Usage
 	UserSettings          *models.UserSettings
 	ErrKey                string
-	DisableWebDAV         bool
-	DisableS3             bool
-	DisableAPI            bool
-	DisableEmbed          bool
+	// PatreonResult: the profile.patreon.* result key of the link flow.
+	PatreonResult string
+	// PatreonLinkEnabled: patreonlink.Enabled, i.e. the link routes exist.
+	PatreonLinkEnabled bool
+	DisableWebDAV      bool
+	DisableS3          bool
+	DisableAPI         bool
+	DisableEmbed       bool
 	// IdentityEditable gates the administrator-password section: it must
 	// only ever render when no external identity provider owns this
 	// account's identity (auth.IdentityManagedExternally is false), never
@@ -136,7 +141,18 @@ type Data struct {
 	PendingEmail string
 }
 
+// splitErrKey routes the ?err= key. The Patreon link result is shown by the
+// tier card only; keeping it out of ErrKey stops the sections that print
+// ErrKey as red error text from showing "Patreon linked" as an error.
+func splitErrKey(key string) (errKey, patreonResult string) {
+	if strings.HasPrefix(key, "profile.patreon.") {
+		return "", key
+	}
+	return key, ""
+}
+
 type Handler struct {
+	patreonLink  bool
 	tb           template.Builder[*web.Context]
 	ual          *ua.UrlAlias
 	at           *at.AccessToken
@@ -202,6 +218,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		restAPI:          restAPI,
 		uploads:          up,
 		billing:          donate.Billing(c),
+		patreonLink:      patreonlink.Enabled(c, pg, cl),
 		disableWebDAV:    c.Bool(common.DisableWebDAVFlag),
 		disableS3:        c.Bool(common.DisableS3Flag),
 		disableAPI:       c.Bool(common.DisableAPIFlag),
@@ -667,6 +684,7 @@ func (s *Handler) get(c *gin.Context) {
 		}
 	}
 
+	errKey, patreonResult := splitErrKey(c.Query("err"))
 	s.tb.Build("profile/get").HTML(http.StatusOK, web.NewContext(c).WithData(&Data{
 		StremioAddonURL:       stremioURL,
 		WebDAVURL:             webdavURL,
@@ -685,7 +703,9 @@ func (s *Handler) get(c *gin.Context) {
 		VaultStats:            vaultStats,
 		UploadQuota:           uploadQuota,
 		UserSettings:          userSettings,
-		ErrKey:                c.Query("err"),
+		ErrKey:                errKey,
+		PatreonResult:         patreonResult,
+		PatreonLinkEnabled:    s.patreonLink,
 		HasPayments:           hasPayments,
 		Billing:               s.billing,
 		DisableWebDAV:         s.disableWebDAV,

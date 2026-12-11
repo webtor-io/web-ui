@@ -3,9 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -45,8 +43,8 @@ const (
 	SupertokensPortFlag     = "supertokens-port"
 	googleClientIDFlag      = "google-client-id"
 	googleClientSecretFlag  = "google-client-secret"
-	patreonClientIDFlag     = "patreon-client-id"
-	patreonClientSecretFlag = "patreon-client-secret"
+	PatreonClientIDFlag     = "patreon-client-id"
+	PatreonClientSecretFlag = "patreon-client-secret"
 	overrideUserEmail       = "override-user-email"
 	adminPasswordFlag       = "admin-password"
 )
@@ -75,12 +73,12 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			EnvVar: "GOOGLE_CLIENT_SECRET",
 		},
 		cli.StringFlag{
-			Name:   patreonClientIDFlag,
+			Name:   PatreonClientIDFlag,
 			Usage:  "patreon oauth client id",
 			EnvVar: "PATREON_CLIENT_ID",
 		},
 		cli.StringFlag{
-			Name:   patreonClientSecretFlag,
+			Name:   PatreonClientSecretFlag,
 			Usage:  "patreon oauth client secret",
 			EnvVar: "PATREON_CLIENT_SECRET",
 		},
@@ -140,8 +138,8 @@ func New(c *cli.Context, cl *http.Client, pg *cs.PG) *Auth {
 		pg:                  pg,
 		googleClientID:      c.String(googleClientIDFlag),
 		googleClientSecret:  c.String(googleClientSecretFlag),
-		patreonClientID:     c.String(patreonClientIDFlag),
-		patreonClientSecret: c.String(patreonClientSecretFlag),
+		patreonClientID:     c.String(PatreonClientIDFlag),
+		patreonClientSecret: c.String(PatreonClientSecretFlag),
 		overrideUserEmail:   c.String(overrideUserEmail),
 		adminStore:          adminauth.NewStore(c.String(adminPasswordFlag), adminauth.NewPGRepo(pg)),
 		userIDs: lazymap.New[uuid.UUID](&lazymap.Config{
@@ -260,48 +258,27 @@ func (s *Auth) Init() error {
 							Override: func(originalImplementation *tpmodels.TypeProvider) *tpmodels.TypeProvider {
 								originalImplementation.GetUserInfo = func(oAuthTokens map[string]interface{}, userContext *map[string]interface{}) (tpmodels.TypeUserInfo, error) {
 									accessToken, _ := oAuthTokens["access_token"].(string)
-									identityURL := "https://www.patreon.com/api/oauth2/v2/identity?fields[user]=email"
-									req, err := http.NewRequest("GET", identityURL, nil)
+									user, err := FetchPatreonIdentity(context.Background(), s.cl, accessToken)
 									if err != nil {
-										log.WithError(err).Error("patreon identity: build request failed")
+										var ie *PatreonIdentityError
+										if defaultErrors.As(err, &ie) && ie.Status >= 200 && ie.Status < 300 {
+											log.WithError(err).WithField("body", ie.Body).Error("patreon identity: invalid response")
+										} else if ie != nil {
+											log.WithField("status", ie.Status).WithField("body", ie.Body).Error("patreon identity: non-2xx response")
+										} else {
+											log.WithError(err).Error("patreon identity: fetch failed")
+										}
 										return tpmodels.TypeUserInfo{}, loggedError{err}
 									}
-									req.Header.Set("Authorization", "Bearer "+accessToken)
-									req.Header.Set("Content-Type", "application/json")
-									res, err := s.cl.Do(req)
-									if err != nil {
-										log.WithError(err).Error("patreon identity: http call failed")
-										return tpmodels.TypeUserInfo{}, loggedError{err}
-									}
-									defer func(Body io.ReadCloser) {
-										_ = Body.Close()
-									}(res.Body)
-									body, err := io.ReadAll(res.Body)
-									if err != nil {
-										log.WithError(err).WithField("status", res.StatusCode).Error("patreon identity: read body failed")
-										return tpmodels.TypeUserInfo{}, loggedError{err}
-									}
-									bodyPreview := string(body)
-									if len(bodyPreview) > 1024 {
-										bodyPreview = bodyPreview[:1024]
-									}
-									if res.StatusCode < 200 || res.StatusCode >= 300 {
-										log.WithField("status", res.StatusCode).WithField("body", bodyPreview).Error("patreon identity: non-2xx response")
-										return tpmodels.TypeUserInfo{}, loggedError{fmt.Errorf("patreon identity: status %d", res.StatusCode)}
-									}
-									var data PatreonIdentityResponse
-									if err := json.Unmarshal(body, &data); err != nil {
-										log.WithError(err).WithField("body", bodyPreview).Error("patreon identity: unmarshal failed")
-										return tpmodels.TypeUserInfo{}, loggedError{err}
-									}
-									if data.Data.ID == "" || data.Data.Attributes.Email == "" {
-										log.WithField("has_id", data.Data.ID != "").WithField("has_email", data.Data.Attributes.Email != "").WithField("body", bodyPreview).Error("patreon identity: empty id or email")
-										return tpmodels.TypeUserInfo{}, loggedError{fmt.Errorf("patreon identity: missing id or email")}
+									// Sign-in needs an email; linking (FetchPatreonIdentity) does not.
+									if user.Attributes.Email == "" {
+										log.WithField("has_id", true).WithField("has_email", false).Error("patreon identity: empty email")
+										return tpmodels.TypeUserInfo{}, loggedError{defaultErrors.New("patreon identity: missing email")}
 									}
 									return tpmodels.TypeUserInfo{
-										ThirdPartyUserId: data.Data.ID,
+										ThirdPartyUserId: user.ID,
 										Email: &tpmodels.EmailStruct{
-											ID:         data.Data.Attributes.Email,
+											ID:         user.Attributes.Email,
 											IsVerified: true,
 										},
 										RawUserInfoFromProvider: tpmodels.TypeRawUserInfoFromProvider{
