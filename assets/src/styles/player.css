@@ -241,16 +241,6 @@ body[data-iframe-height][data-fixed-height] .wt-player-mount {
         height: 150%;
     }
 
-    .wt-player-big-play {
-        width: 4rem;
-        height: 4rem;
-    }
-
-    .wt-player-big-play svg {
-        width: 2.5rem;
-        height: 2.5rem;
-    }
-
     /* Stretch player/preview to near screen edges on mobile */
     body:not([data-iframe-height]) .wt-player-mount,
     body:not([data-iframe-height]) .wt-preview-mount {
@@ -301,10 +291,22 @@ body[data-iframe-height][data-fixed-height] .wt-player-mount {
     pointer-events: auto;
 }
 
-/* Big play button */
+/* Big play button. At most 30% of the player's height (cqh of the overlay,
+   which is the player's box: size containment changes nothing on a box sized
+   by its insets): in a phone's 187 px player an 80 px button ran onto the
+   seek bar (2026-12-11 audit). The icon keeps its share of the circle. One
+   size for every screen: the phone block above had 4rem for it, but came
+   first in the file and never applied -- the cap is what a small player
+   needed. */
+.wt-player-overlay--play {
+    container-type: size;
+}
+
 .wt-player-big-play {
     width: 5rem;
     height: 5rem;
+    width: min(5rem, 30cqh);
+    height: min(5rem, 30cqh);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,6 +326,8 @@ body[data-iframe-height][data-fixed-height] .wt-player-mount {
 
 .wt-player-big-play svg {
     margin-left: 4px; /* Visual centering for play triangle */
+    width: min(4rem, 24cqh);
+    height: min(4rem, 24cqh);
 }
 
 /* Controls container */
