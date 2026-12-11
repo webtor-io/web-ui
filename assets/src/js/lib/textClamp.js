@@ -29,8 +29,29 @@ export function findTextCut(meas, text) {
     return lo;
 }
 
+// How far trimTextCut backs off a cut that fell inside a word: a word
+// longer than this (an address, a run of text without spaces) is cut where
+// it is rather than dropped whole.
+export const CUT_BACKOFF = 20;
+
 // trimTextCut slices at the cut point and drops trailing whitespace /
-// punctuation so the inline "…" doesn't trail a comma or period.
+// punctuation so the inline "…" doesn't trail a comma or period. A cut inside
+// a word goes back to the space before it when that is near ("В м …" was the
+// plot's last line, 2026-12-11 audit). Han text has no spaces and every
+// character is a word: a cut there or next to it stays.
 export function trimTextCut(text, cut) {
-    return text.slice(0, cut).replace(/[\s.,;:!?]*$/u, '');
+    let s = text.slice(0, cut);
+    const word = /[^\s\p{sc=Han}]/u;
+    if (word.test(text.charAt(cut)) && word.test(s.slice(-1))) {
+        const space = s.search(/\s\S*$/u);
+        if (space >= 0 && s.length - space <= CUT_BACKOFF) s = s.slice(0, space);
+    }
+    return s.replace(/[\s.,;:!?]*$/u, '');
 }
+
+// The inline "…" / "↑" toggle, both call sites (app/resource/get.js and
+// ExpandableText). Its tap target is at least 24x24 (the glyph alone was
+// ~14 px wide): padding on every side, taken back by an equal negative margin
+// -- the text around it is laid out exactly as findTextCut measured it, so the
+// toggle still fits the line findTextCut kept room on.
+export const CLAMP_TOGGLE_CLASS = 'text-w-cyan hover:underline cursor-pointer font-bold bg-transparent px-1.5 -mx-1.5 py-0.5 -my-0.5';

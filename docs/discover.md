@@ -59,7 +59,7 @@ The UI is built with **Preact** (lightweight React alternative) using hooks (`us
 - `assets/src/js/lib/discover/reviewsClient.js` — fetch wrapper for `POST /discover/reviews` (single-id, per-id session cache)
 - `assets/src/js/lib/discover/components/Reviews.jsx` — `useReviews` hook + `ReviewsList` (content of the Reviews tab in the stream modal)
 - `assets/src/js/lib/discover/components/ExpandableText.jsx` — inline "…"-expandable clamped text (modal description, AI rec plots, review bodies)
-- `assets/src/js/lib/textClamp.js` — shared cut-search math (`findTextCut`/`trimTextCut`/`CLAMP_LINE_HEIGHT`) used by ExpandableText and the vanilla plot clamp in `app/resource/get.js`
+- `assets/src/js/lib/textClamp.js` — shared cut-search math (`findTextCut`/`trimTextCut`/`CLAMP_LINE_HEIGHT`) and the toggle's classes (`CLAMP_TOGGLE_CLASS`) used by ExpandableText and the vanilla plot clamp in `app/resource/get.js`. `trimTextCut` backs a cut that fell inside a word off to the space before it when that is within `CUT_BACKOFF` (20) characters — not in Han text, where every character is a word; the toggle is a 24×24 tap target whose padding an equal negative margin takes back, so the line is laid out as `findTextCut` measured it
 - `assets/src/js/lib/discover/components/StarIcon.jsx` — shared filled rating star (grid cards, modal header, rate buttons, AI badges, review ratings)
 - `assets/src/js/lib/discover/ids.js` — `bareImdbTitleID` guard shared by localizeClient and reviewsClient (client mirror of the server-side id checks)
 - `handlers/discover/reviews.go` — Go handler bridging the modal's title id to the `ReviewsProvider` enrichment capability
