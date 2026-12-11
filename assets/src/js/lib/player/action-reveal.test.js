@@ -169,6 +169,54 @@ test('the player, once shown, is brought into view', async () => {
     destroy.call(w.document.getElementById('host'));
 });
 
+// In a file's card (#file, partials/file.html) the player -- and an image
+// preview, once loaded -- brings the card from its top, under the navbar: not
+// the least scroll, which left the video at a phone's bottom edge
+// (lib/stickyStatus.js reveal, `card`). The card's top 560, the player
+// 700-887 on a 390x844 phone; the navbar 72 + 12 of air.
+async function inFileCard(run) {
+    const host = w.document.getElementById('host');
+    const file = w.document.createElement('div');
+    file.id = 'file';
+    host.before(file);
+    file.append(host);
+    file.getBoundingClientRect = () => ({ top: 560, bottom: 900, height: 340 });
+    const at = (el) => { el.getBoundingClientRect = () => ({ top: 700, bottom: 887, height: 187 }); };
+    notePress(w);
+    try {
+        return await run(host, at);
+    } finally {
+        destroy.call(host);
+        file.before(host);
+        file.remove();
+    }
+}
+
+test('the player in a file card: the card from its top', async () => {
+    const got = await inFileCard(async (host, at) => {
+        const { el } = await start();
+        at(el);
+        scrolls.length = 0;
+        w.dispatchEvent(new w.CustomEvent('player_ready'));
+        return scrolls.map((s) => s.top);
+    });
+    assert.deepEqual(got, [560 - (72 + 12)]);
+});
+
+test('an image preview in a file card: the card from its top, once loaded', async () => {
+    const got = await inFileCard(async (host, at) => {
+        await init.call(host);
+        scrolls.length = 0;
+        sources.at(-1).onmessage({ data: JSON.stringify({ level: 'rendertemplate', tag: 'img', body: '<div class="wt-preview-mount"><img class="wt-preview-image" src="/p.jpg"></div>' }) });
+        const el = host.querySelector('.wt-preview-mount').parentElement;
+        at(el);
+        host.querySelector('img').dispatchEvent(new w.Event('load'));
+        el.remove(); // the next test looks for its own preview
+        return scrolls.map((s) => s.top);
+    });
+    assert.deepEqual(got, [560 - (72 + 12)]);
+});
+
 test('the download card focuses its "start download"', async () => {
     const host = w.document.getElementById('host');
     await init.call(host);
