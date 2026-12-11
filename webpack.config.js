@@ -29,6 +29,9 @@ function getEntries(path, ext, prefix = '') {
         fs.readdir(path, { recursive: true }, (err, files) => {
             const entries = {};
             for (const f of files) {
+                // node:test files sit next to their modules; as entries they
+                // would break the production build.
+                if (f.endsWith('.test.js')) continue;
                 if (f.endsWith(ext)) entries[prefix + f.replace(ext, '')] = path + '/' + f;
             }
             resolve(entries);
