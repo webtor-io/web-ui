@@ -192,9 +192,12 @@ func smGrid(cls string) bool {
 // the poster only the title and its short meta; the description, the actions
 // (one wrapping row) and the status under the poster at full width, in that
 // order. The title block is display: contents below sm, so its head and the
-// description are grid items of their own. From sm (owner, 2026-12-11) the
-// header is flow-root with the poster floated left, so what outgrows the
-// poster goes under it at full width instead of leaving an empty strip there.
+// description are grid items of their own; so are the status and the actions,
+// whose pair wrapper is display: contents there too. From sm (owner,
+// 2026-12-11) the header is flow-root with the poster floated left, so what
+// outgrows the poster goes under it at full width instead of leaving an empty
+// strip there; the pair is one block placed as a unit, so a status that grows
+// or shrinks never moves the actions sideways.
 func TestHeaderPhoneLayout(t *testing.T) {
 	tpl := resourceTemplates(t)
 	enriched := intentPage("", false)
@@ -220,10 +223,21 @@ func headerPhoneLayout(t *testing.T, tpl *template.Template, name string, gd *Ge
 	}
 	poster := grid.kid(func(e *markupNode) bool { return hasClass(e.class(), "aspect-[2/3]") })
 	title := grid.kid(byTag("h1"))
-	status := grid.kid(byAttr(`id="torrent-status"`))
-	actions := grid.kid(byAttr(`id="library-button"`))
-	if poster != 0 || title != 1 || status != 2 || actions != 3 || len(grid.kids) != 4 {
-		t.Fatalf("%s: grid cells poster %d, title %d, status %d, actions %d of %d; want 0..3 of 4", name, poster, title, status, actions, len(grid.kids))
+	pair := grid.kid(byAttr(`id="library-button"`))
+	if poster != 0 || title != 1 || pair != 2 || len(grid.kids) != 3 {
+		t.Fatalf("%s: header holds poster %d, title %d, status+actions %d of %d; want 0..2 of 3", name, poster, title, pair, len(grid.kids))
+	}
+	wrap := grid.kids[pair]
+	status := wrap.kid(byAttr(`id="torrent-status"`))
+	actions := wrap.kid(byAttr(`id="library-button"`))
+	if status != 0 || actions != 1 || len(wrap.kids) != 2 {
+		t.Fatalf("%s: the pair holds status %d, actions %d of %d; want 0..1 of 2", name, status, actions, len(wrap.kids))
+	}
+	// No box below sm (the two are grid items there, order-last works); from
+	// sm one formatting context: placed beside the poster or under it as a
+	// whole, by where the title block ends, whatever the status does later.
+	if c := wrap.class(); !hasClass(c, "max-sm:contents") || !hasClass(c, "sm:flow-root") || !hasClass(c, "sm:space-y-3") || unprefixedRow(c) || smGrid(c) {
+		t.Errorf("%s: status+actions wrapper %q, want max-sm:contents sm:flow-root sm:space-y-3", name, c)
 	}
 
 	// From sm: no grid, the poster floats and the rest flows round it.
@@ -233,7 +247,7 @@ func headerPhoneLayout(t *testing.T, tpl *template.Template, name string, gd *Ge
 	// A header the poster outgrows ends at the poster, not 12 px under it at
 	// the end of its bottom margin: the actions' bottom padding and this cancel out.
 	if c := grid.class(); !hasClass(c, "sm:-mb-3") {
-		t.Errorf("%s: header %q, want sm:-mb-3 against the actions' sm:py-3", name, c)
+		t.Errorf("%s: header %q, want sm:-mb-3 against the actions' sm:pb-3", name, c)
 	}
 	// One row beside the title: spanning two, it left a column under itself.
 	if c := grid.kids[poster].class(); !hasClass(c, "row-start-1") || hasClass(c, "row-[1/3]") {
@@ -246,8 +260,13 @@ func headerPhoneLayout(t *testing.T, tpl *template.Template, name string, gd *Ge
 	}
 
 	block := grid.kids[title]
-	if c := block.class(); !hasClass(c, "max-sm:contents") || !hasClass(c, "col-[2/3]") || !hasClass(c, "row-start-1") || smGrid(c) {
-		t.Errorf("%s: title block %q, want max-sm:contents col-[2/3] row-start-1 and no grid class from sm", name, c)
+	// From sm the 12 px before the status and the actions is the title
+	// block's bottom padding: it starts the pair 12 px down, where its place
+	// beside or under the poster is decided, and holds a last margin in as the
+	// grid cell did (a margin collapsed with the source row's mb-2: a link's
+	// status went 8 px up).
+	if c := block.class(); !hasClass(c, "max-sm:contents") || !hasClass(c, "col-[2/3]") || !hasClass(c, "row-start-1") || !hasClass(c, "sm:pb-3") || smGrid(c) {
+		t.Errorf("%s: title block %q, want max-sm:contents col-[2/3] row-start-1 sm:pb-3 and no grid class from sm", name, c)
 	}
 	head, desc := block.kid(byTag("h1")), block.kid(isDesc)
 	if head != 0 || desc != 1 || len(block.kids) != 2 {
@@ -260,17 +279,17 @@ func headerPhoneLayout(t *testing.T, tpl *template.Template, name string, gd *Ge
 		t.Errorf("%s: description %q, want col-[1/-1] and no row below sm", name, c)
 	}
 
-	// From sm 12 px before the actions and the status as padding: a margin
-	// collapsed with the source row's mb-2 (a link's status went 8 px up).
-	if c := grid.kids[actions].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "sm:py-3") || unprefixedRow(c) || smGrid(c) {
-		t.Errorf("%s: actions %q, want col-[1/-1] sm:py-3, no row below sm and no grid class from sm", name, c)
+	// The pair's own gap is the wrapper's space-y-3: a top padding here would
+	// add 12 px to the title block's when there is no status.
+	if c := wrap.kids[actions].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "sm:pb-3") || hasClass(c, "sm:py-3") || hasClass(c, "sm:pt-3") || unprefixedRow(c) || smGrid(c) {
+		t.Errorf("%s: actions %q, want col-[1/-1] sm:pb-3 (no top padding), no row below sm and no grid class from sm", name, c)
 	}
-	if row := grid.kids[actions].kids[0].class(); !hasClass(row, "flex") || !hasClass(row, "flex-wrap") || hasClass(row, "flex-col") {
+	if row := wrap.kids[actions].kids[0].class(); !hasClass(row, "flex") || !hasClass(row, "flex-wrap") || hasClass(row, "flex-col") {
 		t.Errorf("%s: action row %q, want one wrapping row (flex flex-wrap, no flex-col)", name, row)
 	}
 	// Before the actions in the markup (as from sm), after them below sm.
-	if c := grid.kids[status].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "max-sm:order-last") || !hasClass(c, "pt-3") || hasClass(c, "sm:pt-0") || unprefixedRow(c) || smGrid(c) {
-		t.Errorf("%s: status %q, want col-[1/-1] max-sm:order-last, pt-3 at every width, no row below sm and no grid class from sm", name, c)
+	if c := wrap.kids[status].class(); !hasClass(c, "col-[1/-1]") || !hasClass(c, "max-sm:order-last") || !hasClass(c, "pt-3") || !hasClass(c, "sm:pt-0") || unprefixedRow(c) || smGrid(c) {
+		t.Errorf("%s: status %q, want col-[1/-1] max-sm:order-last pt-3 sm:pt-0, no row below sm and no grid class from sm", name, c)
 	}
 }
 

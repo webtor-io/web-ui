@@ -358,15 +358,20 @@
              is order-last.
              From sm no grid (owner, 2026-12-11: no empty space under the poster
              on a desktop): the header is flow-root and the poster floats left,
-             140 px with 20 px right and 12 px bottom margin. Its other boxes --
-             the flex rows, the clamped plot, the status's .tx, the action row,
-             each a formatting context of its own -- stand beside the poster
-             when they start beside it, and take the full width under it after.
-             The 12 px before the status and the actions is padding, not margin:
-             a margin collapsed with the source row's mb-2 (a link's status went
-             8 px up). The actions' bottom padding and the header's -mb-3 cancel
-             out, so a header the poster outgrows ends at the poster, not 12 px
-             under it at the end of its margin. */}}
+             140 px with 20 px right and 12 px bottom margin. The title block's
+             boxes -- the flex rows, the clamped plot, the credits lines, each a
+             formatting context of its own -- stand beside the poster when they
+             start beside it, and take the full width under it after.
+             The status and the actions are one such box (their wrapper; no box
+             on a phone, where they stay grid items): the status grows and
+             shrinks with the stream (its hint, the plan box), and as two boxes
+             the actions jumped from beside the poster to under it and back. As
+             one, where the pair starts decides -- the title block's end, which
+             only a click moves. The 12 px before it is the title block's bottom
+             padding, not a margin: a margin collapsed with the source row's
+             mb-2 (a link's status went 8 px up). The actions' bottom padding
+             and the header's -mb-3 cancel out, so a header the poster outgrows
+             ends at the poster, not 12 px under it at the end of its margin. */}}
         <div class="relative grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-3.5 sm:flow-root sm:-mb-3">
             <div class="col-[1/2] row-start-1 sm:float-left sm:w-[140px] sm:mr-5 sm:mb-3 self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
                 <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
@@ -386,7 +391,7 @@
                 </div>
                 {{ end }}
             </div>
-            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 [&>*:last-child]:mb-0">
+            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 [&>*:last-child]:mb-0 sm:pb-3">
                 <div class="col-[2/3] row-start-1 min-w-0 max-sm:[&>*:last-child]:mb-0 [&:last-child>*:last-child]:mb-0">
                     <div class="flex items-center gap-2">
                         <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ . | getEnrichedTitle }}">{{ . | getEnrichedTitle }}</h1>
@@ -461,26 +466,28 @@
                 </div>
                 {{ end }}
             </div>
-            {{ if .TorrentStatus }}
-            <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:border-t-0">
-                {{ template "resource/status_container" $ }}
-            </div>
-            {{ end }}
-            <div class="col-[1/-1] min-w-0 sm:py-3">
-                <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
-                    {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
-                    {{- if or (not .Resource.Link) linkVaultEnabled }}
-                    <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
-                        {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
-                    </div>
-                    {{- end }}
-                    {{- template "resource/upload_actions" $ }}
-                    <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
-                        {{ template "library/button" (withContext $ .Resource) }}
-                    </div>
-                    {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
+            <div class="max-sm:contents sm:flow-root sm:space-y-3">
+                {{ if .TorrentStatus }}
+                <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
+                    {{ template "resource/status_container" $ }}
                 </div>
-                {{ template "resource/tool_intent" $ }}
+                {{ end }}
+                <div class="col-[1/-1] min-w-0 sm:pb-3">
+                    <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
+                        {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
+                        {{- if or (not .Resource.Link) linkVaultEnabled }}
+                        <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                            {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
+                        </div>
+                        {{- end }}
+                        {{- template "resource/upload_actions" $ }}
+                        <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                            {{ template "library/button" (withContext $ .Resource) }}
+                        </div>
+                        {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
+                    </div>
+                    {{ template "resource/tool_intent" $ }}
+                </div>
             </div>
         </div>
     </div>
@@ -526,7 +533,7 @@
                 </div>
                 {{ end }}
             </div>
-            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0">
+            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 sm:pb-3">
                 <div class="col-[2/3] row-start-1 min-w-0">
                     <div class="flex items-center gap-2">
                         <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ .ShownName }}">{{ .ShownName }}</h1>
@@ -544,26 +551,28 @@
                 {{- /* A clip's post description: the author's text, escaped, no links made of its addresses; its own line breaks, clamped as the plot is (resource/get.js). */}}
                 {{ with .Resource.Link }}{{ with .Desc }}<p data-plot-clamp class="col-[1/-1] text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}{{ end }}
             </div>
-            {{ if .TorrentStatus }}
-            <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:border-t-0">
-                {{ template "resource/status_container" $ }}
-            </div>
-            {{ end }}
-            <div class="col-[1/-1] min-w-0 sm:py-3">
-                <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
-                    {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
-                    {{- if or (not .Resource.Link) linkVaultEnabled }}
-                    <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
-                        {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
-                    </div>
-                    {{- end }}
-                    {{- template "resource/upload_actions" $ }}
-                    <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
-                        {{ template "library/button" (withContext $ .Resource) }}
-                    </div>
-                    {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
+            <div class="max-sm:contents sm:flow-root sm:space-y-3">
+                {{ if .TorrentStatus }}
+                <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
+                    {{ template "resource/status_container" $ }}
                 </div>
-                {{ template "resource/tool_intent" $ }}
+                {{ end }}
+                <div class="col-[1/-1] min-w-0 sm:pb-3">
+                    <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
+                        {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
+                        {{- if or (not .Resource.Link) linkVaultEnabled }}
+                        <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                            {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
+                        </div>
+                        {{- end }}
+                        {{- template "resource/upload_actions" $ }}
+                        <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                            {{ template "library/button" (withContext $ .Resource) }}
+                        </div>
+                        {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
+                    </div>
+                    {{ template "resource/tool_intent" $ }}
+                </div>
             </div>
         </div>
     </div>
