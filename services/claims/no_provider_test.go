@@ -27,3 +27,17 @@ func TestClaimsWithoutProviderYieldSyntheticData(t *testing.T) {
 		t.Error("synthetic claims should carry no-ads: a self-hosted instance has no ad inventory")
 	}
 }
+
+// HasProvider answers by configuration, not reachability: a client that was
+// never dialled counts, and only its absence means "no provider".
+func TestHasProvider(t *testing.T) {
+	if (*Claims)(nil).HasProvider() {
+		t.Error("nil Claims reports a provider")
+	}
+	if New(nil, nil, nil).HasProvider() {
+		t.Error("no client configured, yet a provider")
+	}
+	if !New(nil, &Client{host: "claims.invalid", port: 50051}, nil).HasProvider() {
+		t.Error("configured client reports no provider")
+	}
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -252,5 +253,102 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 	}
 	if len(mail.sent) != 0 {
 		t.Errorf("letters sent: %v, want none — there is no address to send to", mail.sent)
+	}
+}
+
+func TestPatreonLinkHintSkips(t *testing.T) {
+	now := time.Now()
+	listed, other := uuid.NewV4(), uuid.NewV4()
+	cases := []struct {
+		name     string
+		u        *models.User
+		unused   bool
+		tier     string
+		linkedTo uuid.UUID
+		want     string
+	}{
+		{"missing", nil, true, "silver", uuid.Nil, "no such user"},
+		{"linked", &models.User{PatreonLinkedAt: &now}, true, "silver", uuid.Nil, "already linked"},
+		// The patron already linked this Patreon id to the account they
+		// use; the letter would tell them to do it again, and following it
+		// on this account would move the link away from that one.
+		{"linked elsewhere", &models.User{UserID: listed}, true, "silver", other, "patreon linked elsewhere"},
+		{"used", &models.User{}, false, "silver", uuid.Nil, "account in use"},
+		{"free", &models.User{}, true, "free", uuid.Nil, "free tier"},
+		{"send", &models.User{}, true, "silver", uuid.Nil, ""},
+		{"send, id linked to this account", &models.User{UserID: listed}, true, "silver", listed, ""},
+	}
+	for _, tc := range cases {
+		if got := patreonLinkHintSkip(tc.u, tc.unused, tc.tier, tc.linkedTo); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestMaskEmail(t *testing.T) {
+	for in, want := range map[string]string{
+		"alice@example.com": "a***@example.com",
+		"a@example.com":     "a***@example.com",
+		"nonsense":          "***",
+		"":                  "***",
+	} {
+		if got := maskEmail(in); got != want {
+			t.Errorf("maskEmail(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRunPatreonLinkHint(t *testing.T) {
+	sendID, usedID, errID, dupID := uuid.NewV4(), uuid.NewV4(), uuid.NewV4(), uuid.NewV4()
+	deps := patreonLinkHintDeps{
+		load: func(_ context.Context, id uuid.UUID) (*models.User, bool, string, uuid.UUID, error) {
+			switch id {
+			case errID:
+				return &models.User{Email: "e@example.com"}, true, "", uuid.Nil, errors.New("claims error: boom")
+			case usedID:
+				return &models.User{Email: "u@example.com"}, false, "gold", uuid.Nil, nil
+			case sendID, dupID:
+				return &models.User{UserID: id, Email: "alice@example.com"}, true, "silver", uuid.Nil, nil
+			}
+			return nil, false, "", uuid.Nil, nil
+		},
+	}
+	var sentTo []string
+	deps.send = func(_ context.Context, to string, id uuid.UUID, _ string) (bool, error) {
+		sentTo = append(sentTo, to)
+		return id != dupID, nil
+	}
+	in := "\n  " + sendID.String() + "  \n\nnot-an-id\n" + usedID.String() + "\n" + errID.String() + "\n" + dupID.String() + "\n"
+
+	var out strings.Builder
+	err := runPatreonLinkHint(context.Background(), strings.NewReader(in), &out, false, deps)
+	if err == nil || !strings.Contains(err.Error(), "1 ") {
+		t.Fatalf("want an error counting the 1 failed user, got %v", err)
+	}
+	if len(sentTo) != 0 {
+		t.Fatalf("dry run sent: %v", sentTo)
+	}
+	got := out.String()
+	for _, want := range []string{
+		sendID.String() + " send a***@example.com",
+		"not-an-id skip bad id",
+		usedID.String() + " skip account in use",
+		errID.String() + " skip claims error: boom",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "alice@") {
+		t.Errorf("unmasked email in output:\n%s", got)
+	}
+
+	out.Reset()
+	_ = runPatreonLinkHint(context.Background(), strings.NewReader(in), &out, true, deps)
+	if len(sentTo) != 2 || sentTo[0] != "alice@example.com" {
+		t.Fatalf("send: %v", sentTo)
+	}
+	if !strings.Contains(out.String(), dupID.String()+" skip already-sent") {
+		t.Errorf("no already-sent line:\n%s", out.String())
 	}
 }

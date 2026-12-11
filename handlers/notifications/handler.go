@@ -102,6 +102,7 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], ns *noti
 //	?billing=0           render as a deployment with no billing provider
 //	?trial=0             drop the trial sentence (with ?known=1: a paid, non-trial member)
 //	?known=1             as if the event carried is_free_trial + next_charge_date (in 7 days)
+//	?unlinked=1          add the "Link Patreon" block of a patron whose email landed on an unused account
 func (h *Handler) previewTierWelcome(c *gin.Context) {
 	tier := c.DefaultQuery("tier", "silver")
 	lang := c.Query("lang")
@@ -134,6 +135,10 @@ func (h *Handler) previewTierWelcome(c *gin.Context) {
 		w.IsFreeTrial = &isTrial
 		next := time.Now().AddDate(0, 0, 7)
 		w.NextCharge = &next
+	}
+	if c.Query("unlinked") == "1" {
+		w.Unlinked = true
+		w.PatreonEmail = "patron@example.com"
 	}
 	subject, letter, err := h.ns.PreviewTierWelcome(lang, w)
 	if err != nil {

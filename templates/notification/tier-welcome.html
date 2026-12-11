@@ -3,6 +3,8 @@
 <ul>
 {{ range .Benefits }}    <li>{{ tp .Key "Rate" .Rate "VP" .VP "TB" .TB }}</li>
 {{ end }}</ul>
+{{ end }}{{ if .Unlinked }}<h3>{{ t "email.patreonLink.title" }}</h3>
+<p>{{ tp "email.patreonLink.text" "Email" .PatreonEmail }}<br><a href="{{ .LinkURL }}">{{ t "email.patreonLink.cta" }}</a></p>
 {{ end }}<h3>{{ t "email.tierWelcome.startTitle" }}</h3>
 {{ if .ShowStremio }}<p><b>{{ t "email.tierWelcome.stremioTitle" }}</b><br>{{ t "email.tierWelcome.stremio" }}<br><a href="{{ .StremioURL }}">{{ t "email.tierWelcome.stremioCta" }}</a></p>
 {{ end }}{{ if .ShowVault }}<p><b>{{ t "email.tierWelcome.vaultTitle" }}</b><br>{{ t "email.tierWelcome.vault" }}<br><a href="{{ .VaultURL }}">{{ t "email.tierWelcome.vaultCta" }}</a></p>

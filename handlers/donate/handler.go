@@ -145,19 +145,22 @@ type Handler struct {
 	jobs      *j.Jobs
 	patreonOn bool
 	cryptoOn  bool
+	// patreonLink is patreonlink.Enabled, decided in serve.go.
+	patreonLink bool
 }
 
 // RegisterHandler always serves /donate as a page: with a nil gateway client
 // it renders without tier cards (Patreon only). A redirect here would break
 // async navigation — nav links load /donate into #main via fetch, which
 // cannot follow a cross-origin redirect to patreon.com.
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], npClient *np.Client, jobs *j.Jobs) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], npClient *np.Client, jobs *j.Jobs, patreonLink bool) {
 	h := &Handler{
-		np:        npClient,
-		jobs:      jobs,
-		tb:        tm.MustRegisterViews("donate/*").WithLayout("main"),
-		patreonOn: c.BoolT(patreonFlag),
-		cryptoOn:  c.BoolT(cryptoFlag),
+		patreonLink: patreonLink,
+		np:          npClient,
+		jobs:        jobs,
+		tb:          tm.MustRegisterViews("donate/*").WithLayout("main"),
+		patreonOn:   c.BoolT(patreonFlag),
+		cryptoOn:    c.BoolT(cryptoFlag),
 	}
 	r.GET("/donate", h.index)
 	r.GET("/donate/patreon", methodRedirect(h.patreonOn, patreonURL))
@@ -262,6 +265,9 @@ type donateData struct {
 	// is display-ready ("Silver").
 	TrialDays int
 	TrialTier string
+	// PatreonLinkEnabled: patreonlink.Enabled, i.e. the link routes exist.
+	// The page adds who is looking (signed in, free) itself.
+	PatreonLinkEnabled bool
 }
 
 func fmtUSD(v float64) string {
@@ -421,6 +427,12 @@ func (h *Handler) pickPeriod(ctx context.Context, tierID int, annual bool) (int,
 	}
 }
 
+func (h *Handler) cards(cat *np.Catalog) *donateData {
+	d := buildCards(cat, h.patreonOn, h.cryptoOn)
+	d.PatreonLinkEnabled = h.patreonLink
+	return d
+}
+
 // index shows the merged membership page: crypto tier cards plus Patreon as
 // the secondary option. Anonymous users see it too — auth is only asked for
 // on checkout.
@@ -432,7 +444,7 @@ func (h *Handler) index(c *gin.Context) {
 	if h.np != nil {
 		cat, pricesErr = h.np.Catalog(c.Request.Context())
 	}
-	data := buildCards(cat, h.patreonOn, h.cryptoOn)
+	data := h.cards(cat)
 
 	// The tier grid is built entirely from the payment provider's prices, so
 	// with no provider -- unconfigured, or down -- there is nothing to choose
@@ -495,7 +507,7 @@ func (h *Handler) cryptoCheckout(c *gin.Context) {
 	if err != nil {
 		cat, _ := h.np.Catalog(ctx)
 		h.tb.Build("donate/index").HTML(http.StatusInternalServerError,
-			web.NewContext(c).WithData(buildCards(cat, h.patreonOn, h.cryptoOn)).WithErr(errors.Wrap(err, "failed to create invoice")))
+			web.NewContext(c).WithData(h.cards(cat)).WithErr(errors.Wrap(err, "failed to create invoice")))
 		return
 	}
 	// Hosted checkout lives on the payment provider's domain.
