@@ -29,11 +29,12 @@ configured: the Patreon OAuth client (`auth.PatreonLinkConfigured`:
 (`pg.Get() != nil`). By configuration, not reachability: a provider that is
 down still mounts the flow and yields `linkedPending`. Without a provider,
 claims answer a made-up "free", which the banner would present as "no
-membership on this Patreon account" although nobody asked Patreon. All three routes
-are behind `auth.HasAuth`. When the gate is closed, one info line at startup
-(`patreon link is off`, field `missing`) names what is missing: `Patreon OAuth
-client`, `claims provider`, `Postgres`. Otherwise the profile button, the
-`/donate` hint and the welcome hint just are not there.
+membership on this Patreon account" although nobody asked Patreon. All
+routes (link, callback, unlink) are behind `auth.HasAuth`. When the gate is
+closed, one info line at startup (`patreon link is off`, field `missing`)
+names what is missing: `Patreon OAuth client`, `claims provider`,
+`Postgres`. Otherwise the profile button, the `/donate` hint and the welcome
+hint just are not there.
 
 1. `GET /profile/patreon/link` — where the `/donate` hint, both letters and
    the return from `/login` lead. It starts nothing: a confirmation page
@@ -66,18 +67,20 @@ client`, `claims provider`, `Postgres`. Otherwise the profile button, the
      email (Apple ID) links fine. Both calls share a 20 s timeout.
    - `models.LinkPatreon` in one transaction: clears this `patreon_user_id`
      from any other account, sets it and `patreon_linked_at = now()` here.
-   - `claims.Refresh` with the account's email and the new Patreon id, then the
-     tier is written (`UpdateUserTier`) and Vault points recalculated
-     (`UpdateUserVPIfExists`, when Vault is on) — as the Patreon event handler
-     does. Writing the tier here means the next Patreon event does not see a
-     free → paid step and does not send the tier welcome a second time. No mail
-     is sent on linking.
+   - The sign-in cache is dropped for the new Patreon id and for the id the
+     account held before, if another (see "The sign-in cache" below).
+   - `linker.resync`: `claims.Refresh` with the account's email and the new
+     Patreon id, then the tier is written (`UpdateUserTier`) and Vault points
+     recalculated (`UpdateUserVPIfExists`, when Vault is on) — as the Patreon
+     event handler does. Writing the tier here means the next Patreon event
+     does not see a free → paid step and does not send the tier welcome a
+     second time. No mail is sent on linking.
 5. 302 to `/profile?err=<key>` (with the language prefix):
 
 | Outcome | Key | Link saved |
 |---|---|---|
 | Paid tier | `profile.patreon.linkedPaid` | yes |
-| Tier is `free` (no active membership on this Patreon account) | `profile.patreon.linkedFree` | yes |
+| Tier is `free` (no active membership on this Patreon account) | `profile.patreon.linkedFree` (also says Patreon sign-in now opens this account) | yes |
 | claims-provider did not answer | `profile.patreon.linkedPending` | yes; the next page asks again (claims cache is 1 min, and the key with the new id is fresh). The error is logged as a warning (`patreon link: linked, tier not read`) |
 | Token exchange or identity call failed, state mismatch (including a state saved for another account), no code | `profile.patreon.failed` | no |
 | Denied on Patreon's screen | none | no |
@@ -97,6 +100,9 @@ Clicks (`data-umami-event`, wired by Umami itself):
 - `donate-patreon-link` — the text link under the Patreon card on `/donate`
   (it leads to the confirmation page).
 - `patreon-link-confirm` — the button on the confirmation page.
+- `profile-patreon-unlink` — Unlink on a linked account's tier card (leads to
+  the unlink confirmation page).
+- `patreon-unlink-confirm` — the button on the unlink confirmation page.
 
 Impressions (`data-umami-impression` on the result banner in
 `templates/partials/profile/tier.html`), one per result shown:
@@ -105,10 +111,10 @@ Impressions (`data-umami-impression` on the result banner in
 - `patreon-link-free` — `profile.patreon.linkedFree`.
 - `patreon-link-failed` — `profile.patreon.failed`.
 
-`linkedPending` has none. Nothing sends an impression on its own: each banner
-includes `app/private_refusal.js`, the generic av binding that runs
-`trackImpressions` (`lib/impression.js`) on the element its script sits in
-(`handlers/profile/tier_section_test.go` pins it).
+`linkedPending` and `unlinked` have none. Nothing sends an impression on its
+own: each banner includes `app/private_refusal.js`, the generic av binding
+that runs `trackImpressions` (`lib/impression.js`) on the element its script
+sits in (`handlers/profile/tier_section_test.go` pins it).
 
 ## `patreon_linked_at`
 
@@ -121,11 +127,13 @@ Set only by `LinkPatreon`. It separates an account the patron chose from one
   account it does not, so the user still signs in the way they always did
   (email, Google).
 - **Sign-in with Patreon leads to the linked account**: `GetOrCreateUser`
-  looks up `patreon_user_id` before email.
+  looks up `patreon_user_id` before email. No membership is required: an
+  owner decision (2026-12-11) — a user may link first and subscribe later;
+  the profile then says there is no membership yet.
 - **The link is never replaced by a sign-in.** A Patreon sign-in with another
   Patreon account whose email matches the linked account finds it by email
   (step 2 of `GetOrCreateUser`) and gets it unchanged: the id the user linked
-  stays. Only another press of "Link Patreon" changes it.
+  stays. Only another press of "Link Patreon", or Unlink, changes it.
 - **The second account stays paid** while it has the Patreon email:
   claims-provider looks up both id and email and takes the higher tier. One
   payment, two paid accounts — accepted by the owner (2026-12-11).
@@ -249,22 +257,61 @@ exchange step reaches the callback, shows `profile.patreon.failed` and logs
 Patreon's error body. So no `patreon link: failed` lines does not mean the
 URI is registered: after adding it, link once yourself.
 
-## Known limitation: the `userIDs` cache
+## Status, unlink and sign-in routing
 
-`services/auth` remembers which web-ui user a SuperTokens user resolved to for
-10 minutes. Linking does not drop that entry: its key is the SuperTokens id of
-the account the link moved **away from**, which the link flow does not know.
-So for up to 10 minutes after a link moves, "Sign in with Patreon" still lands
-on the old account.
+The profile's tier card shows where "Sign in with Patreon" lands, at any tier,
+whenever the flow is mounted (`templates/partials/profile/tier.html`, from
+`auth.User.PatreonUserID` and `PatreonLinkedAt`):
+
+| Account | Shown |
+|---|---|
+| Linked with the button (`patreon_linked_at` set) | "Patreon linked on <date>" (UTC, ISO) and "Signing in with Patreon opens this account"; on the free tier also "no active membership yet, your plan appears once you subscribe". An Unlink button. No "Link Patreon": unlink first to link another |
+| Patreon id from a Patreon sign-in (`patreon_linked_at` null) | "Signing in with Patreon opens this account". No Unlink: the next Patreon sign-in would attach the id again by email. "Link Patreon" stays on the free tier |
+| No Patreon id | "Link Patreon" on the free tier, as before |
+
+The card never says the tier comes from Patreon: it may come from the email
+(a manual tier).
+
+Unlink follows the link's pattern:
+
+1. `GET /profile/patreon/unlink` — a confirmation page
+   (`templates/views/patreonlink/unlink.html`, keys
+   `profile.patreon.unlink*`) naming the account. No side effects.
+2. `POST /profile/patreon/unlink` with `_csrf` — `models.UnlinkPatreon`
+   clears `patreon_user_id` and `patreon_linked_at` on the signed-in account,
+   only where `patreon_linked_at` is set, and returns the id it cleared. Then
+   the sign-in cache is dropped for that id and `linker.resync` reads the tier
+   by email alone, writes it and recalculates Vault points. 302 to
+   `/profile?err=profile.patreon.unlinked`. Nothing linked (a second press, an
+   account from a Patreon sign-in): 302 to `/profile`, no banner. A database
+   failure is the error page. A failed tier or Vault write after the unlink is
+   a warning (`patreon unlink: unlinked, tier not synced`); the claims
+   middleware resyncs on the next page.
+
+After an unlink a Patreon sign-in (email E, id P) goes back to the state
+before the link: `GetOrCreateUser` finds no account by P, finds the account
+with email E and attaches P there, or creates one
+(`TestUnlinkGivesPatreonSignInBackToTheEmailAccount`).
+
+**The sign-in cache.** `services/auth` remembers which web-ui user a
+SuperTokens user resolved to for 10 minutes (`userIDs`). After a link or an
+unlink moves a Patreon id, `auth.ForgetPatreonSignIn` asks SuperTokens for the
+user that signs in with that Patreon account
+(`thirdparty.GetUserByThirdPartyInfo`, tenant `public`, third party
+`patreon`, the Patreon user id) and drops its entry, so the next request of
+that session resolves through `GetOrCreateUser` again. Without SuperTokens it
+does nothing. If the SuperTokens call fails, the flow goes on with a warning
+(`sign-in cache not dropped`), and that sign-in can land on the old account
+for up to 10 minutes.
 
 ## Code
 
 - `handlers/patreonlink/handler.go` — L1: routes, the confirmation page, state bound to the user, redirects, logging.
 - `handlers/patreonlink/link.go` — L2: authorize URL, code exchange, linking,
-  tier and Vault sync.
-- `models.LinkPatreon`, `models.GetUserByLinkedPatreonID`,
+  unlinking, tier and Vault sync (`resync`).
+- `models.LinkPatreon`, `models.UnlinkPatreon`, `models.GetUserByLinkedPatreonID`,
   `models.AccountUnused` — `models/user.go`.
 - `handlers/event/user.go` — `pickAccount`, `unlinkedHint`; the hint's copy in
   `templates/notification/tier-welcome.html` (`TierWelcome.Unlinked`).
 - `auth.FetchPatreonIdentity`, `auth.PatreonLinkConfigured` —
-  `services/auth/patreon.go`.
+  `services/auth/patreon.go`; `auth.ForgetPatreonSignIn` — `services/auth/auth.go`.

@@ -83,6 +83,15 @@ func startPatreon(t *testing.T, p *patreon) {
 	})
 }
 
+// fakeSignIns records the Patreon ids whose sign-in services/auth was told
+// to forget.
+type fakeSignIns struct{ forgot []string }
+
+func (f *fakeSignIns) ForgetPatreonSignIn(id string) error {
+	f.forgot = append(f.forgot, id)
+	return nil
+}
+
 func newTestLinker(db *pg.DB, tiers tierSource) *linker {
 	return &linker{
 		clientID:     "cid",
@@ -91,6 +100,7 @@ func newTestLinker(db *pg.DB, tiers tierSource) *linker {
 		cl:           http.DefaultClient,
 		db:           db,
 		tiers:        tiers,
+		signIns:      &fakeSignIns{},
 	}
 }
 
@@ -131,6 +141,27 @@ func TestCompleteLinksAndReportsPaid(t *testing.T) {
 	}
 }
 
+// After the link moves id 777 here, a Patreon sign-in with it must resolve
+// afresh (it was remembered on the account the id came from), and so must
+// one with the id this account held before, which no longer opens it.
+func TestCompleteForgetsTheSignInsTheLinkMoved(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	u := newTestUser(t, db, "viewer@example.com")
+	if err := models.LinkPatreon(context.Background(), db, u.ID, "555"); err != nil {
+		t.Fatal(err)
+	}
+	u.PatreonUserID = reload(t, db, u).PatreonUserID
+	l := newTestLinker(db, &fakeTiers{tier: "silver"})
+
+	if _, err := l.complete(context.Background(), u, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := l.signIns.(*fakeSignIns).forgot; strings.Join(got, ",") != "777,555" {
+		t.Fatalf("forgot sign-ins %q, want 777 then 555", got)
+	}
+}
+
 func TestCompleteReportsFreeWhenPatreonHasNoMembership(t *testing.T) {
 	db := pgtest.Start(t)
 	startPatreon(t, &patreon{})
@@ -168,7 +199,8 @@ func TestCompleteLeavesUserUntouchedWhenTokenExchangeFails(t *testing.T) {
 	u := newTestUser(t, db, "viewer@example.com")
 	tiers := &fakeTiers{tier: "silver"}
 
-	key, err := newTestLinker(db, tiers).complete(context.Background(), u, "c1")
+	l := newTestLinker(db, tiers)
+	key, err := l.complete(context.Background(), u, "c1")
 	if err == nil || key != "profile.patreon.failed" {
 		t.Fatalf("complete = (%q, %v), want failed with an error", key, err)
 	}
@@ -177,6 +209,9 @@ func TestCompleteLeavesUserUntouchedWhenTokenExchangeFails(t *testing.T) {
 	}
 	if tiers.got != nil {
 		t.Fatal("claims asked after a failed exchange")
+	}
+	if got := l.signIns.(*fakeSignIns).forgot; len(got) != 0 {
+		t.Fatalf("forgot sign-ins %q after a failed exchange", got)
 	}
 }
 

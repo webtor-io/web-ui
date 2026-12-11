@@ -6,7 +6,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/notification"
 )
@@ -22,6 +24,7 @@ type tierTestClaims struct {
 type tierTestCtx struct {
 	Lang   string
 	CSRF   string
+	User   *auth.User
 	Claims *tierTestClaims
 	Data   *Data
 }
@@ -45,10 +48,15 @@ func newTierRenderer(t *testing.T) *template.Template {
 
 func renderTier(t *testing.T, tmpl *template.Template, lang, tier string, d *Data) string {
 	t.Helper()
+	return renderTierAs(t, tmpl, lang, tier, d, &auth.User{})
+}
+
+func renderTierAs(t *testing.T, tmpl *template.Template, lang, tier string, d *Data, u *auth.User) string {
+	t.Helper()
 	cl := &tierTestClaims{}
 	cl.Context.Tier.Name = tier
 	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "profile/tier", &tierTestCtx{Lang: lang, CSRF: "csrf-token", Claims: cl, Data: d}); err != nil {
+	if err := tmpl.ExecuteTemplate(&buf, "profile/tier", &tierTestCtx{Lang: lang, CSRF: "csrf-token", User: u, Claims: cl, Data: d}); err != nil {
 		t.Fatalf("lang=%s tier=%s: %v", lang, tier, err)
 	}
 	return buf.String()
@@ -121,6 +129,65 @@ func TestTierHidesPatreonLinkWhenPaidOrUnconfigured(t *testing.T) {
 	}
 }
 
+// Where a Patreon sign-in lands, at any tier. A link made with the button
+// shows its date and Unlink, and hides "Link Patreon" (unlink first). An id
+// a Patreon sign-in attached says so without Unlink: the next sign-in would
+// attach it again. "No membership yet" only on the free tier, and the tier
+// is never said to come from Patreon.
+func TestTierShowsWherePatreonSignInLands(t *testing.T) {
+	tmpl := newTierRenderer(t)
+	id := "777"
+	at := time.Date(2026, 12, 11, 23, 30, 0, 0, time.FixedZone("MSK", 3*3600))
+	linked := &auth.User{PatreonUserID: &id, PatreonLinkedAt: &at}
+	signedIn := &auth.User{PatreonUserID: &id}
+	const (
+		linkedOn = "Patreon linked on 2026-12-11"
+		signIn   = "Signing in with Patreon opens this account."
+		noTier   = "no active membership yet"
+		unlink   = `href="[en]/profile/patreon/unlink"`
+		link     = `action="[en]/profile/patreon/link"`
+	)
+	for name, c := range map[string]struct {
+		tier    string
+		u       *auth.User
+		off     bool
+		want    []string
+		mustNot []string
+	}{
+		"linked, free":     {"free", linked, false, []string{linkedOn, signIn, noTier, unlink, `data-umami-event="profile-patreon-unlink"`}, []string{link}},
+		"linked, paid":     {"silver", linked, false, []string{linkedOn, signIn, unlink}, []string{noTier, link}},
+		"sign-in, paid":    {"silver", signedIn, false, []string{signIn}, []string{linkedOn, unlink, link}},
+		"sign-in, free":    {"free", signedIn, false, []string{signIn, link}, []string{linkedOn, unlink, noTier}},
+		"no id, free":      {"free", &auth.User{}, false, []string{link}, []string{signIn, linkedOn, unlink}},
+		"no id, paid":      {"silver", &auth.User{}, false, nil, []string{signIn, linkedOn, unlink, link}},
+		"linked, flow off": {"free", linked, true, nil, []string{signIn, linkedOn, unlink, link}},
+	} {
+		out := renderTierAs(t, tmpl, "en", c.tier, &Data{PatreonLinkEnabled: !c.off}, c.u)
+		for _, w := range c.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s: missing %q:\n%s", name, w, out)
+			}
+		}
+		for _, w := range c.mustNot {
+			if strings.Contains(out, w) {
+				t.Errorf("%s: must not contain %q:\n%s", name, w, out)
+			}
+		}
+	}
+	// Every language renders the linked status with the date and no raw key.
+	for _, lang := range i18n.SupportedLangs {
+		out := renderTierAs(t, tmpl, lang, "free", &Data{PatreonLinkEnabled: true}, linked)
+		if !strings.Contains(out, "2026-12-11") {
+			t.Errorf("%s: link date missing:\n%s", lang, out)
+		}
+		for _, bad := range []string{"profile.patreon.", "<no value>", "{{"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("%s: %q in output:\n%s", lang, bad, out)
+			}
+		}
+	}
+}
+
 func TestTierShowsLinkOutcome(t *testing.T) {
 	tmpl := newTierRenderer(t)
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
@@ -130,6 +197,7 @@ func TestTierShowsLinkOutcome(t *testing.T) {
 			"profile.patreon.linkedFree":    "patreon-link-free",
 			"profile.patreon.failed":        "patreon-link-failed",
 			"profile.patreon.linkedPending": "",
+			"profile.patreon.unlinked":      "",
 		} {
 			out := renderTier(t, tmpl, lang, "silver", &Data{PatreonResult: key})
 			// Every result shows its copy; pending most of all, which keeps
@@ -151,7 +219,7 @@ func TestTierShowsLinkOutcome(t *testing.T) {
 				}
 			}
 			if impression == "" && strings.Contains(out, "data-umami-impression") {
-				t.Errorf("%s %s: pending must carry no impression", lang, key)
+				t.Errorf("%s %s: must carry no impression", lang, key)
 			}
 			if strings.Contains(out, "profile.patreon.") {
 				t.Errorf("%s %s: raw key in output:\n%s", lang, key, out)
@@ -165,7 +233,7 @@ func TestTierShowsLinkOutcome(t *testing.T) {
 }
 
 func TestSplitErrKey(t *testing.T) {
-	for _, k := range []string{"profile.patreon.linkedPaid", "profile.patreon.linkedFree", "profile.patreon.linkedPending", "profile.patreon.failed"} {
+	for _, k := range []string{"profile.patreon.linkedPaid", "profile.patreon.linkedFree", "profile.patreon.linkedPending", "profile.patreon.failed", "profile.patreon.unlinked"} {
 		if e, p := splitErrKey(k); e != "" || p != k {
 			t.Errorf("%s: got err=%q patreon=%q", k, e, p)
 		}

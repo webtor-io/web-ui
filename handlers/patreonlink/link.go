@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
@@ -30,6 +31,7 @@ const (
 	keyLinkedFree    = "profile.patreon.linkedFree"
 	keyLinkedPending = "profile.patreon.linkedPending"
 	keyFailed        = "profile.patreon.failed"
+	keyUnlinked      = "profile.patreon.unlinked"
 )
 
 // patreonTimeout bounds the two Patreon calls together; the shared
@@ -45,12 +47,19 @@ type vpUpdater interface {
 	UpdateUserVPIfExists(context.Context, *auth.User) (*vaultModels.UserVP, error)
 }
 
+// signInCache is services/auth's memory of which account a sign-in resolved
+// to.
+type signInCache interface {
+	ForgetPatreonSignIn(patreonUserID string) error
+}
+
 type linker struct {
 	clientID, clientSecret, redirectURI string
 	cl                                  *http.Client
 	db                                  *pg.DB
 	tiers                               tierSource
 	vault                               vpUpdater
+	signIns                             signInCache
 }
 
 func (l *linker) authorizeURL(state string) string {
@@ -65,19 +74,11 @@ func (l *linker) authorizeURL(state string) string {
 }
 
 // complete turns an authorization code into a link between u and the
-// Patreon account that granted it, then syncs the tier the way the Patreon
-// event handler does. It always returns the result key to show; a non-nil
-// error is for the log. Before the link is saved any failure is keyFailed
-// and nothing changes. After it, the key reflects the link: a claims-provider
-// that does not answer is keyLinkedPending with its error (the next page asks
-// it again), and
-// a failed tier or Vault write still reports the tier, since the claims
-// middleware and the Vault page both resync on the next request.
-//
-// ponytail: the userIDs cache in services/auth is not dropped, so for up to
-// 10 minutes a Patreon sign-in still lands on the account the link moved away
-// from. Only dropping it by that account's SuperTokens user id would fix
-// this, and the link flow does not know that id.
+// Patreon account that granted it, then syncs the tier (resync). It always
+// returns the result key to show; a non-nil error is for the log. Before the
+// link is saved any failure is keyFailed and nothing changes. After it, the
+// key reflects the link: a claims-provider that does not answer is
+// keyLinkedPending with its error (the next page asks it again).
 func (l *linker) complete(ctx context.Context, u *auth.User, code string) (string, error) {
 	pctx, cancel := context.WithTimeout(ctx, patreonTimeout)
 	defer cancel()
@@ -92,28 +93,72 @@ func (l *linker) complete(ctx context.Context, u *auth.User, code string) (strin
 	if err := models.LinkPatreon(ctx, l.db, u.ID, p.ID); err != nil {
 		return keyFailed, err
 	}
+	// A Patreon sign-in with the new id must now open u, and one with the id
+	// u held before (a second link from the /donate hint) must stop opening
+	// it.
+	l.forgetSignIn(p.ID)
+	if prev := u.PatreonUserID; prev != nil && *prev != p.ID {
+		l.forgetSignIn(*prev)
+	}
 
-	data, err := l.tiers.Refresh(&claims.Request{Email: u.Email, PatreonUserID: &p.ID})
+	tier, read, err := l.resync(ctx, u, &p.ID)
+	switch {
+	case !read:
+		return keyLinkedPending, err
+	case tier == "" || tier == "free":
+		return keyLinkedFree, err
+	default:
+		return keyLinkedPaid, err
+	}
+}
+
+// unlink undoes a link made with the button on u, then syncs the tier, now
+// read by email alone. It returns keyUnlinked, or "" with a nil error when u
+// was not linked (a second press), or "" with the error when the database
+// failed. After the unlink, an error is a failed tier sync, for the log.
+func (l *linker) unlink(ctx context.Context, u *auth.User) (string, error) {
+	id, err := models.UnlinkPatreon(ctx, l.db, u.ID)
+	if err != nil || id == "" {
+		return "", err
+	}
+	l.forgetSignIn(id)
+	_, _, err = l.resync(ctx, u, nil)
+	return keyUnlinked, err
+}
+
+// forgetSignIn drops services/auth's memory of where a Patreon sign-in with
+// id lands. Failing that only delays the move by up to 10 minutes, so it is
+// logged and the flow goes on.
+func (l *linker) forgetSignIn(id string) {
+	if err := l.signIns.ForgetPatreonSignIn(id); err != nil {
+		log.WithError(err).Warn("patreon link: sign-in cache not dropped, a Patreon sign-in may land on the old account for up to 10 minutes")
+	}
+}
+
+// resync reads u's tier again now that its Patreon id is patreonID (nil once
+// unlinked), writes it and recalculates Vault points, as the Patreon event
+// handler does. Writing the tier here means the next Patreon event does not
+// see a free -> paid step and send the tier welcome a second time. read is
+// false when claims-provider did not answer; nothing is written then. A
+// failed write after the read is returned with the tier: the claims
+// middleware and the Vault page both resync on the next request.
+func (l *linker) resync(ctx context.Context, u *auth.User, patreonID *string) (tier string, read bool, err error) {
+	data, err := l.tiers.Refresh(&claims.Request{Email: u.Email, PatreonUserID: patreonID})
 	if err != nil {
-		return keyLinkedPending, errors.Wrap(err, "failed to read claims after linking")
+		return "", false, errors.Wrap(err, "failed to read claims")
 	}
-	tier := data.GetContext().GetTier().GetName()
-	key := keyLinkedPaid
-	if tier == "" || tier == "free" {
-		key = keyLinkedFree
-	}
-
+	tier = data.GetContext().GetTier().GetName()
 	user, err := models.GetUserByID(ctx, l.db, u.ID)
 	if err != nil {
-		return key, err
+		return tier, true, err
 	}
 	if user == nil {
-		return key, errors.Errorf("user %s not found after linking", u.ID)
+		return tier, true, errors.Errorf("user %s not found", u.ID)
 	}
 	if user.Tier != tier {
 		user.Tier = tier
 		if err := models.UpdateUserTier(ctx, l.db, user); err != nil {
-			return key, errors.Wrap(err, "failed to update tier after linking")
+			return tier, true, errors.Wrap(err, "failed to update tier")
 		}
 	}
 	if l.vault != nil {
@@ -122,10 +167,10 @@ func (l *linker) complete(ctx context.Context, u *auth.User, code string) (strin
 			Email:         user.Email,
 			PatreonUserID: user.PatreonUserID,
 		}); err != nil {
-			return key, errors.Wrap(err, "failed to update vault points after linking")
+			return tier, true, errors.Wrap(err, "failed to update vault points")
 		}
 	}
-	return key, nil
+	return tier, true, nil
 }
 
 // exchange trades the authorization code for an access token. Neither the
