@@ -7,6 +7,7 @@
         {{ if .Claims | isPaid }}
             {{ if eq .Data.WebDAVURL "" }}
                 <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/webdav/url/generate" }}" data-async-target="#webdav">
+                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                     <button type="submit" class="btn btn-soft" data-umami-event="webdav-generate-url">
                         {{ t $.Lang "profile.webdav.generate" }}
                     </button>
@@ -26,6 +27,7 @@
                      destructive — mounted drives stop authenticating. */}}
                 <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/webdav/url/regenerate" }}" data-async-target="#webdav"
                       onsubmit="return confirm({{ t $.Lang "profile.webdav.regenerateWarning" | json }})" class="join w-full mb-4">
+                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                     <input name="token" readonly aria-label="{{ t $.Lang "profile.webdav.title" }}" class="input bg-base-300 border-w-line w-full join-item" value="{{ domain }}{{ .Data.WebDAVURL }}" />
                     <button type="button" onclick="copyWebDAVUrl(event)" class="btn btn-soft join-item" data-umami-event="webdav-copy-url">{{ t $.Lang "profile.webdav.copyUrl" }}</button>
                     <button type="submit" class="btn btn-soft join-item btn-square" title="{{ t $.Lang "profile.webdav.regenerate" }}" aria-label="{{ t $.Lang "profile.webdav.regenerate" }}" data-umami-event="webdav-regenerate-url">
