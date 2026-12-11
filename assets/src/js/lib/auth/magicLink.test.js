@@ -15,9 +15,9 @@ test('a link is "requested here" only when its id matches the stored attempt', (
     assert.equal(linkRequestedHere({}, undefined), false);
 });
 
-function page() {
+function page(headerHTML = '<h1 id="auth-title">Verifying</h1><p id="auth-subtitle">Please wait</p>') {
     const dom = new JSDOM(`<main>
-        <h1 id="auth-title">Verifying</h1><p id="auth-subtitle">Please wait</p>
+        ${headerHTML}
         <div id="magic-link-confirm" class="hidden" data-title="Confirm sign-in" data-subtitle="Read the note">
             <p>other device</p><button type="button">Continue</button>
         </div>
@@ -62,4 +62,20 @@ test('a check that throws (storage blocked) waits for the click too', async () =
     assert.deepEqual(header(el), WAITING);
     el.querySelector('#magic-link-confirm button').click();
     assert.equal(consumed, 1);
+});
+
+// An older template (rolling deploy) has no header ids, or only one of them:
+// the header stays as it is, but the button must still be shown and work.
+test('without both header elements the click still signs in', async () => {
+    for (const headerHTML of ['', '<h1 id="auth-title">Verifying</h1>']) {
+        const el = page(headerHTML);
+        let consumed = 0;
+        await verifyMagicLink(el, async () => false, () => { consumed++; });
+        const box = el.querySelector('#magic-link-confirm');
+        assert.ok(!box.classList.contains('hidden'), `box hidden with header ${JSON.stringify(headerHTML)}`);
+        assert.equal(el.querySelector('#auth-title')?.textContent ?? null, headerHTML ? 'Verifying' : null);
+        box.querySelector('button').click();
+        assert.equal(consumed, 1);
+        assert.equal(el.querySelector('#magic-link-confirm'), null);
+    }
 });
