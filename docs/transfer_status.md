@@ -74,7 +74,9 @@ separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
 `vaulting_idle` (caching or saving, nothing measurable moving, no verdict —
 a reconnecting stats stream, pieces asked for and not arriving) were added
 after the approval; link keys `source_caching` (chain), `source_cached`,
-`source_unavailable` (badge) — added after approval, see "Link".
+`source_unavailable` (badge) — added after approval, see "Link"; and a link's
+copy in Vault, `link_copying`, `link_copied`, `link_copy_failed` (badge) —
+added after approval, see "A link's copy in Vault".
 
 **Transitions.** The two participants leave differently. **The swarm** is
 held: `statusview.Hold` — one per status stream (`viewEnv.hold`) — keeps it
@@ -383,7 +385,8 @@ this says nothing about the torrent itself). Review: `?debug_status=caching&prog
 
 ## Link: source ▸ cache ▸ you (2026-12-05)
 
-A web link's ID (`links.Is`) has no swarm and no Vault. link-seeder serves the
+A web link's ID (`links.Is`) has no swarm, and Vault only for its copy (see
+"A link's copy in Vault"). link-seeder serves the
 same `?stats` SSE stream as a seeder, and its frame carries
 `api.EventData.Source` (`{host, state, rate, checked_at}`), what the source
 reports (a seeder's frame has none). web-ui knows a link by its ID's class
@@ -482,6 +485,28 @@ web-ui left behind draws those wrong states on every link page in prod until
 it catches up (spec §7). Rollback is the mirror: web-ui goes below this change
 only together with link-seeder (spec §7); link-seeder alone can roll back at any
 time, because the new web-ui reads its 404 as `status_unknown`.
+
+### A link's copy in Vault (url-import Э3)
+
+A link pledged to Vault (`LINK_VAULT`, docs/vault.md "Links (url-import Э3)")
+has Vault's states, and they come before the source's, as a torrent's do
+(`statusview.linkCopyKey`): link-seeder's frames read the source without `~v`
+and say `gone` for a file the source removed, while the copy plays.
+
+| Key | Mode | Meaning |
+|---|---|---|
+| `link_copying` | badge, Vault, pulsing | Vault saves the file (`vaulting`, or queued: `vault_waiting`) — "Сохраняем копию в Vault"; until the copy is there the viewer reads the source |
+| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "В Vault" / "Vaulted" (`resource.status.vaulted`). Hint `link.vaultCopiedHint`. No word of the source's, not even "removed". With a viewer on the chain, Vault's node "saved" stands in the source's slot |
+| `link_copy_failed` | badge, warn | Vault's last attempt failed (the source did not give the file), Vault retries; hint `link.vaultFailed` |
+
+The copy is served by Vault's `~v` mod, which rest-api adds to the export
+address of a link whose copy Vault keeps; web-ui never builds or sees it. An
+address given out before the copy existed reads the source until the page is
+reloaded. The status reads Vault for a link whenever Vault is configured,
+whatever `LINK_VAULT` says: copies keep playing with new pledges closed.
+Preview: `?debug_status=vaulting|vaulted|vault_failed&link=1&host=files.example.org`,
+`vaulted_on=2026-12-20` dates the copy (queries in
+`handlers/resource/debug_states_test.go`).
 
 ## Your speed and the plan limit (2026-09)
 

@@ -21,6 +21,9 @@ func TestPledgeErrKeys(t *testing.T) {
 		{errors.Wrap(vault.ErrPrivateNoRecord, "pledge refused"), "error.vault_private_no_record"},
 		{errors.Wrap(vault.ErrInsufficientVP, "pledge refused"), "vault.noPoints"},
 		{&api.PrivateError{Status: http.StatusForbidden, Code: api.CodePrivateUnavailable}, "error.private.unavailable"},
+		{errors.Wrap(vault.ErrLinkNoVault, "pledge"), "link.vaultOff"},
+		{errors.Wrap(vault.ErrLinkInsecure, "pledge"), "link.vaultInsecure"},
+		{vault.ErrLinkClipNoCopy, "link.vaultClipNoCopy"},
 	} {
 		if got := web.ClassifyError(pledgeErr(c.err)); got != c.want {
 			t.Errorf("ClassifyError(pledgeErr(%v)) = %q, want %q", c.err, got, c.want)

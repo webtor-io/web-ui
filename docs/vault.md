@@ -474,6 +474,16 @@ Two guards, because a lowered balance ends in content deleted from S3:
 Every run logs `balance resync done` with `checked` / `changed` / `lowered`.
 
 
-## Links before stage Э3
+## Links (url-import Э3)
 
-A link (a resource whose ID is of the link class, `links.Is`) is not saved to Vault yet: no copy of its file is made, and the Vault run would fail on `source.torrent`. `Vault.GetOrCreateResource` refuses it first, before rest-api and the database, with `ErrLinkNoVault`, for an ID in any case (the site does not lower it). The JSON API answers 422 `link_vault`; the site, `link.vaultOff`. The resource page draws neither `#pledge-button` nor the pledge modal for a link. Stage Э3 lifts the refusal under `LINK_VAULT`.
+A link (a resource whose ID is of the link class, `links.Is`) is pledged only under `LINK_VAULT` (flag `link-vault`), with Vault configured (`vault.Configured`: `VAULT_SERVICE_HOST`, the predicate `vault.NewApi` and so `vault.New` are nil by). Without Vault the flag changes nothing: no pledge slot on a link's page, no ToS 12.5 (`linkVaultEnabled`). `vault.New` says which at start, with Vault or without: `link vault: on`, `link vault: off, LINK_VAULT is not set` or `link vault: off, LINK_VAULT is set but Vault is not configured` (`common.LinkVault`). Without it `Vault.GetOrCreateResource` refuses a link first, before rest-api and the database, with `ErrLinkNoVault`: the JSON API answers 422 `link_vault`, the site `link.vaultOff`.
+
+A link's ID with upper-case letters is "not found" before rest-api is asked: the site does not lower the ID, and the Vault worker would take such an ID for a torrent's.
+
+The resource is read with `GetResourceWithLink`, and one rule judges it, `vault.LinkRefusal`: no `link` field (rest-api below Э2, or rolled back) → `link_vault`; a link read over `http` → `link_insecure` (anyone on the way could have swapped the file); a clip without `strong` → `link_clip_nocopy` (a copy could join two different files). A link that passes goes the torrent's way: VP by its `size`, its name, no seal.
+
+The resource page draws the pledge button, or in its place the line `link.vaultInsecure` / `link.vaultClipNoCopy` (`ExtendedResource.LinkVaultKey`, template `resource/pledge_button`, the same on the server-rendered slot and on its async refresh). Without `LINK_VAULT` a link's page has neither `#pledge-button` nor the pledge modal. A link's pledge modal adds `link.vaultPledge`: what a Vault copy is, kept while pledges support it.
+
+The copy is served by the `~v` mod, not by web-ui. rest-api adds `~v/<name>` to the export address of a file of a link whose copy Vault keeps; THP hands such a read to Vault's mod listener (Service `vault-mod`), which answers 302 to s3-cache, or back to the source. An address given out before the copy existed goes to the source until the page is reloaded. web-ui neither builds nor parses `~v` and never sees the copy's address.
+
+The switch: `LINK_VAULT=false` closes new pledges of links, and the copies already made keep playing. `LINK_VAULT` without the mod is not supported: the pledge would be taken with nobody to serve the copy (contract v2 §6.5).

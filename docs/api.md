@@ -58,7 +58,7 @@ Base URL: `https://webtor.io/api/v1` (or `https://api.webtor.io/v1`, see
 | `PATCH` | `/library/{id}` | `api:write` | Rename the entry |
 | `DELETE` | `/library/{id}` | `api:write` | Remove from the library; `409 conflict` for your upload: delete it on its page |
 | `GET` | `/vault` | `api:read` | Points, content counters, pledges |
-| `POST` | `/vault/pledges` | `api:write` | Pledge to a resource. Pledging an upload closes it for writing for good; its pledge cannot be removed through the API — delete the upload on the site to get the points back. Files that are not fully uploaded yet are dropped. A link (a resource of the link class) answers 422 `link_vault`: no copy of a link is made yet |
+| `POST` | `/vault/pledges` | `api:write` | Pledge to a resource. Pledging an upload closes it for writing for good; its pledge cannot be removed through the API — delete the upload on the site to get the points back. Files that are not fully uploaded yet are dropped. A link (a resource of the link class) answers 422 `link_vault` where this server makes no copies of links (`LINK_VAULT` off), `link_insecure` for a link read over http, `link_clip_nocopy` for a clip without a strong validator; any other link is pledged as a torrent is, VP by its size |
 | `GET` | `/vault/pledges/{id}` | `api:read` | One pledge, with transfer status and progress |
 | `DELETE` | `/vault/pledges/{id}` | `api:write` | Claim points back |
 | `GET` | `/profile` | `api:read` | User, tier, scopes, preferences |
@@ -158,7 +158,9 @@ it; a client that does not know a reason acts on the code alone.
 | `private_tracker_refused` | 422 | Your tracker refused the key in your magnet. `reason` is the class of the refusal: `key`, `account`, `unregistered`, `client`, `other` |
 | `private_unavailable` | 422 / 403 | This deployment does not serve private torrents: 422 on store, 403 on access (`POST /vault/pledges` included) |
 | `private_verify_unavailable` | 503 | Your tracker could not be asked now; `Retry-After` says when to try again |
-| `link_vault` | 422 | `POST /vault/pledges` for a link: no copy of a link is made on this server yet |
+| `link_vault` | 422 | `POST /vault/pledges` for a link where this server makes no copies of links (`LINK_VAULT` off) |
+| `link_insecure` | 422 | `POST /vault/pledges` for a link read over http: a Vault copy is made only from https |
+| `link_clip_nocopy` | 422 | `POST /vault/pledges` for a clip without a strong validator: a copy could join two different files |
 | `store_outdated` | 503 | Private torrents cannot be checked right now; try again later |
 | `rate_limited` | 429 | Too many requests with this key, or rest-api's limit on tracker checks; `Retry-After` says how long to wait |
 | `upstream_error` | 502 | The services behind this one failed |

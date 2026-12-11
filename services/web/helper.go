@@ -24,6 +24,7 @@ import (
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/platforms"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/vault"
 
 	"github.com/gin-gonic/gin"
 	"github.com/urfave/cli"
@@ -204,28 +205,31 @@ type Helper struct {
 	embedEnabled   bool
 	uploadsEnabled bool
 	linksEnabled   bool
-	sites          *platforms.List
-	demo           []common.DemoExample
+	// linkVaultEnabled: LINK_VAULT with Vault, see LinkVaultEnabled.
+	linkVaultEnabled bool
+	sites            *platforms.List
+	demo             []common.DemoExample
 }
 
 // NewHelper reads its flags; demo is DEMO_EXAMPLES as common.DemoExamples
 // read it at start, once for the helper and the resource handler.
 func NewHelper(c *cli.Context, sites *platforms.List, demo []common.DemoExample) *Helper {
 	return &Helper{
-		demoMagnet:     c.String(common.DemoMagnetFlag),
-		demoTorrent:    c.String(common.DemoTorrentFlag),
-		assetsHost:     c.String(static.AssetsHostFlag),
-		assetsPath:     c.String(static.AssetsPathFlag),
-		useAbuseStore:  c.Bool(abuse_store.UseFlag),
-		domain:         c.String(common.DomainFlag),
-		ah:             static.NewAssetHashes(c.String(static.AssetsPathFlag)),
-		useSuperTokens: c.String(auth.SupertokensHostFlag) != "",
-		apiDocsURL:     libapi.PublicEndpoint(c) + "/docs/index.html",
-		embedEnabled:   embed.Enabled(c),
-		uploadsEnabled: uploads.Enabled(c),
-		linksEnabled:   c.Bool(common.LinksFlag),
-		sites:          sites,
-		demo:           demo,
+		demoMagnet:       c.String(common.DemoMagnetFlag),
+		demoTorrent:      c.String(common.DemoTorrentFlag),
+		assetsHost:       c.String(static.AssetsHostFlag),
+		assetsPath:       c.String(static.AssetsPathFlag),
+		useAbuseStore:    c.Bool(abuse_store.UseFlag),
+		domain:           c.String(common.DomainFlag),
+		ah:               static.NewAssetHashes(c.String(static.AssetsPathFlag)),
+		useSuperTokens:   c.String(auth.SupertokensHostFlag) != "",
+		apiDocsURL:       libapi.PublicEndpoint(c) + "/docs/index.html",
+		embedEnabled:     embed.Enabled(c),
+		uploadsEnabled:   uploads.Enabled(c),
+		linksEnabled:     c.Bool(common.LinksFlag),
+		linkVaultEnabled: c.Bool(common.LinkVaultFlag) && vault.Configured(c),
+		sites:            sites,
+		demo:             demo,
 	}
 }
 
@@ -239,6 +243,14 @@ func (s *Helper) UploadsEnabled() bool {
 // Template usage: {{ if linksEnabled }}
 func (s *Helper) LinksEnabled() bool {
 	return s.linksEnabled
+}
+
+// LinkVaultEnabled: LINK_VAULT with Vault configured: links may be saved to
+// Vault here (url-import Э3). The flag without Vault changes nothing; the
+// start line is vault.New's (common.LinkVault).
+// Template usage: {{ if linkVaultEnabled }}
+func (s *Helper) LinkVaultEnabled() bool {
+	return s.linkVaultEnabled
 }
 
 // PlatformSites: the platforms the site names now, in list order

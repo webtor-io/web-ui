@@ -664,7 +664,8 @@ func TestStatusViewCountsTheLinkKeys(t *testing.T) {
 	old := std
 	std = s
 	defer func() { std = old }()
-	for _, k := range []string{statusview.KeySourceCaching, statusview.KeySourceCached, statusview.KeySourceUnavailable} {
+	for _, k := range []string{statusview.KeySourceCaching, statusview.KeySourceCached, statusview.KeySourceUnavailable,
+		statusview.KeyLinkCopying, statusview.KeyLinkCopied, statusview.KeyLinkCopyFailed} {
 		StatusView(k, statusview.ModeBadge)
 		if got := testutil.ToFloat64(s.statusView.WithLabelValues(k, statusview.ModeBadge)); got != 1 {
 			t.Errorf("%s: %v", k, got)

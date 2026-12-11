@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/services/uploads"
 )
 
@@ -33,6 +34,12 @@ type VaultPledgeAddForm struct {
 	// button.
 	UploadEmpty      bool
 	UploadIncomplete bool
+}
+
+// Link: the pledge is a link's, whose modal says what its Vault copy is
+// (url-import Э3).
+func (f *VaultPledgeAddForm) Link() bool {
+	return links.Is(f.ResourceID)
 }
 
 // uploadPledgeState is what the pledge modal says of the owner's upload r

@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 // newTestStatsWatch watches rid: every connect succeeds with a fresh stream
@@ -226,6 +228,24 @@ func TestStatsWatch_LinkHasNoSwarmVerdicts(t *testing.T) {
 	st := w.status(nil, nil, t0.Add(41*time.Second))
 	if st.State != "caching" || st.NoSeeders || st.Paused || st.Checking || !st.link || st.sourceState != "ok" || st.host != "files.example.org" {
 		t.Errorf("%+v", st)
+	}
+}
+
+// A link's copy (url-import Э3): Vault's state over the source's frames, the
+// source's host and word kept for the details.
+func TestStatsWatch_LinkCopy(t *testing.T) {
+	w, _, t0 := openLinkWatch(t)
+	w.frame(linkFrame(43, "gone", 0), t0)
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	st := w.status(&vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, nil, t0.Add(time.Second))
+	if st.State != "vaulted" || !st.link || st.host != "files.example.org" || st.sourceState != "gone" || st.viewTorrent(false).VaultedOn != "2026-12-20" {
+		t.Errorf("copied: %+v", st)
+	}
+	if st := w.status(&vaultModels.Resource{Funded: true}, &vault.Resource{Status: vault.StatusFailed}, t0.Add(time.Second)); st.State != "vault_failed" || !st.link {
+		t.Errorf("failed: %+v", st)
+	}
+	if st := w.status(nil, nil, t0.Add(time.Second)); st.State != "caching" || st.sourceState != "gone" {
+		t.Errorf("no copy: %+v", st)
 	}
 }
 

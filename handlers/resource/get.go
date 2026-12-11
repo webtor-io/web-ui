@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 
 	"github.com/gin-gonic/gin"
@@ -245,6 +246,16 @@ func (d *GetData) ShownName() string {
 // title says no file of it.
 func (r *ExtendedResource) IsClip() bool {
 	return r.Link != nil && r.Link.Kind == api.LinkKindClip
+}
+
+// LinkVaultKey is the text a link's page says instead of the pledge button:
+// why no Vault copy of it is made (vault.LinkRefusal). "" for a torrent and
+// for a link that may be pledged.
+func (r *ExtendedResource) LinkVaultKey() string {
+	if r.Link == nil {
+		return ""
+	}
+	return vault.LinkRefusalKey(vault.LinkRefusal(r.Link))
 }
 
 func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, error) {

@@ -1063,6 +1063,8 @@ test('player cause: the other cause the view names for a wait, none for the cap 
         // A link's source: refusing is the source's wait (a plan would not end it); the rest is flow.
         source_caching: '', source_cached: '', source_unavailable: 'source_unavailable', source_unavailable_chain: 'source_unavailable',
         source_unavailable_whole: 'source_unavailable',
+        // A link's copy in Vault: no wait of the viewer's.
+        link_copying: '', link_copied: '', link_copy_failed: '',
     };
     assert.deepEqual(Object.keys(expected).sort(), Object.keys(byDesign).sort(), 'every design classified');
     for (const [design, cause] of Object.entries(expected)) {

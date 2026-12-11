@@ -155,6 +155,22 @@ func TestTranscodeURLFromVOD(t *testing.T) {
 	}
 }
 
+// A link with a copy in Vault (url-import Э3): rest-api puts ~v/<name> right
+// after the file and the other mods after it. The fallback from nginx-vod and
+// the transcoder's session cut at ~vod/ and ~hls/, never at ~v/: the
+// transcoder reads the copy through the same mod.
+func TestTranscodeURLFromVODKeepsTheVaultMod(t *testing.T) {
+	file := "https://thp.test/link/a71016d624820123456789abcdef0123456789ab/b.mp4~v/b.mp4"
+	q := "?api-key=K&token=T"
+	got, err := transcodeURLFromVOD(file + "~vod/hls/54e2e4589dae9c8f230b0cabd55e211ddb9fc9f1/index.m3u8" + q)
+	if err != nil || got != file+"~hls/index.m3u8"+q {
+		t.Errorf("fallback %q, %v", got, err)
+	}
+	if base, err := sessionBaseURL(file + "~hls/index.m3u8" + q); err != nil || base != file+"~hls"+q {
+		t.Errorf("session base %q, %v", base, err)
+	}
+}
+
 // The rerouted MP4 opens a transcoder session like any MKV: the session is
 // asked for at the file's ~hls, with the start's declaration.
 func TestRerouteOpensATranscoderSession(t *testing.T) {

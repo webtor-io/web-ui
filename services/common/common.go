@@ -465,6 +465,26 @@ func Links(c *cli.Context) bool {
 	return true
 }
 
+// LinkVaultFlag answers "is a link's copy served here?" (LINK_VAULT): Vault's
+// ~v mod, thp's v entry and rest-api's VAULT_URL (url-import Э3). web-ui
+// cannot check them, so the flag says it; without Vault it changes nothing.
+const LinkVaultFlag = "link-vault"
+
+// LinkVault is LINK_VAULT where Vault is configured (vault: vault.New is not
+// nil), and says so at start.
+func LinkVault(c *cli.Context, vault bool) bool {
+	if !c.Bool(LinkVaultFlag) {
+		log.Info("link vault: off, LINK_VAULT is not set")
+		return false
+	}
+	if !vault {
+		log.Info("link vault: off, LINK_VAULT is set but Vault is not configured")
+		return false
+	}
+	log.Info("link vault: on")
+	return true
+}
+
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	f = append(f,
 		cli.StringFlag{
@@ -619,6 +639,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Name:   LinksFlag,
 			Usage:  "pass http(s) links typed into the form to rest-api, which opens the torrent behind them",
 			EnvVar: "LINKS",
+		},
+		cli.BoolFlag{
+			Name:   LinkVaultFlag,
+			Usage:  "a link resource may be saved to Vault: only where Vault's ~v mod serves its copy (url-import Э3)",
+			EnvVar: "LINK_VAULT",
 		},
 		cli.BoolFlag{
 			Name:   DisableAPIFlag,

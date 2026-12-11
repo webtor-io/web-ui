@@ -50,6 +50,10 @@ var debugStateQueries = map[string]string{
 	"source_caching":     "debug_status=caching&progress=43&rate=3355443&user_rate=1153434&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
 	"source_cached":      "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
 	"source_unavailable": "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=unreachable&debug_pieces=half",
+
+	"link_copying":     "debug_status=vaulting&progress=40&viewer=zero&link=1&host=files.example.org&source_state=ok",
+	"link_copied":      "debug_status=vaulted&viewer=zero&link=1&host=files.example.org&source_state=gone&vaulted_on=2026-12-20",
+	"link_copy_failed": "debug_status=vault_failed&progress=37&viewer=zero&link=1&host=files.example.org&source_state=ok",
 }
 
 // debugHatched are the states whose preview hatches the pieces nobody has.
@@ -116,5 +120,18 @@ func TestDebugStatus_LinkStates(t *testing.T) {
 				t.Errorf("key %v, node %v", get(m, "view", "key"), get(m, "view", "nodes", 0, "kind"))
 			}
 		})
+	}
+}
+
+// A link's copy is dated on the preview too (vaulted_on), as the page dates
+// it from Vault's row.
+func TestDebugStatus_LinkCopyIsDated(t *testing.T) {
+	srv := statusServer(t, &Handler{}, "free", "5M")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1&"+debugStateQueries["link_copied"])
+	m := until(t, msgs, 3*time.Second, "the preview", func(m map[string]any) bool { return m["view"] != nil })
+	if got := get(m, "view", "badge", "label"); got != "Vault copy of 2026-12-20" {
+		t.Errorf("badge %v", got)
 	}
 }

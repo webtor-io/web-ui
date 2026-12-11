@@ -387,6 +387,15 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			badge: "muted down В кэше 43%", bar: Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "source_unavailable", in: anonFree(linkBar(linkT("caching", 43, 0, "unreachable")), zero), key: KeySourceUnavailable,
 			badge: "err warn Источник недоступен · сайт не отвечает", bar: Bar{Mode: "pieces", Tone: "flow"}, hint: "Сайт не ответил."},
+		// A link's copy in Vault (url-import Э3), added after the approval.
+		{design: "link_copying", in: anonFree(linkT("vaulting", 40, 0, "ok"), zero), key: KeyLinkCopying,
+			badge: "vault up+ Сохраняем копию в Vault", bar: Bar{Mode: "divider"}},
+		{design: "link_copied", in: anonFree(func() Torrent { tr := linkT("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), zero), key: KeyLinkCopied,
+			badge: "vault vault Копия в Vault от 2026-12-20", bar: Bar{Mode: "divider"},
+			hint: "Файл открывается из копии, даже если источник его изменит или удалит."},
+		{design: "link_copy_failed", in: anonFree(linkT("vault_failed", 37, 0, "ok"), zero), key: KeyLinkCopyFailed,
+			badge: "warn warn Перенос не удался, повторяем", bar: Bar{Mode: "divider"},
+			hint: "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -462,6 +471,7 @@ func TestDesignHasEveryState(t *testing.T) {
 		KeyCachedFlow, KeyCachedTier, KeyCached, KeyPaused, KeyNoSeed, KeyMissingIdle, KeyIdleTorrent, KeyUnknown,
 		KeyVaulting, KeyVaultingOnly, KeyVaultingIdle, KeyVaulted, KeyVaultedTier, KeyVaultedIdle, KeyVaultWait,
 		KeyVaultMissing, KeyVaultFailed, KeySourceCaching, KeySourceCached, KeySourceUnavailable,
+		KeyLinkCopying, KeyLinkCopied, KeyLinkCopyFailed,
 		// KeyTier is never shown as it is: the page refines it.
 		"tier_dl", "stream_ok", "stream_stall", "stream_over"} {
 		if !have[k] {
@@ -1447,13 +1457,16 @@ func TestBuild_AllLocalesAllStates(t *testing.T) {
 		{Torrent: Torrent{State: "vault_failed", Progress: 4}, Viewer: zero},
 		{Torrent: Torrent{State: "unknown"}, Viewer: zero},
 		{Torrent: Torrent{State: "idle", SwarmKnown: true, Seeders: 21, Leechers: 2}, Viewer: zero},
+		{Torrent: linkT("vaulting", 40, 0, "ok"), Viewer: zero},
+		{Torrent: func() Torrent { tr := linkT("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), Viewer: zero},
+		{Torrent: linkT("vault_failed", 37, 0, "ok"), Viewer: zero},
 	}
 	for _, lang := range i18n.SupportedLangs {
 		for _, in := range states {
 			in.Lang, in.Loc, in.Offers, in.ClaimCapMbps = lang, loc(lang), liveOffers(), 5
 			v := Build(in)
 			b, _ := json.Marshal(v)
-			if strings.Contains(string(b), "resource.status.") || strings.Contains(string(b), "offer.") || strings.Contains(string(b), "action.") {
+			if strings.Contains(string(b), "resource.status.") || strings.Contains(string(b), "offer.") || strings.Contains(string(b), "action.") || strings.Contains(string(b), "link.vault") {
 				t.Errorf("%s %s: a raw key: %s", lang, v.Key, b)
 			}
 			if v.Badge.Label == "" {
@@ -1795,6 +1808,43 @@ func TestBuild_ClipThatKeepsNothing(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A link's copy in Vault (url-import Э3): Vault's facts come before the
+// source's, as a torrent's do -- a copy whose source is gone reads as the
+// copy, not as "source unavailable".
+func TestBuild_LinkCopy(t *testing.T) {
+	copied := func(src, on string) Torrent { tr := linkT("vaulted", 0, 0, src); tr.VaultedOn = on; return tr }
+	const kept = "Файл открывается из копии, даже если источник его изменит или удалит."
+	for _, c := range []struct {
+		name             string
+		tr               Torrent
+		key, badge, hint string
+	}{
+		{"Vault saves it", linkT("vaulting", 40, 0, "ok"), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
+		{"queued", linkT("vault_waiting", 0, 0, ""), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
+		{"kept, the source gone", copied("gone", "2026-12-20"), KeyLinkCopied, "vault vault Копия в Vault от 2026-12-20", kept},
+		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault В Vault", kept},
+		{"failed, the source refuses", linkT("vault_failed", 37, 0, "unreachable"), KeyLinkCopyFailed,
+			"warn warn Перенос не удался, повторяем", "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
+	} {
+		v := Build(anonFree(c.tr, zero))
+		if v.Key != c.key || badge(v) != c.badge || nb(v.Hint) != c.hint {
+			t.Errorf("%s: %s | %s | %q, want %s | %s | %q", c.name, v.Key, badge(v), nb(v.Hint), c.key, c.badge, c.hint)
+		}
+	}
+	// The viewer reading the copy: Vault's node, no source on the chain.
+	v := Build(anonFree(copied("gone", "2026-12-20"), flowing(9)))
+	if v.Mode != ModeChain || v.Nodes[0].Show || v.Nodes[1].Kind != "vault" || v.Nodes[1].Value != "сохранено" || nb(v.Details.Rows[1].Sub) != kept {
+		t.Errorf("reading the copy: %s; details %+v", chain(v), v.Details.Rows[1])
+	}
+	// Unchanged: no copy -- the source's word; a torrent's copy -- its own keys.
+	if k := Build(anonFree(linkT("caching", 43, 0, "gone"), zero)).Key; k != KeySourceUnavailable {
+		t.Errorf("no copy, the source gone: %s", k)
+	}
+	if k := Build(anonFree(Torrent{State: "vaulted"}, zero)).Key; k != KeyVaultedIdle {
+		t.Errorf("a torrent kept: %s", k)
 	}
 }
 

@@ -14,6 +14,8 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
 	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.sourceLabel",
 	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff",
+	"link.vaultPledge", "link.vaultInsecure", "link.vaultClipNoCopy", "link.vaultCopying", "link.vaultCopied",
+	"link.vaultCopiedHint", "link.vaultFailed",
 	"link.clip_unavailable", "link.clip_noformat", "link.clip_broken", "link.severalClips",
 	"library.links", "library.links.empty", "library.links.removeConfirm", "support.linkAccepted"}
 
@@ -22,21 +24,23 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	if len(locales) != 12 {
 		t.Fatalf("%d locales, want 12", len(locales))
 	}
-	// ponytail: only en and ru are checked for "Webtor searches"; the other ten locales have no regexp yet.
-	finds := map[string]*regexp.Regexp{"en": regexp.MustCompile(`(?i)\bsearch|\bfind`), "ru": regexp.MustCompile(`(?i)ищ|наход`)}
+	// Webtor does not search, and a Vault copy is kept while pledges support it, never "permanent" (owner, 09.12).
+	// ponytail: only en and ru are checked; the other ten locales have no regexp yet.
+	banned := map[string]*regexp.Regexp{"en": regexp.MustCompile(`(?i)\bsearch|\bfind|\bpermanent`), "ru": regexp.MustCompile(`(?i)ищ|наход|постоянн`)}
 	for lang, msgs := range locales {
 		for _, k := range linkKeys {
 			v := msgs[k]
-			// link.source carries exactly one {{.Host}}; no other text has a placeholder.
+			// link.source carries exactly one {{.Host}}, link.vaultCopied one {{.Date}}; no other text has a placeholder.
+			ph := map[string]string{"link.source": "{{.Host}}", "link.vaultCopied": "{{.Date}}"}[k]
 			want := 0
-			if k == "link.source" {
+			if ph != "" {
 				want = 1
 			}
-			if strings.TrimSpace(v) == "" || strings.Count(v, "{{") != want || (want == 1 && strings.Count(v, "{{.Host}}") != 1) {
+			if strings.TrimSpace(v) == "" || strings.Count(v, "{{") != want || (want == 1 && strings.Count(v, ph) != 1) {
 				t.Errorf("%s: %s = %q", lang, k, v)
 			}
-			if re := finds[lang]; re != nil && re.MatchString(v) {
-				t.Errorf("%s: %s says Webtor searches: %q", lang, k, v)
+			if re := banned[lang]; re != nil && re.MatchString(v) {
+				t.Errorf("%s: %s says Webtor searches or the copy is permanent: %q", lang, k, v)
 			}
 		}
 		if !strings.Contains(msgs["link.ownFile"], msgs["resource.upload"]) {
@@ -54,7 +58,7 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	}
 	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile",
 		"link.badge", "link.source", "link.newVersion", "link.clip_unavailable", "link.clip_noformat", "link.clip_broken",
-		"link.severalClips", "library.links"} {
+		"link.severalClips", "library.links", "link.vaultPledge", "link.vaultCopying", "link.vaultCopied"} {
 		if s, _ := en["@"+k].(string); s == "" {
 			t.Errorf("en: no @%s for translators", k)
 		}

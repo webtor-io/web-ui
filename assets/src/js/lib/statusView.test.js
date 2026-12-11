@@ -19,7 +19,7 @@ const RID = '08ada5a7a6183aae1e09d831df6748d566095a10';
 const dom = new JSDOM(`<!doctype html><html lang="ru"><body>${PAGE}
 <div id="content"><div id="file" data-status-file="/Sintel/Sintel.mkv"><video></video></div></div>
 <div id="grace-cta" data-upsell-surface="grace" class="hidden"></div>
-</body></html>`, { url: `https://webtor.io/ru/${RID}?file=%2FSintel%2FSintel.mkv&debug_status=caching&viewer=zero` });
+</body></html>`, { url: `https://webtor.io/ru/${RID}?file=%2FSintel%2FSintel.mkv&debug_status=caching&viewer=zero&vaulted_on=2026-12-20` });
 global.window = dom.window;
 global.document = dom.window.document;
 global.CustomEvent = dom.window.CustomEvent;
@@ -118,6 +118,7 @@ test('one stream, for the view and the viewer, on the file the page is on', () =
     assert.equal(u.searchParams.get('file'), '/Sintel/Sintel.mkv', 'the ETA prices this file');
     assert.equal(u.searchParams.get('debug_status'), 'caching', 'dev preview params ride along');
     assert.equal(u.searchParams.get('viewer'), 'zero');
+    assert.equal(u.searchParams.get('vaulted_on'), '2026-12-20', 'a link copy\'s date too');
     assert.equal(sources.length, 1);
 });
 
