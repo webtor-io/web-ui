@@ -555,8 +555,9 @@ var ErrLinkInsecure = errors.New("a Vault copy of a link is made only from https
 // link field rest-api sent: none at all, then https. nil: the link may be
 // pledged. A clip without a strong validator is pledged too (owner,
 // 2026-12-11): Vault copies it in one go and starts over on a break, never
-// resuming a tail that could come from another encode (vault's
-// feat/clip-copy-no-resume, deployed before this).
+// resuming a tail that could come from another encode (vault c4bb6d2,
+// image sha-76fc9b3), and link-seeder checks the version at every locator
+// it reads the clip from (link-seeder 881e3090, image sha-881e309).
 func LinkRefusal(l *api.ResourceLink) error {
 	switch {
 	case l == nil:
