@@ -196,7 +196,10 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
   writes no pieces, so the panel draws no cache for it (ruling R13):
   `statusview.Torrent.Clip` and `Strong` from rest-api's link (the page's on
   SSR; the stream reads `GET /resource/<ID>` on each open of link-seeder's
-  `?stats`). See docs/transfer_status.md, "A clip that keeps nothing".
+  `?stats`). The exception is a clip whose copy Vault keeps (`vaulted`): the
+  viewer reads the copy, so the panel draws Vault's node and its details row,
+  as for any link (`keepsNothing` is false there). See
+  docs/transfer_status.md, "A clip that keeps nothing".
 - **A complaint by the post's address.** The letter's `Source key` is a direct
   file's key (`links.SourceKey`); a clip's versions cannot be found by it. A
   complaint by the Webtor page (the ID) bans as any link's. For a letter with
@@ -387,8 +390,10 @@ refused (`ErrLinkNoVault`, 422 `link_vault`, `link.vaultOff`) and the page draws
 neither the pledge button nor the modal. Under it `vault.LinkRefusal` refuses a
 link read over http, and the page says why in place of the button. A clip
 without a strong validator is pledged too (since 2026-12-11): Vault copies it
-in one go and starts over on a break, never resuming (docs/vault.md). The copy is served by Vault's `~v` mod, which
-web-ui never builds or sees: docs/vault.md, "Links (url-import Э3)".
+in one go and starts over on a break, never resuming (vault c4bb6d2, image
+`sha-76fc9b3`; the rollout order and the rollback are in docs/vault.md). The
+copy is served by Vault's `~v` mod, which web-ui never builds or sees:
+docs/vault.md, "Links (url-import Э3)".
 
 A link's status reads Vault whenever Vault is configured, not by `LINK_VAULT`:
 copies play with the flag off (pledges closed, rollback step 1, `web-ui-alt`
