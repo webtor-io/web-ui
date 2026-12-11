@@ -314,5 +314,15 @@ func TestPledgeSlotWrapsItsLine(t *testing.T) {
 		if !strings.Contains(" "+m[1]+" ", " max-w-full ") {
 			t.Errorf("link=%v: #pledge-button class %q: a refusal line would not wrap", link != nil, m[1])
 		}
+		// The link's report button sits in the same wrapping row on a phone:
+		// without max-w-full its group ran 5.4 px past the card (es, 320 px).
+		if link != nil {
+			r := report.FindStringSubmatch(execute(t, tpl, "main", pageContext("en", gd)))
+			if r == nil || !strings.Contains(" "+r[1]+" ", " max-w-full ") {
+				t.Errorf("link's report group %q: want max-w-full", r)
+			}
+		}
 	}
 }
+
+var report = regexp.MustCompile(`<div class="([^"]*)">\s*<a href="[^"]*/support\?cause=2&`)
