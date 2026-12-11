@@ -383,8 +383,9 @@ only reports.
 A link is saved to Vault only under `LINK_VAULT`; without it the pledge is
 refused (`ErrLinkNoVault`, 422 `link_vault`, `link.vaultOff`) and the page draws
 neither the pledge button nor the modal. Under it `vault.LinkRefusal` refuses a
-link read over http and a clip without a strong validator, and the page says
-why in place of the button. The copy is served by Vault's `~v` mod, which
+link read over http, and the page says why in place of the button. A clip
+without a strong validator is pledged too (since 2026-12-11): Vault copies it
+in one go and starts over on a break, never resuming (docs/vault.md). The copy is served by Vault's `~v` mod, which
 web-ui never builds or sees: docs/vault.md, "Links (url-import Э3)".
 
 A link's status reads Vault whenever Vault is configured, not by `LINK_VAULT`:

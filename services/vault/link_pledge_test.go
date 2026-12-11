@@ -19,8 +19,9 @@ import (
 	"github.com/webtor-io/web-ui/services/common"
 )
 
-// One rule for a link's Vault copy (url-import Э3): https first, then a
-// clip's strong validator; the site's key of each refusal.
+// One rule for a link's Vault copy (url-import Э3): a link field, then https;
+// the site's key of each refusal. A clip without a strong validator is
+// pledged (owner, 2026-12-11: Vault copies it without resuming).
 func TestLinkRefusal(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -32,7 +33,7 @@ func TestLinkRefusal(t *testing.T) {
 		{"https file", &api.ResourceLink{Kind: "direct", Secure: true}, nil, ""},
 		{"http file", &api.ResourceLink{Kind: "direct", Strong: true}, ErrLinkInsecure, "link.vaultInsecure"},
 		{"strong clip", &api.ResourceLink{Kind: api.LinkKindClip, Secure: true, Strong: true}, nil, ""},
-		{"clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip, Secure: true}, ErrLinkClipNoCopy, "link.vaultClipNoCopy"},
+		{"clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip, Secure: true}, nil, ""},
 		{"http clip without a strong validator", &api.ResourceLink{Kind: api.LinkKindClip}, ErrLinkInsecure, "link.vaultInsecure"},
 	} {
 		err := LinkRefusal(c.l)
@@ -47,13 +48,11 @@ func TestLinkRefusal(t *testing.T) {
 func TestGetOrCreateResourceRefusesLinks(t *testing.T) {
 	const (
 		plain   = "a71016d62482fedcba9876543210fedcba987654" // read over http
-		clip    = "a71016d62482a5939f139a2e6119b74b34ee2998" // a clip without a strong validator
 		bare    = "a71016d624820000000000000000000000000000" // rest-api without the link field
 		unknown = "a71016d624820123456789abcdef0123456789ab" // rest-api 404
 	)
 	answers := map[string]string{
 		plain: `{"id":"` + plain + `","name":"b.mp4","size":2147483648,"link":{"kind":"direct","host":"files.example.org","secure":false,"strong":true}}`,
-		clip:  `{"id":"` + clip + `","name":"c.mp4","size":1048576,"link":{"kind":"clip","host":"posts.example.org","secure":true,"strong":false}}`,
 		bare:  `{"id":"` + bare + `","name":"d.mp4","size":1048576}`,
 	}
 	for _, c := range []struct {
@@ -68,7 +67,6 @@ func TestGetOrCreateResourceRefusesLinks(t *testing.T) {
 		{"rest-api 404", true, unknown, ErrResourceNotFound, 1},
 		{"no link field", true, bare, ErrLinkNoVault, 1},
 		{"http", true, plain, ErrLinkInsecure, 1},
-		{"clip without a strong validator", true, clip, ErrLinkClipNoCopy, 1},
 	} {
 		calls := &atomic.Int32{}
 		_, err := linkRuleVault(t, c.on, answers, calls).GetOrCreateResource(context.Background(), nil, &api.Claims{}, c.id)

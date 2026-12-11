@@ -2600,7 +2600,6 @@
     "link.vaultOff": "Kopii tohoto odkazu ve Vaultu zatím vytvořit nelze. Přehrát a stáhnout ho můžeš i tak.",
     "link.vaultPledge": "Kopie ve Vaultu: soubor si uložíme u sebe a zůstane dostupný, i když ho zdroj změní nebo smaže, dokud kopii podporují závazky. Kopie se odstraní po oprávněné stížnosti.",
     "link.vaultInsecure": "Kopii ve Vaultu lze vytvořit jen z odkazu https: přes http by soubor mohl cestou podvrhnout kdokoli. Přehrát a stáhnout ho můžeš i tak.",
-    "link.vaultClipNoCopy": "Kopii tohoto videa ve Vaultu vytvořit nelze: web neuvádí verzi souboru a kopie by mohla slepit dva různé soubory. Přehrát a stáhnout ho můžeš i tak.",
     "link.vaultCopying": "Ukládá se kopie do Vaultu",
     "link.vaultCopied": "Kopie ve Vaultu z {{.Date}}",
     "link.vaultCopiedHint": "Soubor se otevírá z kopie, i když ho zdroj změní nebo smaže.",

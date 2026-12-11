@@ -26,7 +26,6 @@ func TestPledgeError(t *testing.T) {
 			Message: "private torrents are not available on this server"}, http.StatusForbidden, restapi.CodePrivateUnavailable, ""},
 		{errors.Wrap(vault.ErrLinkNoVault, "pledge"), http.StatusUnprocessableEntity, libapi.CodeLinkVault, ""},
 		{vault.ErrLinkInsecure, http.StatusUnprocessableEntity, libapi.CodeLinkInsecure, ""},
-		{errors.Wrap(vault.ErrLinkClipNoCopy, "pledge"), http.StatusUnprocessableEntity, libapi.CodeLinkClipNoCopy, ""},
 	} {
 		e := pledgeError(c.err)
 		if e.Status != c.status || e.Code != c.code || e.Reason != c.reason || e.Message == "" {

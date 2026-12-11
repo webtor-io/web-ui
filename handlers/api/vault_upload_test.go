@@ -187,8 +187,9 @@ func TestPledgeLinkRefusedAPI(t *testing.T) {
 }
 
 // Under LINK_VAULT a link read over https is pledged as a torrent is -- VP by
-// its size, its name, no seal -- and one read over http answers 422
-// link_insecure with nothing written (url-import Э3).
+// its size, its name, no seal -- a clip without a strong validator too (owner,
+// 2026-12-11: Vault copies it without resuming), and one read over http
+// answers 422 link_insecure with nothing written (url-import Э3).
 func TestPledgeLinkAPI(t *testing.T) {
 	e := newPledgeEnv(t, uploadReady, "--"+common.LinkVaultFlag)
 	if p, err := e.h.createPledge(context.Background(), pledgeL, e.u, pledgeClaims); err != nil || p == nil {
@@ -207,13 +208,12 @@ func TestPledgeLinkAPI(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, pledgeLHTTP); n != 0 {
 		t.Errorf("%d rows for a link read over http", n)
 	}
-	// Plan 3.2's control: a clip without a strong validator through the JSON API.
-	_, err = e.h.createPledge(context.Background(), pledgeLClip, e.u, pledgeClaims)
-	if err == nil || err.Status != http.StatusUnprocessableEntity || err.Code != libapi.CodeLinkClipNoCopy {
-		t.Fatalf("createPledge(clip) = %v, want 422 link_clip_nocopy", err)
+	// A clip without a strong validator through the JSON API: pledged, VP by its 1 MiB.
+	if p, err := e.h.createPledge(context.Background(), pledgeLClip, e.u, pledgeClaims); err != nil || p == nil {
+		t.Fatalf("createPledge(clip) = %v, %v; want the pledge", p, err)
 	}
-	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ?`, pledgeLClip); n != 0 {
-		t.Errorf("%d rows for a clip without a strong validator", n)
+	if n := e.count(t, `SELECT count(*) FROM vault.resource WHERE resource_id = ? AND required_vp = 1.0/1024 AND name = 'c.mp4'`, pledgeLClip); n != 1 {
+		t.Errorf("%d rows at 1/1024 VP named c.mp4 for a clip without a strong validator, want 1", n)
 	}
 }
 

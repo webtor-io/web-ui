@@ -2560,7 +2560,6 @@
     "link.vaultOff": "Van deze link kan nog geen Vault-kopie worden gemaakt. Bekijken en downloaden kan nog steeds.",
     "link.vaultPledge": "Vault-kopie: we bewaren het bestand bij ons, en het blijft beschikbaar, ook als de bron het wijzigt of verwijdert, zolang toezeggingen de kopie steunen. De kopie wordt verwijderd na een gegronde klacht.",
     "link.vaultInsecure": "Een Vault-kopie kan alleen van een https-link worden gemaakt: via http kan iedereen onderweg het bestand verwisselen. Bekijken en downloaden kan nog steeds.",
-    "link.vaultClipNoCopy": "Van deze video kan geen Vault-kopie worden gemaakt: de site geeft de versie van het bestand niet door, en een kopie zou twee verschillende bestanden aan elkaar kunnen plakken. Bekijken en downloaden kan nog steeds.",
     "link.vaultCopying": "Vault-kopie wordt opgeslagen",
     "link.vaultCopied": "Vault-kopie van {{.Date}}",
     "link.vaultCopiedHint": "Het bestand opent vanuit de kopie, ook als de bron het wijzigt of verwijdert.",

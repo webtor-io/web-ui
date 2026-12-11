@@ -1834,10 +1834,17 @@ func TestBuild_LinkCopy(t *testing.T) {
 			t.Errorf("%s: %s | %s | %q, want %s | %s | %q", c.name, v.Key, badge(v), nb(v.Hint), c.key, c.badge, c.hint)
 		}
 	}
-	// The viewer reading the copy: Vault's node, no source on the chain.
-	v := Build(anonFree(copied("gone", "2026-12-20"), flowing(9)))
-	if v.Mode != ModeChain || v.Nodes[0].Show || v.Nodes[1].Kind != "vault" || v.Nodes[1].Value != "сохранено" || nb(v.Details.Rows[1].Sub) != kept {
-		t.Errorf("reading the copy: %s; details %+v", chain(v), v.Details.Rows[1])
+	// The viewer reading the copy: Vault's node, no source on the chain --
+	// a clip without a strong ETag too (pledged since 2026-12-11), though
+	// link-seeder keeps nothing of it.
+	clipCopy := copied("gone", "2026-12-20")
+	clipCopy.Clip = true
+	for name, tr := range map[string]Torrent{"a file": copied("gone", "2026-12-20"), "a clip without a strong ETag": clipCopy} {
+		v := Build(anonFree(tr, flowing(9)))
+		if v.Mode != ModeChain || v.Nodes[0].Show || !v.Nodes[1].Show || v.Nodes[1].Kind != "vault" || v.Nodes[1].Value != "сохранено" ||
+			!v.Details.Rows[1].Show || nb(v.Details.Rows[1].Sub) != kept {
+			t.Errorf("reading the copy of %s: %s; details %+v", name, chain(v), v.Details.Rows[1])
+		}
 	}
 	// Unchanged: no copy -- the source's word; a torrent's copy -- its own keys.
 	if k := Build(anonFree(linkT("caching", 43, 0, "gone"), zero)).Key; k != KeySourceUnavailable {

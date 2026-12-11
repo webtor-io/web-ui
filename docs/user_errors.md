@@ -217,7 +217,6 @@ case.
 | `vault.noPoints` | `vault.ErrInsufficientVP` through `handlers/vault/add.go` `pledgeErr`, any pledge: before an upload's seal, or in `CreatePledge` (JSON API: 403 `forbidden`) | not enough available Vault Points; an upload is not sealed | free points or upgrade the plan |
 | `link.vaultOff` | `vault.ErrLinkNoVault` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_vault`) | a link's pledge where this server makes no copies of links (LINK_VAULT off) or rest-api sent no link field | watch or download the link |
 | `link.vaultInsecure` | `vault.ErrLinkInsecure` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_insecure`); the same line stands on the link's page in place of the button | a link read over http: a Vault copy is made only from https | watch or download the link |
-| `link.vaultClipNoCopy` | `vault.ErrLinkClipNoCopy` through `handlers/vault/add.go` `pledgeErr` (JSON API: 422 `link_clip_nocopy`) | a clip without a strong validator: a copy could join two different files | watch or download the clip |
 
 ## Links (url-import Э1, 2026-12)
 

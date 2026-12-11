@@ -2540,7 +2540,6 @@
     "link.vaultOff": "暂时无法为此链接创建 Vault 副本。你仍然可以观看和下载。",
     "link.vaultPledge": "Vault 副本：我们会自己保存这个文件，即使来源更改或删除了它，只要有存储承诺支持这份副本，它就仍然可用。收到有效投诉后，副本会被删除。",
     "link.vaultInsecure": "只能为 https 链接创建 Vault 副本：通过 http，传输途中的任何人都可能替换文件。你仍然可以观看和下载。",
-    "link.vaultClipNoCopy": "无法为此视频创建 Vault 副本：该网站不提供文件的版本信息，副本可能会把两个不同的文件拼接在一起。你仍然可以观看和下载。",
     "link.vaultCopying": "正在保存 Vault 副本",
     "link.vaultCopied": "{{.Date}} 保存的 Vault 副本",
     "link.vaultCopiedHint": "即使来源更改或删除了文件，它也会从副本打开。",
