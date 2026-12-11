@@ -314,6 +314,7 @@ func (s *Auth) Init() error {
 						},
 					},
 				},
+				Override: &tpmodels.OverrideStruct{APIs: codeFlowOnly},
 			}),
 			session.Init(nil), // initializes session features
 			dashboard.Init(nil),
