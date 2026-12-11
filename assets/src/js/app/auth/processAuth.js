@@ -1,4 +1,5 @@
 import { init as initI18n, t, tf } from '../../lib/auth/i18n';
+import { describeAuthError, failureKey } from '../../lib/auth/errors';
 
 export async function processAuth(el, name, descriptionKey, action) {
     await initI18n();
@@ -16,13 +17,10 @@ export async function processAuth(el, name, descriptionKey, action) {
             if (r) {
                 r.click();
             }
-        } else if (res.status === 'RESTART_FLOW_ERROR') {
-            e.error(t('auth.progress.magicLinkExpired'));
         } else {
-            e.error(t(`auth.progress.${name}Failed`));
+            e.error(t(failureKey(name, res.status)));
         }
     } catch (err) {
-        const {describeAuthError} = await import('../../lib/auth/errors');
         e.error((await describeAuthError(err, {t, tf})).message);
     }
     e.close();

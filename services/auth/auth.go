@@ -23,7 +23,6 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/supertokens/supertokens-golang/ingredients/emaildelivery"
-	"github.com/supertokens/supertokens-golang/recipe/dashboard"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless/plessmodels"
 	"github.com/supertokens/supertokens-golang/recipe/session"
@@ -41,6 +40,7 @@ import (
 const (
 	SupertokensHostFlag     = "supertokens-host"
 	SupertokensPortFlag     = "supertokens-port"
+	supertokensAPIKeyFlag   = "supertokens-api-key"
 	googleClientIDFlag      = "google-client-id"
 	googleClientSecretFlag  = "google-client-secret"
 	PatreonClientIDFlag     = "patreon-client-id"
@@ -61,6 +61,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Name:   SupertokensPortFlag,
 			Usage:  "supertokens port",
 			EnvVar: "SUPERTOKENS_SERVICE_PORT",
+		},
+		cli.StringFlag{
+			Name:   supertokensAPIKeyFlag,
+			Usage:  "supertokens core api key; empty sends none, for a core without API_KEYS",
+			EnvVar: "SUPERTOKENS_API_KEY",
 		},
 		cli.StringFlag{
 			Name:   googleClientIDFlag,
@@ -97,6 +102,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 
 type Auth struct {
 	url                 string
+	apiKey              string
 	smtpUser            string
 	smtpPass            string
 	smtpFrom            string
@@ -118,15 +124,17 @@ type Auth struct {
 	userIDs *lazymap.LazyMap[uuid.UUID]
 }
 
-// userIDsExpire bounds the one staleness the userIDs cache adds: a Patreon
+// userIDsExpire bounds the staleness the userIDs cache adds: a Patreon
 // user's email, which GetOrCreateUser rewrites when Patreon reports a new
-// one, waits for the entry to expire.
+// one, waits for the entry to expire, and so does a Patreon id a link or
+// unlink moved, for a session on another replica (ForgetPatreonSignIn).
 const userIDsExpire = 10 * time.Minute
 
 func New(c *cli.Context, cl *http.Client, pg *cs.PG) *Auth {
 	return &Auth{
 		url:                 "http://" + c.String(SupertokensHostFlag) + ":" + c.String(SupertokensPortFlag),
 		hasSupetokens:       c.String(SupertokensHostFlag) != "" && c.String(SupertokensPortFlag) != "",
+		apiKey:              c.String(supertokensAPIKeyFlag),
 		smtpUser:            c.String(sv.SMTPUserFlag),
 		smtpPass:            c.String(sv.SMTPPassFlag),
 		smtpFrom:            c.String(sv.SMTPFromFlag),
@@ -169,8 +177,7 @@ func (s *Auth) Init() error {
 		Password: s.smtpPass,
 		Secure:   s.smtpSecure,
 		TLSConfig: &tls.Config{
-			InsecureSkipVerify: true,
-			ServerName:         s.smtpHost,
+			ServerName: s.smtpHost,
 		},
 	}
 	apiBasePath := "/auth"
@@ -181,7 +188,9 @@ func (s *Auth) Init() error {
 		Supertokens: &supertokens.ConnectionInfo{
 			// https://try.supertokens.com is for demo purposes. Replace this with the address of your core instance (sign up on supertokens.com), or self host a core.
 			ConnectionURI: s.url,
-			// APIKey: <API_KEY(if configured)>,
+			// Sent as the api-key header on every core call; the SDK omits
+			// the header when this is empty.
+			APIKey: s.apiKey,
 		},
 		AppInfo: supertokens.AppInfo{
 			AppName:         "webtor",
@@ -196,6 +205,7 @@ func (s *Auth) Init() error {
 				ContactMethodEmail: plessmodels.ContactMethodEmailConfig{
 					Enabled: true,
 				},
+				Override: &plessmodels.OverrideStruct{APIs: linkCodeOnly},
 				EmailDelivery: &emaildelivery.TypeInput{
 					Service: passwordless.MakeSMTPService(emaildelivery.SMTPServiceConfig{
 						Settings: smtpSettings,
@@ -236,6 +246,7 @@ func (s *Auth) Init() error {
 									},
 								},
 							},
+							Override: verifiedEmailOnly,
 						},
 						{
 							Config: tpmodels.ProviderConfig{
@@ -291,10 +302,15 @@ func (s *Auth) Init() error {
 						},
 					},
 				},
-				Override: &tpmodels.OverrideStruct{APIs: codeFlowOnly},
+				Override: &tpmodels.OverrideStruct{APIs: func(a tpmodels.APIInterface) tpmodels.APIInterface {
+					return s.forgetOnSignIn(codeFlowOnly(a))
+				}},
 			}),
 			session.Init(nil), // initializes session features
-			dashboard.Init(nil),
+			// No dashboard recipe: it served user management at
+			// /auth/dashboard to anyone holding a dashboard login, and such a
+			// login can be created on the core by any pod that reaches it.
+			// Nobody used it.
 			usermetadata.Init(nil),
 			userroles.Init(nil),
 		},
@@ -308,6 +324,10 @@ type User struct {
 	PatreonUserID *string
 	IsNew         bool
 	Tier          string
+	// PatreonLinkedAt mirrors models.User.PatreonLinkedAt: set when the
+	// Patreon id was linked with the profile button, nil when a Patreon
+	// sign-in attached it or there is none.
+	PatreonLinkedAt *time.Time
 	// CreatedAt is the account's registration time, surfaced so handlers can
 	// answer "how old is this account" without a query. Populated on every
 	// path that yields a user: GetOrCreateUser selects the full row on lookup
@@ -341,6 +361,7 @@ func makeUserFromContext(c *gin.Context) *User {
 		u.ID = su.UserID
 		u.Email = su.Email
 		u.PatreonUserID = su.PatreonUserID
+		u.PatreonLinkedAt = su.PatreonLinkedAt
 		u.Tier = su.Tier
 		u.CreatedAt = su.CreatedAt
 		u.NotificationEmail = su.NotificationEmail
@@ -376,14 +397,18 @@ func GetUserFromContext(c *gin.Context) *User {
 	return u
 }
 
-// EndSession revokes the request's SuperTokens session and clears its
-// cookies in this response, so the next request arrives signed out. A no-op
-// without one.
+// EndSession ends the request's session in either auth mode, so the next
+// request arrives signed out: it revokes the SuperTokens session and clears
+// its cookies, and deletes the password login's mark (EndAdminSession) --
+// GET /logout, where account deletion lands, no longer deletes it. A no-op
+// without either.
 func EndSession(c *gin.Context) error {
 	if sess := session.GetSessionFromRequestContext(c.Request.Context()); sess != nil {
-		return sess.RevokeSession()
+		if err := sess.RevokeSession(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return EndAdminSession(c)
 }
 
 type ErrorContext struct{}
@@ -466,6 +491,58 @@ func (s *Auth) resolveUser(ctx context.Context, sess sessmodels.SessionContainer
 			defer mark("pg-user")
 			return models.GetUserByID(ctx, db, id)
 		})
+}
+
+// ForgetPatreonSignIn drops this process's remembered web-ui user of
+// whoever signs in with the Patreon account patreonUserID, so their next
+// request here resolves it through GetOrCreateUser again. The link flow calls
+// it after it moves that id. Without SuperTokens there is no Patreon sign-in
+// to forget.
+//
+// ponytail: userIDs is per process, so only the replica that served the link
+// or unlink forgets. A session of that sign-in pinned to another replica
+// (another browser; ingress cookie affinity) keeps the old account for up to
+// userIDsExpire. A new sign-in does not (forgetOnSignIn). Upgrade: broadcast
+// the drop to every replica (NATS), or a shorter userIDsExpire.
+func (s *Auth) ForgetPatreonSignIn(patreonUserID string) error {
+	if !s.hasSupetokens {
+		return nil
+	}
+	u, err := thirdparty.GetUserByThirdPartyInfo(supertokens.DefaultTenantId, "patreon", patreonUserID)
+	if err != nil {
+		// A transport failure is a *url.Error, whose text is the core URL
+		// with the Patreon user id in its query.
+		var ue *url.Error
+		if defaultErrors.As(err, &ue) {
+			err = ue.Err
+		}
+		return fmt.Errorf("supertokens: patreon sign-in lookup: %w", err)
+	}
+	// nil: nobody has signed in with this Patreon account.
+	if u != nil {
+		s.userIDs.Drop(u.ID)
+	}
+	return nil
+}
+
+// forgetOnSignIn makes a third-party sign-in resolve its web-ui user afresh
+// on the replica it lands on, which also serves the session's next requests
+// (cookie affinity): a link or unlink served by another replica may have
+// moved its Patreon id after this one remembered where it led.
+func (s *Auth) forgetOnSignIn(apis tpmodels.APIInterface) tpmodels.APIInterface {
+	if apis.SignInUpPOST == nil {
+		return apis
+	}
+	orig := *apis.SignInUpPOST
+	f := func(p *tpmodels.TypeProvider, in tpmodels.TypeSignInUpInput, tenantID string, opt tpmodels.APIOptions, uc supertokens.UserContext) (tpmodels.SignInUpPOSTResponse, error) {
+		res, err := orig(p, in, tenantID, opt, uc)
+		if err == nil && res.OK != nil {
+			s.userIDs.Drop(res.OK.User.ID)
+		}
+		return res, err
+	}
+	apis.SignInUpPOST = &f
+	return apis
 }
 
 // errNoUser is create's (nil, nil): createUser's "no user" when no
@@ -806,6 +883,21 @@ func NewForAdminPasswordTest(hasSupertokens bool, store *adminauth.Store) *Auth 
 func ForgetAdmin(c *gin.Context) {
 	ctx := context.WithValue(c.Request.Context(), IsAdminContext{}, false)
 	c.Request = c.Request.WithContext(ctx)
+}
+
+// EndAdminSession signs the administrator out: POST /logout and account
+// deletion (EndSession). It drops the admin from this request and deletes
+// the password login's mark from the session. A session without the mark is
+// not saved: with SuperTokens it never has one, and a session store that
+// does not answer must not stop an account deletion there.
+func EndAdminSession(c *gin.Context) error {
+	ForgetAdmin(c)
+	s := sessions.Default(c)
+	if s.Get(AdminSessionKey) == nil {
+		return nil
+	}
+	s.Delete(AdminSessionKey)
+	return s.Save()
 }
 
 func IsAdmin(c *gin.Context) bool {

@@ -169,3 +169,35 @@ func TestAccountUnused(t *testing.T) {
 		t.Fatalf("stremio_settings: %v %v", ok, err)
 	}
 }
+
+func TestUnlinkPatreonClearsOnlyALinkMadeWithTheButton(t *testing.T) {
+	db := startTestPostgres(t)
+	ctx := context.Background()
+	a := createTestUser(t, db, "a@example.com")
+	if err := LinkPatreon(ctx, db, a, "777"); err != nil {
+		t.Fatal(err)
+	}
+	// An id a Patreon sign-in attached is not a link: the next sign-in would
+	// attach it again by email.
+	s, _, err := GetOrCreateUser(ctx, db, "s@example.com", strPtr("888"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if id, err := UnlinkPatreon(ctx, db, s.UserID); err != nil || id != "" {
+		t.Fatalf("unlink of a sign-in account = (%q, %v), want nothing cleared", id, err)
+	}
+	if us := reloadUser(t, db, s.UserID); us.PatreonUserID == nil || *us.PatreonUserID != "888" {
+		t.Fatalf("sign-in account lost its id: %+v", us)
+	}
+
+	if id, err := UnlinkPatreon(ctx, db, a); err != nil || id != "777" {
+		t.Fatalf("unlink = (%q, %v), want 777 cleared", id, err)
+	}
+	if ua := reloadUser(t, db, a); ua.PatreonUserID != nil || ua.PatreonLinkedAt != nil {
+		t.Fatalf("a still linked: %+v", ua)
+	}
+	if id, err := UnlinkPatreon(ctx, db, a); err != nil || id != "" {
+		t.Fatalf("second unlink = (%q, %v), want nothing cleared", id, err)
+	}
+}

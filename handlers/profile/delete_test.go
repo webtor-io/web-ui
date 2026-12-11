@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
@@ -34,7 +36,8 @@ var deleteTestUser = uuid.FromStringOrNil("01234567-89ab-cdef-0123-456789abcdef"
 // derived from them answer. The returned steps are
 // private-records/vault-uids/seeder/uploads/revoke/delete in the order they
 // ran, and uid is the one rest-api was asked to delete the records of.
-func postDelete(t *testing.T, revoke func() error, recordsErr, vaultErr, seederErr, uploadsErr error) (w *httptest.ResponseRecorder, steps []string, uid string) {
+// cookies go with the request (sessionRequest).
+func postDelete(t *testing.T, revoke func() error, recordsErr, vaultErr, seederErr, uploadsErr error, cookies ...*http.Cookie) (w *httptest.ResponseRecorder, steps []string, uid string) {
 	t.Helper()
 	origRecords, origVault, origSeeder, origUploads, origDelete := deletePrivateRecords, forgetVaultPledger, deleteAccountUploads, forgetUploads, deleteUser
 	deletePrivateRecords = func(_ context.Context, _ *api.Api, id string) error {
@@ -73,6 +76,7 @@ func postDelete(t *testing.T, revoke func() error, recordsErr, vaultErr, seederE
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
+	r.Use(deleteSessions)
 	r.Use(func(c *gin.Context) {
 		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: deleteTestUser})
 		if revoke != nil {
@@ -86,8 +90,63 @@ func postDelete(t *testing.T, revoke func() error, recordsErr, vaultErr, seederE
 	})
 	r.POST("/profile/delete", (&Handler{pg: &cs.PG{}}).delete)
 	w = httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/profile/delete", nil))
+	req := httptest.NewRequest(http.MethodPost, "/profile/delete", nil)
+	for _, ck := range cookies {
+		req.AddCookie(ck)
+	}
+	r.ServeHTTP(w, req)
 	return w, steps, uid
+}
+
+// deleteSessions is the session middleware of postDelete and sessionRequest:
+// a cookie one sets, the other reads.
+var deleteSessions = sessions.Sessions("session", cookie.NewStore([]byte("test-secret")))
+
+// sessionRequest runs h on a request carrying cookies, behind deleteSessions.
+func sessionRequest(cookies []*http.Cookie, h gin.HandlerFunc) *httptest.ResponseRecorder {
+	r := gin.New()
+	r.Use(deleteSessions)
+	r.GET("/", h)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, ck := range cookies {
+		req.AddCookie(ck)
+	}
+	r.ServeHTTP(w, req)
+	return w
+}
+
+// Self-hosted with a password the session is the password login's mark, and
+// GET /logout, where the deletion lands, no longer deletes it: the deletion
+// must, or the administrator stays signed in -- as the account just deleted,
+// which the auth middleware recreates on the next request.
+func TestDeleteEndsTheAdminSession(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	signedIn := sessionRequest(nil, func(c *gin.Context) {
+		s := sessions.Default(c)
+		s.Set(auth.AdminSessionKey, true)
+		_ = s.Save()
+	}).Result().Cookies()
+	mark := func(cookies []*http.Cookie) (v any) {
+		sessionRequest(cookies, func(c *gin.Context) { v = sessions.Default(c).Get(auth.AdminSessionKey) })
+		return v
+	}
+	if got := mark(signedIn); got != true {
+		t.Fatalf("admin mark before the deletion is %v, want true", got)
+	}
+
+	w, steps, _ := postDelete(t, nil, nil, nil, nil, nil, signedIn...)
+	if got := strings.Join(steps, " "); got != "private-records vault-uids seeder uploads delete" || w.Header().Get("Location") != "/logout" {
+		t.Fatalf("steps [%s], location %q, want [private-records vault-uids seeder uploads delete] and /logout", got, w.Header().Get("Location"))
+	}
+	// The browser keeps its cookie unless the response replaced it.
+	after := w.Result().Cookies()
+	if len(after) == 0 {
+		after = signedIn
+	}
+	if got := mark(after); got != nil {
+		t.Fatalf("admin mark after the deletion is %v, want gone", got)
+	}
 }
 
 // TestDeleteEndsTheSessionFirst: the /logout the deletion redirects to used
@@ -100,6 +159,11 @@ func TestDeleteEndsTheSessionFirst(t *testing.T) {
 	}
 	if w.Code != http.StatusFound || w.Header().Get("Location") != "/logout" {
 		t.Fatalf("got %d to %q, want 302 to /logout", w.Code, w.Header().Get("Location"))
+	}
+	// No admin mark, no write to the session store (auth.EndAdminSession):
+	// one that does not answer must not stop the deletion.
+	if ck := w.Header().Values("Set-Cookie"); len(ck) != 0 {
+		t.Fatalf("session saved without an admin mark: %v", ck)
 	}
 }
 

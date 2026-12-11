@@ -198,11 +198,6 @@ type Service interface {
 	// once, atomically, before the first phase event is emitted.
 	RecommendStream(ctx context.Context, req RecommendRequest, events chan<- StreamEvent)
 
-	// Remaining returns how many quota units the user has left today
-	// without mutating state. Used by read-only endpoints (GET /chips) so
-	// the UI can display "N left today".
-	Remaining(ctx context.Context, userID uuid.UUID, tier Tier) (int, error)
-
 	// DailyQuota returns the per-day request cap for the given tier.
 	// Pure config lookup, no I/O. The UI uses it to render "N / M left"
 	// instead of just "N left".
@@ -278,8 +273,8 @@ type Quota interface {
 	Consume(ctx context.Context, userID uuid.UUID, tier Tier) (remaining int, err error)
 
 	// Remaining reports how many requests the user has left today without
-	// mutating state. Used by read-only endpoints like /chips that must not
-	// spend quota themselves.
+	// mutating state. Used for the chips stream's "done" frame, which must
+	// not spend quota itself.
 	Remaining(ctx context.Context, userID uuid.UUID, tier Tier) (int, error)
 
 	// ResetAt returns the wall-clock instant the user's quota will next

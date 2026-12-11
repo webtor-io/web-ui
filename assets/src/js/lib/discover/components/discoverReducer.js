@@ -102,7 +102,7 @@ export function overlayLocalized(items, localized) {
 // See components/ai/AISection.jsx for the UI that reads this slice.
 //
 // phase transitions:
-//   disabled         — feature flag off (404 from /discover/ai/chips)
+//   disabled         — feature off (window._aiEnabled === false)
 //   idle             — not yet loaded
 //   loadingChips     — chips request in flight
 //   chipsReady       — chips visible, awaiting user input

@@ -47,6 +47,7 @@ func newEngine(t *testing.T) (*gin.Engine, *template.Manager[*web.Context]) {
 	for name, body := range map[string]string{
 		"templates/layouts/main.html":              `{{ template "main" . }}`,
 		"templates/views/patreonlink/confirm.html": `{{ define "main" }}[confirm {{ .User.Email }} csrf={{ .CSRF }}]{{ end }}`,
+		"templates/views/patreonlink/unlink.html":  `{{ define "main" }}[unlink {{ .User.Email }} csrf={{ .CSRF }}]{{ end }}`,
 		"templates/partials/.keep":                 ``,
 	} {
 		p := filepath.Join(dir, name)
@@ -122,17 +123,23 @@ func get(t *testing.T, r *gin.Engine, u *models.User, path, sessionCookie string
 
 var csrfInPage = regexp.MustCompile(`csrf=(\S+)\]`)
 
-// start opens the confirmation page and presses its button, as a browser
-// does: the POST carries the CSRF token the page was rendered with. It
-// returns the POST's response and the session cookie.
+// start opens the link's confirmation page and presses its button.
 func start(t *testing.T, r *gin.Engine, u *models.User) (*httptest.ResponseRecorder, string) {
 	t.Helper()
-	page, ck := get(t, r, u, "/profile/patreon/link", "")
+	return press(t, r, u, "/profile/patreon/link")
+}
+
+// press opens the confirmation page at path and presses its button, as a
+// browser does: the POST carries the CSRF token the page was rendered with.
+// It returns the POST's response and the session cookie.
+func press(t *testing.T, r *gin.Engine, u *models.User, path string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	page, ck := get(t, r, u, path, "")
 	m := csrfInPage.FindStringSubmatch(page.Body.String())
 	if page.Code != http.StatusOK || m == nil {
 		t.Fatalf("confirmation page: %d %q", page.Code, page.Body.String())
 	}
-	return do(t, r, u, "/profile/patreon/link", url.Values{"_csrf": {m[1]}}, ck)
+	return do(t, r, u, path, url.Values{"_csrf": {m[1]}}, ck)
 }
 
 // stateOf is the state a response sending the browser to Patreon carries.
@@ -310,7 +317,7 @@ func TestRegisterHandlerMountsOnlyWithEveryDependency(t *testing.T) {
 			t.Cleanup(pg.Close)
 			r, tm := newEngine(t)
 			hook := logtest.NewGlobal()
-			RegisterHandler(c, r, tm, pg, claims.New(c, claims.NewClient(c), pg), nil, http.DefaultClient)
+			RegisterHandler(c, r, tm, pg, claims.New(c, claims.NewClient(c), pg), nil, nil, http.DefaultClient)
 			if w, _ := get(t, r, someUser(), "/profile/patreon/link", ""); w.Code != tt.want {
 				t.Fatalf("GET /profile/patreon/link = %d, want %d", w.Code, tt.want)
 			}
@@ -333,12 +340,12 @@ func TestRegisterHandlerMountsOnlyWithEveryDependency(t *testing.T) {
 }
 
 // Goes through register, the wiring RegisterHandler does past its gate, with
-// Vault off (a nil *vault.Vault) and a fake tier source that answers "silver".
-func newRegisteredRouter(t *testing.T, db *pg.DB, tiers tierSource) *gin.Engine {
+// Vault off (a nil *vault.Vault), a fake tier source and a fake sign-in cache.
+func newRegisteredRouter(t *testing.T, db *pg.DB, tiers tierSource, signIns signInCache) *gin.Engine {
 	t.Helper()
 	c := gateContext(t, "--"+auth.PatreonClientIDFlag+"=cid", "--"+auth.PatreonClientSecretFlag+"=csecret")
 	r, tm := newEngine(t)
-	register(c, r, tm, db, tiers, nil, http.DefaultClient)
+	register(c, r, tm, db, tiers, nil, signIns, http.DefaultClient)
 	return r
 }
 
@@ -346,7 +353,7 @@ func TestCallbackStateIsSingleUse(t *testing.T) {
 	db := pgtest.Start(t)
 	p := &patreon{}
 	startPatreon(t, p)
-	r := newRegisteredRouter(t, db, &fakeTiers{tier: "silver"})
+	r := newRegisteredRouter(t, db, &fakeTiers{tier: "silver"}, &fakeSignIns{})
 
 	mu, _, err := models.GetOrCreateUser(context.Background(), db, "viewer@example.com", nil)
 	if err != nil {
@@ -371,7 +378,7 @@ func TestCallbackForAnotherUserFails(t *testing.T) {
 	db := pgtest.Start(t)
 	p := &patreon{}
 	startPatreon(t, p)
-	r := newRegisteredRouter(t, db, &fakeTiers{tier: "silver"})
+	r := newRegisteredRouter(t, db, &fakeTiers{tier: "silver"}, &fakeSignIns{})
 	ctx := context.Background()
 	a, _, err := models.GetOrCreateUser(ctx, db, "a@example.com", nil)
 	if err != nil {
@@ -401,7 +408,7 @@ func TestCallbackForAnotherUserFails(t *testing.T) {
 func TestCallbackLogsClaimsFailureAndShowsPending(t *testing.T) {
 	db := pgtest.Start(t)
 	startPatreon(t, &patreon{})
-	r := newRegisteredRouter(t, db, &fakeTiers{err: errors.New("claims down")})
+	r := newRegisteredRouter(t, db, &fakeTiers{err: errors.New("claims down")}, &fakeSignIns{})
 	mu, _, err := models.GetOrCreateUser(context.Background(), db, "viewer@example.com", nil)
 	if err != nil {
 		t.Fatal(err)

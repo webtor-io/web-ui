@@ -31,7 +31,7 @@ the hidden `instruction` field stays empty, so a dead path never becomes a
 tool instruction. The X-Robots-Tag is the route's default `noindex, follow`
 (resource pages are not in the sitemap). JSON clients get
 `404 {"status":"error","message":<key>}`; the async navigation renders the
-404 body like any other (`async.js` does not look at the status). The answer
+404 body like any other (`async.js` does not look at a 404's status). The answer
 is `Cache-Control: private, no-store`: it is the home page of whoever asked,
 signed-in navbar and continue-watching row included, and some of these URLs
 end in a static extension an edge may cache 404s for. Each answer logs
@@ -72,6 +72,39 @@ bare 500 from the template manager — `template.Manager.HasView` is the
 check). `/legal/terms` is a 301 to `/legal/tos` in the request's language,
 and so is the bare `/legal` (without its own route the resource catch-all
 took it for a torrent id). Aliases live in `handlers/legal/handler.go`.
+
+## An async request for a fragment the page does not have: 406
+
+An async request (`X-Requested-With: XMLHttpRequest`) carries the layout of
+the block it is swapped into: `X-Layout` and `X-Update-*`, template bodies
+taken from the block's `data-async-layout` / `data-async-update-*`
+(`lib/async.js`). The template manager executes them against the view the
+handler chose (`services/template` `HTML`). When that view defines no
+template by a name the body calls, html/template refuses it while escaping,
+before anything runs (`*template.Error`, `ErrNoSuchTemplate`): the block
+belongs to another page. Seen in production, 23 in one day (2026-12-05),
+each a 500: the resource page's status renewal (`resource/status_inner`;
+`lib/statusStream.js` re-fetches `window.location`, which a click has
+already moved on) reaching `/login`, the OAuth callback or Discover; `#main`
+reaching `/ext/magnet`, a document of its own without `main`; `#content`
+(`resource/content`) reaching the home page.
+
+That answer is **406** with a plain-text body and a warning `requested
+fragment is not in the view` (`view`, `route`). Everything else that fails
+to render -- a helper's error, any other escaping error -- stays 500
+(`services/template/layout_fragment_test.go`). On a 406 `lib/async.js` swaps
+nothing in: a GET, or the GET a POST was redirected to, is loaded as a
+document (`navigate`, `res.url`); a POST answered without a redirect is never
+sent again and the page stays as it is; a background reload (`el.reload()`)
+leaves the page alone, so a playing video is not taken away. Not chosen:
+defining every resource template on the login page, or an empty `main` in
+`ext/magnet` -- either swaps a wrong or empty block into the page.
+
+Limits. `ErrNoSuchTemplate` does not say whose `{{ template }}` named
+nothing, so an undefined name inside a partial also answers 406 to an async
+request; the document load that follows fails on it with 500. A tab still
+running the script from before the change swaps the 406 body in, as it
+swapped the 500 one.
 
 ## `/assets`: Cache-Control from the hash
 

@@ -25,6 +25,10 @@
                 <p class="text-sm text-w-sub">{{ t $.Lang "profile.patreon.linkedFree" }}</p>
                 {{ "private_refusal.js" | asset }}
             </div>
+            {{ else if eq $.Data.PatreonResult "profile.patreon.unlinked" }}
+            <div class="bg-base-300/60 border border-w-line/50 rounded-2xl p-3 mb-4">
+                <p class="text-sm text-w-sub">{{ t $.Lang "profile.patreon.unlinked" }}</p>
+            </div>
             {{ else if eq $.Data.PatreonResult "profile.patreon.failed" }}
             <div class="bg-error/10 border border-error/30 rounded-2xl p-3 mb-4" data-umami-impression="patreon-link-failed">
                 <p class="text-sm text-error">{{ t $.Lang "profile.patreon.failed" }}</p>
@@ -86,8 +90,29 @@
                 </div>
             </div>
             {{ end }}
-            {{ if and $.Data.PatreonLinkEnabled (eq (.Claims | tierName) "free") }}
+            {{/* Where a Patreon sign-in lands, at any tier. Linked with the
+                 button: the date and Unlink, and no "Link Patreon" (unlink
+                 first to link another). The tier is not claimed to come from
+                 Patreon: it may come from the email. Attached by a Patreon
+                 sign-in: no Unlink, since the next sign-in would attach the
+                 id again by email. */}}
+            {{ if $.Data.PatreonLinkEnabled }}
+            {{ $free := eq (.Claims | tierName) "free" }}
+            {{ if $.User.PatreonLinkedAt }}
             <div class="mt-5 pt-4 border-t border-w-line/40 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm font-semibold">{{ tp $.Lang "profile.patreon.linkedOn" "Date" ($.User.PatreonLinkedAt.UTC.Format "2006-01-02") }}</p>
+                    <p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.signInHere" }}</p>
+                    {{ if $free }}<p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.noMembershipYet" }}</p>{{ end }}
+                </div>
+                <a href="{{ langPath $.Lang "/profile/patreon/unlink" }}" data-async-target="main" data-umami-event="profile-patreon-unlink" class="btn btn-soft btn-sm w-full sm:w-auto">{{ t $.Lang "profile.patreon.unlinkCta" }}</a>
+            </div>
+            {{ else }}
+            {{ if $.User.PatreonUserID }}
+            <p class="mt-5 pt-4 border-t border-w-line/40 text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.signInHere" }}</p>
+            {{ end }}
+            {{ if $free }}
+            <div class="{{ if $.User.PatreonUserID }}mt-3{{ else }}mt-5 pt-4 border-t border-w-line/40{{ end }} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <p class="text-sm font-semibold">{{ t $.Lang "profile.patreon.linkQuestion" }}</p>
                     <p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.linkText" }}</p>
@@ -100,6 +125,8 @@
                     <button type="submit" data-umami-event="profile-patreon-link" class="btn btn-soft btn-sm w-full sm:w-auto">{{ t $.Lang "profile.patreon.linkCta" }}</button>
                 </form>
             </div>
+            {{ end }}
+            {{ end }}
             {{ end }}
         </div>
     </div>

@@ -20,9 +20,11 @@
                 <p class="text-sm text-w-sub leading-relaxed mb-6">{{ t $.Lang "device.subtitle" }}</p>
                 <div class="rounded-xl border border-w-line bg-base-300 p-5 mb-6 text-center">
                     <div class="font-mono text-[1.6rem] tracking-[0.2em]">{{ .Data.Code }}</div>
-                    {{ if .Data.DeviceName }}<div class="text-sm text-w-muted mt-2">{{ .Data.DeviceName }}</div>{{ end }}
+                    {{/* The device sends its own name: label it as its claim. */}}
+                    {{ if .Data.DeviceName }}<div class="text-sm text-w-muted mt-2 break-all">{{ tp $.Lang "device.reportedName" "Name" .Data.DeviceName }}</div>{{ end }}
                 </div>
                 <p class="text-sm text-w-sub leading-relaxed mb-6">{{ t $.Lang "device.grantNote" }}</p>
+                {{ with .User | accountName }}<p class="text-sm text-w-sub break-all mb-6">{{ tp $.Lang "device.account" "Account" . }}</p>{{ end }}
                 <form method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/device/confirm" }}" data-async-target="#device-card">
                     <input type="hidden" name="_csrf" value="{{ $.CSRF }}">
                     <input type="hidden" name="code" value="{{ .Data.Code }}">

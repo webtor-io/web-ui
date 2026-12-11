@@ -300,7 +300,6 @@ func serve(c *cli.Context) error {
 	ual.RegisterHandler(r)
 
 	err = sess.RegisterHandler(c, r, []string{
-		"/auth/dashboard",
 		"/s/",
 		"/token/",
 		"/webdav/fs/",
@@ -584,7 +583,7 @@ func serve(c *cli.Context) error {
 
 	// Setting PatreonLinkHandler ("Link Patreon" in the profile; same http.Client
 	// as auth.New, which runs the Patreon sign-in)
-	patreonlink.RegisterHandler(c, r, tm, pg, uc, v, cl)
+	patreonlink.RegisterHandler(c, r, tm, pg, uc, v, a, cl)
 
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)

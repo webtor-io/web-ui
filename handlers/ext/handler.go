@@ -54,6 +54,11 @@ type MagnetData struct {
 func (s *Handler) magnet(c *gin.Context) {
 	magnet := c.Query("url")
 	hash, _, err := common.ResolveQueryHash(magnet)
+	// "link:<id>" opens a web link's new version on POST /, which reads it
+	// before looking for an infohash; ResolveQueryHash finds the ID as one.
+	if _, ok := common.LinkVersionQuery(magnet); ok {
+		err = common.ErrQueryWebPage
+	}
 	// The page submits url to POST / by itself, so any site could send a
 	// visitor here to add a web link (LINKS) in their name: a link goes home
 	// without the page, with the form's refusal of it (error.webpage_url,

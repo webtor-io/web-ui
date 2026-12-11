@@ -111,6 +111,18 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
         }
         return res;
     }
+    // 406: the page at this URL has no fragment by the name this block asked
+    // for (services/template HTML) -- the block is another page's: a status
+    // renewal that fired while a click was already taking the tab elsewhere,
+    // a redirect to /ext/magnet, a document of its own. There is nothing to
+    // swap in. What the viewer asked for is loaded as a document: a GET, or
+    // the GET a POST was redirected to -- the POST is never sent again. A
+    // background reload leaves the page alone, as above.
+    if (res.status === 406) {
+        const get = (fetchParams.method || 'GET').toUpperCase() === 'GET';
+        if (!options?.background && (get || res.redirected)) navigate(res.url || url);
+        return res;
+    }
     const fragments = parseFragments(text);
     loadAsyncView(target, fragments.main ?? text, options);
     for (const f of updateFields) {

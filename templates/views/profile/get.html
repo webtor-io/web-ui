@@ -11,6 +11,7 @@
     </div>
 
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-4">{{ t $.Lang "profile.title" }}</h1>
+    {{ with .User | accountName }}<p class="text-sm text-w-sub break-all mb-4">{{ tp $.Lang "profile.signedInAs" "Account" . }}</p>{{ end }}
 
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-10">{{ t $.Lang "profile.subtitle" }}</p>
 
@@ -119,7 +120,11 @@
         <a href="{{ langPath $.Lang "/profile/export" }}" class="btn btn-ghost border border-w-line text-w-sub hover:text-w-text text-sm" data-umami-event="profile-export">
             {{ t $.Lang "profile.exportData" }}
         </a>
-        <a href="{{ langPath $.Lang "/logout" }}" class="btn btn-ghost text-w-muted hover:text-error text-sm" data-async-target="main" data-umami-event="logout">{{ t $.Lang "profile.logout" }}</a>
+        {{/* A POST with the token: GET /logout only asks (handlers/auth). */}}
+        <form method="post" action="{{ langPath $.Lang "/logout" }}" data-async-target="main">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
+            <button type="submit" class="btn btn-ghost text-w-muted hover:text-error text-sm" data-umami-event="logout">{{ t $.Lang "profile.logout" }}</button>
+        </form>
         <form method="post" action="{{ langPath $.Lang "/profile/delete" }}" data-async-target="main">
             <button type="submit" class="btn btn-ghost text-w-muted hover:text-error text-xs"
                 data-umami-event="profile-delete"

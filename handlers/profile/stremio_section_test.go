@@ -11,7 +11,10 @@ import (
 )
 
 type stremioTestCtx struct {
-	Ctx  struct{ Lang string }
+	Ctx struct {
+		Lang string
+		CSRF string
+	}
 	Data string
 }
 
@@ -37,6 +40,7 @@ func renderStremio(t *testing.T, tmpl *template.Template, lang, token string) st
 	t.Helper()
 	d := &stremioTestCtx{Data: token}
 	d.Ctx.Lang = lang
+	d.Ctx.CSRF = "csrf-tok"
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "profile/stremio", d); err != nil {
 		t.Fatalf("lang=%s: %v", lang, err)
@@ -89,5 +93,17 @@ func TestStremioBlockTokenLeadsWithDeepLink(t *testing.T) {
 	}
 	if strings.Contains(out, "data-stremio-generate") {
 		t.Error("token state must not offer the generate form")
+	}
+}
+
+// Both forms post on their own without JS too, so each carries the page's
+// CSRF token: without it the POST is a 400 (the async path adds a header).
+func TestStremioFormsCarryCSRF(t *testing.T) {
+	tmpl := newStremioRenderer(t)
+	for _, token := range []string{"", "/s/abc/manifest.json"} {
+		out := renderStremio(t, tmpl, "en", token)
+		if n := strings.Count(out, `<input type="hidden" name="_csrf" value="csrf-tok" />`); n != 1 || strings.Count(out, "<form") != 1 {
+			t.Errorf("token %q: %d CSRF fields for %d forms, want one in the one form", token, n, strings.Count(out, "<form"))
+		}
 	}
 }

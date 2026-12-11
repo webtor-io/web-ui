@@ -58,3 +58,12 @@ export async function describeAuthError(err, {t, tf}, env = {}) {
     if (err?.status) return {message: tf('auth.progress.requestFailed', err.status), reloading: false};
     return {message: t('auth.progress.unknownError'), reloading: false};
 }
+
+// The message key for a status other than OK that the SDK answered with.
+export function failureKey(name, status) {
+    if (status === 'RESTART_FLOW_ERROR') return 'auth.progress.magicLinkExpired';
+    // The server refuses an address the provider has not verified this way
+    // (services/auth verifiedEmailOnly).
+    if (status === 'NO_EMAIL_GIVEN_BY_PROVIDER') return 'auth.progress.emailNotConfirmed';
+    return `auth.progress.${name}Failed`;
+}
