@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://webtor.io/' });
+const dom = new JSDOM('<!doctype html><html lang="pt"><body></body></html>', { url: 'https://webtor.io/' });
 global.window = dom.window;
 global.document = dom.window.document;
 global.HTMLFormElement = dom.window.HTMLFormElement;
@@ -108,9 +108,28 @@ test("the check is the job's first step in its own words; when Cloudflare wants 
     assert.equal(step.querySelector('.job-stage-title').textContent, 'Checking that you are not a robot');
     assert.ok(step.querySelector('progress.job-stage-bar'), 'with the bar of every step');
     // The warm widget asks for interaction: a live one is rendered here.
-    widgets[0]['before-interactive-callback']();
+    const warm = widgets.length - 1;
+    widgets[warm]['before-interactive-callback']();
+    assert.equal(widgets.length, warm + 2, 'a live widget');
+    // Its checkbox takes 4-12 s to appear: until the live widget itself asks,
+    // the line still says what is going on, not "tick" over an empty panel.
+    assert.equal(step.querySelector('.job-stage-title').textContent, 'Checking that you are not a robot', 'no click asked before the box is there');
+    assert.equal(step.querySelector('.job-stage').classList.contains('job-stage-done'), false, 'still spinning');
+    widgets.at(-1)['before-interactive-callback']();
     assert.equal(step.querySelector('.job-stage-title').textContent, 'Tick the box to continue');
     assert.ok(step.querySelector('.job-stage').classList.contains('job-stage-done'), 'no spinner: the wait is the viewer\'s');
+    await settle();
+});
+
+test('both widgets speak the page\'s language, in Turnstile\'s code for it', async () => {
+    // <html lang="pt"> (set before the module loaded): Turnstile's
+    // Portuguese is pt-br, the site's.
+    document.getElementById('log-1').innerHTML = '';
+    assert.equal(widgets[0].language, 'pt-br', 'the warm one');
+    const form = document.getElementById('watch');
+    form.requestSubmit();
+    widgets[widgets.length - 1]['before-interactive-callback']();
+    assert.equal(widgets.at(-1).language, 'pt-br', 'the live one');
     await settle();
 });
 
@@ -121,6 +140,7 @@ test('once ticked, the line goes back to working until the job answers', async (
     const step = document.querySelector('#log-1 [data-turnstile-step]');
     const warm = widgets.length - 1;
     widgets[warm]['before-interactive-callback']();
+    widgets.at(-1)['before-interactive-callback']();
     assert.equal(step.querySelector('.job-stage-title').textContent, 'Tick the box to continue');
     await settle(); // the live widget answers (the stub's execute)
     assert.equal(step.querySelector('.job-stage-title').textContent, 'Checking that you are not a robot');
@@ -184,4 +204,47 @@ test('a fallback nobody answers is refused after two minutes, and says which wai
     assert.deepEqual(seen, [{ ready: true, connected: true }]);
     assert.equal(form.querySelector('[name="cf-turnstile-response"]').value, '');
     assert.match(form.querySelector('[name="cf-turnstile-reason"]').value, /^fallback-timeout:\d+$/);
+});
+
+test('asked for a click, the live box gets two minutes: no second widget at 15 s while it loads', async (t) => {
+    // The live widget took 4-12 s to show its box (demo audit, 2026-12). The
+    // silent deadline kept running from the press, and at 15 s rendered a
+    // second widget into the slot the first was still loading in.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    silent = true;
+    document.getElementById('log-1').innerHTML = '';
+    const form = document.getElementById('watch');
+    const seen = watchSecondPass(form);
+    form.requestSubmit();
+    t.mock.timers.tick(2000);
+    widgets[window.__turnstileAction.warmId]['before-interactive-callback']();
+    const rendered = widgets.length;
+    t.mock.timers.tick(14000);
+    assert.equal(widgets.length, rendered, 'one live widget, not two');
+    t.mock.timers.tick(105000);
+    assert.deepEqual(seen, [], 'still waiting just under two minutes after the ask');
+    t.mock.timers.tick(1000);
+    await resubmit(t);
+    assert.deepEqual(seen, [{ ready: true, connected: true }]);
+    // The live box never showed: a widget that did not load, not a person
+    // who did not click.
+    assert.match(form.querySelector('[name="cf-turnstile-reason"]').value, /^no-box-timeout:\d+$/);
+});
+
+test('the live box shown and left unclicked: two minutes from the box, and the refusal says so', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    silent = true;
+    document.getElementById('log-1').innerHTML = '';
+    const form = document.getElementById('watch');
+    const seen = watchSecondPass(form);
+    form.requestSubmit();
+    widgets[window.__turnstileAction.warmId]['before-interactive-callback']();
+    t.mock.timers.tick(8000);
+    widgets.at(-1)['before-interactive-callback'](); // its box, 8 s after the ask
+    t.mock.timers.tick(119000);
+    assert.deepEqual(seen, [], 'two minutes from the box, not from the ask');
+    t.mock.timers.tick(1000);
+    await resubmit(t);
+    assert.deepEqual(seen, [{ ready: true, connected: true }]);
+    assert.match(form.querySelector('[name="cf-turnstile-reason"]').value, /^interactive-timeout:\d+$/);
 });

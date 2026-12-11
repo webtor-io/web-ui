@@ -1,5 +1,5 @@
 import { useRef, useState, useLayoutEffect } from 'preact/hooks';
-import { CLAMP_LINE_HEIGHT, findTextCut, trimTextCut } from '../../textClamp';
+import { CLAMP_LINE_HEIGHT, CLAMP_TOGGLE_CLASS, findTextCut, trimTextCut } from '../../textClamp';
 
 // ExpandableText — text block clamped to `lines` line-heights with a
 // clickable "…" rendered INLINE at the cut point, like a link. Clicking
@@ -63,7 +63,7 @@ export function ExpandableText({ text, lines = 3, textClass = '', class: cls = '
                     {' '}
                     <button
                         type="button"
-                        class="text-w-cyan hover:underline cursor-pointer bg-transparent p-0 font-bold"
+                        class={CLAMP_TOGGLE_CLASS}
                         onClick={toggle}
                     >{expanded ? '↑' : '…'}</button>
                 </>

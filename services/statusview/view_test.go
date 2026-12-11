@@ -1916,3 +1916,23 @@ func TestBuild_LinkPieceBarWaitsForACompletePiece(t *testing.T) {
 		})
 	}
 }
+
+// "Nobody is downloading this right now" (paused) is false once this page
+// starts a stream. Until the job answers, style.css hides the line (the
+// server has had no request of the viewer's to see); from the answer on the
+// page draws View.Resting (lib/transferStatus.js forPhase "preparing"), with
+// the viewer on the route -- which must not say it either.
+func TestBuild_RestingNeverSaysNobodyDownloads(t *testing.T) {
+	for _, tr := range []Torrent{
+		{State: "caching", Progress: 43, Seeders: 14, SwarmKnown: true, Paused: true, Pieces: true},
+		{State: "caching", Progress: 23, Seeders: 1, SwarmKnown: true, Paused: true},
+	} {
+		v := Build(anonFree(tr, zero))
+		if v.Key != KeyPaused || v.Hint == "" {
+			t.Fatalf("the page's own view: key %q hint %q, want paused with its line", v.Key, v.Hint)
+		}
+		if r := v.Resting; r.Key == KeyPaused || r.Hint == v.Hint {
+			t.Errorf("resting: key %q hint %q, want neither paused nor its line", r.Key, r.Hint)
+		}
+	}
+}

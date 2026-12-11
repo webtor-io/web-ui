@@ -77,11 +77,21 @@ type TokenScope struct{}
 // hand out the credentials themselves, and they authenticate by session. Note
 // they escape the list only because of the boundary check below; a bare
 // strings.HasPrefix against "/api" would have swallowed /api-credentials.
+//
+// Stremio and WebDAV are listed by protocol path, not by mount: the same
+// mounts also hold session-only account routes (/stremio/addon-url,
+// /stremio/settings, /stremio/url, /webdav/url) that check HasAuth but no
+// scope, and an addon URL a user pasted somewhere must not edit their
+// addons or rotate their tokens.
 var tokenAuthPrefixes = []string{
 	"/api",
 	"/s3",
-	"/stremio",
-	"/webdav",
+	"/stremio/manifest.json",
+	"/stremio/catalog",
+	"/stremio/stream",
+	"/stremio/meta",
+	"/stremio/resolve",
+	"/webdav/fs",
 }
 
 // tokenAuthPath reports whether a path is under a mount that accepts token

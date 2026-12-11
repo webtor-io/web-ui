@@ -59,6 +59,15 @@ const watch = document.getElementById('watch');
 // a chain of timers, and on a loaded machine one long wait could fire before
 // the chain's later links were even scheduled (full-suite flake, 2026-10-14).
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 2)); };
+// release ends what a test left running, failed assertion or not: a check
+// still pending holds real 15 s and 120 s timers, a busy form the 15-minute
+// backstop, and a failing test hung `npm test` on them. The check first: its
+// end re-submits the form, which async.js would mark busy anew if released.
+const release = (...forms) => async () => {
+    window.__turnstileAction.pending?.finish('', 'test');
+    await settle();
+    for (const f of forms) clearBusy(f);
+};
 
 test('the button is busy from the press, through the check, and the token still goes out', async () => {
     watch.requestSubmit();
@@ -156,6 +165,36 @@ test('the live checkbox itself is brought into view, holding its height while th
     clearBusy(watch);
 });
 
+// In a file's card (#file, partials/file.html): the card from its top, under
+// the navbar. The least scroll left the slot at the fold and the trial
+// banner above sliced under the navbar (lib/stickyStatus.js reveal, `card`).
+test('the live checkbox in a file card brings the card from its top', async () => {
+    const scrolls = [];
+    dom.window.innerHeight = 844;
+    dom.window.matchMedia = () => ({ matches: false });
+    dom.window.scrollTo = (o) => scrolls.push(o);
+    const log = document.getElementById('log-1');
+    const file = document.createElement('div');
+    file.id = 'file';
+    log.before(file);
+    file.append(log);
+    file.getBoundingClientRect = () => ({ top: 600, bottom: 1000, height: 400 });
+    watch.requestSubmit();
+    const slot = document.querySelector('#log-1 [data-turnstile-step]').lastElementChild;
+    slot.getBoundingClientRect = () => ({ top: 900, bottom: 965, height: 65 });
+    scrolls.length = 0;
+    widgets[0]['before-interactive-callback']();
+    const got = scrolls.map((s) => s.top);
+    // The check is finished first: a failure left running would hold every
+    // later test's press.
+    answer();
+    await settle();
+    clearBusy(watch);
+    file.before(log);
+    file.remove();
+    assert.deepEqual(got, [600 - (72 + 12)]);
+});
+
 // A file's Download reports into its dialog (partials/file.html), opened by
 // the form's onsubmit -- which this capture listener stops before it runs.
 test('a log in a closed dialog: the check opens it, and is written in it', async (t) => {
@@ -175,4 +214,61 @@ test('a log in a closed dialog: the check opens it, and is written in it', async
     answer();
     await settle();
     assert.deepEqual(shown, ['dl-dlg'], 'not opened again by the re-submit');
+});
+
+// Cloudflare wants a click: the wait is the viewer's then, for up to two
+// minutes. A spinner on the button said "working" over it (demo audit,
+// 2026-12), yet a press must still not start a second check.
+test('the checkbox up: the button stops spinning and stays inactive; ticked, it works again', async (t) => {
+    t.after(release(watch));
+    watch.requestSubmit();
+    const btn = watch.querySelector('button');
+    assert.ok(btn.querySelector('.loading-spinner') && !btn.querySelector('svg'), 'spinning from the press');
+    widgets[window.__turnstileAction.warmId]['before-interactive-callback']();
+    assert.ok(btn.querySelector('.loading-spinner'), 'still ours while the live widget loads');
+    assert.equal('awaitHuman' in watch.dataset, false);
+    const live = widgets.at(-1);
+    live['before-interactive-callback']();
+    assert.ok('awaitHuman' in watch.dataset, 'data-await-human');
+    assert.equal(btn.querySelector('.loading-spinner'), null, "no spinner over the viewer's wait");
+    assert.ok(btn.querySelector('svg.icon'), 'its icon back');
+    assert.ok(btn.classList.contains('btn-busy'), 'dimmed, no pointer');
+    assert.equal(btn.getAttribute('aria-disabled'), 'true');
+    assert.equal(isBusy(watch), true, 'still busy');
+    const before = executes;
+    watch.requestSubmit(); // Enter: the pointer cannot reach it
+    assert.equal(executes, before, 'a press starts no second check');
+    live.callback('tok');
+    assert.equal('awaitHuman' in watch.dataset, false);
+    assert.ok(btn.querySelector('.loading-spinner') && !btn.querySelector('svg'), 'working again');
+    assert.equal(btn.getAttribute('aria-busy'), 'true');
+    await settle();
+});
+
+// A card's "try again" in the log also made the page's own Watch busy
+// (actionBusy markBusy): when the box comes up, both stop spinning -- Watch
+// went on spinning over the viewer's wait -- and both work again once ticked.
+test('a retry\'s checkbox up: the page\'s Watch, busy from the same press, waits with it', async (t) => {
+    document.getElementById('log-1').innerHTML = `
+        <form id="retry" action="/stream-video" method="post" data-async-target="#log-1" data-async-push-state="false">
+            <button type="submit"><svg class="icon"></svg>Try again</button>
+        </form>`;
+    const retry = document.getElementById('retry');
+    t.after(release(watch, retry));
+    retry.requestSubmit();
+    assert.equal(isBusy(watch), true, 'the page\'s Watch is busy with the retry');
+    widgets[window.__turnstileAction.warmId]['before-interactive-callback']();
+    const live = widgets.at(-1);
+    live['before-interactive-callback']();
+    for (const f of [retry, watch]) {
+        assert.ok('awaitHuman' in f.dataset, `#${f.id}: data-await-human`);
+        assert.equal(f.querySelector('.loading-spinner'), null, `#${f.id}: no spinner over the viewer's wait`);
+        assert.ok(f.querySelector('svg.icon'), `#${f.id}: its icon back`);
+    }
+    live.callback('tok');
+    for (const f of [retry, watch]) {
+        assert.equal('awaitHuman' in f.dataset, false, `#${f.id}: working again`);
+        assert.ok(f.querySelector('.loading-spinner'), `#${f.id}: spinning`);
+    }
+    await settle();
 });

@@ -36,6 +36,26 @@ Cloudflare may ask a click from a suspicious environment (VPN, proxy).
   the wait reads as the first step of the job and not as a dead button. The
   server's reply replaces the block: the job's log on success, the card on
   refusal. The live widget appears under that step.
+- When Cloudflare wants a click, the line becomes "Tick the box to continue"
+  (`action.turnstileInteractive`) only once the **live** widget's own
+  `before-interactive-callback` says its checkbox is coming -- not when the
+  warm one asks and the live one is rendered: a fresh widget took 4-12 s to
+  show its box, and the line asked to tick an empty panel all that time (demo
+  audit, 2026-12). Until then it keeps "Checking…" with its spinner. At the
+  same moment the pressed button stops spinning but stays inactive
+  (`lib/actionBusy.js` `awaitHuman`, `data-await-human` on the form; a press
+  is still swallowed), and with it every button busy from the same press: a
+  card's "try again" marks the page's own Watch busy too, which spun on over
+  the viewer's wait until 2026-12. Once the check ends they spin again until
+  the job answers.
+- Both widgets, and the support form's, speak the page's language:
+  `language` is `<html lang>` in Turnstile's code (`lib/turnstileLang.js`) --
+  two letters, `zh-cn` and `pt-br` for the site's Simplified Chinese and
+  Brazilian Portuguese. Left at `auto` Turnstile followed the browser, and a
+  Russian page asked for its click in English. A language not in that table
+  stays `auto`: a code Turnstile does not know might fail the widget, and with
+  it every anonymous start. The table was checked against Cloudflare's list of
+  supported languages from memory, not against the live page.
 - A form that lives INSIDE its own job-log block -- the "Try again" of the
   no-peers card, "Continue at slow speed" of the slow card -- gets no step:
   replacing the block would detach the form, and `requestSubmit()` on a form
@@ -59,7 +79,15 @@ Cloudflare may ask a click from a suspicious environment (VPN, proxy).
   (fail closed: the server refuses, the card says to disable blockers or
   sign in); script loaded but silent → after 15 s the hidden widget is
   dropped and a visible one (`appearance: always`) is rendered in the step
-  block, with 120 s to finish (`fallback-timeout`); checkbox shown → 120 s.
+  block, with 120 s to finish (`fallback-timeout`); checkbox wanted → 120 s
+  from the warm widget's ask, and 120 s again from the moment the live box
+  shows (`interactive-timeout`: the box was there, nobody clicked;
+  `no-box-timeout`: the live widget never showed its box -- a widget that did
+  not load, not a person who walked away). Until 2026-12 the ask
+  left the silent 15 s running from the press: a live box still loading at
+  15 s (they take 4-12 s) got a second widget rendered into its slot by the
+  fallback -- likely the `live-render-failed` refusals "at exactly 15 s" of
+  2026-10-24.
   The silent case used to be refused at 15 s, which turned away real people
   on slow phones (2026-10-23: refused twice, then passed the support form's
   visible widget).

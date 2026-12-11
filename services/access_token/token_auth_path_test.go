@@ -27,6 +27,17 @@ func TestTokenAuthPathAdmitsOnlyScopeCheckingSurfaces(t *testing.T) {
 		{name: "s3 protocol", path: "/s3/torrents/x.torrent", want: true},
 		{name: "stremio addon", path: "/stremio/manifest.json", want: true},
 		{name: "webdav filesystem", path: "/webdav/fs/", want: true},
+		{name: "stremio catalog", path: "/stremio/catalog/movie/top.json", want: true},
+		{name: "stremio stream", path: "/stremio/stream/movie/tt1.json", want: true},
+		{name: "stremio meta", path: "/stremio/meta/movie/tt1.json", want: true},
+		{name: "stremio resolve", path: "/stremio/resolve/x", want: true},
+		// Account routes under the protocol mounts: session only.
+		{name: "stremio addon add", path: "/stremio/addon-url/add", want: false},
+		{name: "stremio addon delete", path: "/stremio/addon-url/delete/1", want: false},
+		{name: "stremio settings", path: "/stremio/settings/update", want: false},
+		{name: "stremio url rotate", path: "/stremio/url/regenerate", want: false},
+		{name: "stremio configure", path: "/stremio/configure", want: false},
+		{name: "webdav url rotate", path: "/webdav/url/regenerate", want: false},
 
 		// The routes the missing gate exposed. These are the finding.
 		{name: "gdpr export", path: "/profile/export", want: false},

@@ -302,7 +302,7 @@ func serve(c *cli.Context) error {
 		"/auth/dashboard",
 		"/s/",
 		"/token/",
-		"/webdav/",
+		"/webdav/fs/",
 		"/s3/",
 		"/api/",
 		"/transcoder-session/",
