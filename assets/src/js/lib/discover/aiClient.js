@@ -123,7 +123,7 @@ function withTimeout(signal, ms) {
 export async function fetchChips({ signal } = {}) {
     const { day, hour } = currentClock();
     const locale = currentLocale();
-    const params = new URLSearchParams({ day, hour: String(hour), locale });
+    const params = new URLSearchParams({ day, hour: String(hour), locale, _csrf: window._CSRF || '' });
     const t = withTimeout(signal, AI_TIMEOUT_MS);
     try {
         const resp = await fetch(`/discover/ai/chips?${params.toString()}`, {

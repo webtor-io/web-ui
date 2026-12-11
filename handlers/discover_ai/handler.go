@@ -132,6 +132,12 @@ type chipsResponseBody struct {
 // --- Level 1: gin handlers ---
 
 func (h *Handler) getChips(c *gin.Context) {
+	// A cache miss is a paid LLM call, so a GET from another site must not
+	// make one: the same _csrf query check as the streams below.
+	if token := c.Query("_csrf"); token == "" || token != csrf.GetToken(c) {
+		c.String(http.StatusForbidden, "CSRF token mismatch")
+		return
+	}
 	user := auth.GetUserFromContext(c)
 	tier := tierFromClaims(claims.GetFromContext(c))
 	clock, locale := readClockLocaleFromQuery(c)
