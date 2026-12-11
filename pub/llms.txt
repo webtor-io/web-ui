@@ -16,7 +16,7 @@ Playback starts once enough of the file has arrived from the swarm. How long tha
 ## What Webtor is not
 
 - Not a torrent index or search engine: Webtor keeps no index or catalogue of torrents of its own. It plays the torrents and magnet links its users bring, including those from sources a user connects to their account (their own Stremio addons or Torznab indexers).
-- Not a file-sharing service: there is no catalogue, list or search of added links. A linked file is read from its source; the parts read are cached for at most a day and served from the cache only while the source confirms it still serves the same file. Torrent data is fetched from the BitTorrent network when a user opens a torrent and cached only temporarily, unless a paying user saves the torrent to Vault. Files a signed-in user uploads open only for that user, are kept only temporarily and may be deleted once they have not been opened for a while, unless the user saves them to Vault (paid plans).
+- Not a file-sharing service: there is no catalogue, list or search of added links. A linked file is read from its source; the parts read are cached for at most a day and served from the cache only while the source confirms it still serves the same file. Torrent data is fetched from the BitTorrent network when a user opens a torrent and cached only temporarily, unless a paying user saves the torrent to Vault; a linked file saved to Vault is kept while pledges support it. Files a signed-in user uploads open only for that user, are kept only temporarily and may be deleted once they have not been opened for a while, unless the user saves them to Vault (paid plans).
 - Not an anonymity service. Connections to Webtor use HTTPS, and the user's IP address does not join the swarm, because Webtor's servers do the downloading. Webtor itself sees which torrents and files a user requests.
 
 ## With an account
@@ -26,7 +26,7 @@ Playback starts once enough of the file has arrived from the swarm. How long tha
 - [Discover](https://webtor.io/discover): a catalogue of movie and series metadata. The streams listed for a title come from the Stremio addons and Torznab indexers the user has connected; Webtor does not supply them.
 - [Stremio addon](https://webtor.io/webtor-stremio-addon) (paid plans): the user's library in Stremio, plus the user's own Stremio addons played through Webtor. The torrent downloads on Webtor's servers, so the user's device never joins the swarm.
 - [WebDAV](https://webtor.io/instructions/webdav) and [S3](https://webtor.io/instructions/s3) access to the library, for players such as VLC, Infuse or Kodi and for file managers (paid plans).
-- Vault (paid plans): keeps a torrent stored on Webtor so it stays available when the swarm is gone.
+- Vault (paid plans): keeps a torrent or a linked file stored on Webtor so it stays available when the swarm or the source is gone.
 - [New release emails](https://webtor.io/torrent-rss-alternative): an email when a new release of a followed movie or season appears on the user's own indexers and Stremio addons.
 
 ## Plans

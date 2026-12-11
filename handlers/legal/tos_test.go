@@ -13,19 +13,29 @@ import (
 const ownContent = `<span class="font-semibold">12.6. A tool for your own content.</span> Links to social media posts let you watch and download content you posted yourself, or content whose rights holder has allowed you to. Use them only for such content. Webtor does not check this for you. Content added in breach of this rule is removed under §4, and repeated breaches may lead to account termination under §7.`
 
 // TestTermsSayTheLinksAreForOwnContent: with links on, the terms carry §12.6
-// word for word, under its anchor, after 12.4 (the last clause of §12 on
-// main; 12.5 is url-import Э3's), and §4 and §7 are the sections it names:
-// removal and termination. With links off there is no §12 and no 12.6.
+// word for word, under its anchor, after 12.4 and after 12.5 where links are
+// saved to Vault (linkVaultEnabled, url-import Э3), and §4 and §7 are the
+// sections it names: removal and termination. With links off there is no §12
+// and no 12.6.
 func TestTermsSayTheLinksAreForOwnContent(t *testing.T) {
-	render := func(links bool) string {
+	renderWith := func(links, vault bool) string {
 		t.Helper()
-		tpl := template.Must(template.New("").Funcs(template.FuncMap{"linksEnabled": func() bool { return links }}).
-			ParseFiles("../../templates/views/legal/tos.html"))
+		tpl := template.Must(template.New("").Funcs(template.FuncMap{
+			"linksEnabled":     func() bool { return links },
+			"linkVaultEnabled": func() bool { return vault },
+		}).ParseFiles("../../templates/views/legal/tos.html"))
 		var buf bytes.Buffer
 		if err := tpl.ExecuteTemplate(&buf, "main", nil); err != nil {
 			t.Fatal(err)
 		}
 		return buf.String()
+	}
+	render := func(links bool) string { t.Helper(); return renderWith(links, false) }
+	if v := renderWith(true, true); !(strings.Index(v, "12.4. ") < strings.Index(v, "12.5. ") && strings.Index(v, "12.5. ") < strings.Index(v, "12.6. ")) {
+		t.Errorf("links saved to Vault: 12.4, 12.5, 12.6 not in that order")
+	}
+	if strings.Contains(render(true), "12.5. ") {
+		t.Error("12.5 without links saved to Vault")
 	}
 	on := render(true)
 	clause := regexp.MustCompile(`<p id="own-content"[^>]*>(.*?)</p>`).FindAllStringSubmatch(on, -1)
