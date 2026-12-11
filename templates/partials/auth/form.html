@@ -10,8 +10,8 @@
           <polyline points="22 4 12 14.01 9 11.01"/>
         </svg>
       </div>
-      <h1 class="text-[clamp(1.8rem,4vw,2.4rem)] font-extrabold tracking-tight leading-tight mb-2">{{ t .Ctx.Lang "auth.verify.title" }}</h1>
-      <p class="text-w-sub text-sm">{{ t .Ctx.Lang "auth.verify.subtitle" }}</p>
+      <h1 id="auth-title" class="text-[clamp(1.8rem,4vw,2.4rem)] font-extrabold tracking-tight leading-tight mb-2">{{ t .Ctx.Lang "auth.verify.title" }}</h1>
+      <p id="auth-subtitle" class="text-w-sub text-sm">{{ t .Ctx.Lang "auth.verify.subtitle" }}</p>
     </div>
 
     {{ block "auth/form-confirm" . }}{{ end }}

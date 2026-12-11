@@ -12,14 +12,22 @@ export function linkRequestedHere(attemptInfo, preAuthSessionIdFromURL) {
 // click on #magic-link-confirm, as SuperTokens' prebuilt UI does: consuming it
 // on load would silently swap this browser's session for the link's account.
 // A check that throws (storage blocked) falls to the click as well.
+// While it waits, the "Verifying, please wait" header would be untrue, so the
+// box's data-title/data-subtitle replace it until the click starts verifying.
 export async function verifyMagicLink(el, requestedHere, verify) {
     if (await requestedHere().catch(() => false)) {
         return verify();
     }
     const box = el.querySelector('#magic-link-confirm');
+    const title = el.querySelector('#auth-title');
+    const subtitle = el.querySelector('#auth-subtitle');
+    const verifying = [title.textContent, subtitle.textContent];
+    title.textContent = box.dataset.title;
+    subtitle.textContent = box.dataset.subtitle;
     box.classList.remove('hidden');
     box.querySelector('button').addEventListener('click', () => {
         box.remove();
+        [title.textContent, subtitle.textContent] = verifying;
         verify();
     }, {once: true});
 }

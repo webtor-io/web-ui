@@ -200,6 +200,8 @@
     "auth.verify.next": "Weiter",
     "auth.verify.otherDevice": "Dieser Anmeldelink wurde in einem anderen Browser oder auf einem anderen Gerät angefordert. Fahren Sie nur fort, wenn Sie ihn selbst angefordert haben: Dieser Browser wird bei dem Konto angemeldet, an das der Link gesendet wurde.",
     "auth.verify.continueHere": "Hier weiter anmelden",
+    "auth.verify.confirmTitle": "Anmeldung bestätigen",
+    "auth.verify.confirmSubtitle": "Bitte lesen Sie den Hinweis unten, bevor Sie fortfahren",
     "auth.refresh.title": "Anmeldung läuft",
     "auth.refresh.slow": "Das dauert länger als üblich.",
     "auth.refresh.reload": "Seite neu laden",

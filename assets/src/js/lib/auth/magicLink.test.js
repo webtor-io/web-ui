@@ -17,10 +17,17 @@ test('a link is "requested here" only when its id matches the stored attempt', (
 
 function page() {
     const dom = new JSDOM(`<main>
-        <div id="magic-link-confirm" class="hidden"><p>other device</p><button type="button">Continue</button></div>
+        <h1 id="auth-title">Verifying</h1><p id="auth-subtitle">Please wait</p>
+        <div id="magic-link-confirm" class="hidden" data-title="Confirm sign-in" data-subtitle="Read the note">
+            <p>other device</p><button type="button">Continue</button>
+        </div>
     </main>`);
     return dom.window.document.querySelector('main');
 }
+
+const header = (el) => [el.querySelector('#auth-title').textContent, el.querySelector('#auth-subtitle').textContent];
+const VERIFYING = ['Verifying', 'Please wait'];
+const WAITING = ['Confirm sign-in', 'Read the note'];
 
 test('a link requested here is consumed on load', async () => {
     const el = page();
@@ -28,6 +35,7 @@ test('a link requested here is consumed on load', async () => {
     await verifyMagicLink(el, async () => true, () => { consumed++; });
     assert.equal(consumed, 1);
     assert.ok(el.querySelector('#magic-link-confirm').classList.contains('hidden'));
+    assert.deepEqual(header(el), VERIFYING);
 });
 
 test('a link requested elsewhere waits for the click', async () => {
@@ -37,9 +45,13 @@ test('a link requested elsewhere waits for the click', async () => {
     assert.equal(consumed, 0, 'consumed without a click');
     const box = el.querySelector('#magic-link-confirm');
     assert.ok(!box.classList.contains('hidden'), 'the explanation and button are not shown');
+    // Nothing is being verified yet, so the header must not say so.
+    assert.deepEqual(header(el), WAITING);
     box.querySelector('button').click();
     assert.equal(consumed, 1);
     assert.equal(el.querySelector('#magic-link-confirm'), null, 'the button stays after the click');
+    // The click starts verifying: "Verifying, please wait" is true again.
+    assert.deepEqual(header(el), VERIFYING);
 });
 
 test('a check that throws (storage blocked) waits for the click too', async () => {
@@ -47,6 +59,7 @@ test('a check that throws (storage blocked) waits for the click too', async () =
     let consumed = 0;
     await verifyMagicLink(el, async () => { throw new Error('SecurityError'); }, () => { consumed++; });
     assert.equal(consumed, 0);
+    assert.deepEqual(header(el), WAITING);
     el.querySelector('#magic-link-confirm button').click();
     assert.equal(consumed, 1);
 });

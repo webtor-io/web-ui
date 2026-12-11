@@ -200,6 +200,8 @@
     "auth.verify.next": "Volgende",
     "auth.verify.otherDevice": "Deze inloglink is aangevraagd in een andere browser of op een ander apparaat. Ga alleen verder als je hem zelf hebt aangevraagd: deze browser wordt dan aangemeld bij het account waarnaar de link is gestuurd.",
     "auth.verify.continueHere": "Hier verder inloggen",
+    "auth.verify.confirmTitle": "Inloggen bevestigen",
+    "auth.verify.confirmSubtitle": "Lees de melding hieronder voordat je verdergaat",
     "auth.refresh.title": "Je wordt aangemeld",
     "auth.refresh.slow": "Dit duurt langer dan normaal.",
     "auth.refresh.reload": "Pagina opnieuw laden",

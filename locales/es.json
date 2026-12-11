@@ -200,6 +200,8 @@
     "auth.verify.next": "Siguiente",
     "auth.verify.otherDevice": "Este enlace de inicio de sesión se solicitó en otro navegador o en otro dispositivo. Continúa solo si lo solicitaste tú: este navegador iniciará sesión en la cuenta a la que se envió el enlace.",
     "auth.verify.continueHere": "Continuar el inicio de sesión aquí",
+    "auth.verify.confirmTitle": "Confirma el inicio de sesión",
+    "auth.verify.confirmSubtitle": "Lee el aviso de abajo antes de continuar",
     "auth.refresh.title": "Iniciando sesión",
     "auth.refresh.slow": "Está tardando más de lo normal.",
     "auth.refresh.reload": "Recargar la página",

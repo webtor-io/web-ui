@@ -200,6 +200,8 @@
     "auth.verify.next": "Próximo",
     "auth.verify.otherDevice": "Este link de login foi solicitado em outro navegador ou dispositivo. Continue apenas se foi você quem o solicitou: este navegador entrará na conta para a qual o link foi enviado.",
     "auth.verify.continueHere": "Continuar o login aqui",
+    "auth.verify.confirmTitle": "Confirme o login",
+    "auth.verify.confirmSubtitle": "Leia o aviso abaixo antes de continuar",
     "auth.refresh.title": "Entrando na sua conta",
     "auth.refresh.slow": "Está demorando mais que o normal.",
     "auth.refresh.reload": "Recarregar a página",
