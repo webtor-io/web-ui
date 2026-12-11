@@ -467,10 +467,20 @@ func (s *Helper) Float1(f float64) string {
 }
 
 func (s *Helper) ProfileName(u *auth.User) string {
+	if n := s.AccountName(u); n != "" {
+		return n
+	}
+	return "profile"
+}
+
+// AccountName is the name the signed-in account is shown by, "" when it has
+// none worth showing. Pages that act on the account name it with this, so a
+// line like "Signed in as …" is left out rather than filled with a placeholder.
+func (s *Helper) AccountName(u *auth.User) string {
 	if u == nil ||
 		strings.HasSuffix(u.Email, "@privaterelay.appleid.com") ||
 		u.Email == "" {
-		return "profile"
+		return ""
 	}
 	return u.Email
 }
