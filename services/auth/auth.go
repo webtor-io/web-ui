@@ -399,14 +399,18 @@ func GetUserFromContext(c *gin.Context) *User {
 	return u
 }
 
-// EndSession revokes the request's SuperTokens session and clears its
-// cookies in this response, so the next request arrives signed out. A no-op
-// without one.
+// EndSession ends the request's session in either auth mode, so the next
+// request arrives signed out: it revokes the SuperTokens session and clears
+// its cookies, and deletes the password login's mark (EndAdminSession) --
+// GET /logout, where account deletion lands, no longer deletes it. A no-op
+// without either.
 func EndSession(c *gin.Context) error {
 	if sess := session.GetSessionFromRequestContext(c.Request.Context()); sess != nil {
-		return sess.RevokeSession()
+		if err := sess.RevokeSession(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return EndAdminSession(c)
 }
 
 type ErrorContext struct{}
@@ -829,6 +833,21 @@ func NewForAdminPasswordTest(hasSupertokens bool, store *adminauth.Store) *Auth 
 func ForgetAdmin(c *gin.Context) {
 	ctx := context.WithValue(c.Request.Context(), IsAdminContext{}, false)
 	c.Request = c.Request.WithContext(ctx)
+}
+
+// EndAdminSession signs the administrator out: POST /logout and account
+// deletion (EndSession). It drops the admin from this request and deletes
+// the password login's mark from the session. A session without the mark is
+// not saved: with SuperTokens it never has one, and a session store that
+// does not answer must not stop an account deletion there.
+func EndAdminSession(c *gin.Context) error {
+	ForgetAdmin(c)
+	s := sessions.Default(c)
+	if s.Get(AdminSessionKey) == nil {
+		return nil
+	}
+	s.Delete(AdminSessionKey)
+	return s.Save()
 }
 
 func IsAdmin(c *gin.Context) bool {
