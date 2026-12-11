@@ -313,8 +313,15 @@ directly with mocks.
 
 `rec.New` returns interface-nil when the feature flag is off or
 neither provider API key is configured. In that case `serve.go` skips registration
-entirely — the routes don't exist, gin returns its default 404, and the
-Discover frontend reads that as "feature disabled" and hides the section.
+entirely, so the `/discover/ai/*` routes don't exist. The Discover page
+does not probe them to find out: `serve.go` passes `recSvc != nil` to
+`discover.RegisterHandler`, the page handler puts it in
+`indexData.AIEnabled`, and `templates/views/discover/index.html` renders it
+as `window._aiEnabled`. `AISection.jsx` dispatches `AI_DISABLED` and hides
+the section when that is `false`, before opening any connection. A status
+code could not do this job: chips arrive over an `EventSource`, which never
+sees the HTTP status, so a missing route looks the same as a dropped
+connection.
 
 Resolver concurrency is **10** (constant `resolverConcurrency` in
 `factory.go`): Claude returns 6-10 candidates per request and we want
@@ -325,46 +332,70 @@ item leaves us comfortably under TMDB's 40-req/10s burst limit.
 
 All routes require auth (`auth.HasAuth`).
 
-### `GET /discover/ai/chips`
+### `GET /discover/ai/chips/stream`
 
-Returns the cached chip list for the user. Cache key is
-`(userID, locale, day-of-week, time-of-day bucket)` — so "evening Monday"
+SSE endpoint the Discover page opens on mount (`chipsStream` in
+`aiClient.js`). It streams the user's chips one frame at a time, so the
+first pill shows up as soon as the model emits it. Cache hits and
+cold-start defaults go through the same frames, so the client has one
+code path whatever the source.
+
+Chips are cached in Redis under
+`(userID, locale, day-of-week, time-of-day bucket)`, so "evening Monday"
 chips don't leak into "morning Tuesday". TTL is 4h
 (`AI_RECOMMENDATIONS_CHIPS_TTL_SECONDS`).
-
-**Does not consume quota.** Free users can land on `/discover` without
-burning their daily allowance. Cold-start users (zero watch history) get
-a static curated chip set from `default_chips.go`, with no Claude call.
 
 Query parameters (browser-supplied):
 
 - `day` — English weekday name (`Intl.DateTimeFormat("en-US", {weekday: "long"})`)
 - `hour` — local hour 0..23
 - `locale` — one of `en`, `ru`, `es`, `de`, `fr`, `pt`, `it`, `pl`, `tr`, `nl`, `cs` (see Localization below)
+- `_csrf` — CSRF token. A missing or wrong token gets a plain-text
+  `403 CSRF token mismatch` before any SSE header is written.
+- `force=1` — optional, explicit refresh (see quota below)
 
-Response:
+**Quota.** A normal load (no `force`) **does not consume quota**, so free
+users can land on `/discover` without burning their daily allowance.
+Cold-start users (no history and an empty watchlist) get the static
+curated set from `default_chips.go`, with no model call and no cache I/O.
+Otherwise a cache hit is replayed, and a miss streams from the model and
+writes the full list back to the cache.
 
-```json
-{
-  "chips": [
-    {"id": "a1b2c3d4e5f6", "label": "😴 Чтоб уснуть в понедельник", "icon": "😴",
-     "query": "Спокойные, медленные, сонные фильмы для понедельнего вечера..."}
-  ],
-  "generated_at": 1712001234,
-  "tier": "paid",
-  "remaining_quota": 98
-}
-```
+`force=1` **consumes 1 quota unit** before anything else. If that fails,
+the stream is a single `error` frame (`quota_exceeded` or `internal`).
+On success the cache entry is deleted, the cold-start shortcut is skipped
+(the user paid for a generated set), and fresh chips are streamed. The
+refresh button in `AISection.jsx` (`handleRefreshChips`) is what sends it.
+
+**Events** (same headers as `/recommend/stream` below):
+
+| Type | Payload | When |
+|---|---|---|
+| `chip` | `{"id", "label", "icon"?, "query"}` | Each chip, in order |
+| `done` | `{"total", "remaining_quota", "daily_quota", "tier"}` | Terminal success |
+| `error` | `{"code", "tier"?, "daily_quota"?, "upgrade_quota"?, "reset_at"?}` | Terminal failure |
+
+- `remaining_quota` is read (not consumed) when `done` is sent. It is `-1`
+  if the Redis lookup failed. `daily_quota` is the cap for the user's tier,
+  so the UI can render "N / M".
+- `error` codes: `quota_exceeded` (only with `force=1`; adds `daily_quota`,
+  `reset_at` and, for free users, `upgrade_quota`), `internal` (quota
+  check failed, only with `force=1`), `upstream_error` (the model call
+  failed before any chip), `no_chips` (the model returned none).
+- If the model call fails after some chips were sent, the stream ends
+  with `done` and the partial list, which is not cached.
+
+The stream ends with either `done` or `error`; the client closes the
+`EventSource` on receipt.
 
 ### `POST /discover/ai/chips/refresh`
 
 Bypasses the Redis cache and asks Claude for a new chip set.
 **Consumes 1 quota unit.**
 
-The frontend trigger is currently **commented out** in `AISection.jsx` —
-the manual refresh button is hidden to keep accidental quota spend down.
-The endpoint is still wired so re-enabling the button is a one-line
-revert.
+No frontend code calls it: the refresh button uses
+`/chips/stream?force=1` (above), and `refreshChips` in `aiClient.js` is
+imported nowhere.
 
 Body (JSON, with query-param fallback for curl / probes):
 
@@ -381,7 +412,7 @@ Query parameters (everything goes via the URL because `EventSource` is
 GET-only and cannot set custom headers):
 
 - `query` — the user's natural-language request
-- `locale`, `day`, `hour` — same as `/chips`
+- `locale`, `day`, `hour` — same as `/chips/stream`
 - `_csrf` — CSRF token (cannot use the `X-CSRF-TOKEN` header on EventSource)
 
 **Headers explicitly set by the handler before `c.Stream`:**
