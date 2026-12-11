@@ -299,7 +299,6 @@ func serve(c *cli.Context) error {
 	ual.RegisterHandler(r)
 
 	err = sess.RegisterHandler(c, r, []string{
-		"/auth/dashboard",
 		"/s/",
 		"/token/",
 		"/webdav/fs/",

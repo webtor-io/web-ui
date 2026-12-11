@@ -25,7 +25,6 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/supertokens/supertokens-golang/ingredients/emaildelivery"
-	"github.com/supertokens/supertokens-golang/recipe/dashboard"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless/plessmodels"
 	"github.com/supertokens/supertokens-golang/recipe/session"
@@ -318,7 +317,10 @@ func (s *Auth) Init() error {
 				Override: &tpmodels.OverrideStruct{APIs: codeFlowOnly},
 			}),
 			session.Init(nil), // initializes session features
-			dashboard.Init(nil),
+			// No dashboard recipe: it served user management at
+			// /auth/dashboard to anyone holding a dashboard login, and such a
+			// login can be created on the core by any pod that reaches it.
+			// Nobody used it.
 			usermetadata.Init(nil),
 			userroles.Init(nil),
 		},
