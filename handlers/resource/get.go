@@ -242,8 +242,7 @@ func (d *GetData) ShownName() string {
 	return d.Resource.ShownName()
 }
 
-// IsClip: a post's video. Its one file is the clip itself, so the page's
-// title says no file of it.
+// IsClip: a post's video. Its one file is the clip itself.
 func (r *ExtendedResource) IsClip() bool {
 	return r.Link != nil && r.Link.Kind == api.LinkKindClip
 }

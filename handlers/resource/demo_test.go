@@ -202,8 +202,9 @@ func TestDemoPageTitleAndPoster(t *testing.T) {
 		ctx := pageContext("en", gd)
 		return strings.TrimSpace(execute(t, tpl, "title", ctx)), execute(t, tpl, "main", ctx)
 	}
+	// A single-file page: its <title> is the name alone (TestClipTitleWithoutExt).
 	title, main := render(&common.DemoExample{Kind: "page", Title: "Example film", Poster: "/pub/demo/page.jpg"})
-	if !strings.HasSuffix(title, "| Example film") {
+	if title != "Example film" {
 		t.Errorf("title %q, want the item's", title)
 	}
 	for _, want := range []string{
@@ -222,7 +223,7 @@ func TestDemoPageTitleAndPoster(t *testing.T) {
 		"another page":         nil,
 	} {
 		title, main := render(demo)
-		if !strings.HasSuffix(title, "| Sintel") || !strings.Contains(main, `<img src="/lib/poster/`+intentHash+`/480.jpg" alt="Sintel"`) {
+		if title != "Sintel" || !strings.Contains(main, `<img src="/lib/poster/`+intentHash+`/480.jpg" alt="Sintel"`) {
 			t.Errorf("%s: title %q, or not the resource's poster and name", name, title)
 		}
 	}

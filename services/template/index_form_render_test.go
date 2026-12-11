@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -520,12 +521,24 @@ func TestDemoMenu(t *testing.T) {
 	}
 	i := strings.Index(page, "<details")
 	// Placed against the row, centred, never wider than it: centred on its
-	// button it ran off a phone's right edge (owner, 2026-12-10).
-	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top static" data-demo-menu>`) {
-		t.Errorf("the menu is not static, or not marked for lib/demoMenu.js: %.80s", page[i:])
+	// button it ran off a phone's right edge (owner, 2026-12-10). Downwards
+	// below sm, upwards from it: upwards, five items ran under the navbar on a
+	// phone even at the top of the page (2026-12-11 audit). DaisyUI's own sm:
+	// class -- it ships no max-sm: one.
+	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-bottom sm:dropdown-top static" data-demo-menu>`) {
+		t.Errorf("the menu is not static, not downwards below sm, or not marked for lib/demoMenu.js: %.80s", page[i:])
 	}
 	if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center`) {
 		t.Error("the row the menu is placed against is not relative")
+	}
+	// Downwards it runs past the hero's bottom: there the hero clips across
+	// only, and the block of the row is over the z-10 ribbons and the promo
+	// after it.
+	if !regexp.MustCompile(`<section class="[^"]* overflow-hidden max-sm:overflow-x-clip max-sm:overflow-y-visible `).MatchString(page) {
+		t.Error("below sm the hero still clips the menu at its bottom")
+	}
+	if j := strings.LastIndex(page[:i], `<div class="relative z-`); j < 0 || !strings.HasPrefix(page[j:], `<div class="relative z-20 w-full max-w-[680px]">`) {
+		t.Error("the block of the row is not z-20: the promo after it covers the menu")
 	}
 	menu := page[i+1 : i+strings.Index(page[i:], "</details>")]
 	for s, n := range map[string]int{
@@ -534,13 +547,15 @@ func TestDemoMenu(t *testing.T) {
 		`rel="license noopener"`: 0, `href="https://example.net/by/3.0/"`: 0, "CC BY 3.0": 0,
 		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
 		"<div": 0, "data-demo-menu": 1, "left-1/2 -translate-x-1/2 w-[26rem] max-w-full": 1, "dropdown-center": 0,
+		// The gap to the button on either side it opens to.
+		"shadow-lg my-2 text-left": 1,
 		// A row: the poster (decorative: the title says it), the title, the
 		// kind under it; the kind alone without a title.
 		`<img src="/pub/demo/torrent.jpg" alt=""`: 1, "<img": 1,
 		`<span class="text-sm font-medium text-w-text line-clamp-2">Example film</span>`: 1,
 		`<span class="text-sm font-medium text-w-text line-clamp-2">Example post</span>`: 1,
-		`<span class="text-xs text-w-muted truncate">home.demo.torrent</span>`: 1,
-		`<span class="truncate">home.demo.file</span>`: 1,
+		`<span class="text-xs text-w-muted truncate">home.demo.torrent</span>`:           1,
+		`<span class="truncate">home.demo.file</span>`:                                   1,
 		// Each item starts playing; the file only where the values name it.
 		`name="autoplay" value="1"`: 3, `name="play" value="/Example/example.mp4"`: 1, `name="play"`: 1,
 	} {

@@ -216,9 +216,11 @@ thumbnail service and enrichment.
   escaped text: no markup, no links made of its addresses, its own line
   breaks, clamped as the plot is; `og:description` carries it, the tagline
   otherwise. The name — `<title>`, `<h1>`, `og:title`, the poster's alt — is
-  `ShownName`: a clip's without the file's extension, and `<title>` has no
-  file path. A torrent's or a direct link's name stays as it is
-  (`handlers/resource/clip_header_test.go`).
+  `ShownName`: a clip's without the file's extension. A torrent's or a
+  direct link's name stays as it is. `<title>` names the file picked
+  (`/path | name`) only for a multi-file torrent: a resource of one file --
+  any link, a single-file torrent -- is its name alone; the path repeated
+  it, slash and all (2026-12-11 audit; `handlers/resource/clip_header_test.go`).
 - **Poster.** The post's picture: `services/thumbnail` fetches thp's
   `poster.jpg` — the clip's export (download) address with `poster.jpg` for
   the file name, served by link-seeder — once, capped at `MaxImageBytes`; a
@@ -294,7 +296,9 @@ fixtures say `example.org`.
   {{.Platform}}"), never the account that posted it. One item is the old
   single button; none is the `DEMO_MAGNET` torrent; more is a native
   `<details>` menu, each item a form of its own (`docs/uikit.html`, "Demo
-  menu"). It works without JavaScript; with it a click outside the open
+  menu"). It opens downwards on a phone and upwards from `sm`: upwards, five
+  items ran under the navbar on a phone even at the top of the page
+  (2026-12-11 audit). It works without JavaScript; with it a click outside the open
   menu and Esc close it (`lib/demoMenu.js`, wired once per window on the
   document; the native `<details>` closed by its own button only).
 - **A row is poster, title, kind** (owner, 2026-12-10, the "rich popup" of
