@@ -1,8 +1,9 @@
 import SuperTokens from 'supertokens-web-js';
 import Session from 'supertokens-web-js/recipe/session';
-import Passwordless, { createCode, consumeCode, signOut } from "supertokens-web-js/recipe/passwordless";
+import Passwordless, { createCode, consumeCode, signOut, getLoginAttemptInfo, getPreAuthSessionIdFromURL } from "supertokens-web-js/recipe/passwordless";
 import ThirdParty, { getAuthorisationURLWithQueryParamsAndSetState, signInAndUp } from "supertokens-web-js/recipe/thirdparty";
 import { preAPIHook } from './auth/preAPIHook';
+import { linkRequestedHere } from './auth/magicLink';
 
 export async function sendMagicLink({email}, csrf) {
     await initSuperTokens(csrf);
@@ -12,6 +13,11 @@ export async function sendMagicLink({email}, csrf) {
             preAPIHook: preAPIHook(csrf),
         },
     });
+}
+
+export async function magicLinkRequestedHere(csrf) {
+    await initSuperTokens(csrf);
+    return linkRequestedHere(await getLoginAttemptInfo(), getPreAuthSessionIdFromURL());
 }
 
 export async function handleMagicLinkClicked(csrf) {

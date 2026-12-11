@@ -223,6 +223,8 @@
     "auth.verify.library": "library",
     "auth.verify.profile": "profile",
     "auth.verify.next": "Next",
+    "auth.verify.otherDevice": "This sign-in link was requested in another browser or on another device. Continue only if you requested it: this browser will be signed in to the account the link was sent to.",
+    "auth.verify.continueHere": "Continue signing in here",
     "auth.refresh.title": "Signing you in",
     "auth.refresh.slow": "This is taking longer than usual.",
     "auth.refresh.reload": "Reload the page",

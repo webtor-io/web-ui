@@ -198,6 +198,8 @@
     "auth.verify.library": "kütüphane",
     "auth.verify.profile": "profil",
     "auth.verify.next": "İleri",
+    "auth.verify.otherDevice": "Bu giriş bağlantısı başka bir tarayıcıda veya cihazda istendi. Yalnızca bağlantıyı sen istediysen devam et: bu tarayıcı, bağlantının gönderildiği hesapla oturum açacak.",
+    "auth.verify.continueHere": "Burada girişe devam et",
     "auth.refresh.title": "Oturum açılıyor",
     "auth.refresh.slow": "Bu, her zamankinden uzun sürüyor.",
     "auth.refresh.reload": "Sayfayı yenile",

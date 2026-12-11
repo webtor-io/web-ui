@@ -14,6 +14,8 @@
       <p class="text-w-sub text-sm">{{ t .Ctx.Lang "auth.verify.subtitle" }}</p>
     </div>
 
+    {{ block "auth/form-confirm" . }}{{ end }}
+
     <form class="progress-alert progress-alert-block hidden closeable">
       {{ template "job/log" .Ctx.Lang }}
       <div class="pt-3 flex justify-end hidden alert-close-wrapper">

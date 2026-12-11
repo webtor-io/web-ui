@@ -198,6 +198,8 @@
     "auth.verify.library": "媒体库",
     "auth.verify.profile": "个人设置",
     "auth.verify.next": "下一步",
+    "auth.verify.otherDevice": "此登录链接是在其他浏览器或设备上申请的。仅当是你本人申请时才继续：此浏览器将登录到接收该链接的账号。",
+    "auth.verify.continueHere": "在此继续登录",
     "auth.refresh.title": "正在登录",
     "auth.refresh.slow": "用时比平时稍长。",
     "auth.refresh.reload": "刷新页面",

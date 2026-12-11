@@ -198,6 +198,8 @@
     "auth.verify.library": "knihovna",
     "auth.verify.profile": "profil",
     "auth.verify.next": "Další",
+    "auth.verify.otherDevice": "Tento přihlašovací odkaz byl vyžádán v jiném prohlížeči nebo na jiném zařízení. Pokračuj jen tehdy, když žádost pochází od tebe: tento prohlížeč se přihlásí k účtu, na jehož adresu odkaz přišel.",
+    "auth.verify.continueHere": "Pokračovat v přihlášení zde",
     "auth.refresh.title": "Přihlašujeme tě",
     "auth.refresh.slow": "Trvá to déle než obvykle.",
     "auth.refresh.reload": "Obnovit stránku",

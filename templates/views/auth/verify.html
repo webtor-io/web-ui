@@ -1,4 +1,12 @@
 {{ define "title" }}Check code{{ end }}
+{{ define "auth/form-confirm" }}
+{{/* Shown by lib/auth/magicLink.js when the link was requested in another
+     browser: it is consumed only on this click. */}}
+<div id="magic-link-confirm" class="hidden bg-base-300/50 border border-w-line rounded-2xl p-6 mb-6">
+  <p class="text-sm text-w-sub leading-relaxed mb-5">{{ t .Ctx.Lang "auth.verify.otherDevice" }}</p>
+  <button type="button" class="btn btn-soft w-full">{{ t .Ctx.Lang "auth.verify.continueHere" }}</button>
+</div>
+{{ end }}
 {{ define "main" }}
 {{ template "auth/form" (withContext $ .Data) }}
 {{ "auth/verify.js" | asset }}

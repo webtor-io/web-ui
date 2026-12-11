@@ -198,6 +198,8 @@
     "auth.verify.library": "libreria",
     "auth.verify.profile": "profilo",
     "auth.verify.next": "Avanti",
+    "auth.verify.otherDevice": "Questo link di accesso è stato richiesto in un altro browser o su un altro dispositivo. Continua solo se l'hai richiesto tu: questo browser accederà all'account a cui è stato inviato il link.",
+    "auth.verify.continueHere": "Continua l'accesso qui",
     "auth.refresh.title": "Accesso in corso",
     "auth.refresh.slow": "Ci sta mettendo più del solito.",
     "auth.refresh.reload": "Ricarica la pagina",
