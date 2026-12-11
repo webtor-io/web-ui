@@ -370,7 +370,7 @@
     </div>
 
     <h3 class="text-base font-bold mt-8 mb-3">Source chip with disclosure popover (link page header)</h3>
-    <p class="desc">A link's row under the title (<code>resource/link_source</code> in <code>views/resource/get.html</code>, <code>docs/links.md</code>): "Source" (<code>hidden sm:inline</code>), the host chip, the size. The chip <em>is</em> the <code>&lt;summary&gt;</code> of a <code>&lt;details class="dropdown static"&gt;</code> &mdash; one control, no JS, so a phone keeps the row to two lines. Its accessible name is the host plus an <code>sr-only</code> " &mdash; How links work"; <code>title</code> = "source: &lt;host&gt;"; <code>min-w-0 max-w-full</code> on the details and a <code>truncate</code> span let a long host end in an ellipsis. <code>static</code> beats DaisyUI's <code>.dropdown{position:relative}</code>, so the panel (<code>absolute left-0 top-full w-full max-w-md z-20</code>) is positioned against the <code>relative</code> row and takes the column's width wherever the chip sits. The panel opens past the header card's bottom edge, which is why that card is <code>overflow-x-clip</code>, not <code>overflow-hidden</code> (its corner glow clips in its own <code>absolute inset-0 overflow-hidden</code> layer). The row's "Report a problem with this file" button wraps below <code>sm</code> (<code>shrink whitespace-normal h-auto min-h-8</code>; <code>shrink</code> undoes <code>.btn</code>'s <code>flex-shrink: 0</code>).</p>
+    <p class="desc">A link's row under the title (<code>resource/link_source</code> in <code>views/resource/get.html</code>, <code>docs/links.md</code>): "Source" (<code>hidden sm:inline</code>), the host chip, no size (the file's Download button says it). The chip <em>is</em> the <code>&lt;summary&gt;</code> of a <code>&lt;details class="dropdown static"&gt;</code> &mdash; one control, no JS, so a phone keeps the row to one line. Its accessible name is the host plus an <code>sr-only</code> " &mdash; How links work"; <code>title</code> = "source: &lt;host&gt;"; <code>min-w-0 max-w-full</code> on the details and a <code>truncate</code> span let a long host end in an ellipsis. <code>static</code> beats DaisyUI's <code>.dropdown{position:relative}</code>, so the panel (<code>absolute left-0 top-full w-full max-w-md z-20</code>) is positioned against the <code>relative</code> row and takes the column's width wherever the chip sits. The panel opens past the header card's bottom edge, which is why that card is <code>overflow-x-clip</code>, not <code>overflow-hidden</code> (its corner glow clips in its own <code>absolute inset-0 overflow-hidden</code> layer). The row's "Report a problem with this file" button wraps below <code>sm</code> (<code>shrink whitespace-normal h-auto min-h-8</code>; <code>shrink</code> undoes <code>.btn</code>'s <code>flex-shrink: 0</code>).</p>
     <div class="uikit-row">
       <div class="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm max-w-md">
         <span class="hidden sm:inline text-w-muted">Source</span>
@@ -385,7 +385,6 @@
             <p>The panel's text: what reading the file from its source means.</p>
           </div>
         </details>
-        <span class="text-w-sub">700 MB</span>
       </div>
     </div>
   </div>

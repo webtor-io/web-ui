@@ -91,9 +91,11 @@
 </div>
 {{ end }}
 {{/* A link's source: one row under the title -- the host as a chip (never
-     the address) and the size. The chip is the <summary> of a <details> (no
-     JS) whose panel says what the file's read costs: one control, so a phone
-     keeps the row to chip + size. The row is the panel's containing block, not
+     the address). No size: a link is one file, whose Download button says it
+     right below (the size here wrapped under the chip on a phone, owner
+     2026-12-11). The chip is the <summary> of a <details> (no JS) whose panel
+     says what the file's read costs: one control, so a phone keeps the row to
+     one line. The row is the panel's containing block, not
      the chip ("static" on the details): the panel takes the column's width
      wherever the chip sits. The label is decorative and gone below sm, where
      the chip's title still says "source: <host>". Called with the view
@@ -114,7 +116,6 @@
                             <p>{{ t $.Lang "link.noteShare" }}</p>
                         </div>
                     </details>
-                    <span class="text-w-sub">{{ bitsForHumans $.Data.Resource.Size }}</span>
                 </div>
 {{- end }}
 {{ end }}
@@ -432,7 +433,7 @@
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                     {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                     {{- if or (not .Resource.Link) linkVaultEnabled }}
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                    <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
                         {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                     </div>
                     {{- end }}
@@ -511,7 +512,7 @@
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                     {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                     {{- if or (not .Resource.Link) linkVaultEnabled }}
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                    <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
                         {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                     </div>
                     {{- end }}

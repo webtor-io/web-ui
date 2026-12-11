@@ -38,7 +38,9 @@ For series, `pathHint` is the torrent's **root folder** (first non-empty segment
 
 The cache-hit path re-validates too, so `tmdb.query` rows cached before the guard existed stop resolving on a plain re-enrich (not only under `--force`).
 
-Regression coverage: `services/enrich/title_match_test.go`.
+The same rule (`IsRejectableMatch`) also runs in `searchAllMappers` on **every** mapper's result, OMDB and Kinopoisk included: their searches take the first result too, so a weak title TMDB refused could otherwise come back from them unchecked. A wider "weak" (a token mixing letters and digits counted as a code, not a word) shipped on 2026-12-11 and was reverted the same day: it also turned season marks (`Dandadan S2`) and leet spellings (`R1ck 4nd M0rty`) weak, and `cleanup-matches` flagged 148 752 stored matches instead of 52 685, about a third of the new ones right. A refused result logs `rejected a match unrelated to a weak title` with the mapper and moves on to the next mapper. `enrich cleanup-matches` applies the same function to stored matches, whichever mapper made them.
+
+Regression coverage: `services/enrich/title_match_test.go`; every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`).
 
 ### Repairing already-stored false positives
 

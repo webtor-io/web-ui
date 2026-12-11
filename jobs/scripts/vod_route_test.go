@@ -85,8 +85,16 @@ func TestVODReroute(t *testing.T) {
 		// H.264 is MPEG-TS: E-AC-3 plays in no hls.js, whatever is declared.
 		{"H.264 + E-AC-3, ec3 declared", []string{"video:h264", "audio:eac3"}, dolby, vodRerouteEAC3TS},
 		{"audio only + E-AC-3 (MPEG-TS)", []string{"audio:eac3"}, dolby, vodRerouteEAC3TS},
-		// Video nginx-vod does not serve is skipped: the audio comes first, MPEG-TS.
-		{"VP9 + E-AC-3, ec3 declared", []string{"video:vp9", "audio:eac3"}, dolby, vodRerouteEAC3TS},
+		// Video nginx-vod does not serve is skipped: the audio alone plays,
+		// under a black picture. MPEG-4 Part 2 (mp4v) is the 2026-12-11 repro.
+		{"MPEG-4 Part 2 + AAC", []string{"video:mpeg4:368x480", "audio:aac", "data:bin_data"}, chrome, vodRerouteUnservedVideo},
+		{"MPEG-4 Part 2 + AAC, nothing declared", []string{"video:mpeg4", "audio:aac"}, none, vodRerouteUnservedVideo},
+		{"MPEG-4 Part 2, no audio", []string{"video:mpeg4"}, chrome, vodRerouteUnservedVideo},
+		{"H.263 + AAC", []string{"video:h263", "audio:aac"}, chrome, vodRerouteUnservedVideo},
+		{"VP9 + E-AC-3, ec3 declared", []string{"video:vp9", "audio:eac3"}, dolby, vodRerouteUnservedVideo},
+		{"VP9 + Opus", []string{"video:vp9", "audio:opus"}, chrome, vodRerouteUnservedVideo},
+		{"MPEG-4 Part 2 first, then H.264 + AAC", []string{"video:mpeg4", "video:h264", "audio:aac"}, chrome, ""},
+		{"cover only + AAC", []string{"video:mjpeg", "audio:aac"}, chrome, ""},
 		{"cover first, then HEVC + E-AC-3 declared", []string{"video:mjpeg", "video:hevc", "audio:eac3"}, dolby, ""},
 		{"cover first, then H.264 + E-AC-3", []string{"video:mjpeg", "video:h264", "audio:eac3"}, dolby, vodRerouteEAC3TS},
 		// AC-3 needs its own token, in either container.

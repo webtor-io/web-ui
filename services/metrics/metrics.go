@@ -136,7 +136,7 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"reason", "class"}),
 		vodRoute: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "vod_reroute_total",
-			Help: "MP4 stream starts sent to the transcoder instead of nginx-vod because the browser cannot play their audio as nginx-vod serves it, by reason (eac3_ts: E-AC-3 in nginx-vod's MPEG-TS, which no hls.js plays; eac3, ac3: not declared; no_decoder: DTS; unserved_audio: audio nginx-vod serves none of; hevc: HEVC the declaration does not cover; fallback: a restart after the browser failed the file; other = anything else). jobs/scripts/vod_route.go.",
+			Help: "MP4 stream starts sent to the transcoder instead of nginx-vod because the browser cannot play their audio as nginx-vod serves it, by reason (eac3_ts: E-AC-3 in nginx-vod's MPEG-TS, which no hls.js plays; eac3, ac3: not declared; no_decoder: DTS; unserved_audio: audio nginx-vod serves none of; unserved_video: video nginx-vod serves none of (MPEG-4 Part 2, H.263, VP9); hevc: HEVC the declaration does not cover; fallback: a restart after the browser failed the file; other = anything else). jobs/scripts/vod_route.go.",
 		}, []string{"reason"}),
 		statusView: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "status_view_total",
@@ -472,7 +472,7 @@ func (s *set) passthroughFallback(reason, class string) {
 }
 
 // vodRerouteReasons: jobs/scripts/vod_route.go's reasons, a closed set.
-var vodRerouteReasons = map[string]bool{"eac3_ts": true, "eac3": true, "ac3": true, "no_decoder": true, "unserved_audio": true, "hevc": true, "fallback": true}
+var vodRerouteReasons = map[string]bool{"eac3_ts": true, "eac3": true, "ac3": true, "no_decoder": true, "unserved_audio": true, "unserved_video": true, "hevc": true, "fallback": true}
 
 // VODReroute counts one MP4 start sent to the transcoder instead of
 // nginx-vod.

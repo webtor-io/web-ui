@@ -530,7 +530,7 @@ func TestPassthroughFallbackIsBounded(t *testing.T) {
 func TestVODRerouteIsBounded(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	s := newSet(reg)
-	for _, r := range []string{"eac3_ts", "eac3", "ac3", "no_decoder", "eac3", "<x>", ""} {
+	for _, r := range []string{"eac3_ts", "eac3", "ac3", "no_decoder", "eac3", "<x>", "", "unserved_video"} {
 		s.vodReroute(r)
 	}
 	if got := testutil.ToFloat64(s.vodRoute.WithLabelValues("eac3")); got != 2 {
@@ -539,8 +539,8 @@ func TestVODRerouteIsBounded(t *testing.T) {
 	if got := testutil.ToFloat64(s.vodRoute.WithLabelValues("other")); got != 2 {
 		t.Errorf("other = %v, want 2", got)
 	}
-	if got := testutil.CollectAndCount(s.vodRoute); got != 5 {
-		t.Errorf("%d series, want 5", got)
+	if got := testutil.CollectAndCount(s.vodRoute); got != 6 {
+		t.Errorf("%d series, want 6", got)
 	}
 }
 

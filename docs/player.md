@@ -1245,6 +1245,7 @@ What nginx-vod serves (nginx-vod-module `26f06877`, the one the image builds):
 | AC-3 | where the start does not declare `ac3` | `ac3` |
 | DTS | always: no browser decodes it | `no_decoder` |
 | none — the file has audio, nginx-vod serves none of it | always: silence on nginx-vod | `unserved_audio` |
+| — (the video: the file has one, cover art aside, nginx-vod serves none of it — MPEG-4 Part 2, H.263, VP8, VP9) | always: sound under a black picture on nginx-vod | `unserved_video` |
 
 A start without the token counts as a browser that cannot play it, whatever the reason: no
 declaration, `unknown`, video tokens only (`?audio=off`, or the audio answer not in yet), a restart after a
