@@ -1,0 +1,89 @@
+// lib/async.js and the 406 of a page that has no fragment by the name the
+// block asked for (services/template HTML): nothing is swapped in, what the
+// viewer asked for is loaded as a document, a background reload and an
+// unredirected POST are left alone.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+// jsdom does not navigate: a location.assign() or reload() reports "Not
+// implemented: navigation" on the virtual console instead, which is what
+// counts the navigations here.
+const vc = new VirtualConsole();
+let navigations = 0;
+vc.on('jsdomError', (e) => { if (/navigation/.test(e.message)) navigations++; });
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://webtor.io/', virtualConsole: vc });
+global.window = dom.window;
+global.document = dom.window.document;
+global.history = dom.window.history;
+global.DOMParser = dom.window.DOMParser;
+global.HTMLElement = dom.window.HTMLElement;
+global.CustomEvent = dom.window.CustomEvent;
+global.FormData = dom.window.FormData;
+
+document.body.innerHTML = `
+    <main id="main" data-async-layout="{{ template &quot;main&quot; . }}"><p>the page</p></main>
+    <div id="status" data-async-layout="{{ template &quot;resource/status_inner&quot; $ }}"><p>the status</p></div>
+    <a id="login" href="/login" data-async-target="#main">Sign in</a>
+    <form id="post" action="/x" method="post" data-async-target="#main" data-async-push-state="false"><button type="submit">Go</button></form>`;
+const MAIN = document.getElementById('main').innerHTML;
+const STATUS = document.getElementById('status').innerHTML;
+
+let answer = {};
+let fetched = 0;
+const { bindAsync } = await import('./async.js');
+bindAsync({
+    async fetch(f, url) {
+        fetched++;
+        const res = new Response('Not Acceptable', { status: 406 });
+        Object.defineProperty(res, 'url', { value: answer.url || new URL(url, window.location.href).href });
+        Object.defineProperty(res, 'redirected', { value: !!answer.redirected });
+        return res;
+    },
+    update() {},
+    fallback: { selector: 'main', layout: '' },
+});
+
+const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 2)); };
+const untouched = () => {
+    assert.equal(document.getElementById('main').innerHTML, MAIN, 'nothing swapped into #main');
+    assert.equal(document.getElementById('status').innerHTML, STATUS, 'nothing swapped into #status');
+};
+
+test('a link to a page without the fragment loads that page as a document', async () => {
+    answer = {};
+    const before = navigations;
+    document.getElementById('login').click();
+    await settle();
+    untouched();
+    assert.equal(navigations - before, 1, 'one document navigation');
+    assert.equal(window.location.pathname, '/login', 'to the URL the link asked for');
+});
+
+test('a background reload answered 406 leaves the page where it is', async () => {
+    answer = {};
+    const before = navigations;
+    await document.getElementById('status').reload();
+    untouched();
+    assert.equal(navigations, before, 'the tab is not taken away (a playing video)');
+});
+
+test('a POST answered 406 is not sent again', async () => {
+    answer = {};
+    const before = { navigations, fetched };
+    document.getElementById('post').requestSubmit();
+    await settle();
+    untouched();
+    assert.equal(fetched - before.fetched, 1);
+    assert.equal(navigations, before.navigations, 'no navigation to the POST URL');
+});
+
+test('a POST redirected to a page without the fragment loads that page', async () => {
+    answer = { redirected: true, url: 'https://webtor.io/ext/magnet?url=x' };
+    const before = { navigations, fetched };
+    document.getElementById('post').requestSubmit();
+    await settle();
+    untouched();
+    assert.equal(fetched - before.fetched, 1, 'the POST went once');
+    assert.equal(navigations - before.navigations, 1, 'the page it was redirected to, as a document');
+});

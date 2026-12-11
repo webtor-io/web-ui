@@ -504,8 +504,7 @@ func (s *Template[K]) HTML(code int, ctx K) {
 			mainTpl := s.tm.Build(s.name).WithLayoutBody(c.GetHeader("X-Layout"))
 			str, rerr := mainTpl.ToString(ctx)
 			if rerr != nil {
-				log.WithError(rerr).Error("failed to render main view")
-				c.String(http.StatusInternalServerError, "Internal Server Error")
+				s.layoutError(c, rerr, "failed to render main view")
 				return
 			}
 			writeFragment(&buf, "main", str)
@@ -517,8 +516,7 @@ func (s *Template[K]) HTML(code int, ctx K) {
 			tpl := s.tm.Build(s.name).WithLayoutBody(vals[0])
 			str, rerr := tpl.ToString(ctx)
 			if rerr != nil {
-				log.WithError(rerr).Error("failed to render update template to string")
-				c.String(http.StatusInternalServerError, "Internal Server Error")
+				s.layoutError(c, rerr, "failed to render update template to string")
 				return
 			}
 			fragName := strings.ToLower(strings.TrimPrefix(headerName, "X-Update-"))
@@ -534,6 +532,34 @@ func (s *Template[K]) HTML(code int, ctx K) {
 		return
 	}
 	c.HTML(code, name, ctx)
+}
+
+// layoutError answers an async request whose X-Layout or X-Update-* body
+// failed to render.
+//
+// A body naming a template this view does not define is the client's block
+// asking a page it does not belong to: the resource page's status renewal
+// fired while a click was already taking the tab to /login, or a redirect
+// landed on /ext/magnet, a document with no "main". html/template refuses it
+// while escaping, with ErrNoSuchTemplate, before anything runs. That is
+// 406, the fragment asked for not being one this page has, and lib/async.js
+// answers it with a document navigation to the URL. Every other failure is
+// still ours and still 500.
+//
+// ponytail: the code cannot tell whose {{ template }} names nothing, so a
+// partial referencing an undefined name answers 406 too; the full page the
+// client then loads fails on the same name with 500. Walk the layout body's
+// own parse tree if that ever needs telling apart.
+func (s *Template[K]) layoutError(c *gin.Context, err error, msg string) {
+	var te *template.Error
+	if errors.As(err, &te) && te.ErrorCode == template.ErrNoSuchTemplate {
+		log.WithError(err).WithFields(log.Fields{"view": s.name, "route": c.FullPath()}).
+			Warn("requested fragment is not in the view")
+		c.String(http.StatusNotAcceptable, http.StatusText(http.StatusNotAcceptable))
+		return
+	}
+	log.WithError(err).Error(msg)
+	c.String(http.StatusInternalServerError, "Internal Server Error")
 }
 
 // writeFragment emits one <template data-async-fragment="name">…</template>
