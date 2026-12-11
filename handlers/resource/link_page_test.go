@@ -34,7 +34,6 @@ func TestLinkPageHeader(t *testing.T) {
 	}
 	funcs := intentFuncs(t)
 	tr := funcs["t"].(func(string, string) string)
-	size := funcs["bitsForHumans"].(func(int64) string)(734003200)
 	page := func(link, enriched bool) string {
 		gd := intentPage("", false)
 		if link {
@@ -56,13 +55,13 @@ func TestLinkPageHeader(t *testing.T) {
 			t.Errorf("a link's page lacks %q", want)
 		}
 	}
-	// One row under the title: the label (only from sm), the host chip that
-	// opens the info panel ("source: <host>" only as its title), the size.
+	// One row under the title: the label (only from sm) and the host chip that
+	// opens the info panel ("source: <host>" only as its title). No size: the
+	// file's Download button says it, and on a phone it wrapped under the chip.
 	row := `(?s)<span class="hidden sm:inline text-w-muted">` + tr("en", "link.sourceLabel") + `</span>\s*` +
-		`<details class="dropdown static min-w-0 max-w-full">\s*<summary [^>]*title="source: files\.example\.org">.*?</details>\s*` +
-		`<span class="text-w-sub">` + regexp.QuoteMeta(size) + `</span>`
+		`<details class="dropdown static min-w-0 max-w-full">\s*<summary [^>]*title="source: files\.example\.org">.*?</details>\s*</div>`
 	if !regexp.MustCompile(row).MatchString(l) {
-		t.Error("a link's page lacks the source row: label, host chip with its panel, size")
+		t.Error("a link's page lacks the source row (label, host chip with its panel, nothing after it)")
 	}
 	if n := strings.Count(l, "source: files.example.org"); n != 1 {
 		t.Errorf("\"source: <host>\" is said %d times, want once: the chip's title", n)
