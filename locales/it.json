@@ -2519,7 +2519,7 @@
     "profile.patreon.linkText": "Collega l'account Patreon con cui hai pagato.",
     "profile.patreon.linkCta": "Collega Patreon",
     "profile.patreon.linkedPaid": "Patreon collegato — il tuo piano è ora attivo su questo account.",
-    "profile.patreon.linkedFree": "Patreon collegato: l'accesso con Patreon ora apre questo account. Questo account Patreon non ha ancora un abbonamento attivo; il tuo piano apparirà non appena ti abboni. Se hai pagato da un altro account Patreon, scollega questo, esci da Patreon e collega quello.",
+    "profile.patreon.linkedFree": "Patreon collegato: l'accesso con Patreon ora apre questo account. Non vediamo ancora un abbonamento attivo su questo account Patreon. Se ti sei appena abbonato, Patreon ce lo comunica dopo qualche minuto: ricarica questa pagina tra 5 minuti. Se hai pagato da un altro account Patreon, scollega questo, esci da Patreon e collega quello.",
     "profile.patreon.linkedPending": "Patreon collegato. Il tuo piano apparirà entro un minuto.",
     "profile.patreon.failed": "Impossibile raggiungere Patreon. Riprova più tardi.",
     "profile.patreon.confirmTitle": "Collegare Patreon a questo account?",

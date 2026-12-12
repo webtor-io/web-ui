@@ -2511,7 +2511,7 @@
     "profile.patreon.linkText": "Koppel het Patreon-account waarmee je hebt betaald.",
     "profile.patreon.linkCta": "Patreon koppelen",
     "profile.patreon.linkedPaid": "Patreon gekoppeld — je abonnement is nu actief op dit account.",
-    "profile.patreon.linkedFree": "Patreon gekoppeld: inloggen met Patreon opent nu dit account. Dit Patreon-account heeft nog geen actief lidmaatschap; je abonnement verschijnt zodra je lid wordt. Als je met een ander Patreon-account hebt betaald, ontkoppel dit account, log uit bij Patreon en koppel dat account.",
+    "profile.patreon.linkedFree": "Patreon gekoppeld: inloggen met Patreon opent nu dit account. We zien nog geen actief lidmaatschap op dit Patreon-account. Ben je net lid geworden? Patreon laat het ons pas na een paar minuten weten: laad deze pagina over 5 minuten opnieuw. Als je met een ander Patreon-account hebt betaald, ontkoppel dit account, log uit bij Patreon en koppel dat account.",
     "profile.patreon.linkedPending": "Patreon gekoppeld. Je abonnement verschijnt binnen een minuut.",
     "profile.patreon.failed": "Patreon is niet bereikbaar. Probeer het later opnieuw.",
     "profile.patreon.confirmTitle": "Patreon aan dit account koppelen?",

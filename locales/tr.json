@@ -2511,7 +2511,7 @@
     "profile.patreon.linkText": "Ödemeyi yaptığın Patreon hesabını bağla.",
     "profile.patreon.linkCta": "Patreon'u bağla",
     "profile.patreon.linkedPaid": "Patreon bağlandı — planın artık bu hesapta etkin.",
-    "profile.patreon.linkedFree": "Patreon bağlandı: Patreon ile giriş artık bu hesabı açıyor. Bu Patreon hesabında henüz etkin üyelik yok; abone olduğunda planın görünecek. Ödemeyi başka bir Patreon hesabından yaptıysan bu hesabın bağlantısını kaldır, Patreon'dan çıkış yap ve o hesabı bağla.",
+    "profile.patreon.linkedFree": "Patreon bağlandı: Patreon ile giriş artık bu hesabı açıyor. Bu Patreon hesabında henüz etkin bir üyelik görmüyoruz. Az önce abone olduysan Patreon bunu bize birkaç dakika içinde bildirir: bu sayfayı 5 dakika sonra yenile. Ödemeyi başka bir Patreon hesabından yaptıysan bu hesabın bağlantısını kaldır, Patreon'dan çıkış yap ve o hesabı bağla.",
     "profile.patreon.linkedPending": "Patreon bağlandı. Planın bir dakika içinde görünecek.",
     "profile.patreon.failed": "Patreon'a ulaşılamadı. Lütfen daha sonra tekrar dene.",
     "profile.patreon.confirmTitle": "Patreon bu hesaba bağlansın mı?",

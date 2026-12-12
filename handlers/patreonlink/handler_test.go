@@ -364,7 +364,12 @@ func TestCallbackStateIsSingleUse(t *testing.T) {
 
 	w, ck = get(t, r, mu, callback, ck)
 	wantRedirect(t, w, "/profile?err=profile.patreon.linkedPaid")
-	w, _ = get(t, r, mu, callback, ck)
+	// The browser opening the callback twice: the repeat goes to the profile
+	// without an error and without a second exchange.
+	w, ck = get(t, r, mu, callback, ck)
+	wantRedirect(t, w, "/profile")
+	// Only the state this browser used counts as a repeat.
+	w, _ = get(t, r, mu, "/profile/patreon/callback?code=c1&state=other", ck)
 	wantRedirect(t, w, failedTarget)
 	if p.tokenCalls != 1 {
 		t.Fatalf("token requests = %d, want 1", p.tokenCalls)

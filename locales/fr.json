@@ -2519,7 +2519,7 @@
     "profile.patreon.linkText": "Associez le compte Patreon avec lequel vous avez payé.",
     "profile.patreon.linkCta": "Associer Patreon",
     "profile.patreon.linkedPaid": "Patreon associé — votre offre est maintenant active sur ce compte.",
-    "profile.patreon.linkedFree": "Patreon associé : la connexion avec Patreon ouvre désormais ce compte. Ce compte Patreon n'a pas encore d'abonnement actif ; votre offre apparaîtra dès que vous vous abonnerez. Si vous avez payé depuis un autre compte Patreon, dissociez celui-ci, déconnectez-vous de Patreon et associez l'autre.",
+    "profile.patreon.linkedFree": "Patreon associé : la connexion avec Patreon ouvre désormais ce compte. Nous ne voyons pas encore d'abonnement actif sur ce compte Patreon. Si vous venez de vous abonner, Patreon met quelques minutes à nous prévenir : rechargez cette page dans 5 minutes. Si vous avez payé depuis un autre compte Patreon, dissociez celui-ci, déconnectez-vous de Patreon et associez l'autre.",
     "profile.patreon.linkedPending": "Patreon associé. Votre offre apparaîtra d'ici une minute.",
     "profile.patreon.failed": "Impossible de joindre Patreon. Réessayez plus tard.",
     "profile.patreon.confirmTitle": "Associer Patreon à ce compte ?",

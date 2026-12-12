@@ -2491,7 +2491,7 @@
     "profile.patreon.linkText": "请绑定你付款时使用的 Patreon 账号。",
     "profile.patreon.linkCta": "绑定 Patreon",
     "profile.patreon.linkedPaid": "Patreon 已绑定——你的套餐已在此账号上生效。",
-    "profile.patreon.linkedFree": "Patreon 已绑定：现在使用 Patreon 登录会打开此账号。该 Patreon 账号暂无有效订阅，订阅后套餐即会显示。如果你是用另一个 Patreon 账号付款的，请先解除此绑定，退出 Patreon，再绑定那个账号。",
+    "profile.patreon.linkedFree": "Patreon 已绑定：现在使用 Patreon 登录会打开此账号。我们暂未看到该 Patreon 账号的有效订阅。如果你刚刚订阅，Patreon 需要几分钟才会通知我们：请在 5 分钟后刷新此页面。如果你是用另一个 Patreon 账号付款的，请先解除此绑定，退出 Patreon，再绑定那个账号。",
     "profile.patreon.linkedPending": "Patreon 已绑定。套餐将在一分钟内生效。",
     "profile.patreon.failed": "无法连接 Patreon，请稍后再试。",
     "profile.patreon.confirmTitle": "将 Patreon 绑定到此账号？",

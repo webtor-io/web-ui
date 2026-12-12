@@ -26,10 +26,12 @@ import (
 )
 
 // stateKey holds the OAuth state between /link and /callback, stateUserKey
-// the id of the account that started it.
+// the id of the account that started it, usedStateKey the state the last
+// callback took.
 const (
 	stateKey     = "patreon-link-state"
 	stateUserKey = "patreon-link-user"
+	usedStateKey = "patreon-link-used"
 )
 
 type Handler struct {
@@ -145,8 +147,12 @@ func (h *Handler) callback(c *gin.Context) {
 	s := sessions.Default(c)
 	want, _ := s.Get(stateKey).(string)
 	owner, _ := s.Get(stateUserKey).(string)
+	used, _ := s.Get(usedStateKey).(string)
 	s.Delete(stateKey)
 	s.Delete(stateUserKey)
+	if want != "" {
+		s.Set(usedStateKey, want)
+	}
 	if err := s.Save(); err != nil {
 		log.WithError(err).Error("patreon link: failed to drop the state")
 		h.done(c, keyFailed)
@@ -164,6 +170,15 @@ func (h *Handler) callback(c *gin.Context) {
 		return
 	}
 	got := c.Query("state")
+	// Browsers often open the callback twice within a second. The first
+	// request takes the state and reports the result; the repeat must not
+	// say "failed" over a link that went through. It reaches neither Patreon
+	// nor the database, and a state this browser never used still fails.
+	if want == "" && used != "" && subtle.ConstantTimeCompare([]byte(got), []byte(used)) == 1 {
+		log.WithField("user_id", u.ID).Info("patreon link: callback repeated")
+		h.done(c, "")
+		return
+	}
 	sameUser := owner == u.ID.String()
 	if want == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 || !sameUser {
 		log.WithField("user_id", u.ID).WithField("has_state", want != "").WithField("same_user", sameUser).Warn("patreon link: state mismatch")

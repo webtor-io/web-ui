@@ -2519,7 +2519,7 @@
     "profile.patreon.linkText": "Vincule a conta do Patreon da qual você pagou.",
     "profile.patreon.linkCta": "Vincular Patreon",
     "profile.patreon.linkedPaid": "Patreon vinculado — seu plano agora está ativo nesta conta.",
-    "profile.patreon.linkedFree": "Patreon vinculado: entrar com o Patreon agora abre esta conta. Esta conta do Patreon ainda não tem assinatura ativa; seu plano vai aparecer assim que você assinar. Se você pagou de outra conta do Patreon, desvincule esta, saia do Patreon e vincule aquela.",
+    "profile.patreon.linkedFree": "Patreon vinculado: entrar com o Patreon agora abre esta conta. Ainda não vemos uma assinatura ativa nesta conta do Patreon. Se você acabou de assinar, o Patreon leva alguns minutos para nos avisar: recarregue esta página daqui a 5 minutos. Se você pagou de outra conta do Patreon, desvincule esta, saia do Patreon e vincule aquela.",
     "profile.patreon.linkedPending": "Patreon vinculado. Seu plano aparecerá em até um minuto.",
     "profile.patreon.failed": "Não foi possível conectar ao Patreon. Tente novamente mais tarde.",
     "profile.patreon.confirmTitle": "Vincular o Patreon a esta conta?",

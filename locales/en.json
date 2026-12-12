@@ -2709,7 +2709,7 @@
     "profile.patreon.linkText": "Link the Patreon account you paid from.",
     "profile.patreon.linkCta": "Link Patreon",
     "profile.patreon.linkedPaid": "Patreon linked — your plan is now active on this account.",
-    "profile.patreon.linkedFree": "Patreon linked: signing in with Patreon now opens this account. This Patreon account has no active membership yet, and your plan will appear once you subscribe. If you paid from another Patreon account, unlink this one, sign out of Patreon and link that one.",
+    "profile.patreon.linkedFree": "Patreon linked: signing in with Patreon now opens this account. We don't see an active membership on this Patreon account yet. If you've just subscribed, Patreon takes a few minutes to tell us: reload this page in 5 minutes. If you paid from another Patreon account, unlink this one, sign out of Patreon and link that one.",
     "profile.patreon.linkedPending": "Patreon linked. Your plan will appear within a minute.",
     "profile.patreon.failed": "Couldn't reach Patreon. Please try again later.",
     "profile.patreon.confirmTitle": "Link Patreon to this account?",
