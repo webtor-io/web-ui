@@ -127,7 +127,7 @@ var kindByExt = map[string]string{
 	"3gp": "video", "divx": "video", "ogv": "video", "asf": "video", "f4v": "video",
 	"sub": "subtitle", "idx": "subtitle", "sup": "subtitle", "smi": "subtitle",
 	// A film's separate audio tracks: rest-api plays none of them.
-	"ac3": "audio", "eac3": "audio", "dts": "audio", "dtshd": "audio", "truehd": "audio", "thd": "audio",
+	"ac3": "audio", "eac3": "audio", "ec3": "audio", "dts": "audio", "dtshd": "audio", "truehd": "audio", "thd": "audio",
 	"zip": "archive", "rar": "archive", "7z": "archive", "tar": "archive", "gz": "archive", "tgz": "archive",
 	"bz2": "archive", "xz": "archive", "zst": "archive", "iso": "archive",
 }

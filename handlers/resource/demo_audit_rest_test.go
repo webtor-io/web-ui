@@ -209,6 +209,7 @@ func TestFileKind(t *testing.T) {
 		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "ac3"}, "audio"},
 		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "DTSHD"}, "audio"},
 		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "thd"}, "audio"},
+		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "ec3"}, "audio"},
 		{ra.ListItem{}, "other"},
 	} {
 		if got := h.FileKind(c.item); got != c.want {

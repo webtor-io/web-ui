@@ -228,8 +228,10 @@ export function restartStream({ win = window, doc = document, video, root = null
         // its POST reads no force-slow).
         // A file rescued from nginx-vod's refused stream stays rescued
         // (decode-declaration.js markVodRescue): the site's form gets it from
-        // applyDeclaration, the embed's POST here.
-        const vod = vodRescueFor(win, { resourceId: d.resourceId || '', itemId: d.itemId || '' })
+        // applyDeclaration, the embed's POST here. The file by itemOf: the
+        // transcoder's start after the rescue often has no data-item-id
+        // (StreamContent.PlayerRestarts), its subtitles dialog always does.
+        const vod = vodRescueFor(win, { resourceId: d.resourceId || '', itemId: itemOf(video, root, doc) })
             ? [['decode-fallback', VOD_FALLBACK_REASON], ['decode-class', VOD_FALLBACK_CLASS]] : [];
         postEmbedStart(win, doc, [['decode', d.decode || null], ['purge', 'true'], ...vod]);
         return 'embed';
