@@ -55,7 +55,18 @@ resource) two ways. Design: product research "library-collections-2026-12-12",
   AND mc = 0)`.
 - **Cost.** Three index probes per row (`torrent_resource` PK,
   `idx_movie_resource_id`, `idx_series_resource_id`), no pagination, inside
-  the page's 10 s context.
+  the page's 10 s context. The page's row lists add `hasPicture`, up to
+  four more per row (`idx_movie_resource_id` and `idx_series_resource_id`
+  then the metadata PK, `thumbnail_resource_id_idx`, the `media_info` PK;
+  OR stops at the first picture). Each `EXISTS` is fenced with `OFFSET 0`:
+  without it Postgres turned them into hashes of the whole `movie`,
+  `series`, `thumbnail` and `media_info` tables, built on every query.
+  Measured on a pgtest database (2026-12-12; 50k resources, 15k movies,
+  5k series, 10k thumbnails, 50k other users' rows; one user with 500
+  rows, 30% movie, 10% series, 20% thumbnail; `EXPLAIN (ANALYZE, TIMING
+  OFF)`, median of 31, Docker on a Mac): All 27 ms without the column,
+  123 ms unfenced, 40 ms fenced (1,450 probes, 694 → 4,294 buffers);
+  Other (300 rows) 50 → 58 ms.
 - `TestLibraryMediaPartition` (`models/library_media_test.go`) pins the
   partition on eleven rows, all eight combinations of clip, movie and series
   rows among them, the agreement of the API/WebDAV lists with the tabs
@@ -139,17 +150,37 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   (`Library.IconKind`, by the sections' own tests: a clip's play, a link's
   chain, an upload, else a torrent's magnet), so every name starts at the
   same x; in select mode the box sits centred on the slot and the chevron
-  goes. A clip's frame covers its slot: `posterURL <id> 96 .IsAdult`
-  (`GetLibraryTorrentsList` joins `resource_metadata.is_adult`: an adult
-  frame comes blurred, unblurred through `/raw/` to a user who opted in; no
-  18+ badge on a row); `onerror` removes the image when there is no frame
-  and the play icon shows. Its name without the file's extension
-  (`TorrentResource.ShownName`). Names wrap at the dots and underscores of
-  a release name (`softBreak`, a `<wbr>` after each), and only a part wider
-  than the row is cut (`break-words`), inside their two-line clamp; the
-  whole name is in `title`. A clip and a direct
-  link: `· host` at the end of the meta line, never the address; on a phone
-  the host takes a line of its own, without the dot. The file count only above one:
+  goes. The resource's picture covers the slot in every row list, of any
+  kind, where one exists (owner, 2026-12-12): exactly what
+  `/lib/poster/<id>/96.jpg` serves (`poster_resolver.Resolve`: a matched
+  movie's poster, else a series', else the resource's thumbnail — a cover
+  file, an ffmpeg frame, a clip's post picture — while `media_info` still
+  has it). The server knows which rows have one and emits the `<img>` only
+  for them, so no row asks for a picture that answers 404 (no-store, and
+  the resolver keeps a miss 30 s: a list of picture-less torrents would cost
+  1-4 queries per row per view). `GetLibraryRows` (the page's lists; the
+  API, WebDAV and the export keep `GetLibraryTorrentsList` without it) adds
+  `hasPicture` as the column `has_picture`, read into `Library.HasPicture`
+  (`pg:"-"`: scanned, never written). A gone upload gets no image (its
+  route has nothing to serve). Not mirrored, so `onerror` still removes an
+  image and leaves the `kind_icon` under it: one movie row of a pack
+  (Resolve reads an arbitrary one), a poster URL that answers 404, a
+  thumbnail whose S3 object is gone, a resource rest-api does not know.
+  `posterURL <id> 96 .IsAdult` (the list joins `resource_metadata.is_adult`:
+  an adult picture comes blurred, unblurred through `/raw/` to a user who
+  opted in; no 18+ badge on a row). A clip's name without the file's
+  extension (`TorrentResource.ShownName`). Names wrap at the dots and
+  underscores of a release name (`softBreak`, a `<wbr>` after each), and
+  only a part wider than the row is cut (`break-words`), inside their
+  two-line clamp; the whole name is in `title`. **The row's source** ends
+  its meta line, since a picture may cover the icon: a clip's and a direct
+  link's host (never the address), a torrent's `library.source.torrent`
+  ("torrent"), an upload's `library.source.upload` ("my files", the tab's
+  name, as the resource page's badge pairs `resource.torrent` with
+  `resource.upload`); a link whose host is not known yet, nothing. On a
+  phone the source takes a line of its own, without the dot
+  (`max-sm:block`, `max-sm:hidden` on the " · "); from `sm` it follows the
+  time. The file count only above one:
   a link is always one, and `library.files` has no plural forms ("1 files").
   A row whose `torrent_resource` is
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
@@ -157,7 +188,12 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   page.
 - Tests: `handlers/library/sections_test.go` (default section, group from
   section, hidden tabs, rows, empty states), `helpers/menu_test.go`,
-  `TestUploadsGoneRows` (gone marks in My files, All and Other).
+  `TestUploadsGoneRows` (gone marks in My files, All and Other),
+  `handlers/library/rows_test.go` (`TestLibraryRowPictures`: an image only
+  with a picture, the icon under every one; `TestLibraryRowSource`: the
+  source per kind and tab, en and ru), `models/library_picture_test.go`
+  (`TestLibraryHasPicture`: every branch of `hasPicture` and each of its
+  conditions, in every kind of list; adding and renaming a row still work).
 
 ## A link's kind and host
 

@@ -475,6 +475,8 @@
     "library.uploads.gone": "Odstraněno z úložiště",
     "library.uploads.quota": "Využito {{.Used}} z {{.Cap}}",
     "library.files": "soubory",
+    "library.source.torrent": "torrent",
+    "library.source.upload": "moje soubory",
     "library.addToLibrary": "Přidat do knihovny",
     "library.removeFromLibrary": "Odebrat z knihovny",
     "bulk.select": "Vybrat",

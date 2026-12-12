@@ -475,6 +475,8 @@
     "library.uploads.gone": "Depolama alanından kaldırıldı",
     "library.uploads.quota": "{{.Cap}} alanın {{.Used}} kadarı dolu",
     "library.files": "dosya",
+    "library.source.torrent": "torrent",
+    "library.source.upload": "dosyalarım",
     "library.addToLibrary": "Kütüphaneye ekle",
     "library.removeFromLibrary": "Kütüphaneden kaldır",
     "bulk.select": "Seç",

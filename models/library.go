@@ -75,6 +75,34 @@ func hasSeries(a string) string {
 	return "EXISTS (SELECT 1 FROM series hs WHERE hs.resource_id = " + a + ".resource_id)"
 }
 
+// hasPicture: GET /lib/poster/<id>/<w>.jpg finds a picture for the row
+// aliased a, in poster_resolver.Resolve's order: the poster of a movie, else
+// of a series the resource was matched to, else its thumbnail (a cover file,
+// a frame, a clip's post picture) while media_info still knows the resource
+// (the thumbnail table has no foreign key and outlives a ban's purge).
+//
+// Every EXISTS is an index probe, fenced with OFFSET 0: idx_movie_resource_id
+// and idx_series_resource_id then the metadata PK, thumbnail_resource_id_idx,
+// the media_info PK; OR stops at the first picture, and media_info is asked
+// only about a row with a thumbnail. Unfenced, Postgres turns an EXISTS of a
+// select list into a hash of the whole table, built once per query, and at
+// our sizes it chose that: on 50k resources and 500 rows of one user the list
+// went from 27 to 123 ms, probed (1,450 probes) to 40 ms (docs/library.md).
+// OFFSET 0 keeps the subquery as it is written.
+//
+// Not mirrored, so a row's <img> keeps onerror (its kind_icon stays under it):
+// Resolve reads one movie row of a pack (LIMIT 1, no order) and here any
+// movie row's poster counts; a poster URL that answers 404; a thumbnail whose
+// S3 object is gone; a resource rest-api does not know, whose thumbnail is not
+// looked at; a gone upload, which the template leaves out itself.
+func hasPicture(a string) string {
+	r := a + ".resource_id"
+	return "(EXISTS (SELECT 1 FROM movie pm JOIN movie_metadata pmd ON pmd.movie_metadata_id = pm.movie_metadata_id WHERE pm.resource_id = " + r + " AND pmd.poster_url <> '' AND pmd.video_id <> '' OFFSET 0)" +
+		" OR EXISTS (SELECT 1 FROM series ps JOIN series_metadata psd ON psd.series_metadata_id = ps.series_metadata_id WHERE ps.resource_id = " + r + " AND psd.poster_url <> '' AND psd.video_id <> '' OFFSET 0)" +
+		" OR EXISTS (SELECT 1 FROM thumbnail pt WHERE pt.resource_id = " + r + " OFFSET 0)" +
+		" AND EXISTS (SELECT 1 FROM media_info pi WHERE pi.resource_id = " + r + " OFFSET 0))"
+}
+
 // moviesGuard and seriesGuard keep a movie or series card of the row aliased
 // a out of its tab when a higher-priority one claims the row.
 func moviesGuard(a string) string { return "NOT " + isClip(a) }
@@ -103,9 +131,13 @@ type Library struct {
 	// Gone: an upload whose files storage removed (UploadGoneIDs), set by
 	// My files.
 	Gone bool `pg:"-"`
+	// HasPicture: the row's poster route has a picture (hasPicture), read by
+	// GetLibraryRows alone. "-" keeps it out of every insert and update; a
+	// select still scans the has_picture column into it.
+	HasPicture bool `pg:"-"`
 }
 
-// IsAdult: the row's resource is classified adult (a clip's frame then goes
+// IsAdult: the row's resource is classified adult (its picture then goes
 // through /raw/ for a user who opted in). Unclassified is not adult.
 func (l *Library) IsAdult() bool {
 	return l.ResourceMetadata != nil && l.ResourceMetadata.IsAdult
@@ -327,7 +359,20 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCo
 	return &c, nil
 }
 
+// GetLibraryTorrentsList lists the user's rows of a kind for the JSON API,
+// WebDAV and the data export: HasPicture is not read.
 func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
+	return getLibraryList(ctx, db, uID, sort, kind, false)
+}
+
+// GetLibraryRows is GetLibraryTorrentsList for the library page's row lists,
+// with HasPicture: only the page shows pictures, so only it pays for
+// hasPicture's probes.
+func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
+	return getLibraryList(ctx, db, uID, sort, kind, true)
+}
+
+func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool) ([]*Library, error) {
 	var list []*Library
 
 	query := db.Model(&list).
@@ -335,6 +380,9 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 		Where("library.user_id = ?", uID).
 		Relation("Torrent").
 		Relation("ResourceMetadata.is_adult")
+	if pictures {
+		query.ColumnExpr("library.*").ColumnExpr(hasPicture("library") + " AS has_picture")
+	}
 
 	switch kind {
 	case LibraryTorrents:

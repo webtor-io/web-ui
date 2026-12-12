@@ -475,6 +475,8 @@
     "library.uploads.gone": "已从存储中移除",
     "library.uploads.quota": "已用 {{.Used}}，共 {{.Cap}}",
     "library.files": "文件",
+    "library.source.torrent": "种子",
+    "library.source.upload": "我的文件",
     "library.addToLibrary": "加入媒体库",
     "library.removeFromLibrary": "从媒体库移除",
     "bulk.select": "选择",
