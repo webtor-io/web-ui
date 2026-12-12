@@ -128,12 +128,14 @@ pill fits in every language. Measured in headless Chrome on the production build
 pill inside the player at 320 px (16:9 and the natural 150 px box) and 360 px in all 12 languages,
 clear of the controls' button row. A start that never got its playlist dies in the 150 px box a
 video has before its metadata, where the 44 px touch pill lay on the seek strip (53-97 px, the
-controls from 84): while the slow or failed pill is up the box is at least 190 px, as under the
-demo card (`.wt-player--video:has(.wt-buffering-pill--slow)`, `--failed`), and the page under the
-player moves down by the difference (40 px from the 150 px box, 20 from a 320 px phone's 16:9 box).
+controls from 84): while a slow or failed start is up the box is at least 190 px, as under the
+demo card (`.wt-player--video:has(.wt-buffering--slow)`, the overlay's mark of the start), and the
+page under the player moves down by the difference (40 px from the 150 px box, 20 from a 320 px
+phone's 16:9 box). The mark is the start's, not the pill's: when the lock wins a slow start's pill
+the floor stays, or the box jumped 20-40 px each time the cap's word came and went.
 Rendered: the pill 7 px above the controls and 17 px under the top bar at 320, 360 and 390 px, 13
-and 7 px on a 1280 desktop. Not for the lock: it comes and goes while a 170 px box plays (there it
-reaches 3 px into the controls' top at 320 px, as before). The chevron of every pill is
+and 7 px on a 1280 desktop. Not for the lock alone: it comes and goes while a 170 px box plays
+(there it reaches 3 px into the controls' top at 320 px, as before). The chevron of every pill is
 4 of 24 at its 12 px: a 2 px line (2.5 drew 1.25 px; the owner's rule for icons of 16 px or less),
 and the lock's own icon 3.7 at 13 px.
 

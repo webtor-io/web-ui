@@ -2198,7 +2198,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 {pillShown ? (lock ? tf('player.bufferingCap', lock.rate) : t(SLOW_WORDS[slowVerdict] || 'player.buffering')) : ''}
             </span>
             {pillShown && (
-                <div class={`wt-player-overlay wt-buffering${lock || slowVerdict ? ' wt-buffering--button' : ''}`}>
+                <div class={`wt-player-overlay wt-buffering${lock || slowVerdict ? ' wt-buffering--button' : ''}${slowVerdict ? ' wt-buffering--slow' : ''}`}>
                     <BufferingPill label={lock} slow={slowVerdict} open={lock ? cardsUp.cap : cardsUp.slow}
                         onToggle={lock ? toggleCapCard : toggleSlowCard} />
                 </div>

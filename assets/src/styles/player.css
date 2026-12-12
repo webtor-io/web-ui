@@ -1293,14 +1293,15 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    card is 97 px over the controls' 66 -- at 360 and 390 px its primary ran
    off the player's top and its ghosts lay under the controls (2026-12-12).
    The last frame is letterboxed (object-fit), under the card's scrim.
-   The slow and failed pills too: a start that never got its playlist dies
-   in the 150 px box a video has before its metadata, and the 44 px touch
-   pill lay on the seek strip (53-97 px, the controls from 84; review,
-   2026-12-12). Not the lock: it comes and goes while a 170 px box plays,
-   and the box would jump each time. */
+   A slow or failed start too: one that never got its playlist dies in the
+   150 px box a video has before its metadata, and the 44 px touch pill lay
+   on the seek strip (53-97 px, the controls from 84; review, 2026-12-12).
+   Keyed on the start, not the pill: the lock winning the pill of a slow
+   start keeps the floor, or the box jumped 20-40 px as the cap's word came
+   and went. Not the lock alone: it comes and goes while a 170 px box
+   plays. */
 .wt-player--video:has(.wt-page-card--end),
-.wt-player--video:has(.wt-buffering-pill--slow),
-.wt-player--video:has(.wt-buffering-pill--failed) {
+.wt-player--video:has(.wt-buffering--slow) {
     min-height: 190px;
 }
 /* The audio player's slow start: the recover card's glass and spacing, its

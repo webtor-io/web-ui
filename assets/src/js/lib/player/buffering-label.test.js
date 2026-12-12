@@ -300,12 +300,11 @@ test('the failed pill: the error tone, 4.5:1 or better on a white frame in every
 
 // A start that never got its playlist dies in the 150 px box a video has
 // before its metadata, and the 44 px touch pill lay on the seek strip
-// (review, 2026-12-12): the slow and failed pills hold the box at the demo
-// card's 190 px. Not the lock -- it comes and goes while a 170 px box plays.
-test('the slow and failed pills hold the box at 190 px, the lock does not', () => {
-    for (const kind of ['slow', 'failed']) {
-        assert.equal((findRule(rules, `.wt-player--video:has(.wt-buffering-pill--${kind})`) || {})['min-height'], '190px', kind);
-    }
+// (review, 2026-12-12): a slow or failed start holds the box at the demo
+// card's 190 px, the lock winning its pill too (the overlay's mark, not the
+// pill's kind). Not the lock alone -- it comes and goes while a 170 px box plays.
+test('a slow or failed start holds the box at 190 px, the lock alone does not', () => {
+    assert.equal((findRule(rules, '.wt-player--video:has(.wt-buffering--slow)') || {})['min-height'], '190px');
     const floors = rules.filter((r) => r.decls['min-height'] && r.sel.includes('wt-player--video'));
     assert.ok(!floors.some((r) => /wt-buffering--button|wt-buffering-pill--cap|wt-buffering-pill\)|wt-buffering\)/.test(r.sel)), 'no floor for the lock');
 });

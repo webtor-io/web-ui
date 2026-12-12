@@ -4803,6 +4803,7 @@ test('the lock only with the status\'s word on the cap, and only where the pill 
     assert.equal(lock.textContent.replaceAll(' ', ' '), 'player.buffering5 Мбит/с');
     assert.equal(lock.getAttribute('aria-expanded'), 'false');
     assert.ok(lock.querySelector('.wt-buffering-chev'), 'the chevron: there is more');
+    assert.equal(p.container.querySelector('.wt-buffering--slow'), null, 'no slow start: no floor under a playing box');
     assert.deepEqual(p.events.filter((e) => e.name === 'player-label-lock-shown').map((e) => e.data), [CAP_LABEL.props]);
     // The word goes (the swarm, not the cap; the cap let go): plain again.
     publishPlayerLabel(null);
@@ -7286,6 +7287,7 @@ test('a slow start at the cap: the lock wins the pill', async (t) => {
     assert.equal(p.container.querySelector('.wt-buffering-slow'), null, 'no slow segment');
     assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1);
     assert.equal(liveSays(p), lockButton(p).getAttribute('aria-label'));
+    assert.ok(p.container.querySelector('.wt-buffering.wt-buffering--slow'), 'the start\'s mark stays: the box keeps its 190 px floor');
     publishPlayerLabel(null);
     await settle();
     assert.ok(slowPill(p), 'the word gone: the slow pill');
