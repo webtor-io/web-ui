@@ -119,7 +119,9 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   so the name does not move and the select box covers the slot, not the
   name; its name without the file's extension
   (`TorrentResource.ShownName`). A clip and a direct link: `· host` at the
-  end of the meta line, never the address. A row whose `torrent_resource` is
+  end of the meta line, never the address. The file count only above one:
+  a link is always one, and `library.files` has no plural forms ("1 files").
+  A row whose `torrent_resource` is
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
   shows the library's own name and no meta line, instead of failing the
   page.

@@ -39,10 +39,18 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	if n := strings.Count(out, "<img "); n != 1 {
 		t.Errorf("links: %d images, want the clip's alone", n)
 	}
+	if strings.Contains(out, " 1 files") {
+		t.Error("links: a link says it has 1 files")
+	}
 	// A torrent has no host: nothing after the time.
 	tor := &models.Library{ResourceID: testTorrent, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Film", SizeBytes: 1 << 20}}
 	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); strings.Count(out, " · ") != 1 {
 		t.Errorf("torrent row: want one separator (size · time), got %d", strings.Count(out, " · "))
+	}
+	// A pack says how many files it has.
+	tor.Torrent.FileCount = 3
+	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); !strings.Contains(out, " · 3 files · ") {
+		t.Error("torrent row: no \" · 3 files · \"")
 	}
 }
 
