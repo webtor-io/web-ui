@@ -606,11 +606,8 @@ export function applyView(refs, view, pres, location) {
 // its details close with it, a plan box's button can go hidden; left to
 // the browser, focus fell to <body> -- a keyboard or screen-reader user
 // reading the details lost their place to a change they did not make, ten
-// seconds of stillness. The badge takes it then (tabindex -1: no tab stop
-// of its own) and hands it back to the chain when the chain returns. A badge
-// with nothing to say (tone none, a link nothing moves for) is not seen and
-// cannot take focus: the block itself holds it then, made focusable for it
-// the same way, and hands it back as the badge does.
+// seconds of stillness. It goes where focusBadgeMode puts it, and back to
+// the chain when the chain returns.
 function keepFocus(refs, before, mode) {
     const doc = refs.block.ownerDocument;
     const badge = refs.badge && refs.badge.el;
@@ -622,13 +619,28 @@ function keepFocus(refs, before, mode) {
     }
     if (!before || before === badge || before === refs.block || !refs.block.contains(before)) return;
     const gone = before === chain || (refs.details && refs.details.contains(before)) || !!before.closest('[hidden]');
-    if (!gone) return;
-    if (badge.getAttribute('data-tone') === 'none') {
-        attr(refs.block, 'tabindex', '-1');
-        refs.block.focus({ preventScroll: true });
-    } else {
+    if (gone) focusBadgeMode(refs);
+}
+
+// focusBadgeMode: where focus that was in a block showing its badge goes --
+// the one answer for keepFocus and for the plan box's × (app/resource/
+// status.js onDismiss). The badge (tabindex -1: no tab stop of its own); or,
+// a badge with nothing to say (tone none, a link nothing moves for) being
+// unseen and unable to take focus, the block itself, focusable only while it
+// holds it: the tabindex goes with its first blur, so a click on the block's
+// text later does not focus it -- and the next chain does not then hand focus
+// to a toggle nobody chose. Returns where focus went.
+export function focusBadgeMode(refs) {
+    const badge = refs.badge && refs.badge.el;
+    if (badge && badge.getAttribute('data-tone') !== 'none') {
         badge.focus({ preventScroll: true });
+        return badge;
     }
+    const block = refs.block;
+    attr(block, 'tabindex', '-1');
+    block.addEventListener('blur', () => attr(block, 'tabindex', null), { once: true });
+    block.focus({ preventScroll: true });
+    return block;
 }
 
 function decodeBytes(b64) {

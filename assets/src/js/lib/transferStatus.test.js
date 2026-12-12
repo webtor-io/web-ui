@@ -16,7 +16,7 @@ global.window = dom.window;
 global.document = dom.window.document;
 
 const {
-    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
+    present, applyView, bindBlock, paintBar, forPhase, focusBadgeMode, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
     playing, holesMask, playerLabel, playerCause,
     keepBox, newBoxMemory, applyKeptBox, boxDismissed, dismissBox, dismissedAt, BOX_GOES, BOX_QUIET_HINTS, DISMISS_KEY, DISMISS_MS,
 } = await import('./transferStatus.js');
@@ -229,6 +229,34 @@ test('focus stays in the block when the badge it gives way to is unseen (tone no
     assert.equal(document.activeElement, refs.toggle, 'back on the chain');
     const after = Array.from(block.querySelectorAll('*'));
     assert.ok(after.length === before.length && after.every((el, i) => el === before[i]), 'the same nodes');
+    // Focusable only while it holds focus: a click on its text afterwards
+    // does not focus it, and the next chain moves nobody's focus.
+    assert.equal(block.hasAttribute('tabindex'), false, 'the tabindex went with the focus');
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    render(refs, idle);
+    block.focus();
+    assert.equal(document.activeElement, outside, 'the block is no click target for focus');
+    render(refs, byDesign.source_caching);
+    assert.equal(document.activeElement, outside, 'focus elsewhere stays there');
+    outside.remove();
+});
+
+// Where focus goes in badge mode (focusBadgeMode, keepFocus's and the ×'s
+// one answer): the badge, or the block when the badge is unseen (tone none).
+test('focusBadgeMode: the badge, or the block for an unseen badge', () => {
+    const { block, refs } = page(LINK_PAGE);
+    render(refs, byDesign.source_cached);
+    assert.equal(focusBadgeMode(refs), refs.badge.el);
+    assert.equal(document.activeElement, refs.badge.el);
+    const idle = structuredClone(byDesign.source_cached);
+    idle.status.view.badge.tone = 'none';
+    render(refs, idle);
+    assert.equal(focusBadgeMode(refs), block);
+    assert.equal(document.activeElement, block);
+    refs.badge.el.focus();
+    assert.equal(block.hasAttribute('tabindex'), false, 'the first blur takes the tabindex');
 });
 
 // The details popover belongs to the chain: when the chain gives way to the

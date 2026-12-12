@@ -1,7 +1,7 @@
 import av from '../../lib/av';
 import {
     applyKeptBox, applyView, bindBlock, boxDismissed, createCtaWatch, dismissBox, initDetails, keepBox, mirrorBlock, newBoxMemory,
-    paintBar, playerCause, playerLabel, playing, forPhase, present, upsellElsewhere,
+    paintBar, playerCause, playerLabel, playing, forPhase, present, upsellElsewhere, focusBadgeMode,
 } from '../../lib/transferStatus';
 import { attr, hide, text } from '../../lib/inPlace';
 import { createPlayerActivity } from '../../lib/playerActivity';
@@ -283,7 +283,8 @@ av(async function() {
     // torrent (lib/transferStatus.js dismissBox). The click itself is
     // Umami's (data-umami-event="donate-status-bar-dismiss" on the ×, the
     // box's props). Focus on the × goes to what stays of its block: the
-    // chain while it is up, the badge otherwise.
+    // chain while it is up, otherwise where focusBadgeMode puts it (the
+    // badge, or the block when the badge is unseen).
     const onDismiss = (e) => {
         e.preventDefault();
         const block = e.currentTarget.closest('[data-tx]');
@@ -293,9 +294,9 @@ av(async function() {
         // Before the first message there is nothing to render from.
         dropBoxes();
         if (focused) {
-            const refs = blocks.find((b) => b.refs.block === block);
-            const to = refs && (block.getAttribute('data-mode') === 'badge' ? refs.refs.badge && refs.refs.badge.el : refs.refs.toggle);
-            if (to) to.focus({ preventScroll: true });
+            const b = blocks.find((x) => x.refs.block === block);
+            if (b && block.getAttribute('data-mode') === 'badge') focusBadgeMode(b.refs);
+            else if (b && b.refs.toggle) b.refs.toggle.focus({ preventScroll: true });
         }
     };
     const closes = blocks.flatMap((b) => b.refs.boxes.map((box) => box.close).filter(Boolean));

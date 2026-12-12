@@ -567,6 +567,35 @@ test('the ×: gone from both blocks, none for a day; the pink cap and the player
     assert.equal(card().querySelector('[data-tx-pbox]').hidden, false, 'a day on: the box again');
 });
 
+// The × with the block on its badge, the badge unseen (tone none: a capped
+// viewer of a clip that keeps nothing leaves -- tier, then idle_torrent of a
+// link; the box stays, keepBox): focus goes where focusBadgeMode puts it, the
+// block, not the badge a browser cannot focus (focus fell to <body>). jsdom
+// ignores visibility: the test holds the helper's choice.
+test('the × on a block whose badge is unseen: focus to the block', (t) => {
+    downloading(t);
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() - 40 * DAY });
+    t.after(() => window.localStorage.removeItem('status-plan-box-dismissed'));
+    forgetBox();
+    source.message(S.tier_dl);
+    // The download over (not the page's transfer any more): the server's view.
+    container._statusDownloadSeen = false;
+    const idle = structuredClone(S.idle_torrent);
+    idle.view.badge.tone = 'none';
+    source.message(idle);
+    const block = card();
+    assert.equal(block.getAttribute('data-mode'), 'badge');
+    const x = block.querySelector('[data-tx-pclose]');
+    assert.equal(x.closest('[data-tx-pbox]').hidden, false, 'fixture: the box kept up');
+    x.focus();
+    x.click();
+    assert.equal(document.activeElement, block, 'the block holds it');
+    assert.equal(block.getAttribute('tabindex'), '-1');
+    source.message(S.active);
+    assert.equal(document.activeElement, block.querySelector('[data-tx-toggle]'), 'back on the chain');
+    assert.equal(block.hasAttribute('tabindex'), false, 'and the block no longer focusable');
+});
+
 // The bar itself is held up with its picture: the event says `moving` from
 // the view the bar keeps, one hold for both (stickyStatus.js has none of its
 // own) -- for 8 s, then the gap is believed.

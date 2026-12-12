@@ -180,5 +180,8 @@ test('every tone has its colour, every icon its glyph', () => {
     assert.ok(none, 'no rule for tone none');
     assert.equal(none.visibility, 'hidden');
     assert.ok(!('display' in none), 'laid out, not taken out');
+    // The block holding focus for it (transferStatus.js focusBadgeMode) is a
+    // container, not a control: no ring around the whole status.
+    assert.equal((findRule(cssRules(new URL('../../styles/style.css', import.meta.url)), '.tx[tabindex="-1"]:focus') || {}).outline, 'none');
     for (const icon of icons) assert.ok(document.getElementById(`tx-b-${icon}`), `no glyph for icon ${icon}`);
 });
