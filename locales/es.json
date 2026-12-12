@@ -2599,6 +2599,8 @@
     "link.clip_unavailable": "Este vídeo no está disponible: se eliminó, está restringido o solo se puede ver iniciando sesión en el sitio.",
     "link.clip_noformat": "Este vídeo no se puede reproducir en streaming: el sitio no lo ofrece como un único archivo.",
     "link.clip_broken": "Los vídeos de este sitio no se pueden abrir ahora mismo. Inténtalo más tarde.",
+    "link.clip_none": "Esta publicación no tiene ningún vídeo que se pueda abrir aquí: no tiene vídeo, el enlace lleva a un canal o perfil en lugar de a una publicación, o el sitio solo muestra el vídeo en su aplicación.",
+    "link.clip_private": "Esta publicación es de un canal o grupo privado: solo sus miembros pueden verla, así que no se puede abrir aquí.",
     "link.severalClips": "Esta publicación tiene varios vídeos. Elige uno.",
     "library.links": "enlaces",
     "library.links.empty": "Aún no hay enlaces",

@@ -2599,6 +2599,8 @@
     "link.clip_unavailable": "Dieses Video ist nicht verfügbar: Es wurde entfernt, eingeschränkt oder ist nur nach der Anmeldung auf der Website sichtbar.",
     "link.clip_noformat": "Dieses Video kann nicht gestreamt werden: Die Website liefert es nicht als einzelne Datei.",
     "link.clip_broken": "Videos von dieser Website lassen sich gerade nicht öffnen. Versuche es später noch einmal.",
+    "link.clip_none": "Dieser Beitrag enthält kein Video, das sich hier öffnen lässt: Er hat keins, der Link führt zu einem Kanal oder Profil statt zu einem Beitrag, oder die Website zeigt das Video nur in ihrer App.",
+    "link.clip_private": "Dieser Beitrag stammt aus einem privaten Kanal oder einer privaten Gruppe: Nur die Mitglieder können ihn sehen, daher lässt er sich hier nicht öffnen.",
     "link.severalClips": "Dieser Beitrag enthält mehrere Videos. Wähle eines aus.",
     "library.links": "links",
     "library.links.empty": "Noch keine Links",

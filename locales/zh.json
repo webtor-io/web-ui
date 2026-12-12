@@ -2579,6 +2579,8 @@
     "link.clip_unavailable": "此视频不可用：它已被删除、受到限制，或只有登录该网站后才能观看。",
     "link.clip_noformat": "此视频无法以流的方式播放：该网站不是以单个文件提供它的。",
     "link.clip_broken": "暂时无法打开此网站的视频。请稍后再试。",
+    "link.clip_none": "此帖子中没有可在这里打开的视频：帖子里没有视频，链接指向的是频道或个人主页而不是帖子，或者该网站只在自己的应用中显示该视频。",
+    "link.clip_private": "此帖子来自私密频道或群组：只有其成员才能查看，因此无法在这里打开。",
     "link.severalClips": "这篇帖子包含多个视频。请选择一个。",
     "library.links": "链接",
     "library.links.empty": "暂无链接",

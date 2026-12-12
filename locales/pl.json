@@ -2639,6 +2639,8 @@
     "link.clip_unavailable": "Ten film jest niedostępny: został usunięty, ograniczony albo widoczny dopiero po zalogowaniu się w serwisie.",
     "link.clip_noformat": "Tego filmu nie można odtwarzać strumieniowo: serwis nie udostępnia go jako jednego pliku.",
     "link.clip_broken": "Filmy z tego serwisu nie otwierają się teraz. Spróbuj ponownie później.",
+    "link.clip_none": "W tym wpisie nie ma filmu, który można tu otworzyć: nie ma w nim żadnego, link prowadzi do kanału lub profilu zamiast do wpisu albo serwis pokazuje ten film tylko w swojej aplikacji.",
+    "link.clip_private": "Ten wpis pochodzi z prywatnego kanału lub grupy: widzą go tylko ich członkowie, dlatego nie można go tu otworzyć.",
     "link.severalClips": "Ten wpis zawiera kilka filmów. Wybierz jeden.",
     "library.links": "linki",
     "library.links.empty": "Brak linków",

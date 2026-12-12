@@ -2607,6 +2607,8 @@
     "link.clip_unavailable": "Cette vidéo est indisponible : elle a été supprimée, restreinte, ou n'est visible qu'après connexion au site.",
     "link.clip_noformat": "Cette vidéo ne peut pas être lue en flux : le site ne la fournit pas sous forme d'un seul fichier.",
     "link.clip_broken": "Les vidéos de ce site ne peuvent pas être ouvertes pour le moment. Réessayez plus tard.",
+    "link.clip_none": "Cette publication ne contient aucune vidéo pouvant être ouverte ici : elle n'en a pas, le lien mène à une chaîne ou à un profil plutôt qu'à une publication, ou le site ne montre la vidéo que dans son application.",
+    "link.clip_private": "Cette publication provient d'une chaîne ou d'un groupe privé : seuls ses membres peuvent la voir, elle ne peut donc pas être ouverte ici.",
     "link.severalClips": "Cette publication contient plusieurs vidéos. Choisissez-en une.",
     "library.links": "liens",
     "library.links.empty": "Aucun lien pour l'instant",
