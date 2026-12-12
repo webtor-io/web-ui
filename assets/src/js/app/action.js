@@ -17,7 +17,10 @@ const NOT_READY_MS = 30 * 1000;
 // after nginx-vod's refusal has failed too: the running step is marked
 // failed, the log says why. Gone when the player shows, revives, or a new
 // job takes the log. Before 2026-12 the 30 s were telemetry only: an endless
-// spinner over a full bar, every step "done".
+// spinner over a full bar, every step "done". Looked up when it is needed,
+// never kept: an in-place toggle (the watched mark, a rating) renders the
+// card around the running log anew (lib/loadAsyncView.js keepJobs), and the
+// box with it.
 function slowBox(self) {
     const box = self.nextElementSibling;
     return box && box.hasAttribute('data-slow-start') ? box : null;
@@ -47,8 +50,10 @@ av(async function() {
     // The running step's tag (services/job: its words), for the one this
     // job's slow start marks failed.
     let stageTag = null;
-    const slow = slowBox(self);
-    const hideSlow = () => { if (slow) slow.classList.add('hidden'); };
+    const hideSlow = () => {
+        const slow = slowBox(self);
+        if (slow) slow.classList.add('hidden');
+    };
     const changed = () => document.dispatchEvent(new CustomEvent('transfer-activity'));
     const endPreparation = () => {
         delete progress.dataset.transferPreparing;
@@ -59,6 +64,7 @@ av(async function() {
         window.removeEventListener('player_show', reveal);
     };
     const onDead = (e) => {
+        const slow = slowBox(self);
         if (gone || !slow) return;
         const failed = !!(e.detail && e.detail.verdict === 'failed');
         // Failed with the log in sight: the log says it, on the step that

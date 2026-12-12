@@ -426,3 +426,35 @@ test('the box goes when the player revives, and with the job: a new press', asyn
         assert.equal(box.classList.contains('hidden'), true, 'the old player is not this job\'s');
     });
 });
+
+// An in-place toggle while the player loads -- the watched mark, a rating --
+// renders the card around the running log anew (lib/loadAsyncView.js
+// keepJobs): the log is moved into the new markup, its view not started
+// again, and the box beside it is a new element. The verdict still reaches
+// the box on the page, not the one the view saw at its start.
+test('the box rendered anew by an in-place toggle is the one that shows', async () => {
+    const { default: loadAsyncView } = await import('../loadAsyncView.js');
+    const box = (text) => `<div class="hidden" data-slow-start data-failed-text="Could not start"><p data-slow-title="slow">${text}</p><p data-slow-title="failed" hidden>Could not start</p></div>`;
+    const wrap = w.document.createElement('div');
+    wrap.innerHTML = `<div id="log-9"><div data-async-view><div class="progress-alert" data-async-progress-log="/log/9"><div class="log-target"></div></div></div></div>${box('Taking long')}`;
+    w.document.body.appendChild(wrap);
+    const log = w.document.getElementById('log-9');
+    try {
+        await init.call(log);
+        sources.at(-1).onmessage({ data: JSON.stringify({ level: 'rendertemplate', tag: 'rendering action', body: '<div class="rendered-player"><video></video></div>' }) });
+        const video = log.querySelector('video');
+        const old = wrap.querySelector('[data-slow-start]');
+        loadAsyncView(wrap, `<div id="log-9"></div>${box('Taking long, anew')}`, { keepJobs: true });
+        assert.equal(w.document.getElementById('log-9'), log, 'the log with its job is kept');
+        const fresh = wrap.querySelector('[data-slow-start]');
+        assert.notEqual(fresh, old, 'the box is a new element');
+        video.dispatchEvent(new w.CustomEvent('player-dead', { bubbles: true, detail: { verdict: 'slow' } }));
+        assert.equal(fresh.classList.contains('hidden'), false, 'the box on the page shows');
+        assert.deepEqual(shownTitles(fresh), ['Taking long, anew']);
+        w.dispatchEvent(new w.CustomEvent('player_ready'));
+        assert.equal(fresh.classList.contains('hidden'), true, 'and goes when the player shows');
+    } finally {
+        destroy.call(log);
+        wrap.remove();
+    }
+});
