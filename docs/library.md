@@ -99,13 +99,15 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   An upload in All's or Other's selection is kept, as on any tab but My
   files (`library.uploadKept`). Gone uploads (`annotateGone`) are marked in
   every row list, so in All and Other too.
-- **Empty states** (`IndexData.EmptyKey`): My files, Links, Clips and Other
-  have their own text (`library.uploads.empty`, `library.links.empty`,
-  `library.clips.empty`, `library.other.empty`); Movies and Series of a
-  library that has rows say nothing is recognized yet
-  (`library.media.empty`), not "No torrents yet". Only an empty library (and
-  Torrents) gets `library.noTorrents` with the "Browse torrents" and Stremio
-  buttons (`docs/onboarding_empty_states.md`).
+- **Empty states** (`IndexData.EmptyKey`): My files, Links and Clips have
+  their own text (`library.uploads.empty`, `library.links.empty`,
+  `library.clips.empty`), in an empty library too. In a library that has
+  rows, Movies and Series say nothing is recognized yet
+  (`library.media.empty`), not "No torrents yet", and Other that everything
+  is a movie, a series or a clip (`library.other.empty`).
+  `library.noTorrents` with the "Browse torrents" and Stremio buttons
+  (`docs/onboarding_empty_states.md`): Torrents always; All, Movies, Series
+  and Other of an empty library.
 - **Clips and Other say they are not in Stremio** (`library.notInStremio`,
   over the list): the addon's catalogs are Movies and Series, and an absence
   is explained, not hidden.

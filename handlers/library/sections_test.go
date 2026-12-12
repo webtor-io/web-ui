@@ -50,7 +50,9 @@ func TestEmptyKey(t *testing.T) {
 		{shared.SectionTypeUploads, nonEmpty, "library.uploads.empty"},
 		{shared.SectionTypeLinks, nonEmpty, "library.links.empty"},
 		{shared.SectionTypeClips, nonEmpty, "library.clips.empty"},
-		{shared.SectionTypeOther, models.LibraryCounts{}, "library.other.empty"},
+		{shared.SectionTypeOther, nonEmpty, "library.other.empty"},
+		// Other of an empty library: not "everything is a movie…".
+		{shared.SectionTypeOther, models.LibraryCounts{}, "library.noTorrents"},
 		// Movies and Series of a library with rows: nothing recognised, not
 		// "no torrents".
 		{shared.SectionTypeMovies, nonEmpty, "library.media.empty"},
@@ -213,8 +215,8 @@ func TestLibraryClipsAndOtherRender(t *testing.T) {
 	}
 }
 
-// Each empty section says what it lacks; only an empty library (or
-// Torrents) offers the torrent and Stremio buttons.
+// Each empty section says what it lacks; All, Torrents, Movies, Series and
+// Other of an empty library offer the torrent and Stremio buttons.
 func TestLibraryEmptyStates(t *testing.T) {
 	some := models.LibraryCounts{All: 2, Torrents: 2, Other: 2}
 	for _, c := range []struct {
@@ -225,7 +227,8 @@ func TestLibraryEmptyStates(t *testing.T) {
 	}{
 		{shared.SectionTypeAll, models.LibraryCounts{}, "No torrents yet", true},
 		{shared.SectionTypeClips, some, "No clips yet", false},
-		{shared.SectionTypeOther, models.LibraryCounts{}, "Nothing else here: everything in your library is a movie, a series or a clip.", false},
+		{shared.SectionTypeOther, models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}, "Nothing else here: everything in your library is a movie, a series or a clip.", false},
+		{shared.SectionTypeOther, models.LibraryCounts{}, "No torrents yet", true},
 		{shared.SectionTypeMovies, some, "Nothing here yet: movies and series show up once they are recognized in your library.", false},
 		{shared.SectionTypeSeries, models.LibraryCounts{}, "No torrents yet", true},
 	} {

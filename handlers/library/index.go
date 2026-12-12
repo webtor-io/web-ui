@@ -76,7 +76,8 @@ func (d *IndexData) SectionEmpty() bool {
 // EmptyKey is the text of the section's empty state. library.noTorrents
 // comes with the page's "add a torrent" and Stremio buttons: an empty
 // library, or Torrents. Movies and Series of a library that has rows say
-// that nothing in it is recognised yet, not that there are no torrents.
+// that nothing in it is recognised yet, not that there are no torrents;
+// Other of one, that everything is a movie, a series or a clip.
 func (d *IndexData) EmptyKey() string {
 	switch d.Args.Section {
 	case shared.SectionTypeUploads:
@@ -86,7 +87,9 @@ func (d *IndexData) EmptyKey() string {
 	case shared.SectionTypeClips:
 		return "library.clips.empty"
 	case shared.SectionTypeOther:
-		return "library.other.empty"
+		if d.Counts.All > 0 {
+			return "library.other.empty"
+		}
 	case shared.SectionTypeMovies, shared.SectionTypeSeries:
 		if d.Counts.All > 0 {
 			return "library.media.empty"
