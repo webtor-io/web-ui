@@ -533,9 +533,8 @@ type ResourceLink struct {
 	Desc string `json:"desc"`
 }
 
-// LinkKindClip is rest-api's link.kind of a clip: a video of a platform's
-// public post (url-import Э4).
-const LinkKindClip = "clip"
+// LinkKindClip is rest-api's link.kind of a clip (models.LinkKindClip).
+const LinkKindClip = models.LinkKindClip
 
 // LookupResource is GetResource with the private flag: nil, nil on 404,
 // ErrForbidden on 403. A private resource comes back as it is, for web-ui's
@@ -650,14 +649,26 @@ func (s *Api) GetTorrentCached(ctx context.Context, c *Claims, infohash string) 
 // GetResourceCached with the caller's claims (403 private_torrent with its reason
 // when the user has no record). The metainfo is then read as web-ui itself: rest-api
 // gives a private torrent's .torrent to no user (decision 2). nil, nil: not stored.
-// A link's resource has no .torrent: its row is made of rest-api's name and size.
+// A link's resource has no .torrent: its row is made of rest-api's name and size,
+// and its kind and host.
 func (s *Api) LibraryTorrent(ctx context.Context, c *Claims, infohash string) (*LibraryItem, error) {
+	// Lowered, as rest-api's r.ID was: the site does not lower a typed ID.
+	if links.Is(strings.ToLower(infohash)) {
+		// Uncached: the row keeps the link's kind and host, which the
+		// cached GetResource drops.
+		r, err := s.GetResourceWithLink(ctx, c, infohash)
+		if err != nil || r == nil {
+			return nil, err
+		}
+		it := &LibraryItem{Name: r.Name, Size: r.Size}
+		if r.Link != nil {
+			it.LinkKind, it.LinkHost = r.Link.Kind, r.Link.Host
+		}
+		return it, nil
+	}
 	r, err := s.GetResourceCached(ctx, c, infohash)
 	if err != nil || r == nil {
 		return nil, err
-	}
-	if links.Is(r.ID) {
-		return &LibraryItem{Name: r.Name, Size: r.Size}, nil
 	}
 	t, err := s.GetTorrentCached(ctx, InternalClaims(), infohash)
 	if err != nil || t == nil {
@@ -675,12 +686,15 @@ func (s *Api) LibraryTorrent(ctx context.Context, c *Claims, infohash string) (*
 }
 
 // LibraryItem is a library row's source: a torrent's metainfo and the size of
-// its .torrent, or, for a link's ID (Info nil), rest-api's name and size.
+// its .torrent, or, for a link's ID (Info nil), rest-api's name, size and the
+// link's kind and host ("" when rest-api gives no link field).
 type LibraryItem struct {
 	Info        *metainfo.Info
 	TorrentSize int64
 	Name        string
 	Size        int64
+	LinkKind    string
+	LinkHost    string
 }
 
 // PrivateAvailable says this server takes private torrents. Through RapidAPI

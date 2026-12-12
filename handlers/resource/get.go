@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"path"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/webtor-io/web-ui/handlers/common"
@@ -227,10 +225,7 @@ type ExtendedResource struct {
 // with the file's extension, shown without it. Anything else's name, dots and
 // all, as it is.
 func (r *ExtendedResource) ShownName() string {
-	if !r.IsClip() {
-		return r.Name
-	}
-	return strings.TrimSuffix(r.Name, path.Ext(r.Name))
+	return models.ShownName(r.Name, r.IsClip())
 }
 
 // ShownName is the name the page says: a demo item's title when the values

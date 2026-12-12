@@ -106,7 +106,7 @@ func TestAddLinkToLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := AddLinkToLibrary(ctx, db, u, id, "b.mp4", 734003200); err != nil {
+		if err := AddLinkToLibrary(ctx, db, u, id, "b.mp4", 734003200, LinkKindClip, "v.example"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -127,5 +127,49 @@ func TestAddLinkToLibrary(t *testing.T) {
 	var gone *time.Time
 	if _, err := db.QueryOne(pg.Scan(&gone), `SELECT gone_at FROM upload_reserve WHERE user_id = ? AND resource_id = ?`, u, id); err != nil || gone == nil {
 		t.Errorf("upload_reserve.gone_at was touched: %v, %v", gone, err)
+	}
+}
+
+// A link's kind and host are written once: adding the link again never
+// overwrites a kind the row has, and fills one it lacks (a row from before
+// migration 80). Without a kind from rest-api nothing is written.
+func TestAddLinkToLibraryKind(t *testing.T) {
+	db := pgtest.Start(t)
+	ctx := context.Background()
+	u := createUploadTestUser(t, db)
+	const id = "a71016d624820123456789abcdef0123456789ab"
+	add := func(kind, host string) {
+		t.Helper()
+		if err := AddLinkToLibrary(ctx, db, u, id, "b.mp4", 1, kind, host); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() (kindHost string) {
+		t.Helper()
+		if _, err := db.QueryOne(pg.Scan(&kindHost), `SELECT coalesce(link_kind, 'NULL') || ' ' || coalesce(link_host, 'NULL') FROM torrent_resource WHERE resource_id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+
+	add(LinkKindClip, "v.example")
+	if got := read(); got != "clip v.example" {
+		t.Errorf("first add: %s, want clip v.example", got)
+	}
+	add("direct", "files.example")
+	if got := read(); got != "clip v.example" {
+		t.Errorf("a second add overwrote the kind: %s, want clip v.example", got)
+	}
+
+	if _, err := db.Exec(`UPDATE torrent_resource SET link_kind = NULL, link_host = NULL WHERE resource_id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	add("", "")
+	if got := read(); got != "NULL NULL" {
+		t.Errorf("an add without a kind wrote %s, want NULL NULL", got)
+	}
+	add(LinkKindClip, "w.example")
+	if got := read(); got != "clip w.example" {
+		t.Errorf("an add over a NULL kind: %s, want clip w.example", got)
 	}
 }

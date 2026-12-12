@@ -54,7 +54,10 @@ the address of the source (see "What web-ui never sees").
 
 - **"Add to library" without a `.torrent`.** `models.AddLinkToLibrary` stores
   the row from rest-api's name and size: one `torrent_resource` with
-  `torrent_size_bytes = 0` and no `upload_reserve`. Both the site
+  `torrent_size_bytes = 0` and no `upload_reserve`, plus the link's
+  `link.kind` and `link.host` in `link_kind`, `link_host` (read uncached with
+  `GetResourceWithLink`; a kind once stored is never overwritten; older rows:
+  `enrich link-kinds`, docs/library.md). Both the site
   (`handlers/library/add.go`) and the JSON API (`handlers/api/library.go`)
   branch on the class before asking for a `.torrent`.
 - **A tab of its own.** `/lib/links` ("Links") appears in the menu when the
@@ -213,13 +216,16 @@ file", an outcome `rejected`, never `error`. A `changed` refusal at insertion
 ### Header, poster, enrichment (2026-12)
 
 Three readers of `kind` more: the header (`ExtendedResource.IsClip`), the
-thumbnail service and enrichment.
+thumbnail service and enrichment. And the library, from the stored
+`torrent_resource.link_kind` (docs/library.md): the Clips section and
+`TorrentResource.IsClip`.
 
 - **Header.** `link.desc`, the post's description, under the source row as
   escaped text: no markup, no links made of its addresses, its own line
   breaks, clamped as the plot is; `og:description` carries it, the tagline
   otherwise. The name — `<title>`, `<h1>`, `og:title`, the poster's alt — is
-  `ShownName`: a clip's without the file's extension. A torrent's or a
+  `ShownName`: a clip's without the file's extension (`models.ShownName`,
+  which a library row's `TorrentResource.ShownName` uses too). A torrent's or a
   direct link's name stays as it is. `<title>` names the file picked
   (`/path | name`) only for a torrent of more than one file (rest-api's
   `files_count`, not `multi_file`: that is the torrent's multi-file mode,

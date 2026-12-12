@@ -34,7 +34,7 @@ func TestLibraryTorrent(t *testing.T) {
 		{"private with a record", cacheTestHash, http.StatusOK, `{"id":"` + cacheTestHash + `","private":true}`, "", true, true},
 		{"no record", cacheTestHash, http.StatusForbidden, `{"error":"x","code":"private_torrent","reason":"no_record"}`, CodePrivateTorrent, false, false},
 		{"not stored", cacheTestHash, http.StatusNotFound, `{"error":"not found"}`, "", false, false},
-		{"a link", linkID, http.StatusOK, `{"id":"` + linkID + `","name":"b.mp4","size":734003200}`, "", false, false},
+		{"a link", linkID, http.StatusOK, `{"id":"` + linkID + `","name":"b.mp4","size":734003200,"link":{"kind":"clip","host":"v.example"}}`, "", false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			asked := false
@@ -72,8 +72,8 @@ func TestLibraryTorrent(t *testing.T) {
 					t.Errorf("item %+v, want probe of %d bytes", got, torrent.Len())
 				}
 			case c.id == linkID:
-				if got == nil || got.Info != nil || got.Name != "b.mp4" || got.Size != 734003200 {
-					t.Errorf("item %+v, want b.mp4 of 734003200 bytes without metainfo", got)
+				if got == nil || got.Info != nil || got.Name != "b.mp4" || got.Size != 734003200 || got.LinkKind != "clip" || got.LinkHost != "v.example" {
+					t.Errorf("item %+v, want b.mp4 of 734003200 bytes, a clip of v.example, without metainfo", got)
 				}
 			default:
 				if got != nil {
