@@ -49,7 +49,7 @@ func TestSlowStartBox(t *testing.T) {
 			// helpers.Bytes: a no-break space between the number and the unit.
 			">Скачать [123\u00a0MB]</button>",
 			`>Попробовать ещё раз</button>`,
-			`href="/ru/support?cause=2&infohash=` + intentHash + `&filename=Sintel"`,
+			`href="/ru/support?cause=2&infohash=` + intentHash + `&filename=` + gd.Resource.Name + `"`,
 			`>Сообщить о проблеме</a>`,
 		} {
 			if !strings.Contains(box, want) {
