@@ -759,9 +759,11 @@ func TestObjectSubresourcesAreNotThePlainOperation(t *testing.T) {
 			r, _ := cl.DeleteObjectRequest(&awss3.DeleteObjectInput{Bucket: b, Key: k})
 			return r
 		}, http.StatusNoContent, "RemoveAll"},
-		{"GetObject with x-id", func(cl *awss3.S3) *request.Request {
-			r, _ := cl.GetObjectRequest(&awss3.GetObjectInput{Bucket: b, Key: k})
-			r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.URL.RawQuery = "x-id=GetObject" })
+		{"GetObject with pass-through parameters", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.GetObjectRequest(&awss3.GetObjectInput{Bucket: b, Key: k, PartNumber: aws.Int64(1),
+				VersionId: aws.String("null"), ResponseContentType: aws.String("application/x-bittorrent"),
+				ResponseContentDisposition: aws.String("attachment")})
+			r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.URL.RawQuery += "&x-id=GetObject" })
 			return r
 		}, http.StatusOK, ""},
 	} {
