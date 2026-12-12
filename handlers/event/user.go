@@ -48,8 +48,10 @@ func (h *Handler) userUpdated(msg []byte) error {
 
 	ctx := context.Background()
 
-	// 1. Get new claims by email
-	cl, err := h.claims.Get(&claims.Request{Email: m.Email})
+	// 1. Get new claims by email. Refresh, not Get: the payer's own page views
+	// may have cached "free" in both web-ui and claims-provider a moment ago,
+	// and the event arrives right after the membership changed.
+	cl, err := h.claims.Refresh(&claims.Request{Email: m.Email})
 	if err != nil {
 		return err
 	}
@@ -60,10 +62,7 @@ func (h *Handler) userUpdated(msg []byte) error {
 		return err
 	}
 	// The linked account's tier is its own answer (its email and Patreon
-	// id), not the one for Patreon's email. Refresh, not Get, drops web-ui's
-	// own one-minute entry, which the user's page views keep warm. It does
-	// not reach claims-provider's own per-key cache (about 60 s), so the
-	// answer can still be up to a minute older than the event.
+	// id), not the one for Patreon's email, read past both caches as above.
 	if linked {
 		if cl, err = h.claims.Refresh(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID}); err != nil {
 			return err
