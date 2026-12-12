@@ -364,10 +364,18 @@ func (s *Library) getMetaDataByID(ctx context.Context, ct, id string) ([]models.
 	if !isVideoID {
 		var vc models.VideoContentWithMetadata
 		var err error
-		if ct == "movie" {
+		switch ct {
+		case "movie":
 			vc, err = models.GetMovieByID(ctx, s.db, s.u.ID, id)
-		} else if ct == "series" {
+		case "series":
 			vc, err = models.GetSeriesByID(ctx, s.db, s.u.ID, id)
+		default:
+			return nil, nil
+		}
+		if errors.Is(err, pg.ErrNoRows) {
+			// Gone from the library while Stremio still lists it: the same
+			// answer as an unknown video id, not a 500.
+			return nil, nil
 		}
 		if err != nil {
 			return nil, err
