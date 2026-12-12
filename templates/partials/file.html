@@ -75,17 +75,20 @@
     {{- /* The player's cards of this page: markup only, drawn INSIDE the
          player -- over the picture, in fullscreen too -- by
          lib/player/Player.jsx (pageCard: this card's #file), never under it
-         (owner, 2026-12). Styles: player.css .wt-page-card. */}}
+         (owner, 2026-12). Styles: player.css .wt-page-card. Drawn after the
+         page's async binding (lib/async.js), so a link here is a plain
+         navigation: no data-async-target, which Umami would take for a link
+         that navigates itself and not hold for its event (lib/umami.js). */}}
     {{- /* A player that has not started 30 s after the press (player-dead):
          "taking long" under its spinner, and the ways on -- this file's
          download, Watch again, the report form (before 2026-12, an endless
          spinner). Not an error: a slow swarm is legitimate. "Could not
          start" only once the transcoder's restart after nginx-vod's refusal
-         has failed too; app/action.js then marks the log's step failed with
-         data-failed-text. The buttons submit the card's own forms
-         (button.html ids). */}}
+         has failed too, in red: the player says it alone -- it is shown for
+         the card, and the job's log with it hidden (app/action.js). The
+         buttons submit the card's own forms (button.html ids). */}}
     {{- if $fileInfo }}
-    <template data-slow-start data-failed-text="{{ t $.Lang "resource.startFailed" }}">
+    <template data-slow-start>
         <p class="wt-page-card-text" data-slow-title="slow">{{ t $.Lang "resource.slowStart" }}</p>
         <p class="wt-page-card-text wt-page-card-text--failed" data-slow-title="failed">{{ t $.Lang "resource.startFailed" }}</p>
         <div class="wt-page-card-row">
@@ -105,7 +108,7 @@
         <div class="wt-page-card-row">
             <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-action="replay">{{ t $.Lang "home.demo.endReplay" }}</button>
             {{- if not ($.User | hasAuth) }}
-            <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
+            <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
             {{- end }}
         </div>
     </template>

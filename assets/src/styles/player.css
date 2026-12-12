@@ -1171,17 +1171,25 @@ button.wt-buffering-pill:focus-visible {
     color: #f87171;
 }
 /* The slow start: over the controls (25, the overlay itself letting clicks
-   through) and clear of their button row only, the bottom 44 px -- on a
-   phone's 16:9 picture (~200 px) the card needs their seek strip, and
-   nothing has started to seek in. A size container: a short picture gets
-   smaller words and buttons (2026-12-12, 390 px phone: pill, words and three
-   buttons in two rows, 139 of the 152 px over the button row). */
+   through) and clear of their button row only, the bottom 46 px -- on a
+   phone's picture the card needs their seek strip, and nothing has started
+   to seek in. A size container: a short picture gets smaller words and
+   buttons, a phone's one row of them (below). */
 .wt-page-card--slow {
     z-index: 25;
-    padding-bottom: 44px;
+    padding-bottom: 46px;
 }
 .wt-player--video .wt-page-card--slow {
     container-type: size;
+}
+/* A player that has not started has no picture of its own yet: before its
+   metadata the box is the <video>'s default, 150 px tall at any width; a
+   scope film's is 136 px on a 360 px phone. Too short for pill, words and
+   buttons (2026-12-12, 360 px: the pill over the player's top, the buttons
+   on the controls'): while the card is up the box is at least 190 px tall.
+   Nothing to letterbox before a frame; one that came is (object-fit). */
+.wt-player--video:has(.wt-page-card--slow) {
+    min-height: 190px;
 }
 .wt-page-card--slow .wt-page-card-body {
     padding: 10px 12px;
@@ -1210,6 +1218,31 @@ button.wt-buffering-pill:focus-visible {
     .wt-page-card--slow .wt-resume-btn {
         padding: 5px 10px;
         font-size: 12.5px;
+    }
+}
+/* A phone's picture (under ~250 px): the three ways in one row, each as
+   wide as its words allow, the words in two lines if need be -- wrapped
+   into rows they took three of them in ru and nl at 360 px, 137 px of card
+   (2026-12-12). */
+@container (max-height: 200px) {
+    .wt-page-card--slow .wt-page-card-body {
+        gap: 4px;
+        padding: 5px 8px;
+    }
+    .wt-page-card--slow .wt-page-card-text {
+        font-size: 12px;
+        line-height: 1.25;
+    }
+    .wt-page-card--slow .wt-page-card-row {
+        flex-wrap: nowrap;
+        align-self: stretch;
+    }
+    .wt-page-card--slow .wt-resume-btn {
+        flex: 1 1 auto;
+        min-height: 36px;
+        padding: 4px 6px;
+        font-size: 12px;
+        line-height: 1.2;
     }
 }
 .wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"],

@@ -531,16 +531,15 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     }
 
     // A player that never starts says so (dead-player.js): an Umami event,
-    // and the same word as an event on the element, bubbling to the job's
-    // view (app/action.js marks a failed start's step in the log) --
+    // and the same word as an event on the element, bubbling --
     // player-dead with its verdict (startVerdict: failed only for the
     // transcoder's restart after nginx-vod's refusal), player-revived. And
     // to the viewer: the page's slow-start card inside the player, under its
     // spinner, in fullscreen too (pageCard; owner, 2026-12) -- three ways on.
     // A player the page keeps out of sight until it can play (app/action.js)
-    // is shown for it (player_show), after the event: the log, still in
-    // sight then, marks its step first. Gone when it revives, or at its
-    // first canplay (below). A restart a guard has begun is the guard's.
+    // is shown for it (player_show), and the job's log hidden: the card says
+    // it, "failed" too. Gone when it revives, or at its first canplay
+    // (below). A restart a guard has begun is the guard's.
     // Nor one the stream restart has taken over (stream-restart.js engaged:
     // a restart gone out, its card up or waiting, a restart waiting for the
     // grace popup): that player is not dead, it is being replaced or has

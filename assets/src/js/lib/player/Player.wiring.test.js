@@ -7231,7 +7231,7 @@ test('player-dead, "slow": the page\'s card inside the player, under the spinner
     assert.deepEqual(actions(card), ['download', 'retry', 'report']);
     assert.deepEqual(Array.from(card.querySelectorAll('button[form]'), (b) => b.getAttribute('form')), ['form-download-item-mp4', 'form-stream-item-mp4']);
     assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
-    assert.deepEqual(heard, ['player-dead', 'player_show'], 'the log marks its step before the page hides it');
+    assert.deepEqual(heard, ['player-dead', 'player_show'], 'the verdict, and the hidden player shown for its card');
 });
 
 test('player-dead, "failed": the card says it, without a spinner', async (t) => {
@@ -7249,6 +7249,19 @@ test('player.css: the slow card shows the words of its verdict', () => {
     for (const sel of ['.wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"]', '.wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"]']) {
         assert.equal((findRule(rules, sel) || {}).display, 'none', sel);
     }
+    // "Could not start" in red, "taking long" in the card's grey.
+    assert.equal((findRule(rules, '.wt-page-card-text--failed') || {}).color, '#f87171');
+});
+
+// A phone (2026-12-12, 360 px, measured in headless Chrome): before its
+// metadata the box is 150 px tall, and three wrapped rows of buttons (ru,
+// nl) made a 137 px card -- the pill over the player's top, the buttons on
+// the controls'. The box grows while the card is up, the ways go in one row.
+test('player.css: the slow card fits a phone -- the box at least 190 px, one row of ways, clear of the button row', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card--slow)') || {})['min-height'], '190px');
+    assert.equal((findRule(rules, '.wt-page-card--slow .wt-page-card-row', ['@container (max-height: 200px)']) || {})['flex-wrap'], 'nowrap');
+    assert.equal((findRule(rules, '.wt-page-card--slow') || {})['padding-bottom'], '46px');
 });
 
 test('a page without the card (the embed): player-dead is the event alone -- no card, the player not shown', async (t) => {

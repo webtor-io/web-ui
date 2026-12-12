@@ -746,9 +746,9 @@ size, Watch again (both `<button form=…>` of the card's own forms, `button.htm
 form (Umami `player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is
 legitimate (owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was
 refused (`vodRescueFor`, the file by `itemOf`) that dies on `error` or `recovering`: the card says "Playback
-could not start in the browser" in red, without the spinner, and the job's view (`app/action.js`)
-marks the log's running step failed with the same words (`sdk.error`) while the log is in sight --
-never into a hidden one.
+could not start in the browser" in red, without the spinner. The card is the only place that says
+it: the log goes when the player is shown for the card (below), so `app/action.js` marks no step
+failed -- until 2026-12-12 it did, and the step was hidden in the same task, never painted.
 
 How: the card is markup the page renders, `<template data-slow-start>` in the file card
 (`partials/file.html`); the player finds it in its `#file` when the verdict comes (`pageCard`) --
@@ -756,17 +756,20 @@ looked up then, never kept, so a watched toggle that renders the card anew aroun
 (`lib/loadAsyncView.js` keepJobs) changes nothing: the player and its card are in the kept log. No
 template (the embed, an image), no card: the event alone, as before. A player the page still keeps out of
 sight under the log (`app/action.js`, until `player_ready`) is shown for it: `player_show` after
-the `player-dead` event, so the log marks its step first and is hidden after -- one message, as for
-the recover card. Gone when the player revives, at its first `canplay` (`player_ready`) if that
+the `player-dead` event, the log hidden -- one message, as for the recover card. Gone when the player revives, at its first `canplay` (`player_ready`) if that
 comes after the card -- a card after a first `canplay` stays -- and with the player when a new job
 takes the log. Its actions leave fullscreen first: each needs the page (the download dialog, the
 support page, the new job's log). In the audio player, which is its control bar, the card is a box
 in it, no spinner. Over the picture it takes the big play button's slot (not drawn under it) and
 lies over the controls' seek strip, clear of their button row, the overlay letting clicks through
-(`player.css` `.wt-page-card--slow`): a phone's 16:9 picture is ~200 px tall, and pill, words and
-buttons need ~140 of them; a picture under 300 px gets smaller words and buttons (a size container).
-Measured in headless Chrome, 2026-12-12: 390 px phone, 356x200 picture, en/ru/de, everything inside
-and clear of the button row. While the page prepares,
+(`player.css` `.wt-page-card--slow`). A size container: a picture under ~350 px gets smaller words
+and buttons, a phone's (under ~250 px) the three ways in one row, words in two lines if need be --
+wrapped into rows they took three of them in ru and nl at 360 px. A player that has not started has
+no picture yet: before its metadata the box is the `<video>`'s default, 150 px tall at any width, so
+while the card is up the box is at least 190 px (`.wt-player--video:has(.wt-page-card--slow)`).
+Measured in headless Chrome, 2026-12-12, all 12 languages: 320, 360, 390 and 430 px phones, the
+default box, 16:9 and 2.39:1, everything inside and clear of the button row (worst: 320 px de/nl/ru,
+a 84 px card in 140 px). While the page prepares,
 a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
 
 **A demo clip's end** is the same kind of card (`<template data-demo-end>`, demo item pages only):

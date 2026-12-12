@@ -13,18 +13,9 @@ const NOT_READY_MS = 30 * 1000;
 // dead-player.js startVerdict) says so inside itself, with the file card's
 // slow-start template (partials/file.html [data-slow-start],
 // lib/player/Player.jsx), and brings itself into sight if the page still
-// keeps it out of it (player_show, reveal below).
-// "Failed" -- the transcoder's restart after nginx-vod's refusal has failed
-// too -- also marks the log's running step failed while the log is in sight:
-// the verdict comes before the player_show. Its words are the template's,
-// looked up when needed: an in-place toggle (the watched mark, a rating)
-// renders the card around the running log anew (lib/loadAsyncView.js
-// keepJobs).
-function failedText(self) {
-    const file = self.closest('#file');
-    const tpl = file && file.querySelector('template[data-slow-start]');
-    return (tpl && tpl.getAttribute('data-failed-text')) || '';
-}
+// keeps it out of it (player_show, reveal below) -- "failed" too, in red:
+// the log goes with that reveal, so nothing is written into it (2026-12-12:
+// a step marked failed there was hidden in the same task, never painted).
 av(async function() {
     const self = this;
     if (self._actionTeardown) self._actionTeardown();
@@ -47,9 +38,6 @@ av(async function() {
         .filter((f) => f.getAttribute('data-async-target') === `#${self.id}`);
     const presses = new Set(busyHere().map((f) => f.dataset.busyPress));
     let sdk;
-    // The running step's tag (services/job: its words), for the one this
-    // job's slow start marks failed.
-    let stageTag = null;
     const changed = () => document.dispatchEvent(new CustomEvent('transfer-activity'));
     const endPreparation = () => {
         delete progress.dataset.transferPreparing;
@@ -58,12 +46,6 @@ av(async function() {
     const unlisten = () => {
         window.removeEventListener('player_ready', reveal);
         window.removeEventListener('player_show', reveal);
-    };
-    // Not into a hidden log: a player already shown (it got to canplay and
-    // no further) says it alone.
-    const onDead = (e) => {
-        if (gone || !e.detail || e.detail.verdict !== 'failed') return;
-        if (sdk && stageTag && progress.isConnected && !progress.classList.contains('hidden')) sdk.error(stageTag, failedText(self));
     };
     const release = () => {
         clearTimeout(backstop);
@@ -105,7 +87,6 @@ av(async function() {
     self._actionTeardown = () => {
         gone = true;
         unlisten();
-        el.removeEventListener('player-dead', onDead);
         clearTimeout(backstop);
         progress.removeEventListener('click', onClose);
         if (sdk) sdk.destroy();
@@ -118,7 +99,6 @@ av(async function() {
     if (gone) return;
     sdk = initProgressLog(progress, function(ev) {
         if (gone) return;
-        if (ev.level === 'inprogress') stageTag = ev.tag;
         if (ev.level === 'error' || ev.level === 'download' || ev.level === 'redirect' || (ev.level === 'close' && !rendered)) {
             endPreparation();
         }
@@ -151,8 +131,6 @@ av(async function() {
         clearTimeout(backstop);
         backstop = setTimeout(notReady, NOT_READY_MS);
         el.classList.add('hidden', 'mb-5');
-        // The player's verdict on its start, from its element (Player.jsx).
-        el.addEventListener('player-dead', onDead);
         self.appendChild(el);
         ev.render(el);
         // Download cards and image previews have no player readiness event.

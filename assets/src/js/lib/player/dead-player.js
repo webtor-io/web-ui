@@ -83,7 +83,7 @@ const safe = (fn, dflt) => {
 };
 
 // startVerdict is what the page says of a player-dead (the slow-start card
-// Player.jsx draws, app/action.js's failed step): 'failed' only where the
+// Player.jsx draws): 'failed' only where the
 // browser's last way to play the file in the page has failed -- the
 // transcoder's restart after nginx-vod's stream was refused (rescued:
 // decode-declaration.js vodRescueFor), dead on an error or a recovery storm. Everything else, a quiet one included (the

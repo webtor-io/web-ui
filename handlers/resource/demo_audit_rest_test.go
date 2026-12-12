@@ -46,9 +46,9 @@ func TestSlowStartCard(t *testing.T) {
 			}
 		}
 		for _, want := range []string{
-			`data-failed-text="Не удалось начать воспроизведение в браузере"`,
 			`data-slow-title="slow">Воспроизведение долго не начинается</p>`,
-			`data-slow-title="failed">Не удалось начать воспроизведение в браузере</p>`,
+			// Red (player.css): the start that could not happen.
+			`class="wt-page-card-text wt-page-card-text--failed" data-slow-title="failed">Не удалось начать воспроизведение в браузере</p>`,
 			// helpers.Bytes: a no-break space between the number and the unit.
 			">Скачать [123\u00a0MB]</button>",
 			`>Попробовать ещё раз</button>`,
@@ -59,7 +59,7 @@ func TestSlowStartCard(t *testing.T) {
 				t.Errorf("%q: the box has no %q:\n%s", c.format, want, box)
 			}
 		}
-		if !strings.Contains(out, `<template data-slow-start `) {
+		if !strings.Contains(out, `<template data-slow-start>`) {
 			t.Errorf("%q: the card is not an inert <template>", c.format)
 		}
 	}
@@ -83,6 +83,11 @@ func TestDemoEndCard(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("guest: no %q in\n%s", want, out)
 		}
+	}
+	// Drawn after the page's async binding (lib/async.js): an async link
+	// would navigate plainly, and Umami would not hold it for its event.
+	if strings.Contains(out, "data-async-target") {
+		t.Errorf("guest: an async link in a card nothing binds:\n%s", out)
 	}
 	user := pageContext("ru", gd)
 	user.User = signedIn
