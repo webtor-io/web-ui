@@ -16,7 +16,7 @@ global.window = dom.window;
 global.document = dom.window.document;
 
 const {
-    present, applyView, bindBlock, paintBar, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
+    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
     playing, holesMask, playerLabel, playerCause,
     keepBox, newBoxMemory, applyKeptBox, boxDismissed, dismissBox, dismissedAt, BOX_GOES, BOX_QUIET_HINTS, DISMISS_KEY, DISMISS_MS,
 } = await import('./transferStatus.js');
@@ -449,6 +449,29 @@ test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
         assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', st.design);
         assert.equal(refs.bar.getAttribute('data-tone'), 'flow', st.design);
         assert.equal(refs.cells.length, 256, st.design);
+    }
+});
+
+// A player that never started (2026-12 audit): while the page prepares --
+// nothing has reached the viewer -- a link's whole file in the cache drew a
+// full bar next to "waiting for data". Then the divider; a bar with holes, the
+// cache filling, stays; and the full bar is back once the player plays.
+test('preparing: a full bar is the divider, a partial one stays', () => {
+    const st = byDesign.source_cached;
+    const full = btoa(String.fromCharCode(...new Array(256).fill(255)));
+    const half = btoa(String.fromCharCode(...new Array(256).fill(255).map((b, i) => (i < 128 ? b : 0))));
+    const { refs } = page(LINK_PAGE);
+    const prep = forPhase(st.status.view, 'preparing');
+    assert.equal(prep.preparing, true);
+    paintBar(refs, prep, { ...st.status, pieces: full });
+    assert.equal(refs.bar.getAttribute('data-mode'), 'divider', 'whole, nothing reached the viewer');
+    paintBar(refs, prep, { ...st.status, pieces: half });
+    assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', 'what the wait is made of');
+    for (const phase of ['paused', 'idle', 'none']) {
+        const v = forPhase(st.status.view, phase);
+        assert.ok(!v.preparing, phase);
+        paintBar(refs, v, { ...st.status, pieces: full });
+        assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', phase);
     }
 });
 

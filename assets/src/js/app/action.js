@@ -9,6 +9,19 @@ import { reveal as bringIntoView, stillAtPress } from '../lib/stickyStatus';
 // the player hidden). A player still hidden after NOT_READY_MS is counted
 // (Umami player-not-ready), with what its element was doing.
 const NOT_READY_MS = 30 * 1000;
+// The slow-start box (partials/file.html, [data-slow-start]), right after the
+// card's log: shown when the player says it has not started (player-dead,
+// lib/player/dead-player.js startVerdict) -- "taking long" and three ways on
+// (download, try again, report) at 30 s, the spinner going on: a slow swarm
+// is legitimate (owner, 2026-12). "Failed" only once the transcoder's restart
+// after nginx-vod's refusal has failed too: the running step is marked
+// failed, the log says why. Gone when the player shows, revives, or a new
+// job takes the log. Before 2026-12 the 30 s were telemetry only: an endless
+// spinner over a full bar, every step "done".
+function slowBox(self) {
+    const box = self.nextElementSibling;
+    return box && box.hasAttribute('data-slow-start') ? box : null;
+}
 av(async function() {
     const self = this;
     if (self._actionTeardown) self._actionTeardown();
@@ -31,6 +44,11 @@ av(async function() {
         .filter((f) => f.getAttribute('data-async-target') === `#${self.id}`);
     const presses = new Set(busyHere().map((f) => f.dataset.busyPress));
     let sdk;
+    // The running step's tag (services/job: its words), for the one this
+    // job's slow start marks failed.
+    let stageTag = null;
+    const slow = slowBox(self);
+    const hideSlow = () => { if (slow) slow.classList.add('hidden'); };
     const changed = () => document.dispatchEvent(new CustomEvent('transfer-activity'));
     const endPreparation = () => {
         delete progress.dataset.transferPreparing;
@@ -39,6 +57,20 @@ av(async function() {
     const unlisten = () => {
         window.removeEventListener('player_ready', reveal);
         window.removeEventListener('player_show', reveal);
+    };
+    const onDead = (e) => {
+        if (gone || !slow) return;
+        const failed = !!(e.detail && e.detail.verdict === 'failed');
+        // Failed with the log in sight: the log says it, on the step that
+        // failed. The player already shown (it got to canplay and no
+        // further): the box says it.
+        const logSays = failed && !!sdk && !!stageTag && progress.isConnected && !progress.classList.contains('hidden');
+        for (const t of slow.querySelectorAll('[data-slow-title]')) {
+            t.hidden = logSays || t.getAttribute('data-slow-title') !== (failed ? 'failed' : 'slow');
+        }
+        slow.classList.remove('hidden');
+        if (logSays) sdk.error(stageTag, slow.getAttribute('data-failed-text') || '');
+        bringIntoView(slow);
     };
     const release = () => {
         clearTimeout(backstop);
@@ -53,6 +85,7 @@ av(async function() {
         unlisten();
         progress.classList.add('hidden');
         el.classList.remove('hidden');
+        hideSlow();
         endPreparation();
         release();
         // The file's card from its top, not the least scroll (stickyStatus.js
@@ -80,6 +113,9 @@ av(async function() {
     self._actionTeardown = () => {
         gone = true;
         unlisten();
+        hideSlow();
+        el.removeEventListener('player-dead', onDead);
+        el.removeEventListener('player-revived', hideSlow);
         clearTimeout(backstop);
         progress.removeEventListener('click', onClose);
         if (sdk) sdk.destroy();
@@ -92,6 +128,7 @@ av(async function() {
     if (gone) return;
     sdk = initProgressLog(progress, function(ev) {
         if (gone) return;
+        if (ev.level === 'inprogress') stageTag = ev.tag;
         if (ev.level === 'error' || ev.level === 'download' || ev.level === 'redirect' || (ev.level === 'close' && !rendered)) {
             endPreparation();
         }
@@ -124,6 +161,9 @@ av(async function() {
         clearTimeout(backstop);
         backstop = setTimeout(notReady, NOT_READY_MS);
         el.classList.add('hidden', 'mb-5');
+        // The player's verdict on its start, from its element (Player.jsx).
+        el.addEventListener('player-dead', onDead);
+        el.addEventListener('player-revived', hideSlow);
         self.appendChild(el);
         ev.render(el);
         // Download cards and image previews have no player readiness event.

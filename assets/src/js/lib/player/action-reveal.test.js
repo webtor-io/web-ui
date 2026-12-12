@@ -341,3 +341,88 @@ test('in the archive dialog the "start download" takes focus from the dialog\'s 
     destroy.call(dlog);
     dialog.remove();
 });
+
+// The slow-start box (partials/file.html [data-slow-start], the log's next
+// sibling): a player that has not started at 30 s says so with player-dead
+// (lib/player/Player.jsx, from its element). "Taking long" and the ways on,
+// the spinner going on -- a slow swarm is legitimate; "could not start" only
+// for the verdict "failed", and then the running step is marked failed
+// (owner, 2026-12).
+async function withSlowBox(run) {
+    const host = w.document.getElementById('host');
+    const box = w.document.createElement('div');
+    box.className = 'hidden';
+    box.setAttribute('data-slow-start', '');
+    box.setAttribute('data-failed-text', 'Could not start');
+    box.innerHTML = '<p data-slow-title="slow">Taking long</p><p data-slow-title="failed" hidden>Could not start</p><button type="submit" form="form-stream-1">Try again</button>';
+    host.after(box);
+    // Each its own steps: the log host is shared with the tests above.
+    host.querySelector('.log-target').textContent = '';
+    try {
+        return await run(host, box);
+    } finally {
+        destroy.call(host);
+        box.remove();
+    }
+}
+const dead = (el, verdict) => el.querySelector('video').dispatchEvent(new w.CustomEvent('player-dead', { bubbles: true, detail: { verdict } }));
+const shownTitles = (box) => Array.from(box.querySelectorAll('[data-slow-title]')).filter((t) => !t.hidden).map((t) => t.textContent);
+const stepLine = (progress) => progress.querySelector('[task-tag="Starting the player"]');
+// The log host is shared by the tests above: only this step's verdict counts
+// (its words go in by innerText, which jsdom does not lay out).
+const saysFailed = (progress) => !!progress.querySelector('pre.error-summary[task-summary="Starting the player"]');
+
+test('slow: at the verdict the box with its ways on, the spinner and the step as they were; gone once the player shows', async () => {
+    await withSlowBox(async (host, box) => {
+        const { progress, el } = await start();
+        sources.at(-1).onmessage({ data: JSON.stringify({ level: 'inprogress', tag: 'Starting the player', message: 'Starting the player' }) });
+        assert.equal(box.classList.contains('hidden'), true, 'nothing before the verdict');
+        dead(el, 'slow');
+        assert.equal(box.classList.contains('hidden'), false);
+        assert.deepEqual(shownTitles(box), ['Taking long']);
+        assert.equal(stepLine(progress).classList.contains('error'), false, 'not an error');
+        assert.equal(saysFailed(progress), false);
+        w.dispatchEvent(new w.CustomEvent('player_ready'));
+        assert.equal(box.classList.contains('hidden'), true, 'it played after all');
+    });
+});
+
+test('failed with the log in sight: the step is marked failed and the log says why; the box keeps the ways on', async () => {
+    await withSlowBox(async (host, box) => {
+        const { progress, el } = await start();
+        sources.at(-1).onmessage({ data: JSON.stringify({ level: 'inprogress', tag: 'Starting the player', message: 'Starting the player' }) });
+        dead(el, 'failed');
+        assert.equal(box.classList.contains('hidden'), false);
+        assert.deepEqual(shownTitles(box), [], 'said once, by the log');
+        assert.equal(stepLine(progress).classList.contains('error'), true, 'the step failed');
+        assert.equal(saysFailed(progress), true);
+        assert.equal('transferPreparing' in progress.dataset, false, 'nothing is being prepared any more');
+    });
+});
+
+test('failed once the player is shown (canplay, and no further): the box says it', async () => {
+    await withSlowBox(async (host, box) => {
+        const { progress, el } = await start();
+        sources.at(-1).onmessage({ data: JSON.stringify({ level: 'inprogress', tag: 'Starting the player', message: 'Starting the player' }) });
+        w.dispatchEvent(new w.CustomEvent('player_ready'));
+        dead(el, 'failed');
+        assert.equal(box.classList.contains('hidden'), false);
+        assert.deepEqual(shownTitles(box), ['Could not start']);
+        assert.equal(saysFailed(progress), false, 'not into a hidden log');
+    });
+});
+
+test('the box goes when the player revives, and with the job: a new press', async () => {
+    await withSlowBox(async (host, box) => {
+        const { el } = await start();
+        dead(el, 'slow');
+        el.querySelector('video').dispatchEvent(new w.CustomEvent('player-revived', { bubbles: true }));
+        assert.equal(box.classList.contains('hidden'), true, 'revived');
+        dead(el, 'slow');
+        assert.equal(box.classList.contains('hidden'), false);
+        await init.call(host);
+        assert.equal(box.classList.contains('hidden'), true, 'a new job in the log');
+        dead(el, 'slow');
+        assert.equal(box.classList.contains('hidden'), true, 'the old player is not this job\'s');
+    });
+});

@@ -7120,6 +7120,39 @@ test('a held manifest does not hide a real error: MediaError 4 that holds for th
     assert.deepEqual([ev[0].data.why, ev[0].data.err, ev[0].data.path], ['error', 4, 'hlsjs']);
 });
 
+// The verdict reaches the page from the element, bubbling (app/action.js: the
+// slow-start box under the log). "slow" for any player, an error included --
+// a slow swarm is legitimate, so 30 s bring ways on, not an error -- and
+// "failed" only for the transcoder's restart after nginx-vod refused the
+// stream (decode-declaration.js markVodRescue), dead on an error.
+const { markVodRescue } = await import('./decode-declaration.js');
+for (const rescued of [false, true]) {
+    test(`player-dead on the element, bubbling: ${rescued ? '"failed" for the transcoder\'s restart' : '"slow"'}`, async (t) => {
+        withHeldRequests(t);
+        const p = await mountPlayer((page) => {
+            sessionPlayer(page);
+            page.video.setAttribute('data-item-id', rescued ? 'item-rescued' : 'item-plain');
+        });
+        if (rescued) markVodRescue(window, { resourceId: 'res', itemId: 'item-rescued' });
+        const heard = [];
+        const listen = (e) => heard.push([e.type, e.detail && e.detail.verdict]);
+        document.addEventListener('player-dead', listen);
+        document.addEventListener('player-revived', listen);
+        t.after(() => {
+            document.removeEventListener('player-dead', listen);
+            document.removeEventListener('player-revived', listen);
+        });
+        mockClock(t, () => {
+            playAsked(p);
+            Object.defineProperty(p.video, 'error', { value: { code: 4 }, configurable: true });
+            p.video.dispatchEvent(new dom.window.Event('error'));
+            tickBy(t, 32000);
+        });
+        assert.deepEqual(heard, [['player-dead', rescued ? 'failed' : 'slow']]);
+        assert.equal(verdicts(p).length, 1, 'and the Umami event, as before');
+    });
+}
+
 // The give-up after a held manifest is the card's: no verdict stands in front
 // of it (stream-restart.js blocked). A 4xx gives up at once
 // (network-recovery.js); every give-up goes through the same policy.

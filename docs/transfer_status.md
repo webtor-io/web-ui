@@ -343,7 +343,13 @@ the resource page, and only while something moves (`caching`, `vaulting`,
 `vault_failed` with stored pieces). Complete content (cached, vaulted), idle,
 unknown and waiting states show a hairline divider in the same 6px slot, so
 the header never jumps when a transfer starts or the seeder's stats channel
-closes. A link draws its pieces in every state once one of them is complete
+closes. While the page prepares (`forPhase`
+'preparing': a job or a player that has not played, nothing has reached the
+viewer) a bar whose every cell is full is drawn as the divider too
+(`paintBar`, `view.preparing`): a link's whole file in the cache drew a
+finished bar right next to "waiting for data" under a player that never
+started (demo audit, 2026-12). A partial bar stays — the swarm filling the
+cache is what the wait is made of. A link draws its pieces in every state once one of them is complete
 (see "Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
 `sparse`, `half`, `full`, `empty`).
 

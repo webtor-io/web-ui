@@ -273,6 +273,8 @@ export function forPhase(view, phase) {
         ...resting,
         segs: [resting.segs[0], { ...resting.segs[1], speed: label, tone: phase === 'paused' ? 'pause' : 'off' }],
         details: { ...resting.details, rows: resting.details.rows.map((row) => row.key === 'you' ? { ...row, value: label } : row) },
+        // Nothing has reached the viewer yet (paintBar).
+        preparing: phase === 'preparing',
     };
 }
 
@@ -638,11 +640,17 @@ function decodeBytes(b64) {
 // the pulse: a piece being fetched that nobody has is not coming. The view
 // says whether to draw the bar and in which colour; without cells to draw,
 // the hairline divider.
+// While the page prepares (forPhase 'preparing': nothing has reached the
+// viewer), a bar with every cell full is the divider: a link's whole file in
+// the cache drew a finished bar right next to "waiting for data" (2026-12
+// audit, a player that never started). A partial bar -- the swarm filling the
+// cache -- stays: it is what the wait is made of.
 export function paintBar(refs, view, status) {
     if (!refs.bar) return;
     const want = !!(view.bar && view.bar.mode === 'pieces');
     const fill = want && status && status.pieces ? decodeBytes(status.pieces) : null;
-    const on = !!(fill && fill.length);
+    const whole = !!(fill && fill.every((b) => b === 255));
+    const on = !!(fill && fill.length) && !(view.preparing && whole);
     attr(refs.bar, 'data-mode', on ? 'pieces' : 'divider');
     attr(refs.bar, 'data-tone', (view.bar && view.bar.tone) || 'flow');
     if (!on || !refs.cellsHost) return;
