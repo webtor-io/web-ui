@@ -76,12 +76,17 @@ A torrent's cache node is **"Torrent cache"** ("Кэш раздачи"), a link'
 stays "Cache": the share next to it is of the whole torrent, and "Cache 23%"
 read as the film 23% loaded (demo audit, p8). The phone caption is the short
 "Cache" for both — the caption sits under a 22px pill in a 300px row. The
-longer name costs the full chain 24–66px by language (a width sweep of every
-chain state in all 12 languages, 2026-12) and did not move the 670px switch
-to the compact chain: what gives way first is the segment's note, with an
-ellipsis, as it already did for "missing" — at the ~692px the column beside
-the poster has on a desktop, "· waiting for data" of `stalled` loses up to
-16px in en, it and ru (it fit before), the speed and every node stay.
+longer name costs the full chain 24–66px by language, so the switch to the
+compact chain moved from 670 to **685px** of the block's own width: a width
+sweep of every chain state in all 12 languages (2026-12) for the width at
+which every node's name and value and every segment's speed show whole — a
+note may give way with its ellipsis, as it always could — found 621px the
+longest before the rename (es, "missing" with three-digit peers) and 685px
+after it (es; pt 682, fr 673, de 664, en 656). The column beside a desktop's
+floated poster is 690px: the full chain stays there. Narrower blocks between
+685 and 670 (a 768px tablet's card under the poster, 672px) get the compact
+chain now. Notes are not part of the measure: with them whole "missing"
+needs 800–930px in every language, before the rename too.
 
 A link nothing moves for (`idle_torrent` of a link) draws no pill (owner,
 2026-12): "Idle" ("Ожидает") read as "queued, about to start", even after

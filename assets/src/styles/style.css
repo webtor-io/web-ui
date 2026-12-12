@@ -68,7 +68,7 @@ html {
    pause (amber), vault (purple), off (grey, dashed); on nodes cached (green),
    vault, err (no seeders), warn (Vault retrying).
 
-   The block is its own size container: the chain needs ~670px laid out in a
+   The block is its own size container: the chain needs ~685px laid out in a
    row in its longest language, so below that -- a phone, the card's column on a tablet, the sticky
    bar on a phone -- the compact chain below takes over, whatever the
    viewport. */
@@ -946,12 +946,16 @@ body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[d
 
 /* The compact chain: the number in the pill and the caption under it, the
    speed above its line, no note; the plan box's button full width, 44px.
-   670px: the longest full chain -- "missing" with three-digit peers, in
-   German, Spanish or Portuguese -- needs 665 (a width sweep of every chain
-   state in all 11 languages, 2026-09-25); at the old 600 it ran up to 64px
-   past its row, the viewer's node cut off by the card or past the sticky
-   bar's edge. */
-@container (max-width: 669px) {
+   685px: the longest full chain -- "missing" with three-digit peers, in
+   Spanish -- needs 685 with every node's name and value and every segment's
+   speed whole, a note giving way with its ellipsis (a width sweep of every
+   chain state in all 12 languages, 2026-12, after a torrent's cache became
+   "Torrent cache": 621 before it, the longest 685 es, 682 pt, 673 fr, 664
+   de). It was 670 (665 needed, 2026-09-25); at the older 600 the chain ran up
+   to 64px past its row, the viewer's node cut off by the card or past the
+   sticky bar's edge. The block beside a desktop's floated poster is 690px:
+   still the full chain. */
+@container (max-width: 684px) {
   .tx-chain {
     align-items: flex-start;
     gap: 4px;
