@@ -120,11 +120,14 @@ func (s *Helper) MakeDirDownload(ctx *w.Context, gd *GetData) *ButtonItem {
 }
 
 // kindByExt: the file list's icon of a file rest-api has no media format
-// for -- a container it does not play, a bitmap subtitle, an archive.
+// for -- a container it does not play, a separate audio track, a bitmap
+// subtitle, an archive.
 var kindByExt = map[string]string{
 	"wmv": "video", "mpg": "video", "mpeg": "video", "rm": "video", "rmvb": "video", "flv": "video",
 	"3gp": "video", "divx": "video", "ogv": "video", "asf": "video", "f4v": "video",
 	"sub": "subtitle", "idx": "subtitle", "sup": "subtitle", "smi": "subtitle",
+	// A film's separate audio tracks: rest-api plays none of them.
+	"ac3": "audio", "eac3": "audio", "dts": "audio", "dtshd": "audio", "truehd": "audio", "thd": "audio",
 	"zip": "archive", "rar": "archive", "7z": "archive", "tar": "archive", "gz": "archive", "tgz": "archive",
 	"bz2": "archive", "xz": "archive", "zst": "archive", "iso": "archive",
 }

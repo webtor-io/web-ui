@@ -145,6 +145,9 @@ func TestTypeChip(t *testing.T) {
 		if strings.Contains(m[2], "M16.5 12L12 16.5") || strings.Contains(m[2], "16.5 12 12 16.5") {
 			t.Errorf("%s: the chip wears the download arrow", c.name)
 		}
+		if !strings.Contains(m[2], kindIcons[c.kind]) {
+			t.Errorf("%s: the chip's icon is not the %s one:\n%s", c.name, c.kind, m[2])
+		}
 	}
 }
 
@@ -203,20 +206,66 @@ func TestFileKind(t *testing.T) {
 		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "rar"}, "archive"},
 		{ra.ListItem{MediaFormat: ra.Unknown, Ext: ".zip"}, "archive"},
 		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "txt"}, "other"},
+		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "ac3"}, "audio"},
+		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "DTSHD"}, "audio"},
+		{ra.ListItem{MediaFormat: ra.Unknown, Ext: "thd"}, "audio"},
 		{ra.ListItem{}, "other"},
 	} {
 		if got := h.FileKind(c.item); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.item, got, c.want)
 		}
 	}
-	// In the list: one icon per kind, by the helper's word.
+	// In the list: each row the icon of its kind, drawn (2026-12 audit: 23
+	// rows with one icon).
 	tpl := resourceTemplates(t)
 	gd := intentPage("", true)
-	gd.List.Items[1].MediaFormat = ra.Subtitle
-	out := execute(t, tpl, "list", pageContext("ru", gd))
-	for _, k := range []string{"video", "subtitle"} {
-		if !strings.Contains(out, `data-file-kind="`+k+`"`) {
-			t.Errorf("no %s row icon in the list", k)
+	files := map[string]ra.ListItem{
+		"video": {MediaFormat: ra.Video, Ext: "mkv"}, "audio": {MediaFormat: ra.Unknown, Ext: "dts"},
+		"subtitle": {MediaFormat: ra.Subtitle, Ext: "srt"}, "image": {MediaFormat: ra.Image, Ext: "png"},
+		"archive": {MediaFormat: ra.Unknown, Ext: "rar"}, "other": {MediaFormat: ra.Unknown, Ext: "nfo"},
+	}
+	gd.List.Items = nil
+	for k, it := range files {
+		it.ID, it.Name, it.PathStr, it.Type = "item-"+k, k+"."+it.Ext, "/dir/"+k+"."+it.Ext, ra.ListTypeFile
+		gd.List.Items = append(gd.List.Items, it)
+	}
+	gd.Item = &gd.List.Items[0]
+	rows := regexp.MustCompile(`(?s)<span class="size-5 shrink-0 [^"]*" data-file-kind="([a-z]+)">(.*?)</span>`).FindAllStringSubmatch(execute(t, tpl, "list", pageContext("ru", gd)), -1)
+	seen := map[string]bool{}
+	for _, m := range rows {
+		seen[m[1]] = true
+		if !strings.Contains(m[2], kindIcons[m[1]]) {
+			t.Errorf("the %s row draws another icon:\n%s", m[1], m[2])
+		}
+	}
+	if len(seen) != len(files) {
+		t.Errorf("rows %v, want one of each of %d kinds", seen, len(files))
+	}
+}
+
+// kindIcons: a piece of each kind's own path in partials/icons.html
+// kind_icon (heroicons outline; the torrent's is the magnet button's).
+var kindIcons = map[string]string{
+	"video": "M3.375 19.5h17.25", "movie": "M3.375 19.5h17.25", "series": "M6 20.25h12m-7.5-3v3",
+	"audio": "m9 9 10.5-3", "subtitle": "M7.5 8.25h9m-9 3H12", "image": "m2.25 15.75 5.159-5.159",
+	"archive": "m20.25 7.5-.625 10.632", "link": "M13.19 8.688", "post": "M15.91 11.672",
+	"upload": "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3",
+	"other":  "M19.5 14.25v-2.625", "torrent": "m6 15-4-4 6.75-6.77",
+}
+
+// kind_icon draws each kind's own icon, and no other kind's: one template
+// for the file list and the type chip.
+func TestKindIcon(t *testing.T) {
+	tpl := resourceTemplates(t)
+	for kind, path := range kindIcons {
+		out := execute(t, tpl, "kind_icon", kind)
+		if !strings.Contains(out, path) {
+			t.Errorf("%s: no %q in\n%s", kind, path, out)
+		}
+		for other, p := range kindIcons {
+			if p != path && strings.Contains(out, p) {
+				t.Errorf("%s draws %s's icon too", kind, other)
+			}
 		}
 	}
 }
