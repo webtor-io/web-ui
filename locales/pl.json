@@ -2551,7 +2551,7 @@
     "profile.patreon.linkText": "Połącz konto Patreon, z którego płaciłeś.",
     "profile.patreon.linkCta": "Połącz Patreon",
     "profile.patreon.linkedPaid": "Patreon połączony — Twój plan jest teraz aktywny na tym koncie.",
-    "profile.patreon.linkedFree": "Patreon połączony: logowanie przez Patreon otwiera teraz to konto. To konto Patreon nie ma jeszcze aktywnej subskrypcji — plan pojawi się, gdy tylko ją wykupisz. Jeśli płaciłeś z innego konta Patreon, odłącz to, wyloguj się z Patreon i połącz tamto.",
+    "profile.patreon.linkedFree": "Patreon połączony: logowanie przez Patreon otwiera teraz to konto. Na tym koncie Patreon nie widzimy jeszcze aktywnej subskrypcji. Jeśli właśnie ją wykupiłeś, Patreon informuje nas o tym po kilku minutach — odśwież stronę za 5 minut. Jeśli płaciłeś z innego konta Patreon, odłącz to, wyloguj się z Patreon i połącz tamto.",
     "profile.patreon.linkedPending": "Patreon połączony. Plan pojawi się w ciągu minuty.",
     "profile.patreon.failed": "Nie udało się połączyć z Patreon. Spróbuj ponownie później.",
     "profile.patreon.confirmTitle": "Połączyć Patreon z tym kontem?",

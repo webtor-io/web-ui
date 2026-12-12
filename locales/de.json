@@ -2511,7 +2511,7 @@
     "profile.patreon.linkText": "Verknüpfe das Patreon-Konto, von dem du bezahlt hast.",
     "profile.patreon.linkCta": "Patreon verknüpfen",
     "profile.patreon.linkedPaid": "Patreon verknüpft — dein Tarif ist jetzt auf diesem Konto aktiv.",
-    "profile.patreon.linkedFree": "Patreon verknüpft: Die Anmeldung mit Patreon öffnet jetzt dieses Konto. Dieses Patreon-Konto hat noch keine aktive Mitgliedschaft — dein Tarif erscheint, sobald du ein Abo abschließt. Falls du von einem anderen Patreon-Konto bezahlt hast, trenne dieses, melde dich bei Patreon ab und verknüpfe das andere.",
+    "profile.patreon.linkedFree": "Patreon verknüpft: Die Anmeldung mit Patreon öffnet jetzt dieses Konto. Wir sehen bei diesem Patreon-Konto noch keine aktive Mitgliedschaft. Falls du gerade ein Abo abgeschlossen hast: Patreon meldet es uns erst nach einigen Minuten — lade diese Seite in 5 Minuten neu. Falls du von einem anderen Patreon-Konto bezahlt hast, trenne dieses, melde dich bei Patreon ab und verknüpfe das andere.",
     "profile.patreon.linkedPending": "Patreon verknüpft. Dein Tarif erscheint innerhalb einer Minute.",
     "profile.patreon.failed": "Patreon ist nicht erreichbar. Bitte versuche es später erneut.",
     "profile.patreon.confirmTitle": "Patreon mit diesem Konto verknüpfen?",

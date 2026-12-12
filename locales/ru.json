@@ -2551,7 +2551,7 @@
     "profile.patreon.linkText": "Привяжите аккаунт Patreon, с которого платили.",
     "profile.patreon.linkCta": "Привязать Patreon",
     "profile.patreon.linkedPaid": "Patreon привязан — тариф действует на этом аккаунте.",
-    "profile.patreon.linkedFree": "Patreon привязан: вход через Patreon теперь открывает этот аккаунт. На этом аккаунте Patreon пока нет активной подписки — тариф появится, когда вы её оформите. Если вы платили с другого аккаунта Patreon, отвяжите этот, выйдите из Patreon и привяжите тот.",
+    "profile.patreon.linkedFree": "Patreon привязан: вход через Patreon теперь открывает этот аккаунт. Активной подписки на этом аккаунте Patreon мы пока не видим. Если вы только что её оформили, Patreon сообщает о ней с задержкой — обновите страницу через 5 минут. Если вы платили с другого аккаунта Patreon, отвяжите этот, выйдите из Patreon и привяжите тот.",
     "profile.patreon.linkedPending": "Patreon привязан. Тариф появится в течение минуты.",
     "profile.patreon.failed": "Не удалось связаться с Patreon. Попробуйте позже.",
     "profile.patreon.confirmTitle": "Привязать Patreon к этому аккаунту?",

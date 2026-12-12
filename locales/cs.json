@@ -2551,7 +2551,7 @@
     "profile.patreon.linkText": "Propoj účet Patreon, ze kterého jsi platil.",
     "profile.patreon.linkCta": "Propojit Patreon",
     "profile.patreon.linkedPaid": "Patreon propojen — tvůj tarif je nyní na tomto účtu aktivní.",
-    "profile.patreon.linkedFree": "Patreon propojen: přihlášení přes Patreon teď otevře tento účet. Tento účet Patreon zatím nemá aktivní členství — tarif se objeví, jakmile si ho předplatíš. Pokud jsi platil z jiného účtu Patreon, odpoj tento, odhlas se z Patreonu a propoj ten.",
+    "profile.patreon.linkedFree": "Patreon propojen: přihlášení přes Patreon teď otevře tento účet. Na tomto účtu Patreon zatím nevidíme aktivní členství. Pokud sis ho právě předplatil, Patreon nám to dá vědět během několika minut — obnov stránku za 5 minut. Pokud jsi platil z jiného účtu Patreon, odpoj tento, odhlas se z Patreonu a propoj ten.",
     "profile.patreon.linkedPending": "Patreon propojen. Tarif se objeví během minuty.",
     "profile.patreon.failed": "Patreon se nepodařilo kontaktovat. Zkus to prosím později.",
     "profile.patreon.confirmTitle": "Propojit Patreon s tímto účtem?",
