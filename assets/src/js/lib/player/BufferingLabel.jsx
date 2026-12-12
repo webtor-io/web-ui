@@ -12,11 +12,13 @@ import { t, tf } from './i18n';
 // { rate, title, sub, cta: { label, note, url }, props }, and the same words.
 // They have no text, number or URL of their own.
 
+// 3.5 of 24 at 14 px is a 2 px line: at 3 (1.75 px) the ring blurred at 1x
+// (gallery, 2026-12-12; an icon of 16 px or less is drawn with 2 px).
 function Spinner() {
     return (
         <svg class="wt-buffering-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3" />
-            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3.5" />
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
         </svg>
     );
 }

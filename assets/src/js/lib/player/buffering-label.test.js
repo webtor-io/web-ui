@@ -218,6 +218,16 @@ test('on a pure white frame the words and the cap read at 4.5:1 or better, hover
     }
 });
 
+test('the spinner is drawn with a 2 px line at its 14 px', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const src = await readFile(new URL('./BufferingLabel.jsx', import.meta.url), 'utf8');
+    const svg = src.match(/<svg class="wt-buffering-spin"[\s\S]*?<\/svg>/)[0];
+    const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    const px = parseFloat(rule('.wt-buffering-spin').width);
+    assert.equal(widths.length, 2, 'the ring and the arc');
+    for (const w of widths) assert.ok(w * px / 24 >= 2, `${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
+});
+
 test('the lock shows the keyboard\'s focus', () => {
     const ring = rule('button.wt-buffering-pill:focus-visible');
     assert.match(ring.outline, /^2px solid /);
