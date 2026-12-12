@@ -88,6 +88,8 @@
     "home.demo.endTitle": "Try your own link",
     "@home.demo.endSignIn": "The same card, for a visitor who is not signed in: the sign-in button",
     "home.demo.endSignIn": "Sign in",
+    "@home.demo.endReplay": "The same card: plays the clip again from its start, staying on the page",
+    "home.demo.endReplay": "Watch again",
     "home.speedTest": "Speed test",
     "home.gotIt": "got it!",
     "home.ok": "ok",

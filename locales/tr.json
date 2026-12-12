@@ -67,6 +67,7 @@
     "home.demo.fromPage": "{{.Host}} sayfasından",
     "home.demo.endTitle": "Kendi bağlantını dene",
     "home.demo.endSignIn": "Giriş yap",
+    "home.demo.endReplay": "Tekrar izle",
     "home.speedTest": "Hız testi",
     "home.gotIt": "anladım!",
     "home.ok": "tamam",

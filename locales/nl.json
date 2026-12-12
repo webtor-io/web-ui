@@ -67,6 +67,7 @@
     "home.demo.fromPage": "Van een pagina op {{.Host}}",
     "home.demo.endTitle": "Probeer je eigen link",
     "home.demo.endSignIn": "Inloggen",
+    "home.demo.endReplay": "Opnieuw bekijken",
     "home.speedTest": "Snelheidstest",
     "home.gotIt": "begrepen!",
     "home.ok": "ok",

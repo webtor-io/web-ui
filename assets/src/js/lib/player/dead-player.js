@@ -82,11 +82,11 @@ const safe = (fn, dflt) => {
     try { return fn(); } catch (e) { return dflt; }
 };
 
-// startVerdict is what the page says of a player-dead (app/action.js, the
-// slow-start box): 'failed' only where the browser's last way to play the
-// file in the page has failed -- the transcoder's restart after nginx-vod's
-// stream was refused (rescued: decode-declaration.js vodRescueFor), dead on
-// an error or a recovery storm. Everything else, a quiet one included (the
+// startVerdict is what the page says of a player-dead (the slow-start card
+// Player.jsx draws): 'failed' only where the
+// browser's last way to play the file in the page has failed -- the
+// transcoder's restart after nginx-vod's stream was refused (rescued:
+// decode-declaration.js vodRescueFor), dead on an error or a recovery storm. Everything else, a quiet one included (the
 // transcoder's first segment can take a minute), is 'slow': a slow swarm is
 // legitimate, so 30 s bring ways on, not an error (owner, 2026-12).
 export function startVerdict(why, rescued) {

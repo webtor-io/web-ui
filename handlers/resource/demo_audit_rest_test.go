@@ -2,6 +2,7 @@ package resource
 
 import (
 	"html/template"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -9,15 +10,17 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/services/api"
 	sv "github.com/webtor-io/web-ui/services/common"
+	w "github.com/webtor-io/web-ui/services/web"
 )
 
 // The 2026-12 demo audit, the rest: what the resource page draws for it.
 
-// A video's card carries the slow-start box (app/action.js shows it at the
-// player's verdict): "taking long", the file's download with its size, Watch
-// again and the report form -- buttons that submit the card's own forms, so
-// each one's form must be there by its id. Not for an image: no player.
-func TestSlowStartBox(t *testing.T) {
+// A video's card carries the player's slow-start card (Player.jsx draws it
+// inside the player at its verdict): "taking long", the file's download with
+// its size, Watch again and the report form -- buttons that submit the card's
+// own forms, so each one's form must be there by its id. A <template>: inert,
+// never drawn under the player. Not for an image: no player.
+func TestSlowStartCard(t *testing.T) {
 	tpl := resourceTemplates(t)
 	for _, c := range []struct {
 		format ra.MediaFormat
@@ -26,8 +29,7 @@ func TestSlowStartBox(t *testing.T) {
 		gd := intentPage("", false)
 		gd.Item.MediaFormat = c.format
 		out := execute(t, tpl, "file", pageContext("ru", gd))
-		box := between(out, `data-slow-start`, `</div>
-    </div>`)
+		box := between(out, `data-slow-start`, `</template>`)
 		if (box != "") != c.want {
 			t.Errorf("%q: box %v, want %v", c.format, box != "", c.want)
 			continue
@@ -44,8 +46,9 @@ func TestSlowStartBox(t *testing.T) {
 			}
 		}
 		for _, want := range []string{
-			`data-failed-text="Не удалось начать воспроизведение в браузере"`,
 			`data-slow-title="slow">Воспроизведение долго не начинается</p>`,
+			// Red (player.css): the start that could not happen.
+			`class="wt-page-card-text wt-page-card-text--failed" data-slow-title="failed">Не удалось начать воспроизведение в браузере</p>`,
 			// helpers.Bytes: a no-break space between the number and the unit.
 			">Скачать [123\u00a0MB]</button>",
 			`>Попробовать ещё раз</button>`,
@@ -56,15 +59,26 @@ func TestSlowStartBox(t *testing.T) {
 				t.Errorf("%q: the box has no %q:\n%s", c.format, want, box)
 			}
 		}
-		// The log's next sibling: app/action.js finds it there.
-		if !regexp.MustCompile(`<div id="log-item-mp4"[^>]*></div>\s*<div class="hidden[^"]*" data-slow-start`).MatchString(out) {
-			t.Errorf("%q: the box is not right after the card's log", c.format)
+		if !strings.Contains(out, `<template data-slow-start>`) {
+			t.Errorf("%q: the card is not an inert <template>", c.format)
+		}
+		// One glass button, as in every player overlay (gallery,
+		// 2026-12-12): Download, the way out for both verdicts and for
+		// audio; Try again and Report are ghosts.
+		if n := strings.Count(box, "wt-resume-btn--primary"); n != 1 {
+			t.Errorf("%q: %d glass buttons, want 1:\n%s", c.format, n, box)
+		}
+		for action, kind := range map[string]string{"download": "primary", "retry": "ghost", "report": "ghost"} {
+			if !regexp.MustCompile(`class="wt-resume-btn wt-resume-btn--` + kind + `"[^>]*data-umami-event-action="` + action + `"`).MatchString(box) {
+				t.Errorf("%q: %s is not the card's %s button:\n%s", c.format, action, kind, box)
+			}
 		}
 	}
 }
 
-// A demo item's clip ends on its card (lib/demoEnd.js): the visitor's own
-// link on the home page, and a guest's sign-in. Nothing on any other page.
+// A demo item's clip ends on its card, drawn inside the player (Player.jsx):
+// the visitor's own link on the home page, Watch again, and a guest's
+// sign-in. Nothing on any other page.
 func TestDemoEndCard(t *testing.T) {
 	tpl := resourceTemplates(t)
 	gd := intentPage("", false)
@@ -74,17 +88,72 @@ func TestDemoEndCard(t *testing.T) {
 	gd.Demo = &sv.DemoExample{Kind: "file", ID: intentHash}
 	guest := pageContext("ru", gd)
 	guest.Path = "/" + intentHash
-	out := between(execute(t, tpl, "file", guest), "data-demo-end", "</div></div>")
-	for _, want := range []string{`href="/ru/"`, `>Попробуйте свою ссылку</a>`, `href="/ru/login?return-url=%2fru%2f` + intentHash + `"`, `>Войти</a>`} {
+	out := between(execute(t, tpl, "file", guest), "<template data-demo-end", "</template>")
+	for _, want := range []string{`href="/ru/"`, `>Попробуйте свою ссылку</a>`, `data-demo-replay`, `data-umami-event-action="replay">Посмотреть ещё раз</button>`,
+		`href="/ru/login?return-url=%2fru%2f` + intentHash + `"`, `>Войти</a>`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("guest: no %q in\n%s", want, out)
 		}
 	}
+	// Drawn after the page's async binding (lib/async.js): an async link
+	// would navigate plainly, and Umami would not hold it for its event.
+	if strings.Contains(out, "data-async-target") {
+		t.Errorf("guest: an async link in a card nothing binds:\n%s", out)
+	}
 	user := pageContext("ru", gd)
 	user.User = signedIn
-	out = between(execute(t, tpl, "file", user), "data-demo-end", "</div></div>")
-	if !strings.Contains(out, "Попробуйте свою ссылку") || strings.Contains(out, "/login") {
-		t.Errorf("signed in: the own link and no sign-in, got\n%s", out)
+	out = between(execute(t, tpl, "file", user), "<template data-demo-end", "</template>")
+	if !strings.Contains(out, "Попробуйте свою ссылку") || !strings.Contains(out, "data-demo-replay") || strings.Contains(out, "/login") {
+		t.Errorf("signed in: the own link, Watch again and no sign-in, got\n%s", out)
+	}
+}
+
+// The file cards assets/src/js/lib/player/Player.wiring.test.js mounts its
+// player in: the player finds its cards there (Player.jsx pageCard). Committed,
+// because `npm test` must not need a Go toolchain; generated, because a
+// hand-written card would keep passing after the template changed. A clip of
+// no name of its own.
+const playerCardFixtureRegen = `UPDATE_FIXTURES=1 go test ` +
+	`-ldflags '-X google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=ignore' ` +
+	`./handlers/resource/ -run TestPlayerCardFixturesAreCurrent`
+
+func TestPlayerCardFixturesAreCurrent(t *testing.T) {
+	tpl := resourceTemplates(t)
+	page := func(demo bool, user bool) *w.Context {
+		gd := intentPage("", false)
+		gd.Resource.Name = "Clip"
+		gd.Item.Name, gd.Item.PathStr = "clip.mp4", "/Clip/clip.mp4"
+		if demo {
+			gd.Demo = &sv.DemoExample{Kind: "file", ID: intentHash}
+		}
+		ctx := pageContext("en", gd)
+		ctx.Path = "/" + intentHash
+		if user {
+			ctx.User = signedIn
+		}
+		return ctx
+	}
+	for name, ctx := range map[string]*w.Context{
+		"plain":      page(false, false),
+		"demo-guest": page(true, false),
+		"demo-user":  page(true, true),
+	} {
+		got := "<!-- Generated by handlers/resource TestPlayerCardFixturesAreCurrent — do not edit.\n     " + playerCardFixtureRegen + " -->\n" +
+			execute(t, tpl, "file", ctx)
+		path := "../../assets/src/js/lib/player/__fixtures__/file-card-" + name + ".html"
+		if os.Getenv("UPDATE_FIXTURES") != "" {
+			if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%s: %v — generate it with:\n\n    %s", name, err, playerCardFixtureRegen)
+		}
+		if string(want) != got {
+			t.Errorf("%s: %s is stale. Regenerate it, then run `npm test`:\n\n    %s", name, path, playerCardFixtureRegen)
+		}
 	}
 }
 

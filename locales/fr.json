@@ -67,6 +67,7 @@
     "home.demo.fromPage": "Depuis une page de {{.Host}}",
     "home.demo.endTitle": "Essayez votre propre lien",
     "home.demo.endSignIn": "Se connecter",
+    "home.demo.endReplay": "Revoir",
     "home.speedTest": "Test de vitesse",
     "home.gotIt": "compris !",
     "home.ok": "ok",
