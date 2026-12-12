@@ -66,7 +66,9 @@ the address of the source (see "What web-ui never sees").
   (`/lib/clips`), never in Movies or Series (docs/library.md). "Torrents"
   leaves links out (`NOT LIKE <prefix>%`), and so does WebDAV `torrents/` and
   its by-name lookup, so a link is neither listed nor reachable by name there.
-- No folder `links/` in WebDAV and no host in a library row yet.
+- **A link's row shows its host** (`· host`, from `link_host`), never the
+  address; a clip's also its frame and its name without the file's extension.
+- No folder `links/` in WebDAV yet.
 
 ## Actions and the pre-check
 

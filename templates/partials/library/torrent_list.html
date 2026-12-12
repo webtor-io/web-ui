@@ -1,6 +1,10 @@
 {{ define "library/torrent_list" }}
 <div class="bg-base-200/50 rounded-xl divide-y divide-w-line">
     {{ range $.Data }}
+    {{ $row := . }}
+    {{/* A row without its torrent_resource (library has no foreign key to
+         it): the library's own name and no meta line. */}}
+    {{ $name := .Name }}{{ with .Torrent }}{{ $name = .ShownName }}{{ end }}
     <div class="relative">
     {{/* An upload whose files storage removed (handlers/library annotateGone):
          its name and icon dimmed, and no link -- its page would only say the
@@ -9,12 +13,19 @@
     {{ if .Gone }}<div class="flex items-center gap-4 p-4">{{ else }}
     <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}" data-async-target="main"
        class="flex items-center gap-4 p-4 hover:bg-base-300/30 transition-colors group">{{ end }}
+        {{/* A clip shows its frame, at the default poster URL: whether it
+             is adult is not known here, so an adult one comes blurred. No
+             frame, and the image goes. */}}
+        {{ if and .Torrent .Torrent.IsClip }}
+        <img src="{{ posterURL .ResourceID 96 false $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="w-16 aspect-video object-cover rounded shrink-0 bg-base-300 group-data-[bulk-on]/bulk:invisible">
+        {{ else }}
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-w-purpleL shrink-0 group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
         </svg>
+        {{ end }}
         <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm line-clamp-2 group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}">{{ .Torrent.Name }}</div>
-            <div class="text-xs text-w-muted mt-0.5">{{ if .Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .Torrent.SizeBytes | bitsForHumans }}{{ end }}{{ if .Torrent.FileCount }} · {{ .Torrent.FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ $row := . }}{{ with .Torrent.UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}</div>
+            <div class="font-medium text-sm line-clamp-2 group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}">{{ $name }}</div>
+            {{ with .Torrent }}<div class="text-xs text-w-muted mt-0.5">{{ if $row.Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .SizeBytes | bitsForHumans }}{{ end }}{{ if .FileCount }} · {{ .FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ with .UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}{{/* A link's host, never its address (docs/links.md). */}}{{ with .LinkHost }} · {{ . }}{{ end }}</div>{{ end }}
         </div>
         {{ if .Gone }}</div>{{ else }}
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-w-muted/40 group-hover:text-w-purpleL shrink-0 transition-colors">
@@ -25,7 +36,7 @@
          its box takes the bookmark's place. Outside the anchor -- a checkbox
          inside <a> would navigate on toggle. */}}
     <label class="hidden group-data-[bulk-on]/bulk:flex absolute inset-0 items-center pl-4 cursor-pointer has-[:checked]:bg-w-purple/10">
-        <input type="checkbox" class="js-bulk-box checkbox checkbox-sm" value="{{ .ResourceID }}" aria-label="{{ .Torrent.Name }}" />
+        <input type="checkbox" class="js-bulk-box checkbox checkbox-sm" value="{{ .ResourceID }}" aria-label="{{ $name }}" />
     </label>
     </div>
     {{ end }}

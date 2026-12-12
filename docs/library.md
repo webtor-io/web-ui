@@ -96,8 +96,17 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
 - **Clips and Other say they are not in Stremio** (`library.notInStremio`,
   over the list): the addon's catalogs are Movies and Series, and an absence
   is explained, not hidden.
+- **Rows** (`templates/partials/library/torrent_list.html`). A clip: its
+  frame, `/lib/poster/<id>/96.jpg` (the default URL — whether it is adult is
+  not known on the row, so an adult frame comes blurred), removed by
+  `onerror` when there is none; its name without the file's extension
+  (`TorrentResource.ShownName`). A clip and a direct link: `· host` at the
+  end of the meta line, never the address. A row whose `torrent_resource` is
+  missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
+  shows the library's own name and no meta line, instead of failing the
+  page.
 - Tests: `handlers/library/sections_test.go` (default section, group from
-  section, hidden tabs, Clips and Other, empty states), `helpers/menu_test.go`,
+  section, hidden tabs, rows, empty states), `helpers/menu_test.go`,
   `TestUploadsGoneRows` (gone marks in My files, All and Other).
 
 ## A link's kind and host
