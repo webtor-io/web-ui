@@ -535,7 +535,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     // player-dead with its verdict (startVerdict: failed only for the
     // transcoder's restart after nginx-vod's refusal), player-revived. And
     // to the viewer: the page's slow-start card inside the player, under its
-    // spinner, in fullscreen too (pageCard; owner, 2026-12) -- three ways on.
+    // spinner, in fullscreen too (pageCard; owner, 2026-12; the iPhone's
+    // system player is left for it) -- three ways on.
     // A player the page keeps out of sight until it can play (app/action.js)
     // is shown for it (player_show), and the job's log hidden: the card says
     // it, "failed" too. Gone when it revives, or at its first canplay
@@ -571,6 +572,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 if (name === REVIVED_EVENT) setSlowStart(null);
                 const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start') : null;
                 if (html) {
+                    leaveNativeFullscreen(videoEl);
                     setSlowStart({ verdict: detail.verdict, html });
                     window.dispatchEvent(new CustomEvent('player_show'));
                 }
@@ -1847,12 +1849,17 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         return () => video.removeEventListener('ended', onEnded);
     }, [autoplayNext, goNext]);
     // A demo item's clip has ended (owner, 2026-12): the page's card over
-    // the picture instead of a frozen frame (pageCard; demo pages only).
+    // the picture instead of a frozen frame (pageCard; demo pages only; the
+    // iPhone's system player is left for it).
     // Gone when it plays or seeks again -- Watch again, Play, the viewer
     // scrubbing back.
     const [demoEnd, setDemoEnd] = useState(null); // html
     useEffect(() => {
-        const onEnded = () => setDemoEnd(pageCard(videoEl, 'demo-end'));
+        const onEnded = () => {
+            const html = pageCard(videoEl, 'demo-end');
+            if (html) leaveNativeFullscreen(videoEl);
+            setDemoEnd(html);
+        };
         const onBack = () => setDemoEnd(null);
         videoEl.addEventListener('ended', onEnded);
         videoEl.addEventListener('play', onBack);
@@ -2372,6 +2379,13 @@ function pageCard(videoEl, name) {
     const file = videoEl.closest && videoEl.closest('#file');
     const tpl = file && file.querySelector(`template[data-${name}]`);
     return tpl ? tpl.innerHTML : null;
+}
+
+// iPhone fullscreen is the system player (video.webkitEnterFullscreen,
+// hooks/usePlayerState.js): nothing of the page is drawn over it, so a card
+// due there would never be seen. Out of it first, as the grace popup does.
+function leaveNativeFullscreen(videoEl) {
+    if (videoEl.webkitDisplayingFullscreen) videoEl.webkitExitFullscreen();
 }
 
 function formatTime(seconds) {

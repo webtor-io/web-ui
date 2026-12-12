@@ -2915,25 +2915,28 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       <code>assets/src/styles/player.css</code> <code>.wt-page-card</code>. The static demo below inlines their look.
     </p>
     <div class="uikit-card" style="position:relative;height:220px;background:#0b0b10;overflow:hidden">
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px 8px 52px">
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 8px 52px">
         <span style="display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid rgba(255,255,255,0.14);border-radius:999px;background:rgba(10,14,26,0.9);color:#e2e8f0;font-size:13px;font-weight:500">Buffering</span>
-        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(255,255,255,0.12);border-radius:14px;background:rgba(0,0,0,0.72);color:#fff;text-align:center">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 20px;border:1px solid rgba(255,255,255,0.12);border-radius:14px;background:rgba(0,0,0,0.72);color:#fff;text-align:center">
           <p style="margin:0;font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">Playback is taking long to start</p>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
-            <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:6px 12px;font-size:13px;font-weight:600">Download [2.7 MB]</button>
-            <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:6px 12px;font-size:13px;font-weight:600">Try again</button>
-            <a style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:6px 12px;font-size:13px;font-weight:600">Report a problem</a>
+            <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:7px 14px;font-size:13px;font-weight:600">Download [2.7 MB]</button>
+            <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);background:transparent;border:none;padding:7px 14px;font-size:13px">Try again</button>
+            <a style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);padding:7px 14px;font-size:13px">Report a problem</a>
           </div>
         </div>
       </div>
     </div>
-    <div class="uikit-label">.wt-player-overlay.wt-page-card.wt-page-card--slow[data-verdict] &gt; .wt-buffering-pill + .wt-page-card-body &gt; p.wt-page-card-text[data-slow-title] + .wt-page-card-row &gt; .wt-resume-btn--primary &times;3</div>
+    <div class="uikit-label">.wt-player-overlay.wt-page-card.wt-page-card--slow[data-verdict] &gt; .wt-buffering-pill + .wt-page-card-body &gt; p.wt-page-card-text[data-slow-title] + .wt-page-card-row &gt; .wt-resume-btn--primary + .wt-resume-btn--ghost &times;2</div>
     <div class="uikit-rule">
       <strong>Slow start</strong> (<code>player-dead</code>, 30 s without a start; <code>docs/player.md</code>): not an
-      error &mdash; the spinner goes on over it, three ways on: Download with the size, Try again (both
-      <code>&lt;button form=&hellip;&gt;</code> of the card's own forms), Report (Umami <code>player-slow-action</code>).
-      "Could not start" (<code>.wt-page-card-text--failed</code>, red, <code>data-verdict="failed"</code>) only after
-      the transcoder's restart has failed too: no spinner then. The recover card's glass, compact buttons; in the big play
+      error &mdash; the spinner goes on over it, three ways on: Download with the size, the one glass button (the way
+      out for both verdicts and for audio), and the ghosts Try again (both <code>&lt;button form=&hellip;&gt;</code> of the
+      card's own forms) and Report (Umami <code>player-slow-action</code>).
+      "Could not start" (<code>.wt-page-card-text--failed</code>, red, <code>data-verdict="failed"</code>, and the site's
+      error tone on the card's edge, <code>rgba(248,113,113,0.45)</code>) only after
+      the transcoder's restart has failed too: no spinner then. The recover card's glass at its spacing (16px 20px, gap
+      12; 12px 14px, gap 10, 13 px words under 600 px), the next card's compact button (7px 14px, 13 px); in the big play
       button's slot (not drawn under it), over the controls' seek strip and clear of their button row (z 25, clicks pass
       through around it); a short picture gets smaller words and buttons, a phone's one row of them, and the player box
       is at least 190 px tall while the card is up (no picture yet: the <code>&lt;video&gt;</code>'s default is 150 px). An action leaves fullscreen first. A
@@ -2941,7 +2944,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
     </div>
     <div class="uikit-card" style="position:relative;height:220px;background:#0b0b10;overflow:hidden;margin-top:16px">
       <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 8px 52px;background:rgba(0,0,0,0.75)">
-        <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
           <a style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Try your own link</a>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
             <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none">Watch again</button>
@@ -2954,9 +2957,16 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
     <div class="uikit-rule">
       <strong>Demo end</strong> (a demo item's page only, at the clip's <code>ended</code>): the resume prompt's scrim and
       buttons &mdash; primary "Try your own link" (the home page's field), ghost "Watch again" (from the start, playing)
-      and, for a guest, ghost "Sign in". Gone at <code>play</code> or <code>seeking</code>; the controls stay over it
-      for scrubbing back. Umami <code>demo-end</code>, <code>action</code> own-link / replay / sign-in.
-      <code>docs/links.md</code> &ldquo;Demo menu&rdquo;.
+      and, for a guest, ghost "Sign in", 10 px under the primary as in the resume prompt's column. Gone at
+      <code>play</code> or <code>seeking</code>; the controls stay over it for scrubbing back. Umami <code>demo-end</code>,
+      <code>action</code> own-link / replay / sign-in. <code>docs/links.md</code> &ldquo;Demo menu&rdquo;.
+    </div>
+    <div class="uikit-rule">
+      <strong>Both cards</strong> own the picture: the top bar (title, share) is hidden while one is up, as the resume
+      prompt and the recover card cover it with their scrims. On a touch screen (<code>pointer: coarse</code>) every card
+      button is at least 44 px tall, and the demo card's gap is 6 px, which keeps its ghosts' words the resume prompt's
+      18 px under the primary. In iPhone fullscreen (the system player, nothing of the page over it) a card takes the
+      viewer out of it when it comes. <code>docs/player.md</code>.
     </div>
   </div>
 

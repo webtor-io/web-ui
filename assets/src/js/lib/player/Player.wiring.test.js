@@ -7264,6 +7264,54 @@ test('player.css: the slow card fits a phone -- the box at least 190 px, one row
     assert.equal((findRule(rules, '.wt-page-card--slow') || {})['padding-bottom'], '46px');
 });
 
+// One family with the player's own overlays (gallery, 2026-12-12): the slow
+// card is the recover card's glass at the recover card's spacing, its phone
+// step included; its buttons the next card's compact one (.wt-next-card-go,
+// 0.4375rem 0.875rem at 0.8125rem); "could not start" the site's error tone
+// on the edge, as catch-up shows its state by cyan and the offer by pink.
+test('player.css: the slow card is the recover card\'s glass and spacing, the next card\'s button, the error tone\'s edge', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+    const PHONE = '@media (max-width: 600px)';
+    const body = findRule(rules, '.wt-page-card--slow .wt-page-card-body') || {};
+    const recover = findRule(rules, '.wt-recover-card');
+    assert.deepEqual([body.padding, body.gap], [recover.padding, recover.gap], 'the recover card\'s 16px 20px, 12px');
+    const phone = findRule(rules, '.wt-page-card--slow .wt-page-card-body', [PHONE]) || {};
+    const recoverPhone = findRule(rules, '.wt-recover-card', [PHONE]);
+    assert.deepEqual([phone.padding, phone.gap], [recoverPhone.padding, recoverPhone.gap], 'and its phone step');
+    assert.equal((findRule(rules, '.wt-page-card--slow .wt-page-card-text', [PHONE]) || {})['font-size'],
+        findRule(rules, '.wt-recover-text', [PHONE])['font-size'], 'its words too');
+    // The short picture's container steps win over the phone step by coming
+    // later (the same specificity): a phone's picture keeps its one row.
+    const at = (sel, a) => rules.findIndex((r) => r.sel === sel && r.at.length === 1 && r.at[0].includes(a));
+    const card = '.wt-page-card--slow .wt-page-card-body';
+    assert.ok(at(card, PHONE) >= 0 && at(card, PHONE) < at(card, '@container (max-height: 300px)'), 'the phone step before the container steps');
+    const btn = findRule(rules, '.wt-page-card--slow .wt-resume-btn') || {};
+    assert.deepEqual([btn.padding, btn['font-size']], ['7px 14px', '13px'], 'the next card\'s compact button');
+    assert.equal((findRule(rules, '.wt-page-card--slow[data-verdict="failed"] .wt-page-card-body') || {})['border-color'],
+        findRule(style, '.tx-node[data-tone="err"] .tx-pill')['border-color'], 'could not start: the error tone\'s edge');
+});
+
+// A card owns the picture, as the resume prompt and the recover card do
+// under their scrims: on a phone's 16:9 picture the top bar's gradient,
+// title and share lay over the demo card's button and under the slow card's
+// pill (gallery, 2026-12-12). A finger's 44 px on every card button; the
+// demo card's column the resume prompt's -- 10 px, and on a touch screen 6,
+// since the ghost row's 44 px put 4 px over its words: 6 + 4.25 + 8 = the
+// resume prompt's 10 + 8 from the primary to the ghost's words.
+test('player.css: no top bar over a page card; a finger\'s 44 px on its buttons; the demo card\'s rhythm the resume prompt\'s', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    assert.equal((findRule(rules, '.wt-player:has(.wt-page-card) .wt-player-top-overlay') || {}).visibility, 'hidden');
+    assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body') || {}).gap, '10px');
+    const COARSE = '@media (pointer: coarse)';
+    assert.equal((findRule(rules, '.wt-page-card .wt-resume-btn', [COARSE]) || {})['min-height'], '44px');
+    assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
+    // After the 200 px step's 36 px floor, which it must beat on a phone.
+    const i200 = rules.findIndex((r) => r.sel === '.wt-page-card--slow .wt-resume-btn' && r.at.some((a) => a.includes('max-height: 200px')));
+    const iCoarse = rules.findIndex((r) => r.sel === '.wt-page-card .wt-resume-btn' && r.at.some((a) => a.includes('pointer: coarse')));
+    assert.ok(i200 >= 0 && iCoarse > i200, 'the touch floor after the container steps');
+});
+
 test('a page without the card (the embed): player-dead is the event alone -- no card, the player not shown', async (t) => {
     withHeldRequests(t);
     const heard = heardOnWindow(t, ['player-dead', 'player_show']);
@@ -7418,6 +7466,43 @@ test('no demo card on a page that is no demo', async (t) => {
     await settle();
     assert.equal(p.container.querySelector('.wt-page-card'), null);
     assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as before');
+});
+
+// iPhone fullscreen is the system player (video.webkitEnterFullscreen):
+// nothing of the page is drawn over it, so a card due there was never seen.
+// The card takes the viewer out of it, as the grace popup does; no card, no
+// exit.
+function nativeFullscreen(video) {
+    const fs = { exit: 0 };
+    video.webkitDisplayingFullscreen = true;
+    video.webkitExitFullscreen = () => { fs.exit++; video.webkitDisplayingFullscreen = false; };
+    return fs;
+}
+test('in iPhone fullscreen the slow card leaves it; a page without the card does not', async (t) => {
+    withHeldRequests(t);
+    t.after(() => destroyPlayer());
+    const p = await cardPlayer('plain');
+    const fs = nativeFullscreen(p.video);
+    await dies(t, p);
+    assert.ok(slowCard(p));
+    assert.equal(fs.exit, 1, 'out of the system player: the card is on the page');
+    destroyPlayer();
+    const q = await cardPlayer(null);
+    const qfs = nativeFullscreen(q.video);
+    await dies(t, q);
+    assert.equal(qfs.exit, 0, 'the embed: no card, the viewer stays');
+});
+
+test('in iPhone fullscreen a demo clip\'s end leaves it; a page that is no demo does not', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [card, want] of [['demo-guest', 1], ['plain', 0]]) {
+        const p = await demoPlayer(card);
+        const fs = nativeFullscreen(p.video);
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        assert.equal(fs.exit, want, card);
+        destroyPlayer();
+    }
 });
 
 // The give-up after a held manifest is the card's: no verdict stands in front

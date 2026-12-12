@@ -742,11 +742,14 @@ bubbling (`Player.jsx`): `player-dead` with `detail.verdict` (`dead-player.js` `
 `player-revived`. The player then draws the file card's slow-start card **inside itself** (since
 2026-12-12, owner; before, a panel under the player, invisible in fullscreen): "Playback is taking
 long to start" under its spinner, which goes on, and three ways on -- the file's Download with its
-size, Watch again (both `<button form=…>` of the card's own forms, `button.html` ids) and the report
-form (Umami `player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is
+size, Try again (both `<button form=…>` of the card's own forms, `button.html` ids) and the report
+form (Umami `player-slow-action`, `action` `download|retry|report`). Download is the one glass
+button, as in every player overlay (the way out for both verdicts and for audio); the other two are
+ghosts. Not an error: a slow swarm is
 legitimate (owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was
 refused (`vodRescueFor`, the file by `itemOf`) that dies on `error` or `recovering`: the card says "Playback
-could not start in the browser" in red, without the spinner. The card is the only place that says
+could not start in the browser" in red, with the site's error tone on its edge
+(`rgba(248, 113, 113, 0.45)`, `.tx-node[data-tone=err]`), without the spinner. The card is the only place that says
 it: the log goes when the player is shown for the card (below), so `app/action.js` marks no step
 failed -- until 2026-12-12 it did, and the step was hidden in the same task, never painted.
 
@@ -759,7 +762,9 @@ sight under the log (`app/action.js`, until `player_ready`) is shown for it: `pl
 the `player-dead` event, the log hidden -- one message, as for the recover card. Gone when the player revives, at its first `canplay` (`player_ready`) if that
 comes after the card -- a card after a first `canplay` stays -- and with the player when a new job
 takes the log. Its actions leave fullscreen first: each needs the page (the download dialog, the
-support page, the new job's log). In the audio player, which is its control bar, the card is a box
+support page, the new job's log). In iPhone fullscreen, the system player
+(`video.webkitEnterFullscreen`), nothing of the page is drawn, so the card takes the viewer out of
+it when it comes, as the grace popup does (`leaveNativeFullscreen`). In the audio player, which is its control bar, the card is a box
 in it, no spinner. Over the picture it takes the big play button's slot (not drawn under it) and
 lies over the controls' seek strip, clear of their button row, the overlay letting clicks through
 (`player.css` `.wt-page-card--slow`). A size container: a picture under ~350 px gets smaller words
@@ -767,15 +772,31 @@ and buttons, a phone's (under ~250 px) the three ways in one row, words in two l
 wrapped into rows they took three of them in ru and nl at 360 px. A player that has not started has
 no picture yet: before its metadata the box is the `<video>`'s default, 150 px tall at any width, so
 while the card is up the box is at least 190 px (`.wt-player--video:has(.wt-page-card--slow)`).
+Its look is the player's own family (gallery of every overlay, 2026-12-12): the recover card's
+glass at the recover card's spacing (16px 20px, gap 12; 12px 14px, gap 10 and 13 px words under
+600 px), the next card's compact button (7px 14px, 13 px); the container steps for a short picture
+come later in `player.css` and win over both.
 Measured in headless Chrome, 2026-12-12, all 12 languages: 320, 360, 390 and 430 px phones, the
-default box, 16:9 and 2.39:1, everything inside and clear of the button row (worst: 320 px de/nl/ru,
-a 84 px card in 140 px). While the page prepares,
+default box, 16:9 and 2.39:1, everything inside and clear of the button row (worst: 320 px pt,
+a 90 px card under its 36 px pill in 140 px). While the page prepares,
 a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
 
 **A demo clip's end** is the same kind of card (`<template data-demo-end>`, demo item pages only):
-at `ended` the player draws it over the picture with the resume prompt's scrim -- "Try your own
+at `ended` the player draws it over the picture with the resume prompt's scrim and column (10 px
+between the primary and the ghosts) -- "Try your own
 link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
-for a guest "Sign in" -- and takes it down at `play` or `seeking`. `docs/links.md`, "Demo menu".
+for a guest "Sign in" -- and takes it down at `play` or `seeking`; in iPhone fullscreen it takes
+the viewer out of the system player first. `docs/links.md`, "Demo menu".
+
+Both cards own the picture while they are up: the top bar (title, share) is hidden
+(`.wt-player:has(.wt-page-card) .wt-player-top-overlay`), as the resume prompt and the recover card
+cover it with their scrims -- on a phone's 16:9 picture the cards sit in its band, and its gradient,
+title and share lay over the demo card's button and under the slow card's pill. On a touch screen
+(`pointer: coarse`) every card button is at least 44 px tall; the demo card's gap is 6 px there, so
+its ghosts' words stay the resume prompt's 18 px under the primary. The demo card is then 97 px:
+inside a 320 px phone's 16:9 picture (302×170 in the page's own wrappers, 2 px above the controls),
+not inside a narrower one (286×161: 3 px into the controls) -- nor, as before, a picture wider than
+16:9 on a small phone.
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of

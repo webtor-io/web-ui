@@ -81,20 +81,23 @@
          that navigates itself and not hold for its event (lib/umami.js). */}}
     {{- /* A player that has not started 30 s after the press (player-dead):
          "taking long" under its spinner, and the ways on -- this file's
-         download, Watch again, the report form (before 2026-12, an endless
+         download, Try again, the report form (before 2026-12, an endless
          spinner). Not an error: a slow swarm is legitimate. "Could not
          start" only once the transcoder's restart after nginx-vod's refusal
-         has failed too, in red: the player says it alone -- it is shown for
+         has failed too, in red, the card's edge too: the player says it
+         alone -- it is shown for
          the card, and the job's log with it hidden (app/action.js). The
-         buttons submit the card's own forms (button.html ids). */}}
+         buttons submit the card's own forms (button.html ids). One glass
+         button, as in every player overlay: Download, the way out for both
+         verdicts and for audio; the other two are ghosts (2026-12-12). */}}
     {{- if $fileInfo }}
     <template data-slow-start>
         <p class="wt-page-card-text" data-slow-title="slow">{{ t $.Lang "resource.slowStart" }}</p>
         <p class="wt-page-card-text wt-page-card-text--failed" data-slow-title="failed">{{ t $.Lang "resource.startFailed" }}</p>
         <div class="wt-page-card-row">
             <button type="submit" form="form-download-{{ .Item.ID }}" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="player-slow-action" data-umami-event-action="download">{{ t $.Lang "resource.download" }}{{ with $dl.Size }} [{{ . }}]{{ end }}</button>
-            <button type="submit" form="form-stream-{{ .Item.ID }}" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="player-slow-action" data-umami-event-action="retry">{{ t $.Lang "action.noPeers.retry" }}</button>
-            <a href="{{ langPath $.Lang "/support" }}?cause=2&infohash={{ .Resource.ID }}&filename={{ .Resource.Name | urlquery }}" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="player-slow-action" data-umami-event-action="report">{{ t $.Lang "resource.reportShort" }}</a>
+            <button type="submit" form="form-stream-{{ .Item.ID }}" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="retry">{{ t $.Lang "action.noPeers.retry" }}</button>
+            <a href="{{ langPath $.Lang "/support" }}?cause=2&infohash={{ .Resource.ID }}&filename={{ .Resource.Name | urlquery }}" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="report">{{ t $.Lang "resource.reportShort" }}</a>
         </div>
     </template>
     {{- end }}

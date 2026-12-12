@@ -62,6 +62,17 @@ func TestSlowStartCard(t *testing.T) {
 		if !strings.Contains(out, `<template data-slow-start>`) {
 			t.Errorf("%q: the card is not an inert <template>", c.format)
 		}
+		// One glass button, as in every player overlay (gallery,
+		// 2026-12-12): Download, the way out for both verdicts and for
+		// audio; Try again and Report are ghosts.
+		if n := strings.Count(box, "wt-resume-btn--primary"); n != 1 {
+			t.Errorf("%q: %d glass buttons, want 1:\n%s", c.format, n, box)
+		}
+		for action, kind := range map[string]string{"download": "primary", "retry": "ghost", "report": "ghost"} {
+			if !regexp.MustCompile(`class="wt-resume-btn wt-resume-btn--` + kind + `"[^>]*data-umami-event-action="` + action + `"`).MatchString(box) {
+				t.Errorf("%q: %s is not the card's %s button:\n%s", c.format, action, kind, box)
+			}
+		}
 	}
 }
 

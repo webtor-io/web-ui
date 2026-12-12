@@ -1191,8 +1191,13 @@ button.wt-buffering-pill:focus-visible {
 .wt-player--video:has(.wt-page-card--slow) {
     min-height: 190px;
 }
+/* The recover card's glass and spacing, its phone step too (2026-12-12:
+   10px 12px read as a toolbar strip next to it); the next card's compact
+   button (7px 14px, 13px). The container steps below come later in the
+   file and win over both at the same specificity. */
 .wt-page-card--slow .wt-page-card-body {
-    padding: 10px 12px;
+    gap: 12px;
+    padding: 16px 20px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 14px;
     background: rgba(0, 0, 0, 0.72);
@@ -1200,8 +1205,17 @@ button.wt-buffering-pill:focus-visible {
     -webkit-backdrop-filter: blur(10px);
 }
 .wt-page-card--slow .wt-resume-btn {
-    padding: 6px 12px;
+    padding: 7px 14px;
     font-size: 13px;
+}
+@media (max-width: 600px) {
+    .wt-page-card--slow .wt-page-card-body {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+    .wt-page-card--slow .wt-page-card-text {
+        font-size: 13px;
+    }
 }
 @container (max-height: 300px) {
     .wt-page-card--slow .wt-page-card-body {
@@ -1249,11 +1263,44 @@ button.wt-buffering-pill:focus-visible {
 .wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"] {
     display: none;
 }
-/* The demo's end: the resume prompt's scrim, which takes the clicks on it. */
+/* "Could not start": the site's error tone on the card's edge too
+   (style.css .tx-node[data-tone=err]) -- a state is an edge and a word in
+   this family, as catch-up's cyan and the offer's pink. */
+.wt-page-card--slow[data-verdict="failed"] .wt-page-card-body {
+    border-color: rgba(248, 113, 113, 0.45);
+}
+/* The demo's end: the resume prompt's scrim, which takes the clicks on it,
+   and its column's 10 px. */
 .wt-page-card--end {
     z-index: 15;
     background: rgba(0, 0, 0, 0.75);
     pointer-events: auto;
+}
+.wt-page-card--end .wt-page-card-body {
+    gap: 10px;
+}
+/* A card owns the picture, as the resume prompt and the recover card do
+   under their scrims: the top bar goes while it is up. On a phone's 16:9
+   picture the cards sit in its band -- its gradient greyed the demo card's
+   button, its title ran across it, at 320 px its share took the button's
+   end; the slow card's pill covered the title, the failed card the share
+   (2026-12-12). (0,3,0): over .wt-player--controls-visible's visible. */
+.wt-player:has(.wt-page-card) .wt-player-top-overlay {
+    visibility: hidden;
+}
+/* A finger's 44 px on every card button (a phone's one row included: the
+   200 px step's 36 px are a floor for a mouse). The ghost row's 44 px put
+   4 px over its words, so the demo card's gap gives them back: the resume
+   prompt's 18 px from the primary to the ghost's words. After the
+   container steps: the same specificity, later wins. Not .wt-resume-btn
+   alone -- the resume prompt and the recover card keep theirs. */
+@media (pointer: coarse) {
+    .wt-page-card .wt-resume-btn {
+        min-height: 44px;
+    }
+    .wt-page-card--end .wt-page-card-body {
+        gap: 6px;
+    }
 }
 /* The audio player is its control bar: the card is a box in it. */
 .wt-player--audio .wt-page-card {
