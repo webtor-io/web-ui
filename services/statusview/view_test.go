@@ -1938,3 +1938,29 @@ func TestBuild_RestingNeverSaysNobodyDownloads(t *testing.T) {
 		}
 	}
 }
+
+// One case on both widths (owner, 2026-12): the phone's caption under a
+// node's icon is its name, in the name's case -- but a torrent's "Torrent
+// cache", whose caption is the short "Cache". Every language.
+func TestBuild_CaptionsAreTheNames(t *testing.T) {
+	for _, lang := range []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"} {
+		for _, in := range []Input{
+			{Lang: lang, Loc: loc(lang), Torrent: caching(43, 14, 38), Viewer: flowing(12), ClaimCapMbps: 5},
+			{Lang: lang, Loc: loc(lang), Torrent: linkT("caching", 43, 26, "ok"), Viewer: flowing(9), ClaimCapMbps: 5},
+		} {
+			v := Build(in)
+			for _, n := range v.Nodes {
+				if !n.Show {
+					continue
+				}
+				want := n.Name
+				if n.Kind == "cache" {
+					want = i18n.TranslateWithLocalizer(in.Loc, "resource.status.chain.cache")
+				}
+				if n.Caption != want || n.Caption == "" {
+					t.Errorf("%s %s link=%v: caption %q, name %q", lang, n.Kind, in.Torrent.Link, n.Caption, n.Name)
+				}
+			}
+		}
+	}
+}
