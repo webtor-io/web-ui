@@ -832,14 +832,14 @@ func (s *TMDB) Credits(ctx context.Context, videoID string, ct models.ContentTyp
 	}
 	// Nobody to rename (no credits, MarkNoCredits, adult): no names read,
 	// nothing queued.
-	if c := creditsFromMetadata(info.Metadata, nil); len(c.Directors)+len(c.Creators)+len(c.Cast) == 0 {
+	if c := creditsFromMetadata(info.Metadata, nil, ""); len(c.Directors)+len(c.Creators)+len(c.Cast) == 0 {
 		return c, nil
 	}
 	names, err := s.creditNames(ctx, db, info, lang)
 	if err != nil {
 		return nil, err
 	}
-	return creditsFromMetadata(info.Metadata, names), nil
+	return creditsFromMetadata(info.Metadata, names, lang), nil
 }
 
 // creditNames reads the person names of info's title in lang from
@@ -1039,8 +1039,16 @@ func otherTitle(info *tm.Info, videoID string, ct models.ContentType) bool {
 // crew with job "Director" (films, and about a quarter of series),
 // created_by (series only) and the first cast entries in billing order. An adult title answers empty.
 // localized (person id → name, see localizedNames) is laid over TMDB's
-// English names one by one: a person it lacks keeps the English name.
-func creditsFromMetadata(md map[string]any, localized map[string]string) *Credits {
+// English names, all of them or none: the names of the language are used
+// when every one shown -- directors, creators, cast, a person the row lacks
+// keeping the English name -- is written in the script of lang (pageScript);
+// otherwise every name is the original. TMDB answers the English name for a
+// person it has no translation for, and half the cast in Cyrillic, half in
+// Latin read as a broken page (2026-12 audit). By the script, not by "differs
+// from the original": a person whose own name is already in the page's
+// script is not a gap, and a Latin language keeps its names where TMDB spells
+// them as in English.
+func creditsFromMetadata(md map[string]any, localized map[string]string, lang string) *Credits {
 	c := &Credits{}
 	if adult, _ := md["adult"].(bool); adult {
 		return c
@@ -1053,31 +1061,33 @@ func creditsFromMetadata(md map[string]any, localized map[string]string) *Credit
 			Cast:      creditPeople(credits["cast"], maxCreditCast, nil, localized),
 		}
 	}
-	orig := people(nil)
 	if len(localized) == 0 {
-		return orig
+		return people(nil)
 	}
-	// All in the page's language or all as TMDB has them: TMDB stores its
-	// English name for a person it has no translation for, and half the
-	// cast in Cyrillic, half in Latin read as a broken page (2026-12 audit).
-	// A name the same as the original counts as untranslated.
-	if loc := people(localized); allTranslated(orig, loc) {
+	if loc := people(localized); inScript(loc, pageScript(lang)) {
 		return loc
 	}
-	return orig
+	return people(nil)
 }
 
-// allTranslated: every name shown differs from its original -- the same
-// people, in the same places.
-func allTranslated(orig, loc *Credits) bool {
-	cast := func(c *Credits) []string { return names(c.Cast) }
-	pairs := [][2][]string{{orig.Directors, loc.Directors}, {orig.Creators, loc.Creators}, {cast(orig), cast(loc)}}
-	for _, p := range pairs {
-		if len(p[0]) != len(p[1]) {
-			return false
-		}
-		for i := range p[0] {
-			if p[0][i] == p[1][i] {
+// pageScript is the script a page's language writes people's names in: ru
+// Cyrillic, zh Han, every other locale of the site Latin.
+func pageScript(lang string) *unicode.RangeTable {
+	switch lang {
+	case "ru":
+		return unicode.Cyrillic
+	case "zh":
+		return unicode.Han
+	}
+	return unicode.Latin
+}
+
+// inScript: every letter of every name shown is of script.
+func inScript(c *Credits, script *unicode.RangeTable) bool {
+	all := append(append(append([]string{}, c.Directors...), c.Creators...), names(c.Cast)...)
+	for _, n := range all {
+		for _, r := range n {
+			if unicode.IsLetter(r) && !unicode.Is(script, r) {
 				return false
 			}
 		}

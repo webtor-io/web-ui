@@ -61,7 +61,7 @@ func TestCreditsFromMetadata(t *testing.T) {
 		{"row without credits answers empty", map[string]any{"title": "x"}, &Credits{}},
 	}
 	for _, c := range cases {
-		if got := creditsFromMetadata(c.md, nil); !reflect.DeepEqual(got, c.want) {
+		if got := creditsFromMetadata(c.md, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}
@@ -116,33 +116,64 @@ func TestCreditsLocalizedNames(t *testing.T) {
 		// Id-less entries are told apart by name.
 		Cast: []CastMember{{Name: "Actor A", Profile: "aaaaaaaa.jpg"}, {Name: "Actor B"}, {Name: "Actor B"}, {Name: "Actor C"}},
 	}
-	if got := creditsFromMetadata(md, nil); !reflect.DeepEqual(got, english) {
+	if got := creditsFromMetadata(md, nil, "ru"); !reflect.DeepEqual(got, english) {
 		t.Errorf("no names: got %+v, want %+v", got, english)
 	}
-	// Everyone shown has a name of the language: those. Actor C has no id,
-	// and its name stands for none.
+	// All or nothing, by the page's script (ru Cyrillic, zh Han, the rest
+	// Latin): the names of the language when every one shown is written in
+	// it, a person the row lacks keeping the English name; otherwise every
+	// name the original -- half Cyrillic, half Latin read as a broken page
+	// (2026-12 audit). Actor C has no id: its name stands for none.
 	md["credits"].(map[string]any)["cast"] = md["credits"].(map[string]any)["cast"].([]any)[:4]
-	all := map[string]string{"10": "Режиссёр А", "30": "Создатель А", "20": "Актёр А", "21": "Актёр Б", "22": "Актёр Б", "11": "Сценарист А"}
-	want := &Credits{
+	english.Cast = english.Cast[:3]
+	ru := map[string]string{"10": "Режиссёр А", "30": "Создатель А", "20": "Актёр А", "21": "Актёр Б", "22": "Актёр Б", "11": "Сценарист А"}
+	ruWant := &Credits{
 		Directors: []string{"Режиссёр А"},
 		Creators:  []string{"Создатель А"},
 		Cast:      []CastMember{{Name: "Актёр А", Profile: "aaaaaaaa.jpg"}, {Name: "Актёр Б"}, {Name: "Актёр Б"}},
 	}
-	if got := creditsFromMetadata(md, all); !reflect.DeepEqual(got, want) {
-		t.Errorf("all translated: got %+v, want %+v", got, want)
-	}
-	// One shown without a name of the language -- 21 missing, or stored as
-	// its English name, as TMDB answers for a person it has no translation
-	// for -- and every name is the original: half Cyrillic, half Latin read
-	// as a broken page (2026-12 audit).
-	english.Cast = english.Cast[:3]
-	for _, k := range []string{"missing", "the same"} {
-		part := maps.Clone(all)
-		if delete(part, "21"); k == "the same" {
-			part["21"] = "Actor B"
+	without := func(m map[string]string, id, as string) map[string]string {
+		m = maps.Clone(m)
+		if delete(m, id); as != "" {
+			m[id] = as
 		}
-		if got := creditsFromMetadata(md, part); !reflect.DeepEqual(got, english) {
-			t.Errorf("one %s: got %+v, want %+v", k, got, english)
+		return m
+	}
+	// A person whose TMDB name is already Cyrillic: the row has nothing
+	// else for them, and the page stays in one script.
+	cyrillic := func() map[string]any {
+		c := maps.Clone(md)
+		cr := maps.Clone(md["credits"].(map[string]any))
+		cast := append([]any{}, cr["cast"].([]any)...)
+		cast[3] = withID(22, person("Актёр Г"))
+		cr["cast"], c["credits"] = cast, cr
+		return c
+	}()
+	zh := map[string]string{"10": "导演甲", "30": "创作者甲", "20": "演员甲", "21": "演员乙", "22": "演员丙"}
+	for _, c := range []struct {
+		name  string
+		md    map[string]any
+		names map[string]string
+		lang  string
+		want  *Credits
+	}{
+		{"ru, every name Cyrillic", md, ru, "ru", ruWant},
+		{"ru, one in the row as its TMDB name, already Cyrillic", cyrillic, without(ru, "22", ""), "ru",
+			&Credits{Directors: ruWant.Directors, Creators: ruWant.Creators, Cast: []CastMember{{Name: "Актёр А", Profile: "aaaaaaaa.jpg"}, {Name: "Актёр Б"}, {Name: "Актёр Г"}}}},
+		{"ru, one missing: its English name is Latin", md, without(ru, "21", ""), "ru", english},
+		{"ru, one stored under its English name", md, without(ru, "21", "Actor B"), "ru", english},
+		{"ru, a director left in Latin", md, without(ru, "10", ""), "ru", english},
+		{"de, a Latin language: laid over one by one, as before", md, map[string]string{"20": "Schauspieler A"}, "de",
+			&Credits{Directors: english.Directors, Creators: english.Creators, Cast: []CastMember{{Name: "Schauspieler A", Profile: "aaaaaaaa.jpg"}, {Name: "Actor B"}, {Name: "Actor B"}}}},
+		{"en, the same", md, map[string]string{"30": "Creator Ä"}, "en",
+			&Credits{Directors: english.Directors, Creators: []string{"Creator Ä"}, Cast: english.Cast}},
+		{"de, a name in another script", md, map[string]string{"20": "Актёр А"}, "de", english},
+		{"zh, every name Han", md, zh, "zh",
+			&Credits{Directors: []string{"导演甲"}, Creators: []string{"创作者甲"}, Cast: []CastMember{{Name: "演员甲", Profile: "aaaaaaaa.jpg"}, {Name: "演员乙"}, {Name: "演员丙"}}}},
+		{"zh, one left in Latin", md, without(zh, "21", ""), "zh", english},
+	} {
+		if got := creditsFromMetadata(c.md, c.names, c.lang); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}
 }

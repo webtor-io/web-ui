@@ -201,7 +201,7 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 	if _, err := tm.UpsertLocalized(ctx, db, 1, "ru", "Фильм А", "", map[string]string{"10": "Режиссёр А", "20": "Актёр А", "21": "Актёр Б"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tm.UpsertLocalized(ctx, db, 1, "pt-BR", "Filme A", "", map[string]string{"10": "Diretor A", "20": "Ator A", "21": "Ator B"}); err != nil {
+	if _, err := tm.UpsertLocalized(ctx, db, 1, "pt-BR", "Filme A", "", map[string]string{"20": "Ator A"}); err != nil {
 		t.Fatal(err)
 	}
 	insertOldLocalized(t, db, 2, "ru", "Сериал А")
@@ -220,8 +220,10 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 		{"no language", "tt1", "", models.ContentTypeMovie, english, nil},
 		{"row with names: every one shown in the language", "tt1", "ru", models.ContentTypeMovie,
 			&Credits{Directors: []string{"Режиссёр А"}, Cast: []CastMember{{Name: "Актёр А"}, {Name: "Актёр Б"}}}, nil},
+		// A Latin language: laid over one by one, the rest in English, as
+		// they are written in the same script (creditsFromMetadata).
 		{"pt reads TMDB's pt-BR", "tt1", "pt", models.ContentTypeMovie,
-			&Credits{Directors: []string{"Diretor A"}, Cast: []CastMember{{Name: "Ator A"}, {Name: "Ator B"}}}, nil},
+			&Credits{Directors: []string{"Director A"}, Cast: []CastMember{{Name: "Ator A"}, {Name: "Actor B"}}}, nil},
 		{"row from before names: English, one refresh", "tt2", "ru", models.ContentTypeSeries,
 			&Credits{Creators: []string{"Creator A"}, Cast: []CastMember{{Name: "Actor A"}}},
 			[]locKey{{id: 2, typ: tmdb.TmdbTypeTV, lang: "ru"}}},
