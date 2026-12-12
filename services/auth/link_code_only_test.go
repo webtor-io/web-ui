@@ -15,7 +15,8 @@ import (
 )
 
 // standInCore is a SuperTokens core that knows the default tenant, with the
-// given third-party provider configs, and hands every other call to rest.
+// given third-party provider configs and no pending codes, and hands every
+// other call to rest.
 func standInCore(t *testing.T, providers string, rest http.HandlerFunc) *httptest.Server {
 	t.Helper()
 	core := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -24,6 +25,9 @@ func standInCore(t *testing.T, providers string, rest http.HandlerFunc) *httptes
 			_, _ = w.Write([]byte(`{"versions":["3.1"]}`))
 		case strings.HasSuffix(r.URL.Path, "/recipe/multitenancy/tenant"):
 			_, _ = fmt.Fprintf(w, `{"status":"OK","tenantId":"public","thirdParty":{"enabled":true,"providers":%s},"passwordless":{"enabled":true},"emailPassword":{"enabled":false},"coreConfig":{}}`, providers)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/recipe/signinup/codes"):
+			// the SDK (0.26+) looks up where the code went before consuming it
+			_, _ = w.Write([]byte(`{"status":"OK","devices":[]}`))
 		default:
 			rest(w, r)
 		}

@@ -30,7 +30,7 @@ require (
 	github.com/satori/go.uuid v1.2.0
 	github.com/sirupsen/logrus v1.9.3
 	github.com/snowdreamtech/redistore v0.0.0-20231007100540-6364ca2c97b4
-	github.com/supertokens/supertokens-golang v0.25.2
+	github.com/supertokens/supertokens-golang v0.26.1
 	github.com/swaggo/files v1.0.1
 	github.com/swaggo/gin-swagger v1.6.1
 	github.com/swaggo/swag v1.16.6
