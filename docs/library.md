@@ -89,6 +89,41 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   the menu is shared by every request, and marking in place showed one
   request's tab in another's (the same bug as `MakeSort`'s;
   `TestMakeMenuDoesNotShareActive`).
+- **Tabs on a phone: one line that scrolls** (owner, 2026-12-12; it
+  replaces the wrap-on-phone of the header spec's §1.3). Below `sm` the tab
+  row is a rail: `flex` with no wrap, `max-sm:overflow-x-auto
+  max-sm:scrollbar-none`, from `sm` `sm:flex-wrap` as before. Why: with
+  two-digit counts the Source row is 398–416px against the 336px of a 360
+  screen in ru, de, pl, es and tr, one tab wrapped alone onto a second line
+  and the pinned strip grew from 57px to 95. Only the tab row is a rail:
+  the controls row still wraps, so no filter hides past an edge.
+  - Full-bleed: the strip around the rail has no padding, the rail has the
+    page's 12px as its own (`max-sm:p-3`), all round. The tabs scroll to the
+    screen's edge and the first one rests on the page's 12px line;
+    `overflow-x` also clips vertically, at the padding box, and the pill
+    borders and the focus ring (4px out) fit in the 12px. The strip stays
+    12 + 32 + 12 + 1px hairline = 57px in all 12 locales (measured, also with
+    two-digit counts and in select mode).
+  - An edge fades only where tabs are hidden past it (`rail-fade`,
+    `assets/src/styles/style.css`): a scroll-driven animation on the rail's
+    own scroll sets each edge's mask, 0 at its own end of the scroll. A row
+    that fits (Source in en, it, zh and ja with one-digit counts, in zh
+    also with two-digit ones) has no scroll range, an inactive timeline and
+    no fade. Only where scroll timelines exist
+    (`@supports`; Chrome, Safari 26): elsewhere no fade, and the cut pill at
+    the edge is the sign there is more.
+  - `assets/src/js/app/library_tabs.js` (view root: the rail) scrolls it on
+    load and on each render of main just far enough to show the open tab
+    whole, clear of the fade (the rail's `scroll-px-6`, 24px), by
+    `scrollLeft`: no `scrollIntoView`, which also scrolls the page, and no
+    animation. It does the same for a tab that takes the keyboard's focus
+    (`:focus-visible` only: Chrome does not scroll a partly visible tab, and
+    its ring was cut at the edge; a tap's focus is left alone, so the rail
+    does not move under the finger before the click).
+  - Without JS the rail still scrolls by swipe, from its start, and an open
+    tab past the right edge stays partly hidden until swiped to: accepted by
+    the owner. Pills need no `shrink-0`: DaisyUI's `.btn` is
+    `flex-shrink: 0`.
 - **An empty library has no menu** (`Counts.All == 0`): neither row
   renders, only the h1 and the empty card. Every tab would say 0, and the
   card says what to do; one row brings both rows back.
@@ -96,7 +131,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   "Select" right; `justify-between`, so wrapped controls start at the left
   edge) sticks under the navbar, and from 948px it stops at the 900px
   column. On a phone the bar is `max-sm:contents`: only the tab row sticks,
-  as its own strip, and the controls scroll with the page; in select mode
+  as its own 57px strip (72 + 57 = 129px pinned; the row is a rail and does
+  not wrap, see above), and the controls scroll with the page; in select mode
   the tabs let go and the controls row, the selection's buttons by then,
   sticks instead, with no hairline (Vault's toolbar). Those buttons are
   outlined on a phone only: from `sm` they share the bar with the tabs, and

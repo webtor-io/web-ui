@@ -2530,3 +2530,41 @@ html.wt-focus body {
     @apply font-semibold text-base-content;
   }
 }
+
+/* ===== Rail edge fade (partials/library/menu.html, the phone tab row) =====
+   A row that scrolls sideways fades out at an edge with tabs hidden past it,
+   and only there. A scroll-driven animation on the rail's own scroll sets
+   each edge's fade: none at its own end of the scroll, 24px once 20% of the
+   way off it. A row that fits has no scroll range, its timeline is inactive
+   and both widths stay at 0px: nothing is dimmed. Mask, not an overlay: the
+   strip's backdrop is on the parent and stays whole.
+   Only where scroll timelines are (Chrome 115, Safari 26): elsewhere the
+   animation would run once on the clock and stay at its last frame, a left
+   fade over the first tab at rest, so those get no fade -- the cut pill at
+   the edge says there is more. The 24px is the rail's scroll-px-6: a tab
+   brought into view, by app/library_tabs.js or by keyboard focus, stops
+   clear of the fade. */
+@property --rail-l {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+@property --rail-r {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+@keyframes rail-fade {
+  0% { --rail-l: 0px; --rail-r: 24px; }
+  20% { --rail-l: 24px; }
+  80% { --rail-r: 24px; }
+  100% { --rail-l: 24px; --rail-r: 0px; }
+}
+@utility rail-fade {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to right, transparent, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent);
+    animation: rail-fade linear both;
+    /* After the shorthand, which resets it. */
+    animation-timeline: scroll(self inline);
+  }
+}
