@@ -34,8 +34,20 @@ resource) two ways. Design: product research "library-collections-2026-12-12",
   series lists `NOT isClip AND NOT hasMovie` (`moviesGuard`, `seriesGuard`) —
   in the page's card lists, which Stremio shares, and in
   `GetLibraryMovieTorrentList` / `GetLibrarySeriesTorrentList`, which the
-  JSON API `type=movies|series` and WebDAV/S3 `movies/`, `series/` read. In a
-  steady state they change nothing there; only the transient duplicates go.
+  JSON API `type=movies|series` and WebDAV/S3 `movies/`, `series/` read.
+  Otherwise they change nothing there but one case: a clip enriched before
+  2026-12-07 (e9f49450, before which a clip went through the mapper) keeps
+  the movie or series row it was matched to until it is enriched again (an
+  add or a load of it once its `media_info` is a day old). Once `enrich link-kinds`
+  stores its kind it leaves Movies and Series — on the site, in Stremio, in
+  the API and in WebDAV/S3 — for Clips. That is clip > movie, and visible.
+  How many, after the backfill:
+
+  ```sql
+  SELECT count(*) FROM library l JOIN torrent_resource t USING (resource_id)
+  WHERE t.link_kind = 'clip' AND (EXISTS (SELECT 1 FROM movie m WHERE m.resource_id = l.resource_id)
+     OR EXISTS (SELECT 1 FROM series s WHERE s.resource_id = l.resource_id));
+  ```
 - **Counts** (`GetLibraryCounts`): one query, a CTE with `clip`, `mc` (movie
   rows) and `sc` (series rows) per row, then the eight counts of
   `LibraryCounts` by `FILTER`. Movies and Series count cards, as their grids
@@ -45,7 +57,8 @@ resource) two ways. Design: product research "library-collections-2026-12-12",
   `idx_movie_resource_id`, `idx_series_resource_id`), no pagination, inside
   the page's 10 s context.
 - `TestLibraryMediaPartition` (`models/library_media_test.go`) pins the
-  partition on nine rows, the agreement of the API/WebDAV lists with the tabs
+  partition on eleven rows, all eight combinations of clip, movie and series
+  rows among them, the agreement of the API/WebDAV lists with the tabs
   and of the counts with the lists.
 
 ## The page
@@ -120,9 +133,11 @@ link; NULL for a torrent and an upload. The host is never an address
   `GetResourceWithLink` (uncached: the cached `GetResource` drops `link`), and
   `models.AddLinkToLibrary(…, kind, host)` stores them. A row that has a kind
   keeps it; a row without one (added before migration 80) gets it from the
-  next add by any user (`ON CONFLICT … DO UPDATE … WHERE link_kind IS NULL`)
-  — but not from the JSON API's add by a user who has the row already:
-  `POST /library` answers 200 before any write.
+  next add by any user that brings a kind (`ON CONFLICT … DO UPDATE … WHERE
+  link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`: an add without a
+  kind writes nothing, so never a host without a kind) — but not from the
+  JSON API's add by a user who has the row already: `POST /library` answers
+  200 before any write.
 - **`TorrentResource.IsClip()` and `ShownName()`** read the column.
   `models.ShownName(name, clip)` is the one implementation of the shown name
   (a clip's without the file's extension); the resource page's header uses it
@@ -140,7 +155,8 @@ link; NULL for a torrent and an upload. The host is never an address
   asked with web-ui's internal claims; a 404 or a link without a kind stays
   NULL, a failed lookup is logged and skipped. A second run asks only what is
   still NULL. The last line, `link-kinds: done`, gives `total`, `filled`,
-  `unknown` and `failed`. Until a row is filled it sits in Other, not Clips.
+  `unknown` and `failed`. Until a row is filled it is not in Clips: a clip
+  sits in Other, or in Movies or Series while it keeps an old row (above).
 - **Migration 80 waits 3 s at most** for its lock (`SET LOCAL lock_timeout`
   in a `.tx.` file: go-pg/migrations runs it in the transaction of the version
   bump). Under a long reader of `torrent_resource` the migration fails, the

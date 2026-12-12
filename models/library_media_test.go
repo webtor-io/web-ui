@@ -10,8 +10,9 @@ import (
 
 // Media is an exact partition: every library row lands in exactly one of
 // Movies, Series, Clips and Other, with priority clip > movie > series, also
-// while enrichment leaves a clip a stale movie row or a row both a movie and
-// a series. The lists the API and WebDAV movies/ and series/ read agree with
+// while enrichment leaves a clip a stale movie row, series row or both, or a
+// torrent both a movie and a series: all eight combinations of clip, movie
+// and series rows are here. The lists the API and WebDAV movies/ and series/ read agree with
 // the tabs, and the counts agree with the lists (Movies and Series count
 // cards: a pack of two is two).
 func TestLibraryMediaPartition(t *testing.T) {
@@ -29,10 +30,13 @@ func TestLibraryMediaPartition(t *testing.T) {
 		clip       = "a71016d624820000000000000000000000000007"
 		kindless   = "a71016d624820000000000000000000000000008" // a link from before migration 80
 		upload     = "9c5db5752b7c0000000000000000000000000009" // an upload that is a movie
+		clipShow   = "a71016d62482000000000000000000000000000a" // a clip with an old series row
+		clipBoth   = "a71016d62482000000000000000000000000000b" // a clip with old movie and series rows
 	)
 	want := map[string]string{
 		plain: "other", pack: "movies", show: "series", both: "movies", processing: "other",
 		staleClip: "clips", clip: "clips", kindless: "other", upload: "movies",
+		clipShow: "clips", clipBoth: "clips",
 	}
 	exec := func(q string, args ...any) {
 		t.Helper()
@@ -46,17 +50,17 @@ func TestLibraryMediaPartition(t *testing.T) {
 	}
 	// Someone else's row of the same resource counts for no one else.
 	exec(`INSERT INTO library (user_id, resource_id, name) VALUES (?, ?, 'x')`, other, pack)
-	for _, id := range []string{pack, show, both, staleClip, upload} {
+	for _, id := range []string{pack, show, both, staleClip, upload, clipShow, clipBoth} {
 		exec(`INSERT INTO media_info (resource_id, status) VALUES (?, ?)`, id, MediaInfoStatusDone)
 	}
 	exec(`INSERT INTO media_info (resource_id, status) VALUES (?, ?)`, processing, MediaInfoStatusProcessing)
-	for _, id := range []string{pack, pack, both, staleClip, upload} {
+	for _, id := range []string{pack, pack, both, staleClip, upload, clipBoth} {
 		exec(`INSERT INTO movie (resource_id, title) VALUES (?, 'm')`, id)
 	}
-	for _, id := range []string{show, both} {
+	for _, id := range []string{show, both, clipShow, clipBoth} {
 		exec(`INSERT INTO series (resource_id, title) VALUES (?, 's')`, id)
 	}
-	exec(`UPDATE torrent_resource SET link_kind = ?, link_host = 'v.example' WHERE resource_id IN (?, ?)`, LinkKindClip, staleClip, clip)
+	exec(`UPDATE torrent_resource SET link_kind = ?, link_host = 'v.example' WHERE resource_id IN (?, ?, ?, ?)`, LinkKindClip, staleClip, clip, clipShow, clipBoth)
 
 	movies, err := GetLibraryMovieListFiltered(ctx, db, owner, SortTypeRecentlyAdded, LibraryFilter{})
 	if err != nil {
@@ -123,7 +127,7 @@ func TestLibraryMediaPartition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCnt := LibraryCounts{All: 9, Torrents: 5, Uploads: 1, Links: 3,
+	wantCnt := LibraryCounts{All: 11, Torrents: 5, Uploads: 1, Links: 5,
 		Movies: len(movies), Series: len(series), Clips: len(clips), Other: len(others)}
 	if *cnt != wantCnt {
 		t.Errorf("counts %+v, want %+v", *cnt, wantCnt)
