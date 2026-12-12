@@ -164,7 +164,7 @@ func TestAddLinkToLibraryKind(t *testing.T) {
 	if _, err := db.Exec(`UPDATE torrent_resource SET link_kind = NULL, link_host = NULL WHERE resource_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
-	add("", "")
+	add("", "h.example")
 	if got := read(); got != "NULL NULL" {
 		t.Errorf("an add without a kind wrote %s, want NULL NULL", got)
 	}
