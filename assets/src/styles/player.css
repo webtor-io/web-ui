@@ -910,8 +910,10 @@ button.wt-buffering-pill:focus-visible {
     color: #fd79a8;
 }
 /* "Couldn't start": the site's error tone, as .tx-node[data-tone=err]
-   (style.css) -- the edge and the words. Hovered or open only the edge
-   brightens: the white layer under #f87171 read 4.3:1 on a white frame. */
+   (style.css) -- the edge and the words. Hovered or open a layer of its own
+   tone, 0.10, and a brighter edge: the other pills' white layer put #f87171
+   at 4.3:1 on a white frame, and the edge alone hardly showed (review,
+   2026-12-12); this one keeps it at 4.7:1. */
 button.wt-buffering-pill--failed,
 button.wt-buffering-pill--failed:hover,
 button.wt-buffering-pill--failed[aria-expanded="true"] {
@@ -922,6 +924,7 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 button.wt-buffering-pill--failed:hover,
 button.wt-buffering-pill--failed[aria-expanded="true"] {
     border-color: rgba(248, 113, 113, 0.75);
+    background: linear-gradient(rgba(248, 113, 113, 0.1), rgba(248, 113, 113, 0.1)), rgba(10, 14, 26, 0.9);
 }
 /* A narrow player (a 320 px phone, 302 px of player): the slow pill without
    "Buffering" and its separator -- the spinner says it. The whole pill is
@@ -1115,11 +1118,16 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 /* Below 685 px Download is full width, 44 px, as the lock's button; the two
    others share the line under it by their own widths, each a row of its own
    where they do not fit (equal halves wrapped "Ein Problem melden" at 320 px,
-   2026-12-12). */
+   2026-12-12). The row is the box's width: .tx-pr centres its column, and
+   the row took only the three buttons' width -- Download 229-445 px of the
+   lock's 328-578 in zh, tr, en and on a phone sideways. The links 6 px a
+   side, not 8: they grow to fill the line anyway, and ru's pair missed a
+   360 px phone's line by 0.2 px (review, 2026-12-12). */
 @container (max-width: 684px) {
     .wt-slow-card .wt-page-card-row {
         display: flex;
         flex-wrap: wrap;
+        width: 100%;
     }
     .wt-slow-card .wt-resume-btn--primary {
         flex-basis: 100%;
@@ -1127,6 +1135,7 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     }
     .wt-slow-card .wt-resume-btn--ghost {
         flex: 1 1 auto;
+        padding: 6px;
     }
 }
 @media (pointer: coarse) {
@@ -1283,8 +1292,15 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    wider than 16:9 on a phone is 126-172 px (2.39:1 at 320-430 px), and the
    card is 97 px over the controls' 66 -- at 360 and 390 px its primary ran
    off the player's top and its ghosts lay under the controls (2026-12-12).
-   The last frame is letterboxed (object-fit), under the card's scrim. */
-.wt-player--video:has(.wt-page-card--end) {
+   The last frame is letterboxed (object-fit), under the card's scrim.
+   The slow and failed pills too: a start that never got its playlist dies
+   in the 150 px box a video has before its metadata, and the 44 px touch
+   pill lay on the seek strip (53-97 px, the controls from 84; review,
+   2026-12-12). Not the lock: it comes and goes while a 170 px box plays,
+   and the box would jump each time. */
+.wt-player--video:has(.wt-page-card--end),
+.wt-player--video:has(.wt-buffering-pill--slow),
+.wt-player--video:has(.wt-buffering-pill--failed) {
     min-height: 190px;
 }
 /* The audio player's slow start: the recover card's glass and spacing, its

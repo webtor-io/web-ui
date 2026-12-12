@@ -271,21 +271,43 @@ test('a narrow player: the slow pill without its "Buffering"', () => {
 // "Couldn't start" (owner, 2026-12-12): the site's error tone, the edge and
 // the words of .tx-node[data-tone=err]; read at 4.5:1 or better on a pure
 // white frame at rest, hovered and open -- the white layer the other pills
-// take on hover put #f87171 at 4.3:1, so it keeps its base.
-test('the failed pill: the error tone, 4.5:1 or better on a white frame in every state', () => {
+// take on hover put #f87171 at 4.3:1. Hovered or open it takes a layer of
+// its own tone instead: with the edge alone it hardly changed beside the
+// lock and the slow pill (review, 2026-12-12), so its fill steps at least
+// 1.1:1 on black and on white (theirs 1.20 and 1.28).
+test('the failed pill: the error tone, 4.5:1 or better on a white frame in every state, its own tone lit on hover', () => {
     const err = findRule(style, '.tx-node[data-tone="err"] .tx-pill');
     const failed = rule('button.wt-buffering-pill--failed');
     assert.equal(failed.color, err.color);
     assert.equal(failed['border-color'], err['border-color']);
+    const base = layers(failed.background);
     for (const sel of ['button.wt-buffering-pill--failed:hover', 'button.wt-buffering-pill--failed[aria-expanded="true"]']) {
         const d = rules.filter((r) => r.at.length === 0 && r.sel.split(',').map((x) => x.trim()).includes(sel));
         assert.ok(d.length, sel);
-        const bg = d.map((r) => r.decls.background).filter(Boolean).pop();
-        const painted = paint(WHITE, layers(bg));
+        const lit = layers(d.map((r) => r.decls.background).filter(Boolean).pop());
+        const painted = paint(WHITE, lit);
         assert.ok(contrast(hex(failed.color), painted) >= 4.5, `${sel}: ${contrast(hex(failed.color), painted).toFixed(2)}:1`);
+        assert.deepEqual(lit[0], base[0], `${sel}: the same dark base`);
+        assert.ok(lit.length > 1 && lit.slice(1).every(({ rgb }) => rgb.join() === hex(err.color).join()), `${sel}: lit by the error tone alone`);
+        for (const [name, frame] of [['black', [0, 0, 0]], ['white', WHITE]]) {
+            const step = contrast(paint(frame, lit), paint(frame, base));
+            assert.ok(step >= 1.1, `${sel} on ${name}: the fill steps ${step.toFixed(3)}:1`);
+        }
     }
-    const rest = paint(WHITE, layers(failed.background));
+    const rest = paint(WHITE, base);
     assert.ok(contrast(hex(failed.color), rest) >= 4.5, `at rest ${contrast(hex(failed.color), rest).toFixed(2)}:1`);
+});
+
+// A start that never got its playlist dies in the 150 px box a video has
+// before its metadata, and the 44 px touch pill lay on the seek strip
+// (review, 2026-12-12): the slow and failed pills hold the box at the demo
+// card's 190 px. Not the lock -- it comes and goes while a 170 px box plays.
+test('the slow and failed pills hold the box at 190 px, the lock does not', () => {
+    for (const kind of ['slow', 'failed']) {
+        assert.equal((findRule(rules, `.wt-player--video:has(.wt-buffering-pill--${kind})`) || {})['min-height'], '190px', kind);
+    }
+    const floors = rules.filter((r) => r.decls['min-height'] && r.sel.includes('wt-player--video'));
+    assert.ok(!floors.some((r) => /wt-buffering--button|wt-buffering-pill--cap|wt-buffering-pill\)|wt-buffering\)/.test(r.sel)), 'no floor for the lock');
 });
 
 test('the lock shows the keyboard\'s focus', () => {

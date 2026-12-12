@@ -7291,6 +7291,20 @@ test('a slow start at the cap: the lock wins the pill', async (t) => {
     assert.ok(slowPill(p), 'the word gone: the slow pill');
 });
 
+// "Couldn't start" has no wait for the cap to explain: its pill stays, and
+// no lock comes in its place or is counted seen.
+test('a failed start at the cap: "Couldn\'t start" keeps the pill, no lock', async (t) => {
+    withHeldRequests(t);
+    publishPlayerLabel(CAP_LABEL);
+    t.after(() => publishPlayerLabel(null));
+    const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    assert.ok(failedPill(p), 'the failed pill');
+    assert.equal(lockButton(p), null, 'not the lock');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1);
+    assert.equal(liveSays(p), 'player.startFailed');
+    assert.deepEqual(p.events.filter((e) => e.name === 'player-label-lock-shown'), [], 'no lock seen');
+});
+
 test('a click on the pill opens the card: the lock\'s box on the page, the template\'s words and ways on, Umami "open"', async (t) => {
     const calls = stubDialog(t);
     withHeldRequests(t);
@@ -7343,6 +7357,26 @@ test('one card at a time: the slow card not over the lock\'s, the lock\'s not ov
     await openSlow(p);
     assert.equal(openCapCard(CAP_LABEL), false, 'the lock\'s does not open over it');
     assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+});
+
+// The lock's impression is the card on screen: a click on the lock refused
+// because the slow card is up (where the pill stays reachable under it: the
+// .modal-open fallback) is not counted.
+test('the lock clicked while the slow card is up: refused, and not counted', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    t.after(() => { publishPlayerLabel(null); closeCapCard(); });
+    const p = await dies(t, await cardPlayer('plain'));
+    await openSlow(p);
+    publishPlayerLabel(CAP_LABEL);
+    await settle();
+    assert.ok(lockButton(p), 'fixture: the lock wins the pill');
+    click(lockButton(p));
+    await settle();
+    assert.equal(document.querySelector('.wt-player-card-host[data-card="cap"]'), null, 'not opened over it');
+    assert.ok(slowBox(), 'the slow card stays');
+    assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+    assert.deepEqual(p.events.filter((e) => e.name === 'donate-player-label-shown'), [], 'not counted');
 });
 
 for (const [how, act] of [
@@ -7525,8 +7559,23 @@ test('player.css: the slow card is the lock\'s box, its edge white or the error 
     // row each only where they do not fit: equal halves wrapped "Ein Problem
     // melden" in two lines on a 320 px phone.
     const NARROW = ['@container (max-width: 684px)'];
-    assert.equal((findRule(rules, '.wt-slow-card .wt-page-card-row', NARROW) || {})['flex-wrap'], 'wrap');
-    assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--ghost', NARROW) || {}).flex, '1 1 auto');
+    const row = findRule(rules, '.wt-slow-card .wt-page-card-row', NARROW) || {};
+    assert.equal(row['flex-wrap'], 'wrap');
+    // The box's width, as the lock's button: .tx-pr centres its column, and
+    // the row took the three buttons' width -- Download 229 px in zh on a
+    // 390 px phone, 445 of 578 sideways (review, 2026-12-12).
+    assert.equal(row.width, '100%', 'the row spans the box');
+    const ghost = findRule(rules, '.wt-slow-card .wt-resume-btn--ghost', NARROW) || {};
+    assert.equal(ghost.flex, '1 1 auto');
+    // ru's pair, the widest: their words 129.3 + 132.9 px at 12 px (Chrome,
+    // 2026-12-12). A 360 px phone's row is 298 px; at 8 px a side they
+    // missed it by 0.2 px and the card took three rows. A few px to spare
+    // for another platform's text.
+    const side = (pad) => { const v = (pad || '').split(/\s+/).map(parseFloat); return v.length > 1 ? v[1] : v[0]; };
+    const padX = side(ghost.padding || findRule(rules, '.wt-slow-card .wt-resume-btn--ghost').padding);
+    const gapX = side((findRule(rules, '.wt-slow-card .wt-page-card-row') || {}).gap);
+    const pair = 129.3 + 132.9 + 4 * padX + gapX;
+    assert.ok(pair <= 298 - 4, `ru's pair on a 360 px phone: ${pair.toFixed(1)} of 298 px`);
 });
 
 // The audio player's card: the recover card's glass at the recover card's

@@ -116,8 +116,9 @@ lock, a button, said nothing (2026-10-03).
 2026-12-12: "as the lock"): "Buffering | Taking long to start ›" (`player.slowStart`), the spinner
 going on, or — the verdict `failed` — "Couldn't start ›" (`player.startFailed`) with no spinner, in
 the site's error tone (the edge `rgba(248,113,113,.45)` and the words `#f87171`,
-`.tx-node[data-tone=err]`; hovered or open only the edge brightens: the white layer the other pills
-take put `#f87171` at 4.3:1 on a white frame). A click opens **the slow start's card** in the lock's
+`.tx-node[data-tone=err]`; hovered or open a layer of its own tone, 0.10, and a brighter edge: the
+white layer the other pills take put `#f87171` at 4.3:1 on a white frame, the edge alone hardly
+showed, and this one keeps 4.7:1). A click opens **the slow start's card** in the lock's
 box (below) — never by itself. The lock wins the pill when both hold: its cause is known and its card
 has the fix; "Couldn't start" has no wait, so no lock beside it either. In a narrow player the slow
 pill drops "Buffering" and its separator -- the spinner says it: whole, it is 300-308 px on touch in
@@ -125,8 +126,14 @@ ru, pt and pl, more than the 286 px a 320 px phone's player leaves inside the ov
 overlay is a size container (`.wt-buffering`) and from 310 px of it (a 360 px phone: 326) the whole
 pill fits in every language. Measured in headless Chrome on the production build, 2026-12-12: the
 pill inside the player at 320 px (16:9 and the natural 150 px box) and 360 px in all 12 languages,
-clear of the controls' button row; before a start the box is 150 px and the pill lies over the seek
-strip, as the plain one does (z 35, over the controls). The chevron of every pill is
+clear of the controls' button row. A start that never got its playlist dies in the 150 px box a
+video has before its metadata, where the 44 px touch pill lay on the seek strip (53-97 px, the
+controls from 84): while the slow or failed pill is up the box is at least 190 px, as under the
+demo card (`.wt-player--video:has(.wt-buffering-pill--slow)`, `--failed`), and the page under the
+player moves down by the difference (40 px from the 150 px box, 20 from a 320 px phone's 16:9 box).
+Rendered: the pill 7 px above the controls and 17 px under the top bar at 320, 360 and 390 px, 13
+and 7 px on a 1280 desktop. Not for the lock: it comes and goes while a 170 px box plays (there it
+reaches 3 px into the controls' top at 320 px, as before). The chevron of every pill is
 4 of 24 at its 12 px: a 2 px line (2.5 drew 1.25 px; the owner's rule for icons of 16 px or less),
 and the lock's own icon 3.7 at 13 px.
 
@@ -776,9 +783,11 @@ the error tone -- then the three ways on where the lock's card has its button an
 with the file's size (the box's button size, `.tx-sbtn`'s 32 px, neutral: pink is the plan's), and
 under it, at the box's small size (12 px, `.tx-ps`), Try again (both `<button form=…>` of the file
 card's own forms, `button.html` ids) and the report form. Side by side with the title from 685 px of
-screen, under it below: Download full width, 44 px, the two others sharing the line by their own
-widths and a row each where they do not fit (at 13 px the pair pushed the column under the title
-at 1280, and equal halves wrapped "Ein Problem melden" at 320 px). Umami `player-slow-action`, `action` `open` (the click on
+screen, under it below: Download full width, 44 px (the row is the box's width: `.tx-pr` centres
+its column, and the row had taken only the three buttons' width, Download 229 px in zh on a 390 px
+phone), the two others 6 px a side, sharing the line by their own widths and a row each where they
+do not fit (at 13 px the pair pushed the column under the title at 1280, equal halves wrapped "Ein
+Problem melden" at 320 px, and at 8 px a side ru's pair missed a 360 px phone's line by 0.2 px). Umami `player-slow-action`, `action` `open` (the click on
 the pill, `track`) and `download|retry|report` (Umami's own click on the template's attributes).
 Each way on leaves fullscreen first -- each needs the page: the download dialog, the new job's log,
 the support page -- and closes the card a task later, after the click has done its work: a
