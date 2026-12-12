@@ -110,9 +110,12 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   over the list): the addon's catalogs are Movies and Series, and an absence
   is explained, not hidden.
 - **Rows** (`templates/partials/library/torrent_list.html`). A clip: its
-  frame, `/lib/poster/<id>/96.jpg` (the default URL — whether it is adult is
-  not known on the row, so an adult frame comes blurred), removed by
-  `onerror` when there is none; its name without the file's extension
+  frame, `posterURL <id> 96 .IsAdult` (`GetLibraryTorrentsList` joins
+  `resource_metadata.is_adult`: an adult frame comes blurred, unblurred
+  through `/raw/` to a user who opted in; no 18+ badge on a row), in a fixed
+  slot — `onerror` removes the image when there is no frame, the slot stays,
+  so the name does not move and the select box covers the slot, not the
+  name; its name without the file's extension
   (`TorrentResource.ShownName`). A clip and a direct link: `· host` at the
   end of the meta line, never the address. A row whose `torrent_resource` is
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)

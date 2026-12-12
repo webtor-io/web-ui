@@ -7,6 +7,7 @@ import (
 
 	"github.com/webtor-io/web-ui/handlers/library/shared"
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 // A clip's row: its frame, its name without the file's extension, and its
@@ -15,7 +16,9 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	added := time.Now().Add(-time.Hour)
 	clip := &models.Library{ResourceID: testClip, CreatedAt: added, Torrent: &models.TorrentResource{Name: "A walk in the park.mp4", SizeBytes: 1 << 20, FileCount: 1, LinkKind: models.LinkKindClip, LinkHost: "video.example"}}
 	link := &models.Library{ResourceID: testLink, CreatedAt: added, Torrent: &models.TorrentResource{Name: "notes.v2.pdf", SizeBytes: 1 << 20, FileCount: 1, LinkKind: "direct", LinkHost: "files.example"}}
-	frame := `<img src="/lib/poster/` + testClip + `/96.jpg" alt="" loading="lazy" onerror="this.remove()"`
+	// The frame's slot outlives the image: without a frame the name stays in
+	// place and the select box covers the slot, not the name.
+	frame := `<div class="w-16 aspect-video rounded bg-base-300 shrink-0 group-data-[bulk-on]/bulk:invisible"><img src="/lib/poster/` + testClip + `/96.jpg" alt="" loading="lazy" onerror="this.remove()"`
 
 	out := libraryPage(t, shared.SectionTypeClips, models.LibraryCounts{All: 1, Links: 1, Clips: 1}, clip)
 	for _, want := range []string{frame, `>A walk in the park</div>`, `aria-label="A walk in the park"`, ` · video.example</div>`} {
@@ -40,6 +43,29 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	tor := &models.Library{ResourceID: testTorrent, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Film", SizeBytes: 1 << 20}}
 	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); strings.Count(out, " · ") != 1 {
 		t.Errorf("torrent row: want one separator (size · time), got %d", strings.Count(out, " · "))
+	}
+}
+
+// An adult clip's frame comes unblurred (/raw/) to a user who opted in, and
+// blurred to everyone else; a clip not classified adult never goes through
+// /raw/.
+func TestLibraryClipAdultFrame(t *testing.T) {
+	adult := &models.Library{ResourceID: testClip, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "c.mp4", LinkKind: models.LinkKindClip}, ResourceMetadata: &models.ResourceMetadata{IsAdult: true}}
+	plain := &models.Library{ResourceID: testLink, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "d.mp4", LinkKind: models.LinkKindClip}}
+	for _, c := range []struct {
+		showAdult bool
+		want      []string
+	}{
+		{true, []string{`src="/lib/poster/raw/` + testClip + `/96.jpg"`, `src="/lib/poster/` + testLink + `/96.jpg"`}},
+		{false, []string{`src="/lib/poster/` + testClip + `/96.jpg"`, `src="/lib/poster/` + testLink + `/96.jpg"`}},
+	} {
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeClips}, Items: []any{adult, plain}, Counts: models.LibraryCounts{All: 2, Links: 2, Clips: 2}}
+		out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/clips", Data: data, UserSettings: &models.UserSettings{ShowAdult: c.showAdult}})
+		for _, want := range c.want {
+			if !strings.Contains(out, want) {
+				t.Errorf("show adult %v: no %s", c.showAdult, want)
+			}
+		}
 	}
 }
 

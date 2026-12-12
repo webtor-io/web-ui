@@ -96,10 +96,18 @@ type Library struct {
 
 	Torrent   *TorrentResource `pg:"rel:has-one,fk:resource_id"`
 	MediaInfo *MediaInfo       `pg:"rel:has-one,fk:resource_id"`
-	Name      string
+	// ResourceMetadata: is_adult alone, joined by GetLibraryTorrentsList.
+	ResourceMetadata *ResourceMetadata `pg:"rel:has-one,fk:resource_id"`
+	Name             string
 	// Gone: an upload whose files storage removed (UploadGoneIDs), set by
 	// My files.
 	Gone bool `pg:"-"`
+}
+
+// IsAdult: the row's resource is classified adult (a clip's frame then goes
+// through /raw/ for a user who opted in). Unclassified is not adult.
+func (l *Library) IsAdult() bool {
+	return l.ResourceMetadata != nil && l.ResourceMetadata.IsAdult
 }
 
 func IsInLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string) (bool, error) {
@@ -307,7 +315,8 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 	query := db.Model(&list).
 		Context(ctx).
 		Where("library.user_id = ?", uID).
-		Relation("Torrent")
+		Relation("Torrent").
+		Relation("ResourceMetadata.is_adult")
 
 	switch kind {
 	case LibraryTorrents:

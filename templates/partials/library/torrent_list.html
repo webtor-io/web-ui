@@ -13,11 +13,12 @@
     {{ if .Gone }}<div class="flex items-center gap-4 p-4">{{ else }}
     <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}" data-async-target="main"
        class="flex items-center gap-4 p-4 hover:bg-base-300/30 transition-colors group">{{ end }}
-        {{/* A clip shows its frame, at the default poster URL: whether it
-             is adult is not known here, so an adult one comes blurred. No
-             frame, and the image goes. */}}
+        {{/* A clip shows its frame: blurred if it is adult, unless the user
+             opted in (posterURL's /raw/). No frame, and the image goes but
+             its slot stays, so the name starts where every clip's does and
+             the select box covers the slot, not the name. */}}
         {{ if and .Torrent .Torrent.IsClip }}
-        <img src="{{ posterURL .ResourceID 96 false $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="w-16 aspect-video object-cover rounded shrink-0 bg-base-300 group-data-[bulk-on]/bulk:invisible">
+        <div class="w-16 aspect-video rounded bg-base-300 shrink-0 group-data-[bulk-on]/bulk:invisible"><img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover rounded"></div>
         {{ else }}
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-w-purpleL shrink-0 group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />

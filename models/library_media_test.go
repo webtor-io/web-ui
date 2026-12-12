@@ -61,6 +61,7 @@ func TestLibraryMediaPartition(t *testing.T) {
 		exec(`INSERT INTO series (resource_id, title) VALUES (?, 's')`, id)
 	}
 	exec(`UPDATE torrent_resource SET link_kind = ?, link_host = 'v.example' WHERE resource_id IN (?, ?, ?, ?)`, LinkKindClip, staleClip, clip, clipShow, clipBoth)
+	exec(`INSERT INTO resource_metadata (resource_id, is_adult) VALUES (?, true)`, staleClip)
 
 	movies, err := GetLibraryMovieListFiltered(ctx, db, owner, SortTypeRecentlyAdded, LibraryFilter{})
 	if err != nil {
@@ -87,6 +88,10 @@ func TestLibraryMediaPartition(t *testing.T) {
 	}
 	for _, l := range clips {
 		tabs["clips"] = append(tabs["clips"], l.ResourceID)
+		// The row's frame goes through /raw/ for a user who opted in.
+		if l.IsAdult() != (l.ResourceID == staleClip) {
+			t.Errorf("%s: IsAdult %v", l.ResourceID, l.IsAdult())
+		}
 	}
 	for _, l := range others {
 		tabs["other"] = append(tabs["other"], l.ResourceID)
