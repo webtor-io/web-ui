@@ -10,12 +10,13 @@ import { reveal as bringIntoView, stillAtPress } from '../lib/stickyStatus';
 // (Umami player-not-ready), with what its element was doing.
 const NOT_READY_MS = 30 * 1000;
 // A player that has not started at 30 s (player-dead, lib/player/
-// dead-player.js startVerdict) says so inside itself, with the file card's
-// slow-start template (partials/file.html [data-slow-start],
-// lib/player/Player.jsx), and brings itself into sight if the page still
-// keeps it out of it (player_show, reveal below) -- "failed" too, in red:
-// the log goes with that reveal, so nothing is written into it (2026-12-12:
-// a step marked failed there was hidden in the same task, never painted).
+// dead-player.js startVerdict) says so itself -- its buffering pill, and the
+// card it opens with the file card's slow-start template (partials/file.html
+// [data-slow-start], lib/player/Player.jsx) -- and brings itself into sight
+// if the page still keeps it out of it (player_show, reveal below) --
+// "failed" too, in red: the log goes with that reveal, so nothing is written
+// into it (2026-12-12: a step marked failed there was hidden in the same
+// task, never painted).
 av(async function() {
     const self = this;
     if (self._actionTeardown) self._actionTeardown();
