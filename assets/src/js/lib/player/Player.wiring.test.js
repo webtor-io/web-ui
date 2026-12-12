@@ -5187,7 +5187,7 @@ test('leaving the page takes the card with it', async (t) => {
     await settle();
     assert.equal(capDialog(p), null, 'gone');
     assert.deepEqual(calls, ['showModal', 'close'], 'closed as a dialog');
-    assert.equal(document.querySelector('.wt-cap-card-host'), null, 'nothing left on the page');
+    assert.equal(document.querySelector('.wt-player-card-host'), null, 'nothing left on the page');
 });
 
 // The status takes its word back inside the grace window; a word a second
@@ -7120,8 +7120,8 @@ test('a held manifest does not hide a real error: MediaError 4 that holds for th
     assert.deepEqual([ev[0].data.why, ev[0].data.err, ev[0].data.path], ['error', 4, 'hlsjs']);
 });
 
-// The verdict reaches the page from the element, bubbling (app/action.js: a
-// failed start's step in the log). "slow" for any player, an error included --
+// The verdict reaches the page from the element, bubbling (a hook: nothing
+// on the page listens since 2026-12-12; the player draws it itself). "slow" for any player, an error included --
 // a slow swarm is legitimate, so 30 s bring ways on, not an error -- and
 // "failed" only for the transcoder's restart after nginx-vod refused the
 // stream (decode-declaration.js markVodRescue), dead on an error. The file
@@ -7167,9 +7167,10 @@ for (const c of [
 
 // ---- the page's cards inside the player (pageCard) ----------------------
 //
-// The resource page's file card renders <template>s the player draws inside
-// itself (partials/file.html; owner, 2026-12): the slow start at player-dead,
-// a demo clip's end. The card is the Go-rendered one
+// The resource page's file card renders <template>s the player draws
+// (partials/file.html; owner, 2026-12): the slow start at player-dead -- a
+// video's pill and the card it opens, the audio player's box -- and a demo
+// clip's end over the picture. The card is the Go-rendered one
 // (handlers/resource TestPlayerCardFixturesAreCurrent), the job's render --
 // the harness's #page -- in its log, #file around it, as on the page.
 const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
@@ -7183,7 +7184,6 @@ function inCard(page, name) {
     main.querySelector('#log-item-mp4').appendChild(page.container);
     return main;
 }
-const slowCard = (p) => p.container.querySelector('.wt-page-card--slow');
 const endCard = (p) => p.container.querySelector('.wt-page-card--end');
 const actions = (card) => Array.from(card.querySelectorAll('[data-umami-event-action]'), (a) => a.dataset.umamiEventAction);
 // dies: a player asked to play whose element sits on a MediaError for the
@@ -7217,61 +7217,314 @@ function heardOnWindow(t, names) {
     return heard;
 }
 
-test('player-dead, "slow": the page\'s card inside the player, under the spinner, three ways on; the hidden player shown after the verdict', async (t) => {
+// A video's slow start is its buffering pill's (owner, 2026-12-12: as the
+// lock): "Buffering | Taking long to start" or "Couldn't start", a button
+// that opens the card -- the lock's box, on the page -- at the viewer's
+// click only. Nothing in the picture.
+const slowPill = (p) => p.container.querySelector('button.wt-buffering-pill--slow');
+const failedPill = (p) => p.container.querySelector('button.wt-buffering-pill--failed');
+const slowBox = () => document.querySelector('.wt-slow-card');
+const slowDialog = () => slowBox() && slowBox().closest('dialog');
+const liveSays = (p) => p.container.querySelector('[data-buffering-live]').textContent;
+const opens = (p) => p.events.filter((e) => e.name === 'player-slow-action').map((e) => e.data.action);
+async function openSlow(p) {
+    click(slowPill(p) || failedPill(p));
+    await settle();
+    assert.ok(slowBox(), 'fixture: the card is open');
+    return slowBox();
+}
+
+test('player-dead, "slow": the pill says it, a button, the spinner going on; nothing in the picture, nothing opened by itself; the hidden player shown after the verdict', async (t) => {
     withHeldRequests(t);
     const heard = heardOnWindow(t, ['player-dead', 'player_show']);
     const p = await dies(t, await cardPlayer('plain'), { paused: true });
     assert.equal(verdicts(p)[0].data.paused, true, 'not playing');
-    const card = slowCard(p);
-    assert.ok(card, 'the card');
-    assert.ok(card.closest('.wt-player-stage'), 'inside the player: in fullscreen too');
-    assert.equal(card.dataset.verdict, 'slow');
-    assert.ok(card.querySelector('.wt-buffering-pill'), 'the spinner goes on over it');
-    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1, 'one spinner');
-    assert.deepEqual(actions(card), ['download', 'retry', 'report']);
-    assert.deepEqual(Array.from(card.querySelectorAll('button[form]'), (b) => b.getAttribute('form')), ['form-download-item-mp4', 'form-stream-item-mp4']);
+    const pill = slowPill(p);
+    assert.ok(pill, 'the pill, a button');
+    assert.ok(pill.closest('.wt-player-stage'), 'inside the player: in fullscreen too');
+    assert.ok(pill.querySelector('svg.wt-buffering-spin'), 'the spinner goes on');
+    assert.equal(pill.querySelector('.wt-buffering-word').textContent, 'player.buffering');
+    assert.equal(pill.querySelector('.wt-buffering-slow').textContent, 'player.slowStart');
+    assert.ok(pill.querySelector('.wt-buffering-sep'));
+    assert.ok(pill.querySelector('.wt-buffering-chev'), 'the chevron: there is more');
+    assert.equal(pill.getAttribute('aria-expanded'), 'false');
+    assert.ok(pill.closest('.wt-buffering--button'), 'over the controls, as the lock');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1, 'one pill');
+    assert.equal(liveSays(p), 'player.slowStart', 'and said');
+    assert.equal(p.container.querySelector('.wt-page-card'), null, 'no card in the picture');
     assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
-    assert.deepEqual(heard, ['player-dead', 'player_show'], 'the verdict, and the hidden player shown for its card');
+    assert.deepEqual(heard, ['player-dead', 'player_show'], 'the verdict, and the hidden player shown for its pill');
+    await wait(300);
+    assert.equal(slowBox(), null, 'the card: never by itself');
+    assert.deepEqual(opens(p), []);
 });
 
-test('player-dead, "failed": the card says it, without a spinner', async (t) => {
+test('player-dead, "failed": "Couldn\'t start", a button without a spinner', async (t) => {
     withHeldRequests(t);
     const p = await dies(t, await cardPlayer('plain'), { rescued: true });
-    const card = slowCard(p);
-    assert.equal(card.dataset.verdict, 'failed');
-    assert.equal(card.querySelector('.wt-buffering-pill'), null);
-    assert.deepEqual(actions(card), ['download', 'retry', 'report']);
+    const pill = failedPill(p);
+    assert.ok(pill, 'the failed pill');
+    assert.equal(pill.querySelector('svg.wt-buffering-spin'), null, 'no spinner');
+    assert.equal(pill.querySelector('.wt-buffering-word'), null, 'no "Buffering"');
+    assert.equal(pill.textContent, 'player.startFailed');
+    assert.ok(pill.querySelector('.wt-buffering-chev'));
+    assert.equal(slowPill(p), null);
+    assert.equal(liveSays(p), 'player.startFailed');
+    assert.equal(p.container.querySelector('.wt-page-card'), null, 'no card in the picture');
+    assert.equal(slowBox(), null, 'never by itself');
 });
 
-// The words by the verdict: both are in the template, player.css shows one.
-test('player.css: the slow card shows the words of its verdict', () => {
+// The cap and a slow start at once: the lock wins the pill -- its cause is
+// known and its card has the fix.
+test('a slow start at the cap: the lock wins the pill', async (t) => {
+    withHeldRequests(t);
+    publishPlayerLabel(CAP_LABEL);
+    t.after(() => publishPlayerLabel(null));
+    const p = await dies(t, await cardPlayer('plain'));
+    assert.ok(lockButton(p), 'the lock');
+    assert.equal(slowPill(p), null, 'not the slow pill');
+    assert.equal(p.container.querySelector('.wt-buffering-slow'), null, 'no slow segment');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1);
+    assert.equal(liveSays(p), lockButton(p).getAttribute('aria-label'));
+    publishPlayerLabel(null);
+    await settle();
+    assert.ok(slowPill(p), 'the word gone: the slow pill');
+});
+
+test('a click on the pill opens the card: the lock\'s box on the page, the template\'s words and ways on, Umami "open"', async (t) => {
+    const calls = stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    const box = await openSlow(p);
+    const dialog = slowDialog();
+    assert.ok(dialog.classList.contains('modal') && dialog.classList.contains('wt-cap-dialog'), 'the lock\'s dialog');
+    assert.deepEqual(calls, ['showModal'], 'the top layer');
+    assert.ok(box.classList.contains('modal-box') && box.classList.contains('tx-pbox') && box.classList.contains('wt-cap-card'), 'the lock\'s box');
+    assert.equal(dialog.closest('.wt-player-card-host').parentElement, document.body, 'a host of its own on <body>');
+    assert.equal(box.closest('.wt-player'), null, 'not inside the player');
+    assert.equal(box.dataset.verdict, 'slow');
+    assert.equal(box.querySelector('.tx-pt').textContent, 'Playback is taking long to start', 'the file card\'s words');
+    assert.equal(dialog.getAttribute('aria-label'), 'Playback is taking long to start');
+    assert.equal(box.querySelectorAll('[data-slow-title]').length, 0, 'one title, not the template\'s two');
+    assert.deepEqual(actions(box), ['download', 'retry', 'report']);
+    assert.deepEqual(Array.from(box.querySelectorAll('button[form]'), (b) => b.getAttribute('form')), ['form-download-item-mp4', 'form-stream-item-mp4']);
+    assert.match(box.querySelector('[data-umami-event-action="report"]').getAttribute('href'), /^\/support\?cause=2&infohash=/);
+    assert.ok(box.querySelector('.wt-cap-card-x'), 'its ×');
+    assert.equal(document.activeElement, box, 'focus on the box');
+    assert.equal(slowPill(p).getAttribute('aria-expanded'), 'true');
+    assert.equal(slowPill(p).querySelector('.wt-buffering-chev'), null, 'open: the chevron goes');
+    assert.deepEqual(opens(p), ['open'], 'Umami player-slow-action open');
+});
+
+test('the failed pill opens the card with the red title', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    const box = await openSlow(p);
+    assert.equal(box.dataset.verdict, 'failed');
+    assert.equal(box.querySelector('.tx-pt').textContent, 'Playback could not start in the browser');
+    assert.deepEqual(actions(box), ['download', 'retry', 'report']);
+    assert.deepEqual(opens(p), ['open']);
+});
+
+// One modal at a time: neither card opens while the other is up.
+test('one card at a time: the slow card not over the lock\'s, the lock\'s not over the slow one', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    t.after(() => closeCapCard());
+    const p = await dies(t, await cardPlayer('plain'));
+    assert.equal(openCapCard(CAP_LABEL), true, 'fixture: the lock\'s card');
+    click(slowPill(p));
+    await settle();
+    assert.equal(slowBox(), null, 'not opened over it');
+    assert.deepEqual(opens(p), [], 'nor counted');
+    closeCapCard();
+    await settle();
+    await openSlow(p);
+    assert.equal(openCapCard(CAP_LABEL), false, 'the lock\'s does not open over it');
+    assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+});
+
+for (const [how, act] of [
+    ['its ×', (dialog) => click(dialog.querySelector('.wt-cap-card-x'))],
+    ['Esc', (dialog) => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }))],
+    ['a click beside it', (dialog) => click(dialog.querySelector('.modal-backdrop button'))],
+]) {
+    test(`the slow card closes on ${how}; the pill stays`, async (t) => {
+        const calls = stubDialog(t);
+        withHeldRequests(t);
+        const p = await dies(t, await cardPlayer('plain'));
+        await openSlow(p);
+        act(slowDialog());
+        await settle();
+        assert.equal(slowBox(), null, 'closed');
+        assert.deepEqual(calls, ['showModal', 'close'], 'as a dialog');
+        assert.equal(slowPill(p).getAttribute('aria-expanded'), 'false', 'the pill stays');
+        assert.ok(slowPill(p).querySelector('.wt-buffering-chev'));
+    });
+}
+
+// Its ways on need the page -- the download dialog, the new job's log, the
+// support page: out of fullscreen first, the card closed -- after the click
+// has done its work: a <button form=…> out of the document submits nothing.
+test('the slow card\'s ways on: out of fullscreen first, the card\'s own forms and the report page, the card closed after', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const sent = [];
+    const onSubmit = (e) => { e.preventDefault(); sent.push(e.target.id); };
+    document.addEventListener('submit', onSubmit);
+    let exits = 0;
+    document.exitFullscreen = () => { exits++; return Promise.resolve(); };
+    t.after(() => {
+        document.removeEventListener('submit', onSubmit);
+        delete document.exitFullscreen;
+        delete document.fullscreenElement;
+    });
+    const p = await dies(t, await cardPlayer('plain'));
+    let box = await openSlow(p);
+    click(box.querySelector('[data-umami-event-action="download"]'));
+    assert.equal(exits, 0, 'not in fullscreen: nothing to leave');
+    assert.ok(slowBox(), 'the click first');
+    await settle();
+    assert.equal(slowBox(), null, 'then the card goes');
+    Object.defineProperty(document, 'fullscreenElement', { value: p.container.querySelector('.wt-player-stage'), configurable: true });
+    box = await openSlow(p);
+    click(box.querySelector('[data-umami-event-action="retry"]'));
+    assert.equal(exits, 1, 'out of fullscreen');
+    await settle();
+    assert.equal(slowBox(), null);
+    box = await openSlow(p);
+    const report = box.querySelector('[data-umami-event-action="report"]');
+    report.addEventListener('click', (e) => e.preventDefault()); // jsdom does not navigate
+    click(report);
+    assert.equal(exits, 2);
+    await settle();
+    assert.equal(slowBox(), null);
+    assert.deepEqual(sent, ['form-download-item-mp4', 'form-stream-item-mp4'], 'the card\'s own forms');
+    assert.deepEqual(opens(p), ['open', 'open', 'open']);
+});
+
+// The card says the player has not started: it goes when that stops being
+// true, the pill with it.
+test('the slow card goes when the player revives', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    await openSlow(p);
+    p.video.dispatchEvent(new dom.window.Event('playing'));
+    await settle();
+    assert.deepEqual(verdicts(p).map((e) => e.name), ['player-dead', 'player-revived']);
+    assert.equal(slowBox(), null, 'the card');
+    assert.equal(slowPill(p), null, 'and the pill');
+});
+
+test('the slow start goes at the first canplay after it, its card too; one after a first canplay stays', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    await openSlow(p);
+    p.video.dispatchEvent(new dom.window.Event('canplay'));
+    await settle();
+    assert.equal(slowBox(), null, 'it can play after all');
+    assert.equal(slowPill(p), null);
+    destroyPlayer();
+    const q = await cardPlayer('plain');
+    q.video.dispatchEvent(new dom.window.Event('canplay'));
+    await dies(t, q);
+    assert.ok(slowPill(q), 'canplay, and no further: the pill says so');
+    await openSlow(q);
+    q.video.dispatchEvent(new dom.window.Event('canplay'));
+    await settle();
+    assert.ok(slowPill(q), 'a later canplay is no news');
+    assert.ok(slowBox(), 'nor for the card');
+});
+
+// A new job in the log replaces the old one's render; the view's destroy is
+// destroyPlayer (app/action/stream.js), and a move to the next file's
+// player destroyPlayer({ keepStage }): either way the card goes with its
+// player. A watched toggle (loadAsyncView keepJobs) renders the file card
+// anew around the running log: the pill and the card stay, and a slow start
+// after it is the page's template as it is now.
+test('the slow card: gone with its player, kept by a watched toggle, from the card on the page', async (t) => {
+    const { default: loadAsyncView } = await import('../loadAsyncView.js');
+    stubDialog(t);
+    withHeldRequests(t);
+    for (const keepStage of [false, true]) {
+        const p = await dies(t, await cardPlayer('plain'));
+        await openSlow(p);
+        const main = p.container.closest('main');
+        loadAsyncView(main, cardPage(CARDS.plain), { keepJobs: true });
+        await settle();
+        assert.ok(slowPill(p) && slowBox(), 'kept with its player');
+        assert.ok(p.container.closest('#file') && main.contains(p.container), 'in the card rendered anew');
+        destroyPlayer({ keepStage });
+        await settle();
+        assert.equal(slowBox(), null, `destroyPlayer({ keepStage: ${keepStage} }): gone`);
+    }
+    const q = await cardPlayer('plain');
+    const qmain = q.container.closest('main');
+    loadAsyncView(qmain, cardPage(CARDS.plain.replace('Playback is taking long to start', 'Taking long, anew')), { keepJobs: true });
+    await dies(t, q);
+    assert.equal((await openSlow(q)).querySelector('.tx-pt').textContent, 'Taking long, anew');
+});
+
+for (const verdict of ['slow', 'failed']) {
+    test(`an audio file, "${verdict}": the card in the player's own box, as before -- no pill, nothing on the page`, async (t) => {
+        withHeldRequests(t);
+        const p = await dies(t, await cardPlayer('plain', { tag: 'audio' }), { rescued: verdict === 'failed' });
+        const card = p.container.querySelector('.wt-page-card--slow');
+        assert.ok(card && card.closest('.wt-player--audio'));
+        assert.equal(card.dataset.verdict, verdict);
+        assert.equal(p.container.querySelector('.wt-buffering-pill'), null, 'no pill');
+        assert.deepEqual(actions(card), ['download', 'retry', 'report']);
+        assert.equal(slowBox(), null);
+    });
+}
+
+test('a page without the card (the embed): player-dead is the event alone -- no slow pill, the player not shown', async (t) => {
+    withHeldRequests(t);
+    const heard = heardOnWindow(t, ['player-dead', 'player_show']);
+    const p = await dies(t, await cardPlayer(null));
+    assert.equal(slowPill(p) || failedPill(p), null);
+    assert.equal(p.container.querySelector('.wt-page-card'), null);
+    assert.deepEqual(heard, ['player-dead']);
+});
+
+// The audio player's card: the words by the verdict -- both are in the
+// template, player.css shows one; "could not start" in red.
+test('player.css: the audio player\'s slow card shows the words of its verdict', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
     for (const sel of ['.wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"]', '.wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"]']) {
         assert.equal((findRule(rules, sel) || {}).display, 'none', sel);
     }
-    // "Could not start" in red, "taking long" in the card's grey.
     assert.equal((findRule(rules, '.wt-page-card-text--failed') || {}).color, '#f87171');
 });
 
-// A phone (2026-12-12, 360 px, measured in headless Chrome): before its
-// metadata the box is 150 px tall, and three wrapped rows of buttons (ru,
-// nl) made a 137 px card -- the pill over the player's top, the buttons on
-// the controls'. The box grows while the card is up, the ways go in one row.
-// The demo card too: over a 2.39:1 clip a 360/390 px phone's box is 143/156
-// px, and the 97 px card ran off its top and under the controls.
-test('player.css: the page cards fit a phone -- the box at least 190 px, one row of ways, clear of the button row', () => {
+// The slow pill's card is the lock's box (owner, 2026-12-12), not a look of
+// its own: the plan's pink edge goes, the pill's white is its edge; "could
+// not start" the site's error tone on the edge, the mark and the title. Its
+// Download is the box's button at .tx-sbtn's size, neutral; 44 px below the
+// box's 685 px switch, as the lock's button.
+test('player.css: the slow card is the lock\'s box, its edge white or the error tone', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
-    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card)') || {})['min-height'], '190px', 'both cards');
-    assert.equal((findRule(rules, '.wt-page-card--slow .wt-page-card-row', ['@container (max-height: 200px)']) || {})['flex-wrap'], 'nowrap');
-    assert.equal((findRule(rules, '.wt-page-card--slow') || {})['padding-bottom'], '46px');
+    const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+    const err = findRule(style, '.tx-node[data-tone="err"] .tx-pill');
+    assert.equal((findRule(rules, '.wt-slow-card.tx-pbox') || {})['border-color'], findRule(rules, '.wt-buffering-pill').border.replace(/^1px solid /, ''), 'the pill\'s edge');
+    assert.equal((findRule(rules, '.wt-slow-card[data-verdict="failed"].tx-pbox') || {})['border-color'], err['border-color']);
+    for (const sel of ['.wt-slow-card[data-verdict="failed"] .tx-pt', '.wt-slow-card[data-verdict="failed"] .tx-bolt']) {
+        assert.equal((findRule(rules, sel) || {}).color, err.color, sel);
+    }
+    const primary = findRule(rules, '.wt-slow-card .wt-resume-btn--primary') || {};
+    const sbtn = findRule(style, '.tx-sbtn');
+    assert.deepEqual([primary['min-height'], primary.padding, primary['font-size']], [sbtn['min-height'], sbtn.padding, sbtn['font-size']], 'the box\'s button size');
+    assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--primary', ['@container (max-width: 684px)']) || {})['min-height'], '44px');
 });
 
-// One family with the player's own overlays (gallery, 2026-12-12): the slow
-// card is the recover card's glass at the recover card's spacing, its phone
-// step included; its buttons the next card's compact one (.wt-next-card-go,
-// 0.4375rem 0.875rem at 0.8125rem); "could not start" the site's error tone
-// on the edge, as catch-up shows its state by cyan and the offer by pink.
-test('player.css: the slow card is the recover card\'s glass and spacing, the next card\'s button, the error tone\'s edge', () => {
+// The audio player's card: the recover card's glass at the recover card's
+// spacing, its phone step included; its buttons the next card's compact one
+// (.wt-next-card-go, 0.4375rem 0.875rem at 0.8125rem); "could not start" the
+// site's error tone on the edge.
+test('player.css: the audio player\'s slow card is the recover card\'s glass and spacing, the next card\'s button, the error tone\'s edge', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
     const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
     const PHONE = '@media (max-width: 600px)';
@@ -7283,130 +7536,29 @@ test('player.css: the slow card is the recover card\'s glass and spacing, the ne
     assert.deepEqual([phone.padding, phone.gap], [recoverPhone.padding, recoverPhone.gap], 'and its phone step');
     assert.equal((findRule(rules, '.wt-page-card--slow .wt-page-card-text', [PHONE]) || {})['font-size'],
         findRule(rules, '.wt-recover-text', [PHONE])['font-size'], 'its words too');
-    // The short picture's container steps win over the phone step by coming
-    // later (the same specificity): a phone's picture keeps its one row.
-    const at = (sel, a) => rules.findIndex((r) => r.sel === sel && r.at.length === 1 && r.at[0].includes(a));
-    const card = '.wt-page-card--slow .wt-page-card-body';
-    assert.ok(at(card, PHONE) >= 0 && at(card, PHONE) < at(card, '@container (max-height: 300px)'), 'the phone step before the container steps');
     const btn = findRule(rules, '.wt-page-card--slow .wt-resume-btn') || {};
     assert.deepEqual([btn.padding, btn['font-size']], ['7px 14px', '13px'], 'the next card\'s compact button');
     assert.equal((findRule(rules, '.wt-page-card--slow[data-verdict="failed"] .wt-page-card-body') || {})['border-color'],
         findRule(style, '.tx-node[data-tone="err"] .tx-pill')['border-color'], 'could not start: the error tone\'s edge');
 });
 
-// A card owns the picture, as the resume prompt and the recover card do
-// under their scrims: on a phone's 16:9 picture the top bar's gradient,
-// title and share lay over the demo card's button and under the slow card's
-// pill (gallery, 2026-12-12). A finger's 44 px on every card button; the
-// demo card's column the resume prompt's -- 10 px, and on a touch screen 6,
-// since the ghost row's 44 px put 4 px over its words: 6 + 4.25 + 8 = the
-// resume prompt's 10 + 8 from the primary to the ghost's words.
-test('player.css: no top bar over a page card; a finger\'s 44 px on its buttons; the demo card\'s rhythm the resume prompt\'s', () => {
+// The demo's end over a 2.39:1 clip: a 360/390 px phone's box is 143/156 px,
+// and the 97 px card ran off its top and under the controls -- the box is at
+// least 190 px while it is up. It owns the picture, as the resume prompt and
+// the recover card do under their scrims: on a phone's 16:9 picture the top
+// bar's gradient, title and share lay over its button (gallery,
+// 2026-12-12). A finger's 44 px on every card button; the demo card's
+// column the resume prompt's -- 10 px, and on a touch screen 6, since the
+// ghost row's 44 px put 4 px over its words: 6 + 4.25 + 8 = the resume
+// prompt's 10 + 8 from the primary to the ghost's words.
+test('player.css: the demo card -- a box of 190 px, no top bar over it, a finger\'s 44 px, the resume prompt\'s rhythm', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
-    assert.equal((findRule(rules, '.wt-player:has(.wt-page-card) .wt-player-top-overlay') || {}).visibility, 'hidden');
+    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card--end)') || {})['min-height'], '190px');
+    assert.equal((findRule(rules, '.wt-player:has(.wt-page-card--end) .wt-player-top-overlay') || {}).visibility, 'hidden');
     assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body') || {}).gap, '10px');
     const COARSE = '@media (pointer: coarse)';
     assert.equal((findRule(rules, '.wt-page-card .wt-resume-btn', [COARSE]) || {})['min-height'], '44px');
     assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
-    // After the 200 px step's 36 px floor, which it must beat on a phone.
-    const i200 = rules.findIndex((r) => r.sel === '.wt-page-card--slow .wt-resume-btn' && r.at.some((a) => a.includes('max-height: 200px')));
-    const iCoarse = rules.findIndex((r) => r.sel === '.wt-page-card .wt-resume-btn' && r.at.some((a) => a.includes('pointer: coarse')));
-    assert.ok(i200 >= 0 && iCoarse > i200, 'the touch floor after the container steps');
-});
-
-test('a page without the card (the embed): player-dead is the event alone -- no card, the player not shown', async (t) => {
-    withHeldRequests(t);
-    const heard = heardOnWindow(t, ['player-dead', 'player_show']);
-    const p = await dies(t, await cardPlayer(null));
-    assert.equal(p.container.querySelector('.wt-page-card'), null);
-    assert.deepEqual(heard, ['player-dead']);
-});
-
-test('the slow card goes when the player revives', async (t) => {
-    withHeldRequests(t);
-    const p = await dies(t, await cardPlayer('plain'));
-    assert.ok(slowCard(p));
-    p.video.dispatchEvent(new dom.window.Event('playing'));
-    await settle();
-    assert.deepEqual(verdicts(p).map((e) => e.name), ['player-dead', 'player-revived']);
-    assert.equal(slowCard(p), null);
-});
-
-test('the slow card goes at the first canplay after it; one after a first canplay stays', async (t) => {
-    withHeldRequests(t);
-    const p = await dies(t, await cardPlayer('plain'));
-    p.video.dispatchEvent(new dom.window.Event('canplay'));
-    await settle();
-    assert.equal(slowCard(p), null, 'it can play after all');
-    destroyPlayer();
-    const q = await cardPlayer('plain');
-    q.video.dispatchEvent(new dom.window.Event('canplay'));
-    await dies(t, q);
-    assert.ok(slowCard(q), 'canplay, and no further: the card says so');
-    q.video.dispatchEvent(new dom.window.Event('canplay'));
-    await settle();
-    assert.ok(slowCard(q), 'a later canplay is no news');
-});
-
-// A new job in the log replaces the old one's render -- the player and its
-// card with it. A watched toggle (loadAsyncView keepJobs) renders the card
-// anew around the running log: the card stays, and one due later is the
-// page's template as it is now.
-test('the slow card: gone with a new job in the log, kept by a watched toggle, from the card on the page', async (t) => {
-    const { default: loadAsyncView } = await import('../loadAsyncView.js');
-    withHeldRequests(t);
-    const p = await dies(t, await cardPlayer('plain'));
-    const main = p.container.closest('main');
-    loadAsyncView(main, cardPage(CARDS.plain), { keepJobs: true });
-    assert.ok(slowCard(p), 'kept with its player');
-    assert.ok(p.container.closest('#file') && main.contains(p.container), 'in the card rendered anew');
-    loadAsyncView(main, cardPage(CARDS.plain));
-    assert.equal(document.querySelector('.wt-page-card'), null, 'a new job: gone');
-    destroyPlayer();
-
-    const q = await cardPlayer('plain');
-    const qmain = q.container.closest('main');
-    loadAsyncView(qmain, cardPage(CARDS.plain.replace('Playback is taking long to start', 'Taking long, anew')), { keepJobs: true });
-    await dies(t, q);
-    assert.match(slowCard(q).textContent, /Taking long, anew/);
-});
-
-// Its actions need the page -- the download dialog, the support page, the
-// new job's log: out of fullscreen first. Not into it when not in it.
-test('a slow card action leaves fullscreen first', async (t) => {
-    withHeldRequests(t);
-    // The forms a press sends, stopped there: jsdom does not navigate.
-    const sent = [];
-    const onSubmit = (e) => { e.preventDefault(); sent.push(e.target.id); };
-    document.addEventListener('submit', onSubmit);
-    let exits = 0;
-    let enters = 0;
-    document.exitFullscreen = () => { exits++; return Promise.resolve(); };
-    t.after(() => {
-        document.removeEventListener('submit', onSubmit);
-        delete document.exitFullscreen;
-        delete document.fullscreenElement;
-    });
-    const p = await dies(t, await cardPlayer('plain'));
-    const stage = p.container.querySelector('.wt-player-stage');
-    stage.requestFullscreen = () => { enters++; return Promise.resolve(); };
-    click(slowCard(p).querySelector('[data-umami-event-action="download"]'));
-    assert.deepEqual([exits, enters], [0, 0], 'not in fullscreen: nothing');
-    Object.defineProperty(document, 'fullscreenElement', { value: stage, configurable: true });
-    document.dispatchEvent(new dom.window.Event('fullscreenchange'));
-    await settle();
-    click(slowCard(p).querySelector('[data-umami-event-action="retry"]'));
-    assert.deepEqual([exits, enters], [1, 0], 'out of fullscreen');
-    assert.deepEqual(sent, ['form-download-item-mp4', 'form-stream-item-mp4'], 'the card\'s own forms');
-});
-
-test('an audio file: the card in the player\'s own box, no spinner', async (t) => {
-    withHeldRequests(t);
-    const p = await dies(t, await cardPlayer('plain', { tag: 'audio' }));
-    const card = slowCard(p);
-    assert.ok(card && card.closest('.wt-player--audio'));
-    assert.equal(card.querySelector('.wt-buffering-pill'), null);
-    assert.deepEqual(actions(card), ['download', 'retry', 'report']);
 });
 
 // A demo item's clip that ends: the page's card over the picture -- the
@@ -7480,14 +7632,14 @@ function nativeFullscreen(video) {
     video.webkitExitFullscreen = () => { fs.exit++; video.webkitDisplayingFullscreen = false; };
     return fs;
 }
-test('in iPhone fullscreen the slow card leaves it; a page without the card does not', async (t) => {
+test('in iPhone fullscreen the slow start leaves it; a page without the card does not', async (t) => {
     withHeldRequests(t);
     t.after(() => destroyPlayer());
     const p = await cardPlayer('plain');
     const fs = nativeFullscreen(p.video);
     await dies(t, p);
-    assert.ok(slowCard(p));
-    assert.equal(fs.exit, 1, 'out of the system player: the card is on the page');
+    assert.ok(slowPill(p));
+    assert.equal(fs.exit, 1, 'out of the system player: the pill is the page\'s');
     destroyPlayer();
     const q = await cardPlayer(null);
     const qfs = nativeFullscreen(q.video);

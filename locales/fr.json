@@ -918,6 +918,8 @@
     "player.subtitleOfferNever": "Ne plus proposer",
     "player.buffering": "Chargement",
     "player.bufferingCap": "Chargement : vitesse limitée à %v",
+    "player.slowStart": "Démarrage lent",
+    "player.startFailed": "Démarrage impossible",
     "player.close": "Fermer",
     "player.streamLost": "La lecture a été interrompue",
     "player.resumeWatching": "Reprendre la lecture",

@@ -1086,6 +1086,8 @@
     "player.subtitleOfferNever": "Don’t offer again",
     "player.buffering": "Buffering",
     "player.bufferingCap": "Buffering: speed limited to %v",
+    "player.slowStart": "Taking long to start",
+    "player.startFailed": "Couldn't start",
     "player.close": "Close",
     "player.streamLost": "Playback was interrupted",
     "player.resumeWatching": "Continue watching",

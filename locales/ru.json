@@ -944,6 +944,8 @@
     "player.subtitleOfferNever": "Не предлагать",
     "player.buffering": "Буферизация",
     "player.bufferingCap": "Буферизация: ограничение скорости %v",
+    "player.slowStart": "Долго не начинается",
+    "player.startFailed": "Не удалось начать",
     "player.close": "Закрыть",
     "player.streamLost": "Воспроизведение прервалось",
     "player.resumeWatching": "Продолжить просмотр",

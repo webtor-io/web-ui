@@ -914,6 +914,8 @@
     "player.subtitleOfferNever": "Bir daha önerme",
     "player.buffering": "Tamponlanıyor",
     "player.bufferingCap": "Tamponlanıyor: hız %v ile sınırlı",
+    "player.slowStart": "Başlaması uzun sürüyor",
+    "player.startFailed": "Başlatılamadı",
     "player.close": "Kapat",
     "player.streamLost": "Oynatma kesildi",
     "player.resumeWatching": "İzlemeye devam et",

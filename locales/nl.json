@@ -914,6 +914,8 @@
     "player.subtitleOfferNever": "Niet meer aanbieden",
     "player.buffering": "Bufferen",
     "player.bufferingCap": "Bufferen: snelheid beperkt tot %v",
+    "player.slowStart": "Start duurt lang",
+    "player.startFailed": "Kon niet starten",
     "player.close": "Sluiten",
     "player.streamLost": "Het afspelen is onderbroken",
     "player.resumeWatching": "Doorgaan met kijken",

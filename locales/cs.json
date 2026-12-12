@@ -944,6 +944,8 @@
     "player.subtitleOfferNever": "Už nenabízet",
     "player.buffering": "Načítání",
     "player.bufferingCap": "Načítání: rychlost omezena na %v",
+    "player.slowStart": "Spuštění trvá dlouho",
+    "player.startFailed": "Nepodařilo se spustit",
     "player.close": "Zavřít",
     "player.streamLost": "Přehrávání bylo přerušeno",
     "player.resumeWatching": "Pokračovat ve sledování",

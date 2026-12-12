@@ -944,6 +944,8 @@
     "player.subtitleOfferNever": "Nie proponuj więcej",
     "player.buffering": "Buforowanie",
     "player.bufferingCap": "Buforowanie: prędkość ograniczona do %v",
+    "player.slowStart": "Długo się nie zaczyna",
+    "player.startFailed": "Nie udało się uruchomić",
     "player.close": "Zamknij",
     "player.streamLost": "Odtwarzanie zostało przerwane",
     "player.resumeWatching": "Kontynuuj oglądanie",

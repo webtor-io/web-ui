@@ -228,6 +228,27 @@ test('the spinner is drawn with a 2 px line at its 14 px', async () => {
     for (const w of widths) assert.ok(w * px / 24 >= 2, `${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
 });
 
+const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+// "Couldn't start" (owner, 2026-12-12): the site's error tone, the edge and
+// the words of .tx-node[data-tone=err]; read at 4.5:1 or better on a pure
+// white frame at rest, hovered and open -- the white layer the other pills
+// take on hover put #f87171 at 4.3:1, so it keeps its base.
+test('the failed pill: the error tone, 4.5:1 or better on a white frame in every state', () => {
+    const err = findRule(style, '.tx-node[data-tone="err"] .tx-pill');
+    const failed = rule('button.wt-buffering-pill--failed');
+    assert.equal(failed.color, err.color);
+    assert.equal(failed['border-color'], err['border-color']);
+    for (const sel of ['button.wt-buffering-pill--failed:hover', 'button.wt-buffering-pill--failed[aria-expanded="true"]']) {
+        const d = rules.filter((r) => r.at.length === 0 && r.sel.split(',').map((x) => x.trim()).includes(sel));
+        assert.ok(d.length, sel);
+        const bg = d.map((r) => r.decls.background).filter(Boolean).pop();
+        const painted = paint(WHITE, layers(bg));
+        assert.ok(contrast(hex(failed.color), painted) >= 4.5, `${sel}: ${contrast(hex(failed.color), painted).toFixed(2)}:1`);
+    }
+    const rest = paint(WHITE, layers(failed.background));
+    assert.ok(contrast(hex(failed.color), rest) >= 4.5, `at rest ${contrast(hex(failed.color), rest).toFixed(2)}:1`);
+});
+
 test('the lock shows the keyboard\'s focus', () => {
     const ring = rule('button.wt-buffering-pill:focus-visible');
     assert.match(ring.outline, /^2px solid /);

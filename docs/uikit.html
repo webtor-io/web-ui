@@ -2907,40 +2907,54 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
   <div class="uikit-section" id="player-page-cards">
     <h2>25. Player: the page's cards (slow start, demo end)</h2>
     <p class="desc">
-      Cards the resource page renders for its player and the player draws <em>inside itself</em>, over the picture
-      &mdash; in fullscreen too (owner, 2026-12-12; before, both were rows under the player). Markup:
-      <code>&lt;template data-slow-start&gt;</code> and <code>&lt;template data-demo-end&gt;</code> in
-      <code>templates/partials/file.html</code>; drawn by <code>assets/src/js/lib/player/Player.jsx</code>
-      (<code>pageCard</code>, looked up in the player's <code>#file</code> when due); styles
-      <code>assets/src/styles/player.css</code> <code>.wt-page-card</code>. The static demo below inlines their look.
+      Cards the resource page renders for its player: <code>&lt;template data-slow-start&gt;</code> and
+      <code>&lt;template data-demo-end&gt;</code> in <code>templates/partials/file.html</code>, found by
+      <code>assets/src/js/lib/player/Player.jsx</code> (<code>pageCard</code>, looked up in the player's
+      <code>#file</code> when due). The demo's end is drawn inside the player, over the picture, in fullscreen too;
+      a video's slow start is its buffering pill's, and the card it opens is the lock's box
+      (<code>BufferingLabel.jsx</code> <code>SlowCard</code>). Styles <code>assets/src/styles/player.css</code>
+      <code>.wt-buffering-pill--slow/--failed</code>, <code>.wt-slow-card</code>, <code>.wt-page-card</code>. The static
+      demo below inlines their look.
     </p>
-    <div class="uikit-card" style="position:relative;height:220px;background:#0b0b10;overflow:hidden">
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 8px 52px">
-        <span style="display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid rgba(255,255,255,0.14);border-radius:999px;background:rgba(10,14,26,0.9);color:#e2e8f0;font-size:13px;font-weight:500">Buffering</span>
-        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 20px;border:1px solid rgba(255,255,255,0.12);border-radius:14px;background:rgba(0,0,0,0.72);color:#fff;text-align:center">
-          <p style="margin:0;font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">Playback is taking long to start</p>
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
-            <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:7px 14px;font-size:13px;font-weight:600">Download [2.7 MB]</button>
-            <button type="button" style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);background:transparent;border:none;padding:7px 14px;font-size:13px">Try again</button>
-            <a style="display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);padding:7px 14px;font-size:13px">Report a problem</a>
-          </div>
+    <div class="uikit-card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:#0b0b10;padding:20px">
+      <span style="display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid rgba(255,255,255,0.14);border-radius:999px;background:rgba(10,14,26,0.9);color:#e2e8f0;font-size:13px;font-weight:500;white-space:nowrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3.5"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
+        Buffering<span style="width:1px;height:14px;background:rgba(255,255,255,0.2)"></span>Taking long to start
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="margin-left:-3px" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </span>
+      <span style="display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid rgba(248,113,113,0.45);border-radius:999px;background:rgba(10,14,26,0.9);color:#f87171;font-size:13px;font-weight:500;white-space:nowrap">
+        Couldn't start
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="margin-left:-3px" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </span>
+      <div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:16px;width:min(640px,100%);box-sizing:border-box;padding:16px 48px 16px 16px;border:1px solid rgba(255,255,255,0.14);border-radius:16px;background:#0c111e">
+        <div style="display:flex;align-items:flex-start;gap:12px;flex:1 1 0;min-width:240px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <div style="font-size:14px;line-height:19px;font-weight:600;color:#f1f5f9">Playback is taking long to start</div>
         </div>
+        <div style="display:grid;grid-template-columns:auto auto;justify-content:center;gap:2px 4px">
+          <button type="button" style="grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.12);color:#fff;font-family:inherit;font-size:13px;font-weight:600">Download [2.7 MB]</button>
+          <button type="button" style="display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border:none;border-radius:8px;background:transparent;color:#94a3b8;font-family:inherit;font-size:13px">Try again</button>
+          <a style="display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border-radius:8px;color:#94a3b8;font-size:13px">Report a problem</a>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" style="position:absolute;top:16px;right:16px" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </div>
     </div>
-    <div class="uikit-label">.wt-player-overlay.wt-page-card.wt-page-card--slow[data-verdict] &gt; .wt-buffering-pill + .wt-page-card-body &gt; p.wt-page-card-text[data-slow-title] + .wt-page-card-row &gt; .wt-resume-btn--primary + .wt-resume-btn--ghost &times;2</div>
+    <div class="uikit-label">button.wt-buffering-pill.wt-buffering-pill--slow &gt; .wt-buffering-spin + .wt-buffering-word + .wt-buffering-sep + .wt-buffering-slow + .wt-buffering-chev &middot; button.wt-buffering-pill--failed &middot; dialog.modal.wt-cap-dialog &gt; .modal-box.tx-pbox.wt-cap-card.wt-slow-card[data-verdict] &gt; .wt-cap-card-x + .tx-pl + .tx-pr &gt; .wt-page-card-row</div>
     <div class="uikit-rule">
       <strong>Slow start</strong> (<code>player-dead</code>, 30 s without a start; <code>docs/player.md</code>): not an
-      error &mdash; the spinner goes on over it, three ways on: Download with the size, the one glass button (the way
-      out for both verdicts and for audio), and the ghosts Try again (both <code>&lt;button form=&hellip;&gt;</code> of the
-      card's own forms) and Report (Umami <code>player-slow-action</code>).
-      "Could not start" (<code>.wt-page-card-text--failed</code>, red, <code>data-verdict="failed"</code>, and the site's
-      error tone on the card's edge, <code>rgba(248,113,113,0.45)</code>) only after
-      the transcoder's restart has failed too: no spinner then. The recover card's glass at its spacing (16px 20px, gap
-      12; 12px 14px, gap 10, 13 px words under 600 px), the next card's compact button (7px 14px, 13 px); in the big play
-      button's slot (not drawn under it), over the controls' seek strip and clear of their button row (z 25, clicks pass
-      through around it); a short picture gets smaller words and buttons, a phone's one row of them, and the player box
-      is at least 190 px tall while the card is up (no picture yet: the <code>&lt;video&gt;</code>'s default is 150 px). An action leaves fullscreen first. A
-      player still hidden under the job log is shown for it (<code>player_show</code>). In the audio player, a box in it.
+      error &mdash; the buffering pill becomes a button, as the lock is at the plan's cap (owner, 2026-12-12):
+      &ldquo;Buffering | Taking long to start &rsaquo;&rdquo;, the spinner going on; &ldquo;Couldn't start
+      &rsaquo;&rdquo; only after the transcoder's restart has failed too, no spinner, the site's error tone
+      (<code>rgba(248,113,113,0.45)</code> edge, <code>#f87171</code> words; hovered only the edge brightens, 4.5:1 on a
+      white frame). The lock wins the pill when both hold. A click &mdash; never the player by itself &mdash; opens the
+      card in the lock's box (top layer, the page dimmed, over fullscreen): a clock or a warning in the bolt's place,
+      the title (red when it could not start, the edge in the error tone), Download with the size at the box's button
+      size (neutral: pink is the plan's), Try again and Report under it where the lock's card has its note; full width
+      below 685 px. Each way on leaves fullscreen first and closes the card; &times;, Esc and a click beside it close
+      it; so do a revived player, its first <code>canplay</code>, and the player going. One card at a time with the
+      lock's. Umami <code>player-slow-action</code>: <code>open</code>, <code>download</code>, <code>retry</code>,
+      <code>report</code>. In the audio player (no pill) the card stays a box in it: the recover card's glass,
+      Download the one glass button, the others ghosts.
     </div>
     <div class="uikit-card" style="position:relative;height:220px;background:#0b0b10;overflow:hidden;margin-top:16px">
       <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 8px 52px;background:rgba(0,0,0,0.75)">
@@ -2958,17 +2972,17 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       <strong>Demo end</strong> (a demo item's page only, at the clip's <code>ended</code>): the resume prompt's scrim and
       buttons &mdash; primary "Try your own link" (the home page's field), ghost "Watch again" (from the start, playing)
       and, for a guest, ghost "Sign in", 10 px under the primary as in the resume prompt's column. The player box is at
-      least 190 px tall while it is up, as for the slow card: over a clip wider than 16:9 a phone's picture is shorter
+      least 190 px tall while it is up: over a clip wider than 16:9 a phone's picture is shorter
       than the card and the controls under it (2.39:1 at 360 px: 143 px). Gone at
       <code>play</code> or <code>seeking</code>; the controls stay over it for scrubbing back. Umami <code>demo-end</code>,
       <code>action</code> own-link / replay / sign-in. <code>docs/links.md</code> &ldquo;Demo menu&rdquo;.
     </div>
     <div class="uikit-rule">
-      <strong>Both cards</strong> own the picture: the top bar (title, share) is hidden while one is up, as the resume
+      <strong>The demo card</strong> owns the picture: the top bar (title, share) is hidden while it is up, as the resume
       prompt and the recover card cover it with their scrims. On a touch screen (<code>pointer: coarse</code>) every card
       button is at least 44 px tall, and the demo card's gap is 6 px, which keeps its ghosts' words the resume prompt's
-      18 px under the primary. In iPhone fullscreen (the system player, nothing of the page over it) a card takes the
-      viewer out of it when it comes. <code>docs/player.md</code>.
+      18 px under the primary. In iPhone fullscreen (the system player, nothing of the page over it) the demo's end and
+      the slow start take the viewer out of it when they come. <code>docs/player.md</code>.
     </div>
   </div>
 

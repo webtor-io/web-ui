@@ -814,14 +814,17 @@ video::cue {
    transferStatus.js playerLabel) it is the lock -- a button with the
    viewer's cap -- that opens the status's own stream plan box (.tx-pbox,
    style.css, docs/uikit.html §21) in a modal dialog (.wt-cap-dialog below).
-   Owner's mockups, variant A (2026-09-26). */
+   Owner's mockups, variant A (2026-09-26). A start that has not come in 30 s
+   (player-dead) makes it a button the same way: "Buffering | Taking long to
+   start", or "Couldn't start" in the error tone, opening the slow start's
+   card in the same box (owner, 2026-12-12). */
 .wt-buffering {
     padding: 8px;
     box-sizing: border-box;
 }
 /* A control now: over the controls (20), under the catch-up pill (40), the
    offer card (41) and the resume prompt (50). */
-.wt-buffering--cap {
+.wt-buffering--button {
     z-index: 35;
 }
 /* Dark in every state, whatever the frame behind it (owner, 2026-09-26: on a
@@ -901,7 +904,23 @@ button.wt-buffering-pill:focus-visible {
     width: 12px;
     height: 12px;
     margin-left: -3px;
+}
+.wt-buffering-pill--cap .wt-buffering-chev {
     color: #fd79a8;
+}
+/* "Couldn't start": the site's error tone, as .tx-node[data-tone=err]
+   (style.css) -- the edge and the words. Hovered or open only the edge
+   brightens: the white layer under #f87171 read 4.3:1 on a white frame. */
+button.wt-buffering-pill--failed,
+button.wt-buffering-pill--failed:hover,
+button.wt-buffering-pill--failed[aria-expanded="true"] {
+    border-color: rgba(248, 113, 113, 0.45);
+    background: rgba(10, 14, 26, 0.9);
+    color: #f87171;
+}
+button.wt-buffering-pill--failed:hover,
+button.wt-buffering-pill--failed[aria-expanded="true"] {
+    border-color: rgba(248, 113, 113, 0.75);
 }
 /* Fullscreen with a mouse: the same pill, larger. */
 @media (pointer: fine) {
@@ -1026,6 +1045,69 @@ button.wt-buffering-pill:focus-visible {
         margin-right: -34px;
     }
 }
+/* The slow start's card (BufferingLabel.jsx SlowCard): the lock's box with
+   the file card's words and ways on (partials/file.html, the template's
+   classes). The edge the pill's own white, not the plan's pink; "could not
+   start" the error tone on the edge, the mark and the title
+   (.tx-node[data-tone=err]). Download is the box's button (.tx-sbtn's size,
+   neutral), the two others under it where the cap card has its note -- side
+   by side with the title, or under it, full width, below 685 px. A grid: as
+   wide as the wider of the button and the pair, not as the three in a row. */
+.wt-slow-card.tx-pbox {
+    border-color: rgba(255, 255, 255, 0.14);
+}
+.wt-slow-card .tx-bolt {
+    color: #94a3b8;
+}
+.wt-slow-card[data-verdict="failed"].tx-pbox {
+    border-color: rgba(248, 113, 113, 0.45);
+}
+.wt-slow-card[data-verdict="failed"] .tx-bolt,
+.wt-slow-card[data-verdict="failed"] .tx-pt {
+    color: #f87171;
+}
+.wt-slow-card .wt-page-card-row {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 2px 4px;
+}
+.wt-slow-card .wt-resume-btn {
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    text-decoration: none;
+}
+.wt-slow-card .wt-resume-btn--primary {
+    grid-column: 1 / -1;
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+}
+.wt-slow-card .wt-resume-btn--ghost {
+    padding: 6px 10px;
+    color: #94a3b8;
+}
+.wt-slow-card .wt-resume-btn--ghost:hover {
+    color: #f1f5f9;
+}
+.wt-slow-card .wt-resume-btn:focus-visible {
+    outline: 2px solid #fd79a8;
+    outline-offset: 2px;
+}
+@container (max-width: 684px) {
+    .wt-slow-card .wt-page-card-row {
+        grid-template-columns: 1fr 1fr;
+    }
+    .wt-slow-card .wt-resume-btn--primary {
+        min-height: 44px;
+    }
+}
+@media (pointer: coarse) {
+    .wt-slow-card .wt-resume-btn--ghost {
+        min-height: 44px;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
     .wt-buffering-spin {
         animation: none;
@@ -1125,13 +1207,14 @@ button.wt-buffering-pill:focus-visible {
     }
 }
 
-/* The page's cards inside the player (Player.jsx pageCard, the <template>s
-   of partials/file.html; owner, 2026-12): the slow start under the spinner,
-   the demo's end over the picture. The resume prompt's vocabulary
-   (.wt-resume-btn), compact. Centred in what the controls leave -- their
-   66 px are under the bottom padding -- and under them (20): scrubbing back
-   at the demo's end, fullscreen (the slow start: below). Words wrap rather
-   than leave the picture. */
+/* The page's cards in the player (Player.jsx pageCard, the <template>s of
+   partials/file.html; owner, 2026-12): the demo's end over the picture, and
+   in the audio player the slow start's words and ways on (a video's slow
+   start is its buffering pill's, its card in the lock's box: .wt-slow-card
+   above). The resume prompt's vocabulary (.wt-resume-btn), compact. Centred
+   in what the controls leave -- their 66 px are under the bottom padding --
+   and under them (20): scrubbing back at the demo's end, fullscreen. Words
+   wrap rather than leave the picture. */
 .wt-page-card {
     flex-direction: column;
     gap: 6px;
@@ -1170,35 +1253,17 @@ button.wt-buffering-pill:focus-visible {
 .wt-page-card-text--failed {
     color: #f87171;
 }
-/* The slow start: over the controls (25, the overlay itself letting clicks
-   through) and clear of their button row only, the bottom 46 px -- on a
-   phone's picture the card needs their seek strip, and nothing has started
-   to seek in. A size container: a short picture gets smaller words and
-   buttons, a phone's one row of them (below). */
-.wt-page-card--slow {
-    z-index: 25;
-    padding-bottom: 46px;
-}
-.wt-player--video .wt-page-card--slow {
-    container-type: size;
-}
-/* While a card is up the box is at least 190 px tall. The slow start: a
-   player that has not started has no picture of its own yet -- before its
-   metadata the box is the <video>'s default, 150 px tall at any width -- too
-   short for pill, words and buttons (2026-12-12, 360 px: the pill over the
-   player's top, the buttons on the controls'). The demo's end: a picture
+/* While the demo's end is up the box is at least 190 px tall: a picture
    wider than 16:9 on a phone is 126-172 px (2.39:1 at 320-430 px), and the
    card is 97 px over the controls' 66 -- at 360 and 390 px its primary ran
    off the player's top and its ghosts lay under the controls (2026-12-12).
-   The frame, if any, is letterboxed (object-fit), under the demo card's
-   scrim. */
-.wt-player--video:has(.wt-page-card) {
+   The last frame is letterboxed (object-fit), under the card's scrim. */
+.wt-player--video:has(.wt-page-card--end) {
     min-height: 190px;
 }
-/* The recover card's glass and spacing, its phone step too (2026-12-12:
-   10px 12px read as a toolbar strip next to it); the next card's compact
-   button (7px 14px, 13px). The container steps below come later in the
-   file and win over both at the same specificity. */
+/* The audio player's slow start: the recover card's glass and spacing, its
+   phone step too (2026-12-12: 10px 12px read as a toolbar strip next to
+   it); the next card's compact button (7px 14px, 13px). */
 .wt-page-card--slow .wt-page-card-body {
     gap: 12px;
     padding: 16px 20px;
@@ -1221,48 +1286,6 @@ button.wt-buffering-pill:focus-visible {
         font-size: 13px;
     }
 }
-@container (max-height: 300px) {
-    .wt-page-card--slow .wt-page-card-body {
-        gap: 6px;
-        padding: 6px 10px;
-    }
-    .wt-page-card--slow .wt-page-card-text {
-        font-size: 13px;
-        line-height: 1.3;
-    }
-    .wt-page-card--slow .wt-page-card-row {
-        gap: 4px;
-    }
-    .wt-page-card--slow .wt-resume-btn {
-        padding: 5px 10px;
-        font-size: 12.5px;
-    }
-}
-/* A phone's picture (under ~250 px): the three ways in one row, each as
-   wide as its words allow, the words in two lines if need be -- wrapped
-   into rows they took three of them in ru and nl at 360 px, 137 px of card
-   (2026-12-12). */
-@container (max-height: 200px) {
-    .wt-page-card--slow .wt-page-card-body {
-        gap: 4px;
-        padding: 5px 8px;
-    }
-    .wt-page-card--slow .wt-page-card-text {
-        font-size: 12px;
-        line-height: 1.25;
-    }
-    .wt-page-card--slow .wt-page-card-row {
-        flex-wrap: nowrap;
-        align-self: stretch;
-    }
-    .wt-page-card--slow .wt-resume-btn {
-        flex: 1 1 auto;
-        min-height: 36px;
-        padding: 4px 6px;
-        font-size: 12px;
-        line-height: 1.2;
-    }
-}
 .wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"],
 .wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"] {
     display: none;
@@ -1283,20 +1306,17 @@ button.wt-buffering-pill:focus-visible {
 .wt-page-card--end .wt-page-card-body {
     gap: 10px;
 }
-/* A card owns the picture, as the resume prompt and the recover card do
-   under their scrims: the top bar goes while it is up. On a phone's 16:9
-   picture the cards sit in its band -- its gradient greyed the demo card's
+/* The demo's end owns the picture, as the resume prompt and the recover
+   card do under their scrims: the top bar goes while it is up. On a phone's
+   16:9 picture the card sits in its band -- its gradient greyed the card's
    button, its title ran across it, at 320 px its share took the button's
-   end; the slow card's pill covered the title, the failed card the share
-   (2026-12-12). (0,3,0): over .wt-player--controls-visible's visible. */
-.wt-player:has(.wt-page-card) .wt-player-top-overlay {
+   end (2026-12-12). (0,3,0): over .wt-player--controls-visible's visible. */
+.wt-player:has(.wt-page-card--end) .wt-player-top-overlay {
     visibility: hidden;
 }
-/* A finger's 44 px on every card button (a phone's one row included: the
-   200 px step's 36 px are a floor for a mouse). The ghost row's 44 px put
-   4 px over its words, so the demo card's gap gives them back: the resume
-   prompt's 18 px from the primary to the ghost's words. After the
-   container steps: the same specificity, later wins. Not .wt-resume-btn
+/* A finger's 44 px on every card button. The ghost row's 44 px put 4 px
+   over its words, so the demo card's gap gives them back: the resume
+   prompt's 18 px from the primary to the ghost's words. Not .wt-resume-btn
    alone -- the resume prompt and the recover card keep theirs. */
 @media (pointer: coarse) {
     .wt-page-card .wt-resume-btn {
