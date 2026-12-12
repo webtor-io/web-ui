@@ -44,8 +44,8 @@ func TestSlowStartBox(t *testing.T) {
 			}
 		}
 		for _, want := range []string{
-			`data-failed-text="Не удалось запустить видео в браузере"`,
-			`data-slow-title="slow">Видео долго запускается</p>`,
+			`data-failed-text="Не удалось начать воспроизведение в браузере"`,
+			`data-slow-title="slow">Воспроизведение долго не начинается</p>`,
 			// helpers.Bytes: a no-break space between the number and the unit.
 			">Скачать [123\u00a0MB]</button>",
 			`>Попробовать ещё раз</button>`,

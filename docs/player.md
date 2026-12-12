@@ -739,13 +739,13 @@ The viewer hears it too (2026-12; before, the 30 s were telemetry only: an endle
 "Starting the player", every step `done`). The watch's events are also dispatched on the element,
 bubbling (`Player.jsx`): `player-dead` with `detail.verdict` (`dead-player.js` `startVerdict`) and
 `player-revived`. The job's view (`app/action.js`) shows the file card's slow-start box, the log's
-next sibling (`partials/file.html` `data-slow-start`): "The video is taking long to start" under the
+next sibling (`partials/file.html` `data-slow-start`): "Playback is taking long to start" under the
 spinner, which goes on, and three ways on -- the file's Download with its size, Watch again (both
 `<button form=…>` of the card's own forms, `button.html` ids) and the report form (Umami
 `player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is legitimate
 (owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was refused
 (`vodRescueFor`) that dies on `error` or `recovering`: then the log's running step is marked failed
-with "The video could not start in the browser" (`sdk.error`), or the box says it where the player is
+with "Playback could not start in the browser" (`sdk.error`), or the box says it where the player is
 already shown. The box goes when the player shows, revives, or a new job takes the log. While the page
 prepares, a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
