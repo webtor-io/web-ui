@@ -40,8 +40,10 @@ func TestUpOnEmptyDatabase(t *testing.T) {
 
 // Migration 80 alters torrent_resource, which every library page reads. Held
 // up by a reader, its ALTER gives up after lock_timeout instead of queueing
-// every later reader behind itself, and the version stays where it was: the
-// ALTER and the version bump are one transaction (.tx.).
+// every later reader behind itself, and the version stays where it was. Its
+// files are .tx.: the ALTER commits with the version bump or not at all, so a
+// failed bump never leaves the column behind for the retry's ALTER to fail on.
+// A failed ALTER leaves 79 either way, so that is checked on the registration.
 func TestLinkColumnsGiveUpOnALock(t *testing.T) {
 	server := pgtest.Start(t)
 	if _, err := server.Exec("CREATE DATABASE locked"); err != nil {
@@ -56,6 +58,11 @@ func TestLinkColumnsGiveUpOnALock(t *testing.T) {
 	PopulateUserTiers(col, nil)
 	if err := col.DiscoverSQLMigrations("."); err != nil {
 		t.Fatal(err)
+	}
+	for _, m := range col.Migrations() {
+		if m.Version == 80 && !(m.UpTx && m.DownTx) {
+			t.Errorf("migration 80 up tx %v, down tx %v: want both in the version bump's transaction (.tx.up.sql, .tx.down.sql)", m.UpTx, m.DownTx)
+		}
 	}
 	if _, _, err := col.Run(db, "init"); err != nil {
 		t.Fatal(err)
