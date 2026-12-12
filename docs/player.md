@@ -137,7 +137,8 @@ opened with `showModal()`, like `#subtitles`, `#embed` and the grace popup. The 
 the screen over DaisyUI's dimmed backdrop, never cut by the player's rounded `overflow:hidden` frame
 (it was, inside the player — the owner's stage screenshot, 2026-09-26), and over a fullscreen player
 (the top layer is above the fullscreen element). The dialog is the box's size container: side by side
-from 670 px of screen, the text over a full-width 44 px button below that. **The card is the page's,
+from 685 px of screen (the status block's compact switch, style.css; 670 until 2026-12), the text over a
+full-width 44 px button below that, with the card's own padding (player.css) switching at the same width. **The card is the page's,
 not the player's**: a Preact root of its own on `<body>` (`BufferingLabel.jsx` `openCapCard`), its
 state the document's (open is "`.wt-cap-card-host` is on the page", a change is a `player_cap_card`
 event on `window`). Rendered inside the player it went with it: moving to the next file destroys the
