@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus/hooks/test"
 )
 
 func TestResolveSharePath(t *testing.T) {
@@ -119,28 +118,13 @@ func TestResolveSharePath(t *testing.T) {
 	}
 }
 
-func TestShareSurveysTheSharedLink(t *testing.T) {
-	const h = "0123456789abcdef0123456789abcdef01234567"
+func TestShareRefusedGoesHome(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	hook := test.NewGlobal()
 	r := gin.New()
-	r.GET("/share", (&Handler{survey: testSurvey(t)}).share)
-	for _, tc := range []struct {
-		query    string
-		accepted bool
-	}{
-		{"text=Look%20https%3A%2F%2Fexample.org%2Ft%2F1", false},
-		{"url=https%3A%2F%2Fexample.org%2Fdl%2F" + h, true},
-	} {
-		hook.Reset()
-		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/share?"+tc.query, nil))
-		es := hook.AllEntries()
-		if len(es) != 1 || es[0].Message != "link survey" || es[0].Data["surface"] != "share" || es[0].Data["accepted"] != tc.accepted {
-			t.Errorf("%s: entries %+v", tc.query, es)
-		}
-		if tc.accepted == false && (rec.Code != http.StatusFound || rec.Header().Get("Location") != "/") {
-			t.Errorf("%s: %d %s", tc.query, rec.Code, rec.Header().Get("Location"))
-		}
+	r.GET("/share", (&Handler{}).share)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/share?text=Look%20https%3A%2F%2Fexample.org%2Ft%2F1", nil))
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
+		t.Errorf("%d %s", rec.Code, rec.Header().Get("Location"))
 	}
 }

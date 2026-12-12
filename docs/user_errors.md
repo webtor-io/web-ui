@@ -110,24 +110,7 @@ same way (`jobs/jobs.go`). A page that shows `ErrKey` with a plain `t` would
 print `<no value>` for the count, so a new render point for this key needs
 `ErrArgs` too.
 
-## Link survey (url-import E0 0.2, 7 days)
-
-`LINK_SURVEY_SECRET` (flag `--link-survey-secret`) turns on one log line,
-`link survey`, for every web link pasted into the form (`surface=form`) or
-shared to `/share` (`surface=share`), accepted or refused. A web link is a
-string without spaces that starts with `http://`, `https://` or `www.`, or is
-a host with a path (`example.org/t/1`; `Sintel.mkv` is not one). Fields:
-`scheme` (`http`, `https`, `none`), `path` (`root`, `torrent_file`,
-`media_ext`, `page`, `other`), `hex40` (a standalone 40-hex token in it),
-`signed_in`, `accepted`, `query_len`, `url_mac` and `visitor_mac` (the first
-32 hex of HMAC-SHA256 keyed with the secret, over the normalized address and
-the visitor key). There is no host, path, query or visitor address in the
-line. Empty secret: the survey is off, and the start line says so
-(`link survey: off, LINK_SURVEY_SECRET is not set`). Count it with one
-`logcli` export per day, not one query for 7 days: heavy queries have taken
-Loki down. The secret and `linkSurvey` are removed after the 7 days.
-
-Why these rules:
+## Form input: why these rules
 
 - **Nothing shorter than 40 hex is cut out of a longer string.** The old rule
   took the first run of 5–40 hex anywhere (`[0-9a-f]{5,40}`): "S01E02" became
