@@ -821,6 +821,7 @@ video::cue {
 .wt-buffering {
     padding: 8px;
     box-sizing: border-box;
+    container-type: inline-size;
 }
 /* A control now: over the controls (20), under the catch-up pill (40), the
    offer card (41) and the resume prompt (50). */
@@ -921,6 +922,17 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 button.wt-buffering-pill--failed:hover,
 button.wt-buffering-pill--failed[aria-expanded="true"] {
     border-color: rgba(248, 113, 113, 0.75);
+}
+/* A narrow player (a 320 px phone, 302 px of player): the slow pill without
+   "Buffering" and its separator -- the spinner says it. The whole pill is
+   308 px in ru, 305 in pt, 300 in pl on touch (headless Chrome, 2026-12-12),
+   more than the 286 px inside the overlay's padding; from 310 px (a 360 px
+   phone: 326) it fits in every language. The lock, 250 px, keeps its word. */
+@container (max-width: 309px) {
+    .wt-buffering-pill--slow .wt-buffering-word,
+    .wt-buffering-pill--slow .wt-buffering-sep {
+        display: none;
+    }
 }
 /* Fullscreen with a mouse: the same pill, larger. */
 @media (pointer: fine) {
@@ -1050,9 +1062,13 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    classes). The edge the pill's own white, not the plan's pink; "could not
    start" the error tone on the edge, the mark and the title
    (.tx-node[data-tone=err]). Download is the box's button (.tx-sbtn's size,
-   neutral), the two others under it where the cap card has its note -- side
-   by side with the title, or under it, full width, below 685 px. A grid: as
-   wide as the wider of the button and the pair, not as the three in a row. */
+   neutral), the two others under it where the cap card has its note, at
+   the box's small size (12 px, as .tx-ps) -- side by side with the title, or
+   under it, full width, below 685 px. A grid: as wide as the wider of the
+   button and the pair, not as the three in a row. At 13 px the pair was
+   325 px and pushed the column under the title at 1280 (240 + 16 + 325 over
+   the box's 576), and "Report a problem" (ru) took two lines in its half on
+   a 390 px phone (2026-12-12). */
 .wt-slow-card.tx-pbox {
     border-color: rgba(255, 255, 255, 0.14);
 }
@@ -1085,7 +1101,8 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     font-size: 13px;
 }
 .wt-slow-card .wt-resume-btn--ghost {
-    padding: 6px 10px;
+    padding: 6px 8px;
+    font-size: 12px;
     color: #94a3b8;
 }
 .wt-slow-card .wt-resume-btn--ghost:hover {
@@ -1095,12 +1112,21 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     outline: 2px solid #fd79a8;
     outline-offset: 2px;
 }
+/* Below 685 px Download is full width, 44 px, as the lock's button; the two
+   others share the line under it by their own widths, each a row of its own
+   where they do not fit (equal halves wrapped "Ein Problem melden" at 320 px,
+   2026-12-12). */
 @container (max-width: 684px) {
     .wt-slow-card .wt-page-card-row {
-        grid-template-columns: 1fr 1fr;
+        display: flex;
+        flex-wrap: wrap;
     }
     .wt-slow-card .wt-resume-btn--primary {
+        flex-basis: 100%;
         min-height: 44px;
+    }
+    .wt-slow-card .wt-resume-btn--ghost {
+        flex: 1 1 auto;
     }
 }
 @media (pointer: coarse) {

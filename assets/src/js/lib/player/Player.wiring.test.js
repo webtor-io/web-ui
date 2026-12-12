@@ -7518,6 +7518,15 @@ test('player.css: the slow card is the lock\'s box, its edge white or the error 
     const sbtn = findRule(style, '.tx-sbtn');
     assert.deepEqual([primary['min-height'], primary.padding, primary['font-size']], [sbtn['min-height'], sbtn.padding, sbtn['font-size']], 'the box\'s button size');
     assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--primary', ['@container (max-width: 684px)']) || {})['min-height'], '44px');
+    // The two others at the box's small size: at 13 px they pushed the
+    // column under the title at 1280 and wrapped in their half on a phone.
+    assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--ghost') || {})['font-size'], findRule(style, '.tx-ps')['font-size']);
+    // Below 685 px they share their line by their own widths, wrapping to a
+    // row each only where they do not fit: equal halves wrapped "Ein Problem
+    // melden" in two lines on a 320 px phone.
+    const NARROW = ['@container (max-width: 684px)'];
+    assert.equal((findRule(rules, '.wt-slow-card .wt-page-card-row', NARROW) || {})['flex-wrap'], 'wrap');
+    assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--ghost', NARROW) || {}).flex, '1 1 auto');
 });
 
 // The audio player's card: the recover card's glass at the recover card's

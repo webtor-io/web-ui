@@ -253,6 +253,21 @@ test('every stroked icon of the pill and its cards is drawn with a 2 px line', a
     }
 });
 
+// The slow pill in every language is wider than a 320 px phone's player
+// (ru 308 px on touch in 286): in a narrow player it says the slow start
+// without "Buffering" -- the spinner says that. The overlay is the
+// container; the lock keeps its word.
+test('a narrow player: the slow pill without its "Buffering"', () => {
+    assert.equal(rule('.wt-buffering')['container-type'], 'inline-size');
+    const narrow = rules.filter((r) => r.at.length === 1 && /^@container \(max-width: \d+px\)$/.test(r.at[0]) && r.sel.includes('wt-buffering-pill--slow'));
+    assert.equal(narrow.length, 1);
+    const sels = narrow[0].sel.split(',').map((x) => x.trim());
+    assert.deepEqual(sels, ['.wt-buffering-pill--slow .wt-buffering-word', '.wt-buffering-pill--slow .wt-buffering-sep']);
+    assert.equal(narrow[0].decls.display, 'none');
+    const px = Number(narrow[0].at[0].match(/(\d+)px/)[1]);
+    assert.ok(px >= 308 && px < 326, `at least the widest pill (ru, 308 px), below a 360 px phone's 326: ${px}`);
+});
+
 // "Couldn't start" (owner, 2026-12-12): the site's error tone, the edge and
 // the words of .tx-node[data-tone=err]; read at 4.5:1 or better on a pure
 // white frame at rest, hovered and open -- the white layer the other pills

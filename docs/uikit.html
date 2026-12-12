@@ -2933,8 +2933,8 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
         </div>
         <div style="display:grid;grid-template-columns:auto auto;justify-content:center;gap:2px 4px">
           <button type="button" style="grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.12);color:#fff;font-family:inherit;font-size:13px;font-weight:600">Download [2.7 MB]</button>
-          <button type="button" style="display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border:none;border-radius:8px;background:transparent;color:#94a3b8;font-family:inherit;font-size:13px">Try again</button>
-          <a style="display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border-radius:8px;color:#94a3b8;font-size:13px">Report a problem</a>
+          <button type="button" style="display:inline-flex;align-items:center;justify-content:center;padding:6px 8px;border:none;border-radius:8px;background:transparent;color:#94a3b8;font-family:inherit;font-size:12px">Try again</button>
+          <a style="display:inline-flex;align-items:center;justify-content:center;padding:6px 8px;border-radius:8px;color:#94a3b8;font-size:12px">Report a problem</a>
         </div>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" style="position:absolute;top:16px;right:16px" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </div>
@@ -2946,11 +2946,12 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       &ldquo;Buffering | Taking long to start &rsaquo;&rdquo;, the spinner going on; &ldquo;Couldn't start
       &rsaquo;&rdquo; only after the transcoder's restart has failed too, no spinner, the site's error tone
       (<code>rgba(248,113,113,0.45)</code> edge, <code>#f87171</code> words; hovered only the edge brightens, 4.5:1 on a
-      white frame). The lock wins the pill when both hold. A click &mdash; never the player by itself &mdash; opens the
+      white frame). In a player under 310 px inside its overlay (a 320 px phone) the slow pill drops
+      &ldquo;Buffering&rdquo; and its separator, the spinner saying it. The lock wins the pill when both hold. A click &mdash; never the player by itself &mdash; opens the
       card in the lock's box (top layer, the page dimmed, over fullscreen): a clock or a warning in the bolt's place,
       the title (red when it could not start, the edge in the error tone), Download with the size at the box's button
-      size (neutral: pink is the plan's), Try again and Report under it where the lock's card has its note; full width
-      below 685 px. Each way on leaves fullscreen first and closes the card; &times;, Esc and a click beside it close
+      size (neutral: pink is the plan's), Try again and Report under it at 12 px where the lock's card has its note;
+      below 685 px Download full width and the two sharing the line under it. Each way on leaves fullscreen first and closes the card; &times;, Esc and a click beside it close
       it; so do a revived player, its first <code>canplay</code>, and the player going. One card at a time with the
       lock's. Umami <code>player-slow-action</code>: <code>open</code>, <code>download</code>, <code>retry</code>,
       <code>report</code>. In the audio player (no pill) the card stays a box in it: the recover card's glass,

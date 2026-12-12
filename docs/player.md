@@ -119,7 +119,14 @@ the site's error tone (the edge `rgba(248,113,113,.45)` and the words `#f87171`,
 `.tx-node[data-tone=err]`; hovered or open only the edge brightens: the white layer the other pills
 take put `#f87171` at 4.3:1 on a white frame). A click opens **the slow start's card** in the lock's
 box (below) — never by itself. The lock wins the pill when both hold: its cause is known and its card
-has the fix; "Couldn't start" has no wait, so no lock beside it either. The chevron of every pill is
+has the fix; "Couldn't start" has no wait, so no lock beside it either. In a narrow player the slow
+pill drops "Buffering" and its separator -- the spinner says it: whole, it is 300-308 px on touch in
+ru, pt and pl, more than the 286 px a 320 px phone's player leaves inside the overlay's padding; the
+overlay is a size container (`.wt-buffering`) and from 310 px of it (a 360 px phone: 326) the whole
+pill fits in every language. Measured in headless Chrome on the production build, 2026-12-12: the
+pill inside the player at 320 px (16:9 and the natural 150 px box) and 360 px in all 12 languages,
+clear of the controls' button row; before a start the box is 150 px and the pill lies over the seek
+strip, as the plain one does (z 35, over the controls). The chevron of every pill is
 4 of 24 at its 12 px: a 2 px line (2.5 drew 1.25 px; the owner's rule for icons of 16 px or less),
 and the lock's own icon 3.7 at 13 px.
 
@@ -767,9 +774,11 @@ of its own on `<body>`), a clock in the bolt's place and the title "Playback is 
 start" -- or a warning mark and "Playback could not start in the browser", both red, the edge in
 the error tone -- then the three ways on where the lock's card has its button and note: Download
 with the file's size (the box's button size, `.tx-sbtn`'s 32 px, neutral: pink is the plan's), and
-under it Try again (both `<button form=…>` of the file card's own forms, `button.html` ids) and the
-report form. Side by side with the title from 685 px of screen, under it below (Download full
-width, 44 px; the two others half each). Umami `player-slow-action`, `action` `open` (the click on
+under it, at the box's small size (12 px, `.tx-ps`), Try again (both `<button form=…>` of the file
+card's own forms, `button.html` ids) and the report form. Side by side with the title from 685 px of
+screen, under it below: Download full width, 44 px, the two others sharing the line by their own
+widths and a row each where they do not fit (at 13 px the pair pushed the column under the title
+at 1280, and equal halves wrapped "Ein Problem melden" at 320 px). Umami `player-slow-action`, `action` `open` (the click on
 the pill, `track`) and `download|retry|report` (Umami's own click on the template's attributes).
 Each way on leaves fullscreen first -- each needs the page: the download dialog, the new job's log,
 the support page -- and closes the card a task later, after the click has done its work: a
