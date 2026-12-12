@@ -771,7 +771,8 @@ lies over the controls' seek strip, clear of their button row, the overlay letti
 and buttons, a phone's (under ~250 px) the three ways in one row, words in two lines if need be --
 wrapped into rows they took three of them in ru and nl at 360 px. A player that has not started has
 no picture yet: before its metadata the box is the `<video>`'s default, 150 px tall at any width, so
-while the card is up the box is at least 190 px (`.wt-player--video:has(.wt-page-card--slow)`).
+while the card is up the box is at least 190 px (`.wt-player--video:has(.wt-page-card)`, the demo
+card's floor too, below).
 Its look is the player's own family (gallery of every overlay, 2026-12-12): the recover card's
 glass at the recover card's spacing (16px 20px, gap 12; 12px 14px, gap 10 and 13 px words under
 600 px), the next card's compact button (7px 14px, 13 px); the container steps for a short picture
@@ -793,10 +794,15 @@ Both cards own the picture while they are up: the top bar (title, share) is hidd
 cover it with their scrims -- on a phone's 16:9 picture the cards sit in its band, and its gradient,
 title and share lay over the demo card's button and under the slow card's pill. On a touch screen
 (`pointer: coarse`) every card button is at least 44 px tall; the demo card's gap is 6 px there, so
-its ghosts' words stay the resume prompt's 18 px under the primary. The demo card is then 97 px:
-inside a 320 px phone's 16:9 picture (302×170 in the page's own wrappers, 2 px above the controls),
-not inside a narrower one (286×161: 3 px into the controls) -- nor, as before, a picture wider than
-16:9 on a small phone.
+its ghosts' words stay the resume prompt's 18 px under the primary. The demo card is then 97 px,
+and the controls take the bottom 66 -- more than a picture wider than 16:9 leaves on a phone: a
+2.39:1 clip is 126-172 px tall at 320-430 px, and at 360 and 390 px the card's primary ran off the
+player's top and its ghosts lay under the controls (2026-12-12). So the box is at least 190 px
+while either card is up, as for the slow card; the last frame is letterboxed (object-fit) under the
+scrim, and the page under the player moves down by the difference until the card goes (a 320 px
+phone's 16:9 picture, 170 px, by 20 px). Measured in headless Chrome, the page's own wrappers: the
+card 16 px under the box's top and 11 px above the controls at 320, 360, 390 and 430 px in all 12
+languages; without the floor 320-390 px fail again.
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of

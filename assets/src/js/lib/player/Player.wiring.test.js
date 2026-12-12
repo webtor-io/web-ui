@@ -7257,9 +7257,11 @@ test('player.css: the slow card shows the words of its verdict', () => {
 // metadata the box is 150 px tall, and three wrapped rows of buttons (ru,
 // nl) made a 137 px card -- the pill over the player's top, the buttons on
 // the controls'. The box grows while the card is up, the ways go in one row.
-test('player.css: the slow card fits a phone -- the box at least 190 px, one row of ways, clear of the button row', () => {
+// The demo card too: over a 2.39:1 clip a 360/390 px phone's box is 143/156
+// px, and the 97 px card ran off its top and under the controls.
+test('player.css: the page cards fit a phone -- the box at least 190 px, one row of ways, clear of the button row', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
-    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card--slow)') || {})['min-height'], '190px');
+    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card)') || {})['min-height'], '190px', 'both cards');
     assert.equal((findRule(rules, '.wt-page-card--slow .wt-page-card-row', ['@container (max-height: 200px)']) || {})['flex-wrap'], 'nowrap');
     assert.equal((findRule(rules, '.wt-page-card--slow') || {})['padding-bottom'], '46px');
 });

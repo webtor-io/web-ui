@@ -1182,13 +1182,17 @@ button.wt-buffering-pill:focus-visible {
 .wt-player--video .wt-page-card--slow {
     container-type: size;
 }
-/* A player that has not started has no picture of its own yet: before its
-   metadata the box is the <video>'s default, 150 px tall at any width; a
-   scope film's is 136 px on a 360 px phone. Too short for pill, words and
-   buttons (2026-12-12, 360 px: the pill over the player's top, the buttons
-   on the controls'): while the card is up the box is at least 190 px tall.
-   Nothing to letterbox before a frame; one that came is (object-fit). */
-.wt-player--video:has(.wt-page-card--slow) {
+/* While a card is up the box is at least 190 px tall. The slow start: a
+   player that has not started has no picture of its own yet -- before its
+   metadata the box is the <video>'s default, 150 px tall at any width -- too
+   short for pill, words and buttons (2026-12-12, 360 px: the pill over the
+   player's top, the buttons on the controls'). The demo's end: a picture
+   wider than 16:9 on a phone is 126-172 px (2.39:1 at 320-430 px), and the
+   card is 97 px over the controls' 66 -- at 360 and 390 px its primary ran
+   off the player's top and its ghosts lay under the controls (2026-12-12).
+   The frame, if any, is letterboxed (object-fit), under the demo card's
+   scrim. */
+.wt-player--video:has(.wt-page-card) {
     min-height: 190px;
 }
 /* The recover card's glass and spacing, its phone step too (2026-12-12:
