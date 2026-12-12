@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/anacrolix/torrent/metainfo"
@@ -108,6 +109,23 @@ type Library struct {
 // through /raw/ for a user who opted in). Unclassified is not adult.
 func (l *Library) IsAdult() bool {
 	return l.ResourceMetadata != nil && l.ResourceMetadata.IsAdult
+}
+
+// IconKind is the row's kind_icon (partials/icons.html): what the resource
+// is by its source, by the sections' own tests (docs/library.md): a clip
+// ("post"), a link, an upload, else a torrent. By prefix, as the Links tab
+// selects (linkPattern), not links.Is, which also wants 40 hex characters.
+// Not "Kind": LibraryKind picks a list's rows.
+func (l *Library) IconKind() string {
+	switch {
+	case l.Torrent != nil && l.Torrent.IsClip():
+		return "post"
+	case strings.HasPrefix(l.ResourceID, links.Prefix):
+		return "link"
+	case strings.HasPrefix(l.ResourceID, UploadPrefix):
+		return "upload"
+	}
+	return "torrent"
 }
 
 func IsInLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string) (bool, error) {

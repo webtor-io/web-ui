@@ -1,11 +1,18 @@
 {{ define "library/groups" }}
-{{/* The menu's first row: one button per group, each leading to its first
-     tab. No counts, and not sticky: it scrolls away, the tabs stay. The
-     active one sits over the shared edge, so its border shows whole. */}}
-<nav class="join mb-3" aria-label="{{ t $.Lang "library.title" }}">
+{{/* The menu's first row: a segmented control, one segment per group, each
+     leading to its first tab with rows (Media of a library of clips to
+     Clips, not to an empty Movies), or to its first tab while none has
+     any. Neutral, a size up from the tabs (btn, not
+     btn-sm): the open group is filled, not purple -- purple marks only the
+     open tab, the one "you are here". Full width on a phone, with segments
+     that keep their words whole (a third group must fit 360px in every
+     locale); content width from sm. No counts, and not sticky: it scrolls
+     away, the tabs stay. */}}
+<nav class="join flex sm:w-fit mt-2 sm:mt-0" aria-label="{{ t $.Lang "library.title" }}">
     {{ range .Data.Args | makeMenu }}
-    {{ $first := index .Items 0 }}
-    <a class="btn btn-sm join-item {{ if .Active }}relative z-[1] bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ else }}btn-ghost border border-w-line text-w-sub hover:text-w-purpleL{{ end }}" href="{{ langPath $.Lang $first.TargetURL }}"{{ if .Active }} aria-current="true"{{ end }} data-async-target="main">{{ t $.Lang (printf "library.group.%s" .Title) }}</a>
+    {{ $to := index .Items 0 }}
+    {{ range .Items }}{{ if gt ($.Data.Count .Title) 0 }}{{ $to = . }}{{ break }}{{ end }}{{ end }}
+    <a class="btn join-item flex-1 sm:flex-none whitespace-nowrap border border-w-line {{ if .Active }}bg-w-card hover:bg-w-card text-w-text{{ else }}btn-ghost text-w-sub{{ end }}" href="{{ langPath $.Lang $to.TargetURL }}"{{ if .Active }} aria-current="true"{{ end }} data-async-target="main">{{ t $.Lang (printf "library.group.%s" .Title) }}</a>
     {{ end }}
 </nav>
 {{ end }}
@@ -26,12 +33,12 @@
         {{ if .Active }}
             <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" aria-current="page" data-async-target="main">
                 {{ t $.Lang $titleKey }}
-                <span class="ml-0.5 text-[10px] opacity-70">{{ $n }}</span>
+                <span class="text-xs tabular-nums opacity-80">{{ $n }}</span>
             </a>
         {{ else }}
-            <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" data-async-target="main">
+            <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" data-async-target="main">
                 {{ t $.Lang $titleKey }}
-                <span class="ml-0.5 text-[10px] opacity-50">{{ $n }}</span>
+                <span class="text-xs tabular-nums text-w-muted">{{ $n }}</span>
             </a>
         {{ end }}
         {{ end }}

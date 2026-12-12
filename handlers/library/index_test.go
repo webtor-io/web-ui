@@ -126,6 +126,7 @@ func parseLibrary(t *testing.T) *template.Template {
 	tpl, err := template.New("index.html").Funcs(fm).ParseFiles(
 		"../../templates/views/library/index.html",
 		"../../templates/partials/bulk_select.html",
+		"../../templates/partials/icons.html",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +176,7 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 	data := &IndexData{
 		Args:   args,
 		Items:  []any{movie("A", "drama", "war", "comedy", "crime"), movie("B", "bogus", "western"), movie("C")},
-		Counts: models.LibraryCounts{Movies: 3},
+		Counts: models.LibraryCounts{All: 3, Torrents: 3, Movies: 3},
 		Genres: []GenreOption{{Slug: "drama", Label: "Drama", Selected: true}, {Slug: "war", Label: "War"}},
 	}
 	out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
@@ -194,8 +195,8 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 	for _, want := range []string{
 		`<option value="drama" selected>Drama</option>`,
 		`<option value="unwatched" selected>`,
-		`<option class="capitalize" value="2" selected>`,
-		`aria-label="Genre"`,
+		`<option value="2" selected>`,
+		`aria-label="Genre"`, `aria-label="Sort by"`, `aria-label="Watched status"`,
 		`>All genres</option>`,
 	} {
 		if !strings.Contains(forms[0][2], want) {
@@ -216,9 +217,14 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 
 	// The rating badge renders the page again: it has to ask for the same
 	// sort and filters, as numbers and slugs.
-	rate := regexp.MustCompile(`(?s)<form method="get"[^>]*>(.*?)</form>`).FindAllStringSubmatch(out, -1)
+	rate := regexp.MustCompile(`(?s)<form [^>]*method="get"[^>]*>(.*?)</form>`).FindAllStringSubmatch(out, -1)
 	if len(rate) != 3 {
 		t.Fatalf("want a rating form per card, got %d", len(rate))
+	}
+	// Select mode: the rating and watched badges give the box its corner,
+	// as a row's slot and chevron give it theirs.
+	if n := strings.Count(out, `<form class="group-data-[bulk-on]/bulk:invisible" method=`); n != 6 {
+		t.Errorf("%d badges hidden in select mode, want 6 (rating and watched on 3 cards)", n)
 	}
 	for _, want := range []string{`name="sort" value="2"`, `name="watched" value="unwatched"`, `name="genre" value="drama"`} {
 		if !strings.Contains(rate[0][1], want) {
@@ -229,7 +235,7 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 
 func TestLibraryGenreSelectHiddenWithoutGenres(t *testing.T) {
 	tpl := parseLibrary(t)
-	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{Movies: 1}}
+	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}}
 	out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
 	forms := filterForms(out)
 	if len(forms) != 1 {
@@ -250,7 +256,7 @@ func TestLibraryGenreSelectHiddenWithoutGenres(t *testing.T) {
 // change, and its entry replayed on a resource page blanked that page's #list.
 func TestLibraryFilterFormSwapsMain(t *testing.T) {
 	tpl := parseLibrary(t)
-	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{Movies: 1}}
+	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}}
 	out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
 	forms := filterForms(out)
 	if len(forms) != 1 {
@@ -272,7 +278,7 @@ func TestLibraryFilterFormSwapsMain(t *testing.T) {
 func TestLibraryFilterEmpty(t *testing.T) {
 	tpl := parseLibrary(t)
 	page := func(lang string, count int) string {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Sort: models.SortTypeYear, Genre: "war"}, Counts: models.LibraryCounts{Movies: count}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Sort: models.SortTypeYear, Genre: "war"}, Counts: models.LibraryCounts{All: count, Torrents: count, Movies: count}}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: lang, Path: "/lib/movies", Data: data})
 	}
 	filtered := page("en", 3)
@@ -302,7 +308,7 @@ func TestLibraryFilterEmpty(t *testing.T) {
 func TestLibraryBulkSelectNeedsItems(t *testing.T) {
 	tpl := parseLibrary(t)
 	page := func(items ...any) string {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Genre: "war"}, Items: items, Counts: models.LibraryCounts{Movies: 3}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Genre: "war"}, Items: items, Counts: models.LibraryCounts{All: 3, Torrents: 3, Movies: 3}}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
 	}
 	bulk := []string{"js-bulk-toggle", `id="bulk-remove"`, "<!--bulk_select.js-->"}
@@ -339,7 +345,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 	row := &models.Library{ResourceID: testUpload, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Photos", SizeBytes: 1 << 20, FileCount: 2, UpdatedAt: &updated}}
 	page := func(t *testing.T, section shared.SectionType, on bool, items ...any) string {
 		tpl := withUploads(parseLibrary(t), on)
-		data := &IndexData{Args: &shared.IndexArgs{Section: section}, Items: items, Counts: models.LibraryCounts{Torrents: 1, Uploads: len(items)}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: section}, Items: items, Counts: models.LibraryCounts{All: 1 + len(items), Torrents: 1, Uploads: len(items)}}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/" + string(section), Data: data})
 	}
 	h := &web.Helper{}
@@ -381,7 +387,9 @@ func TestUploadsSectionRenders(t *testing.T) {
 
 	// The bulk action of My files deletes for good, and says so; the
 	// Torrents one takes rows out of the library.
-	bulkLabel := regexp.MustCompile(`(?s)class="js-bulk-submit[^>]*>.*?</svg>\s*(\S[^<]*)<span class="js-bulk-count">`)
+	// Label and count in one span: the button's gap would come between
+	// them, on top of the space the script's " (2)" carries.
+	bulkLabel := regexp.MustCompile(`(?s)class="js-bulk-submit[^>]*>.*?</svg>\s*<span>([^<]*)<span class="js-bulk-count"></span></span>`)
 	label := func(t *testing.T, out string) string {
 		t.Helper()
 		m := bulkLabel.FindStringSubmatch(out)
@@ -397,18 +405,19 @@ func TestUploadsSectionRenders(t *testing.T) {
 		t.Errorf("Torrents: the bulk action is %q, want Remove", got)
 	}
 
-	// My files says how much of the space is used, by the sort; nothing
-	// without a count (uploads off, no claims, a failed count).
+	// My files says how much of the space is used, over the list and out of
+	// the sticky bar (status, not a control); nothing without a count
+	// (uploads off, no claims, a failed count).
 	t.Run("quota", func(t *testing.T) {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, Items: []any{row}, Counts: models.LibraryCounts{Uploads: 1}, Quota: &uploads.Usage{Used: 3 << 30, Cap: 50 << 30}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, Items: []any{row}, Counts: models.LibraryCounts{All: 1, Uploads: 1}, Quota: &uploads.Usage{Used: 3 << 30, Cap: 50 << 30}}
 		tpl := withUploads(parseLibrary(t), true)
 		for lang, want := range map[string]string{"en": "3.0\u00a0GB of 50\u00a0GB used", "ru": "Занято 3.0\u00a0GB из 50\u00a0GB"} {
 			out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: lang, Path: "/lib/uploads", Data: data})
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: no %q", lang, want)
 			}
-			if i, j := strings.Index(out, want), strings.Index(out, `name="sort"`); i < 0 || j < 0 || i > j {
-				t.Errorf("%s: the quota at %d, the sort at %d; want it just before", lang, i, j)
+			if i, bar, list := strings.Index(out, `<p class="text-xs text-w-muted mb-3">`+want+`</p>`), strings.Index(out, `id="bulk-remove"`), strings.Index(out, `id="list"`); i < 0 || bar < 0 || list < 0 || i < bar || i > list {
+				t.Errorf("%s: the quota line at %d, the bar's last control at %d, the list at %d; want it between", lang, i, bar, list)
 			}
 		}
 		data.Quota = nil
@@ -458,7 +467,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 		for _, want := range []string{
 			`<div class="flex items-center gap-4 p-4">`,
 			`bulk:invisible opacity-60">`,
-			`transition-colors opacity-60">Photos</div>`,
+			`transition-colors opacity-60" title="Photos">Photos</div>`,
 			`<div class="text-xs text-w-muted mt-0.5">Removed from storage · 2 files`,
 			`class="js-bulk-box checkbox checkbox-sm" value="` + testUpload + `"`,
 		} {
@@ -623,7 +632,7 @@ func TestLinksMenuItem(t *testing.T) {
 func TestLinksSectionRenders(t *testing.T) {
 	row := &models.Library{ResourceID: "a71016d624820123456789abcdef0123456789ab", CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Clip.mp4", SizeBytes: 1 << 20, FileCount: 1}}
 	page := func(items ...any) string {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, Items: items, Counts: models.LibraryCounts{Links: len(items)}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, Items: items, Counts: models.LibraryCounts{All: len(items), Links: len(items)}}
 		return render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/links", Data: data})
 	}
 	out := page()

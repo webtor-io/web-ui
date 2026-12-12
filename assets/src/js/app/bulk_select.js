@@ -44,8 +44,17 @@ av(function () {
     }
 
     toggle.classList.remove('hidden');
-    toggle.addEventListener('click', () => setMode(true));
-    form.querySelector('.js-bulk-cancel').addEventListener('click', () => setMode(false));
+    // The clicked button hides itself: focus goes on to the mode's first
+    // button, not to <body>. Without scrolling to it: on a phone "Select"
+    // does not stick, and Cancel deep in a list scrolled back to the top.
+    toggle.addEventListener('click', () => {
+        setMode(true);
+        form.querySelector('.js-bulk-all').focus({ preventScroll: true });
+    });
+    form.querySelector('.js-bulk-cancel').addEventListener('click', () => {
+        setMode(false);
+        toggle.focus({ preventScroll: true });
+    });
     form.querySelector('.js-bulk-all').addEventListener('click', () => {
         for (const b of boxes()) {
             if (sel.size >= MAX) break;

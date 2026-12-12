@@ -71,17 +71,38 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
 `/lib/<x>` still answers 200 with an empty page.
 
 - **Menu in two rows** (`templates/partials/library/menu.html`,
-  `helpers.MakeMenu`). Row 1, `library/groups`: a `<nav class="join">` with a
-  button per group ("Source", "Media"; `library.group.*`), no counts, above
-  the sticky bar and not sticky itself; a group button leads to the group's
-  first tab (All, Movies). Row 2, `library/menu`, inside the sticky bar: the
-  tabs of the open tab's group, each with its count, the open one
-  `aria-current="page"`. **The group is derived from the section**: each
+  `helpers.MakeMenu`). Row 1, `library/groups`: a segmented control
+  (`<nav class="join">`) with a segment per group ("Source", "Media";
+  `library.group.*`), no counts, above the sticky bar and not sticky itself;
+  a group leads to its first tab with rows (`IndexData.Count`), or to its
+  first tab while none has any: Source to All, Media to Movies, or to
+  Series, Clips or Other when Movies is empty. It is neutral and a size up
+  from the tabs (`btn`, 40px): the open group is filled (`bg-w-card`), not
+  purple, so purple marks only the open tab. Full width on a phone, segments
+  `flex-1 whitespace-nowrap` (two groups fit 360px in all 12 locales; three
+  were measured only with guessed "Collections" labels, so re-check when
+  `library.group.collections` lands); content width from `sm`. Row 2,
+  `library/menu`, inside the sticky bar: the tabs of the open tab's group (`btn-sm` pills), each with its count
+  (`text-xs tabular-nums`), the open one `aria-current="page"`. **The group is derived from the section**: each
   section is in one group of `baseMenu`, and `MakeMenu` marks the group whose
   item it marks. `MakeMenu` clones the groups and their items before marking:
   the menu is shared by every request, and marking in place showed one
   request's tab in another's (the same bug as `MakeSort`'s;
   `TestMakeMenuDoesNotShareActive`).
+- **An empty library has no menu** (`Counts.All == 0`): neither row
+  renders, only the h1 and the empty card. Every tab would say 0, and the
+  card says what to do; one row brings both rows back.
+- **What sticks.** From `sm` the whole bar (tabs left, filters, sort and
+  "Select" right; `justify-between`, so wrapped controls start at the left
+  edge) sticks under the navbar, and from 948px it stops at the 900px
+  column. On a phone the bar is `max-sm:contents`: only the tab row sticks,
+  as its own strip, and the controls scroll with the page; in select mode
+  the tabs let go and the controls row, the selection's buttons by then,
+  sticks instead, with no hairline (Vault's toolbar). Those buttons are
+  outlined on a phone only: from `sm` they share the bar with the tabs, and
+  outlined they read as more tabs. The quota line of My files sits over
+  the list, not in the bar. Without JS a `<noscript>` "Apply" button
+  submits the filter form (`library.applyFilters`).
 - **Which tabs show.** All, Torrents, Movies and Series always. My files
   while uploads are on or it has rows (`docs/uploads.md`). Links, Clips and
   Other (`MenuItem.HideEmpty`) while they have rows or are the open tab.
@@ -99,27 +120,36 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   An upload in All's or Other's selection is kept, as on any tab but My
   files (`library.uploadKept`). Gone uploads (`annotateGone`) are marked in
   every row list, so in All and Other too.
-- **Empty states** (`IndexData.EmptyKey`): My files, Links and Clips have
-  their own text (`library.uploads.empty`, `library.links.empty`,
-  `library.clips.empty`), in an empty library too. In a library that has
-  rows, Movies and Series say nothing is recognized yet
-  (`library.media.empty`), not "No torrents yet", and Other that everything
-  is a movie, a series or a clip (`library.other.empty`).
-  `library.noTorrents` with the "Browse torrents" and Stremio buttons
+- **Empty states** (`IndexData.EmptyKey`), in Vault's card
+  (`bg-base-200/50 rounded-xl p-10`, a title in `text-base font-semibold`):
+  My files, Links and Clips have their own title (`library.uploads.empty`,
+  `library.links.empty`, `library.clips.empty`), in an empty library too.
+  In a library that has rows, Movies and Series say nothing is recognized
+  yet (`library.media.empty` + `library.media.emptyHint`), not "No torrents
+  yet", and Other that everything is a movie, a series or a clip
+  (`library.other.empty` + `library.other.emptyHint`).
+  `library.noTorrents` with the "Open a torrent" and Stremio buttons
   (`docs/onboarding_empty_states.md`): Torrents always; All, Movies, Series
   and Other of an empty library.
 - **Clips and Other say they are not in Stremio** (`library.notInStremio`,
   over the list): the addon's catalogs are Movies and Series, and an absence
   is explained, not hidden.
-- **Rows** (`templates/partials/library/torrent_list.html`). A clip: its
-  frame, `posterURL <id> 96 .IsAdult` (`GetLibraryTorrentsList` joins
-  `resource_metadata.is_adult`: an adult frame comes blurred, unblurred
-  through `/raw/` to a user who opted in; no 18+ badge on a row), in a fixed
-  slot — `onerror` removes the image when there is no frame, the slot stays,
-  so the name does not move and the select box covers the slot, not the
-  name; its name without the file's extension
-  (`TorrentResource.ShownName`). A clip and a direct link: `· host` at the
-  end of the meta line, never the address. The file count only above one:
+- **Rows** (`templates/partials/library/torrent_list.html`). Every row of
+  every tab has one 40px slot with the row's `kind_icon`
+  (`Library.IconKind`, by the sections' own tests: a clip's play, a link's
+  chain, an upload, else a torrent's magnet), so every name starts at the
+  same x; in select mode the box sits centred on the slot and the chevron
+  goes. A clip's frame covers its slot: `posterURL <id> 96 .IsAdult`
+  (`GetLibraryTorrentsList` joins `resource_metadata.is_adult`: an adult
+  frame comes blurred, unblurred through `/raw/` to a user who opted in; no
+  18+ badge on a row); `onerror` removes the image when there is no frame
+  and the play icon shows. Its name without the file's extension
+  (`TorrentResource.ShownName`). Names wrap at the dots and underscores of
+  a release name (`softBreak`, a `<wbr>` after each), and only a part wider
+  than the row is cut (`break-words`), inside their two-line clamp; the
+  whole name is in `title`. A clip and a direct
+  link: `· host` at the end of the meta line, never the address; on a phone
+  the host takes a line of its own, without the dot. The file count only above one:
   a link is always one, and `library.files` has no plural forms ("1 files").
   A row whose `torrent_resource` is
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)

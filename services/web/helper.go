@@ -177,6 +177,17 @@ func (s *Helper) BitsForHumans(b int64) string {
 	return helpers.Bytes(uint64(b))
 }
 
+// softBreaks puts a break opportunity after the dots and underscores of a
+// release name: "Some.Show.2026.1080p.WEB-DL" has none (a hyphen is one of
+// its own), so break-words cut it mid-word ("W|EB-DL").
+var softBreaks = strings.NewReplacer(".", ".<wbr>", "_", "_<wbr>")
+
+// SoftBreak is name, escaped, wrapping between its dotted parts. For text
+// only: an attribute (title=) takes the name itself.
+func (s *Helper) SoftBreak(name string) template.HTML {
+	return template.HTML(softBreaks.Replace(template.HTMLEscapeString(name)))
+}
+
 func (s *Helper) Dev() bool {
 	return gin.Mode() == "debug"
 }

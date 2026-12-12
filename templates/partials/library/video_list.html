@@ -9,9 +9,9 @@
 {{/* The filters match nothing in a section that has titles (an empty section
      gets the page's own empty state instead). Reset keeps the sort: it is
      not a filter. */}}
-<div class="text-center py-16">
+<div class="bg-base-200/50 rounded-xl p-10 text-center">
     <p class="text-sm text-w-sub mb-4">{{ t $.Ctx.Lang "library.filterEmpty" }}</p>
-    <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL" href="{{ langPath $.Ctx.Lang $.Ctx.Path }}?sort={{ printf "%d" $.Ctx.Data.Args.Sort }}" data-async-target="main">{{ t $.Ctx.Lang "library.filterReset" }}</a>
+    <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30" href="{{ langPath $.Ctx.Lang $.Ctx.Path }}?sort={{ printf "%d" $.Ctx.Data.Args.Sort }}" data-async-target="main">{{ t $.Ctx.Lang "library.filterReset" }}</a>
 </div>
 {{ else }}
 <div class="isolate grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -41,7 +41,7 @@
                 {{ if . | hasVideoID }}
                 {{/* Watched toggle (top-right) */}}
                 {{ if .UserWatched }}
-                <form method="post" enctype="multipart/form-data"
+                <form class="group-data-[bulk-on]/bulk:invisible" method="post" enctype="multipart/form-data"
                       action="{{ langPath $.Ctx.Lang (printf "/library/%s/%s/unmark" (. | getVideoType) (. | getVideoID)) }}"
                       data-async-target="main" data-async-no-scroll="true" data-async-push-state="false"
                       onclick="event.stopPropagation()">
@@ -51,7 +51,7 @@
                     </button>
                 </form>
                 {{ else }}
-                <form method="post" enctype="multipart/form-data"
+                <form class="group-data-[bulk-on]/bulk:invisible" method="post" enctype="multipart/form-data"
                       action="{{ langPath $.Ctx.Lang (printf "/library/%s/%s/mark" (. | getVideoType) (. | getVideoID)) }}"
                       data-async-target="main" data-async-no-scroll="true" data-async-push-state="false"
                       onclick="event.stopPropagation()">
@@ -65,7 +65,7 @@
                 {{ end }}
                 {{/* Rating badge (top-left) */}}
                 {{ if .UserRating }}
-                <form method="get" action="{{ langPath $.Ctx.Lang $.Ctx.Path }}"
+                <form class="group-data-[bulk-on]/bulk:invisible" method="get" action="{{ langPath $.Ctx.Lang $.Ctx.Path }}"
                       data-async-target="main" data-async-no-scroll="true" data-async-push-state="false"
                       onclick="event.stopPropagation()">
                     <input type="hidden" name="rate-form" value="true" />
@@ -79,7 +79,7 @@
                     </button>
                 </form>
                 {{ else }}
-                <form method="get" action="{{ langPath $.Ctx.Lang $.Ctx.Path }}"
+                <form class="group-data-[bulk-on]/bulk:invisible" method="get" action="{{ langPath $.Ctx.Lang $.Ctx.Path }}"
                       data-async-target="main" data-async-no-scroll="true" data-async-push-state="false"
                       onclick="event.stopPropagation()">
                     <input type="hidden" name="rate-form" value="true" />
@@ -119,10 +119,12 @@
         </div>
     </a>
     {{/* Select mode (partials/bulk_select.html): the whole card toggles,
-         over the watched and rating badges. Outside the anchor -- a checkbox
-         inside <a> would navigate on toggle. */}}
+         and the watched and rating badges hide (as a row's slot and
+         chevron do), so the box has the corner to itself; its white edge,
+         the 18+ badge's, shows on a dark poster. Outside the anchor -- a
+         checkbox inside <a> would navigate on toggle. */}}
     <label class="hidden group-data-[bulk-on]/bulk:block absolute inset-0 z-20 rounded-xl cursor-pointer has-[:checked]:ring-2 has-[:checked]:ring-w-purple has-[:checked]:bg-w-purple/10">
-        <input type="checkbox" class="js-bulk-box checkbox checkbox-sm absolute top-2 left-2 bg-base-100/80" value="{{ .ResourceID }}" aria-label="{{ . | getTitle }}" />
+        <input type="checkbox" class="js-bulk-box checkbox absolute top-2 left-2 bg-base-100/80 border-white/70" value="{{ .ResourceID }}" aria-label="{{ . | getTitle }}" />
     </label>
     </div>
     {{ end }}

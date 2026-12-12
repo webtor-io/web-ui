@@ -1,6 +1,7 @@
 package library
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -10,18 +11,44 @@ import (
 	"github.com/webtor-io/web-ui/services/web"
 )
 
-// A clip's row: its frame, its name without the file's extension, and its
-// host; a direct link's: the name as it is and the host, no frame.
+// slotRe finds a row's leading slot and the kind_icon in it.
+var slotRe = regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5">(<svg.*?</svg>)</span>`)
+
+// rowIcons names the kind_icon of each row's slot, in order, by its path.
+func rowIcons(t *testing.T, out string) (kinds []string) {
+	t.Helper()
+	paths := map[string]string{"torrent": `<path d="m6 15-4-4`, "upload": `d="M3 16.5v2.25`, "link": `d="M13.19 8.688`, "post": `d="M21 12a9 9 0 1 1-18 0`}
+	for _, m := range slotRe.FindAllStringSubmatch(out, -1) {
+		kind := "?"
+		for k, p := range paths {
+			if strings.Contains(m[1], p) {
+				kind = k
+			}
+		}
+		kinds = append(kinds, kind)
+	}
+	return
+}
+
+// A clip's row: its frame over the play icon, its name without the file's
+// extension, and its host; a direct link's: the chain and the name as it
+// is. The host goes on a line of its own on a phone, so no " ·" ends a line.
 func TestLibraryClipAndLinkRows(t *testing.T) {
 	added := time.Now().Add(-time.Hour)
 	clip := &models.Library{ResourceID: testClip, CreatedAt: added, Torrent: &models.TorrentResource{Name: "A walk in the park.mp4", SizeBytes: 1 << 20, FileCount: 1, LinkKind: models.LinkKindClip, LinkHost: "video.example"}}
 	link := &models.Library{ResourceID: testLink, CreatedAt: added, Torrent: &models.TorrentResource{Name: "notes.v2.pdf", SizeBytes: 1 << 20, FileCount: 1, LinkKind: "direct", LinkHost: "files.example"}}
-	// The frame's slot outlives the image: without a frame the name stays in
-	// place and the select box covers the slot, not the name.
-	frame := `<div class="w-16 aspect-video rounded bg-base-300 shrink-0 group-data-[bulk-on]/bulk:invisible"><img src="/lib/poster/` + testClip + `/96.jpg" alt="" loading="lazy" onerror="this.remove()"`
+	// The frame lies over the play icon in the slot: a frame that fails to
+	// load removes itself and leaves the icon, not an empty slab.
+	frame := regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5"><svg[^>]*>.{0,80}d="M21 12a9 9 0 1 1-18 0.*?</svg></span>\s*<img src="/lib/poster/` + testClip + `/96.jpg" alt="" loading="lazy" onerror="this.remove\(\)" class="absolute inset-0 size-full object-cover">\s*</span>`)
+	host := func(h string) string {
+		return `<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">` + h + `</span></div>`
+	}
 
 	out := libraryPage(t, shared.SectionTypeClips, models.LibraryCounts{All: 1, Links: 1, Clips: 1}, clip)
-	for _, want := range []string{frame, `>A walk in the park</div>`, `aria-label="A walk in the park"`, ` · video.example</div>`} {
+	if !frame.MatchString(out) {
+		t.Error("clips: no frame over the play icon in the slot")
+	}
+	for _, want := range []string{`title="A walk in the park">A walk in the park</div>`, `aria-label="A walk in the park"`, host("video.example")} {
 		if !strings.Contains(out, want) {
 			t.Errorf("clips: no %s", want)
 		}
@@ -31,10 +58,16 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	}
 
 	out = libraryPage(t, shared.SectionTypeLinks, models.LibraryCounts{All: 2, Links: 2, Clips: 1}, clip, link)
-	for _, want := range []string{frame, `>notes.v2.pdf</div>`, ` · files.example</div>`, ` · video.example</div>`} {
+	if !frame.MatchString(out) {
+		t.Error("links: no frame over the play icon in the clip's slot")
+	}
+	for _, want := range []string{`>notes.<wbr>v2.<wbr>pdf</div>`, host("files.example"), host("video.example")} {
 		if !strings.Contains(out, want) {
 			t.Errorf("links: no %s", want)
 		}
+	}
+	if got := rowIcons(t, out); strings.Join(got, " ") != "post link" {
+		t.Errorf("links: slot icons %v, want [post link]", got)
 	}
 	if n := strings.Count(out, "<img "); n != 1 {
 		t.Errorf("links: %d images, want the clip's alone", n)
@@ -51,6 +84,37 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	tor.Torrent.FileCount = 3
 	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); !strings.Contains(out, " · 3 files · ") {
 		t.Error("torrent row: no \" · 3 files · \"")
+	}
+}
+
+// Every row of every tab has the one slot, so the names line up, and its
+// icon says what the row is: a torrent's magnet, an upload, a link, a
+// clip's play. A long dotted name wraps inside the clamp, and the whole of
+// it is in the title.
+func TestLibraryRowSlots(t *testing.T) {
+	added := time.Now().Add(-time.Hour)
+	long := "Some.Very.Long.Release.Name.2026.1080p.WEB-DL.DDP5.1.H.264-GROUP.mkv"
+	rows := []any{
+		&models.Library{ResourceID: testTorrent, CreatedAt: added, Torrent: &models.TorrentResource{Name: long}},
+		&models.Library{ResourceID: testUpload, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Photos"}},
+		&models.Library{ResourceID: testLink, CreatedAt: added, Torrent: &models.TorrentResource{Name: "notes.pdf", LinkKind: "direct"}},
+		&models.Library{ResourceID: testClip, CreatedAt: added, Torrent: &models.TorrentResource{Name: "c.mp4", LinkKind: models.LinkKindClip}},
+	}
+	out := libraryPage(t, shared.SectionTypeAll, models.LibraryCounts{All: 4, Torrents: 1, Uploads: 1, Links: 2, Clips: 1}, rows...)
+	if got := rowIcons(t, out); strings.Join(got, " ") != "torrent upload link post" {
+		t.Errorf("slot icons %v, want [torrent upload link post]", got)
+	}
+	// It wraps at its dots, not mid-word; the title keeps it whole.
+	soft := strings.ReplaceAll(long, ".", ".<wbr>")
+	if want := `<div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors" title="` + long + `">` + soft + `</div>`; !strings.Contains(out, want) {
+		t.Errorf("no %s", want)
+	}
+	// Select mode: the box sits on the slot, the chevron goes.
+	if n := strings.Count(out, `<span class="size-10 grid place-items-center"><input type="checkbox" class="js-bulk-box`); n != 4 {
+		t.Errorf("%d boxes on a slot, want 4", n)
+	}
+	if n := strings.Count(out, `shrink-0 transition-colors group-data-[bulk-on]/bulk:invisible"`); n != 4 {
+		t.Errorf("%d chevrons hidden in select mode, want 4", n)
 	}
 }
 
