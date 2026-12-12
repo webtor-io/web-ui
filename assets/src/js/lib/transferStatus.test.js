@@ -16,7 +16,7 @@ global.window = dom.window;
 global.document = dom.window.document;
 
 const {
-    present, applyView, bindBlock, paintBar, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
+    present, applyView, bindBlock, paintBar, forPhase, focusBadgeMode, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
     playing, holesMask, playerLabel, playerCause,
     keepBox, newBoxMemory, applyKeptBox, boxDismissed, dismissBox, dismissedAt, BOX_GOES, BOX_QUIET_HINTS, DISMISS_KEY, DISMISS_MS,
 } = await import('./transferStatus.js');
@@ -207,6 +207,56 @@ test('focus stays in the block across chain → badge → chain', () => {
     const after = Array.from(block.querySelectorAll('*'));
     assert.equal(after.length, before.length);
     assert.ok(after.every((el, i) => el === before[i]), 'the same nodes');
+});
+
+// A link nothing moves for draws no pill (tone none: laid out, unseen, so it
+// cannot be focused in a browser): the block itself holds the focus the
+// chain had, and gives it back when the chain returns.
+test('focus stays in the block when the badge it gives way to is unseen (tone none)', () => {
+    const { block, refs } = page(LINK_PAGE);
+    const idle = structuredClone(byDesign.source_cached);
+    idle.status.view.badge.tone = 'none';
+    render(refs, byDesign.source_caching);
+    const before = Array.from(block.querySelectorAll('*'));
+    refs.toggle.focus();
+    render(refs, idle);
+    assert.equal(refs.badge.el.getAttribute('data-tone'), 'none');
+    assert.equal(document.activeElement, block, 'the block took it, not the unseen badge');
+    assert.equal(block.getAttribute('tabindex'), '-1', 'focusable for it, no tab stop');
+    render(refs, idle);
+    assert.equal(document.activeElement, block, 'and keeps it');
+    render(refs, byDesign.source_caching);
+    assert.equal(document.activeElement, refs.toggle, 'back on the chain');
+    const after = Array.from(block.querySelectorAll('*'));
+    assert.ok(after.length === before.length && after.every((el, i) => el === before[i]), 'the same nodes');
+    // Focusable only while it holds focus: a click on its text afterwards
+    // does not focus it, and the next chain moves nobody's focus.
+    assert.equal(block.hasAttribute('tabindex'), false, 'the tabindex went with the focus');
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    render(refs, idle);
+    block.focus();
+    assert.equal(document.activeElement, outside, 'the block is no click target for focus');
+    render(refs, byDesign.source_caching);
+    assert.equal(document.activeElement, outside, 'focus elsewhere stays there');
+    outside.remove();
+});
+
+// Where focus goes in badge mode (focusBadgeMode, keepFocus's and the ×'s
+// one answer): the badge, or the block when the badge is unseen (tone none).
+test('focusBadgeMode: the badge, or the block for an unseen badge', () => {
+    const { block, refs } = page(LINK_PAGE);
+    render(refs, byDesign.source_cached);
+    assert.equal(focusBadgeMode(refs), refs.badge.el);
+    assert.equal(document.activeElement, refs.badge.el);
+    const idle = structuredClone(byDesign.source_cached);
+    idle.status.view.badge.tone = 'none';
+    render(refs, idle);
+    assert.equal(focusBadgeMode(refs), block);
+    assert.equal(document.activeElement, block);
+    refs.badge.el.focus();
+    assert.equal(block.hasAttribute('tabindex'), false, 'the first blur takes the tabindex');
 });
 
 // The details popover belongs to the chain: when the chain gives way to the
@@ -449,6 +499,29 @@ test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
         assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', st.design);
         assert.equal(refs.bar.getAttribute('data-tone'), 'flow', st.design);
         assert.equal(refs.cells.length, 256, st.design);
+    }
+});
+
+// A player that never started (2026-12 audit): while the page prepares --
+// nothing has reached the viewer -- a link's whole file in the cache drew a
+// full bar next to "waiting for data". Then the divider; a bar with holes, the
+// cache filling, stays; and the full bar is back once the player plays.
+test('preparing: a full bar is the divider, a partial one stays', () => {
+    const st = byDesign.source_cached;
+    const full = btoa(String.fromCharCode(...new Array(256).fill(255)));
+    const half = btoa(String.fromCharCode(...new Array(256).fill(255).map((b, i) => (i < 128 ? b : 0))));
+    const { refs } = page(LINK_PAGE);
+    const prep = forPhase(st.status.view, 'preparing');
+    assert.equal(prep.preparing, true);
+    paintBar(refs, prep, { ...st.status, pieces: full });
+    assert.equal(refs.bar.getAttribute('data-mode'), 'divider', 'whole, nothing reached the viewer');
+    paintBar(refs, prep, { ...st.status, pieces: half });
+    assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', 'what the wait is made of');
+    for (const phase of ['paused', 'idle', 'none']) {
+        const v = forPhase(st.status.view, phase);
+        assert.ok(!v.preparing, phase);
+        paintBar(refs, v, { ...st.status, pieces: full });
+        assert.equal(refs.bar.getAttribute('data-mode'), 'pieces', phase);
     }
 });
 

@@ -7120,6 +7120,51 @@ test('a held manifest does not hide a real error: MediaError 4 that holds for th
     assert.deepEqual([ev[0].data.why, ev[0].data.err, ev[0].data.path], ['error', 4, 'hlsjs']);
 });
 
+// The verdict reaches the page from the element, bubbling (app/action.js: the
+// slow-start box under the log). "slow" for any player, an error included --
+// a slow swarm is legitimate, so 30 s bring ways on, not an error -- and
+// "failed" only for the transcoder's restart after nginx-vod refused the
+// stream (decode-declaration.js markVodRescue), dead on an error. The file
+// is found as the player's restarts find it (stream-restart.js itemOf): the
+// server puts data-item-id on the element only where the player may restart
+// it, and the transcoder's start after the rescue often is no such start --
+// the subtitles dialog ("item" in the fixture) names the file always.
+const { markVodRescue } = await import('./decode-declaration.js');
+for (const c of [
+    { name: '"slow"', item: 'item-plain', rescue: null, want: 'slow' },
+    { name: '"failed" for the transcoder\'s restart', item: 'item-rescued', rescue: 'item-rescued', want: 'failed' },
+    { name: '"failed" for the restart whose element names no file', item: null, rescue: 'item', want: 'failed' },
+]) {
+    test(`player-dead on the element, bubbling: ${c.name}`, async (t) => {
+        withHeldRequests(t);
+        const p = await mountPlayer((page) => {
+            sessionPlayer(page);
+            if (c.item) page.video.setAttribute('data-item-id', c.item);
+            else page.video.removeAttribute('data-item-id');
+        });
+        if (c.rescue) markVodRescue(window, { resourceId: 'res', itemId: c.rescue });
+        // The page's memory of rescues lives on window: no later test's
+        // start of "item" may carry vod_codecs.
+        t.after(() => { if (window.__wtDecode) window.__wtDecode.vodRescued = {}; });
+        const heard = [];
+        const listen = (e) => heard.push([e.type, e.detail && e.detail.verdict]);
+        document.addEventListener('player-dead', listen);
+        document.addEventListener('player-revived', listen);
+        t.after(() => {
+            document.removeEventListener('player-dead', listen);
+            document.removeEventListener('player-revived', listen);
+        });
+        mockClock(t, () => {
+            playAsked(p);
+            Object.defineProperty(p.video, 'error', { value: { code: 4 }, configurable: true });
+            p.video.dispatchEvent(new dom.window.Event('error'));
+            tickBy(t, 32000);
+        });
+        assert.deepEqual(heard, [['player-dead', c.want]]);
+        assert.equal(verdicts(p).length, 1, 'and the Umami event, as before');
+    });
+}
+
 // The give-up after a held manifest is the card's: no verdict stands in front
 // of it (stream-restart.js blocked). A 4xx gives up at once
 // (network-recovery.js); every give-up goes through the same policy.

@@ -302,3 +302,18 @@ test('a paused hint on screen at the press stays through it; one that comes up a
     clearBusy(stream);
     assert.equal(hidden(), false, 'the press over: said');
 });
+
+// The cap card in the player (player.css .wt-cap-card.tx-pbox) is the plan
+// box with the status block's compact rules (style.css), and its own narrow
+// padding: both switch at one width, or between the two the card gets the
+// compact box without its padding (2026-12: the block's switch moved from
+// 670 to 685 and the card's stayed).
+test('the cap card\'s narrow rule switches where the block\'s compact rules do', () => {
+    const container = (rules, sel) => {
+        const r = rules.find((x) => x.sel === sel && x.at.some((a) => a.startsWith('@container')));
+        return r && r.at.find((a) => a.startsWith('@container'));
+    };
+    const block = container(STYLE, '.tx-cap');
+    assert.match(block || '', /max-width/, 'the compact chain\'s rule');
+    assert.equal(container(PLAYER, '.wt-cap-card.tx-pbox'), block);
+});

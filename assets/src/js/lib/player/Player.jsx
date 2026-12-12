@@ -20,7 +20,7 @@ import { creditsStart, cuesOfLoadedTracks, parseVttTimings, timingSourceURL, cre
 import { track, settled } from './player-telemetry';
 import { reportCodecSupport, whenPlaying, sourceCodec, playbackPath, watchPlaybackQuality } from './codec-support';
 import { createPassthroughGuard, createAudioGuard, fallbackToOldRoute, fallbackAudio, fallbackToTranscoder, restartFallback, startAudioClass } from './passthrough.js';
-import { clearPendingFallback, declaresAudio } from './decode-declaration.js';
+import { clearPendingFallback, declaresAudio, vodRescueFor } from './decode-declaration.js';
 import { reportReleaseCheck } from '../discover/release-check.js';
 import { applySubtitleSelection, isEmbedded, readSelection, selectionHolds } from './subtitle-apply.js';
 import { readTracks, resolveSubtitleLevel } from './subtitle-telemetry.js';
@@ -52,11 +52,11 @@ import { getLang } from '../i18n';
 import { shareResource } from '../share/share';
 import '../../../styles/player.css';
 import { readStreamUrl } from './stream-url.js';
-import { createDeadPlayerWatch } from './dead-player.js';
+import { createDeadPlayerWatch, DEAD_EVENT, startVerdict } from './dead-player.js';
 import { loopGivesUp } from './fragment-loop.js';
 import { createVodGuard, isVodStream, composeGuards } from './vod-guard.js';
 import {
-    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart,
+    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart, itemOf,
 } from './stream-restart.js';
 
 let _currentPlayer = null;
@@ -531,7 +531,11 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     }
 
     // A player that never starts says so (dead-player.js): an Umami event,
-    // nothing the viewer sees. A restart a guard has begun is the guard's.
+    // and the same word as an event on the element, bubbling to the job's
+    // view (app/action.js: the slow-start box under the log, 2026-12) --
+    // player-dead with its verdict (startVerdict: failed only for the
+    // transcoder's restart after nginx-vod's refusal), player-revived. A
+    // restart a guard has begun is the guard's.
     // Nor one the stream restart has taken over (stream-restart.js engaged:
     // a restart gone out, its card up or waiting, a restart waiting for the
     // grace popup): that player is not dead, it is being replaced or has
@@ -547,7 +551,19 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 || (audioGuardRef.current && audioGuardRef.current.done)
                 || (vodGuardRef.current && vodGuardRef.current.done)
                 || (recoverPolicyRef.current && recoverPolicyRef.current.engaged)),
-            track,
+            track: (name, data) => {
+                track(name, data);
+                // The file by itemOf, not the element alone: the server
+                // puts data-item-id on it only where the player may restart
+                // it (StreamContent.PlayerRestarts), and the transcoder's
+                // start after the rescue is often not such a start -- the
+                // subtitles dialog always names it.
+                const rescued = vodRescueFor(window, { resourceId: videoEl.dataset.resourceId, itemId: itemOf(videoEl, trackContainer, document) });
+                const detail = name === DEAD_EVENT ? { verdict: startVerdict(data && data.why, rescued) } : null;
+                try {
+                    videoEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+                } catch (e) { /* the page goes on */ }
+            },
         });
         deadWatchRef.current = w;
         return w.dispose;

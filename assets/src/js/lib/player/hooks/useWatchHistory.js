@@ -72,6 +72,9 @@ export function useWatchHistory(videoRef, { resourceID, path, currentTime, durat
                 return null;
             })
             .then(data => {
+                // Nothing saved is 200 {} (handlers/watch_history
+                // positionBody; a 404 before 2026-12), 204 to a viewer
+                // without an account (no JSON: the catch): no position.
                 if (data && worthSaving(data.position) && data.duration > 0) {
                     // Don't resume a finished file: 90%, or past the credits
                     // as the server saw them (models.IsWatched).

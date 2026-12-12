@@ -137,7 +137,8 @@ opened with `showModal()`, like `#subtitles`, `#embed` and the grace popup. The 
 the screen over DaisyUI's dimmed backdrop, never cut by the player's rounded `overflow:hidden` frame
 (it was, inside the player — the owner's stage screenshot, 2026-09-26), and over a fullscreen player
 (the top layer is above the fullscreen element). The dialog is the box's size container: side by side
-from 670 px of screen, the text over a full-width 44 px button below that. **The card is the page's,
+from 685 px of screen (the status block's compact switch, style.css; 670 until 2026-12), the text over a
+full-width 44 px button below that, with the card's own padding (player.css) switching at the same width. **The card is the page's,
 not the player's**: a Preact root of its own on `<body>` (`BufferingLabel.jsx` `openCapCard`), its
 state the document's (open is "`.wt-cap-card-host` is on the page", a change is a `player_cap_card`
 event on `window`). Rendered inside the player it went with it: moving to the next file destroys the
@@ -735,6 +736,19 @@ One `player-dead` per player, when any of three holds 30 s after the request:
 fallback has no other event to be counted per class by — see "Watching the audio after the
 rollout"); `player-revived` follows if it plays after all, with the same `route` and `audio` —
 their count is the rule's error.
+The viewer hears it too (2026-12; before, the 30 s were telemetry only: an endless spinner over
+"Starting the player", every step `done`). The watch's events are also dispatched on the element,
+bubbling (`Player.jsx`): `player-dead` with `detail.verdict` (`dead-player.js` `startVerdict`) and
+`player-revived`. The job's view (`app/action.js`) shows the file card's slow-start box, the log's
+next sibling (`partials/file.html` `data-slow-start`): "Playback is taking long to start" under the
+spinner, which goes on, and three ways on -- the file's Download with its size, Watch again (both
+`<button form=…>` of the card's own forms, `button.html` ids) and the report form (Umami
+`player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is legitimate
+(owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was refused
+(`vodRescueFor`) that dies on `error` or `recovering`: then the log's running step is marked failed
+with "Playback could not start in the browser" (`sdk.error`), or the box says it where the player is
+already shown. The box goes when the player shows, revives, or a new job takes the log. While the page
+prepares, a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of

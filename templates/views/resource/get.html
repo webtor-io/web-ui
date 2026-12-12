@@ -99,7 +99,7 @@
      the chip ("static" on the details): the panel takes the column's width
      wherever the chip sits. The label is decorative and gone below sm, where
      the chip's title still says "source: <host>". Called with the view
-     context; nothing for a torrent. */}}
+     context; for a torrent nothing, but a demo page item's page line. */}}
 {{ define "resource/link_source" }}
 {{- with .Data.Resource.Link }}
                 <div class="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-2 text-sm">
@@ -118,6 +118,12 @@
                     </details>
                 </div>
 {{- end }}
+{{- /* A demo page item (DEMO_EXAMPLES kind page) is a torrent whose page the
+     menu opened: the page it came from, by host, or nothing on the item's
+     page said what the demo showed (2026-12 audit). */}}
+{{- with .Data.Demo }}{{ with .PageHost }}
+                <p class="mb-2 text-sm text-w-muted" data-demo-page>{{ tp $.Lang "home.demo.fromPage" "Host" . }}</p>
+{{- end }}{{ end }}
 {{ end }}
 {{ define "resource/torrent_magnet_split" }}
                     {{- /* No magnet (an upload): no .torrent, no magnet, no report
@@ -131,7 +137,8 @@
                     {{- if .Data.Link }}
                     <div class="md:ml-auto shrink-0 max-w-full flex items-stretch">
                         <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan shrink whitespace-normal sm:whitespace-nowrap h-auto min-h-8 py-1.5 text-left leading-snug" data-umami-event="report-problem">
-                            {{ t .Ctx.Lang "link.reportProblem" }}
+                            {{- /* A post's video is not "this file" to its viewer, and the long ru label ran to two lines on a phone: the short one there (owner, 2026-12). */}}
+                            {{ if .Data.IsClip }}{{ t .Ctx.Lang "resource.reportShort" }}{{ else }}{{ t .Ctx.Lang "link.reportProblem" }}{{ end }}
                         </a>
                     </div>
                     {{- else if .Data.MagnetURI }}
@@ -312,11 +319,21 @@
     {{ end }}
 
     {{ with .Data }}
-    <div class="hidden sm:inline-flex badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-        </svg>
-        {{ if .Resource.Link }}{{ t $.Lang "link.badge" }}{{ else if uploadOwned .Resource.ID }}{{ t $.Lang "resource.upload" }}{{ else if . | isEnrichedMovie }}{{ t $.Lang "resource.movie" }}{{ else if . | isEnrichedSeries }}{{ t $.Lang "resource.series" }}{{ else }}{{ t $.Lang "resource.torrent" }}{{ end }}
+    {{- /* What the resource is, with its own icon: the download arrow it wore
+         made the chip read as a "download" button (2026-12 audit). A post's
+         video names its platform, the label from the platform list by the
+         link's host (never a name in the code); a platform the site does not
+         name leaves "Post" alone. */}}
+    {{- $kind := "torrent" }}{{ $label := t $.Lang "resource.torrent" }}
+    {{- if .Resource.Link }}
+        {{- if .Resource.IsClip }}{{ $kind = "post" }}{{ $label = t $.Lang "link.badgePost" }}{{ with platformLabel .Resource.Link.Host }}{{ $label = printf "%s · %s" $label . }}{{ end }}
+        {{- else }}{{ $kind = "link" }}{{ $label = t $.Lang "link.badge" }}{{ end }}
+    {{- else if uploadOwned .Resource.ID }}{{ $kind = "upload" }}{{ $label = t $.Lang "resource.upload" }}
+    {{- else if . | isEnrichedMovie }}{{ $kind = "movie" }}{{ $label = t $.Lang "resource.movie" }}
+    {{- else if . | isEnrichedSeries }}{{ $kind = "series" }}{{ $label = t $.Lang "resource.series" }}{{ end }}
+    <div class="hidden sm:inline-flex badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase" data-resource-kind="{{ $kind }}">
+        <span class="w-3.5 h-3.5 shrink-0">{{ template "kind_icon" $kind }}</span>
+        {{ $label }}
     </div>
 
     <!-- Torrent header card -->
@@ -420,9 +437,13 @@
                     {{ if or .Movie .Series }}
                     {{- /* The pair is btn-sm on a phone, btn-xs from sm, as Discover's
                          (user_video_status/*_button.html, StreamModal.jsx): 24 px
-                         was too small a tap. */}}
-                    <div class="flex items-center gap-2 mt-2 mb-3">
-                        <div class="join">
+                         was too small a tap. Stacked, the buttons of one width,
+                         where the column is narrower than 15rem: side by side they
+                         take up to 233 px (ru; 145-213 in the rest), and the phone
+                         column beside the poster is 220 px at 390 and 150 at 320 --
+                         they ran past the card (2026-12 audit). */}}
+                    <div class="@container flex items-center gap-2 mt-2 mb-3">
+                        <div class="join @max-[15rem]:join-vertical @max-[15rem]:[&_.btn]:w-full">
                             <div id="watched-button" data-async-layout="{{`{{ if .Data.Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}`}}">
                                 {{ if .Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}
                             </div>
@@ -446,10 +467,10 @@
                     {{ with .Directors }}<p class="line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.director" }}:</span> {{ range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n }}{{ end }}</p>{{ end }}
                     {{ with .Creators }}<p class="line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.creator" }}:</span> {{ range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n }}{{ end }}</p>{{ end }}
                     {{ with .Cast }}
-                    {{/* The first four names, two lines at most so a phone header stays short; the photo strip opens in place (owner, 2026-10-23). A closed <details> is not rendered, so its lazy photos are not fetched until it opens. A portrait grows upward on hover (the name stays); the strip's top and side padding is that growth, so the scroll box does not clip it. */}}
+                    {{/* The first four names, two lines at most so a phone header stays short; the photo strip opens in place (owner, 2026-10-23). A closed <details> is not rendered, so its lazy photos are not fetched until it opens. A portrait grows upward on hover (the name stays); the strip's top and side padding is that growth, so the scroll box does not clip it. No negative margin to take the side padding back (2026-12): beside the floated poster it did nothing, and under it the strip ran 8 px past the poster's edge into the card's padding -- the portraits now start 12 px in from the text in both places (docs/uikit.html §15). */}}
                     <details class="group">
                         <summary class="flex items-end gap-1 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span class="min-w-0 line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.cast" }}:</span> <span class="group-open:hidden">{{ range $i, $m := . }}{{ if lt $i 4 }}{{ if $i }}, {{ end }}{{ $m.Name }}{{ end }}{{ end }}</span></span><span class="shrink-0 text-w-cyan transition-transform group-open:rotate-90" aria-hidden="true">▸</span></summary>
-                        <div class="flex gap-3 overflow-x-auto pt-4 pb-1 px-2 -mx-2">
+                        <div class="flex gap-3 overflow-x-auto pt-4 pb-1 px-2">
                             {{ range . }}
                             <div class="w-20 shrink-0 text-center">
                                 <div class="relative w-18 h-27 mx-auto rounded-lg overflow-hidden transition-transform duration-200 origin-bottom hover:scale-115 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 grid place-items-center">
@@ -476,12 +497,12 @@
                     <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
-                        <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                        <div id="pledge-button" class="shrink-0 max-w-full max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
                         {{- template "resource/upload_actions" $ }}
-                        <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
@@ -561,12 +582,12 @@
                     <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
-                        <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                        <div id="pledge-button" class="shrink-0 max-w-full max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
                         {{- template "resource/upload_actions" $ }}
-                        <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}

@@ -270,6 +270,14 @@ func (s *Helper) PlatformNames(sep string) string {
 	return strings.Join(labels, sep)
 }
 
+// PlatformLabel: the label of the platform a post's host belongs to, while
+// the site names it (platforms.List ByHost); "" for none.
+// Template usage: {{ with platformLabel .Host }}
+func (s *Helper) PlatformLabel(host string) string {
+	site, _ := s.sites.ByHost(host)
+	return site.Label
+}
+
 // DemoExamples: the items of the "Try the demo" menu, in DEMO_EXAMPLES order,
 // those this instance opens: a torrent always, a page or a file with LINKS, a
 // post with LINKS while the site names its platform (the list, live), its

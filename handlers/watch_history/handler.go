@@ -138,14 +138,20 @@ func (h *Handler) getPosition(c *gin.Context) {
 		return
 	}
 
-	if wh == nil {
-		c.Status(http.StatusNotFound)
-		return
-	}
+	c.JSON(http.StatusOK, positionBody(wh))
+}
 
-	c.JSON(http.StatusOK, &PositionResponse{
+// positionBody is GET's answer: the saved position, or {} for none. Nothing
+// saved is the ordinary case of a first watch, not a missing resource: its
+// 404 was a red line in every new viewer's console (2026-12 audit). The
+// player takes an answer without a position as none (useWatchHistory.js).
+func positionBody(wh *models.WatchHistory) any {
+	if wh == nil {
+		return struct{}{}
+	}
+	return &PositionResponse{
 		Position: wh.Position,
 		Duration: wh.Duration,
 		Watched:  wh.Watched,
-	})
+	}
 }

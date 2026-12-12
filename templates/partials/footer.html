@@ -1,6 +1,10 @@
 {{ define "footer"}}
     <footer class="bg-base-200 border-t border-w-line">
-        <div class="grid gap-8 grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] p-10 max-w-[1100px] mx-auto">
+        {{- /* Below sm two columns of ~139 px at 390: a long word ran past its
+             column ("конфиденциальности", 7 px; de "Rückerstattungsrichtlinie"
+             more). The side padding narrows there, and a word that still does
+             not fit is hyphenated (the page's lang) or broken (2026-12 audit). */}}
+        <div class="grid gap-8 grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] px-6 py-10 sm:p-10 max-sm:hyphens-auto max-sm:break-words max-w-[1100px] mx-auto">
             <aside>
                 <a href="{{ langPath $.Lang "/" }}" data-async-target="main" class="font-logo text-[1.4rem] font-light no-underline">web<span class="text-w-pink">tor</span></a>
                 <p class="text-w-muted text-sm max-w-[280px] leading-relaxed mt-2">{{ t $.Lang "footer.description" }}</p>

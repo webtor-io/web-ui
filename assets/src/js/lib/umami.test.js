@@ -183,6 +183,28 @@ test('a link\'s resource page reaches Umami without its own token', async () => 
     assert.ok(!JSON.stringify(sent).includes(OWN));
 });
 
+// The resource page then takes the token out of the address
+// (historySeed.js dropOwnToken). That is the same page: no second pageview,
+// with the fragment a demo item's start carries (#action=stream) too.
+test('the own token taken out of the address counts no second pageview', async () => {
+    const { dropOwnToken } = await import('./historySeed.js');
+    const OWN = 'eyJhbGciOiJIUzI1NiJ9.eyJrZXkiOiJrIn0.c2lnbmF0dXJl';
+    for (const hash of ['#action=stream', '']) {
+        const { window, sent } = setup({ autoTrack: true });
+        await settle();
+        // As the async link pushes it: the whole href (progressLog.js redirectURL).
+        window.history.pushState({ url: `/ru/${HASH}?own=${OWN}&file=%2Fa.mkv` }, '', `https://webtor.io/ru/${HASH}?own=${OWN}&file=%2Fa.mkv${hash}`);
+        await new Promise(res => setTimeout(res, 400));
+        const views = () => sent.filter((s) => s.type === 'event' && !s.payload.name).length;
+        const before = views();
+        assert.equal(decodeURI(sent.at(-1).payload.url), `/ru/${HASH}?file=%2Fa.mkv`, 'the push counted, without the token');
+        assert.equal(dropOwnToken(window), true);
+        await new Promise(res => setTimeout(res, 400));
+        assert.equal(window.location.href, `https://webtor.io/ru/${HASH}?file=%2Fa.mkv${hash}`);
+        assert.equal(views(), before, `no pageview for dropping the token (${hash || 'no hash'})`);
+    }
+});
+
 test('every other page keeps its query', async () => {
     for (const [page, want] of [
         ['https://webtor.io/?utm_source=reddit&utm_medium=post', '/?utm_source=reddit&utm_medium=post'],

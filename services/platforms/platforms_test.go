@@ -72,7 +72,7 @@ func TestSitesFollowTheRules(t *testing.T) {
 	defer hook.Reset()
 	l, _, _ := open(t, text, door)
 	want := []Site{
-		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "example", Label: "Example", Slug: "example-video-downloader", Hosts: []string{"example.org"}},
 		{Name: "upper", Label: "Upper", Slug: "upper-video-downloader"},
 	}
 	if got := l.Sites(); !reflect.DeepEqual(got, want) {
@@ -102,7 +102,7 @@ func TestSitesFollowTheRules(t *testing.T) {
 
 	l, _, _ = open(t, text, "stage.example.org")
 	want = []Site{
-		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "example", Label: "Example", Slug: "example-video-downloader", Hosts: []string{"example.org"}},
 		{Name: "stage", Label: "Stage", Slug: "stage-video-downloader"},
 	}
 	if got := l.Sites(); !reflect.DeepEqual(got, want) {
@@ -125,7 +125,7 @@ func TestSiteNoun(t *testing.T) {
 		`{"name":"dash","enabled":true,"site":{"label":"Dash","slug":"dash-clip-downloader","noun":"short-clips"}}`,
 	), door)
 	want := []Site{
-		{Name: "example", Label: "Example", Slug: "example-video-downloader"},
+		{Name: "example", Label: "Example", Slug: "example-video-downloader", Hosts: []string{"example.org"}},
 		{Name: "clip", Label: "Clip", Slug: "clip-clip-downloader", Noun: "clips"},
 	}
 	if got := l.Sites(); !reflect.DeepEqual(got, want) {
@@ -146,6 +146,28 @@ func TestSiteNoun(t *testing.T) {
 				t.Errorf("logged %q: %q", v, s)
 			}
 		}
+	}
+}
+
+// A post's page names its platform by the address's host (the resource's
+// link.host): one of the rule's hosts, or a subdomain of one, while the site
+// names the platform. A host that only ends like one is not it.
+func TestSiteByHost(t *testing.T) {
+	l, _, _ := open(t, list(example, other,
+		`{"name":"off","enabled":false,"hosts":["off.example"],"site":{"label":"Off","slug":"off-video-downloader"}}`,
+	), door)
+	for host, want := range map[string]string{
+		"example.org": "Example", "www.example.org": "Example", "WWW.Example.ORG.": "Example",
+		"notexample.org": "", "example.org.evil.test": "", "off.example": "", "": "",
+	} {
+		s, ok := l.ByHost(host)
+		if ok != (want != "") || s.Label != want {
+			t.Errorf("%q: got %q %v, want %q", host, s.Label, ok, want)
+		}
+	}
+	var none *List
+	if _, ok := none.ByHost("example.org"); ok {
+		t.Error("a nil list names a platform")
 	}
 }
 

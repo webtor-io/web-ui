@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { cssRules, findRule } from '../test/css.mjs';
 
 // The status badge's one renderer (lib/statusBadge.js) against the server's
 // own markup: the resource page's block and the Vault page, both generated
@@ -172,5 +173,15 @@ test('every tone has its colour, every icon its glyph', () => {
     const icons = new Set(badges.map((b) => b.icon));
     assert.ok(tones.has('pink') && tones.has('vault') && tones.has('muted'), [...tones].join());
     for (const tone of tones) assert.ok(css.includes(`.tx-badge[data-tone="${tone}"]`), `no colour for tone ${tone}`);
+    // Tone none (statusview: a link nothing moves for) is in no fixture: the
+    // rule that hides it is pinned on its own -- unseen and not read out,
+    // and still laid out, so the row keeps its height.
+    const none = findRule(cssRules(new URL('../../styles/style.css', import.meta.url)), '.tx-badge[data-tone="none"]');
+    assert.ok(none, 'no rule for tone none');
+    assert.equal(none.visibility, 'hidden');
+    assert.ok(!('display' in none), 'laid out, not taken out');
+    // The block holding focus for it (transferStatus.js focusBadgeMode) is a
+    // container, not a control: no ring around the whole status.
+    assert.equal((findRule(cssRules(new URL('../../styles/style.css', import.meta.url)), '.tx[tabindex="-1"]:focus') || {}).outline, 'none');
     for (const icon of icons) assert.ok(document.getElementById(`tx-b-${icon}`), `no glyph for icon ${icon}`);
 });

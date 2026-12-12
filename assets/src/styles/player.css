@@ -944,8 +944,10 @@ button.wt-buffering-pill:focus-visible {
    own on <body>, so the next file's player does not take it away), and
    inherits the page's font and pointer as the status box does. The dialog
    is the card's size container: .tx-pbox's own @container rules
-   (style.css) lay the box out by the screen's width -- below 670 px the
-   compact box, the text over a full-width 44 px button. */
+   (style.css) lay the box out by the screen's width -- below 685 px the
+   compact box, the text over a full-width 44 px button. The rule below that
+   adjusts it switches at the same width (685 since 2026-12, when the
+   chain's switch moved for "Torrent cache"; style.css). */
 .wt-cap-dialog {
     container-type: inline-size;
 }
@@ -1015,7 +1017,7 @@ button.wt-buffering-pill:focus-visible {
 /* Narrow: the button full width, under the close button's column as well
    (the text keeps clear of the close button; the button, below it, need
    not). */
-@container (max-width: 669px) {
+@container (max-width: 684px) {
     .wt-cap-card.tx-pbox {
         padding: 14px 48px 14px 14px;
     }

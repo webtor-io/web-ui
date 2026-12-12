@@ -273,6 +273,8 @@ export function forPhase(view, phase) {
         ...resting,
         segs: [resting.segs[0], { ...resting.segs[1], speed: label, tone: phase === 'paused' ? 'pause' : 'off' }],
         details: { ...resting.details, rows: resting.details.rows.map((row) => row.key === 'you' ? { ...row, value: label } : row) },
+        // Nothing has reached the viewer yet (paintBar).
+        preparing: phase === 'preparing',
     };
 }
 
@@ -604,20 +606,41 @@ export function applyView(refs, view, pres, location) {
 // its details close with it, a plan box's button can go hidden; left to
 // the browser, focus fell to <body> -- a keyboard or screen-reader user
 // reading the details lost their place to a change they did not make, ten
-// seconds of stillness. The badge takes it then (tabindex -1: no tab stop
-// of its own) and hands it back to the chain when the chain returns.
+// seconds of stillness. It goes where focusBadgeMode puts it, and back to
+// the chain when the chain returns.
 function keepFocus(refs, before, mode) {
     const doc = refs.block.ownerDocument;
     const badge = refs.badge && refs.badge.el;
     const chain = refs.toggle;
     if (!badge || !chain) return;
     if (mode === 'chain') {
-        if (doc.activeElement === badge) chain.focus({ preventScroll: true });
+        if (doc.activeElement === badge || doc.activeElement === refs.block) chain.focus({ preventScroll: true });
         return;
     }
-    if (!before || before === badge || !refs.block.contains(before)) return;
+    if (!before || before === badge || before === refs.block || !refs.block.contains(before)) return;
     const gone = before === chain || (refs.details && refs.details.contains(before)) || !!before.closest('[hidden]');
-    if (gone) badge.focus({ preventScroll: true });
+    if (gone) focusBadgeMode(refs);
+}
+
+// focusBadgeMode: where focus that was in a block showing its badge goes --
+// the one answer for keepFocus and for the plan box's × (app/resource/
+// status.js onDismiss). The badge (tabindex -1: no tab stop of its own); or,
+// a badge with nothing to say (tone none, a link nothing moves for) being
+// unseen and unable to take focus, the block itself, focusable only while it
+// holds it: the tabindex goes with its first blur, so a click on the block's
+// text later does not focus it -- and the next chain does not then hand focus
+// to a toggle nobody chose. Returns where focus went.
+export function focusBadgeMode(refs) {
+    const badge = refs.badge && refs.badge.el;
+    if (badge && badge.getAttribute('data-tone') !== 'none') {
+        badge.focus({ preventScroll: true });
+        return badge;
+    }
+    const block = refs.block;
+    attr(block, 'tabindex', '-1');
+    block.addEventListener('blur', () => attr(block, 'tabindex', null), { once: true });
+    block.focus({ preventScroll: true });
+    return block;
 }
 
 function decodeBytes(b64) {
@@ -638,11 +661,17 @@ function decodeBytes(b64) {
 // the pulse: a piece being fetched that nobody has is not coming. The view
 // says whether to draw the bar and in which colour; without cells to draw,
 // the hairline divider.
+// While the page prepares (forPhase 'preparing': nothing has reached the
+// viewer), a bar with every cell full is the divider: a link's whole file in
+// the cache drew a finished bar right next to "waiting for data" (2026-12
+// audit, a player that never started). A partial bar -- the swarm filling the
+// cache -- stays: it is what the wait is made of.
 export function paintBar(refs, view, status) {
     if (!refs.bar) return;
     const want = !!(view.bar && view.bar.mode === 'pieces');
     const fill = want && status && status.pieces ? decodeBytes(status.pieces) : null;
-    const on = !!(fill && fill.length);
+    const whole = !!(fill && fill.every((b) => b === 255));
+    const on = !!(fill && fill.length) && !(view.preparing && whole);
     attr(refs.bar, 'data-mode', on ? 'pieces' : 'divider');
     attr(refs.bar, 'data-tone', (view.bar && view.bar.tone) || 'flow');
     if (!on || !refs.cellsHost) return;

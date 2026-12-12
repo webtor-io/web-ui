@@ -345,6 +345,17 @@ fixtures say `example.org`.
   for the torrents above and for a `file` or `post` item with its `id`. The
   menu never shows it (owner, 2026-12-09: the credit on the page is
   enough). No film titles in it.
+- **The page item says its page** (2026-12): a `page` item's resource is
+  a torrent, and nothing on it said the demo was "open a web page, get its
+  torrent" -- a line under the title says where it came from, by host
+  (`home.demo.fromPage`, "From a page on example.org",
+  `DemoExample.PageHost`, `www.` dropped).
+- **The clip ends on a next step** (owner, 2026-12): the clips are 10-14 s
+  and ended on a frozen frame. On an item's page a card under the player
+  (`partials/file.html` `data-demo-end`, `lib/demoEnd.js`) comes up at
+  `ended` and goes at `play`: "Try your own link" to the home page's field,
+  and for a guest "Sign in" (back to the item's page after). Umami
+  `demo-end` with `action` `own-link` / `sign-in`.
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.

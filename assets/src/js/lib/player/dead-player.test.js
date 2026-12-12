@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Hls from 'hls.js';
-import { createDeadPlayerWatch, sourceKind, DEAD_AFTER_MS, CHECK_EVERY_MS, DEAD_EVENT, REVIVED_EVENT, RECOVERY_STORM } from './dead-player.js';
+import { createDeadPlayerWatch, sourceKind, DEAD_AFTER_MS, CHECK_EVERY_MS, DEAD_EVENT, REVIVED_EVENT, RECOVERY_STORM, startVerdict } from './dead-player.js';
 
 // The element, as far as the watch reads it.
 function fakeVideo({ src = 'https://x.test/s/index.m3u8', route = '', decode, audioClass } = {}) {
@@ -586,4 +586,14 @@ test('player-dead says what armed it and whether the element was paused', () => 
     p.advance(DEAD_AFTER_MS + CHECK_EVERY_MS);
     assert.equal(dead(p.events)[0].data.by, 'play');
     assert.equal(dead(p.events)[0].data.paused, false);
+});
+
+// What the page says of a player-dead (app/action.js): "failed" only for the
+// transcoder's restart after nginx-vod's refusal, dead on an error or a
+// recovery storm; a quiet one there may be the transcoder's first segment.
+test('startVerdict: failed only for a rescue that errs or storms', () => {
+    assert.equal(startVerdict('error', true), 'failed');
+    assert.equal(startVerdict('recovering', true), 'failed');
+    assert.equal(startVerdict('quiet', true), 'slow');
+    for (const why of ['error', 'recovering', 'quiet', undefined]) assert.equal(startVerdict(why, false), 'slow', String(why));
 });

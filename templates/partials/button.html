@@ -32,7 +32,9 @@
      label longer than what is left ends in an ellipsis rather than crossing
      the border (at 360 px, beside the watched toggle: de, fr, es, cs, nl). */}}
 {{- $icon := eq .Data.Action "file-info" }}
-<form class="{{ .Data.Action }} {{ if $icon }}shrink-0{{ else }}max-sm:flex-auto max-sm:min-w-0{{ end }}" action="{{ langPath .Ctx.Lang .Data.Endpoint }}" method="post" enctype="multipart/form-data" data-async-target="#{{ $log }}" data-async-push-state="false"
+{{- /* The id: the file card's slow-start box submits Download and Watch
+     from outside them (file.html, button form=). */}}
+<form class="{{ .Data.Action }} {{ if $icon }}shrink-0{{ else }}max-sm:flex-auto max-sm:min-w-0{{ end }}" id="form-{{ .Data.Action }}-{{ .Data.ID }}" action="{{ langPath .Ctx.Lang .Data.Endpoint }}" method="post" enctype="multipart/form-data" data-async-target="#{{ $log }}" data-async-push-state="false"
       {{- if $modal }} onsubmit="var d=document.getElementById('{{ $modal }}');if(d&&!d.open)d.showModal()" onclick="var d=document.getElementById('{{ $modal }}');if(d&&!d.open&&this.dataset.busy)d.showModal()"{{ end }}>
     <input type="hidden" name="resource-id" value="{{ .Data.ResourceID }}" />
     <input type="hidden" name="item-id" value="{{ .Data.ItemID }}" />

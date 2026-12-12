@@ -687,6 +687,15 @@
       </div>
     </div>
     <div class="uikit-label">p-8 text-center text-w-muted</div>
+
+    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4 mt-6">What a thing is: <code>kind_icon</code></h3>
+    <div class="uikit-rule">
+      One template for the icon of a kind (<code>partials/icons.html</code> <code>kind_icon</code>, heroicons outline as everywhere; the torrent's is the copy-magnet button's magnet). It has no size: it fills the box it is put in, <code>&lt;span class="size-5"&gt;</code>.
+      <ul class="list-disc list-inside space-y-1 mt-2">
+        <li>A file of the resource's list (<code>partials/list.html</code>), by <code>fileKind</code> (resource Helper <code>FileKind</code>): video (film), audio (musical note), subtitle (the player's captions bubble), image (photo), archive (archive box), other &mdash; text and the rest &mdash; the document it was for every row (2026-12 audit: 23 rows alike). rest-api's media format first, the extension for what it leaves unknown (wmv, a film's separate audio tracks ac3/eac3/ec3/dts/dtshd/truehd/thd, sub/idx, zip/rar&hellip;). Each kind's own path is pinned (<code>TestKindIcon</code>, and per row and per chip in <code>TestFileKind</code>, <code>TestTypeChip</code>).</li>
+        <li>The resource page's type chip over the header: movie (film), series (tv), torrent (magnet), link (chain link), post (play circle), upload (tray). Not the download arrow it wore: it made the chip read as a "download" button. A post's chip is "Post &middot; &lt;platform&gt;", the label from the platform list by the link's host (<code>platformLabel</code>), "Post" alone where the list names none.</li>
+      </ul>
+    </div>
   </div>
 
   <hr class="uikit-divider">
@@ -1281,6 +1290,21 @@ log
       <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary in <code>text-xs text-w-muted</code><br>
       <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>
     </div>
+
+    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4 mt-6">Slow start box (file card)</h3>
+    <div class="mt-2 mb-3 rounded-xl border border-w-line/50 bg-base-300/30 px-4 py-3" style="max-width:560px">
+      <p class="text-sm text-w-sub mb-2.5">Playback is taking long to start</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap">Download [2.7 MB]</button>
+        <button type="button" class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap">Try again</button>
+        <a class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap">Report a problem</a>
+      </div>
+    </div>
+    <div class="uikit-label">rounded-xl border border-w-line/50 bg-base-300/30 px-4 py-3 &middot; outlined ghost btn-sm actions</div>
+    <div class="uikit-note">
+      Under the job log of a file card whose player has not started 30 s after the press (<code>player-dead</code>, <code>docs/player.md</code>): not an error, the spinner goes on, three ways on. "Could not start" (<code>text-error</code>) only after the transcoder's restart has failed too &mdash; then the log's step says it and the box keeps the actions. <code>partials/file.html</code> <code>data-slow-start</code>, shown by <code>app/action.js</code>.<br>
+      On a demo item's page the same place holds the card at the clip's end (<code>data-demo-end</code>): <code>btn-pink btn-sm</code> "Try your own link" and, for a guest, an outlined ghost "Sign in".
+    </div>
   </div>
 
   <hr class="uikit-divider">
@@ -1363,6 +1387,7 @@ log
 
     <div class="uikit-note">
       <strong>Implementation:</strong> See <code>templates/partials/footer.html</code>. Uses DaisyUI footer component with custom text colors.
+      Below <code>sm</code> the grid is two columns of ~155px at 390 (<code>px-6 py-10 sm:p-10</code>), and its text is <code>max-sm:hyphens-auto max-sm:break-words</code>: one long word ran past its column (ru &laquo;конфиденциальности&raquo; by 7px in the 139px of <code>p-10</code>, 2026-12 audit); at 320 it is hyphenated in the page's language instead.
     </div>
   </div>
 
@@ -1812,7 +1837,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       <ul class="list-disc list-inside space-y-1">
         <li><code>.w-card-badge-ghost</code> enlarges from <code>2rem</code> to <code>2.5rem</code> via <code>@media (hover: none)</code></li>
         <li>Minimum recommended touch target: 40px (2.5rem). Apple guidelines: 44pt.</li>
-        <li>Resource page header, below <code>sm</code>: every action of the row (Vault, Library, <code>.torrent</code> / magnet / report, a link's report, an upload's actions) is 44px tall &mdash; <code>max-sm:[&amp;_.btn]:min-h-11</code> on the row, not on each partial (<code>btn-sm</code> is 32px). The watched / rate pair under the title is <code>btn-sm sm:btn-xs</code>, as in Discover's stream modal.</li>
+        <li>Resource page header, below <code>sm</code>: every action of the row (Vault, Library, <code>.torrent</code> / magnet / report, a link's report, an upload's actions) is 44px tall &mdash; <code>max-sm:[&amp;_.btn]:min-h-11</code> on the row, not on each partial (<code>btn-sm</code> is 32px). The watched / rate pair under the title is <code>btn-sm sm:btn-xs</code>, as in Discover's stream modal. It stacks, both buttons one width, where its column is under 15rem (<code>@container</code> on its row, <code>@max-[15rem]:join-vertical @max-[15rem]:[&amp;_.btn]:w-full</code> on the <code>join</code>, 2026-12): side by side it takes 145&ndash;233px (ru the widest), and the column beside the phone poster is 150px at 320 and 220px at 390 &mdash; it ran past the card. Side by side again from ~408px.</li>
         <li>The inline <code>&hellip;</code> / <code>&uarr;</code> of a clamped text (resource plot, Discover's <code>ExpandableText</code>): <code>CLAMP_TOGGLE_CLASS</code> in <code>lib/textClamp.js</code> &mdash; <code>px-2 -mx-2 pt-1.5 -mt-1.5</code>, at least 24&times;24 down to <code>text-xs</code> (Reviews; AI recs below <code>sm</code>): 25.8&times;25.5 for <code>&uarr;</code> there, 29.2&times;28.8 for <code>&hellip;</code> at <code>text-sm</code>; the glyph alone is 10&ndash;13px wide. The negative margin takes the padding back, so the line is laid out as the cut search measured it. Padding on top only: the clamped paragraph is <code>overflow-hidden</code> and cuts whatever hangs under its last line (<code>py-0.5</code> left 21.5px to tap at <code>text-xs</code>).</li>
       </ul>
     </div>
@@ -1857,8 +1882,8 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
         <li>From <code>sm</code> the header is no grid (owner, 2026-12-11: no empty space under the poster on a desktop). It is <code>sm:flow-root</code> and the poster floats left: <code>sm:float-left sm:w-[140px] sm:mr-5 sm:mb-3</code> (140&times;210, 20px right, 12px bottom). The title block is a plain block again; its boxes &mdash; the flex rows, the clamped plot, the director line, the cast summary, each a formatting context of its own &mdash; stand beside the poster when they start beside it (above its bottom margin) and take the full width under it after. A film with plot and credits (the real status block): the cast line beside, the status and the actions under the poster at full width; the empty strip under the poster goes from 160 to 22px at 640px (the card 40px shorter: the action row fits one line at full width), 126 to 28px at 800 and 117 to 34px at 1280 (the cast line's overhang + the 12px gap).</li>
         <li>The status and the actions are one box: a wrapper <code>max-sm:contents sm:flow-root sm:space-y-3</code>. Below <code>sm</code> it makes no box, so both stay grid items and <code>max-sm:order-last</code> still works. From <code>sm</code> it is placed as a unit, beside the poster or under it, by where it starts &mdash; the title block's end, which only a click moves (the plot's toggle, the cast strip). Why: the status grows and shrinks with the stream (its hint, the plan box), and as two boxes the action row jumped from beside the poster to under it at full width and back, rewrapping, whenever the status pushed its start across the poster's margin (review of the first version: a clip at 1280px with a one-line hint, a torrent at 800px with the plan box, a film with a one-line plot at 640px). Now the status only moves the actions down, as in the grid. The cost: a pair that starts beside the poster stays beside it to its end, so a film with a plot and no credits (what an anonymous visitor sees) keeps the grid's strip: 107, 72 and 64px at 640, 800 and 1280px.</li>
         <li>The 12px before the pair is the title block's bottom padding (<code>sm:pb-3</code>), not a margin: a margin collapsed with the source row's <code>mb-2</code> and put a link's status 8px higher than in the grid; the padding also holds that last margin in, as the grid cell did. Inside the pair the 12px is <code>sm:space-y-3</code> (the status keeps <code>pt-3 sm:pt-0</code>): a top padding on the actions would make it 24px without a status. The actions' bottom 12px (<code>sm:pb-3</code>) and the header's <code>sm:-mb-3</code> cancel out: a header the poster outgrows ends at the poster, not 12px under it at the end of its margin. With all three, a header where nothing goes under the poster (a torrent, a link, a clip, a film without plot or credits) renders pixel for pixel as the grid did at 640, 800 and 1280px.</li>
-        <li>Limit: a box that starts beside the poster and ends below it stays beside it, so the strip under the poster is that box's overhang plus 12px. Never worse than the grid in any case measured: a clip keeps its strip (32&ndash;41px; de and ru at 640px 71px with a two-line action row, as in the grid); a link whose action row wraps to two lines at 640px (8 of 12 languages) keeps 36px. After a click (review measurements; the grid is worse in each): an open cast strip leaves ~143&ndash;170px beside the poster, an expanded long plot up to ~130px at 1280px and ~325px at 640px. A click can also move the pair: an expanded plot that ends past the poster's margin puts it under the poster at full width. Grid classes from <code>sm</code> (<code>sm:grid-*</code>, <code>sm:row-*</code>, <code>sm:col-*</code>, <code>sm:gap-*</code>) do nothing under flow-root and are not used. The open cast photo strip beside the poster loses its <code>-mx-2</code> bleed (a box beside a float cannot reach into its margin): the portraits start 8px right of the "Cast:" text there.</li>
-        <li>The action row is one wrapping row at every width: <code>flex flex-wrap items-center</code>, not <code>flex-col</code> below <code>sm</code>. At 390px "Save to Vault" and "Add to library" sit side by side in cs, en, es, it, pl, pt, ru, tr and zh; de, fr and nl wrap the second one (the two buttons and the gap take 356&ndash;379px of the 332px row).</li>
+        <li>Limit: a box that starts beside the poster and ends below it stays beside it, so the strip under the poster is that box's overhang plus 12px. Never worse than the grid in any case measured: a clip keeps its strip (32&ndash;41px; de and ru at 640px 71px with a two-line action row, as in the grid); a link whose action row wraps to two lines at 640px (8 of 12 languages) keeps 36px. After a click (review measurements; the grid is worse in each): an open cast strip leaves ~143&ndash;170px beside the poster, an expanded long plot up to ~130px at 1280px and ~325px at 640px. A click can also move the pair: an expanded plot that ends past the poster's margin puts it under the poster at full width. Grid classes from <code>sm</code> (<code>sm:grid-*</code>, <code>sm:row-*</code>, <code>sm:col-*</code>, <code>sm:gap-*</code>) do nothing under flow-root and are not used. The open cast photo strip has no negative margin (2026-12): its <code>px-2</code> is the room a portrait grows into on hover, and a <code>-mx-2</code> taking it back did nothing beside the floated poster (a box beside a float cannot reach into its margin) but ran 8px past the poster's left edge into the card's padding once the strip went under it (800px, measured). The portraits start 12px right of the "Cast:" text in both places (8px padding + 4px centring in the 80px cell).</li>
+        <li>The action row is one wrapping row at every width: <code>flex flex-wrap items-center</code>, not <code>flex-col</code> below <code>sm</code>. At 390px "Save to Vault" and "Add to library" sit side by side in cs, en, es, it, pl, pt, ru, tr and zh; de, fr and nl wrap the second one (the two buttons and the gap take 356&ndash;379px of the 332px row). Below <code>sm</code> both grow (<code>max-sm:grow max-sm:[&amp;_.btn]:w-full</code> on <code>#pledge-button</code> and <code>#library-button</code>, 2026-12): side by side they share the row's width, and one that wraps takes its own line at full width &mdash; de, fr and nl at 390px are two 332px buttons, not a ragged pair (measured in all 12 languages at 320, 390 and 600px).</li>
         <li>Margins: the head drops its last child's bottom margin on a phone (<code>max-sm:[&amp;&gt;*:last-child]:mb-0</code>: a head taller than the poster pushed the description 12px down) and, from <code>sm</code>, only when it is the block's last child (<code>[&amp;:last-child&gt;*:last-child]:mb-0</code>, the block's old <code>[&amp;&gt;*:last-child]:mb-0</code> one level down: without it a film with no plot or credits grew 12px). Where a description follows, the pair's <code>mb-3</code> collapses through the head as it did.</li>
         <li>Both headers, the enriched one and the plain one (<code>views/resource/get.html</code>); guarded by <code>TestHeaderOnAPhone</code>, <code>TestHeaderPhoneLayout</code> (the header's three children &mdash; poster, title block, the status-and-actions wrapper &mdash; and what each holds, by the rendered tree; from <code>sm</code> flow-root, the floated poster, the wrapper's classes, the title block's <code>sm:pb-3</code>, the status's <code>sm:pt-0</code>, the actions' <code>sm:pb-3</code>, <code>sm:-mb-3</code>, and no <code>sm:</code> grid class on any of them) and <code>TestHeaderHeadKeepsTheLastMarginRule</code>.</li>
       </ul>
@@ -2711,9 +2736,10 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       server's view (<code>services/statusview</code>); <code>assets/src/js/lib/transferStatus.js</code> writes each status
       stream message into the same nodes &mdash; text and attributes only, so the sweep never restarts and the button is never
       replaced. The chain and the badge share one grid cell (<code>.tx-head</code>); <code>data-mode</code> makes one of
-      them invisible, never removed, so the row keeps its height. The sticky bar is a clone of the card's block. The block is a size container: under 670px of its own width the
-      compact chain takes over (a phone, a tablet's column, the sticky bar on a phone; 670px is the longest full chain,
-      "missing" with three-digit peers in de/es/pt).
+      them invisible, never removed, so the row keeps its height. The sticky bar is a clone of the card's block. The block is a size container: under 685px of its own width the
+      compact chain takes over (a phone, a tablet's column, the sticky bar on a phone; 685px is the longest full chain,
+      "missing" with three-digit peers in es, with every node and speed whole and a note giving way &mdash; re-measured in
+      all 12 languages in 2026-12, when a torrent's cache became "Torrent cache"; it was 670).
     </div>
   </div>
 
@@ -2880,7 +2906,8 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       (a signed-in viewer, an enriched file) is neutral on every width &mdash; the same outlined ghost as File info,
       <code>btn-ghost border border-w-line</code>: pink read as a third primary
       button on a phone and, since it came up pink a second after the player started, on a desktop too (2026-12); its
-      label is the owner's to change. Keys: <code>resource.fileInfo</code>, <code>action.fileInfo.*</code>, reused
+      label is "Mark as watched" (<code>library.markWatched</code>, owner, 2026-12), with no <code>aria-pressed</code>: each of
+      its two states is a button named by what it does (the watched one titled "Unmark watched"). Keys: <code>resource.fileInfo</code>, <code>action.fileInfo.*</code>, reused
       <code>action.stream.audio</code>, <code>action.stream.subtitles</code>, <code>action.stream.badge.forced</code>,
       <code>resource.status.mbps</code>. Event: the button's <code>data-umami-event="file-info"</code>, nothing else.
     </div>

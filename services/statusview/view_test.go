@@ -217,10 +217,10 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		check  func(t *testing.T, v *View)
 	}{
 		{design: "active", in: anonFree(caching(43.4, 14, 38), flowing(12)), key: KeyActive,
-			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43% [flow+ 12 Мбит/с] Вы",
+			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [flow+ 12 Мбит/с] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "tier_dl", in: anonFree(caching(61, 31, 38), atCap), key: KeyTier,
-			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
+			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			check: func(t *testing.T, v *View) {
 				b := v.Plan.Download.Box
@@ -246,7 +246,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 				}
 			}},
 		{design: "stream_ok", in: anonFree(caching(61, 31, 38), atCap), key: KeyTier,
-			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
+			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			check: func(t *testing.T, v *View) {
 				if nb(v.Plan.Fact) != "Без подписки — до 5 Мбит/с. Видео идёт без остановок." {
@@ -254,7 +254,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 				}
 			}},
 		{design: "stream_stall", in: func() Input { in := anonFree(caching(61, 31, 38), atCap); in.BitrateMbps = 8; return in }(), key: KeyTier,
-			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
+			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			check: func(t *testing.T, v *View) {
 				b := v.Plan.Stream.Box
@@ -272,7 +272,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		// cap: the same stream box as at a stall (the page shows it before
 		// the first one; lib/transferStatus.js present).
 		{design: "stream_over", in: anonFree(caching(61, 31, 38), atCap), key: KeyTier,
-			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
+			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			check: func(t *testing.T, v *View) {
 				b := v.Plan.Stream.Box
@@ -281,26 +281,26 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 				}
 			}},
 		{design: "swarm", in: anonFree(caching(8, 2, 1.2), flowing(1.2)), key: KeySwarm,
-			chain: "Рой 2 сида [swarm+ 1,2 Мбит/с · мало сидов] Кэш 8% [flow+ 1,2 Мбит/с] Вы",
+			chain: "Рой 2 сида [swarm+ 1,2 Мбит/с · мало сидов] Кэш раздачи 8% [flow+ 1,2 Мбит/с] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			hint:  "Скорость ограничивают раздающие — их сейчас 2."},
 		{design: "stalled", in: anonFree(caching(43, 14, 38), stalled), key: KeyStalled,
-			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы",
+			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [swarm 0 Мбит/с · ждём данные] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			hint:  "Ждём от раздающих нужный кусок файла."},
 		{design: "missing", in: anonFree(missing, stalled), key: KeyMissing,
-			chain: "Рой 12 пиров · 0 сидов [swarm 0 Мбит/с · нет нужных кусков] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы",
+			chain: "Рой 12 пиров · 0 сидов [swarm 0 Мбит/с · нет нужных кусков] Кэш раздачи 43% [swarm 0 Мбит/с · ждём данные] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
 			hint:  "12 пиров на связи, но нужных кусков нет ни у кого — у всех неполные копии. В рое есть 73% раздачи, остальное появится только с полным сидом.",
 			vault: true},
 		{design: "caching_only", in: anonFree(caching(43, 14, 38), zero), key: KeyCachingOnly,
-			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%",
+			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43%",
 			bar:   Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "cached_flow", in: anonFree(Torrent{State: "cached", Progress: 100}, flowing(24)), key: KeyCachedFlow,
-			chain: "Кэш (cached) [flow+ 24 Мбит/с] Вы",
+			chain: "Кэш раздачи (cached) [flow+ 24 Мбит/с] Вы",
 			bar:   Bar{Mode: "divider"}},
 		{design: "cached_tier", in: anonFree(Torrent{State: "cached", Progress: 100}, atCap), key: KeyCachedTier,
-			chain: "Кэш (cached) [plan+ 5 Мбит/с · потолок] Вы",
+			chain: "Кэш раздачи (cached) [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "divider"},
 			check: func(t *testing.T, v *View) {
 				b := v.Plan.Download.Box
@@ -512,35 +512,35 @@ func TestBuild_OnlyParticipants(t *testing.T) {
 		chain string
 	}{
 		{"the swarm moves, nothing goes to the viewer: no «you»", caching(43, 14, 38), zero, KeyCachingOnly,
-			"Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%"},
+			"Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43%"},
 		{"the swarm moves, the viewer unknown: no «you»", caching(43, 14, 38), Viewer{}, KeyCachingOnly,
-			"Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%"},
+			"Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43%"},
 		{"from the cache: no swarm", Torrent{State: "cached", Seeders: 14, SwarmKnown: true}, flowing(24), KeyCachedFlow,
-			"Кэш (cached) [flow+ 24 Мбит/с] Вы"},
+			"Кэш раздачи (cached) [flow+ 24 Мбит/с] Вы"},
 		{"a paused swarm, the viewer reads an incomplete cache: the route stays", Torrent{State: "caching", Progress: 43, Paused: true, Seeders: 14, SwarmKnown: true}, flowing(4), KeyActive,
-			"Рой 14 сидов [pause пауза] Кэш 43% [flow+ 4 Мбит/с] Вы"},
+			"Рой 14 сидов [pause пауза] Кэш раздачи 43% [flow+ 4 Мбит/с] Вы"},
 		{"from Vault at the cap: no swarm", Torrent{State: "vaulted", Seeders: 3, SwarmKnown: true}, atCap, KeyVaultedTier,
 			"Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы"},
 		{"the viewer waits on a still swarm: the swarm is on the chain", caching(43, 14, 0), stalled, KeyStalled,
-			"Рой 14 сидов [flow — Мбит/с] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы"},
+			"Рой 14 сидов [flow — Мбит/с] Кэш раздачи 43% [swarm 0 Мбит/с · ждём данные] Вы"},
 		{"a stall on cached content: nothing to blame on a swarm", Torrent{State: "cached"}, stalled, KeyCachedFlow,
-			"Кэш (cached) [off 0 Мбит/с · ждём данные] Вы"},
+			"Кэш раздачи (cached) [off 0 Мбит/с · ждём данные] Вы"},
 		{"the swarm into Vault, the viewer idle: the Vault node", Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22)}, zero, KeyVaultingOnly,
 			"Рой 9 сидов [vault+ 22 Мбит/с] Vault 64% (vault)"},
 		{"Vault waits, the cache serves the viewer: no Vault as the source", Torrent{State: "vault_waiting", SwarmKnown: true, CacheProgress: 43}, flowing(3), KeyVaultWait,
-			"Кэш 43% [flow+ 3 Мбит/с] Вы"},
+			"Кэш раздачи 43% [flow+ 3 Мбит/с] Вы"},
 		{"Vault retries, the cache serves the viewer", Torrent{State: "vault_failed", Progress: 30, Seeders: 2, SwarmKnown: true, CacheProgress: 61}, flowing(3), KeyVaultFailed,
-			"Кэш 61% [flow+ 3 Мбит/с] Вы"},
+			"Кэш раздачи 61% [flow+ 3 Мбит/с] Вы"},
 		{"nothing cached, the viewer waits on pieces nobody has: the swarm is why", func() Torrent { t := holes("idle", 0); t.ReaderMissing = 2; return t }(), stalled, KeyMissing,
-			"Рой 12 пиров · 0 сидов [swarm 0 Мбит/с · нет нужных кусков] Кэш 0% [swarm 0 Мбит/с · ждём данные] Вы"},
+			"Рой 12 пиров · 0 сидов [swarm 0 Мбит/с · нет нужных кусков] Кэш раздачи 0% [swarm 0 Мбит/с · ждём данные] Вы"},
 		{"nothing cached, the viewer waits on the first piece: the swarm is why", Torrent{State: "idle", Seeders: 14, SwarmKnown: true}, stalled, KeyStalled,
-			"Рой 14 сидов [flow — Мбит/с] Кэш [swarm 0 Мбит/с · ждём данные] Вы"},
+			"Рой 14 сидов [flow — Мбит/с] Кэш раздачи [swarm 0 Мбит/с · ждём данные] Вы"},
 		// Their request has just opened: they are there, and no word next
 		// to the cache says anyone is "waiting" for a viewer.
 		{"nothing cached, the viewer's request just opened", Torrent{State: "idle", Seeders: 14, SwarmKnown: true}, Viewer{Known: true, Present: true, CapMbps: 5}, KeyIdleTorrent,
-			"Кэш [off — Мбит/с] Вы"},
+			"Кэш раздачи [off — Мбит/с] Вы"},
 		{"nothing cached, no stats, the viewer's request open", Torrent{State: "idle"}, Viewer{Known: true, Present: true, CapMbps: 5}, KeyIdleTorrent,
-			"Кэш [off — Мбит/с] Вы"},
+			"Кэш раздачи [off — Мбит/с] Вы"},
 	}
 	for _, c := range cases {
 		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5, Offers: liveOffers()})
@@ -560,7 +560,7 @@ func TestBuild_OnlyParticipants(t *testing.T) {
 // one piece in -- the swarm on the chain, and the hint.
 func TestBuild_IdleWaitIsTheSwarms(t *testing.T) {
 	v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: "idle", Seeders: 14, SwarmKnown: true}, Viewer: stalled, ClaimCapMbps: 5})
-	if v.Key != KeyStalled || v.Mode != ModeChain || chain(v) != "Рой 14 сидов [flow — Мбит/с] Кэш [swarm 0 Мбит/с · ждём данные] Вы" ||
+	if v.Key != KeyStalled || v.Mode != ModeChain || chain(v) != "Рой 14 сидов [flow — Мбит/с] Кэш раздачи [swarm 0 Мбит/с · ждём данные] Вы" ||
 		nb(v.Hint) != "Ждём от раздающих нужный кусок файла." || !v.Details.Rows[0].Show {
 		t.Errorf("%s %s %s %q", v.Key, v.Mode, chain(v), nb(v.Hint))
 	}
@@ -633,14 +633,14 @@ func TestBuild_HeldSwarmIsDrawnAsItLastMoved(t *testing.T) {
 		chain string
 		hint  string
 	}{
-		{"paused within the hold", paused, zero, 38, KeyCachingOnly, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%", ""},
-		{"a gap between pieces", still, zero, 38, KeyCachingOnly, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%", ""},
-		{"a gap, bytes to the viewer", still, flowing(2), 38, KeyActive, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43% [flow+ 2 Мбит/с] Вы", ""},
-		{"a gap in a few slow seeders", fewStill, flowing(1.2), 1.2, KeySwarm, "Рой 2 сида [swarm+ 1,2 Мбит/с · мало сидов] Кэш 8% [flow+ 1,2 Мбит/с] Вы",
+		{"paused within the hold", paused, zero, 38, KeyCachingOnly, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43%", ""},
+		{"a gap between pieces", still, zero, 38, KeyCachingOnly, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43%", ""},
+		{"a gap, bytes to the viewer", still, flowing(2), 38, KeyActive, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [flow+ 2 Мбит/с] Вы", ""},
+		{"a gap in a few slow seeders", fewStill, flowing(1.2), 1.2, KeySwarm, "Рой 2 сида [swarm+ 1,2 Мбит/с · мало сидов] Кэш раздачи 8% [flow+ 1,2 Мбит/с] Вы",
 			"Скорость ограничивают раздающие — их сейчас 2."},
-		{"pieces nobody has, within the hold", holes("caching", 43), zero, 2, KeyCachingOnly, "Рой 12 пиров [flow+ 2 Мбит/с] Кэш 43%", ""},
+		{"pieces nobody has, within the hold", holes("caching", 43), zero, 2, KeyCachingOnly, "Рой 12 пиров [flow+ 2 Мбит/с] Кэш раздачи 43%", ""},
 		{"no seeders called within the hold", Torrent{State: "caching", Progress: 43, SwarmKnown: true, NoSeeders: true, Pieces: true}, zero, 5, KeyCachingOnly,
-			"Рой 0 сидов [flow+ 5 Мбит/с] Кэш 43%", ""},
+			"Рой 0 сидов [flow+ 5 Мбит/с] Кэш раздачи 43%", ""},
 		{"into Vault, within the hold", Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true}, zero, 22, KeyVaultingOnly,
 			"Рой 9 сидов [vault+ 22 Мбит/с] Vault 64% (vault)", "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
 	}
@@ -661,7 +661,7 @@ func TestBuild_HeldSwarmIsDrawnAsItLastMoved(t *testing.T) {
 		t.Errorf("missing, the hold over: %s %s", v.Key, v.Mode)
 	}
 	// Moving now: its own rate, whatever the hold remembers.
-	if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(43, 14, 12), Viewer: zero, HeldBps: mbpsBytes(38)}); chain(v) != "Рой 14 сидов [flow+ 12 Мбит/с] Кэш 43%" {
+	if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(43, 14, 12), Viewer: zero, HeldBps: mbpsBytes(38)}); chain(v) != "Рой 14 сидов [flow+ 12 Мбит/с] Кэш раздачи 43%" {
 		t.Errorf("moving, a stale hold: %s", chain(v))
 	}
 	// Held or not, the swarm is on the chain only where it sends anything:
@@ -796,7 +796,7 @@ func TestBuild_MissingHintPluralsReadForTwentyOne(t *testing.T) {
 // now", nor "few seeders" next to "6 peers".
 func TestBuild_NoSeederSwarmSaysThePeers(t *testing.T) {
 	v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: leechers(8, 6, 1.2), Viewer: flowing(1.2), ClaimCapMbps: 5})
-	if v.Key != KeySwarm || chain(v) != "Рой 6 пиров [swarm+ 1,2 Мбит/с · без сидов] Кэш 8% [flow+ 1,2 Мбит/с] Вы" {
+	if v.Key != KeySwarm || chain(v) != "Рой 6 пиров [swarm+ 1,2 Мбит/с · без сидов] Кэш раздачи 8% [flow+ 1,2 Мбит/с] Вы" {
 		t.Errorf("%s %s", v.Key, chain(v))
 	}
 	if v.Hint != "Раздающих с полной копией сейчас нет — куски идут от 6 пиров на связи, и скорость ограничена роем." {
@@ -1016,8 +1016,8 @@ func TestBuild_FactBeforeTheBox(t *testing.T) {
 		key   string
 		chain string
 	}{
-		{"caching", caching(61, 31, 38), KeyTier, "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы"},
-		{"cached", Torrent{State: "cached", Progress: 100}, KeyCachedTier, "Кэш (cached) [plan+ 5 Мбит/с · потолок] Вы"},
+		{"caching", caching(61, 31, 38), KeyTier, "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [plan+ 5 Мбит/с · потолок] Вы"},
+		{"cached", Torrent{State: "cached", Progress: 100}, KeyCachedTier, "Кэш раздачи (cached) [plan+ 5 Мбит/с · потолок] Вы"},
 		{"vaulted", Torrent{State: "vaulted"}, KeyVaultedTier, "Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы"},
 	}
 	for _, c := range cases {
@@ -1045,7 +1045,7 @@ func TestBuild_FactBeforeTheBox(t *testing.T) {
 	// Held through a dip: the cause is still the cap, the box as it was, the
 	// link and the details the speed as it is.
 	v, want := build(caching(61, 31, 38), boxHeld), build(caching(61, 31, 38), atCap)
-	if v.Key != KeyTier || chain(v) != "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [flow+ 2,5 Мбит/с] Вы" {
+	if v.Key != KeyTier || chain(v) != "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [flow+ 2,5 Мбит/с] Вы" {
 		t.Errorf("held: %s %s", v.Key, chain(v))
 	}
 	if !reflect.DeepEqual(v.Plan, want.Plan) {
@@ -1221,11 +1221,11 @@ func TestBuild_VaultWaitWithAViewerDrawsTheCache(t *testing.T) {
 		key   string
 		chain string
 	}{
-		{"waiting, bytes to the viewer", waiting, flowing(3), KeyVaultWait, "Кэш 43% [flow+ 3 Мбит/с] Вы"},
-		{"waiting, the viewer waits", waiting, stalled, KeyVaultWait, "Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы"},
-		{"waiting, at the cap", waiting, atCap, KeyVaultWait, "Кэш 43% [plan+ 5 Мбит/с · потолок] Вы"},
-		{"retrying, the whole file cached", failed, flowing(3), KeyVaultFailed, "Кэш (cached) [flow+ 3 Мбит/с] Вы"},
-		{"no seeder numbers: nothing to quote", Torrent{State: "vault_waiting"}, flowing(3), KeyVaultWait, "Кэш [flow+ 3 Мбит/с] Вы"},
+		{"waiting, bytes to the viewer", waiting, flowing(3), KeyVaultWait, "Кэш раздачи 43% [flow+ 3 Мбит/с] Вы"},
+		{"waiting, the viewer waits", waiting, stalled, KeyVaultWait, "Кэш раздачи 43% [swarm 0 Мбит/с · ждём данные] Вы"},
+		{"waiting, at the cap", waiting, atCap, KeyVaultWait, "Кэш раздачи 43% [plan+ 5 Мбит/с · потолок] Вы"},
+		{"retrying, the whole file cached", failed, flowing(3), KeyVaultFailed, "Кэш раздачи (cached) [flow+ 3 Мбит/с] Вы"},
+		{"no seeder numbers: nothing to quote", Torrent{State: "vault_waiting"}, flowing(3), KeyVaultWait, "Кэш раздачи [flow+ 3 Мбит/с] Вы"},
 	} {
 		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5})
 		if v.Key != c.key || v.Mode != ModeChain || chain(v) != c.chain || v.Nodes[1].Kind != "cache" || v.Hint == "" {
@@ -1342,7 +1342,7 @@ func TestBuild_Details(t *testing.T) {
 	}
 	want := [4]Row{
 		{Show: true, Key: "swarm", Label: "Из торрент-сети", Sub: "31 сид в раздаче", Value: "38 Мбит/с"},
-		{Show: true, Key: "source", Label: "Кэш", Sub: "что уже скачано к нам", Value: "61%"},
+		{Show: true, Key: "source", Label: "Кэш раздачи", Sub: "что уже скачано к нам", Value: "61%"},
 		{Show: true, Key: "you", Label: "К вам", Tag: "потолок", Sub: "≈ 0,6 МБ/с — так же покажет загрузчик браузера", Value: "5 Мбит/с"},
 		{Show: true, Key: "cap", Label: "Без подписки", Sub: "на все загрузки одновременно", Value: "до 5 Мбит/с"},
 	}
@@ -1476,7 +1476,9 @@ func TestBuild_AllLocalesAllStates(t *testing.T) {
 	}
 }
 
-// The middle node is the cache (owner, 2026-09-25): "Рой ▸ Кэш ▸ Вы". Its
+// The middle node is the cache (owner, 2026-09-25): "Рой ▸ Кэш ▸ Вы", a
+// torrent's named "Кэш раздачи" (its share is of the whole torrent; the
+// phone's caption the short word, in the same case, 2026-12). Its
 // share while caching, the green check once the whole torrent is there (no
 // word next to it), and Vault's own node with its share while the torrent is
 // saved to Vault -- with the viewer downloading too, not "Webtor → Vault".
@@ -1486,9 +1488,9 @@ func TestBuild_CacheNode(t *testing.T) {
 		return Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5})
 	}
 	cache := func(value string) Node {
-		return Node{Show: true, Kind: "cache", Icon: "cloud", Name: "Кэш", Caption: "кэш", Value: value, Short: value}
+		return Node{Show: true, Kind: "cache", Icon: "cloud", Name: "Кэш раздачи", Caption: "Кэш", Value: value, Short: value}
 	}
-	whole := Node{Show: true, Kind: "cache", Icon: "check", Name: "Кэш", Caption: "кэш", Tone: "cached"}
+	whole := Node{Show: true, Kind: "cache", Icon: "check", Name: "Кэш раздачи", Caption: "Кэш", Tone: "cached"}
 	vault := func(value string) Node {
 		return Node{Show: true, Kind: "vault", Icon: "vault", Name: "Vault", Caption: "Vault", Value: value, Short: value, Tone: "vault"}
 	}
@@ -1531,7 +1533,7 @@ func TestBuild_CacheNode(t *testing.T) {
 			}
 		}
 	}
-	if n := Build(Input{Lang: "en", Loc: loc("en"), Torrent: caching(43, 14, 38), Viewer: flowing(12)}).Nodes[1]; n.Name != "Cache" || n.Caption != "cache" || n.Value != "43%" {
+	if n := Build(Input{Lang: "en", Loc: loc("en"), Torrent: caching(43, 14, 38), Viewer: flowing(12)}).Nodes[1]; n.Name != "Torrent cache" || n.Caption != "Cache" || n.Value != "43%" {
 		t.Errorf("en: %+v", n)
 	}
 }
@@ -1568,9 +1570,9 @@ func TestBuild_PresenceNotSpeed(t *testing.T) {
 		key   string
 		chain string
 	}{
-		{cached, KeyCachedFlow, "Кэш (cached) [off — Мбит/с] Вы"},
-		{caching(43, 14, 38), KeyActive, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43% [off — Мбит/с] Вы"},
-		{caching(43, 14, 0), KeyActive, "Рой 14 сидов [flow — Мбит/с] Кэш 43% [off — Мбит/с] Вы"},
+		{cached, KeyCachedFlow, "Кэш раздачи (cached) [off — Мбит/с] Вы"},
+		{caching(43, 14, 38), KeyActive, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [off — Мбит/с] Вы"},
+		{caching(43, 14, 0), KeyActive, "Рой 14 сидов [flow — Мбит/с] Кэш раздачи 43% [off — Мбит/с] Вы"},
 		{Torrent{State: "vaulted"}, KeyVaulted, "Vault сохранено (vault) [off — Мбит/с] Вы"},
 	} {
 		v := build(c.tr, conn)
@@ -1602,7 +1604,7 @@ func TestBuild_PlayingAlternative(t *testing.T) {
 		t.Errorf("the view itself: nobody's requests are open: %s %s", v.Key, v.Mode)
 	}
 	p := v.Playing
-	if p == nil || p.Key != KeyCachedFlow || p.Mode != ModeChain || !p.Sticky || chain(p) != "Кэш (cached) [flow+ 24 Мбит/с] Вы" {
+	if p == nil || p.Key != KeyCachedFlow || p.Mode != ModeChain || !p.Sticky || chain(p) != "Кэш раздачи (cached) [flow+ 24 Мбит/с] Вы" {
 		t.Fatalf("the player's view: %+v", p)
 	}
 	alt := in
@@ -1615,7 +1617,7 @@ func TestBuild_PlayingAlternative(t *testing.T) {
 	}
 	// The swarm moving: the view keeps its chain, the alternative adds the viewer.
 	if v := Build(base(caching(43, 14, 38), zero, flowing(12))); v.Key != KeyCachingOnly || v.Playing == nil ||
-		chain(v.Playing) != "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43% [flow+ 12 Мбит/с] Вы" {
+		chain(v.Playing) != "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [flow+ 12 Мбит/с] Вы" {
 		t.Errorf("caching: %s / %+v", v.Key, v.Playing)
 	}
 	// At the cap: the plan comes with it, for the page to pick its variant.
@@ -1666,7 +1668,7 @@ func TestBuild_Link(t *testing.T) {
 			"err warn Источник недоступен", "Ресурс временно недоступен."},
 		{"old link-seeder", anonFree(linkT("unknown", 0, 0, ""), zero), KeyUnknown, "", "muted unknown Статус недоступен", ""},
 		{"the page before its stream", anonFree(pending, Viewer{}), KeyChecking, "", "cyan dots Проверяем активность…", ""},
-		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "muted idle Ожидает", ""},
+		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "none idle Ожидает", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := Build(c.in)
@@ -1688,7 +1690,7 @@ func TestBuild_Link(t *testing.T) {
 
 func TestBuild_LinkSourceNode(t *testing.T) {
 	v := Build(anonFree(linkT("caching", 43, 26, "ok"), flowing(9)))
-	if want := (Node{Show: true, Kind: "origin", Icon: "globe", Name: "Источник", Caption: "источник", Host: "files.example.org"}); v.Nodes[0] != want {
+	if want := (Node{Show: true, Kind: "origin", Icon: "globe", Name: "Источник", Caption: "Источник", Host: "files.example.org"}); v.Nodes[0] != want {
 		t.Errorf("origin %+v, want %+v", v.Nodes[0], want)
 	}
 	r := v.Details.Rows[0]
@@ -1762,7 +1764,7 @@ func TestBuild_ClipThatKeepsNothing(t *testing.T) {
 			"Источник [flow+ 9 Мбит/с] Вы", "", "Источник [off нет передачи] Вы", false},
 		// Another viewer's read: nothing goes to this one, nothing is kept.
 		{"read, nobody watching", anonFree(clip(linkT("caching", 0, 26, "ok")), zero), KeyIdleTorrent,
-			"", "muted idle Ожидает", "", false},
+			"", "none idle Ожидает", "", false},
 		{"waiting for the source", anonFree(clip(linkT("caching", 0, 0, "ok")), stalled), KeyStalled,
 			"Источник [swarm 0 Мбит/с · ждём данные] Вы", "", "", false},
 		{"at the cap", anonFree(clip(linkT("caching", 0, 26, "ok")), atCap), KeyTier,
@@ -1933,6 +1935,32 @@ func TestBuild_RestingNeverSaysNobodyDownloads(t *testing.T) {
 		}
 		if r := v.Resting; r.Key == KeyPaused || r.Hint == v.Hint {
 			t.Errorf("resting: key %q hint %q, want neither paused nor its line", r.Key, r.Hint)
+		}
+	}
+}
+
+// One case on both widths (owner, 2026-12): the phone's caption under a
+// node's icon is its name, in the name's case -- but a torrent's "Torrent
+// cache", whose caption is the short "Cache". Every language.
+func TestBuild_CaptionsAreTheNames(t *testing.T) {
+	for _, lang := range []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"} {
+		for _, in := range []Input{
+			{Lang: lang, Loc: loc(lang), Torrent: caching(43, 14, 38), Viewer: flowing(12), ClaimCapMbps: 5},
+			{Lang: lang, Loc: loc(lang), Torrent: linkT("caching", 43, 26, "ok"), Viewer: flowing(9), ClaimCapMbps: 5},
+		} {
+			v := Build(in)
+			for _, n := range v.Nodes {
+				if !n.Show {
+					continue
+				}
+				want := n.Name
+				if n.Kind == "cache" {
+					want = i18n.TranslateWithLocalizer(in.Loc, "resource.status.chain.cache")
+				}
+				if n.Caption != want || n.Caption == "" {
+					t.Errorf("%s %s link=%v: caption %q, name %q", lang, n.Kind, in.Torrent.Link, n.Caption, n.Name)
+				}
+			}
 		}
 	}
 }

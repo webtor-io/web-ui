@@ -145,8 +145,9 @@ the fold on 768-844 px tall screens. Nothing moved the page toward it.
   at the press and not typing elsewhere -- their Enter would start the download.
 - The buttons on a phone (owner, 2026-10-14: variant D on the design canvas): Watch and
   Download share the width (`max-sm:flex-1` on their forms), the watched toggle is a
-  44 px icon at the end of the row (label `max-sm:sr-only`, `aria-pressed`, neutral
-  instead of pink), a file with only a download has it full width, and the size moves
+  44 px icon at the end of the row (label `max-sm:sr-only`, neutral instead of pink;
+  since 2026-12 labelled by what it does, "Mark as watched", with no `aria-pressed`:
+  a pressed "Mark as watched" would say the opposite), a file with only a download has it full width, and the size moves
   from the Download label to a line under the file name. 40 px tall, as before. File
   info (docs/file_info.md) is a 44 px outlined icon at the row's end (owner,
   2026-10-18: one line). With it the row is `data-crowded`: Download drops its icon

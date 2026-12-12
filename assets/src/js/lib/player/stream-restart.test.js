@@ -708,6 +708,10 @@ test('restart in an embed of a file rescued from nginx-vod: vod_codecs again', a
     const q = player(win, { iid: 'item2', onElement: true });
     restartStream({ win, doc: win.document, video: q.v, root: q.root });
     assert.equal(posted[1]['decode-fallback'], undefined, 'another file');
+    // The rescue's own start, whose element names no file: the dialog does.
+    const r = player(win, { decode: 'hevc8,aac51' });
+    restartStream({ win, doc: win.document, video: r.v, root: r.root });
+    assert.equal(posted[2]['decode-fallback'], 'vod_codecs', 'found by its subtitles dialog');
 });
 
 test('policy: a failed background attempt preserves the automatic budget and permits a manual retry', () => {
