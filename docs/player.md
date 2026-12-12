@@ -779,8 +779,9 @@ above): "Buffering | Taking long to start ›", the spinner going on, or "Couldn
 error tone without one. Nothing over the picture: the player already merges "Buffering" with the
 plan's word, and the slow start says its own the same way. **The viewer's click opens the card**:
 "Taking long" never by itself, it is a wait still; "Couldn't start" opens it at the verdict as well
-(owner, 2026-12-12: nothing to wait for), unless the lock's card is up (one at a time: the pill is
-there for later), and once closed its pill opens it again. Video only: the audio player draws the
+(owner, 2026-12-12: nothing to wait for), unless a modal is up -- the lock's card, or a dialog the
+viewer opened while waiting (file info, Download, subtitles; `dialog[open]`): not stacked on it,
+the pill is there for later -- and once closed its pill opens it again. Video only: the audio player draws the
 card in its box. The card is the lock's box (`BufferingLabel.jsx` `SlowCard`: `.tx-pbox.wt-cap-card.wt-slow-card`
 in the same `<dialog class="modal">`, top layer, the page dimmed, over a fullscreen player, a host
 of its own on `<body>`), a clock in the bolt's place and the title "Playback is taking long to

@@ -589,10 +589,13 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     setSlowStart(slow);
                     window.dispatchEvent(new CustomEvent('player_show'));
                     // "Couldn't start" waits for nothing: its card opens at
-                    // once, unless the lock's is up (owner, 2026-12-12);
-                    // closed, its pill opens it again. A video's only: the
-                    // audio player draws it in its box.
-                    if (isVideo && slow.verdict === 'failed') openSlowCard(slow);
+                    // once (owner, 2026-12-12), unless a modal is up -- the
+                    // lock's card, or one the viewer opened meanwhile (file
+                    // info, Download, subtitles): not stacked on it, the
+                    // pill is there for later. Closed, its pill opens it
+                    // again. A video's only: the audio player draws it in
+                    // its box.
+                    if (isVideo && slow.verdict === 'failed' && !document.querySelector('dialog[open]')) openSlowCard(slow);
                 }
             },
         });

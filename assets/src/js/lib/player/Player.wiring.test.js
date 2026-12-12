@@ -7376,6 +7376,25 @@ test('a failed start while the lock\'s card is up: not opened over it, the pill 
     assert.equal(slowBox().dataset.verdict, 'failed');
 });
 
+// Nor over a modal the viewer opened while waiting (file info, Download,
+// subtitles: the page's own <dialog>s).
+test('a failed start while a page dialog is open: not stacked on it, the pill opens it after', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const q = await cardPlayer('plain');
+    const info = document.createElement('dialog');
+    info.className = 'modal';
+    document.body.appendChild(info);
+    t.after(() => info.remove());
+    info.showModal();
+    const p = await dies(t, q, { rescued: true });
+    assert.equal(slowBox(), null, 'not over the viewer\'s dialog');
+    assert.ok(failedPill(p), 'the pill');
+    info.removeAttribute('open');
+    await openSlow(p);
+    assert.equal(slowBox().dataset.verdict, 'failed');
+});
+
 // One modal at a time: neither card opens while the other is up.
 test('one card at a time: the slow card not over the lock\'s, the lock\'s not over the slow one', async (t) => {
     stubDialog(t);
@@ -7550,14 +7569,18 @@ for (const verdict of ['slow', 'failed']) {
     });
 }
 
-test('a page without the card (the embed): player-dead is the event alone -- no slow pill, the player not shown', async (t) => {
-    withHeldRequests(t);
-    const heard = heardOnWindow(t, ['player-dead', 'player_show']);
-    const p = await dies(t, await cardPlayer(null));
-    assert.equal(slowPill(p) || failedPill(p), null);
-    assert.equal(p.container.querySelector('.wt-page-card'), null);
-    assert.deepEqual(heard, ['player-dead']);
-});
+for (const verdict of ['slow', 'failed']) {
+    test(`a page without the card (the embed), "${verdict}": player-dead is the event alone -- no slow pill, no card, the player not shown`, async (t) => {
+        withHeldRequests(t);
+        const heard = heardOnWindow(t, ['player-dead', 'player_show']);
+        const p = await dies(t, await cardPlayer(null), { rescued: verdict === 'failed' });
+        assert.equal(verdicts(p).length, 1, 'fixture: dead');
+        assert.equal(slowPill(p) || failedPill(p), null);
+        assert.equal(p.container.querySelector('.wt-page-card'), null);
+        assert.equal(document.querySelector('.wt-player-card-host'), null, 'no card on the page');
+        assert.deepEqual(heard, ['player-dead']);
+    });
+}
 
 // The audio player's card: the words by the verdict -- both are in the
 // template, player.css shows one; "could not start" in red.
