@@ -124,14 +124,16 @@ func TestUnlinkedHint(t *testing.T) {
 // Patreon id asked for, or the one it knows for the email.
 type fakeClaimsProvider struct {
 	proto.UnimplementedClaimsProviderServer
-	mu   sync.Mutex
-	tier string
-	ids  map[string]string
+	mu    sync.Mutex
+	tier  string
+	ids   map[string]string
+	fresh []bool // the fresh flag of every request, in order
 }
 
 func (f *fakeClaimsProvider) Get(_ context.Context, r *proto.GetRequest) (*proto.GetResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.fresh = append(f.fresh, r.Fresh)
 	id := r.PatreonUserId
 	if id == "" {
 		id = f.ids[r.Email]
@@ -272,5 +274,47 @@ func TestUserUpdatedHintsUnusedAccountOnly(t *testing.T) {
 	}
 	if body := welcomeFor(t, journal, used); strings.Contains(body, "/profile/patreon/link") {
 		t.Errorf("used account's welcome has the link hint:\n%s", body)
+	}
+}
+
+// The event comes right after the membership changed, while the payer's own
+// page views may have cached "free" in web-ui and in claims-provider. The
+// handler reads past both: the account gets the new tier and its welcome, and
+// every question it asks the provider is marked fresh.
+func TestUserUpdatedReadsPastTheCaches(t *testing.T) {
+	db := pgtest.Start(t)
+	u := newUser(t, db, "payer@example.com")
+	p := &fakeClaimsProvider{ids: map[string]string{}}
+	p.set("free", "payer@example.com", "")
+	cl := claimsFrom(t, p)
+	if _, err := cl.Get(&claims.Request{Email: "payer@example.com"}); err != nil { // a page view
+		t.Fatal(err)
+	}
+	p.set("silver", "payer@example.com", "903") // the payment lands
+	p.mu.Lock()
+	p.fresh = nil
+	p.mu.Unlock()
+	journal := &memJournal{}
+	h := &Handler{
+		pg:     pgtest.CS(t, db),
+		claims: cl,
+		ns:     newTestNotificationService(t, journal, &recordingMailer{}),
+	}
+	if err := h.userUpdated([]byte(`{"email":"payer@example.com","source":"patreon"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := reloadUser(t, db, u).Tier; got != "silver" {
+		t.Errorf("tier %q, want silver", got)
+	}
+	welcomeFor(t, journal, u)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.fresh) == 0 {
+		t.Fatal("the event asked the provider nothing")
+	}
+	for i, f := range p.fresh {
+		if !f {
+			t.Errorf("request %d of the event was not fresh: the provider may answer from its cache", i)
+		}
 	}
 }

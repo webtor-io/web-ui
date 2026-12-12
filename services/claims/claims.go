@@ -64,10 +64,17 @@ func cacheKey(r *Request) string {
 	return fmt.Sprintf("email:%v;patreonid:%v", r.Email, patreonUserID)
 }
 
-// Fetch queries the claims provider directly, bypassing the cache. For flows
-// that poll for a tier change (e.g. right after a payment) — polling through
-// Refresh would Drop hot cache entries and race the per-request middleware.
+// Fetch queries the claims provider directly, bypassing both caches: this one
+// and the provider's own (fresh). For flows that poll for a tier change (e.g.
+// right after a payment) — polling through Refresh would Drop hot cache
+// entries and race the per-request middleware.
 func (s *Claims) Fetch(r *Request) (*Data, error) {
+	return s.fetch(r, true)
+}
+
+// fetch asks the provider; fresh makes it skip its own cache (about 60 s) and
+// read the database.
+func (s *Claims) fetch(r *Request, fresh bool) (*Data, error) {
 	// No provider configured — the self-hosted case, where nothing sells
 	// tiers. Answer with the same synthetic free-tier, no-ads claims the
 	// auto-admin path already hands out, rather than dereferencing a nil
@@ -89,19 +96,20 @@ func (s *Claims) Fetch(r *Request) (*Data, error) {
 	if r.PatreonUserID != nil {
 		patreonUserID = *r.PatreonUserID
 	}
-	resp, err := cl.Get(ctx, &proto.GetRequest{Email: r.Email, PatreonUserId: patreonUserID})
+	resp, err := cl.Get(ctx, &proto.GetRequest{Email: r.Email, PatreonUserId: patreonUserID, Fresh: fresh})
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to get claims")
 	}
 	return resp, nil
 }
 
-// Refresh drops the cached claims for the request and fetches them anew, so
-// subsequent Gets observe the current state immediately instead of waiting
-// out the cache TTL.
+// Refresh drops the cached claims for the request and fetches them anew, past
+// the provider's cache too, so subsequent Gets observe the current state
+// immediately instead of waiting out either cache. For callers that know the
+// membership has just changed: a webhook event, a Patreon link.
 func (s *Claims) Refresh(r *Request) (*Data, error) {
 	s.LazyMap.Drop(cacheKey(r))
-	return s.Get(r)
+	return s.get(r, true)
 }
 
 // Get answers a visitor with no identity from the provider's last answer when
@@ -112,8 +120,12 @@ func (s *Claims) Refresh(r *Request) (*Data, error) {
 // no-provider claims: a provider that failed is not one that is absent. With
 // no answer on record yet (a pod started during the outage), the error stands.
 func (s *Claims) Get(r *Request) (*Data, error) {
+	return s.get(r, false)
+}
+
+func (s *Claims) get(r *Request, fresh bool) (*Data, error) {
 	d, err := s.LazyMap.Get(cacheKey(r), func() (*Data, error) {
-		return s.Fetch(r)
+		return s.fetch(r, fresh)
 	})
 	if r.Email != "" || r.PatreonUserID != nil {
 		return d, err
