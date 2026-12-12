@@ -284,8 +284,10 @@ A pasted address of a public post of a video service is refused or opened throug
 | `link_clip_unavailable` (422) | `link.clip_unavailable` | `link.title` | the video was removed, is restricted (region included) or is seen only after signing in | nothing here |
 | `link_clip_noformat` (422) | `link.clip_noformat` | `link.title` | there is no single https file with video and sound | nothing here |
 | `link_clip_broken` (422) | `link.clip_broken` | `link.titleWait` | our engine fails on that site, not the video | try later |
+| `link_clip_none` (422) | `link.clip_none` | `link.title` | the reader found no video in the post and the page has no torrent either: the post has none, the link is a channel or profile, or the site shows its video only in its app (rest-api: resolver `unsupported`, then the page probe's `none`) | nothing here |
+| `link_clip_private` (422) | `link.clip_private` | `link.title` | the post is in a private channel or group (the resolver's `signed`: the address matches the rule's secret pattern) | nothing here |
 
-A clip also refuses with the older codes: `link_timeout`, `link_local`, `link_signed` (a secret form of the address), `link_norange` (no validator), `link_busy` (`Retry-After` up to 900 s: the site's circuit breaker), `link_gone` on "Open the new version". A site host without an enabled rule goes the old way (`link_platform`). A post's `link_several` draws the choice card by number (`link.severalClips` heads it). There is no "Open on the site" button: web-ui never gets the post's address (contract §2.6), and the pasted address does not reach the card.
+A clip also refuses with the older codes: `link_timeout`, `link_local`, `link_signed` (a secret form of the address, refused by rest-api before the reader is asked), `link_norange` (no validator), `link_busy` (`Retry-After` up to 900 s: the site's circuit breaker), `link_gone` on "Open the new version". A site host without an enabled rule goes the old way (`link_platform`). A post's `link_several` draws the choice card by number (`link.severalClips` heads it). There is no "Open on the site" button: web-ui never gets the post's address (contract §2.6), and the pasted address does not reach the card.
 
 ## Route refusals (HEVC passthrough, 2026-09)
 

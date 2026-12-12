@@ -228,7 +228,9 @@ coded refusal is ours (`failed to store the resource by link`). Covered by
   here); `422 link_none`, `link_listing`, `link_several`, `link_protected`,
   `link_refused`, `link_timeout`, `link_local`, `link_file`, `link_cloud`,
   `link_platform`, `link_signed`, and for a video of a post
-  `link_clip_unavailable`, `link_clip_noformat`, `link_clip_broken`;
+  `link_clip_unavailable`, `link_clip_noformat`, `link_clip_broken`,
+  `link_clip_none` (no video in the post can be opened), `link_clip_private`
+  (a post of a private channel or group);
   `429 link_rate` and `link_busy` with `Retry-After`.
 
 A resource opened from a link to a media file or to a video of a post carries

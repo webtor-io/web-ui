@@ -2607,6 +2607,8 @@
     "link.clip_unavailable": "Questo video non è disponibile: è stato rimosso, limitato o si può vedere solo dopo l'accesso al sito.",
     "link.clip_noformat": "Questo video non può essere riprodotto in streaming: il sito non lo fornisce come un unico file.",
     "link.clip_broken": "I video di questo sito al momento non si possono aprire. Riprova più tardi.",
+    "link.clip_none": "Questo post non contiene video che si possano aprire qui: non ne ha, il link porta a un canale o a un profilo invece che a un post, oppure il sito mostra il video solo nella sua app.",
+    "link.clip_private": "Questo post è in un canale o gruppo privato: solo i suoi membri possono vederlo, quindi non si può aprire qui.",
     "link.severalClips": "Questo post contiene più video. Scegline uno.",
     "library.links": "link",
     "library.links.empty": "Ancora nessun link",

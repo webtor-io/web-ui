@@ -372,6 +372,7 @@ var linkCodes = map[string]bool{
 	"rate": true, "busy": true,
 	"norange": true, "type": true, "changed": true, "blocked": true, "gone": true, "own": true,
 	"clip_unavailable": true, "clip_noformat": true, "clip_broken": true,
+	"clip_none": true, "clip_private": true,
 }
 
 func linkErrKey(code string) string {

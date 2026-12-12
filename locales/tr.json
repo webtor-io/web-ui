@@ -2599,6 +2599,8 @@
     "link.clip_unavailable": "Bu video kullanılamıyor: kaldırılmış, kısıtlanmış veya yalnızca sitede oturum açtıktan sonra görülebiliyor.",
     "link.clip_noformat": "Bu video akış olarak oynatılamıyor: site onu tek bir dosya olarak sunmuyor.",
     "link.clip_broken": "Bu sitedeki videolar şu anda açılamıyor. Daha sonra tekrar dene.",
+    "link.clip_none": "Bu gönderide burada açılabilecek bir video yok: gönderide video yok, bağlantı bir gönderi yerine bir kanala veya profile gidiyor ya da site videoyu yalnızca kendi uygulamasında gösteriyor.",
+    "link.clip_private": "Bu gönderi gizli bir kanalda veya grupta: yalnızca üyeleri görebilir, bu yüzden burada açılamaz.",
     "link.severalClips": "Bu gönderide birden fazla video var. Birini seç.",
     "library.links": "bağlantılar",
     "library.links.empty": "Henüz bağlantı yok",

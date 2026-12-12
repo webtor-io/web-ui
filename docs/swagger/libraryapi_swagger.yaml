@@ -1160,7 +1160,9 @@ paths:
             `link_none`, `link_listing`, `link_several` (with `candidates`; repeat
             the body with `pick`), `link_protected`, `link_refused`, `link_timeout`,
             `link_local`, `link_file`, `link_cloud`, `link_platform` or `link_signed`;
-            a video of a post: `link_clip_unavailable`, `link_clip_noformat`, `link_clip_broken`'
+            a video of a post: `link_clip_unavailable`, `link_clip_noformat`, `link_clip_broken`,
+            `link_clip_none` (no video in the post can be opened), `link_clip_private`
+            (a post of a private channel or group)'
           schema:
             $ref: '#/definitions/libapi.ErrorResponse'
         "429":

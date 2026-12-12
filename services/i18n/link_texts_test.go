@@ -16,8 +16,8 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff",
 	"link.vaultPledge", "link.vaultInsecure", "link.vaultCopying", "link.vaultCopied",
 	"link.vaultCopiedHint", "link.vaultFailed",
-	"link.clip_unavailable", "link.clip_noformat", "link.clip_broken", "link.severalClips",
-	"library.links", "library.links.empty", "library.links.removeConfirm", "support.linkAccepted"}
+	"link.clip_unavailable", "link.clip_noformat", "link.clip_broken", "link.clip_none", "link.clip_private",
+	"link.severalClips", "library.links", "library.links.empty", "library.links.removeConfirm", "support.linkAccepted"}
 
 func TestLinkTextsInEveryLocale(t *testing.T) {
 	locales := localeFiles(t)
@@ -58,7 +58,7 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 	}
 	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile",
 		"link.badge", "link.source", "link.newVersion", "link.clip_unavailable", "link.clip_noformat", "link.clip_broken",
-		"link.severalClips", "library.links", "link.vaultPledge", "link.vaultCopying", "link.vaultCopied"} {
+		"link.clip_none", "link.clip_private", "link.severalClips", "library.links", "link.vaultPledge", "link.vaultCopying", "link.vaultCopied"} {
 		if s, _ := en["@"+k].(string); s == "" {
 			t.Errorf("en: no @%s for translators", k)
 		}

@@ -2599,6 +2599,8 @@
     "link.clip_unavailable": "Deze video is niet beschikbaar: hij is verwijderd, beperkt of alleen te zien na inloggen op de site.",
     "link.clip_noformat": "Deze video kan niet worden gestreamd: de site levert hem niet als één bestand.",
     "link.clip_broken": "Video's van deze site kunnen nu niet worden geopend. Probeer het later opnieuw.",
+    "link.clip_none": "Dit bericht bevat geen video die hier kan worden geopend: er staat er geen in, de link leidt naar een kanaal of profiel in plaats van naar een bericht, of de site toont de video alleen in de eigen app.",
+    "link.clip_private": "Dit bericht staat in een besloten kanaal of groep: alleen de leden kunnen het zien, dus het kan hier niet worden geopend.",
     "link.severalClips": "Dit bericht bevat meerdere video's. Kies er een.",
     "library.links": "links",
     "library.links.empty": "Nog geen links",

@@ -2639,6 +2639,8 @@
     "link.clip_unavailable": "Toto video není dostupné: bylo odstraněno, omezeno nebo je vidět jen po přihlášení na webu.",
     "link.clip_noformat": "Toto video nelze přehrávat jako stream: web ho nepředává jako jeden soubor.",
     "link.clip_broken": "Videa z tohoto webu teď nejdou otevřít. Zkus to později.",
+    "link.clip_none": "V tomto příspěvku není video, které by šlo otevřít tady: žádné v něm není, odkaz vede na kanál nebo profil místo na příspěvek, nebo web ukazuje video jen ve své aplikaci.",
+    "link.clip_private": "Tento příspěvek je ze soukromého kanálu nebo skupiny: vidí ho jen jejich členové, a proto ho tady nejde otevřít.",
     "link.severalClips": "Příspěvek obsahuje několik videí. Vyber jedno.",
     "library.links": "odkazy",
     "library.links.empty": "Zatím žádné odkazy",
