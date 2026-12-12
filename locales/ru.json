@@ -2650,5 +2650,14 @@
     "library.links": "ссылки",
     "library.links.empty": "Ссылок пока нет",
     "library.links.removeConfirm": "Убрать выбранное из библиотеки? Страницы останутся доступны по ссылке.",
+    "library.all": "все",
+    "library.clips": "клипы",
+    "library.other": "другое",
+    "library.group.source": "Источник",
+    "library.group.media": "Медиа",
+    "library.clips.empty": "Клипов пока нет",
+    "library.other.empty": "Больше ничего нет: всё в библиотеке — фильмы, сериалы или клипы.",
+    "library.media.empty": "Здесь пока пусто: фильмы и сериалы появляются, как только их удаётся распознать.",
+    "library.notInStremio": "Stremio показывает только фильмы и сериалы из библиотеки.",
     "support.linkAccepted": "Жалоба принята; если адрес есть в Webtor, ресурс будет проверен."
 }

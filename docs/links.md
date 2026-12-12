@@ -60,10 +60,12 @@ the address of the source (see "What web-ui never sees").
   `enrich link-kinds`, docs/library.md). Both the site
   (`handlers/library/add.go`) and the JSON API (`handlers/api/library.go`)
   branch on the class before asking for a `.torrent`.
-- **A tab of its own.** `/lib/links` ("Links") appears in the menu when the
-  user has at least one link, with a count. "Torrents" leaves links out
-  (`NOT LIKE <prefix>%`), and so does WebDAV `torrents/` and its
-  by-name lookup, so a link is neither listed nor reachable by name there.
+- **A tab of its own.** `/lib/links` ("Links", group Source) appears in the
+  menu when the user has at least one link or has it open, with a count.
+  Clips are links too: they are in Links and, by Media, in Clips
+  (`/lib/clips`), never in Movies or Series (docs/library.md). "Torrents"
+  leaves links out (`NOT LIKE <prefix>%`), and so does WebDAV `torrents/` and
+  its by-name lookup, so a link is neither listed nor reachable by name there.
 - No folder `links/` in WebDAV and no host in a library row yet.
 
 ## Actions and the pre-check

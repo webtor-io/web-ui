@@ -2610,5 +2610,14 @@
     "library.links": "bağlantılar",
     "library.links.empty": "Henüz bağlantı yok",
     "library.links.removeConfirm": "Seçilenler kitaplıktan kaldırılsın mı? Sayfalar bağlantılarıyla erişilebilir kalır.",
+    "library.all": "tümü",
+    "library.clips": "klipler",
+    "library.other": "diğer",
+    "library.group.source": "Kaynak",
+    "library.group.media": "Medya",
+    "library.clips.empty": "Henüz klip yok",
+    "library.other.empty": "Başka bir şey yok: kütüphanendeki her şey film, dizi ya da klip.",
+    "library.media.empty": "Burada henüz bir şey yok: filmler ve diziler kütüphanende tanındıkça burada görünür.",
+    "library.notInStremio": "Stremio yalnızca kütüphanendeki filmleri ve dizileri gösterir.",
     "support.linkAccepted": "Şikâyet alındı; adres Webtor'da varsa kaynak incelenecek."
 }

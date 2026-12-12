@@ -2610,5 +2610,14 @@
     "library.links": "links",
     "library.links.empty": "Nog geen links",
     "library.links.removeConfirm": "Selectie uit de bibliotheek verwijderen? De pagina's blijven bereikbaar via hun link.",
+    "library.all": "alles",
+    "library.clips": "clips",
+    "library.other": "overig",
+    "library.group.source": "Bron",
+    "library.group.media": "Media",
+    "library.clips.empty": "Nog geen clips",
+    "library.other.empty": "Verder staat hier niets: alles in je bibliotheek is een film, serie of clip.",
+    "library.media.empty": "Hier staat nog niets: films en series verschijnen zodra ze in je bibliotheek herkend zijn.",
+    "library.notInStremio": "Stremio toont alleen de films en series uit je bibliotheek.",
     "support.linkAccepted": "Melding ontvangen; als het adres in Webtor staat, wordt de bron gecontroleerd."
 }

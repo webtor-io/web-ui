@@ -48,6 +48,58 @@ resource) two ways. Design: product research "library-collections-2026-12-12",
   partition on nine rows, the agreement of the API/WebDAV lists with the tabs
   and of the counts with the lists.
 
+## The page
+
+`/lib/<section>` (`handlers/library/index.go`), sections in
+`handlers/library/shared/section.go`. URLs are flat: `/lib/` is All (it was
+Torrents until 2026-12; All is a superset, so every old link to `/lib/` still
+shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
+`/lib/movies`, `/lib/series`, `/lib/clips`, `/lib/other`. An unknown
+`/lib/<x>` still answers 200 with an empty page.
+
+- **Menu in two rows** (`templates/partials/library/menu.html`,
+  `helpers.MakeMenu`). Row 1, `library/groups`: a `<nav class="join">` with a
+  button per group ("Source", "Media"; `library.group.*`), no counts, above
+  the sticky bar and not sticky itself; a group button leads to the group's
+  first tab (All, Movies). Row 2, `library/menu`, inside the sticky bar: the
+  tabs of the open tab's group, each with its count, the open one
+  `aria-current="page"`. **The group is derived from the section**: each
+  section is in one group of `baseMenu`, and `MakeMenu` marks the group whose
+  item it marks. `MakeMenu` clones the groups and their items before marking:
+  the menu is shared by every request, and marking in place showed one
+  request's tab in another's (the same bug as `MakeSort`'s;
+  `TestMakeMenuDoesNotShareActive`).
+- **Which tabs show.** All, Torrents, Movies and Series always. My files
+  while uploads are on or it has rows (`docs/uploads.md`). Links, Clips and
+  Other (`MenuItem.HideEmpty`) while they have rows or are the open tab.
+- **Counts:** `IndexData.Counts` is `GetLibraryCounts`, `IndexData.Count(section)`
+  the tab's number (cards for Movies and Series).
+- **Each tab:**
+
+  | Tab | Sorts | Filters | List | "Remove selected" asks |
+  |---|---|---|---|---|
+  | All, Torrents, Other | added, name | — | `torrent_list` | `library.bulkRemoveConfirm` |
+  | My files | added, updated, name | — | `torrent_list` | `library.uploads.deleteConfirm` (and deletes) |
+  | Links, Clips | added, name | — | `torrent_list` | `library.links.removeConfirm` |
+  | Movies, Series | added, year, rating, name | watched, genre | `video_list` | `library.bulkRemoveConfirm` |
+
+  An upload in All's or Other's selection is kept, as on any tab but My
+  files (`library.uploadKept`). Gone uploads (`annotateGone`) are marked in
+  every row list, so in All and Other too.
+- **Empty states** (`IndexData.EmptyKey`): My files, Links, Clips and Other
+  have their own text (`library.uploads.empty`, `library.links.empty`,
+  `library.clips.empty`, `library.other.empty`); Movies and Series of a
+  library that has rows say nothing is recognized yet
+  (`library.media.empty`), not "No torrents yet". Only an empty library (and
+  Torrents) gets `library.noTorrents` with the "Browse torrents" and Stremio
+  buttons (`docs/onboarding_empty_states.md`).
+- **Clips and Other say they are not in Stremio** (`library.notInStremio`,
+  over the list): the addon's catalogs are Movies and Series, and an absence
+  is explained, not hidden.
+- Tests: `handlers/library/sections_test.go` (default section, group from
+  section, hidden tabs, Clips and Other, empty states), `helpers/menu_test.go`,
+  `TestUploadsGoneRows` (gone marks in My files, All and Other).
+
 ## A link's kind and host
 
 `torrent_resource.link_kind` and `link_host` (migration 80, nullable, no

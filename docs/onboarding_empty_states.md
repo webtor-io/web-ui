@@ -13,7 +13,8 @@
 
 | Экран | Файл | Что показывает |
 |---|---|---|
-| Library пустая | `templates/views/library/index.html` | «Browse torrents» + **«Watch on TV via Stremio»** → `/profile#stremio` |
+| Library пустая (и вкладка «Торренты») | `templates/views/library/index.html` | «Browse torrents» + **«Watch on TV via Stremio»** → `/profile#stremio` |
+| Library: пустая вкладка при непустой библиотеке | там же, `IndexData.EmptyKey` | свой текст вкладки, без кнопок Stremio и «Browse torrents»: «Мои файлы» (с «Upload files»), «Ссылки», «Клипы», «Другое»; «Фильмы» и «Сериалы» — `library.media.empty` («ничего не распознано»), не «No torrents yet» (`docs/library.md`) |
 | Vault пустой | `templates/views/vault/index.html` | «Open a torrent» → `/` |
 
 Ключи: `library.watchOnTv`, `library.watchOnTvHint`, `vault.dashboard.emptyCTA`

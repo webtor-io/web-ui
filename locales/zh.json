@@ -2590,5 +2590,14 @@
     "library.links": "链接",
     "library.links.empty": "暂无链接",
     "library.links.removeConfirm": "从资源库中移除所选内容？页面仍可通过其链接访问。",
+    "library.all": "全部",
+    "library.clips": "剪辑",
+    "library.other": "其他",
+    "library.group.source": "来源",
+    "library.group.media": "类型",
+    "library.clips.empty": "暂无剪辑",
+    "library.other.empty": "没有其他内容：媒体库中的一切都是电影、剧集或剪辑。",
+    "library.media.empty": "这里还什么都没有：电影和剧集在媒体库中被识别后会显示在这里。",
+    "library.notInStremio": "Stremio 只显示媒体库中的电影和剧集。",
     "support.linkAccepted": "投诉已受理；如果该地址在 Webtor 中，将对该资源进行审核。"
 }
