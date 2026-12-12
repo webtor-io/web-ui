@@ -71,7 +71,8 @@ URL. The report confirmation page (`/support/confirm?t=…`) goes the same
 way: its token confirms the report (`docs/support.md`). Every other page
 keeps its query, less `own=`: the token a link's load signs for the session
 (`/<hash>?own=…`, README «Who may open a resource page»), which the async
-path pushes into the address before the server's 302 drops it. Before
+path pushes into the address before the server's 302 drops it (the page's
+script then replaces the entry without it, `dropOwnToken`). Before
 2026-11 these rows carried the whole magnet. See
 `docs/private_torrent_logs.md`.
 

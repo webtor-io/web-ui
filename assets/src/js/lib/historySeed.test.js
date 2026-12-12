@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { seedInitialEntry } from './historySeed.js';
+import { seedInitialEntry, dropOwnToken } from './historySeed.js';
 
 function page(html, url = 'https://webtor.io/ru/?x=1#action=stream') {
     const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url });
@@ -38,4 +38,22 @@ test('a history that refuses writes does not break the page', () => {
     const w = page('<main data-async-layout="x"></main>');
     const fake = { history: { state: null, replaceState() { throw new Error('SecurityError'); } }, location: w.location };
     assert.equal(seedInitialEntry(fake, w.document), false);
+});
+
+test('the own-add token leaves the address, the query and the hash around it stay', () => {
+    const w = page('<main data-async-layout="x"></main>', 'https://webtor.io/ru/0123456789abcdef0123456789abcdef01234567?own=tok.en.sig&file=%2Fa.mp4#action=stream');
+    w.history.replaceState({ context: 'links', url: '/ru/0123456789abcdef0123456789abcdef01234567?own=tok.en.sig&file=%2Fa.mp4', targetSelector: 'main', layout: 'x' }, '');
+    assert.equal(dropOwnToken(w), true);
+    assert.equal(w.location.href, 'https://webtor.io/ru/0123456789abcdef0123456789abcdef01234567?file=%2Fa.mp4#action=stream');
+    assert.equal(w.history.state.url, '/ru/0123456789abcdef0123456789abcdef01234567?file=%2Fa.mp4', 'Back re-fetches without it too');
+    assert.equal(w.history.state.layout, 'x', 'the rest of the entry as it was');
+    assert.equal(w.history.length, 1, 'replaced, not pushed');
+});
+
+test('an address without the token is left alone', () => {
+    const w = page('<main data-async-layout="x"></main>', 'https://webtor.io/ru/0123456789abcdef0123456789abcdef01234567?own2=x#a');
+    w.history.replaceState({ mine: true }, '');
+    assert.equal(dropOwnToken(w), false);
+    assert.equal(w.location.href, 'https://webtor.io/ru/0123456789abcdef0123456789abcdef01234567?own2=x#a');
+    assert.deepEqual(w.history.state, { mine: true });
 });

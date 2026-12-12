@@ -337,6 +337,20 @@ func TestLinksRequireSignIn_LinkAddOpens(t *testing.T) {
 	opened, cookie := followOwn(t, r, "/"+linkHash+"?own="+tok+"&x=1", "/"+linkHash+"?x=1", cookie)
 	assertOpens(t, opened)
 	assertOpens(t, do(r, http.MethodGet, "/"+linkHash, cookie, page)) // the add stays
+	// Past its 10 minutes the token adds nothing, and a reload opens all the
+	// same, with it in the address or without: the session holds the add.
+	// What lets the page take it out of the address (lib/historySeed.js
+	// dropOwnToken). In another session the stale one opens nothing.
+	stale, err := session.SignOwnAdd("test-secret", key, linkHash, time.Now().Add(-session.OwnAddTTL-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, _ = followOwn(t, r, "/"+linkHash+"?own="+stale, "/"+linkHash, cookie)
+	assertOpens(t, opened)
+	fresh := cookieOf(t, do(r, http.MethodGet, "/test/ownkey", "", nil))
+	if w, _ := followOwn(t, r, "/"+linkHash+"?own="+stale, "/"+linkHash, fresh); !toSignIn(w) {
+		t.Errorf("a stale token: status %d Location %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
+	}
 	if w, _ := followOwn(t, r, "/"+linkHash+"?own="+tok, "/"+linkHash, ""); !toSignIn(w) {
 		t.Errorf("no session: status %d Location %q, want the sign-in redirect", w.Code, w.Header().Get("Location"))
 	}

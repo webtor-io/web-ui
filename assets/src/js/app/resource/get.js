@@ -9,6 +9,7 @@ import { bindUploadFileDelete } from '../../lib/uploadFile';
 import '../../lib/share/share';
 import { takesPart, whenDeclared, setPendingFallback } from '../../lib/player/decode-declaration';
 import { hasJob } from '../../lib/actionBusy';
+import { dropOwnToken } from '../../lib/historySeed';
 import { initDemoEnd } from '../../lib/demoEnd';
 // Plot clamp: when the 3-line clamped paragraph overflows, cut the text
 // at the longest fitting prefix (shared findTextCut from lib/textClamp)
@@ -51,6 +52,9 @@ function initPlotClamp() {
     renderCollapsed();
 }
 av( async function() {
+    // A link's own-add token has done its work by the time this page is here
+    // (the server took it on the way): out of the address (lib/historySeed.js).
+    dropOwnToken(window);
     // A demo item's clip that ends: its card (lib/demoEnd.js).
     initDemoEnd(document);
     // "Add files" of the owner's unsaved upload: the uploader's entry, a drop

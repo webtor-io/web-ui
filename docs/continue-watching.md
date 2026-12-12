@@ -54,7 +54,7 @@ When no poster is available, the template renders a gradient fallback.
 
 ### Position Tracking Endpoints
 
-- `GET /watch/position?resource-id=X&path=Y` — fetch saved position
+- `GET /watch/position?resource-id=X&path=Y` — fetch saved position: `200 {position, duration, watched}`, `200 {}` when nothing is saved (a 404 until 2026-12: a red line in every first watch's console), `204` without an account
 - `PUT /watch/position` — save position (JSON body: `resource_id`, `path`, `position`, `duration`)
 
 ## Player Resume Flow

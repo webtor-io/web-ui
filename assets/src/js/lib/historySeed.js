@@ -31,3 +31,33 @@ export function seedInitialEntry(win = window, doc = document, context = 'links'
         return false; // sandboxed iframe: history is not ours to write
     }
 }
+
+// dropOwnToken takes a link's own-add token (?own=, handlers/session
+// own_add.go) out of the address once the page is here. The server reads it
+// and answers a full load with a 302 to the address without it, but the
+// async navigation fetches through that redirect and pushes the address it
+// asked for (async.js asyncLinks): the token stayed in the address bar, in
+// the history and in what a visitor copies (2026-12 audit).
+//
+// A reload is no worse without it: the first load already recorded the add
+// in the session (AddOwnFromToken), which is what lets an anonymous visitor
+// back in (ResourceLinks.MayOpen) -- with the token or without it, before or
+// after its 10 minutes. The entry's own state loses it too (Back re-fetches
+// from state.url). Returns whether it took it out.
+export function dropOwnToken(win = window) {
+    try {
+        const u = new URL(win.location.href);
+        if (!u.searchParams.has('own')) return false;
+        u.searchParams.delete('own');
+        let state = win.history.state;
+        if (state && typeof state.url === 'string') {
+            const s = new URL(state.url, u);
+            s.searchParams.delete('own');
+            state = { ...state, url: s.pathname + s.search + s.hash };
+        }
+        win.history.replaceState(state, '', u.pathname + u.search + u.hash);
+        return true;
+    } catch (e) {
+        return false; // sandboxed iframe: history is not ours to write
+    }
+}
