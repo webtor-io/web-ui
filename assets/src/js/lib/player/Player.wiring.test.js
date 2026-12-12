@@ -7120,8 +7120,8 @@ test('a held manifest does not hide a real error: MediaError 4 that holds for th
     assert.deepEqual([ev[0].data.why, ev[0].data.err, ev[0].data.path], ['error', 4, 'hlsjs']);
 });
 
-// The verdict reaches the page from the element, bubbling (app/action.js: the
-// slow-start box under the log). "slow" for any player, an error included --
+// The verdict reaches the page from the element, bubbling (app/action.js: a
+// failed start's step in the log). "slow" for any player, an error included --
 // a slow swarm is legitimate, so 30 s bring ways on, not an error -- and
 // "failed" only for the transcoder's restart after nginx-vod refused the
 // stream (decode-declaration.js markVodRescue), dead on an error. The file
@@ -7164,6 +7164,248 @@ for (const c of [
         assert.equal(verdicts(p).length, 1, 'and the Umami event, as before');
     });
 }
+
+// ---- the page's cards inside the player (pageCard) ----------------------
+//
+// The resource page's file card renders <template>s the player draws inside
+// itself (partials/file.html; owner, 2026-12): the slow start at player-dead,
+// a demo clip's end. The card is the Go-rendered one
+// (handlers/resource TestPlayerCardFixturesAreCurrent), the job's render --
+// the harness's #page -- in its log, #file around it, as on the page.
+const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
+const cardPage = (markup) => `<div id="file">${markup}</div>`;
+function inCard(page, name) {
+    const main = document.createElement('main');
+    main.innerHTML = cardPage(CARDS[name]);
+    document.body.appendChild(main);
+    // The job's render is a view (loadAsyncView keepJobs: a log with a job).
+    page.container.setAttribute('data-async-view', '');
+    main.querySelector('#log-item-mp4').appendChild(page.container);
+    return main;
+}
+const slowCard = (p) => p.container.querySelector('.wt-page-card--slow');
+const endCard = (p) => p.container.querySelector('.wt-page-card--end');
+const actions = (card) => Array.from(card.querySelectorAll('[data-umami-event-action]'), (a) => a.dataset.umamiEventAction);
+// dies: a player asked to play whose element sits on a MediaError for the
+// quiet -- player-dead, "failed" where the file is nginx-vod's rescue (as
+// above), "slow" otherwise. Under withHeldRequests. `paused`: the element
+// paused with its error, as Chrome does on an append failure before
+// metadata -- not playing, so nothing but the verdict asks for a spinner.
+async function dies(t, p, { rescued = false, paused = false } = {}) {
+    if (rescued) markVodRescue(window, { resourceId: 'res', itemId: 'item' });
+    t.after(() => { if (window.__wtDecode) window.__wtDecode.vodRescued = {}; });
+    mockClock(t, () => {
+        playAsked(p);
+        Object.defineProperty(p.video, 'error', { value: { code: 4 }, configurable: true });
+        p.video.dispatchEvent(new dom.window.Event('error'));
+        if (paused) {
+            p.video.paused = true;
+            p.video.dispatchEvent(new dom.window.Event('pause'));
+        }
+        tickBy(t, 32000);
+    });
+    await settle();
+    return p;
+}
+const cardPlayer = (name, opts) => mountPlayer((page) => { sessionPlayer(page); if (name) inCard(page, name); }, opts);
+// The window's events in order, the element's bubbling ones included.
+function heardOnWindow(t, names) {
+    const heard = [];
+    const on = (e) => heard.push(e.type);
+    for (const n of names) window.addEventListener(n, on);
+    t.after(() => { for (const n of names) window.removeEventListener(n, on); });
+    return heard;
+}
+
+test('player-dead, "slow": the page\'s card inside the player, under the spinner, three ways on; the hidden player shown after the verdict', async (t) => {
+    withHeldRequests(t);
+    const heard = heardOnWindow(t, ['player-dead', 'player_show']);
+    const p = await dies(t, await cardPlayer('plain'), { paused: true });
+    assert.equal(verdicts(p)[0].data.paused, true, 'not playing');
+    const card = slowCard(p);
+    assert.ok(card, 'the card');
+    assert.ok(card.closest('.wt-player-stage'), 'inside the player: in fullscreen too');
+    assert.equal(card.dataset.verdict, 'slow');
+    assert.ok(card.querySelector('.wt-buffering-pill'), 'the spinner goes on over it');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1, 'one spinner');
+    assert.deepEqual(actions(card), ['download', 'retry', 'report']);
+    assert.deepEqual(Array.from(card.querySelectorAll('button[form]'), (b) => b.getAttribute('form')), ['form-download-item-mp4', 'form-stream-item-mp4']);
+    assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
+    assert.deepEqual(heard, ['player-dead', 'player_show'], 'the log marks its step before the page hides it');
+});
+
+test('player-dead, "failed": the card says it, without a spinner', async (t) => {
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    const card = slowCard(p);
+    assert.equal(card.dataset.verdict, 'failed');
+    assert.equal(card.querySelector('.wt-buffering-pill'), null);
+    assert.deepEqual(actions(card), ['download', 'retry', 'report']);
+});
+
+// The words by the verdict: both are in the template, player.css shows one.
+test('player.css: the slow card shows the words of its verdict', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    for (const sel of ['.wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"]', '.wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"]']) {
+        assert.equal((findRule(rules, sel) || {}).display, 'none', sel);
+    }
+});
+
+test('a page without the card (the embed): player-dead is the event alone -- no card, the player not shown', async (t) => {
+    withHeldRequests(t);
+    const heard = heardOnWindow(t, ['player-dead', 'player_show']);
+    const p = await dies(t, await cardPlayer(null));
+    assert.equal(p.container.querySelector('.wt-page-card'), null);
+    assert.deepEqual(heard, ['player-dead']);
+});
+
+test('the slow card goes when the player revives', async (t) => {
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    assert.ok(slowCard(p));
+    p.video.dispatchEvent(new dom.window.Event('playing'));
+    await settle();
+    assert.deepEqual(verdicts(p).map((e) => e.name), ['player-dead', 'player-revived']);
+    assert.equal(slowCard(p), null);
+});
+
+test('the slow card goes at the first canplay after it; one after a first canplay stays', async (t) => {
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    p.video.dispatchEvent(new dom.window.Event('canplay'));
+    await settle();
+    assert.equal(slowCard(p), null, 'it can play after all');
+    destroyPlayer();
+    const q = await cardPlayer('plain');
+    q.video.dispatchEvent(new dom.window.Event('canplay'));
+    await dies(t, q);
+    assert.ok(slowCard(q), 'canplay, and no further: the card says so');
+    q.video.dispatchEvent(new dom.window.Event('canplay'));
+    await settle();
+    assert.ok(slowCard(q), 'a later canplay is no news');
+});
+
+// A new job in the log replaces the old one's render -- the player and its
+// card with it. A watched toggle (loadAsyncView keepJobs) renders the card
+// anew around the running log: the card stays, and one due later is the
+// page's template as it is now.
+test('the slow card: gone with a new job in the log, kept by a watched toggle, from the card on the page', async (t) => {
+    const { default: loadAsyncView } = await import('../loadAsyncView.js');
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    const main = p.container.closest('main');
+    loadAsyncView(main, cardPage(CARDS.plain), { keepJobs: true });
+    assert.ok(slowCard(p), 'kept with its player');
+    assert.ok(p.container.closest('#file') && main.contains(p.container), 'in the card rendered anew');
+    loadAsyncView(main, cardPage(CARDS.plain));
+    assert.equal(document.querySelector('.wt-page-card'), null, 'a new job: gone');
+    destroyPlayer();
+
+    const q = await cardPlayer('plain');
+    const qmain = q.container.closest('main');
+    loadAsyncView(qmain, cardPage(CARDS.plain.replace('Playback is taking long to start', 'Taking long, anew')), { keepJobs: true });
+    await dies(t, q);
+    assert.match(slowCard(q).textContent, /Taking long, anew/);
+});
+
+// Its actions need the page -- the download dialog, the support page, the
+// new job's log: out of fullscreen first. Not into it when not in it.
+test('a slow card action leaves fullscreen first', async (t) => {
+    withHeldRequests(t);
+    // The forms a press sends, stopped there: jsdom does not navigate.
+    const sent = [];
+    const onSubmit = (e) => { e.preventDefault(); sent.push(e.target.id); };
+    document.addEventListener('submit', onSubmit);
+    let exits = 0;
+    let enters = 0;
+    document.exitFullscreen = () => { exits++; return Promise.resolve(); };
+    t.after(() => {
+        document.removeEventListener('submit', onSubmit);
+        delete document.exitFullscreen;
+        delete document.fullscreenElement;
+    });
+    const p = await dies(t, await cardPlayer('plain'));
+    const stage = p.container.querySelector('.wt-player-stage');
+    stage.requestFullscreen = () => { enters++; return Promise.resolve(); };
+    click(slowCard(p).querySelector('[data-umami-event-action="download"]'));
+    assert.deepEqual([exits, enters], [0, 0], 'not in fullscreen: nothing');
+    Object.defineProperty(document, 'fullscreenElement', { value: stage, configurable: true });
+    document.dispatchEvent(new dom.window.Event('fullscreenchange'));
+    await settle();
+    click(slowCard(p).querySelector('[data-umami-event-action="retry"]'));
+    assert.deepEqual([exits, enters], [1, 0], 'out of fullscreen');
+    assert.deepEqual(sent, ['form-download-item-mp4', 'form-stream-item-mp4'], 'the card\'s own forms');
+});
+
+test('an audio file: the card in the player\'s own box, no spinner', async (t) => {
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain', { tag: 'audio' }));
+    const card = slowCard(p);
+    assert.ok(card && card.closest('.wt-player--audio'));
+    assert.equal(card.querySelector('.wt-buffering-pill'), null);
+    assert.deepEqual(actions(card), ['download', 'retry', 'report']);
+});
+
+// A demo item's clip that ends: the page's card over the picture -- the
+// visitor's own link, Watch again, and for a guest the sign-in.
+const demoPlayer = (name) => mountPlayer((page) => { page.video.setAttribute('controls', ''); inCard(page, name); });
+for (const c of [
+    { name: 'a guest', card: 'demo-guest', want: ['own-link', 'replay', 'sign-in'] },
+    { name: 'signed in', card: 'demo-user', want: ['own-link', 'replay'] },
+]) {
+    test(`a demo clip that ends, ${c.name}: the card inside the player`, async (t) => {
+        t.after(() => destroyPlayer());
+        const p = await demoPlayer(c.card);
+        p.video.dispatchEvent(new dom.window.Event('play'));
+        p.video.dispatchEvent(new dom.window.Event('pause'));
+        await settle();
+        assert.equal(endCard(p), null, 'not before the end');
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        const card = endCard(p);
+        assert.ok(card && card.closest('.wt-player-stage'), 'inside the player: in fullscreen too');
+        assert.deepEqual(actions(card), c.want);
+        assert.equal(card.querySelector('a').getAttribute('href'), '/', 'the own link: the home page');
+        assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
+    });
+}
+
+test('the demo card goes when it plays or seeks again', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('demo-guest');
+    for (const again of ['play', 'seeking']) {
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        assert.ok(endCard(p));
+        p.video.dispatchEvent(new dom.window.Event(again));
+        await settle();
+        assert.equal(endCard(p), null, again);
+    }
+});
+
+test('the demo card\'s Watch again: from the start, playing', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('demo-user');
+    let plays = 0;
+    p.video.play = () => { plays++; return Promise.resolve(); };
+    p.video.currentTime = 14;
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    click(endCard(p).querySelector('[data-demo-replay]'));
+    await settle();
+    assert.equal(p.video.currentTime, 0);
+    assert.equal(plays, 1);
+    assert.equal(endCard(p), null);
+});
+
+test('no demo card on a page that is no demo', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('plain');
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.equal(p.container.querySelector('.wt-page-card'), null);
+    assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as before');
+});
 
 // The give-up after a held manifest is the card's: no verdict stands in front
 // of it (stream-restart.js blocked). A 4xx gives up at once

@@ -67,6 +67,7 @@
     "home.demo.fromPage": "Ze stránky na {{.Host}}",
     "home.demo.endTitle": "Vyzkoušej vlastní odkaz",
     "home.demo.endSignIn": "Přihlásit se",
+    "home.demo.endReplay": "Přehrát znovu",
     "home.speedTest": "Test rychlosti",
     "home.gotIt": "rozumím!",
     "home.ok": "ok",

@@ -739,16 +739,40 @@ their count is the rule's error.
 The viewer hears it too (2026-12; before, the 30 s were telemetry only: an endless spinner over
 "Starting the player", every step `done`). The watch's events are also dispatched on the element,
 bubbling (`Player.jsx`): `player-dead` with `detail.verdict` (`dead-player.js` `startVerdict`) and
-`player-revived`. The job's view (`app/action.js`) shows the file card's slow-start box, the log's
-next sibling (`partials/file.html` `data-slow-start`): "Playback is taking long to start" under the
-spinner, which goes on, and three ways on -- the file's Download with its size, Watch again (both
-`<button form=…>` of the card's own forms, `button.html` ids) and the report form (Umami
-`player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is legitimate
-(owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was refused
-(`vodRescueFor`) that dies on `error` or `recovering`: then the log's running step is marked failed
-with "Playback could not start in the browser" (`sdk.error`), or the box says it where the player is
-already shown. The box goes when the player shows, revives, or a new job takes the log. While the page
-prepares, a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
+`player-revived`. The player then draws the file card's slow-start card **inside itself** (since
+2026-12-12, owner; before, a panel under the player, invisible in fullscreen): "Playback is taking
+long to start" under its spinner, which goes on, and three ways on -- the file's Download with its
+size, Watch again (both `<button form=…>` of the card's own forms, `button.html` ids) and the report
+form (Umami `player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is
+legitimate (owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was
+refused (`vodRescueFor`, the file by `itemOf`) that dies on `error` or `recovering`: the card says "Playback
+could not start in the browser" in red, without the spinner, and the job's view (`app/action.js`)
+marks the log's running step failed with the same words (`sdk.error`) while the log is in sight --
+never into a hidden one.
+
+How: the card is markup the page renders, `<template data-slow-start>` in the file card
+(`partials/file.html`); the player finds it in its `#file` when the verdict comes (`pageCard`) --
+looked up then, never kept, so a watched toggle that renders the card anew around the running job
+(`lib/loadAsyncView.js` keepJobs) changes nothing: the player and its card are in the kept log. No
+template (the embed, an image), no card: the event alone, as before. A player the page still keeps out of
+sight under the log (`app/action.js`, until `player_ready`) is shown for it: `player_show` after
+the `player-dead` event, so the log marks its step first and is hidden after -- one message, as for
+the recover card. Gone when the player revives, at its first `canplay` (`player_ready`) if that
+comes after the card -- a card after a first `canplay` stays -- and with the player when a new job
+takes the log. Its actions leave fullscreen first: each needs the page (the download dialog, the
+support page, the new job's log). In the audio player, which is its control bar, the card is a box
+in it, no spinner. Over the picture it takes the big play button's slot (not drawn under it) and
+lies over the controls' seek strip, clear of their button row, the overlay letting clicks through
+(`player.css` `.wt-page-card--slow`): a phone's 16:9 picture is ~200 px tall, and pill, words and
+buttons need ~140 of them; a picture under 300 px gets smaller words and buttons (a size container).
+Measured in headless Chrome, 2026-12-12: 390 px phone, 356x200 picture, en/ru/de, everything inside
+and clear of the button row. While the page prepares,
+a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
+
+**A demo clip's end** is the same kind of card (`<template data-demo-end>`, demo item pages only):
+at `ended` the player draws it over the picture with the resume prompt's scrim -- "Try your own
+link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
+for a guest "Sign in" -- and takes it down at `play` or `seeking`. `docs/links.md`, "Demo menu".
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of

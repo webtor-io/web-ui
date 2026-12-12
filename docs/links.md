@@ -351,11 +351,17 @@ fixtures say `example.org`.
   (`home.demo.fromPage`, "From a page on example.org",
   `DemoExample.PageHost`, `www.` dropped).
 - **The clip ends on a next step** (owner, 2026-12): the clips are 10-14 s
-  and ended on a frozen frame. On an item's page a card under the player
-  (`partials/file.html` `data-demo-end`, `lib/demoEnd.js`) comes up at
-  `ended` and goes at `play`: "Try your own link" to the home page's field,
-  and for a guest "Sign in" (back to the item's page after). Umami
-  `demo-end` with `action` `own-link` / `sign-in`.
+  and ended on a frozen frame. On an item's page a card comes up inside the
+  player at `ended`, over the picture as the resume prompt does -- in
+  fullscreen too -- and goes at `play` or `seeking` (Watch again, Play, the
+  viewer scrubbing back): "Try your own link" to the home page's field,
+  "Watch again" (from the start, playing), and for a guest "Sign in" (back
+  to the item's page after). The card's markup is the item page's
+  (`partials/file.html` `<template data-demo-end>`, rendered only for
+  `.Demo`), drawn by the player (`lib/player/Player.jsx` `pageCard`); the
+  controls stay usable over it. Until 2026-12-12 it was a row of buttons
+  under the player (`lib/demoEnd.js`, removed). Umami `demo-end` with
+  `action` `own-link` / `replay` / `sign-in`.
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.

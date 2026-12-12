@@ -67,6 +67,7 @@
     "home.demo.fromPage": "Со страницы {{.Host}}",
     "home.demo.endTitle": "Попробуйте свою ссылку",
     "home.demo.endSignIn": "Войти",
+    "home.demo.endReplay": "Посмотреть ещё раз",
     "home.speedTest": "Тест скорости",
     "home.gotIt": "понятно!",
     "home.ok": "ок",
