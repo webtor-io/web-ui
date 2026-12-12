@@ -19,6 +19,9 @@
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-2 sm:mb-4">{{ t $.Lang "library.title" }}</h1>
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-8">{{ t $.Lang "library.subtitle" }}</p>
 
+    {{/* An empty library has no menu: every tab would say 0, and the
+         card below says what to do. */}}
+    {{ if gt .Data.Counts.All 0 }}
     {{ template "library/groups" . }}
 
     <!-- Tabs + Filters + Sort (sticky on scroll) -->
@@ -71,6 +74,7 @@
         {{ end }}
       </div>
     </div>
+    {{ end }}
 
     {{ if $.ErrKey }}<p role="alert" class="text-sm text-error mb-3">{{ t $.Lang $.ErrKey }}</p>{{ end }}
 
@@ -84,7 +88,8 @@
     {{ else }}
       <!-- Empty state -->
       {{/* Vault's card. On a phone nothing sits between the tab strip's
-           hairline and the card, hence its own top margin. */}}
+           hairline (or, in an empty library, the h1) and the card, hence
+           its own top margin. */}}
       <div class="bg-base-200/50 rounded-xl p-10 text-center max-sm:mt-3">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-16 h-16 text-w-muted/40 mx-auto mb-4">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />

@@ -74,7 +74,9 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   `helpers.MakeMenu`). Row 1, `library/groups`: a segmented control
   (`<nav class="join">`) with a segment per group ("Source", "Media";
   `library.group.*`), no counts, above the sticky bar and not sticky itself;
-  a group leads to its first tab (All, Movies). It is neutral and a size up
+  a group leads to its first tab with rows (`IndexData.Count`), or to its
+  first tab while none has any: Source to All, Media to Movies, or to
+  Series, Clips or Other when Movies is empty. It is neutral and a size up
   from the tabs (`btn`, 40px): the open group is filled (`bg-w-card`), not
   purple, so purple marks only the open tab. Full width on a phone, segments
   `flex-1 whitespace-nowrap` (two groups fit 360px in all 12 locales; three
@@ -87,6 +89,9 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   the menu is shared by every request, and marking in place showed one
   request's tab in another's (the same bug as `MakeSort`'s;
   `TestMakeMenuDoesNotShareActive`).
+- **An empty library has no menu** (`Counts.All == 0`): neither row
+  renders, only the h1 and the empty card. Every tab would say 0, and the
+  card says what to do; one row brings both rows back.
 - **What sticks.** From `sm` the whole bar (tabs left, filters, sort and
   "Select" right; `justify-between`, so wrapped controls start at the left
   edge) sticks under the navbar, and from 948px it stops at the 900px

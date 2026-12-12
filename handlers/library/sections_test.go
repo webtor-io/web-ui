@@ -257,6 +257,57 @@ func TestLibraryEmptyStates(t *testing.T) {
 	}
 }
 
+// A group leads to its first tab with rows: Media of a library without
+// movies to Series, Clips or Other, not to an empty Movies. While no tab of
+// the group has rows, to its first tab.
+func TestLibraryGroupLeadsToFirstTabWithRows(t *testing.T) {
+	for _, c := range []struct {
+		counts models.LibraryCounts
+		media  string
+	}{
+		{models.LibraryCounts{All: 3, Torrents: 3, Movies: 1, Clips: 2}, "/lib/movies"},
+		{models.LibraryCounts{All: 3, Torrents: 1, Links: 2, Series: 1, Clips: 2}, "/lib/series"},
+		{models.LibraryCounts{All: 2, Links: 2, Clips: 2}, "/lib/clips"},
+		{models.LibraryCounts{All: 1, Torrents: 1, Other: 1}, "/lib/other"},
+		{models.LibraryCounts{}, "/lib/movies"},
+	} {
+		for _, section := range []shared.SectionType{shared.SectionTypeAll, shared.SectionTypeClips} {
+			groups := groupRe.FindAllStringSubmatch(renderMenu(t, section, c.counts), -1)
+			if len(groups) != 2 || groups[0][1] != "/lib/" || groups[1][1] != c.media {
+				t.Errorf("%s %+v: groups %q, want Source → /lib/ and Media → %s", section, c.counts, groups, c.media)
+			}
+		}
+	}
+}
+
+// An empty library has the h1 and its card, no menu: every tab would say 0.
+// One row brings both rows back, also on an empty tab.
+func TestLibraryEmptyHasNoMenu(t *testing.T) {
+	menu := func(out string) bool {
+		return strings.Contains(out, `<nav class="join`) || tabRe.MatchString(out) || strings.Contains(out, `<div class="sticky top-[72px]`)
+	}
+	for _, section := range []shared.SectionType{shared.SectionTypeAll, shared.SectionTypeMovies, shared.SectionTypeUploads} {
+		out := libraryPage(t, section, models.LibraryCounts{})
+		if menu(out) {
+			t.Errorf("%s of an empty library has a menu", section)
+		}
+		if !strings.Contains(out, ">Your Library</h1>") || !strings.Contains(out, `rounded-xl p-10 text-center`) {
+			t.Errorf("%s of an empty library: no h1 or no card", section)
+		}
+	}
+	for _, section := range []shared.SectionType{shared.SectionTypeAll, shared.SectionTypeMovies} {
+		row := &models.Library{ResourceID: testTorrent, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Album"}}
+		var items []any
+		if section == shared.SectionTypeAll {
+			items = append(items, row)
+		}
+		out := libraryPage(t, section, models.LibraryCounts{All: 1, Torrents: 1, Other: 1}, items...)
+		if !strings.Contains(out, `<nav class="join`) || !tabRe.MatchString(out) || !strings.Contains(out, `<div class="sticky top-[72px]`) {
+			t.Errorf("%s of a library with a row: no menu", section)
+		}
+	}
+}
+
 // The group switch is neutral and a size up from the tabs: purple marks the
 // open tab alone. Its segments share a phone's width and keep their words
 // whole.

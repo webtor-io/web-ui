@@ -176,7 +176,7 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 	data := &IndexData{
 		Args:   args,
 		Items:  []any{movie("A", "drama", "war", "comedy", "crime"), movie("B", "bogus", "western"), movie("C")},
-		Counts: models.LibraryCounts{Movies: 3},
+		Counts: models.LibraryCounts{All: 3, Torrents: 3, Movies: 3},
 		Genres: []GenreOption{{Slug: "drama", Label: "Drama", Selected: true}, {Slug: "war", Label: "War"}},
 	}
 	out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
@@ -235,7 +235,7 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 
 func TestLibraryGenreSelectHiddenWithoutGenres(t *testing.T) {
 	tpl := parseLibrary(t)
-	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{Movies: 1}}
+	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}}
 	out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
 	forms := filterForms(out)
 	if len(forms) != 1 {
@@ -256,7 +256,7 @@ func TestLibraryGenreSelectHiddenWithoutGenres(t *testing.T) {
 // change, and its entry replayed on a resource page blanked that page's #list.
 func TestLibraryFilterFormSwapsMain(t *testing.T) {
 	tpl := parseLibrary(t)
-	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{Movies: 1}}
+	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: []any{movie("A")}, Counts: models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}}
 	out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
 	forms := filterForms(out)
 	if len(forms) != 1 {
@@ -278,7 +278,7 @@ func TestLibraryFilterFormSwapsMain(t *testing.T) {
 func TestLibraryFilterEmpty(t *testing.T) {
 	tpl := parseLibrary(t)
 	page := func(lang string, count int) string {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Sort: models.SortTypeYear, Genre: "war"}, Counts: models.LibraryCounts{Movies: count}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Sort: models.SortTypeYear, Genre: "war"}, Counts: models.LibraryCounts{All: count, Torrents: count, Movies: count}}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: lang, Path: "/lib/movies", Data: data})
 	}
 	filtered := page("en", 3)
@@ -308,7 +308,7 @@ func TestLibraryFilterEmpty(t *testing.T) {
 func TestLibraryBulkSelectNeedsItems(t *testing.T) {
 	tpl := parseLibrary(t)
 	page := func(items ...any) string {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Genre: "war"}, Items: items, Counts: models.LibraryCounts{Movies: 3}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies, Genre: "war"}, Items: items, Counts: models.LibraryCounts{All: 3, Torrents: 3, Movies: 3}}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
 	}
 	bulk := []string{"js-bulk-toggle", `id="bulk-remove"`, "<!--bulk_select.js-->"}
@@ -345,7 +345,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 	row := &models.Library{ResourceID: testUpload, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Photos", SizeBytes: 1 << 20, FileCount: 2, UpdatedAt: &updated}}
 	page := func(t *testing.T, section shared.SectionType, on bool, items ...any) string {
 		tpl := withUploads(parseLibrary(t), on)
-		data := &IndexData{Args: &shared.IndexArgs{Section: section}, Items: items, Counts: models.LibraryCounts{Torrents: 1, Uploads: len(items)}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: section}, Items: items, Counts: models.LibraryCounts{All: 1 + len(items), Torrents: 1, Uploads: len(items)}}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/" + string(section), Data: data})
 	}
 	h := &web.Helper{}
@@ -409,7 +409,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 	// the sticky bar (status, not a control); nothing without a count
 	// (uploads off, no claims, a failed count).
 	t.Run("quota", func(t *testing.T) {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, Items: []any{row}, Counts: models.LibraryCounts{Uploads: 1}, Quota: &uploads.Usage{Used: 3 << 30, Cap: 50 << 30}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, Items: []any{row}, Counts: models.LibraryCounts{All: 1, Uploads: 1}, Quota: &uploads.Usage{Used: 3 << 30, Cap: 50 << 30}}
 		tpl := withUploads(parseLibrary(t), true)
 		for lang, want := range map[string]string{"en": "3.0\u00a0GB of 50\u00a0GB used", "ru": "Занято 3.0\u00a0GB из 50\u00a0GB"} {
 			out := render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: lang, Path: "/lib/uploads", Data: data})
@@ -632,7 +632,7 @@ func TestLinksMenuItem(t *testing.T) {
 func TestLinksSectionRenders(t *testing.T) {
 	row := &models.Library{ResourceID: "a71016d624820123456789abcdef0123456789ab", CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Clip.mp4", SizeBytes: 1 << 20, FileCount: 1}}
 	page := func(items ...any) string {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, Items: items, Counts: models.LibraryCounts{Links: len(items)}}
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, Items: items, Counts: models.LibraryCounts{All: len(items), Links: len(items)}}
 		return render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/links", Data: data})
 	}
 	out := page()

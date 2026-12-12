@@ -13,7 +13,7 @@
 
 | Экран | Файл | Что показывает |
 |---|---|---|
-| Library пустая: «Все», «Фильмы», «Сериалы», «Другое»; «Торренты» всегда | `templates/views/library/index.html` | «Open a torrent» + **«Watch on TV via Stremio»** → `/profile#stremio` |
+| Library пустая: «Все», «Фильмы», «Сериалы», «Другое»; «Торренты» всегда | `templates/views/library/index.html` | «Open a torrent» + **«Watch on TV via Stremio»** → `/profile#stremio`; пока библиотека пуста (`Counts.All == 0`), меню (группы и вкладки) не показывается: только заголовок и карточка |
 | Library: пустая вкладка при непустой библиотеке; «Мои файлы», «Ссылки», «Клипы» и при пустой | там же, `IndexData.EmptyKey` | свой текст вкладки, без кнопок Stremio и «Open a torrent»: «Мои файлы» (с «Upload files»), «Ссылки», «Клипы», «Другое»; «Фильмы» и «Сериалы» — `library.media.empty` («ничего не распознано»), не «No torrents yet» (`docs/library.md`) |
 | Vault пустой | `templates/views/vault/index.html` | «Open a torrent» → `/` |
 
