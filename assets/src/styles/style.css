@@ -323,6 +323,12 @@ html {
 .tx-badge[data-tone="none"] {
   visibility: hidden;
 }
+/* Unseen, the badge cannot take focus from the chain that gives way to it:
+   the block holds it then (lib/transferStatus.js keepFocus), a container, not
+   a control, so no ring around the whole status. */
+.tx[tabindex="-1"]:focus {
+  outline: none;
+}
 /* Not a transfer state: the Vault page's own "Expiring" (a pledge that lost
    its backing), drawn with the same element in the pink it always had -- the
    dashboard's Expiring count is pink too. statusview never sends it. */

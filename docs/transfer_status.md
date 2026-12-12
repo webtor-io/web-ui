@@ -87,7 +87,10 @@ A link nothing moves for (`idle_torrent` of a link) draws no pill (owner,
 2026-12): "Idle" ("Ожидает") read as "queued, about to start", even after
 the clip was watched. The badge keeps its place in the row, unseen and not
 read out (`Badge.Tone` `none`, `.tx-badge[data-tone="none"]`), so nothing
-moves when something starts. A torrent's "Idle" is unchanged.
+moves when something starts. A torrent's "Idle" is unchanged. Unseen, the
+badge cannot take the focus the chain had when the chain gives way to it
+(`keepFocus`): the block itself holds it then (`tabindex="-1"` set on it in
+place, no ring), and hands it back to the chain when the chain returns.
 
 `statusview.View.Mode` is `chain` or `badge`, and the key (the cause) is
 separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /

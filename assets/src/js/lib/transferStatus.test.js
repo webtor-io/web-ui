@@ -209,6 +209,28 @@ test('focus stays in the block across chain → badge → chain', () => {
     assert.ok(after.every((el, i) => el === before[i]), 'the same nodes');
 });
 
+// A link nothing moves for draws no pill (tone none: laid out, unseen, so it
+// cannot be focused in a browser): the block itself holds the focus the
+// chain had, and gives it back when the chain returns.
+test('focus stays in the block when the badge it gives way to is unseen (tone none)', () => {
+    const { block, refs } = page(LINK_PAGE);
+    const idle = structuredClone(byDesign.source_cached);
+    idle.status.view.badge.tone = 'none';
+    render(refs, byDesign.source_caching);
+    const before = Array.from(block.querySelectorAll('*'));
+    refs.toggle.focus();
+    render(refs, idle);
+    assert.equal(refs.badge.el.getAttribute('data-tone'), 'none');
+    assert.equal(document.activeElement, block, 'the block took it, not the unseen badge');
+    assert.equal(block.getAttribute('tabindex'), '-1', 'focusable for it, no tab stop');
+    render(refs, idle);
+    assert.equal(document.activeElement, block, 'and keeps it');
+    render(refs, byDesign.source_caching);
+    assert.equal(document.activeElement, refs.toggle, 'back on the chain');
+    const after = Array.from(block.querySelectorAll('*'));
+    assert.ok(after.length === before.length && after.every((el, i) => el === before[i]), 'the same nodes');
+});
+
 // The details popover belongs to the chain: when the chain gives way to the
 // badge, an open popover closes with it.
 test('the badge takes over: the chain\'s details close', () => {

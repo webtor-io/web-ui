@@ -607,19 +607,28 @@ export function applyView(refs, view, pres, location) {
 // the browser, focus fell to <body> -- a keyboard or screen-reader user
 // reading the details lost their place to a change they did not make, ten
 // seconds of stillness. The badge takes it then (tabindex -1: no tab stop
-// of its own) and hands it back to the chain when the chain returns.
+// of its own) and hands it back to the chain when the chain returns. A badge
+// with nothing to say (tone none, a link nothing moves for) is not seen and
+// cannot take focus: the block itself holds it then, made focusable for it
+// the same way, and hands it back as the badge does.
 function keepFocus(refs, before, mode) {
     const doc = refs.block.ownerDocument;
     const badge = refs.badge && refs.badge.el;
     const chain = refs.toggle;
     if (!badge || !chain) return;
     if (mode === 'chain') {
-        if (doc.activeElement === badge) chain.focus({ preventScroll: true });
+        if (doc.activeElement === badge || doc.activeElement === refs.block) chain.focus({ preventScroll: true });
         return;
     }
-    if (!before || before === badge || !refs.block.contains(before)) return;
+    if (!before || before === badge || before === refs.block || !refs.block.contains(before)) return;
     const gone = before === chain || (refs.details && refs.details.contains(before)) || !!before.closest('[hidden]');
-    if (gone) badge.focus({ preventScroll: true });
+    if (!gone) return;
+    if (badge.getAttribute('data-tone') === 'none') {
+        attr(refs.block, 'tabindex', '-1');
+        refs.block.focus({ preventScroll: true });
+    } else {
+        badge.focus({ preventScroll: true });
+    }
 }
 
 function decodeBytes(b64) {
