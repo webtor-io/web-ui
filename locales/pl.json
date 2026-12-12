@@ -2650,5 +2650,14 @@
     "library.links": "linki",
     "library.links.empty": "Brak linków",
     "library.links.removeConfirm": "Usunąć zaznaczone z biblioteki? Strony pozostaną dostępne pod swoimi linkami.",
+    "library.all": "wszystko",
+    "library.clips": "klipy",
+    "library.other": "inne",
+    "library.group.source": "Źródło",
+    "library.group.media": "Multimedia",
+    "library.clips.empty": "Brak klipów",
+    "library.other.empty": "Nic więcej tu nie ma: wszystko w bibliotece to filmy, seriale lub klipy.",
+    "library.media.empty": "Na razie nic tu nie ma: filmy i seriale pojawią się, gdy zostaną rozpoznane w bibliotece.",
+    "library.notInStremio": "Stremio pokazuje tylko filmy i seriale z biblioteki.",
     "support.linkAccepted": "Skarga przyjęta; jeśli adres jest w Webtor, zasób zostanie sprawdzony."
 }

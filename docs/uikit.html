@@ -1812,6 +1812,30 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       </ul>
     </div>
 
+    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Group Switcher over the Tab Bar (library)</h3>
+    <p class="desc">Tabs on two axes: a row of groups above the sticky bar, the open group's tabs in it (<code>templates/partials/library/menu.html</code>, docs/library.md).</p>
+    <div class="uikit-row mb-2">
+      <nav class="join">
+        <a class="btn btn-sm join-item relative z-[1] bg-w-purple/15 border-w-purple/30 text-w-purpleL" href="#" aria-current="true">Source</a>
+        <a class="btn btn-sm join-item btn-ghost border border-w-line text-w-sub hover:text-w-purpleL" href="#">Media</a>
+      </nav>
+    </div>
+    <div class="uikit-row mb-4">
+      <div class="flex flex-wrap gap-1.5 sm:gap-2">
+        <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL capitalize" href="#" aria-current="page">all <span class="ml-0.5 text-[10px] opacity-70">12</span></a>
+        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL capitalize" href="#">torrents <span class="ml-0.5 text-[10px] opacity-50">9</span></a>
+        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL" href="#">My files <span class="ml-0.5 text-[10px] opacity-50">1</span></a>
+        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL capitalize" href="#">links <span class="ml-0.5 text-[10px] opacity-50">2</span></a>
+      </div>
+    </div>
+    <div class="uikit-rule mb-6">
+      <ul class="list-disc list-inside space-y-1">
+        <li>Groups: <code>&lt;nav class="join"&gt;</code> of <code>btn btn-sm join-item</code>, no counts, not sticky: it scrolls away and the tab bar stays. A group button leads to the group's first tab</li>
+        <li>The active group carries <code>relative z-[1]</code>: in a <code>join</code> the next item overlaps the shared edge by a pixel, and the purple border would lose that side. The inactive one recolors its text on hover, not its border (the same shared-edge trap as section 4's joined pair)</li>
+        <li>Tabs: the existing pills, the open one with <code>aria-current="page"</code>; the group with <code>aria-current="true"</code></li>
+      </ul>
+    </div>
+
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Navbar at Narrow Widths (320px)</h3>
     <p class="desc">Below <code>lg</code> the navbar carries only loupe + burger + Donate (see section 10) — the old "never hide nav buttons, shrink gaps" rule was written for 5 buttons and stopped working at 7. Gap/padding tightening still applies to what remains.</p>
     <div class="uikit-rule">

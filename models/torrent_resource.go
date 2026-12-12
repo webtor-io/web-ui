@@ -3,6 +3,8 @@ package models
 import (
 	"context"
 	"errors"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -20,9 +22,38 @@ type TorrentResource struct {
 	// UpdatedAt is when an upload last changed its size or file count; nil
 	// for torrents and for an upload whose contents never changed.
 	UpdatedAt *time.Time `pg:"updated_at"`
+	// LinkKind and LinkHost are rest-api's link.kind and link.host of a link
+	// ("" for a torrent, an upload, and a link whose kind is not known yet).
+	// The host is never an address.
+	LinkKind string `pg:"link_kind"`
+	LinkHost string `pg:"link_host"`
 
 	LibraryEntries []*Library `pg:"rel:has-many,fk:resource_id"`
 	MediaInfo      *MediaInfo `pg:"rel:has-one,fk:resource_id"`
+}
+
+// LinkKindClip is rest-api's link.kind of a clip: a video of a platform's
+// public post (url-import Э4).
+const LinkKindClip = "clip"
+
+// IsClip: a post's video. Its one file is the clip itself.
+func (r *TorrentResource) IsClip() bool {
+	return r.LinkKind == LinkKindClip
+}
+
+// ShownName is the name the library shows: ShownName of the row's name.
+func (r *TorrentResource) ShownName() string {
+	return ShownName(r.Name, r.IsClip())
+}
+
+// ShownName is the name a resource is shown under: a clip's name is its
+// post's title with the file's extension, shown without it. Anything else's
+// name, dots and all, as it is.
+func ShownName(name string, clip bool) string {
+	if !clip {
+		return name
+	}
+	return strings.TrimSuffix(name, path.Ext(name))
 }
 
 func GetResourcesWithoutMediaInfo(ctx context.Context, db *pg.DB) ([]*TorrentResource, error) {
@@ -81,4 +112,26 @@ func GetResourceByID(ctx context.Context, db *pg.DB, id string) (*TorrentResourc
 	}
 
 	return &resource, nil
+}
+
+// GetLinkIDsWithoutKind lists, ordered, the links some library holds whose
+// kind was never stored: the one pass of `enrich link-kinds`.
+func GetLinkIDsWithoutKind(ctx context.Context, db *pg.DB) ([]string, error) {
+	var ids []string
+	_, err := db.QueryContext(ctx, &ids, `SELECT resource_id FROM torrent_resource t
+		WHERE resource_id LIKE ? AND link_kind IS NULL
+		AND EXISTS (SELECT 1 FROM library l WHERE l.resource_id = t.resource_id)
+		ORDER BY 1`, linkPattern)
+	return ids, err
+}
+
+// SetLinkKind stores a link's kind and host unless it has a kind already;
+// false: it had one.
+func SetLinkKind(ctx context.Context, db *pg.DB, id, kind, host string) (bool, error) {
+	res, err := db.ExecContext(ctx, `UPDATE torrent_resource SET link_kind = ?, link_host = NULLIF(?, '')
+		WHERE resource_id = ? AND link_kind IS NULL`, kind, host, id)
+	if err != nil {
+		return false, err
+	}
+	return res.RowsAffected() > 0, nil
 }

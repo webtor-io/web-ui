@@ -50,7 +50,35 @@ const (
 	LibraryTorrents                    // everything but uploads and links
 	LibraryUploads                     // uploads of any kind
 	LibraryLinks                       // media links
+	LibraryClips                       // links that are clips
+	LibraryOther                       // neither a clip nor a movie nor a series
 )
+
+// isClip, hasMovie and hasSeries are the Media predicates of the library row
+// aliased a. Media is an exact partition with priority clip > movie > series:
+// Clips = isClip, Movies = NOT isClip AND hasMovie, Series = NOT isClip AND
+// NOT hasMovie AND hasSeries, Other = the rest. EXISTS is never NULL, so NOT
+// of it is safe; a comparison on link_kind would be NULL for every torrent.
+// The guards also hold the partition while enrichment replaces rows: a clip
+// may keep a stale movie row, movie and series rows are swapped in two
+// transactions (docs/library.md).
+func isClip(a string) string {
+	return "EXISTS (SELECT 1 FROM torrent_resource tc WHERE tc.resource_id = " + a + ".resource_id AND tc.link_kind = '" + LinkKindClip + "')"
+}
+
+func hasMovie(a string) string {
+	return "EXISTS (SELECT 1 FROM movie hm WHERE hm.resource_id = " + a + ".resource_id)"
+}
+
+func hasSeries(a string) string {
+	return "EXISTS (SELECT 1 FROM series hs WHERE hs.resource_id = " + a + ".resource_id)"
+}
+
+// moviesGuard and seriesGuard keep a movie or series card of the row aliased
+// a out of its tab when a higher-priority one claims the row.
+func moviesGuard(a string) string { return "NOT " + isClip(a) }
+
+func seriesGuard(a string) string { return "NOT " + isClip(a) + " AND NOT " + hasMovie(a) }
 
 // uploadPattern is the LIKE form of the upload class: every ID that starts
 // with UploadPrefix, whatever its kind.
@@ -68,10 +96,18 @@ type Library struct {
 
 	Torrent   *TorrentResource `pg:"rel:has-one,fk:resource_id"`
 	MediaInfo *MediaInfo       `pg:"rel:has-one,fk:resource_id"`
-	Name      string
+	// ResourceMetadata: is_adult alone, joined by GetLibraryTorrentsList.
+	ResourceMetadata *ResourceMetadata `pg:"rel:has-one,fk:resource_id"`
+	Name             string
 	// Gone: an upload whose files storage removed (UploadGoneIDs), set by
 	// My files.
 	Gone bool `pg:"-"`
+}
+
+// IsAdult: the row's resource is classified adult (a clip's frame then goes
+// through /raw/ for a user who opted in). Unclassified is not adult.
+func (l *Library) IsAdult() bool {
+	return l.ResourceMetadata != nil && l.ResourceMetadata.IsAdult
 }
 
 func IsInLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string) (bool, error) {
@@ -196,11 +232,17 @@ func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resource
 	return lib, nil
 }
 
-// AddLinkToLibrary stores a link's row from rest-api's name and size. A link has
-// no .torrent (torrent_size_bytes 0) and no upload_reserve, which only uploads have.
-func AddLinkToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, id, name string, size int64) error {
+// AddLinkToLibrary stores a link's row from rest-api's name, size, kind and
+// host. A link has no .torrent (torrent_size_bytes 0) and no upload_reserve,
+// which only uploads have. An existing row keeps its name, size and a kind it
+// has; a kind it lacks (a row from before the column) is filled, and an add
+// without a kind writes nothing over it (no host without a kind).
+func AddLinkToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, id, name string, size int64, kind, host string) error {
 	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes) VALUES (?, ?, 1, ?, 0) ON CONFLICT DO NOTHING`, id, name, size); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes, link_kind, link_host)
+			VALUES (?, ?, 1, ?, 0, NULLIF(?, ''), NULLIF(?, ''))
+			ON CONFLICT (resource_id) DO UPDATE SET link_kind = EXCLUDED.link_kind, link_host = EXCLUDED.link_host
+			WHERE torrent_resource.link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`, id, name, size, kind, host); err != nil {
 			return errors.Wrap(err, "failed to insert link resource")
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO library (user_id, resource_id, name, created_at) VALUES (?, ?, ?, now()) ON CONFLICT DO NOTHING`, uID, id, name); err != nil {
@@ -232,58 +274,39 @@ func UpdateLibraryName(ctx context.Context, db *pg.DB, l *Library) error {
 	return err
 }
 
-// GetLibraryCounts counts the library's sections. Torrents, uploads and links
-// split the rows; movies and series count uploads too.
-func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (torrents, movies, series, uploads, links int, err error) {
-	torrents, err = db.Model((*Library)(nil)).
-		Context(ctx).
-		Where("user_id = ?", uID).
-		Where("resource_id NOT LIKE ?", uploadPattern).
-		Where("resource_id NOT LIKE ?", linkPattern).
-		Count()
-	if err != nil {
-		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count torrents")
-	}
+// LibraryCounts are the library's sections. All, Torrents, Uploads and Links
+// count rows (Links with its clips); Movies, Series, Clips and Other split
+// the rows by Media, Movies and Series counting cards as their grids do (a
+// pack of N movies is N).
+type LibraryCounts struct {
+	All, Torrents, Uploads, Links int
+	Movies, Series, Clips, Other  int
+}
 
-	links, err = db.Model((*Library)(nil)).
-		Context(ctx).
-		Where("user_id = ?", uID).
-		Where("resource_id LIKE ?", linkPattern).
-		Count()
+// GetLibraryCounts counts every section in one pass over the user's rows.
+func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCounts, error) {
+	var c LibraryCounts
+	_, err := db.QueryOneContext(ctx, &c, `
+		WITH r AS (
+			SELECT l.resource_id, `+isClip("l")+` AS clip,
+				(SELECT count(*) FROM movie m WHERE m.resource_id = l.resource_id) AS mc,
+				(SELECT count(*) FROM series s WHERE s.resource_id = l.resource_id) AS sc
+			FROM library l
+			WHERE l.user_id = ?0
+		)
+		SELECT count(*) AS "all",
+			count(*) FILTER (WHERE resource_id NOT LIKE ?1 AND resource_id NOT LIKE ?2) AS torrents,
+			count(*) FILTER (WHERE resource_id LIKE ?1) AS uploads,
+			count(*) FILTER (WHERE resource_id LIKE ?2) AS links,
+			coalesce(sum(mc) FILTER (WHERE NOT clip), 0) AS movies,
+			coalesce(sum(sc) FILTER (WHERE NOT clip AND mc = 0), 0) AS series,
+			count(*) FILTER (WHERE clip) AS clips,
+			count(*) FILTER (WHERE NOT clip AND mc = 0 AND sc = 0) AS other
+		FROM r`, uID, uploadPattern, linkPattern)
 	if err != nil {
-		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count links")
+		return nil, errors.Wrap(err, "failed to count library sections")
 	}
-
-	uploads, err = db.Model((*Library)(nil)).
-		Context(ctx).
-		Where("user_id = ?", uID).
-		Where("resource_id LIKE ?", uploadPattern).
-		Count()
-	if err != nil {
-		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count uploads")
-	}
-
-	movies, err = db.Model((*Movie)(nil)).
-		Context(ctx).
-		Join("join library as l").
-		JoinOn("movie.resource_id = l.resource_id").
-		Where("l.user_id = ?", uID).
-		Count()
-	if err != nil {
-		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count movies")
-	}
-
-	series, err = db.Model((*Series)(nil)).
-		Context(ctx).
-		Join("join library as l").
-		JoinOn("series.resource_id = l.resource_id").
-		Where("l.user_id = ?", uID).
-		Count()
-	if err != nil {
-		return 0, 0, 0, 0, 0, errors.Wrap(err, "failed to count series")
-	}
-
-	return
+	return &c, nil
 }
 
 func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
@@ -292,7 +315,8 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 	query := db.Model(&list).
 		Context(ctx).
 		Where("library.user_id = ?", uID).
-		Relation("Torrent")
+		Relation("Torrent").
+		Relation("ResourceMetadata.is_adult")
 
 	switch kind {
 	case LibraryTorrents:
@@ -302,6 +326,10 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 		query.Where("library.resource_id LIKE ?", uploadPattern)
 	case LibraryLinks:
 		query.Where("library.resource_id LIKE ?", linkPattern)
+	case LibraryClips:
+		query.Where(isClip("library"))
+	case LibraryOther:
+		query.Where("NOT " + isClip("library") + " AND NOT " + hasMovie("library") + " AND NOT " + hasSeries("library"))
 	}
 
 	switch sort {
@@ -376,6 +404,7 @@ func GetLibraryMovieTorrentList(ctx context.Context, db *pg.DB, uID uuid.UUID, s
 		Join("left join movie_status as ums").
 		JoinOn("ums.user_id = library.user_id AND ums.video_id = mmd.video_id AND ums.watched = true").
 		Where("library.user_id = ?", uID).
+		Where(moviesGuard("library")).
 		Relation("Torrent")
 
 	switch watchedFilter {
@@ -418,6 +447,7 @@ func GetLibrarySeriesTorrentList(ctx context.Context, db *pg.DB, uID uuid.UUID, 
 		Join("left join series_status as uss").
 		JoinOn("uss.user_id = library.user_id AND uss.video_id = smd.video_id AND uss.watched = true").
 		Where("library.user_id = ?", uID).
+		Where(seriesGuard("library")).
 		Relation("Torrent")
 
 	switch watchedFilter {
@@ -492,6 +522,7 @@ func GetLibraryMovieListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, 
 		Join("left join movie_status as ums").
 		JoinOn("ums.user_id = l.user_id AND ums.video_id = mmd.video_id AND ums.watched = true").
 		Where("l.user_id = ?", uID).
+		Where(moviesGuard("l")).
 		Relation("MovieMetadata").
 		Relation("ResourceMetadata")
 
@@ -537,6 +568,7 @@ func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID,
 		Join("left join series_status as uss").
 		JoinOn("uss.user_id = l.user_id AND uss.video_id = smd.video_id AND uss.watched = true").
 		Where("l.user_id = ?", uID).
+		Where(seriesGuard("l")).
 		Relation("SeriesMetadata").
 		Relation("ResourceMetadata")
 

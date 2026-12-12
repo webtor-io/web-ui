@@ -2618,5 +2618,14 @@
     "library.links": "links",
     "library.links.empty": "Ainda não há links",
     "library.links.removeConfirm": "Remover a seleção da biblioteca? As páginas continuam disponíveis pelo link.",
+    "library.all": "tudo",
+    "library.clips": "clipes",
+    "library.other": "outros",
+    "library.group.source": "Origem",
+    "library.group.media": "Mídia",
+    "library.clips.empty": "Ainda não há clipes",
+    "library.other.empty": "Não há mais nada: tudo na sua biblioteca é filme, série ou clipe.",
+    "library.media.empty": "Nada aqui ainda: filmes e séries aparecem quando são reconhecidos na sua biblioteca.",
+    "library.notInStremio": "O Stremio mostra apenas os filmes e séries da sua biblioteca.",
     "support.linkAccepted": "Denúncia recebida; se o endereço estiver no Webtor, o recurso será analisado."
 }

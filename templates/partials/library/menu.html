@@ -1,26 +1,40 @@
+{{ define "library/groups" }}
+{{/* The menu's first row: one button per group, each leading to its first
+     tab. No counts, and not sticky: it scrolls away, the tabs stay. The
+     active one sits over the shared edge, so its border shows whole. */}}
+<nav class="join mb-3" aria-label="{{ t $.Lang "library.title" }}">
+    {{ range .Data.Args | makeMenu }}
+    {{ $first := index .Items 0 }}
+    <a class="btn btn-sm join-item {{ if .Active }}relative z-[1] bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ else }}btn-ghost border border-w-line text-w-sub hover:text-w-purpleL{{ end }}" href="{{ langPath $.Lang $first.TargetURL }}"{{ if .Active }} aria-current="true"{{ end }} data-async-target="main">{{ t $.Lang (printf "library.group.%s" .Title) }}</a>
+    {{ end }}
+</nav>
+{{ end }}
 {{ define "library/menu" }}
+{{/* The second row: the tabs of the open tab's group. */}}
 <div class="flex flex-wrap gap-1.5 sm:gap-2">
     {{ $d := .Data }}
-    {{ range $d.Args | makeMenu }}
-        {{/* My files stays while it has rows, also with uploads turned off. */}}
-        {{ if and (or (ne .Title "uploads") uploadsEnabled (gt $d.UploadCount 0)) (or (ne .Title "links") (gt $d.LinkCount 0)) }}
+    {{ range $d.Args | makeMenu }}{{ if .Active }}{{ range .Items }}
+        {{ $n := $d.Count .Title }}
+        {{/* My files stays while it has rows, also with uploads turned off;
+             Links, Clips and Other only while they have rows, or are open. */}}
+        {{ if and (or (ne .Title "uploads") uploadsEnabled (gt $n 0)) (or (not .HideEmpty) .Active (gt $n 0)) }}
         {{ $titleKey := printf "library.%s" .Title }}
         {{/* The one-word tabs are lower case in the locales and capitalised
              here; "My files" is a phrase in sentence case, which capitalize
              would turn into "My Files" ("Мои Файлы"). */}}
         {{ $case := " capitalize" }}{{ if eq .Title "uploads" }}{{ $case = "" }}{{ end }}
         {{ if .Active }}
-            <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" data-async-target="main">
+            <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" aria-current="page" data-async-target="main">
                 {{ t $.Lang $titleKey }}
-                <span class="ml-0.5 text-[10px] opacity-70">{{ if eq .Title "torrents" }}{{ $d.TorrentCount }}{{ else if eq .Title "movies" }}{{ $d.MovieCount }}{{ else if eq .Title "uploads" }}{{ $d.UploadCount }}{{ else if eq .Title "links" }}{{ $d.LinkCount }}{{ else }}{{ $d.SeriesCount }}{{ end }}</span>
+                <span class="ml-0.5 text-[10px] opacity-70">{{ $n }}</span>
             </a>
         {{ else }}
             <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" data-async-target="main">
                 {{ t $.Lang $titleKey }}
-                <span class="ml-0.5 text-[10px] opacity-50">{{ if eq .Title "torrents" }}{{ $d.TorrentCount }}{{ else if eq .Title "movies" }}{{ $d.MovieCount }}{{ else if eq .Title "uploads" }}{{ $d.UploadCount }}{{ else if eq .Title "links" }}{{ $d.LinkCount }}{{ else }}{{ $d.SeriesCount }}{{ end }}</span>
+                <span class="ml-0.5 text-[10px] opacity-50">{{ $n }}</span>
             </a>
         {{ end }}
         {{ end }}
-    {{ end }}
+    {{ end }}{{ end }}{{ end }}
 </div>
 {{ end }}

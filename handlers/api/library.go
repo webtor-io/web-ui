@@ -213,7 +213,7 @@ func (s *Handler) addLibrary(c *gin.Context) {
 		return
 	}
 	if it.Info == nil {
-		derr = models.AddLinkToLibrary(c.Request.Context(), db, u.ID, rID, it.Name, it.Size)
+		derr = models.AddLinkToLibrary(c.Request.Context(), db, u.ID, rID, it.Name, it.Size, it.LinkKind, it.LinkHost)
 	} else {
 		_, derr = models.AddTorrentToLibrary(c.Request.Context(), db, u.ID, rID, it.Info, "", it.TorrentSize)
 	}

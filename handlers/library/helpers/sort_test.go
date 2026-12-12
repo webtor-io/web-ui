@@ -21,12 +21,18 @@ func TestMakeSortDoesNotShareSelection(t *testing.T) {
 	}
 }
 
-// My files also sorts by the last change; Torrents keeps its two sorts.
+// My files also sorts by the last change; the other row tabs by date added
+// and name (docs/library.md, "Each tab").
 func TestMakeSortUploads(t *testing.T) {
 	h := NewSortHelper()
+	rows := []models.SortType{models.SortTypeRecentlyAdded, models.SortTypeName}
 	for section, want := range map[shared.SectionType][]models.SortType{
 		shared.SectionTypeUploads:  {models.SortTypeRecentlyAdded, models.SortTypeRecentlyUpdated, models.SortTypeName},
-		shared.SectionTypeTorrents: {models.SortTypeRecentlyAdded, models.SortTypeName},
+		shared.SectionTypeAll:      rows,
+		shared.SectionTypeTorrents: rows,
+		shared.SectionTypeLinks:    rows,
+		shared.SectionTypeClips:    rows,
+		shared.SectionTypeOther:    rows,
 	} {
 		var got []models.SortType
 		for _, o := range *h.MakeSort(&shared.IndexArgs{Section: section}) {
