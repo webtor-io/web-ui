@@ -437,9 +437,13 @@
                     {{ if or .Movie .Series }}
                     {{- /* The pair is btn-sm on a phone, btn-xs from sm, as Discover's
                          (user_video_status/*_button.html, StreamModal.jsx): 24 px
-                         was too small a tap. */}}
-                    <div class="flex items-center gap-2 mt-2 mb-3">
-                        <div class="join">
+                         was too small a tap. Stacked, the buttons of one width,
+                         where the column is narrower than 15rem: side by side they
+                         take up to 233 px (ru; 145-213 in the rest), and the phone
+                         column beside the poster is 220 px at 390 and 150 at 320 --
+                         they ran past the card (2026-12 audit). */}}
+                    <div class="@container flex items-center gap-2 mt-2 mb-3">
+                        <div class="join @max-[15rem]:join-vertical @max-[15rem]:[&_.btn]:w-full">
                             <div id="watched-button" data-async-layout="{{`{{ if .Data.Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}`}}">
                                 {{ if .Movie }}{{ template "user_video_status/movie_button" $ }}{{ else }}{{ template "user_video_status/series_button" $ }}{{ end }}
                             </div>
@@ -463,10 +467,10 @@
                     {{ with .Directors }}<p class="line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.director" }}:</span> {{ range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n }}{{ end }}</p>{{ end }}
                     {{ with .Creators }}<p class="line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.creator" }}:</span> {{ range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n }}{{ end }}</p>{{ end }}
                     {{ with .Cast }}
-                    {{/* The first four names, two lines at most so a phone header stays short; the photo strip opens in place (owner, 2026-10-23). A closed <details> is not rendered, so its lazy photos are not fetched until it opens. A portrait grows upward on hover (the name stays); the strip's top and side padding is that growth, so the scroll box does not clip it. */}}
+                    {{/* The first four names, two lines at most so a phone header stays short; the photo strip opens in place (owner, 2026-10-23). A closed <details> is not rendered, so its lazy photos are not fetched until it opens. A portrait grows upward on hover (the name stays); the strip's top and side padding is that growth, so the scroll box does not clip it. No negative margin to take the side padding back (2026-12): beside the floated poster it did nothing, and under it the strip ran 8 px past the poster's edge into the card's padding -- the portraits now start 12 px in from the text in both places (docs/uikit.html §15). */}}
                     <details class="group">
                         <summary class="flex items-end gap-1 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span class="min-w-0 line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.cast" }}:</span> <span class="group-open:hidden">{{ range $i, $m := . }}{{ if lt $i 4 }}{{ if $i }}, {{ end }}{{ $m.Name }}{{ end }}{{ end }}</span></span><span class="shrink-0 text-w-cyan transition-transform group-open:rotate-90" aria-hidden="true">▸</span></summary>
-                        <div class="flex gap-3 overflow-x-auto pt-4 pb-1 px-2 -mx-2">
+                        <div class="flex gap-3 overflow-x-auto pt-4 pb-1 px-2">
                             {{ range . }}
                             <div class="w-20 shrink-0 text-center">
                                 <div class="relative w-18 h-27 mx-auto rounded-lg overflow-hidden transition-transform duration-200 origin-bottom hover:scale-115 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 grid place-items-center">
@@ -493,12 +497,12 @@
                     <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
-                        <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                        <div id="pledge-button" class="shrink-0 max-w-full max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
                         {{- template "resource/upload_actions" $ }}
-                        <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
@@ -578,12 +582,12 @@
                     <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
-                        <div id="pledge-button" class="shrink-0 max-w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
+                        <div id="pledge-button" class="shrink-0 max-w-full max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
                         {{- template "resource/upload_actions" $ }}
-                        <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
