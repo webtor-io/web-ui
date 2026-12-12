@@ -119,7 +119,9 @@ the site's error tone (the edge `rgba(248,113,113,.45)` and the words `#f87171`,
 `.tx-node[data-tone=err]`; hovered or open only the edge brightens: the white layer the other pills
 take put `#f87171` at 4.3:1 on a white frame). A click opens **the slow start's card** in the lock's
 box (below) — never by itself. The lock wins the pill when both hold: its cause is known and its card
-has the fix; "Couldn't start" has no wait, so no lock beside it either.
+has the fix; "Couldn't start" has no wait, so no lock beside it either. The chevron of every pill is
+4 of 24 at its 12 px: a 2 px line (2.5 drew 1.25 px; the owner's rule for icons of 16 px or less),
+and the lock's own icon 3.7 at 13 px.
 
 **At the plan's cap the pill is the lock**: a button "Buffering | [lock] 5 Mbps ›" with the viewer's
 own cap (a paying viewer's own, "20 Mbps"), 44 px on touch. **Wherever the pill is shown** — the film
@@ -142,7 +144,7 @@ ring is pink on a dark halo, seen on any frame.
 
 **The card** is the transfer status's stream plan box — `.tx-pbox`, the status's own box (bolt, "the
 video loads slower than it plays", the stream job's `data-status-stall-sub` line, the button
-`offer.watchUncapped` and the trial note) with a close × — in a native `<dialog class="modal">`
+`offer.watchUncapped` and the trial note) with a close × (3 of 24 at 16 px: 2 px) — in a native `<dialog class="modal">`
 opened with `showModal()`, like `#subtitles`, `#embed` and the grace popup. The top layer: centred on
 the screen over DaisyUI's dimmed backdrop, never cut by the player's rounded `overflow:hidden` frame
 (it was, inside the player — the owner's stage screenshot, 2026-09-26), and over a fullscreen player

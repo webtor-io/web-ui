@@ -25,19 +25,22 @@ function Spinner() {
     );
 }
 
+// 3.7 of 24 at its 13 px: 2 px (2.2 drew 1.19 px).
 function LockIcon() {
     return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
     );
 }
 
+// 4 of 24 at its 12 px is a 2 px line (2.5 drew 1.25 px; owner, 2026-12-12:
+// an icon of 16 px or less is drawn with 2 px).
 function ChevronIcon() {
     return (
-        <svg class="wt-buffering-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
+        <svg class="wt-buffering-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 5l7 7-7 7" />
         </svg>
     );
 }
@@ -52,9 +55,10 @@ function BoltIcon({ cls }) {
     );
 }
 
+// 3 of 24 at its 16 px: 2 px.
 function CloseIcon() {
     return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
         </svg>
     );

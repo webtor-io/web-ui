@@ -218,17 +218,41 @@ test('on a pure white frame the words and the cap read at 4.5:1 or better, hover
     }
 });
 
-test('the spinner is drawn with a 2 px line at its 14 px', async () => {
+// Owner, 2026-12-12: an icon of 16 px or less is drawn with a 2 px line at
+// the size it is drawn at (at 1.25-1.75 px the chevron and the spinner
+// blurred at 1x). Every stroked icon of the pill and its cards, at every
+// size player.css and style.css give it: stroke-width of the 24 viewBox x
+// px / 24.
+const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+const FINE = '@media (pointer: fine)';
+const sizeOf = (sheet, sel, at = []) => {
+    const d = findRule(sheet, sel, at);
+    assert.ok(d && d.width, `a width for ${sel}`);
+    return parseFloat(d.width);
+};
+const ICONS = [
+    ['Spinner', [sizeOf(rules, '.wt-buffering-spin'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-spin', [FINE])]],
+    ['ChevronIcon', [sizeOf(rules, '.wt-buffering-chev'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-chev', [FINE])]],
+    ['LockIcon', [sizeOf(rules, '.wt-buffering-cap svg'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-cap svg', [FINE])]],
+    ['CloseIcon', [sizeOf(rules, '.wt-cap-card-x svg')]],
+    ['ClockIcon', [sizeOf(style, '.tx-bolt')]],
+    ['AlertIcon', [sizeOf(style, '.tx-bolt')]],
+];
+test('every stroked icon of the pill and its cards is drawn with a 2 px line', async () => {
     const { readFile } = await import('node:fs/promises');
     const src = await readFile(new URL('./BufferingLabel.jsx', import.meta.url), 'utf8');
-    const svg = src.match(/<svg class="wt-buffering-spin"[\s\S]*?<\/svg>/)[0];
-    const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
-    const px = parseFloat(rule('.wt-buffering-spin').width);
-    assert.equal(widths.length, 2, 'the ring and the arc');
-    for (const w of widths) assert.ok(w * px / 24 >= 2, `${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
+    for (const [name, sizes] of ICONS) {
+        const body = src.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?<\\/svg>`));
+        assert.ok(body, `${name} in BufferingLabel.jsx`);
+        assert.match(body[0], /viewBox="0 0 24 24"/, name);
+        const widths = [...body[0].matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+        assert.ok(widths.length, `${name} is stroked`);
+        for (const px of sizes) {
+            for (const w of widths) assert.ok(w * px / 24 >= 2, `${name}: ${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
+        }
+    }
 });
 
-const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
 // "Couldn't start" (owner, 2026-12-12): the site's error tone, the edge and
 // the words of .tx-node[data-tone=err]; read at 4.5:1 or better on a pure
 // white frame at rest, hovered and open -- the white layer the other pills
