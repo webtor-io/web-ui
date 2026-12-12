@@ -43,7 +43,8 @@ export function seedInitialEntry(win = window, doc = document, context = 'links'
 // in the session (AddOwnFromToken), which is what lets an anonymous visitor
 // back in (ResourceLinks.MayOpen) -- with the token or without it, before or
 // after its 10 minutes. The entry's own state loses it too (Back re-fetches
-// from state.url). Returns whether it took it out.
+// from state.url). No pageview for it (lib/umami.js counts a push or a
+// replace to another page only). Returns whether it took it out.
 export function dropOwnToken(win = window) {
     try {
         const u = new URL(win.location.href);
@@ -55,7 +56,11 @@ export function dropOwnToken(win = window) {
             s.searchParams.delete('own');
             state = { ...state, url: s.pathname + s.search + s.hash };
         }
-        win.history.replaceState(state, '', u.pathname + u.search + u.hash);
+        // The whole href, as the async push it replaces: Umami's hook on
+        // replaceState (lib/umami.js handlePush) reads a relative URL with
+        // its hash, which differs from the page it counted, and counted the
+        // page a second time.
+        win.history.replaceState(state, '', u.href);
         return true;
     } catch (e) {
         return false; // sandboxed iframe: history is not ours to write
