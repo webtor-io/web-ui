@@ -56,7 +56,7 @@ import { createDeadPlayerWatch, DEAD_EVENT, startVerdict } from './dead-player.j
 import { loopGivesUp } from './fragment-loop.js';
 import { createVodGuard, isVodStream, composeGuards } from './vod-guard.js';
 import {
-    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart,
+    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart, itemOf,
 } from './stream-restart.js';
 
 let _currentPlayer = null;
@@ -553,7 +553,12 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 || (recoverPolicyRef.current && recoverPolicyRef.current.engaged)),
             track: (name, data) => {
                 track(name, data);
-                const rescued = vodRescueFor(window, { resourceId: videoEl.dataset.resourceId, itemId: videoEl.dataset.itemId });
+                // The file by itemOf, not the element alone: the server
+                // puts data-item-id on it only where the player may restart
+                // it (StreamContent.PlayerRestarts), and the transcoder's
+                // start after the rescue is often not such a start -- the
+                // subtitles dialog always names it.
+                const rescued = vodRescueFor(window, { resourceId: videoEl.dataset.resourceId, itemId: itemOf(videoEl, trackContainer, document) });
                 const detail = name === DEAD_EVENT ? { verdict: startVerdict(data && data.why, rescued) } : null;
                 try {
                     videoEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));

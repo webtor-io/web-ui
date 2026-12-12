@@ -7124,16 +7124,28 @@ test('a held manifest does not hide a real error: MediaError 4 that holds for th
 // slow-start box under the log). "slow" for any player, an error included --
 // a slow swarm is legitimate, so 30 s bring ways on, not an error -- and
 // "failed" only for the transcoder's restart after nginx-vod refused the
-// stream (decode-declaration.js markVodRescue), dead on an error.
+// stream (decode-declaration.js markVodRescue), dead on an error. The file
+// is found as the player's restarts find it (stream-restart.js itemOf): the
+// server puts data-item-id on the element only where the player may restart
+// it, and the transcoder's start after the rescue often is no such start --
+// the subtitles dialog ("item" in the fixture) names the file always.
 const { markVodRescue } = await import('./decode-declaration.js');
-for (const rescued of [false, true]) {
-    test(`player-dead on the element, bubbling: ${rescued ? '"failed" for the transcoder\'s restart' : '"slow"'}`, async (t) => {
+for (const c of [
+    { name: '"slow"', item: 'item-plain', rescue: null, want: 'slow' },
+    { name: '"failed" for the transcoder\'s restart', item: 'item-rescued', rescue: 'item-rescued', want: 'failed' },
+    { name: '"failed" for the restart whose element names no file', item: null, rescue: 'item', want: 'failed' },
+]) {
+    test(`player-dead on the element, bubbling: ${c.name}`, async (t) => {
         withHeldRequests(t);
         const p = await mountPlayer((page) => {
             sessionPlayer(page);
-            page.video.setAttribute('data-item-id', rescued ? 'item-rescued' : 'item-plain');
+            if (c.item) page.video.setAttribute('data-item-id', c.item);
+            else page.video.removeAttribute('data-item-id');
         });
-        if (rescued) markVodRescue(window, { resourceId: 'res', itemId: 'item-rescued' });
+        if (c.rescue) markVodRescue(window, { resourceId: 'res', itemId: c.rescue });
+        // The page's memory of rescues lives on window: no later test's
+        // start of "item" may carry vod_codecs.
+        t.after(() => { if (window.__wtDecode) window.__wtDecode.vodRescued = {}; });
         const heard = [];
         const listen = (e) => heard.push([e.type, e.detail && e.detail.verdict]);
         document.addEventListener('player-dead', listen);
@@ -7148,7 +7160,7 @@ for (const rescued of [false, true]) {
             p.video.dispatchEvent(new dom.window.Event('error'));
             tickBy(t, 32000);
         });
-        assert.deepEqual(heard, [['player-dead', rescued ? 'failed' : 'slow']]);
+        assert.deepEqual(heard, [['player-dead', c.want]]);
         assert.equal(verdicts(p).length, 1, 'and the Umami event, as before');
     });
 }
