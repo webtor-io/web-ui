@@ -7220,8 +7220,9 @@ function heardOnWindow(t, names) {
 
 // A video's slow start is its buffering pill's (owner, 2026-12-12: as the
 // lock): "Buffering | Taking long to start" or "Couldn't start", a button
-// that opens the card -- the lock's box, on the page -- at the viewer's
-// click only. Nothing in the picture.
+// that opens the card -- the lock's box, on the page. "Taking long" at the
+// viewer's click only; "Couldn't start" at once as well, nothing to wait
+// for (owner, 2026-12-12). Nothing in the picture.
 const slowPill = (p) => p.container.querySelector('button.wt-buffering-pill--slow');
 const failedPill = (p) => p.container.querySelector('button.wt-buffering-pill--failed');
 const slowBox = () => document.querySelector('.wt-slow-card');
@@ -7260,7 +7261,8 @@ test('player-dead, "slow": the pill says it, a button, the spinner going on; not
     assert.deepEqual(opens(p), []);
 });
 
-test('player-dead, "failed": "Couldn\'t start", a button without a spinner', async (t) => {
+test('player-dead, "failed": "Couldn\'t start", a button without a spinner, its card opened at once', async (t) => {
+    const calls = stubDialog(t);
     withHeldRequests(t);
     const p = await dies(t, await cardPlayer('plain'), { rescued: true });
     const pill = failedPill(p);
@@ -7268,11 +7270,20 @@ test('player-dead, "failed": "Couldn\'t start", a button without a spinner', asy
     assert.equal(pill.querySelector('svg.wt-buffering-spin'), null, 'no spinner');
     assert.equal(pill.querySelector('.wt-buffering-word'), null, 'no "Buffering"');
     assert.equal(pill.textContent, 'player.startFailed');
-    assert.ok(pill.querySelector('.wt-buffering-chev'));
     assert.equal(slowPill(p), null);
     assert.equal(liveSays(p), 'player.startFailed');
     assert.equal(p.container.querySelector('.wt-page-card'), null, 'no card in the picture');
-    assert.equal(slowBox(), null, 'never by itself');
+    // Nothing to wait for: the card at once (owner, 2026-12-12), the lock's
+    // box on the page, the red title.
+    const box = slowBox();
+    assert.ok(box, 'opened by itself');
+    assert.deepEqual(calls, ['showModal'], 'the top layer');
+    assert.equal(box.dataset.verdict, 'failed');
+    assert.equal(box.querySelector('.tx-pt').textContent, 'Playback could not start in the browser');
+    assert.deepEqual(actions(box), ['download', 'retry', 'report']);
+    assert.equal(pill.getAttribute('aria-expanded'), 'true');
+    assert.equal(pill.querySelector('.wt-buffering-chev'), null, 'open: the chevron goes');
+    assert.deepEqual(opens(p), [], 'Umami "open" is the viewer\'s click; player-dead is the impression');
 });
 
 // The cap and a slow start at once: the lock wins the pill -- its cause is
@@ -7332,15 +7343,37 @@ test('a click on the pill opens the card: the lock\'s box on the page, the templ
     assert.deepEqual(opens(p), ['open'], 'Umami player-slow-action open');
 });
 
-test('the failed pill opens the card with the red title', async (t) => {
+test('the failed card closed, its red pill opens it again: Umami "open"', async (t) => {
     stubDialog(t);
     withHeldRequests(t);
     const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    click(slowDialog().querySelector('.wt-cap-card-x'));
+    await settle();
+    assert.equal(slowBox(), null, 'closed');
+    assert.equal(failedPill(p).getAttribute('aria-expanded'), 'false', 'the pill stays');
+    assert.ok(failedPill(p).querySelector('.wt-buffering-chev'), 'closed: the chevron again');
     const box = await openSlow(p);
     assert.equal(box.dataset.verdict, 'failed');
     assert.equal(box.querySelector('.tx-pt').textContent, 'Playback could not start in the browser');
-    assert.deepEqual(actions(box), ['download', 'retry', 'report']);
     assert.deepEqual(opens(p), ['open']);
+});
+
+// One modal at a time holds for the failed card's own opening too: over
+// the lock's card it does not open, and its pill is there for later.
+test('a failed start while the lock\'s card is up: not opened over it, the pill opens it after', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    t.after(() => closeCapCard());
+    const q = await cardPlayer('plain');
+    assert.equal(openCapCard(CAP_LABEL), true, 'fixture: the lock\'s card');
+    const p = await dies(t, q, { rescued: true });
+    assert.equal(slowBox(), null, 'not over the lock\'s');
+    assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+    assert.ok(failedPill(p), 'the pill');
+    closeCapCard();
+    await settle();
+    await openSlow(p);
+    assert.equal(slowBox().dataset.verdict, 'failed');
 });
 
 // One modal at a time: neither card opens while the other is up.

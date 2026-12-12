@@ -119,7 +119,8 @@ the site's error tone (the edge `rgba(248,113,113,.45)` and the words `#f87171`,
 `.tx-node[data-tone=err]`; hovered or open a layer of its own tone, 0.10, and a brighter edge: the
 white layer the other pills take put `#f87171` at 4.3:1 on a white frame, the edge alone hardly
 showed, and this one keeps 4.7:1). A click opens **the slow start's card** in the lock's
-box (below) — never by itself. The lock wins the pill when both hold: its cause is known and its card
+box (below); "Taking long" never by itself (a wait still), "Couldn't start" by itself as well at
+the verdict (nothing to wait for; owner, 2026-12-12), its pill opening it again once closed. The lock wins the pill when both hold: its cause is known and its card
 has the fix; "Couldn't start" has no wait, so no lock beside it either. In a narrow player the slow
 pill drops "Buffering" and its separator -- the spinner says it: whole, it is 300-308 px on touch in
 ru, pt and pl, more than the 286 px a 320 px phone's player leaves inside the overlay's padding; the
@@ -776,8 +777,11 @@ nginx-vod's stream was refused (`vodRescueFor`, the file by `itemOf`) that dies 
 **A video says it with its buffering pill** (owner, 2026-12-12: "as the lock"; "Buffering label"
 above): "Buffering | Taking long to start ›", the spinner going on, or "Couldn't start ›" in the
 error tone without one. Nothing over the picture: the player already merges "Buffering" with the
-plan's word, and the slow start says its own the same way. **The viewer's click opens the card**, never the
-player by itself: the lock's box (`BufferingLabel.jsx` `SlowCard`: `.tx-pbox.wt-cap-card.wt-slow-card`
+plan's word, and the slow start says its own the same way. **The viewer's click opens the card**:
+"Taking long" never by itself, it is a wait still; "Couldn't start" opens it at the verdict as well
+(owner, 2026-12-12: nothing to wait for), unless the lock's card is up (one at a time: the pill is
+there for later), and once closed its pill opens it again. Video only: the audio player draws the
+card in its box. The card is the lock's box (`BufferingLabel.jsx` `SlowCard`: `.tx-pbox.wt-cap-card.wt-slow-card`
 in the same `<dialog class="modal">`, top layer, the page dimmed, over a fullscreen player, a host
 of its own on `<body>`), a clock in the bolt's place and the title "Playback is taking long to
 start" -- or a warning mark and "Playback could not start in the browser", both red, the edge in
@@ -790,7 +794,7 @@ its column, and the row had taken only the three buttons' width, Download 229 px
 phone), the two others 6 px a side, sharing the line by their own widths and a row each where they
 do not fit (at 13 px the pair pushed the column under the title at 1280, equal halves wrapped "Ein
 Problem melden" at 320 px, and at 8 px a side ru's pair missed a 360 px phone's line by 0.2 px). Umami `player-slow-action`, `action` `open` (the click on
-the pill, `track`) and `download|retry|report` (Umami's own click on the template's attributes).
+the pill, `track`; the failed card's own opening is not counted: `player-dead` is its impression) and `download|retry|report` (Umami's own click on the template's attributes).
 Each way on leaves fullscreen first -- each needs the page: the download dialog, the new job's log,
 the support page -- and closes the card a task later, after the click has done its work: a
 `<button form=…>` taken out of the document has no form and submits nothing. The ×, Esc and a click

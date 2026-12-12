@@ -539,8 +539,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     // transcoder's restart after nginx-vod's refusal), player-revived. And
     // to the viewer, where the page has the slow-start card (pageCard): a
     // video's buffering pill says it -- "Buffering | Taking long to start",
-    // "Couldn't start" -- and opens the card with three ways on, at the
-    // viewer's click only (owner, 2026-12-12: as the lock); the audio
+    // "Couldn't start" -- and opens the card with three ways on: "Taking
+    // long" at the viewer's click only (owner, 2026-12-12: as the lock), a
+    // wait still; "Couldn't start" by itself as well, nothing to wait for;
+    // the audio
     // player, its control bar, draws the card in its box. In fullscreen too
     // (the iPhone's system player is left for it). A player the page keeps
     // out of sight until it can play (app/action.js) is shown for it
@@ -583,8 +585,14 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start') : null;
                 if (html) {
                     leaveNativeFullscreen(videoEl);
-                    setSlowStart({ verdict: detail.verdict, html });
+                    const slow = { verdict: detail.verdict, html };
+                    setSlowStart(slow);
                     window.dispatchEvent(new CustomEvent('player_show'));
+                    // "Couldn't start" waits for nothing: its card opens at
+                    // once, unless the lock's is up (owner, 2026-12-12);
+                    // closed, its pill opens it again. A video's only: the
+                    // audio player draws it in its box.
+                    if (isVideo && slow.verdict === 'failed') openSlowCard(slow);
                 }
             },
         });
