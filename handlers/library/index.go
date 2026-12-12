@@ -169,7 +169,7 @@ func (s *Handler) index(c *gin.Context) {
 		}
 	}
 
-	tc, mc, sc, uc, lc, err := models.GetLibraryCounts(ctx, db, u.ID)
+	cnt, err := models.GetLibraryCounts(ctx, db, u.ID)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get library counts"))
 		return
@@ -178,11 +178,11 @@ func (s *Handler) index(c *gin.Context) {
 	indexData := &IndexData{
 		Args:         args,
 		Items:        ls,
-		TorrentCount: tc,
-		MovieCount:   mc,
-		SeriesCount:  sc,
-		UploadCount:  uc,
-		LinkCount:    lc,
+		TorrentCount: cnt.Torrents,
+		MovieCount:   cnt.Movies,
+		SeriesCount:  cnt.Series,
+		UploadCount:  cnt.Uploads,
+		LinkCount:    cnt.Links,
 	}
 
 	indexData.Quota = s.quota(ctx, u, claims.GetFromContext(c), args.Section)
