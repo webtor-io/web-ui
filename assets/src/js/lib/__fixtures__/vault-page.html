@@ -20,19 +20,19 @@
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3 group-data-[bulk-on]/bulk:sticky group-data-[bulk-on]/bulk:top-[72px] group-data-[bulk-on]/bulk:z-10 group-data-[bulk-on]/bulk:py-2 group-data-[bulk-on]/bulk:bg-w-bg/90 group-data-[bulk-on]/bulk:backdrop-blur-lg">
       <h2 class="text-base font-bold tracking-tight">Активные торренты</h2>
       <div class="flex items-center">
-<button type="button" class="js-bulk-toggle hidden group-data-[bulk-on]/bulk:hidden btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content whitespace-nowrap" data-umami-event="bulk-select" data-umami-event-path="/vault/remove">
+<button type="button" class="js-bulk-toggle hidden group-data-[bulk-on]/bulk:hidden max-sm:grow btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content whitespace-nowrap" data-umami-event="bulk-select" data-umami-event-path="/vault/remove">
     Выбрать
 </button>
 <form id="bulk-remove" class="hidden group-data-[bulk-on]/bulk:flex flex-wrap items-center gap-1 sm:gap-2" method="post" enctype="multipart/form-data" action="/ru/vault/remove" data-async-target="main" data-async-push-state="false">
     <input type="hidden" name="resource_ids" class="js-bulk-ids" />
-    <button type="button" class="js-bulk-all btn btn-sm btn-ghost text-w-sub whitespace-nowrap">Выбрать все</button>
-    <button type="submit" class="js-bulk-submit btn btn-sm btn-ghost text-w-pinkL hover:bg-w-pink/10 whitespace-nowrap" data-path="/vault/remove" disabled>
+    <button type="button" class="js-bulk-all btn btn-sm btn-ghost border border-w-line text-w-sub whitespace-nowrap">Выбрать все</button>
+    <button type="submit" class="js-bulk-submit btn btn-sm btn-ghost border border-w-pink/30 text-w-pinkL hover:bg-w-pink/10 whitespace-nowrap" data-path="/vault/remove" disabled>
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 hidden sm:inline">
             <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
         </svg>
-        Убрать<span class="js-bulk-count"></span>
+        <span>Убрать<span class="js-bulk-count"></span></span>
     </button>
-    <button type="button" class="js-bulk-cancel btn btn-sm btn-ghost text-w-sub whitespace-nowrap">Отмена</button>
+    <button type="button" class="js-bulk-cancel btn btn-sm btn-ghost border border-w-line text-w-sub whitespace-nowrap">Отмена</button>
 </form>
 </div>
     </div>

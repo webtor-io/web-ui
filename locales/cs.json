@@ -2656,8 +2656,13 @@
     "library.group.source": "Zdroj",
     "library.group.media": "Média",
     "library.clips.empty": "Zatím žádné klipy",
-    "library.other.empty": "Nic dalšího tu není: vše v knihovně je film, seriál nebo klip.",
-    "library.media.empty": "Zatím tu nic není: filmy a seriály se objeví, jakmile je v knihovně rozpoznáme.",
+    "library.other.empty": "Nic dalšího tu není",
+    "library.media.empty": "Zatím tu nic není",
     "library.notInStremio": "Stremio ukazuje jen filmy a seriály z knihovny.",
+    "library.sortLabel": "Řadit podle",
+    "library.watchedLabel": "Stav zhlédnutí",
+    "library.applyFilters": "Použít",
+    "library.media.emptyHint": "Filmy a seriály se objeví, jakmile je v knihovně rozpoznáme.",
+    "library.other.emptyHint": "Vše v knihovně je film, seriál nebo klip.",
     "support.linkAccepted": "Stížnost přijata; pokud je adresa ve Webtoru, zdroj bude zkontrolován."
 }

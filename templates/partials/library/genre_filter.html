@@ -7,7 +7,7 @@
     Adds ?genre=<slug>; an empty value means all genres.
 */}}
 {{ with .Data.Genres }}
-<select class="select select-sm w-auto max-w-full bg-base-300 border-w-line focus:border-w-purple focus:outline-none" name="genre" aria-label="{{ t $.Ctx.Lang "genre.label" }}" onchange="this.form.requestSubmit()">
+<select class="select select-sm w-auto max-w-full max-sm:grow-[999] bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" name="genre" aria-label="{{ t $.Ctx.Lang "genre.label" }}" onchange="this.form.requestSubmit()">
     <option value="">{{ t $.Ctx.Lang "genre.all" }}</option>
     {{ range . }}
     <option value="{{ .Slug }}" {{ if .Selected }}selected{{ end }}>{{ .Label }}</option>

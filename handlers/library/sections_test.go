@@ -73,7 +73,7 @@ func renderMenu(t *testing.T, section shared.SectionType, counts models.LibraryC
 }
 
 var (
-	groupRe = regexp.MustCompile(`<a class="btn btn-sm join-item [^"]*" href="([^"]*)"( aria-current="true")?[^>]*>([^<]*)</a>`)
+	groupRe = regexp.MustCompile(`<a class="btn join-item [^"]*" href="([^"]*)"( aria-current="true")?[^>]*>([^<]*)</a>`)
 	tabRe   = regexp.MustCompile(`<a class="btn btn-sm [^"]*" href="([^"]*)"( aria-current="page")?[^>]*>\s*(\S[^<]*?)\s*<span[^>]*>(\d+)</span>`)
 )
 
@@ -198,7 +198,7 @@ func TestLibraryClipsAndOtherRender(t *testing.T) {
 			`id="list" data-async-layout="{{ template &#34;library/torrent_list&#34;`,
 			`href="/` + c.row.ResourceID + `"`,
 			`data-bulk-confirm="` + c.confirm + `"`,
-			`>Recently Added</option>`, `>Name (A-Z)</option>`,
+			`>Recently added</option>`, `>Name (A-Z)</option>`,
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: no %s", c.section, want)
@@ -215,26 +215,34 @@ func TestLibraryClipsAndOtherRender(t *testing.T) {
 	}
 }
 
-// Each empty section says what it lacks; All, Torrents, Movies, Series and
-// Other of an empty library offer the torrent and Stremio buttons.
+// Each empty section says what it lacks, in Vault's card: a title, and for
+// Movies, Series and Other a line saying why; All, Torrents, Movies, Series
+// and Other of an empty library offer the torrent and Stremio buttons.
 func TestLibraryEmptyStates(t *testing.T) {
 	some := models.LibraryCounts{All: 2, Torrents: 2, Other: 2}
+	const card = `<div class="bg-base-200/50 rounded-xl p-10 text-center max-sm:mt-3">`
+	title := func(s string) string { return `<p class="text-base font-semibold text-w-text">` + s + `</p>` }
+	hint := func(s string) string {
+		return `<p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mt-2">` + s + `</p>`
+	}
 	for _, c := range []struct {
 		section shared.SectionType
 		counts  models.LibraryCounts
-		want    string
+		want    []string
 		buttons bool
 	}{
-		{shared.SectionTypeAll, models.LibraryCounts{}, "No torrents yet", true},
-		{shared.SectionTypeClips, some, "No clips yet", false},
-		{shared.SectionTypeOther, models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}, "Nothing else here: everything in your library is a movie, a series or a clip.", false},
-		{shared.SectionTypeOther, models.LibraryCounts{}, "No torrents yet", true},
-		{shared.SectionTypeMovies, some, "Nothing here yet: movies and series show up once they are recognized in your library.", false},
-		{shared.SectionTypeSeries, models.LibraryCounts{}, "No torrents yet", true},
+		{shared.SectionTypeAll, models.LibraryCounts{}, []string{"No torrents yet"}, true},
+		{shared.SectionTypeClips, some, []string{title("No clips yet")}, false},
+		{shared.SectionTypeOther, models.LibraryCounts{All: 1, Torrents: 1, Movies: 1}, []string{title("Nothing else here"), hint("Everything in your library is a movie, a series or a clip.")}, false},
+		{shared.SectionTypeOther, models.LibraryCounts{}, []string{"No torrents yet"}, true},
+		{shared.SectionTypeMovies, some, []string{title("Nothing here yet"), hint("Movies and series show up once they are recognized in your library.")}, false},
+		{shared.SectionTypeSeries, models.LibraryCounts{}, []string{"No torrents yet"}, true},
 	} {
 		out := libraryPage(t, c.section, c.counts)
-		if !strings.Contains(out, c.want) {
-			t.Errorf("%s: no %q", c.section, c.want)
+		for _, want := range append(c.want, card) {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: no %q", c.section, want)
+			}
 		}
 		if got := strings.Contains(out, "/profile#stremio"); got != c.buttons {
 			t.Errorf("%s: Stremio button %v, want %v", c.section, got, c.buttons)
@@ -242,5 +250,85 @@ func TestLibraryEmptyStates(t *testing.T) {
 		if strings.Contains(out, `id="list"`) || strings.Contains(out, "Stremio shows only") {
 			t.Errorf("%s: an empty section has a list or the Stremio line", c.section)
 		}
+		// Only the two tabs whose emptiness needs saying why have a hint.
+		if n := strings.Count(out, "leading-relaxed mt-2"); n != map[bool]int{true: 1, false: 0}[len(c.want) == 2] {
+			t.Errorf("%s: %d hints", c.section, n)
+		}
+	}
+}
+
+// The group switch is neutral and a size up from the tabs: purple marks the
+// open tab alone. Its segments share a phone's width and keep their words
+// whole.
+func TestLibraryGroupSwitchNeutral(t *testing.T) {
+	out := renderMenu(t, shared.SectionTypeClips, models.LibraryCounts{All: 2, Movies: 1, Clips: 1})
+	if !strings.Contains(out, `<nav class="join flex sm:w-fit mt-2 sm:mt-0"`) {
+		t.Error("the group switch is not a full-width join on a phone")
+	}
+	segs := regexp.MustCompile(`<a class="(btn join-item [^"]*)" href="[^"]*"( aria-current="true")?`).FindAllStringSubmatch(out, -1)
+	if len(segs) != 2 {
+		t.Fatalf("%d group segments", len(segs))
+	}
+	for _, s := range segs {
+		if !strings.Contains(s[1], "flex-1 sm:flex-none whitespace-nowrap") || strings.Contains(s[1], "btn-sm") || strings.Contains(s[1], "purple") {
+			t.Errorf("group segment %q: want md, flex-1 and nowrap, no purple", s[1])
+		}
+		if active := s[2] != ""; active != strings.Contains(s[1], "bg-w-card") {
+			t.Errorf("group segment %q: filled %v, open %v", s[1], !active, active)
+		}
+	}
+	if n := strings.Count(out, "bg-w-purple/15"); n != 1 || !regexp.MustCompile(`<a class="btn btn-sm bg-w-purple/15 [^"]*" href="/lib/clips" aria-current="page"`).MatchString(out) {
+		t.Errorf("purple on %d items, want the open tab alone", n)
+	}
+}
+
+// One sticky bar from sm. On a phone the bar makes no box: the tabs stick
+// as their own strip and the controls scroll away, and in select mode the
+// tabs let go and the controls row, the selection's buttons, sticks. An
+// empty section has no controls row at all. Without JS the selects do not
+// submit themselves: Apply does.
+func TestLibraryStickyBarOnPhone(t *testing.T) {
+	row := &models.Library{ResourceID: testTorrent, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Album"}}
+	out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, row)
+	class := func(re string) string {
+		t.Helper()
+		m := regexp.MustCompile(re).FindStringSubmatch(out)
+		if m == nil {
+			t.Fatalf("no %s", re)
+		}
+		return m[1]
+	}
+	has := func(what, cls string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(" "+cls+" ", " "+w+" ") {
+				t.Errorf("%s: no %s in %q", what, w, cls)
+			}
+		}
+	}
+	has("bar", class(`<div class="(sticky top-\[72px\] [^"]*)">`), "max-sm:contents", "min-[59.25rem]:mx-0", "min-[59.25rem]:px-0")
+	has("bar row", class(`<div class="(flex flex-wrap items-center justify-between gap-2 [^"]*)">`), "max-sm:contents")
+	tabs := class(`<div class="([^"]*)">\s*<div class="flex flex-wrap gap-1.5 sm:gap-2">`)
+	has("tab strip", tabs, "max-sm:sticky", "max-sm:top-[72px]", "max-sm:border-b", "max-sm:group-data-[bulk-on]/bulk:static")
+	controls := class(`<div class="([^"]*)">\s*<form action="/lib/torrents"`)
+	has("controls", controls, "max-sm:group-data-[bulk-on]/bulk:sticky", "max-sm:group-data-[bulk-on]/bulk:top-[72px]")
+	if strings.Contains(" "+controls+" ", " max-sm:sticky ") {
+		t.Error("controls: stick outside select mode")
+	}
+	if i, j := strings.Index(out, `id="bulk-remove"`), strings.Index(out, `<form action="/lib/torrents"`); i < j {
+		t.Error("the selection's buttons are not in the controls row")
+	}
+	forms := filterForms(out)
+	if len(forms) != 1 || !strings.Contains(forms[0][2], `<noscript><button type="submit" class="btn btn-sm btn-ghost border border-w-line text-w-sub">Apply</button></noscript>`) {
+		t.Error("the filter form has no Apply button for a page without JS")
+	}
+	// Every wrapped line flush: the select takes a shared line's spare room,
+	// "Select" fills a line of its own.
+	for _, sel := range regexp.MustCompile(`<select class="([^"]*)"`).FindAllStringSubmatch(forms[0][2], -1) {
+		has("select", sel[1], "max-sm:grow-[999]")
+	}
+	has("Select", class(`<button type="button" class="(js-bulk-toggle [^"]*)"`), "max-sm:grow")
+	if empty := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{}); strings.Contains(empty, "bulk:sticky") {
+		t.Error("an empty section has a controls row")
 	}
 }

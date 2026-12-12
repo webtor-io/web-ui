@@ -1813,26 +1813,29 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
     </div>
 
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Group Switcher over the Tab Bar (library)</h3>
-    <p class="desc">Tabs on two axes: a row of groups above the sticky bar, the open group's tabs in it (<code>templates/partials/library/menu.html</code>, docs/library.md).</p>
+    <p class="desc">Tabs on two axes: a segmented control of groups above the sticky bar, the open group's tabs in it (<code>templates/partials/library/menu.html</code>, docs/library.md). Two levels, drawn differently: joined vs separate, 40px vs 32px, neutral vs purple.</p>
     <div class="uikit-row mb-2">
-      <nav class="join">
-        <a class="btn btn-sm join-item relative z-[1] bg-w-purple/15 border-w-purple/30 text-w-purpleL" href="#" aria-current="true">Source</a>
-        <a class="btn btn-sm join-item btn-ghost border border-w-line text-w-sub hover:text-w-purpleL" href="#">Media</a>
+      <nav class="join flex sm:w-fit">
+        <a class="btn join-item flex-1 sm:flex-none whitespace-nowrap border border-w-line bg-w-card hover:bg-w-card text-w-text" href="#" aria-current="true">Source</a>
+        <a class="btn join-item flex-1 sm:flex-none whitespace-nowrap border border-w-line btn-ghost text-w-sub" href="#">Media</a>
       </nav>
     </div>
     <div class="uikit-row mb-4">
       <div class="flex flex-wrap gap-1.5 sm:gap-2">
-        <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL capitalize" href="#" aria-current="page">all <span class="ml-0.5 text-[10px] opacity-70">12</span></a>
-        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL capitalize" href="#">torrents <span class="ml-0.5 text-[10px] opacity-50">9</span></a>
-        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL" href="#">My files <span class="ml-0.5 text-[10px] opacity-50">1</span></a>
-        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 hover:text-w-purpleL capitalize" href="#">links <span class="ml-0.5 text-[10px] opacity-50">2</span></a>
+        <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL capitalize" href="#" aria-current="page">all <span class="text-xs tabular-nums opacity-80">12</span></a>
+        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 capitalize" href="#">torrents <span class="text-xs tabular-nums text-w-muted">9</span></a>
+        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30" href="#">My files <span class="text-xs tabular-nums text-w-muted">1</span></a>
+        <a class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-purple/30 capitalize" href="#">links <span class="text-xs tabular-nums text-w-muted">2</span></a>
       </div>
     </div>
     <div class="uikit-rule mb-6">
       <ul class="list-disc list-inside space-y-1">
-        <li>Groups: <code>&lt;nav class="join"&gt;</code> of <code>btn btn-sm join-item</code>, no counts, not sticky: it scrolls away and the tab bar stays. A group button leads to the group's first tab</li>
-        <li>The active group carries <code>relative z-[1]</code>: in a <code>join</code> the next item overlaps the shared edge by a pixel, and the purple border would lose that side. The inactive one recolors its text on hover, not its border (the same shared-edge trap as section 4's joined pair)</li>
-        <li>Tabs: the existing pills, the open one with <code>aria-current="page"</code>; the group with <code>aria-current="true"</code></li>
+        <li>Groups (level 1): a neutral <code>&lt;nav class="join flex sm:w-fit"&gt;</code> of <code>btn join-item</code> (md, 40px), segments <code>flex-1 sm:flex-none whitespace-nowrap</code>, all <code>border-w-line</code>. Open: <code>bg-w-card text-w-text</code>; others ghost <code>text-w-sub</code>. Full width on a phone (three groups fit 360px in every locale), content width from <code>sm</code>. No counts, not sticky: it scrolls away and the tab bar stays. A group leads to the group's first tab</li>
+        <li>Purple marks only the open tab (level 2, the existing <code>btn-sm</code> pills, <code>aria-current="page"</code>); the group carries <code>aria-current="true"</code>. Counts: <code>text-xs tabular-nums</code>, <code>text-w-muted</code> on the others, <code>opacity-80</code> on the open tab</li>
+        <li>Sticky bar: the library deviates from the pattern above. The row is <code>justify-between</code> with no <code>sm:ml-auto</code>, so wrapped controls start at the left edge, and from 948px the bar stops at the 900px column (<code>min-[59.25rem]:mx-0 min-[59.25rem]:px-0</code>; rem, not <code>min-[948px]</code>: Tailwind puts an arbitrary px breakpoint before <code>sm</code>, and <code>sm:-mx-6</code> wins). Below <code>sm</code> the bar is <code>max-sm:contents</code>: only the tab row sticks, as its own strip; filters, sort and "Select" scroll away, and in select mode that row sticks instead (Vault's <code>group-data-[bulk-on]/bulk:sticky</code>). Every wrapped line is flush on a phone: selects <code>max-sm:grow-[999]</code>, "Select" <code>max-sm:grow</code>, so next to a select the button keeps its size and alone on a line it fills it</li>
+        <li>Rows: one 40px slot per row with its <code>kind_icon</code> (<code>Library.IconKind</code>), a clip's frame over it; in select mode the box sits on the slot</li>
+        <li>Empty states: Vault's card (<code>bg-base-200/50 rounded-xl p-10 text-center</code>, title <code>text-base font-semibold</code>, hint <code>text-sm text-w-muted</code>)</li>
+        <li>Bulk buttons (section 23) are outlined here: <code>border-w-line</code> on "Select all" and "Cancel", <code>border-w-pink/30</code> on "Remove", so select mode keeps the row's edges</li>
       </ul>
     </div>
 

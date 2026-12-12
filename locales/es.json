@@ -2616,8 +2616,13 @@
     "library.group.source": "Origen",
     "library.group.media": "Multimedia",
     "library.clips.empty": "Aún no hay clips",
-    "library.other.empty": "No hay nada más: todo lo de tu biblioteca es una película, una serie o un clip.",
-    "library.media.empty": "Aquí aún no hay nada: las películas y series aparecen cuando se reconocen en tu biblioteca.",
+    "library.other.empty": "No hay nada más",
+    "library.media.empty": "Aquí aún no hay nada",
     "library.notInStremio": "Stremio solo muestra las películas y series de tu biblioteca.",
+    "library.sortLabel": "Ordenar por",
+    "library.watchedLabel": "Estado de visualización",
+    "library.applyFilters": "Aplicar",
+    "library.media.emptyHint": "Las películas y series aparecen cuando se reconocen en tu biblioteca.",
+    "library.other.emptyHint": "Todo lo de tu biblioteca es una película, una serie o un clip.",
     "support.linkAccepted": "Denuncia recibida; si la dirección está en Webtor, se revisará el recurso."
 }

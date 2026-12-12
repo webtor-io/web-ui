@@ -126,6 +126,7 @@ func parseLibrary(t *testing.T) *template.Template {
 	tpl, err := template.New("index.html").Funcs(fm).ParseFiles(
 		"../../templates/views/library/index.html",
 		"../../templates/partials/bulk_select.html",
+		"../../templates/partials/icons.html",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -194,8 +195,8 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 	for _, want := range []string{
 		`<option value="drama" selected>Drama</option>`,
 		`<option value="unwatched" selected>`,
-		`<option class="capitalize" value="2" selected>`,
-		`aria-label="Genre"`,
+		`<option value="2" selected>`,
+		`aria-label="Genre"`, `aria-label="Sort by"`, `aria-label="Watched status"`,
 		`>All genres</option>`,
 	} {
 		if !strings.Contains(forms[0][2], want) {
@@ -381,7 +382,9 @@ func TestUploadsSectionRenders(t *testing.T) {
 
 	// The bulk action of My files deletes for good, and says so; the
 	// Torrents one takes rows out of the library.
-	bulkLabel := regexp.MustCompile(`(?s)class="js-bulk-submit[^>]*>.*?</svg>\s*(\S[^<]*)<span class="js-bulk-count">`)
+	// Label and count in one span: the button's gap would come between
+	// them, on top of the space the script's " (2)" carries.
+	bulkLabel := regexp.MustCompile(`(?s)class="js-bulk-submit[^>]*>.*?</svg>\s*<span>([^<]*)<span class="js-bulk-count"></span></span>`)
 	label := func(t *testing.T, out string) string {
 		t.Helper()
 		m := bulkLabel.FindStringSubmatch(out)
@@ -397,8 +400,9 @@ func TestUploadsSectionRenders(t *testing.T) {
 		t.Errorf("Torrents: the bulk action is %q, want Remove", got)
 	}
 
-	// My files says how much of the space is used, by the sort; nothing
-	// without a count (uploads off, no claims, a failed count).
+	// My files says how much of the space is used, over the list and out of
+	// the sticky bar (status, not a control); nothing without a count
+	// (uploads off, no claims, a failed count).
 	t.Run("quota", func(t *testing.T) {
 		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeUploads}, Items: []any{row}, Counts: models.LibraryCounts{Uploads: 1}, Quota: &uploads.Usage{Used: 3 << 30, Cap: 50 << 30}}
 		tpl := withUploads(parseLibrary(t), true)
@@ -407,8 +411,8 @@ func TestUploadsSectionRenders(t *testing.T) {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: no %q", lang, want)
 			}
-			if i, j := strings.Index(out, want), strings.Index(out, `name="sort"`); i < 0 || j < 0 || i > j {
-				t.Errorf("%s: the quota at %d, the sort at %d; want it just before", lang, i, j)
+			if i, bar, list := strings.Index(out, `<p class="text-xs text-w-muted mb-3">`+want+`</p>`), strings.Index(out, `id="bulk-remove"`), strings.Index(out, `id="list"`); i < 0 || bar < 0 || list < 0 || i < bar || i > list {
+				t.Errorf("%s: the quota line at %d, the bar's last control at %d, the list at %d; want it between", lang, i, bar, list)
 			}
 		}
 		data.Quota = nil
@@ -458,7 +462,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 		for _, want := range []string{
 			`<div class="flex items-center gap-4 p-4">`,
 			`bulk:invisible opacity-60">`,
-			`transition-colors opacity-60">Photos</div>`,
+			`transition-colors opacity-60" title="Photos">Photos</div>`,
 			`<div class="text-xs text-w-muted mt-0.5">Removed from storage · 2 files`,
 			`class="js-bulk-box checkbox checkbox-sm" value="` + testUpload + `"`,
 		} {

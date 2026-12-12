@@ -44,8 +44,16 @@ av(function () {
     }
 
     toggle.classList.remove('hidden');
-    toggle.addEventListener('click', () => setMode(true));
-    form.querySelector('.js-bulk-cancel').addEventListener('click', () => setMode(false));
+    // The clicked button hides itself: focus goes on to the mode's first
+    // button, not to <body>.
+    toggle.addEventListener('click', () => {
+        setMode(true);
+        form.querySelector('.js-bulk-all').focus();
+    });
+    form.querySelector('.js-bulk-cancel').addEventListener('click', () => {
+        setMode(false);
+        toggle.focus();
+    });
     form.querySelector('.js-bulk-all').addEventListener('click', () => {
         for (const b of boxes()) {
             if (sel.size >= MAX) break;

@@ -50,6 +50,8 @@ test('the toggle shows itself and enters select mode, nothing selected yet', () 
     assert.ok(!root.hasAttribute('data-bulk-on'));
     click($('.js-bulk-toggle'));
     assert.ok(root.hasAttribute('data-bulk-on'));
+    // The toggle hides itself: focus goes on to "Select all", not to <body>.
+    assert.equal(document.activeElement, $('.js-bulk-all'));
     assert.ok($('.js-bulk-submit').disabled);
     assert.equal($('.js-bulk-count').textContent, '');
 });
@@ -94,6 +96,7 @@ test('ticking a box by hand counts it; cancel leaves select mode with nothing ke
     assert.equal($('.js-bulk-count').textContent, ` (${n})`);
     click($('.js-bulk-cancel'));
     assert.ok(!root.hasAttribute('data-bulk-on'));
+    assert.equal(document.activeElement, $('.js-bulk-toggle'), 'cancel hands focus back to "Select"');
     assert.deepEqual(checked(), []);
     assert.ok($('.js-bulk-submit').disabled);
 });
