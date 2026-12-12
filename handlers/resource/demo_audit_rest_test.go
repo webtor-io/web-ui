@@ -117,7 +117,7 @@ func TestTypeChip(t *testing.T) {
 	stubTemplates(t, tpl, "resource/status", "promo", "vault/button", "library/button",
 		"user_video_status/movie_button", "user_video_status/series_button", "user_video_status/rate_button",
 		"resource/release_subscribe_banner", "get_ads", "vault/pledge-modal", "user_video_status/rate-modal", "get_extra")
-	chip := regexp.MustCompile(`(?s)<div class="hidden sm:inline-flex badge[^"]*" data-resource-kind="([a-z]+)">\s*<span class="w-3.5 h-3.5 shrink-0">(.*?)</span>\s*(.*?)\s*</div>`)
+	chip := regexp.MustCompile(`(?s)<div class="hidden sm:inline-flex badge[^"]*" data-resource-kind="([a-z]+)">\s*<span class="size-4 shrink-0 \*:stroke-2">(.*?)</span>\s*(.*?)\s*</div>`)
 	post := func(host string) *GetData {
 		gd := clipPage(api.LinkKindClip, "A post.mp4", "")
 		gd.Resource.Link.Host = host
@@ -249,7 +249,7 @@ func TestFileKind(t *testing.T) {
 var kindIcons = map[string]string{
 	"video": "M3.375 19.5h17.25", "movie": "M3.375 19.5h17.25", "series": "M6 20.25h12m-7.5-3v3",
 	"audio": "m9 9 10.5-3", "subtitle": "M7.5 8.25h9m-9 3H12", "image": "m2.25 15.75 5.159-5.159",
-	"archive": "m20.25 7.5-.625 10.632", "link": "M13.19 8.688", "post": "M15.91 11.672",
+	"archive": "m20.25 7.5-.625 10.632", "link": "M13.19 8.688", "post": "m15.75 10.5 4.72-4.72",
 	"upload": "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3",
 	"other":  "M19.5 14.25v-2.625", "torrent": "m6 15-4-4 6.75-6.77",
 }
