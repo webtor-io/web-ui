@@ -2905,7 +2905,8 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       (a signed-in viewer, an enriched file) is neutral on every width &mdash; the same outlined ghost as File info,
       <code>btn-ghost border border-w-line</code>: pink read as a third primary
       button on a phone and, since it came up pink a second after the player started, on a desktop too (2026-12); its
-      label is the owner's to change. Keys: <code>resource.fileInfo</code>, <code>action.fileInfo.*</code>, reused
+      label is "Mark as watched" (<code>library.markWatched</code>, owner, 2026-12), with no <code>aria-pressed</code>: each of
+      its two states is a button named by what it does (the watched one titled "Unmark watched"). Keys: <code>resource.fileInfo</code>, <code>action.fileInfo.*</code>, reused
       <code>action.stream.audio</code>, <code>action.stream.subtitles</code>, <code>action.stream.badge.forced</code>,
       <code>resource.status.mbps</code>. Event: the button's <code>data-umami-event="file-info"</code>, nothing else.
     </div>
