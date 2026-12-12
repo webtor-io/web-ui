@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/awserr"
 	"github.com/aws/aws-sdk-go/aws/credentials"
+	"github.com/aws/aws-sdk-go/aws/request"
 	"github.com/aws/aws-sdk-go/aws/session"
 	awss3 "github.com/aws/aws-sdk-go/service/s3"
 	"github.com/webtor-io/web-ui/services/vfs"
@@ -37,6 +38,9 @@ type fakeFS struct {
 	files    map[string]int64
 	redirect string
 	body     string
+	// writes records every mutating call, so a test can tell an operation
+	// that never reached the tree from one the tree refused.
+	writes []string
 }
 
 func newFakeFS() *fakeFS {
@@ -112,12 +116,14 @@ func (f *fakeFS) Open(_ context.Context, name string) (io.ReadCloser, *url.URL, 
 }
 
 func (f *fakeFS) Create(context.Context, string, io.ReadCloser, *vfs.CreateOptions) (*vfs.FileInfo, bool, error) {
+	f.writes = append(f.writes, "Create")
 	return nil, false, vfs.NewHTTPError(http.StatusForbidden, nil)
 }
 
 // RemoveAll mirrors the real tree: only the torrents bucket is writable, and a
 // missing entry is a 404 from the filesystem's point of view.
 func (f *fakeFS) RemoveAll(_ context.Context, name string, _ *vfs.RemoveAllOptions) error {
+	f.writes = append(f.writes, "RemoveAll")
 	if !strings.HasPrefix(name, "/torrents/") {
 		return vfs.NewHTTPError(http.StatusForbidden, nil)
 	}
@@ -698,6 +704,82 @@ func TestEmptyListingReportsKeyCount(t *testing.T) {
 	}
 	if aws.BoolValue(out.IsTruncated) {
 		t.Error("an empty listing must not be truncated")
+	}
+}
+
+// A sub-resource on a key names a different operation: DELETE ?tagging is
+// DeleteObjectTagging, DELETE ?uploadId= is AbortMultipartUpload. Read as the
+// plain DeleteObject, either one removed the torrent from the library. Query
+// parameters that only qualify the plain operation must still pass: x-id is
+// how aws-sdk-go-v2, and so rclone, names an object operation.
+func TestObjectSubresourcesAreNotThePlainOperation(t *testing.T) {
+	b, k := aws.String("torrents"), aws.String(movieDir+".torrent")
+	for _, tc := range []struct {
+		name   string
+		req    func(*awss3.S3) *request.Request
+		status int
+		writes string
+	}{
+		{"DeleteObjectTagging", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.DeleteObjectTaggingRequest(&awss3.DeleteObjectTaggingInput{Bucket: b, Key: k})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"AbortMultipartUpload", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.AbortMultipartUploadRequest(&awss3.AbortMultipartUploadInput{Bucket: b, Key: k, UploadId: aws.String("1")})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"PutObjectTagging", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.PutObjectTaggingRequest(&awss3.PutObjectTaggingInput{Bucket: b, Key: k, Tagging: &awss3.Tagging{
+				TagSet: []*awss3.Tag{{Key: aws.String("k"), Value: aws.String("v")}},
+			}})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"PutObjectAcl", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.PutObjectAclRequest(&awss3.PutObjectAclInput{Bucket: b, Key: k, ACL: aws.String("private")})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"PutObjectRetention", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.PutObjectRetentionRequest(&awss3.PutObjectRetentionInput{Bucket: b, Key: k})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"PutObjectLegalHold", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.PutObjectLegalHoldRequest(&awss3.PutObjectLegalHoldInput{Bucket: b, Key: k})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"GetObjectTorrent", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.GetObjectTorrentRequest(&awss3.GetObjectTorrentInput{Bucket: b, Key: k})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"GetObjectAttributes", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.GetObjectAttributesRequest(&awss3.GetObjectAttributesInput{Bucket: b, Key: k,
+				ObjectAttributes: []*string{aws.String("ETag")}})
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"DeleteObject", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.DeleteObjectRequest(&awss3.DeleteObjectInput{Bucket: b, Key: k})
+			return r
+		}, http.StatusNoContent, "RemoveAll"},
+		{"GetObject with x-id", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.GetObjectRequest(&awss3.GetObjectInput{Bucket: b, Key: k})
+			r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.URL.RawQuery = "x-id=GetObject" })
+			return r
+		}, http.StatusOK, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := newFakeFS()
+			srv := newTestServer(t, fs)
+			defer srv.Close()
+
+			r := tc.req(newSignedClient(t, srv.URL))
+			_ = r.Send()
+			_ = r.HTTPResponse.Body.Close()
+			if r.HTTPResponse.StatusCode != tc.status {
+				t.Errorf("got %d (%v), want %d", r.HTTPResponse.StatusCode, r.Error, tc.status)
+			}
+			if got := strings.Join(fs.writes, ","); got != tc.writes {
+				t.Errorf("filesystem writes %q, want %q", got, tc.writes)
+			}
+		})
 	}
 }
 
