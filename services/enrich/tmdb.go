@@ -1041,13 +1041,12 @@ func otherTitle(info *tm.Info, videoID string, ct models.ContentType) bool {
 // localized (person id → name, see localizedNames) is laid over TMDB's
 // English names, all of them or none: the names of the language are used
 // when every one shown -- directors, creators, cast, a person the row lacks
-// keeping the English name -- is written in the script of lang (pageScript);
+// keeping the English name -- is a name of the page's script (inPageScript);
 // otherwise every name is the original. TMDB answers the English name for a
 // person it has no translation for, and half the cast in Cyrillic, half in
 // Latin read as a broken page (2026-12 audit). By the script, not by "differs
 // from the original": a person whose own name is already in the page's
-// script is not a gap, and a Latin language keeps its names where TMDB spells
-// them as in English.
+// script is not a gap.
 func creditsFromMetadata(md map[string]any, localized map[string]string, lang string) *Credits {
 	c := &Credits{}
 	if adult, _ := md["adult"].(bool); adult {
@@ -1064,32 +1063,39 @@ func creditsFromMetadata(md map[string]any, localized map[string]string, lang st
 	if len(localized) == 0 {
 		return people(nil)
 	}
-	if loc := people(localized); inScript(loc, pageScript(lang)) {
-		return loc
+	loc := people(localized)
+	for _, n := range append(append(append([]string{}, loc.Directors...), loc.Creators...), names(loc.Cast)...) {
+		if !inPageScript(n, lang) {
+			return people(nil)
+		}
 	}
-	return people(nil)
+	return loc
 }
 
-// pageScript is the script a page's language writes people's names in: ru
-// Cyrillic, zh Han, every other locale of the site Latin.
-func pageScript(lang string) *unicode.RangeTable {
+// inPageScript: is name written the way names are on a page of lang? On a
+// page whose script is not Latin -- ru Cyrillic, zh Han -- a name that has
+// a letter of that script: a TMDB zh name keeps Latin initials ("J·J·…") and
+// a Japanese one its kana, a ru one a Latin numeral; a name without one (a
+// Latin leftover, "Ice-T") is not. On every other page -- their script is
+// Latin -- a name all of whose letters are Latin.
+func inPageScript(name, lang string) bool {
+	has := func(scripts ...*unicode.RangeTable) bool {
+		for _, r := range name {
+			if unicode.IsLetter(r) && unicode.In(r, scripts...) {
+				return true
+			}
+		}
+		return false
+	}
 	switch lang {
 	case "ru":
-		return unicode.Cyrillic
+		return has(unicode.Cyrillic)
 	case "zh":
-		return unicode.Han
+		return has(unicode.Han, unicode.Hiragana, unicode.Katakana)
 	}
-	return unicode.Latin
-}
-
-// inScript: every letter of every name shown is of script.
-func inScript(c *Credits, script *unicode.RangeTable) bool {
-	all := append(append(append([]string{}, c.Directors...), c.Creators...), names(c.Cast)...)
-	for _, n := range all {
-		for _, r := range n {
-			if unicode.IsLetter(r) && !unicode.Is(script, r) {
-				return false
-			}
+	for _, r := range name {
+		if unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) {
+			return false
 		}
 	}
 	return true
