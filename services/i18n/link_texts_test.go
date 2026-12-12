@@ -75,7 +75,7 @@ var linkStatusKeys = map[string][]string{
 	"resource.status.sourceReason.unreachable": nil, "resource.status.sourceReason.busy": nil,
 	"resource.status.sourceReason.changed": nil, "resource.status.sourceReason.denied": nil,
 	"resource.status.sourceReason.blocked": nil, "resource.status.sourceReason.norange": nil,
-	"resource.status.inCache": {"{{.Pct}}"}, "resource.status.chain.originCaption": nil,
+	"resource.status.inCache":          {"{{.Pct}}"},
 	"resource.status.chain.originDown": nil, "resource.status.details.originUp": {"{{.Host}}"},
 	"resource.status.details.originDown": {"{{.Host}}"}, "resource.status.details.originDownWhy": {"{{.Host}}", "{{.Reason}}"},
 	"resource.status.details.linkCacheSub": nil, "resource.status.hint.sourceStalled": nil,

@@ -172,8 +172,9 @@ type View struct {
 // "In Vault" Vault's purple with its layers.
 type Badge struct {
 	// Tone is its colour: muted | cyan | warn | err | ok | vault (style.css
-	// .tx-badge, the old badge's utility colours). The element has one more,
-	// pink, for the Vault page's own "Expiring"; Build never uses it.
+	// .tx-badge, the old badge's utility colours), or none: laid out and not
+	// shown (an idle link). The element has one more, pink, for the Vault
+	// page's own "Expiring"; Build never uses it.
 	Tone string `json:"tone"`
 	// Icon: idle | dots | noseed | pause | down | check | up | clock | warn
 	// | unknown | vault (#tx-b-*, status/badge_symbols; dots are DaisyUI's
@@ -209,7 +210,9 @@ type Node struct {
 	// whole torrent in the cache) | vault (the navbar's three layers) | user.
 	Icon string `json:"icon"`
 	Name string `json:"name"` // "Swarm", "Cache", "Vault", "You"
-	// Caption is the phone label under the icon ("swarm", "cache", "you");
+	// Caption is the phone label under the icon, in the name's case ("Swarm",
+	// "Cache", "You"): the name itself, but a torrent's "Cache" for its
+	// "Torrent cache";
 	// Short the number in the phone pill ("31", "61%", "?").
 	Caption string `json:"caption"`
 	Value   string `json:"value,omitempty"` // "31 seeders", "61%", "saved", "?"
@@ -844,7 +847,7 @@ func (b *builder) swarmNode() Node {
 		return b.originNode()
 	}
 	t := b.in.Torrent
-	n := Node{Kind: "swarm", Icon: "swarm", Name: b.t("resource.status.chain.swarm"), Caption: b.t("resource.status.chain.swarmCaption")}
+	n := Node{Kind: "swarm", Icon: "swarm", Name: b.t("resource.status.chain.swarm"), Caption: b.t("resource.status.chain.swarm")}
 	switch {
 	case b.key == KeyUnknown:
 		n.Value, n.Short, n.Dim = "?", "?", true
@@ -872,7 +875,7 @@ func (b *builder) swarmNode() Node {
 // originNode is a link's first stop, in the swarm's slot: the site
 // link-seeder reads the file from, its host under the pill.
 func (b *builder) originNode() Node {
-	n := Node{Kind: "origin", Icon: "globe", Name: b.t("link.sourceLabel"), Caption: b.t("resource.status.chain.originCaption"), Host: b.in.Torrent.Host}
+	n := Node{Kind: "origin", Icon: "globe", Name: b.t("link.sourceLabel"), Caption: b.t("link.sourceLabel"), Host: b.in.Torrent.Host}
 	switch b.key {
 	case KeyUnknown:
 		n.Value, n.Short, n.Dim = "?", "?", true
@@ -930,7 +933,15 @@ func availPct(a float64) int {
 // saved to it, "saved" once it is.
 func (b *builder) sourceNode() Node {
 	t := b.in.Torrent
-	cache := Node{Show: true, Kind: "cache", Icon: "cloud", Name: b.t("resource.status.chain.cache"), Caption: b.t("resource.status.chain.cacheCaption")}
+	// A torrent's share is of the whole torrent, not of the file watched
+	// (2026-12 audit: "Cache 23%" read as the video 23% loaded): "Torrent
+	// cache" says so; a link's cache is its one file's. The phone's caption
+	// stays the short word, in the same case as the name (owner, 2026-12).
+	name := b.t("resource.status.chain.cache")
+	if !t.Link {
+		name = b.t("resource.status.chain.torrentCache")
+	}
+	cache := Node{Show: true, Kind: "cache", Icon: "cloud", Name: name, Caption: b.t("resource.status.chain.cache")}
 	vault := Node{Show: true, Kind: "vault", Icon: "vault", Name: nameVault, Caption: nameVault, Tone: "vault"}
 	share := func(n Node, p int) Node {
 		n.Value = b.td("resource.status.chain.pct", map[string]any{"Pct": p})
@@ -1036,7 +1047,7 @@ func (b *builder) swarmSeg() Seg {
 // viewerSeg is the last link and the viewer's node, as they are now;
 // whether they are drawn is participants'.
 func (b *builder) viewerSeg() (Seg, Node) {
-	you := Node{Kind: "you", Icon: "user", Name: b.t("resource.status.chain.you"), Caption: b.t("resource.status.chain.youCaption")}
+	you := Node{Kind: "you", Icon: "user", Name: b.t("resource.status.chain.you"), Caption: b.t("resource.status.chain.you")}
 	s := Seg{Tone: "off"}
 	v := b.v
 	switch {
@@ -1079,6 +1090,12 @@ func (b *builder) badge() Badge {
 	case b.key == KeyMissing || b.key == KeyMissingIdle:
 		return Badge{Tone: "warn", Icon: "warn", Label: b.t("resource.status.missing") + " · " + ps,
 			Extra: "(" + b.tn("resource.status.peers", t.Peers) + ", " + b.tn("resource.status.seeders", t.Seeders) + ")"}
+	case b.key == KeyIdleTorrent && t.Link:
+		// A link nothing moves for has nothing to report (owner, 2026-12):
+		// "Idle" read as "queued, about to start", after the clip was watched
+		// too. The pill keeps its place, unseen (tone none), so the row does
+		// not move when something starts.
+		return Badge{Tone: "none", Icon: "idle", Label: b.t("resource.status.idle")}
 	case b.key == KeyIdleTorrent:
 		return Badge{Tone: "muted", Icon: "idle", Label: b.t("resource.status.idle"), Extra: swarm}
 	case b.key == KeyCached || b.key == KeyCachedFlow || b.key == KeyCachedTier:

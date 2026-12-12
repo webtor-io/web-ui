@@ -28,7 +28,7 @@ func TestViewEnv_HoldsTheSwarmThroughAGap(t *testing.T) {
 		return &TorrentStatus{State: "caching", Progress: 43, Seeders: 14, Rate: txMbps(9), swarmStill: true, Paused: paused, swarmKnown: true}
 	}
 	t0 := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
-	const moved = "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%"
+	const moved = "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43%"
 	steps := []struct {
 		st    *TorrentStatus
 		at    time.Duration

@@ -53,7 +53,7 @@ request open, nothing for 5 s) is the swarm's: before its first byte
 nothing cached could keep the viewer waiting, so it is `stalled` —
 "Swarm ▸ Cache ▸ You" and the stall's hint, as one piece in
 (`TestBuild_IdleWaitIsTheSwarms`).
-Phone caption "cache"; `Node.Kind` `cache`. When nothing moves the page shows the badge it had before the chain
+Phone caption "Cache"; `Node.Kind` `cache`. When nothing moves the page shows the badge it had before the chain
 (git 5d55b26e: "Caching paused 43% (14 seeders)", "No seeders · 43%", "In
 cache"…; two as the approved design draws them: "checking" cyan, "In Vault"
 purple with Vault's layers), with the piece bar and the state's hint under
@@ -63,15 +63,31 @@ plan box only with the chain at the cap. A press on the chain is Umami's
 where the ≈ MB/s and the plan's line are. The chain toggles the popover, so
 the rarer press that closes it counts too.
 
-Two casings, on purpose: the full chain names its nodes with a capital
-("Swarm", "Cache", "You" — `resource.status.chain.swarm` / `.cache` / `.you`),
-the compact phone chain writes them as captions in lower case under the icon
-("swarm", "cache", "you" — the `*Caption` keys). That is how the approved
-design draws them (`docs/transfer_status.approved.html`: `<b>Рой</b>`,
-`<b>Вы</b>` on the full chain, `<span>рой</span>`, `<span>вы</span>` on the
-compact one). Not an inconsistency to fix (raised by the demo audit, 2026-12,
-and left): one casing on both widths is a change to the approved design, the
-owner's call, not the code's.
+One casing on both widths (owner, 2026-12, after the demo audit): the full
+chain names its nodes with a capital ("Swarm", "Torrent cache", "You" —
+`resource.status.chain.swarm` / `.torrentCache` / `.you`), and the compact
+phone chain's caption under the icon is the same word in the same case
+(`Node.Caption` is the name; the `*Caption` keys are gone). Until then the
+captions were lower case, as the approved design draws them
+(`docs/transfer_status.approved.html`: `<b>Рой</b>` and `<span>рой</span>`):
+the change is to the approved design, made on the owner's word.
+
+A torrent's cache node is **"Torrent cache"** ("Кэш раздачи"), a link's
+stays "Cache": the share next to it is of the whole torrent, and "Cache 23%"
+read as the film 23% loaded (demo audit, p8). The phone caption is the short
+"Cache" for both — the caption sits under a 22px pill in a 300px row. The
+longer name costs the full chain 24–66px by language (a width sweep of every
+chain state in all 12 languages, 2026-12) and did not move the 670px switch
+to the compact chain: what gives way first is the segment's note, with an
+ellipsis, as it already did for "missing" — at the ~692px the column beside
+the poster has on a desktop, "· waiting for data" of `stalled` loses up to
+16px in en, it and ru (it fit before), the speed and every node stay.
+
+A link nothing moves for (`idle_torrent` of a link) draws no pill (owner,
+2026-12): "Idle" ("Ожидает") read as "queued, about to start", even after
+the clip was watched. The badge keeps its place in the row, unseen and not
+read out (`Badge.Tone` `none`, `.tx-badge[data-tone="none"]`), so nothing
+moves when something starts. A torrent's "Idle" is unchanged.
 
 `statusview.View.Mode` is `chain` or `badge`, and the key (the cause) is
 separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /

@@ -318,6 +318,11 @@ html {
 .tx-badge[data-tone="vault"] {
   @apply bg-w-purple/10 border-w-purple/30 text-w-purpleL;
 }
+/* Nothing to say (statusview: a link nothing moves for): the pill keeps its
+   place in the row and is not seen, nor read out. */
+.tx-badge[data-tone="none"] {
+  visibility: hidden;
+}
 /* Not a transfer state: the Vault page's own "Expiring" (a pledge that lost
    its backing), drawn with the same element in the pink it always had -- the
    dashboard's Expiring count is pink too. statusview never sends it. */
