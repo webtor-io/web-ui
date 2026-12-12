@@ -77,9 +77,10 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   a group leads to its first tab (All, Movies). It is neutral and a size up
   from the tabs (`btn`, 40px): the open group is filled (`bg-w-card`), not
   purple, so purple marks only the open tab. Full width on a phone, segments
-  `flex-1 whitespace-nowrap` (three groups fit 360px in every locale);
-  content width from `sm`. Row 2, `library/menu`, inside the sticky bar: the
-  tabs of the open tab's group (`btn-sm` pills), each with its count
+  `flex-1 whitespace-nowrap` (two groups fit 360px in all 12 locales; three
+  were measured only with guessed "Collections" labels, so re-check when
+  `library.group.collections` lands); content width from `sm`. Row 2,
+  `library/menu`, inside the sticky bar: the tabs of the open tab's group (`btn-sm` pills), each with its count
   (`text-xs tabular-nums`), the open one `aria-current="page"`. **The group is derived from the section**: each
   section is in one group of `baseMenu`, and `MakeMenu` marks the group whose
   item it marks. `MakeMenu` clones the groups and their items before marking:
@@ -92,7 +93,9 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   column. On a phone the bar is `max-sm:contents`: only the tab row sticks,
   as its own strip, and the controls scroll with the page; in select mode
   the tabs let go and the controls row, the selection's buttons by then,
-  sticks instead (Vault's toolbar). The quota line of My files sits over
+  sticks instead, with no hairline (Vault's toolbar). Those buttons are
+  outlined on a phone only: from `sm` they share the bar with the tabs, and
+  outlined they read as more tabs. The quota line of My files sits over
   the list, not in the bar. Without JS a `<noscript>` "Apply" button
   submits the filter form (`library.applyFilters`).
 - **Which tabs show.** All, Torrents, Movies and Series always. My files
@@ -120,7 +123,7 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   yet (`library.media.empty` + `library.media.emptyHint`), not "No torrents
   yet", and Other that everything is a movie, a series or a clip
   (`library.other.empty` + `library.other.emptyHint`).
-  `library.noTorrents` with the "Browse torrents" and Stremio buttons
+  `library.noTorrents` with the "Open a torrent" and Stremio buttons
   (`docs/onboarding_empty_states.md`): Torrents always; All, Movies, Series
   and Other of an empty library.
 - **Clips and Other say they are not in Stremio** (`library.notInStremio`,
@@ -136,8 +139,10 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   frame comes blurred, unblurred through `/raw/` to a user who opted in; no
   18+ badge on a row); `onerror` removes the image when there is no frame
   and the play icon shows. Its name without the file's extension
-  (`TorrentResource.ShownName`). Names wrap anywhere (`break-words`) inside
-  their two-line clamp, the whole name in `title`. A clip and a direct
+  (`TorrentResource.ShownName`). Names wrap at the dots and underscores of
+  a release name (`softBreak`, a `<wbr>` after each), and only a part wider
+  than the row is cut (`break-words`), inside their two-line clamp; the
+  whole name is in `title`. A clip and a direct
   link: `· host` at the end of the meta line, never the address; on a phone
   the host takes a line of its own, without the dot. The file count only above one:
   a link is always one, and `library.files` has no plural forms ("1 files").

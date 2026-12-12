@@ -39,6 +39,11 @@ form.addEventListener('submit', (e) => {
     assert.deepEqual(fd.getAll('resource_id'), []);
     sent.push(fd.get('resource_ids').split(','));
 });
+// The options of every focus(): jsdom does not scroll, so a focus that
+// scrolls the page is only visible as a call without preventScroll.
+const focused = [];
+const focus = window.HTMLElement.prototype.focus;
+window.HTMLElement.prototype.focus = function (opts) { focused.push(opts); return focus.call(this, opts); };
 const $ = (sel) => root.querySelector(sel);
 const boxes = () => [...root.querySelectorAll('input.js-bulk-box')];
 const checked = () => boxes().filter((b) => b.checked).map((b) => b.value);
@@ -52,6 +57,7 @@ test('the toggle shows itself and enters select mode, nothing selected yet', () 
     assert.ok(root.hasAttribute('data-bulk-on'));
     // The toggle hides itself: focus goes on to "Select all", not to <body>.
     assert.equal(document.activeElement, $('.js-bulk-all'));
+    assert.deepEqual(focused.at(-1), { preventScroll: true });
     assert.ok($('.js-bulk-submit').disabled);
     assert.equal($('.js-bulk-count').textContent, '');
 });
@@ -97,6 +103,7 @@ test('ticking a box by hand counts it; cancel leaves select mode with nothing ke
     click($('.js-bulk-cancel'));
     assert.ok(!root.hasAttribute('data-bulk-on'));
     assert.equal(document.activeElement, $('.js-bulk-toggle'), 'cancel hands focus back to "Select"');
+    assert.deepEqual(focused.at(-1), { preventScroll: true }, 'cancel scrolls the page to "Select"');
     assert.deepEqual(checked(), []);
     assert.ok($('.js-bulk-submit').disabled);
 });

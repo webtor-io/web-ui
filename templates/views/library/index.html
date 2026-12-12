@@ -22,18 +22,20 @@
     {{ template "library/groups" . }}
 
     <!-- Tabs + Filters + Sort (sticky on scroll) -->
-    {{/* One sticky row from sm: tabs left, controls right; once the controls
-         wrap, their line starts at the left edge (justify-between, no
-         ml-auto). From 948px the bar stops at the column, its hairline as
-         wide as the list: 59.25rem, in rem so that Tailwind orders it after
-         sm:-mx-6 (an arbitrary px breakpoint goes before the named ones and
-         loses). Below sm the bar and its row make no box (max-sm:contents):
-         the tabs stick alone, as their own strip, and the controls scroll
-         with the page -- in select mode the tabs let go and the controls
-         row, the selection's buttons by then, sticks instead (Vault's
-         toolbar). */}}
+    {{/* One sticky row from sm: tabs left, controls right, at least gap-x-6
+         apart, so in select mode the selection's buttons do not run on as
+         more tabs; once the controls wrap, their line starts at the left
+         edge (justify-between, no ml-auto). From 948px the bar stops at
+         the column, its hairline as wide as the list: 59.25rem, in rem so
+         that Tailwind orders it after sm:-mx-6 (an arbitrary px breakpoint
+         goes before the named ones and loses). Below sm the bar and its
+         row make no box (max-sm:contents): the tabs stick alone, as their
+         own strip, and the controls scroll with the page -- in select mode
+         the tabs let go and the controls row, the selection's buttons by
+         then, sticks instead, with no hairline (Vault's toolbar): its
+         padding keeps the list 12px below, as in normal mode. */}}
     <div class="sticky top-[72px] z-10 -mx-3 sm:-mx-6 min-[59.25rem]:mx-0 px-3 sm:px-6 min-[59.25rem]:px-0 py-3 mb-3 bg-w-bg/90 backdrop-blur-lg border-b border-w-line/30 max-sm:contents">
-      <div class="flex flex-wrap items-center justify-between gap-2 max-sm:contents">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 max-sm:contents">
         <div class="max-sm:sticky max-sm:top-[72px] max-sm:z-10 max-sm:-mx-3 max-sm:px-3 max-sm:py-3 max-sm:bg-w-bg/90 max-sm:backdrop-blur-lg max-sm:border-b max-sm:border-w-line/30 max-sm:group-data-[bulk-on]/bulk:static">
           {{ template "library/menu" . }}
         </div>
@@ -49,11 +51,11 @@
              filters that match nothing can be changed; "Select" only
              while there is something to select. Without JS the selects
              do not submit themselves: the Apply button does.
-             On a phone every wrapped line is flush: the selects grow 999
-             to "Select"'s 1, so next to a select the button keeps its size,
-             and alone on a line (es, zh Movies) it fills it. */}}
+             On a phone the selects fill their line; "Select" keeps its size,
+             also alone on a line (es, pt "Recently added"): stretched, it
+             read as the page's main button. */}}
         {{ if not .Data.SectionEmpty }}
-        <div class="flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:px-3 max-sm:py-3 max-sm:bg-w-bg/90 max-sm:backdrop-blur-lg max-sm:group-data-[bulk-on]/bulk:sticky max-sm:group-data-[bulk-on]/bulk:top-[72px] max-sm:group-data-[bulk-on]/bulk:z-10 max-sm:group-data-[bulk-on]/bulk:border-b max-sm:group-data-[bulk-on]/bulk:border-w-line/30">
+        <div class="flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:px-3 max-sm:py-3 max-sm:bg-w-bg/90 max-sm:backdrop-blur-lg max-sm:group-data-[bulk-on]/bulk:sticky max-sm:group-data-[bulk-on]/bulk:top-[72px] max-sm:group-data-[bulk-on]/bulk:z-10">
           <form action="{{ langPath $.Lang $.Path }}" data-async-target="main" data-async-no-scroll="true" class="contents group-data-[bulk-on]/bulk:hidden">
             {{ template "library/watched_filter" (withContext $ .Data.Args) }}
             {{ template "library/genre_filter" (withContext $ .Data) }}

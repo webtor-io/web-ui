@@ -217,9 +217,14 @@ func TestLibraryFilterFormAndCards(t *testing.T) {
 
 	// The rating badge renders the page again: it has to ask for the same
 	// sort and filters, as numbers and slugs.
-	rate := regexp.MustCompile(`(?s)<form method="get"[^>]*>(.*?)</form>`).FindAllStringSubmatch(out, -1)
+	rate := regexp.MustCompile(`(?s)<form [^>]*method="get"[^>]*>(.*?)</form>`).FindAllStringSubmatch(out, -1)
 	if len(rate) != 3 {
 		t.Fatalf("want a rating form per card, got %d", len(rate))
+	}
+	// Select mode: the rating and watched badges give the box its corner,
+	// as a row's slot and chevron give it theirs.
+	if n := strings.Count(out, `<form class="group-data-[bulk-on]/bulk:invisible" method=`); n != 6 {
+		t.Errorf("%d badges hidden in select mode, want 6 (rating and watched on 3 cards)", n)
 	}
 	for _, want := range []string{`name="sort" value="2"`, `name="watched" value="unwatched"`, `name="genre" value="drama"`} {
 		if !strings.Contains(rate[0][1], want) {

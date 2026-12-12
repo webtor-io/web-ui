@@ -462,7 +462,7 @@
     "library.signInCard.feature4": "在不同设备上继续观看。",
     "library.noTorrents": "还没有种子",
     "library.noTorrentsHint": "打开任一种子，点击下方的“加入媒体库”即可开始收藏。",
-    "library.browseTorrents": "浏览种子",
+    "library.browseTorrents": "打开种子",
     "library.watchOnTv": "通过 Stremio 在电视上观看",
     "library.watchOnTvHint": "连接 Stremio，即可在电视、手机或平板上播放媒体库内容。",
     "library.torrents": "种子",

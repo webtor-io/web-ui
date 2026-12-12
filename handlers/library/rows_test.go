@@ -61,7 +61,7 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	if !frame.MatchString(out) {
 		t.Error("links: no frame over the play icon in the clip's slot")
 	}
-	for _, want := range []string{`>notes.v2.pdf</div>`, host("files.example"), host("video.example")} {
+	for _, want := range []string{`>notes.<wbr>v2.<wbr>pdf</div>`, host("files.example"), host("video.example")} {
 		if !strings.Contains(out, want) {
 			t.Errorf("links: no %s", want)
 		}
@@ -104,7 +104,9 @@ func TestLibraryRowSlots(t *testing.T) {
 	if got := rowIcons(t, out); strings.Join(got, " ") != "torrent upload link post" {
 		t.Errorf("slot icons %v, want [torrent upload link post]", got)
 	}
-	if want := `<div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors" title="` + long + `">`; !strings.Contains(out, want) {
+	// It wraps at its dots, not mid-word; the title keeps it whole.
+	soft := strings.ReplaceAll(long, ".", ".<wbr>")
+	if want := `<div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors" title="` + long + `">` + soft + `</div>`; !strings.Contains(out, want) {
 		t.Errorf("no %s", want)
 	}
 	// Select mode: the box sits on the slot, the chevron goes.

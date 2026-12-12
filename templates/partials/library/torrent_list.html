@@ -24,7 +24,10 @@
             {{ if eq .IconKind "post" }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 size-full object-cover">{{ end }}
         </span>
         <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}" title="{{ $name }}">{{ $name }}</div>
+            {{/* A dotted release name wraps at its dots (softBreak);
+                 break-words only cuts a part wider than the row. The whole
+                 name is in title. */}}
+            <div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}" title="{{ $name }}">{{ softBreak $name }}</div>
             {{ with .Torrent }}<div class="text-xs text-w-muted mt-0.5">{{ if $row.Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .SizeBytes | bitsForHumans }}{{ end }}{{/* One file says nothing (a link is always one), and library.files has no plural forms: "1 files". */}}{{ if gt .FileCount 1 }} · {{ .FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ with .UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}{{/* A link's host, never its address (docs/links.md): its own line on a phone, so no " ·" dangles at a line's end. */}}{{ with .LinkHost }}<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">{{ . }}</span>{{ end }}</div>{{ end }}
         </div>
         {{ if .Gone }}</div>{{ else }}

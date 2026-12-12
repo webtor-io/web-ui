@@ -462,7 +462,7 @@
     "library.signInCard.feature4": "retomar donde lo dejaste desde cualquier dispositivo.",
     "library.noTorrents": "Aún no hay torrents",
     "library.noTorrentsHint": "Pulsa \"Añadir a la biblioteca\" bajo cualquier torrent cargado para comenzar.",
-    "library.browseTorrents": "Buscar torrents",
+    "library.browseTorrents": "Abrir un torrent",
     "library.watchOnTv": "Ver en la TV con Stremio",
     "library.watchOnTvHint": "Conecta webtor a Stremio y reproduce tu biblioteca en la TV, el móvil o la tableta.",
     "library.torrents": "torrents",

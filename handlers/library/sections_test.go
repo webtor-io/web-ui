@@ -282,11 +282,12 @@ func TestLibraryGroupSwitchNeutral(t *testing.T) {
 	}
 }
 
-// One sticky bar from sm. On a phone the bar makes no box: the tabs stick
-// as their own strip and the controls scroll away, and in select mode the
-// tabs let go and the controls row, the selection's buttons, sticks. An
-// empty section has no controls row at all. Without JS the selects do not
-// submit themselves: Apply does.
+// One sticky bar from sm, tabs and controls kept apart. On a phone the bar
+// makes no box: the tabs stick as their own strip and the controls scroll
+// away, and in select mode the tabs let go and the controls row, the
+// selection's buttons, sticks, with no hairline on the list. An empty
+// section has no controls row at all. Without JS the selects do not submit
+// themselves: Apply does.
 func TestLibraryStickyBarOnPhone(t *testing.T) {
 	row := &models.Library{ResourceID: testTorrent, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Album"}}
 	out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, row)
@@ -307,13 +308,16 @@ func TestLibraryStickyBarOnPhone(t *testing.T) {
 		}
 	}
 	has("bar", class(`<div class="(sticky top-\[72px\] [^"]*)">`), "max-sm:contents", "min-[59.25rem]:mx-0", "min-[59.25rem]:px-0")
-	has("bar row", class(`<div class="(flex flex-wrap items-center justify-between gap-2 [^"]*)">`), "max-sm:contents")
+	has("bar row", class(`<div class="(flex flex-wrap items-center justify-between [^"]*)">`), "gap-x-6", "max-sm:contents")
 	tabs := class(`<div class="([^"]*)">\s*<div class="flex flex-wrap gap-1.5 sm:gap-2">`)
 	has("tab strip", tabs, "max-sm:sticky", "max-sm:top-[72px]", "max-sm:border-b", "max-sm:group-data-[bulk-on]/bulk:static")
 	controls := class(`<div class="([^"]*)">\s*<form action="/lib/torrents"`)
 	has("controls", controls, "max-sm:group-data-[bulk-on]/bulk:sticky", "max-sm:group-data-[bulk-on]/bulk:top-[72px]")
 	if strings.Contains(" "+controls+" ", " max-sm:sticky ") {
 		t.Error("controls: stick outside select mode")
+	}
+	if strings.Contains(controls, "border") {
+		t.Error("controls: a hairline in select mode, on the list's card")
 	}
 	if i, j := strings.Index(out, `id="bulk-remove"`), strings.Index(out, `<form action="/lib/torrents"`); i < j {
 		t.Error("the selection's buttons are not in the controls row")
@@ -322,12 +326,22 @@ func TestLibraryStickyBarOnPhone(t *testing.T) {
 	if len(forms) != 1 || !strings.Contains(forms[0][2], `<noscript><button type="submit" class="btn btn-sm btn-ghost border border-w-line text-w-sub">Apply</button></noscript>`) {
 		t.Error("the filter form has no Apply button for a page without JS")
 	}
-	// Every wrapped line flush: the select takes a shared line's spare room,
-	// "Select" fills a line of its own.
+	// The selects fill their line; "Select" keeps its size, also alone on
+	// a line.
 	for _, sel := range regexp.MustCompile(`<select class="([^"]*)"`).FindAllStringSubmatch(forms[0][2], -1) {
 		has("select", sel[1], "max-sm:grow-[999]")
 	}
-	has("Select", class(`<button type="button" class="(js-bulk-toggle [^"]*)"`), "max-sm:grow")
+	if toggle := class(`<button type="button" class="(js-bulk-toggle [^"]*)"`); strings.Contains(toggle, "grow") {
+		t.Errorf("Select: grows, %q", toggle)
+	}
+	// The selection's buttons are outlined on a phone only: from sm they
+	// share the bar with the tabs.
+	for _, b := range []string{"js-bulk-all", "js-bulk-submit", "js-bulk-cancel"} {
+		cls := class(`<button type="[a-z]+" class="(` + b + ` [^"]*)"`)
+		if !strings.Contains(" "+cls+" ", " max-sm:border ") || strings.Contains(" "+cls+" ", " border ") {
+			t.Errorf("%s: want an outline below sm only, %q", b, cls)
+		}
+	}
 	if empty := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{}); strings.Contains(empty, "bulk:sticky") {
 		t.Error("an empty section has a controls row")
 	}
