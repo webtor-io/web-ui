@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"flag"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -14,8 +13,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus/hooks/test"
-	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 
 	j "github.com/webtor-io/web-ui/jobs"
@@ -85,60 +82,6 @@ func TestPostClientGone(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/magnet:?xt=urn:btih:"+strings.Repeat("a", 40), nil).WithContext(gone))
 	if rec.Code != web.StatusClientClosedRequest || rec.Header().Get("Location") != "" {
 		t.Errorf("got %d, Location %q; want 499 and no redirect", rec.Code, rec.Header().Get("Location"))
-	}
-}
-
-func testSurvey(t *testing.T) *common.LinkSurvey {
-	t.Helper()
-	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, f := range common.RegisterFlags(nil) {
-		f.Apply(fs)
-	}
-	if err := fs.Parse([]string{"--" + common.LinkSurveySecretFlag + "=k"}); err != nil {
-		t.Fatal(err)
-	}
-	return common.NewLinkSurvey(cli.NewContext(cli.NewApp(), fs, nil))
-}
-
-func TestBindArgs_SurveysWebLinks(t *testing.T) {
-	const h = "0123456789abcdef0123456789abcdef01234567"
-	gin.SetMode(gin.TestMode)
-	hook := test.NewGlobal()
-	hd := &Handler{survey: testSurvey(t)}
-	bind := func(q string) {
-		var b bytes.Buffer
-		mw := multipart.NewWriter(&b)
-		_ = mw.WriteField("resource", q)
-		_ = mw.Close()
-		r := httptest.NewRequest(http.MethodPost, "/", &b)
-		r.Header.Set("Content-Type", mw.FormDataContentType())
-		c, _ := gin.CreateTestContext(httptest.NewRecorder())
-		c.Request = r
-		_, _ = hd.bindArgs(c)
-	}
-	hook.Reset()
-	bind("https://example.org/t/1")
-	e := hook.LastEntry()
-	if e == nil || e.Message != "link survey" || e.Data["surface"] != "form" || e.Data["accepted"] != false || e.Data["signed_in"] != false {
-		t.Errorf("refused link: %+v", e)
-	}
-	hook.Reset()
-	bind("https://example.org/dl/" + h + ".torrent")
-	e = hook.LastEntry()
-	if e == nil || e.Data["accepted"] != true || e.Data["hex40"] != true {
-		t.Errorf("hash link: %+v", e)
-	}
-	hook.Reset()
-	bind("magnet:?xt=urn:btih:" + h)
-	if len(hook.AllEntries()) != 0 {
-		t.Errorf("a magnet was surveyed: %+v", hook.LastEntry())
-	}
-	// Under LINKS the form takes the link: accepted.
-	hd.linksOn = true
-	hook.Reset()
-	bind("https://example.org/t/1")
-	if e := hook.LastEntry(); e == nil || e.Data["accepted"] != true {
-		t.Errorf("a link under LINKS: %+v", e)
 	}
 }
 

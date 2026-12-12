@@ -163,13 +163,6 @@ nothing either and is logged once at start. Each refusal is logged at info as
 or `surface=ext` for `/ext/magnet`) and the `status` answered. Nothing of the
 torrent is logged.
 
-### Link survey
-
-`LINK_SURVEY_SECRET` (empty: off) makes web-ui log one `link survey` line per
-web link pasted into the form or shared to `/share`: its shape and keyed
-hashes, never the address. Removed after 7 days of collection. See
-`docs/user_errors.md`, «Link survey».
-
 ### Links to torrent pages (`LINKS`)
 
 `LINKS` (off by default) lets the form take the `http://` or `https://`

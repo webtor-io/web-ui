@@ -70,14 +70,12 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 		// "Open the new version": before ResolveQueryHash, which would take
 		// the ID for an infohash and open the old version.
 		query, link = v, true
-		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), true)
 	} else if query != "" {
 		// The error is logged (RedirectWithError): RefusedQuery keeps a
 		// private tracker's key out of it. Under LINKS an http(s) address is
 		// not refused: rest-api opens it.
 		_, _, err := sv.ResolveQueryHash(query)
 		link = err != nil && s.linksOn && sv.IsLinkQuery(query, err)
-		s.survey.Log("form", query, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), err == nil || link)
 		if err != nil && !link {
 			return &PostArgs{Query: query}, sv.RefusedQuery(err, query)
 		}

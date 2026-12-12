@@ -50,8 +50,6 @@ type Handler struct {
 	// MAGNET_LINKS_REQUIRE_SIGN_IN: who may open a resource (get.go) and
 	// follow a magnet link (the /:resource_id router).
 	links session.ResourceLinks
-	// survey is the 7-day link survey, nil when LINK_SURVEY_SECRET is unset.
-	survey *common.LinkSurvey
 	// linksOn is LINKS: the form passes an http(s) link to rest-api.
 	linksOn bool
 	// linkLimiter is the form's links per visitor (api.VisitorKey), nil
@@ -78,7 +76,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		offers:         offers,
 		pics:           pics,
 		links:          links,
-		survey:         common.NewLinkSurvey(c),
 		linksOn:        common.Links(c),
 		demos:          demos,
 	}

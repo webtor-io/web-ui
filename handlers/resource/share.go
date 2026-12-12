@@ -2,12 +2,9 @@ package resource
 
 import (
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/auth"
 	sv "github.com/webtor-io/web-ui/services/common"
 )
 
@@ -22,25 +19,11 @@ import (
 // installed PWA receives shared text from the Android share sheet here.
 func (s *Handler) share(c *gin.Context) {
 	path, ok := resolveSharePath(c.Query("title"), c.Query("text"), c.Query("url"))
-	s.surveyShared(c, ok)
 	if !ok {
 		c.Redirect(http.StatusFound, "/")
 		return
 	}
 	c.Redirect(http.StatusFound, path)
-}
-
-var shareWebURLR = regexp.MustCompile(`(?i)\bhttps?://\S+`)
-
-// surveyShared hands the first web link of the shared fields (url, text,
-// title) to the link survey, once per request.
-func (s *Handler) surveyShared(c *gin.Context, accepted bool) {
-	for _, f := range []string{"url", "text", "title"} {
-		if l := shareWebURLR.FindString(c.Query(f)); l != "" {
-			s.survey.Log("share", l, api.VisitorKey(c.Request, claimsUID(c)), auth.GetUserFromContext(c).HasAuth(), accepted)
-			return
-		}
-	}
 }
 
 // resolveSharePath extracts a magnet URI or bare infohash from shared
