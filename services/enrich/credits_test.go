@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"reflect"
 	"strconv"
@@ -109,24 +110,40 @@ func TestCreditsLocalizedNames(t *testing.T) {
 			},
 		},
 	}
-	names := map[string]string{"10": "Режиссёр А", "30": "Создатель А", "20": "Актёр А", "22": "Актёр Б", "11": "Сценарист А"}
-	want := &Credits{
-		Directors: []string{"Режиссёр А"},
-		Creators:  []string{"Создатель А"},
-		// 21 is not in names and keeps the English name; id-less entries
-		// are told apart by name.
-		Cast: []CastMember{{Name: "Актёр А", Profile: "aaaaaaaa.jpg"}, {Name: "Actor B"}, {Name: "Актёр Б"}, {Name: "Actor C"}},
-	}
-	if got := creditsFromMetadata(md, names); !reflect.DeepEqual(got, want) {
-		t.Errorf("got %+v, want %+v", got, want)
-	}
 	english := &Credits{
 		Directors: []string{"Director A"},
 		Creators:  []string{"Creator A"},
-		Cast:      []CastMember{{Name: "Actor A", Profile: "aaaaaaaa.jpg"}, {Name: "Actor B"}, {Name: "Actor B"}, {Name: "Actor C"}},
+		// Id-less entries are told apart by name.
+		Cast: []CastMember{{Name: "Actor A", Profile: "aaaaaaaa.jpg"}, {Name: "Actor B"}, {Name: "Actor B"}, {Name: "Actor C"}},
 	}
 	if got := creditsFromMetadata(md, nil); !reflect.DeepEqual(got, english) {
 		t.Errorf("no names: got %+v, want %+v", got, english)
+	}
+	// Everyone shown has a name of the language: those. Actor C has no id,
+	// and its name stands for none.
+	md["credits"].(map[string]any)["cast"] = md["credits"].(map[string]any)["cast"].([]any)[:4]
+	all := map[string]string{"10": "Режиссёр А", "30": "Создатель А", "20": "Актёр А", "21": "Актёр Б", "22": "Актёр Б", "11": "Сценарист А"}
+	want := &Credits{
+		Directors: []string{"Режиссёр А"},
+		Creators:  []string{"Создатель А"},
+		Cast:      []CastMember{{Name: "Актёр А", Profile: "aaaaaaaa.jpg"}, {Name: "Актёр Б"}, {Name: "Актёр Б"}},
+	}
+	if got := creditsFromMetadata(md, all); !reflect.DeepEqual(got, want) {
+		t.Errorf("all translated: got %+v, want %+v", got, want)
+	}
+	// One shown without a name of the language -- 21 missing, or stored as
+	// its English name, as TMDB answers for a person it has no translation
+	// for -- and every name is the original: half Cyrillic, half Latin read
+	// as a broken page (2026-12 audit).
+	english.Cast = english.Cast[:3]
+	for _, k := range []string{"missing", "the same"} {
+		part := maps.Clone(all)
+		if delete(part, "21"); k == "the same" {
+			part["21"] = "Actor B"
+		}
+		if got := creditsFromMetadata(md, part); !reflect.DeepEqual(got, english) {
+			t.Errorf("one %s: got %+v, want %+v", k, got, english)
+		}
 	}
 }
 

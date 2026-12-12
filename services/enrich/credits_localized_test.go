@@ -198,10 +198,10 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 	seedInfo(t, db, 3, tm.TmdbTypeMovie, movie("tt3"))
 	seedInfo(t, db, 5, tm.TmdbTypeMovie, movie("tt5"))
 	seedInfo(t, db, 6, tm.TmdbTypeMovie, map[string]any{"title": "Movie F", "imdb_id": "tt6", "credits": map[string]any{}})
-	if _, err := tm.UpsertLocalized(ctx, db, 1, "ru", "Фильм А", "", map[string]string{"10": "Режиссёр А", "20": "Актёр А"}); err != nil {
+	if _, err := tm.UpsertLocalized(ctx, db, 1, "ru", "Фильм А", "", map[string]string{"10": "Режиссёр А", "20": "Актёр А", "21": "Актёр Б"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tm.UpsertLocalized(ctx, db, 1, "pt-BR", "Filme A", "", map[string]string{"20": "Ator A"}); err != nil {
+	if _, err := tm.UpsertLocalized(ctx, db, 1, "pt-BR", "Filme A", "", map[string]string{"10": "Diretor A", "20": "Ator A", "21": "Ator B"}); err != nil {
 		t.Fatal(err)
 	}
 	insertOldLocalized(t, db, 2, "ru", "Сериал А")
@@ -218,10 +218,10 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 	}{
 		{"English", "tt1", "en", models.ContentTypeMovie, english, nil},
 		{"no language", "tt1", "", models.ContentTypeMovie, english, nil},
-		{"row with names: one by one, English where it has none", "tt1", "ru", models.ContentTypeMovie,
-			&Credits{Directors: []string{"Режиссёр А"}, Cast: []CastMember{{Name: "Актёр А"}, {Name: "Actor B"}}}, nil},
+		{"row with names: every one shown in the language", "tt1", "ru", models.ContentTypeMovie,
+			&Credits{Directors: []string{"Режиссёр А"}, Cast: []CastMember{{Name: "Актёр А"}, {Name: "Актёр Б"}}}, nil},
 		{"pt reads TMDB's pt-BR", "tt1", "pt", models.ContentTypeMovie,
-			&Credits{Directors: []string{"Director A"}, Cast: []CastMember{{Name: "Ator A"}, {Name: "Actor B"}}}, nil},
+			&Credits{Directors: []string{"Diretor A"}, Cast: []CastMember{{Name: "Ator A"}, {Name: "Ator B"}}}, nil},
 		{"row from before names: English, one refresh", "tt2", "ru", models.ContentTypeSeries,
 			&Credits{Creators: []string{"Creator A"}, Cast: []CastMember{{Name: "Actor A"}}},
 			[]locKey{{id: 2, typ: tmdb.TmdbTypeTV, lang: "ru"}}},

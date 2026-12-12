@@ -1046,10 +1046,43 @@ func creditsFromMetadata(md map[string]any, localized map[string]string) *Credit
 		return c
 	}
 	credits, _ := md["credits"].(map[string]any)
-	c.Directors = names(creditPeople(credits["crew"], maxCreditDirectors, isDirector, localized))
-	c.Creators = names(creditPeople(md["created_by"], maxCreditDirectors, nil, localized))
-	c.Cast = creditPeople(credits["cast"], maxCreditCast, nil, localized)
-	return c
+	people := func(localized map[string]string) *Credits {
+		return &Credits{
+			Directors: names(creditPeople(credits["crew"], maxCreditDirectors, isDirector, localized)),
+			Creators:  names(creditPeople(md["created_by"], maxCreditDirectors, nil, localized)),
+			Cast:      creditPeople(credits["cast"], maxCreditCast, nil, localized),
+		}
+	}
+	orig := people(nil)
+	if len(localized) == 0 {
+		return orig
+	}
+	// All in the page's language or all as TMDB has them: TMDB stores its
+	// English name for a person it has no translation for, and half the
+	// cast in Cyrillic, half in Latin read as a broken page (2026-12 audit).
+	// A name the same as the original counts as untranslated.
+	if loc := people(localized); allTranslated(orig, loc) {
+		return loc
+	}
+	return orig
+}
+
+// allTranslated: every name shown differs from its original -- the same
+// people, in the same places.
+func allTranslated(orig, loc *Credits) bool {
+	cast := func(c *Credits) []string { return names(c.Cast) }
+	pairs := [][2][]string{{orig.Directors, loc.Directors}, {orig.Creators, loc.Creators}, {cast(orig), cast(loc)}}
+	for _, p := range pairs {
+		if len(p[0]) != len(p[1]) {
+			return false
+		}
+		for i := range p[0] {
+			if p[0][i] == p[1][i] {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func isDirector(p map[string]any) bool {
