@@ -38,6 +38,20 @@ type DemoExample struct {
 	Label string `json:"-"` // a post's platform label, filled when shown
 }
 
+// PageHost is the host of a page item's address, without "www.", for the
+// line under its page's title ("from a page on <host>"); "" for any other
+// kind.
+func (e DemoExample) PageHost() string {
+	if e.Kind != "page" {
+		return ""
+	}
+	u, err := url.Parse(e.URL)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+}
+
 var (
 	demoPlatformRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	demoHashRe     = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)

@@ -9,6 +9,7 @@ import { bindUploadFileDelete } from '../../lib/uploadFile';
 import '../../lib/share/share';
 import { takesPart, whenDeclared, setPendingFallback } from '../../lib/player/decode-declaration';
 import { hasJob } from '../../lib/actionBusy';
+import { initDemoEnd } from '../../lib/demoEnd';
 // Plot clamp: when the 3-line clamped paragraph overflows, cut the text
 // at the longest fitting prefix (shared findTextCut from lib/textClamp)
 // and append a clickable inline "\u2026" that expands the full plot; an
@@ -50,6 +51,8 @@ function initPlotClamp() {
     renderCollapsed();
 }
 av( async function() {
+    // A demo item's clip that ends: its card (lib/demoEnd.js).
+    initDemoEnd(document);
     // "Add files" of the owner's unsaved upload: the uploader's entry, a drop
     // anywhere on the page and the hold on "Save to Vault" while an upload
     // runs. A page without the button loads none of it.

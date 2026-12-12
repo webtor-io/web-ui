@@ -107,7 +107,7 @@ func TestLinkPageHeader(t *testing.T) {
 		}
 	}
 	// "Link" is a word the page says elsewhere: the badge is what follows its icon.
-	if !regexp.MustCompile(`(?s)</svg>\s*` + tr("en", "link.badge") + `\s*</div>`).MatchString(l) {
+	if !regexp.MustCompile(`(?s)data-resource-kind="link">\s*<span[^>]*><svg[^>]*>.*?</svg></span>\s*` + tr("en", "link.badge") + `\s*</div>`).MatchString(l) {
 		t.Error("a link's page lacks the badge")
 	}
 	for _, banned := range []string{"[ads]", "download-torrent", "data-magnet-hash", tr("en", "resource.reportProblem")} {
@@ -273,14 +273,16 @@ func TestClipPageIsALinkPage(t *testing.T) {
 	ctx := pageContext("en", gd)
 	ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
 	p := execute(t, tpl, "main", ctx)
+	// Its own words where a post is not "a file": the short report label
+	// and the chip's "Post" (2026-12; demo_audit_rest_test.go).
 	for _, want := range []string{`title="source: video.example.org"`, `<span class="truncate">video.example.org</span>`,
-		"/support?cause=2&infohash=" + linkPageID, tr("en", "link.reportProblem")} {
+		"/support?cause=2&infohash=" + linkPageID, tr("en", "resource.reportShort")} {
 		if !strings.Contains(p, want) {
 			t.Errorf("a clip's page lacks %q", want)
 		}
 	}
-	if !regexp.MustCompile(`(?s)</svg>\s*` + tr("en", "link.badge") + `\s*</div>`).MatchString(p) {
-		t.Error("a clip's page lacks the link badge")
+	if !regexp.MustCompile(`(?s)data-resource-kind="post">\s*<span[^>]*><svg[^>]*>.*?</svg></span>\s*` + tr("en", "link.badgePost") + `\s*</div>`).MatchString(p) {
+		t.Error("a clip's page lacks the post badge")
 	}
 	for _, banned := range []string{"[ads]", "[vault]", `id="pledge-button"`, "download-torrent", "data-magnet-hash"} {
 		if strings.Contains(p, banned) {

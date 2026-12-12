@@ -119,6 +119,32 @@ func (s *Helper) MakeDirDownload(ctx *w.Context, gd *GetData) *ButtonItem {
 	return b
 }
 
+// kindByExt: the file list's icon of a file rest-api has no media format
+// for -- a container it does not play, a bitmap subtitle, an archive.
+var kindByExt = map[string]string{
+	"wmv": "video", "mpg": "video", "mpeg": "video", "rm": "video", "rmvb": "video", "flv": "video",
+	"3gp": "video", "divx": "video", "ogv": "video", "asf": "video", "f4v": "video",
+	"sub": "subtitle", "idx": "subtitle", "sup": "subtitle", "smi": "subtitle",
+	"zip": "archive", "rar": "archive", "7z": "archive", "tar": "archive", "gz": "archive", "tgz": "archive",
+	"bz2": "archive", "xz": "archive", "zst": "archive", "iso": "archive",
+}
+
+// FileKind is the icon a file of the list wears (partials/icons.html
+// kind_icon): video, audio, subtitle, image, archive, or other -- text and
+// the rest. rest-api's media format first, the extension for what it leaves
+// unknown.
+// Template usage: {{ template "kind_icon" (fileKind .) }}
+func (s *Helper) FileKind(i ra.ListItem) string {
+	switch i.MediaFormat {
+	case ra.Video, ra.Audio, ra.Subtitle, ra.Image:
+		return string(i.MediaFormat)
+	}
+	if k := kindByExt[strings.ToLower(strings.TrimPrefix(i.Ext, "."))]; k != "" {
+		return k
+	}
+	return "other"
+}
+
 func (s *Helper) HasBreadcrumbs(lr *ra.ListResponse) bool {
 	hasDir := false
 	for _, i := range lr.Items {

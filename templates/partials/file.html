@@ -28,7 +28,7 @@
             {{ $watched := and .WatchedPaths (index .WatchedPaths .Item.PathStr) }}
             {{ if $watched }}
             <form class="shrink-0" method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.UnmarkURL }}" data-async-target="main" data-async-no-scroll="true">
-                <button type="submit" aria-pressed="true" class="btn btn-ghost border border-green-400/30 text-green-400 hover:bg-green-500/10 whitespace-nowrap max-sm:w-11 max-sm:px-0" data-umami-event="unmark-file-watched-preview">
+                <button type="submit" title="{{ t $.Lang "library.unmarkWatched" }}" class="btn btn-ghost border border-green-400/30 text-green-400 hover:bg-green-500/10 whitespace-nowrap max-sm:w-11 max-sm:px-0" data-umami-event="unmark-file-watched-preview">
                     <svg class="size-5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                     <span class="max-sm:sr-only">{{ t $.Lang "library.watched" }}</span>
                 </button>
@@ -38,9 +38,12 @@
                  in the same row (partials/button.html): pink read as a third
                  primary button on a phone, where it is an icon beside the two
                  actions (variant D), and on a desktop too, coming up pink a
-                 second after the player started (demo audit, 2026-12). */}}
+                 second after the player started (demo audit, 2026-12).
+                 Two buttons, one per state, each named by what it does --
+                 "Mark as watched" here -- so no aria-pressed: a pressed
+                 "Mark as watched" would say the opposite (owner, 2026-12). */}}
             <form class="shrink-0" method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.MarkURL }}" data-async-target="main" data-async-no-scroll="true">
-                <button type="submit" aria-pressed="false" class="btn btn-ghost border border-w-line whitespace-nowrap max-sm:w-11 max-sm:px-0" data-umami-event="mark-file-watched-preview">
+                <button type="submit" class="btn btn-ghost border border-w-line whitespace-nowrap max-sm:w-11 max-sm:px-0" data-umami-event="mark-file-watched-preview">
                     <svg class="size-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -87,6 +90,18 @@
             <a href="{{ langPath $.Lang "/support" }}?cause=2&infohash={{ .Resource.ID }}&filename={{ .Resource.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap" data-umami-event="player-slow-action" data-umami-event-action="report">{{ t $.Lang "resource.reportShort" }}</a>
         </div>
     </div>
+    {{- end }}
+    {{- /* A demo item's clip has ended (lib/demoEnd.js): the next step instead
+         of a frozen frame -- the visitor's own link on the home page, and
+         for a guest the sign-in (owner, 2026-12). Demo pages only (.Demo,
+         services/common DemoOf). */}}
+    {{- if and .Demo $fileInfo }}
+    <div class="hidden mt-2 mb-3" data-demo-end><div class="flex flex-wrap items-center gap-2">
+        <a href="{{ langPath $.Lang "/" }}" class="btn btn-pink btn-sm" data-umami-event="demo-end" data-umami-event-action="own-link">{{ t $.Lang "home.demo.endTitle" }}</a>
+        {{- if not ($.User | hasAuth) }}
+        <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="btn btn-ghost btn-sm border border-w-line" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
+        {{- end }}
+    </div></div>
     {{- end }}
     {{/* Download's job (partials/button.html), in a dialog of its own: a
          press while the player above plays leaves it playing. After the
