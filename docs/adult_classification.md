@@ -183,6 +183,7 @@ These call sites delegate to `web.PosterURL`:
 - `getResourcePosterURL(*GetData, width int, *web.Context)` — resource page header
 - Continue-watching template calls `posterURL` directly with `.IsAdult` + `$.Ctx`
 - Library row list (`partials/library/torrent_list.html`) calls it for every row with a picture (`Library.HasPicture`) with `Library.IsAdult` (`GetLibraryRows` joins `resource_metadata.is_adult`) + `$.Ctx`: blurred for everyone but users who opted in
+- Library clip cards (`partials/library/clip_list.html`, the Clips tab): the same, at 240, for both of a card's images (the picture and its blurred backdrop, one URL)
 
 `web.PosterURL` is a package function so handler-side callers can use it directly; the `Helper.PosterURL` method wraps it for template registration via reflection (`{{ posterURL ... }}`).
 
@@ -208,6 +209,7 @@ Badge appears on:
 - `templates/views/resource/get.html` — both header variants (enriched + fallback)
 - `templates/partials/continue_watching.html` — ribbon cards
 - `templates/partials/library/video_list.html` — library grid cards
+- `templates/partials/library/clip_list.html` — the Clips tab's cards: the grid cards' badge, over a picture only, in one layer with the picture and its backdrop (a picture that fails removes all three)
 - `templates/partials/library/torrent_list.html` — library rows, over a blurred picture only: a 10 px label on a dark chip, not clickable (a tap opens the row); `.w-adult-badge` all the same, so a reveal stored from a card applies to the row
 
 ### Adult footnote
@@ -226,7 +228,7 @@ The footnote is independent of the global ShowAdult preference — it's a legal/
 `assets/src/js/lib/adultReveal.js` is the per-card opt-in for users who haven't flipped the global preference. Tapping the 18+ badge:
 
 1. Stores the resource_id in `localStorage['w-adult-revealed']` (max 500 entries, LRU drop)
-2. Swaps the card's `<img>` src to `/lib/poster/raw/<rid>/...`
+2. Swaps the src of every poster `<img>` beside the badge to `/lib/poster/raw/<rid>/...` (a clip card has two: the picture and its blurred backdrop)
 3. Removes the badge
 
 On every initial render and async-fragment rebind, `adultReveal.apply()` replays the stored reveals — the user sees the unblurred poster from first paint on subsequent visits without re-clicking.

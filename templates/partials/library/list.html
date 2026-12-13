@@ -4,6 +4,10 @@
             {{ template "library/video_list" (withContext $ .Data.Items) }}
         </div>
         {{ if .Data.RateForm }}{{ template "library/rate_modal" (withContext $ .Data.RateForm) }}{{ end }}
+    {{ else if eq .Data.Args.Section "clips" }}
+        <div id="list" data-async-layout="{{`{{ template "library/clip_list" (withContext $ .Data) }}`}}">
+            {{ template "library/clip_list" (withContext $ .Data) }}
+        </div>
     {{ else }}
     <div id="list" data-async-layout="{{`{{ template "library/torrent_list" (withContext $ .Data) }}`}}">
         {{ template "library/torrent_list" (withContext $ .Data) }}

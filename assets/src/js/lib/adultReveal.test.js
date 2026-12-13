@@ -29,6 +29,22 @@ test('a reveal made on a card unblurs the row too', () => {
     assert.equal(document.querySelector('.w-adult-badge'), null);
 });
 
+// A clip card's picture layer (partials/library/clip_list.html): the blurred
+// backdrop and the contained picture, one URL, and the 18+ beside them.
+test('a reveal on a clip card unblurs its backdrop too', () => {
+    localStorage.setItem('w-adult-revealed', JSON.stringify(['abc']));
+    document.body.innerHTML = `
+        <figure><div class="absolute inset-0">
+            <img src="/lib/poster/abc/240.jpg" alt="" aria-hidden="true">
+            <img src="/lib/poster/abc/240.jpg" alt="Clip">
+            <div class="w-adult-badge" data-resource-id="abc"><span>18+</span></div>
+        </div></figure>`;
+    apply();
+    const srcs = [...document.querySelectorAll('img')].map((i) => new URL(i.src, 'https://webtor.io/').pathname);
+    assert.deepEqual(srcs, ['/lib/poster/raw/abc/240.jpg', '/lib/poster/raw/abc/240.jpg']);
+    assert.equal(document.querySelector('.w-adult-badge'), null);
+});
+
 test('a row not revealed stays blurred and labelled', () => {
     localStorage.setItem('w-adult-revealed', JSON.stringify(['abc']));
     const img = row('def');
