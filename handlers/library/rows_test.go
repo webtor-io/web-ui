@@ -67,8 +67,8 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	if n := strings.Count(out, "<img "); n != 1 {
 		t.Errorf("links: %d images, want the clip's alone", n)
 	}
-	if strings.Contains(out, " 1 files") {
-		t.Error("links: a link says it has 1 files")
+	if strings.Contains(out, " 1 file") {
+		t.Error("links: a link says it has 1 file")
 	}
 	// A torrent has no host: its word after the time, but not in its own
 	// tab, where every row would say it.
@@ -83,6 +83,14 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	tor.Torrent.FileCount = 3
 	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); !strings.Contains(out, " · 3 files · ") {
 		t.Error("torrent row: no \" · 3 files · \"")
+	}
+	// ...in the form its count asks for: Russian said "2 файлов".
+	for n, want := range map[int]string{2: "2 файла", 5: "5 файлов", 12: "12 файлов", 21: "21 файл", 22: "22 файла"} {
+		tor.Torrent.FileCount = n
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeTorrents}, Items: []any{tor}, Counts: models.LibraryCounts{All: 1, Torrents: 1}}
+		if out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "ru", Path: "/lib/torrents", Data: data}); !strings.Contains(out, " · "+want+" · ") {
+			t.Errorf("ru torrent row: no \" · %s · \"", want)
+		}
 	}
 }
 

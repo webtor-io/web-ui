@@ -252,8 +252,9 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   row (and on the Clips tab's cards, below). On a
   phone the source takes a line of its own, without the dot
   (`max-sm:block`, `max-sm:hidden` on the " · "); from `sm` it follows the
-  time. The file count only above one:
-  a link is always one, and `library.files` has no plural forms ("1 files").
+  time. The file count only above one, since
+  a link is always one; `library.files` is a plural message (`tn`): "2 файла",
+  "5 файлов", "21 файл".
   A row whose `torrent_resource` is
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
   shows the library's own name and no meta line, instead of failing the

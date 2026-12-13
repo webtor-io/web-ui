@@ -550,7 +550,10 @@
     "@library.uploads.gone": "In My files, in place of the size on the row of the user's own files that storage removed (unsaved files are deleted when not opened for a while): the files are no longer stored. The row then leads nowhere. Short, no full stop.",
     "library.uploads.quota": "{{.Used}} of {{.Cap}} used",
     "@library.uploads.quota": "Line over the list of My files: how much of the user's space their own files not saved to Vault take. Used and Cap are sizes with their unit. profile.uploadsQuota without the tab's name.",
-    "library.files": "files",
+    "library.files": {
+        "one": "{{.Count}} file",
+        "other": "{{.Count}} files"
+    },
     "library.source.torrent": "torrent",
     "@library.source.torrent": "End of a library row's meta line, after the size, the file count and when the row was added (\"4 GB · 12 files · 2 hours ago · torrent\"): where the row comes from, as a link's row ends with its site (\"video.example.com\"). On a phone it takes a line of its own. One word, lower case in the middle of the line unless the language capitalises nouns; the word of resource.torrent.",
     "library.source.upload": "my files",
@@ -2299,18 +2302,30 @@
     "aboutPage.ctaButton": "Try Webtor",
     "time.now": "just now",
     "time.seconds": "%v seconds ago",
-    "time.minute": "1 minute ago",
-    "time.minutes": "%v minutes ago",
-    "time.hour": "1 hour ago",
-    "time.hours": "%v hours ago",
-    "time.day": "1 day ago",
-    "time.days": "%v days ago",
-    "time.week": "1 week ago",
-    "time.weeks": "%v weeks ago",
-    "time.month": "1 month ago",
-    "time.months": "%v months ago",
-    "time.year": "1 year ago",
-    "time.years": "%v years ago",
+    "time.minutes": {
+        "one": "{{.Count}} minute ago",
+        "other": "{{.Count}} minutes ago"
+    },
+    "time.hours": {
+        "one": "{{.Count}} hour ago",
+        "other": "{{.Count}} hours ago"
+    },
+    "time.days": {
+        "one": "{{.Count}} day ago",
+        "other": "{{.Count}} days ago"
+    },
+    "time.weeks": {
+        "one": "{{.Count}} week ago",
+        "other": "{{.Count}} weeks ago"
+    },
+    "time.months": {
+        "one": "{{.Count}} month ago",
+        "other": "{{.Count}} months ago"
+    },
+    "time.years": {
+        "one": "{{.Count}} year ago",
+        "other": "{{.Count}} years ago"
+    },
     "error.forbidden": "This content has been blocked at the request of the rights holder.",
     "error.not_found": "Resource not found.",
     "error.page_not_found": "Page not found.",

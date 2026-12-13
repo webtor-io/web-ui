@@ -475,7 +475,12 @@
     "library.uploads.deleteConfirm": "Smazat vybrané se všemi soubory natrvalo? Smažou se i kopie ve Vaultu.",
     "library.uploads.gone": "Odstraněno z úložiště",
     "library.uploads.quota": "Využito {{.Used}} z {{.Cap}}",
-    "library.files": "soubory",
+    "library.files": {
+        "one": "{{.Count}} soubor",
+        "few": "{{.Count}} soubory",
+        "many": "{{.Count}} souboru",
+        "other": "{{.Count}} souborů"
+    },
     "library.source.torrent": "torrent",
     "library.source.upload": "moje soubory",
     "library.addToLibrary": "Přidat do knihovny",
@@ -2142,18 +2147,42 @@
     "aboutPage.ctaButton": "Vyzkoušet Webtor",
     "time.now": "právě teď",
     "time.seconds": "před %v sekundami",
-    "time.minute": "před 1 minutou",
-    "time.minutes": "před %v minutami",
-    "time.hour": "před 1 hodinou",
-    "time.hours": "před %v hodinami",
-    "time.day": "před 1 dnem",
-    "time.days": "před %v dny",
-    "time.week": "před 1 týdnem",
-    "time.weeks": "před %v týdny",
-    "time.month": "před 1 měsícem",
-    "time.months": "před %v měsíci",
-    "time.year": "před 1 rokem",
-    "time.years": "před %v lety",
+    "time.minutes": {
+        "one": "před {{.Count}} minutou",
+        "few": "před {{.Count}} minutami",
+        "many": "před {{.Count}} minutami",
+        "other": "před {{.Count}} minutami"
+    },
+    "time.hours": {
+        "one": "před {{.Count}} hodinou",
+        "few": "před {{.Count}} hodinami",
+        "many": "před {{.Count}} hodinami",
+        "other": "před {{.Count}} hodinami"
+    },
+    "time.days": {
+        "one": "před {{.Count}} dnem",
+        "few": "před {{.Count}} dny",
+        "many": "před {{.Count}} dny",
+        "other": "před {{.Count}} dny"
+    },
+    "time.weeks": {
+        "one": "před {{.Count}} týdnem",
+        "few": "před {{.Count}} týdny",
+        "many": "před {{.Count}} týdny",
+        "other": "před {{.Count}} týdny"
+    },
+    "time.months": {
+        "one": "před {{.Count}} měsícem",
+        "few": "před {{.Count}} měsíci",
+        "many": "před {{.Count}} měsíci",
+        "other": "před {{.Count}} měsíci"
+    },
+    "time.years": {
+        "one": "před {{.Count}} rokem",
+        "few": "před {{.Count}} lety",
+        "many": "před {{.Count}} lety",
+        "other": "před {{.Count}} lety"
+    },
     "error.forbidden": "Tento obsah byl zablokován na žádost držitele práv.",
     "error.not_found": "Zdroj nebyl nalezen.",
     "error.page_not_found": "Stránka nebyla nalezena.",

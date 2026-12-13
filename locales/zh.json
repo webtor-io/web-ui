@@ -475,7 +475,9 @@
     "library.uploads.deleteConfirm": "永久删除所选内容及其中所有文件？它们在 Vault 中的副本也会一并删除。",
     "library.uploads.gone": "已从存储中移除",
     "library.uploads.quota": "已用 {{.Used}}，共 {{.Cap}}",
-    "library.files": "文件",
+    "library.files": {
+        "other": "{{.Count}} 个文件"
+    },
     "library.source.torrent": "种子",
     "library.source.upload": "我的文件",
     "library.addToLibrary": "加入媒体库",
@@ -2097,18 +2099,24 @@
     "aboutPage.ctaButton": "使用 Webtor",
     "time.now": "刚刚",
     "time.seconds": "%v 秒前",
-    "time.minute": "1 分钟前",
-    "time.minutes": "%v 分钟前",
-    "time.hour": "1 小时前",
-    "time.hours": "%v 小时前",
-    "time.day": "1 天前",
-    "time.days": "%v 天前",
-    "time.week": "1 周前",
-    "time.weeks": "%v 周前",
-    "time.month": "1 个月前",
-    "time.months": "%v 个月前",
-    "time.year": "1 年前",
-    "time.years": "%v 年前",
+    "time.minutes": {
+        "other": "{{.Count}} 分钟前"
+    },
+    "time.hours": {
+        "other": "{{.Count}} 小时前"
+    },
+    "time.days": {
+        "other": "{{.Count}} 天前"
+    },
+    "time.weeks": {
+        "other": "{{.Count}} 周前"
+    },
+    "time.months": {
+        "other": "{{.Count}} 个月前"
+    },
+    "time.years": {
+        "other": "{{.Count}} 年前"
+    },
     "error.forbidden": "此内容已应权利人要求屏蔽。",
     "error.not_found": "未找到资源。",
     "error.page_not_found": "页面不存在。",

@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	gi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
 // localeFiles reads every locales/xx.json from disk, keyed by language code.
@@ -113,6 +115,42 @@ func TestNoLocaleHasAnEmptyTranslation(t *testing.T) {
 		for k, v := range d {
 			if strings.TrimSpace(v) == "" {
 				t.Errorf("locales/%s.json: %s is empty", lang, k)
+			}
+		}
+	}
+}
+
+// TestEveryLocaleHasThePluralFormsItsCountsPick: a plural key lacking a form
+// its language picks for some count (de without "one", ru without "few")
+// still renders, because go-i18n falls back to "other" ("vor 1 Minuten"),
+// and the key-parity test sees the key present. Localize reports the missing
+// form as an error, so render every plural key of en.json at every count in
+// every locale. 0..200 covers each n%10 and n%100 class the CLDR rules split.
+func TestEveryLocaleHasThePluralFormsItsCountsPick(t *testing.T) {
+	oldLangs, oldGlobal := SupportedLangs, globalService
+	t.Cleanup(func() { SupportedLangs, globalService = oldLangs, oldGlobal })
+	svc := New(os.DirFS("../../locales"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "locales", DefaultLang+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var en map[string]any
+	if err := json.Unmarshal(b, &en); err != nil {
+		t.Fatal(err)
+	}
+	for _, lang := range SupportedLangs {
+		loc := gi18n.NewLocalizer(svc.Bundle, lang)
+		for k, v := range en {
+			if _, ok := v.(map[string]any); !ok {
+				continue
+			}
+			for n := 0; n <= 200; n++ {
+				if _, err := loc.Localize(&gi18n.LocalizeConfig{
+					MessageID: k, PluralCount: n, TemplateData: map[string]any{"Count": n},
+				}); err != nil {
+					t.Errorf("locales/%s.json: %s at %d: %v", lang, k, n, err)
+					break
+				}
 			}
 		}
 	}

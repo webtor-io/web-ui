@@ -475,7 +475,10 @@
     "library.uploads.deleteConfirm": "Seçilenler tüm dosyalarıyla kalıcı olarak silinsin mi? Vault içindeki kopyaları da silinir.",
     "library.uploads.gone": "Depolama alanından kaldırıldı",
     "library.uploads.quota": "{{.Cap}} alanın {{.Used}} kadarı dolu",
-    "library.files": "dosya",
+    "library.files": {
+        "one": "{{.Count}} dosya",
+        "other": "{{.Count}} dosya"
+    },
     "library.source.torrent": "torrent",
     "library.source.upload": "dosyalarım",
     "library.addToLibrary": "Kütüphaneye ekle",
@@ -2112,18 +2115,30 @@
     "aboutPage.ctaButton": "Webtor'u dene",
     "time.now": "az önce",
     "time.seconds": "%v saniye önce",
-    "time.minute": "1 dakika önce",
-    "time.minutes": "%v dakika önce",
-    "time.hour": "1 saat önce",
-    "time.hours": "%v saat önce",
-    "time.day": "1 gün önce",
-    "time.days": "%v gün önce",
-    "time.week": "1 hafta önce",
-    "time.weeks": "%v hafta önce",
-    "time.month": "1 ay önce",
-    "time.months": "%v ay önce",
-    "time.year": "1 yıl önce",
-    "time.years": "%v yıl önce",
+    "time.minutes": {
+        "one": "{{.Count}} dakika önce",
+        "other": "{{.Count}} dakika önce"
+    },
+    "time.hours": {
+        "one": "{{.Count}} saat önce",
+        "other": "{{.Count}} saat önce"
+    },
+    "time.days": {
+        "one": "{{.Count}} gün önce",
+        "other": "{{.Count}} gün önce"
+    },
+    "time.weeks": {
+        "one": "{{.Count}} hafta önce",
+        "other": "{{.Count}} hafta önce"
+    },
+    "time.months": {
+        "one": "{{.Count}} ay önce",
+        "other": "{{.Count}} ay önce"
+    },
+    "time.years": {
+        "one": "{{.Count}} yıl önce",
+        "other": "{{.Count}} yıl önce"
+    },
     "error.forbidden": "Bu içerik hak sahibinin talebi üzerine engellenmiştir.",
     "error.not_found": "Kaynak bulunamadı.",
     "error.page_not_found": "Sayfa bulunamadı.",
