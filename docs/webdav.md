@@ -100,6 +100,9 @@ round-trippable paths. Below `PrefixDirectory` (all in `services/libfs`):
   `ReadDir`, `Open`, `Create`, `RemoveAll`, `Mkdir`, `Copy`, `Move`;
   `path=…`, `dest=…`, `files=…`). This is how to see what a client actually
   requested in prod: `kubectl logs` and grep `msg="read dir"`, `msg=copy`.
+  A refusal the client asked for (any 4xx: a stat of a name that does not
+  exist yet, rclone's MKCOL of an item already in a collection) is logged at
+  `level=warning`, a server fault at `level=error`.
 
 `PrefixDirectory` strips the alias from a COPY or MOVE's `Destination` with
 the same split: a Destination without the separator is a 400, one under
