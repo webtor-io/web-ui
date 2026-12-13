@@ -2115,6 +2115,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Cała zawartość (tylko odczyt)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – Rozpoznane filmy (tylko odczyt)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – Seriale i odcinki (tylko odczyt)",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Twoje kolekcje, każda jako folder. Aby dodać pozycję, skopiuj jej folder z all do kolekcji przez <code>rclone copy</code> albo <code>aws s3 cp --recursive</code>: kopia powstaje na serwerze, nic się nie pobiera. Pliki powyżej 8 MB wymagają <code>multipart_threshold = 1TB</code> w sekcji s3 profilu aws-cli; rclone wymaga <code>copy_cutoff = 1T</code> (wyżej). Usuń tam folder pozycji, aby ją wyjąć; w bibliotece zostaje (zapis)",
     "instructions.s3.noteReadOnly": "Przy pobieraniu pliku klient podąża za przekierowaniem na serwery streamingowe — to normalne i wszystkie wspierane klienty to obsługują.",
     "instructions.s3.notePaid": "Dostęp przez S3 mają tylko <strong>użytkownicy płatni</strong>.",
     "instructions.vault.title": "Vault",

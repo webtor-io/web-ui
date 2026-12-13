@@ -2272,6 +2272,8 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Full content browsing (read-only)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – All recognized movies (read-only)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – TV shows and episodes (read-only)",
+    "@instructions.s3.bucketCollections": "Item of the S3 bucket list on the instructions page, after instructions.s3.bucketSeries. Keep the bucket names collections and all, the commands in <code> and the settings multipart_threshold = 1TB, copy_cutoff = 1T exactly as they are; a collection is library.collections.*'s word. \"(above)\" points at the rclone configuration on the same page, which carries copy_cutoff. The two settings exist because a larger file is copied in parts, which the server refuses",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Your collections, a folder each. To add an item, copy its folder from all into a collection with <code>rclone copy</code> or <code>aws s3 cp --recursive</code>: the copy happens on the server, nothing is downloaded. Files above 8 MB need <code>multipart_threshold = 1TB</code> in the s3 section of the aws-cli profile; rclone needs <code>copy_cutoff = 1T</code> (above). Delete an item's folder there to take it out; it stays in the library (writable)",
     "instructions.s3.noteReadOnly": "Downloading a file follows a redirect to the streaming servers — that is normal, and every supported client handles it.",
     "instructions.s3.notePaid": "S3 access is only available for <strong>paid users</strong>.",
     "instructions.vault.title": "Vault",

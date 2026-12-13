@@ -2115,6 +2115,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Всё содержимое (только чтение)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – Распознанные фильмы (только чтение)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – Сериалы и эпизоды (только чтение)",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Ваши коллекции, по папке на каждую. Чтобы добавить элемент, скопируйте его папку из all в коллекцию через <code>rclone copy</code> или <code>aws s3 cp --recursive</code>: копирование идёт на сервере, ничего не скачивается. Для файлов больше 8 МБ в разделе s3 профиля aws-cli нужен <code>multipart_threshold = 1TB</code>, для rclone – <code>copy_cutoff = 1T</code> (см. выше). Удалите там папку элемента, чтобы убрать его; в библиотеке он останется (запись)",
     "instructions.s3.noteReadOnly": "При скачивании файла клиент переходит по редиректу на стриминговые серверы — это нормально, все поддерживаемые клиенты так умеют.",
     "instructions.s3.notePaid": "Доступ по S3 есть только у <strong>платных пользователей</strong>.",
     "instructions.vault.title": "Vault",
