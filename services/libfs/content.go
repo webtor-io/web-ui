@@ -116,6 +116,63 @@ func (s *ContentDirectory) getContentItem(ctx context.Context, path string) (*Co
 	}, nil
 }
 
+// byName lists the rows of this root named name, NFC and case aside, as
+// collections/ compares (§4.3); a pack listed once per movie in movies/
+// counts once.
+func (s *ContentDirectory) byName(ctx context.Context, name string) ([]*models.Library, error) {
+	ls, err := s.getContentWithContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	key := itemKey(name)
+	seen := map[string]bool{}
+	var rows []*models.Library
+	for _, l := range ls {
+		if l.Torrent == nil || seen[l.ResourceID] || itemKey(l.Torrent.Name) != key {
+			continue
+		}
+		seen[l.ResourceID] = true
+		rows = append(rows, l)
+	}
+	return rows, nil
+}
+
+// one is the row of this root named name, for adding it to a collection by
+// that name: none is a 404, two or more a 403 -- the name cannot say which
+// is meant (models.GetLibraryByTorrentName would take either).
+func (s *ContentDirectory) one(ctx context.Context, name string) (*models.Library, error) {
+	rows, err := s.byName(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	switch len(rows) {
+	case 0:
+		return nil, vfs.NewHTTPError(404, errors.New("file not found"))
+	case 1:
+		return rows[0], nil
+	}
+	return nil, vfs.HTTPErrorf(403, "%d items of your library are named %q: the name is ambiguous, add the one you mean on the site", len(rows), name)
+}
+
+func (s *ContentDirectory) sourceItem(ctx context.Context, path string) (*models.Library, string, error) {
+	segs, err := segments(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(segs) == 0 {
+		return nil, "", vfs.HTTPErrorf(403, "a whole root cannot be copied: copy its items")
+	}
+	row, err := s.one(ctx, segs[0])
+	if err != nil {
+		return nil, "", err
+	}
+	rest := ""
+	if len(segs) > 1 {
+		rest = "/" + strings.Join(segs[1:], "/")
+	}
+	return row, rest, nil
+}
+
 type ContentItemResponse struct {
 	Item    *models.Library
 	NewPath string

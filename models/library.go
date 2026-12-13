@@ -137,6 +137,9 @@ type Library struct {
 	// GetLibraryRows alone. "-" keeps it out of every insert and update; a
 	// select still scans the has_picture column into it.
 	HasPicture bool `pg:"-"`
+	// AddedAt: when the row was put in the collection listed, read by
+	// GetCollectionItems alone ("-" as HasPicture).
+	AddedAt time.Time `pg:"-"`
 }
 
 // IsAdult: the row's resource is classified adult (its picture then goes
@@ -393,8 +396,14 @@ func GetCollectionRows(ctx context.Context, db *pg.DB, uID, collectionID uuid.UU
 	return getLibraryList(ctx, db, uID, sort, LibraryAll, true, collectionID)
 }
 
+// GetCollectionItems is GetCollectionRows for WebDAV collections/, with
+// AddedAt and without HasPicture: a folder has no picture.
+func GetCollectionItems(ctx context.Context, db *pg.DB, uID, collectionID uuid.UUID) ([]*Library, error) {
+	return getLibraryList(ctx, db, uID, SortTypeRecentlyAdded, LibraryAll, false, collectionID)
+}
+
 // getLibraryList lists the user's rows of kind; with a collection other than
-// uuid.Nil, only that collection's.
+// uuid.Nil, only that collection's, with AddedAt.
 func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool, collection uuid.UUID) ([]*Library, error) {
 	var list []*Library
 
@@ -404,18 +413,26 @@ func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType
 		Relation("Torrent").
 		Relation("ResourceMetadata.is_adult")
 	added := "library.created_at DESC"
+	var extra []string
 	if collection != uuid.Nil {
 		// A join, not EXISTS: the item's created_at is the sort. One item
 		// per row at most (collection_item_pk).
 		query.Join("JOIN collection_item AS ci ON ci.user_id = library.user_id AND ci.resource_id = library.resource_id AND ci.collection_id = ?", collection)
 		added = "ci.created_at DESC, library.created_at DESC"
+		extra = append(extra, "ci.created_at AS added_at")
 	}
 	if pictures {
+		extra = append(extra, hasPicture("library")+" AS has_picture")
+	}
+	if len(extra) > 0 {
 		// The model's own columns, not library.*: go-pg fails a select on a
 		// column the struct lacks, so a column a migration adds before the
 		// code reads it (stage migrates the prod database first) would
 		// break every row tab.
-		query.ColumnExpr("?TableColumns").ColumnExpr(hasPicture("library") + " AS has_picture")
+		query.ColumnExpr("?TableColumns")
+		for _, e := range extra {
+			query.ColumnExpr(e)
+		}
 	}
 
 	switch kind {

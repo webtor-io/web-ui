@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-pg/pg/v10"
+	"github.com/go-pg/pg/v10/orm"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
 	"golang.org/x/text/unicode/norm"
@@ -191,8 +192,9 @@ func DeleteCollection(ctx context.Context, db *pg.DB, uID, id uuid.UUID) error {
 // are rows of the user's library, and says how many were not there yet. An
 // ID outside the library, and a collection that is not the user's, add
 // nothing: the caller has the collection from GetCollection or
-// CreateCollection already.
-func AddCollectionItems(ctx context.Context, db *pg.DB, uID, id uuid.UUID, rIDs []string) (int, error) {
+// CreateCollection already. db is a *pg.DB or, for MoveCollectionItem, a
+// *pg.Tx.
+func AddCollectionItems(ctx context.Context, db orm.DB, uID, id uuid.UUID, rIDs []string) (int, error) {
 	res, err := db.ExecContext(ctx, `INSERT INTO collection_item (collection_id, user_id, resource_id)
 		SELECT c.collection_id, c.user_id, l.resource_id
 		FROM collection c JOIN library l ON l.user_id = c.user_id
@@ -206,13 +208,33 @@ func AddCollectionItems(ctx context.Context, db *pg.DB, uID, id uuid.UUID, rIDs 
 
 // RemoveCollectionItems takes rIDs out of the user's collection id, never out
 // of the library, and says how many were in it.
-func RemoveCollectionItems(ctx context.Context, db *pg.DB, uID, id uuid.UUID, rIDs []string) (int, error) {
+func RemoveCollectionItems(ctx context.Context, db orm.DB, uID, id uuid.UUID, rIDs []string) (int, error) {
 	res, err := db.ExecContext(ctx, `DELETE FROM collection_item
 		WHERE collection_id = ? AND user_id = ? AND resource_id = ANY(?::text[])`, id, uID, pg.Array(rIDs))
 	if err != nil {
 		return 0, errors.Wrap(err, "failed to remove from collection")
 	}
 	return res.RowsAffected(), nil
+}
+
+// MoveCollectionItem takes resourceID out of the user's collection from and
+// puts it into to, in one transaction (WebDAV MOVE collections/C1/I →
+// collections/C2/I), and says whether it was not in to yet. An item no longer
+// in from moves nothing: ErrCollectionNotFound, as if from had none.
+func MoveCollectionItem(ctx context.Context, db *pg.DB, uID, from, to uuid.UUID, resourceID string) (added bool, err error) {
+	err = db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		n, err := RemoveCollectionItems(ctx, tx, uID, from, []string{resourceID})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrCollectionNotFound
+		}
+		n, err = AddCollectionItems(ctx, tx, uID, to, []string{resourceID})
+		added = n == 1
+		return err
+	})
+	return added, err
 }
 
 // CollectionsOf lists, by key, the user's collections that hold resourceID:

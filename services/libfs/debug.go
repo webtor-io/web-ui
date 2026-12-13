@@ -68,10 +68,29 @@ func (s *DebugDirectory) Create(ctx context.Context, path string, body io.ReadCl
 func (s *DebugDirectory) Move(ctx context.Context, path, dest string, options *vfs.MoveOptions) (bool, error) {
 	ok, err := s.Inner.Move(ctx, path, dest, options)
 	if err != nil {
-		log.WithError(err).WithField("path", path).Error("move")
+		log.WithError(err).WithField("path", path).WithField("dest", dest).Error("move")
 		return false, err
 	}
 	log.WithField("path", path).WithField("dest", dest).Info("move")
+	return ok, nil
+}
+
+func (s *DebugDirectory) Mkdir(ctx context.Context, path string) error {
+	if err := s.Inner.Mkdir(ctx, path); err != nil {
+		log.WithError(err).WithField("path", path).Error("mkdir")
+		return err
+	}
+	log.WithField("path", path).Info("mkdir")
+	return nil
+}
+
+func (s *DebugDirectory) Copy(ctx context.Context, path, dest string, options *vfs.CopyOptions) (bool, error) {
+	ok, err := s.Inner.Copy(ctx, path, dest, options)
+	if err != nil {
+		log.WithError(err).WithField("path", path).WithField("dest", dest).Error("copy")
+		return false, err
+	}
+	log.WithField("path", path).WithField("dest", dest).Info("copy")
 	return ok, nil
 }
 
