@@ -79,7 +79,7 @@ func TestLibraryVaultMark(t *testing.T) {
 	if got, want := marks(out), []string{"saved text-w-purpleL Vault: Saved|Vault: Saved", "loading text-w-cyan Vault: Loading|Vault: Loading"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("cards: marks %q, want %q", got, want)
 	}
-	if n := strings.Count(out, `<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70 pointer-events-none"><span class="w-vault-mark`); n != 2 {
+	if n := strings.Count(out, `<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70"><span class="w-vault-mark`); n != 2 {
 		t.Errorf("cards: %d marks on a round in the corner, want 2", n)
 	}
 

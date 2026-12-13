@@ -41,8 +41,10 @@
                 {{/* The Vault mark (library/vault_mark) in the poster's free
                      corner, bottom right, on the dark round of the watched and
                      rating badges; over the 18+ layer (same z, later), and
-                     under the select-mode label (z-20). */}}
-                {{ with $.Ctx.Data.VaultState .ResourceID }}<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70 pointer-events-none">{{ template "library/vault_mark" (withContext $.Ctx .) }}</span>{{ end }}
+                     under the select-mode label (z-20). It takes the pointer,
+                     so its title shows on hover; a click on it is the card's,
+                     inside the link. */}}
+                {{ with $.Ctx.Data.VaultState .ResourceID }}<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70">{{ template "library/vault_mark" (withContext $.Ctx .) }}</span>{{ end }}
                 {{ if . | hasVideoID }}
                 {{/* Watched toggle (top-right) */}}
                 {{ if .UserWatched }}
