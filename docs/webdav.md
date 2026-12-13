@@ -195,8 +195,11 @@ library-collections-2026-12-12 §4.3, §5.2. Code: `services/libfs/collections.g
   NFD still matches as sent, and macOS's NFD finds one stored NFC. The answer
   names the path as sent: a listing asked for in NFD lists under the NFD
   folder, else rclone drops every child ("Item with unknown path received")
-  and copies nothing, exit 0. `all/` compares exactly (S3 shares it), so an
-  NFD path there is a 404.
+  and copies nothing, exit 0. A file's own name is listed as stored: asked
+  for in NFD when it is stored NFC, `rclone cat`, `lsjson` and `lsf` of that
+  single file print nothing and exit 0 (rclone filters its parent's listing
+  by the leaf it sent); `rclone copy` and `copyto` of it work. `all/`
+  compares exactly (S3 shares it), so an NFD path there is a 404.
 - Path names `.` and `..` (and an empty one) are a 400.
 
 ### Methods
@@ -228,7 +231,9 @@ Paths after the address; C a collection, I an item, p a path inside it.
   `mkdirItem`. Without C, a 409 only where the COPY that follows can add:
   a name not in the library, a suffixed name and a sub that is no folder of
   I are a 403 (not the 409 that would make rclone create C and then fail,
-  leaving an empty collection).
+  leaving an empty collection). One case still leaves it: a bare name two
+  library rows share gets the 409, because a COPY from another collection
+  can add it; a COPY from `all/` then fails as ambiguous and C stays, empty.
 - **MOVE into a collection adds and leaves the source** (owner's decision of
   2026-12-12). It is not what RFC 4918 says a MOVE does; it is there so that a
   drag in Cyberduck and `rclone move` add without a byte moved. A client that
