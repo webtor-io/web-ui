@@ -53,6 +53,9 @@ type IndexData struct {
 	// RefusedName is the name a refused "new collection" brings back to
 	// its field (collections.go keepRefusedName).
 	RefusedName string
+	// WebDAV: WebDAV is on here; the empty list of collections then says
+	// that WebDAV's collections/ is empty until one is made.
+	WebDAV bool
 }
 
 // VaultState is the state of the user's pledge on the resource ("saved",
@@ -268,6 +271,7 @@ func (s *Handler) index(c *gin.Context) {
 		Counts:      *cnt,
 		Collections: cols,
 		Collection:  open,
+		WebDAV:      s.webdav,
 	}
 	if coll {
 		metrics.CollectionOp(metrics.CollectionSurfaceSite, "list")
