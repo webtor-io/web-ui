@@ -119,7 +119,22 @@ func ErrArgsFromQuery(q url.Values) *ErrArgs {
 }
 
 func RedirectWithError(c *gin.Context, serr error) {
-	RedirectWithErrorAndPath(c, c.GetHeader("X-Return-Url"), serr)
+	RedirectWithErrorAndPath(c, ReturnURL(c), serr)
+}
+
+// ReturnURL is the page a form was posted from: X-Return-Url, which
+// lib/async.js sends, else the path and query of a same-host Referer, which
+// is all a browser without JS sends. "" for neither: the redirect is then
+// relative to the post's own path, which no page answers.
+func ReturnURL(c *gin.Context) string {
+	if r := c.GetHeader("X-Return-Url"); r != "" {
+		return r
+	}
+	u, err := url.Parse(c.Request.Referer())
+	if err != nil || u.Host != c.Request.Host || !auth.IsSafeReturnPath(u.Path) {
+		return ""
+	}
+	return u.RequestURI()
 }
 
 func RedirectWithSuccess(c *gin.Context) {
@@ -136,10 +151,11 @@ func RedirectWithSuccessAndMessage(c *gin.Context, message string) {
 		c.JSON(http.StatusOK, resp)
 		return
 	}
-	u, err := url.Parse(c.GetHeader("X-Return-Url"))
+	ret := ReturnURL(c)
+	u, err := url.Parse(ret)
 	if err != nil || u == nil {
 		// if return url is invalid, attempt a plain redirect without query mutation
-		c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))
+		c.Redirect(http.StatusFound, ret)
 		return
 	}
 	q := u.Query()

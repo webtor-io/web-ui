@@ -126,6 +126,10 @@ bindAsync({
     async fetch(f, url, fetchParams) {
         showProgress();
         fetchParams.headers['X-CSRF-TOKEN'] = window._CSRF;
+        // gin-csrf reads a form's _csrf before the header: the page's token
+        // must not outvote a fresher one (useWatchHistory.js renews it when a
+        // long-playing tab outlives its session).
+        if (window._CSRF && fetchParams.body instanceof FormData && fetchParams.body.has('_csrf')) fetchParams.body.set('_csrf', window._CSRF);
         fetchParams.headers['X-SESSION-ID'] = window._sessionID;
         const res = await fetch(url, fetchParams);
         hideProgress();

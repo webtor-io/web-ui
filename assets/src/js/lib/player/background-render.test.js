@@ -173,3 +173,27 @@ test('a cancelled POST never opens a job stream; only interaction requests a vis
     });
     assert.equal(visible, 2, 'job errors retain their visible explanation');
 });
+
+// gin-csrf reads the body's _csrf before X-CSRF-TOKEN. A playing tab that
+// outlived its session holds a fresh token in window._CSRF
+// (useWatchHistory.js) and the page's old one in the start form: the old one
+// in the body would get the next episode's start a 400.
+test('the body carries the fresh token, not the one the page was rendered with', async () => {
+    const f = form();
+    f.insertAdjacentHTML('afterbegin', '<input type="hidden" name="_csrf" value="old">');
+    window._CSRF = 'new';
+    let posted, headers;
+    await fetchStreamRender(f, {
+        fetchImpl: async (u, opts) => { posted = opts.body; headers = opts.headers; return { ok: true, text: async () => jobLog }; },
+        EventSourceImpl: fakeEventSource([{ level: 'rendertemplate', body: '<video class="player"></video>' }]),
+    });
+    assert.equal(posted.get('_csrf'), 'new');
+    assert.equal(headers['X-CSRF-TOKEN'], 'new');
+    // A form without the field gets none: the header is enough there.
+    await fetchStreamRender(form(), {
+        fetchImpl: async (u, opts) => { posted = opts.body; return { ok: true, text: async () => jobLog }; },
+        EventSourceImpl: fakeEventSource([{ level: 'rendertemplate', body: '<video class="player"></video>' }]),
+    });
+    assert.equal(posted.has('_csrf'), false);
+    delete window._CSRF;
+});

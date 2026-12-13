@@ -225,6 +225,9 @@ func TestLibraryButtonTemplate(t *testing.T) {
 	for _, want := range []string{
 		details + ` open>`,
 		`<input type="text" id="library-c-new" name="name" value="Season 1." required`,
+		// Create has an id too: pressed, it gets the focus back next to the
+		// refused name (lib/demoMenu.js), not the menu's summary.
+		`<button type="submit" id="library-c-create" class="btn btn-sm btn-soft`,
 		`<p role="alert" class="px-2.5 pb-1 text-xs text-error">A collection name cannot start with a dot or end with a dot or a space.</p>`,
 	} {
 		if !strings.Contains(out, want) {

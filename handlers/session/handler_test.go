@@ -149,8 +149,10 @@ func sessionCookie(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 
 // Without JS a form is a plain POST, and the check above takes the token from
 // its body alone: the X-CSRF-TOKEN header is lib/async.js's. So every POST
-// form in templates/ carries _csrf -- a form works without JS -- but the ones
-// below, each with its reason; one that no longer needs its line fails too.
+// form in templates/ carries _csrf -- without it no form passes the check
+// without JS; where the answer then goes is each handler's (web.ReturnURL) --
+// but the ones below, each with its reason; one that no longer needs its line
+// fails too.
 func TestEveryPostFormCarriesTheToken(t *testing.T) {
 	// "file" for all of its forms, "file /path" for the form posting there.
 	const job = "rendered by a job (jobs/load.go, jobs/scripts/action.go) into a log only JS shows; a run is shared, so another session's token in it would override the header of this one's"
@@ -169,6 +171,9 @@ func TestEveryPostFormCarriesTheToken(t *testing.T) {
 		"partials/profile/embed_domains.html /embed-domain/delete/%s": confirm,
 	}
 	form := regexp.MustCompile(`(?s)<form\b([^>]*)>(.*?)</form>`)
+	// A comment's "<form method=\"dialog\">" would start a match that swallows
+	// the real form after it (partials/profile/subscriptions.html).
+	comment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
 	post := regexp.MustCompile(`(?i)\bmethod="post"`)
 	path := regexp.MustCompile(`action="[^"]*?"(/[^"]*)"`)
 	used := map[string]bool{}
@@ -182,7 +187,7 @@ func TestEveryPostFormCarriesTheToken(t *testing.T) {
 			return err
 		}
 		rel := strings.TrimPrefix(filepath.ToSlash(p), "../../templates/")
-		for _, m := range form.FindAllStringSubmatch(string(b), -1) {
+		for _, m := range form.FindAllStringSubmatch(comment.ReplaceAllString(string(b), ""), -1) {
 			if !post.MatchString(m[1]) {
 				continue
 			}

@@ -562,8 +562,9 @@ them), and the menu is the only way to see, rename or delete them.
   Enter in the new name's field, to that field (`library-c-new`), which
   holds a refused name with its reason under it, or is empty for the next
   name after a create (the toast says it was made; the new row is ticked
-  above); "Create" and anything else in the menu, to the summary; "Add to
-  library", to the summary of the menu that replaced it, open or not; and
+  above); "Create", to itself (`library-c-create`), next to that field
+  and the reason, refused or not; "Add to library", to the summary of the
+  menu that replaced it, open or not; and
   "Remove from library", to "Add to library". The last two are not one
   control coming back but one taking another's place: `#library-button`
   carries `data-keep-focus`, which tells `lib/demoMenu.js` to put the focus
@@ -597,9 +598,17 @@ them), and the menu is the only way to see, rename or delete them.
   the `X-CSRF-TOKEN` header, and only `lib/async.js` sends the header: a
   form without the field answered a plain post 400 "CSRF token mismatch"
   (so did "Add to library" and "Remove from library" until 2026-12-13).
-  With no `X-Return-Url` (a plain form post sends none) the redirect goes
-  to `/lib/collections`, or, for one id, to the resource's page, in the
-  page's language (`returnTo`; `/lib/add` and `/lib/remove` too). Select
+  The body's token is read first, so a script that posts a page's form
+  (`app/layout.js` for every async one, `lib/player/background-render.js`)
+  puts `window._CSRF` in it: a tab whose session was renewed under it
+  (`useWatchHistory.js`) holds a fresh token there and the old one in
+  its forms. With no `X-Return-Url` (a plain form post sends none) the
+  redirect goes to `/lib/collections`, or, for one id, to the resource's
+  page, in the page's language (`returnTo`; `/lib/add` and `/lib/remove`
+  too); any other form, the list's watched toggles among them, goes back
+  to the page in the `Referer` when it is this host's (`web.ReturnURL`,
+  `TestWatchedToggleWithoutJS`), and a browser sending none gets the old
+  relative redirect, which no page answers. Select
   mode, and so the select bar's "To collection" menu, needs JS, as on
   every tab. `TestEveryPostFormCarriesTheToken` (`handlers/session`) holds
   every POST form in `templates/` to the field, and lists the few without
