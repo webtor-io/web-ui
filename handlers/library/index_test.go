@@ -358,7 +358,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 			`data-bulk-confirm="Delete the selection with all its files for good? Vault copies will be deleted too."`,
 			`href="/` + testUpload + `"`,
 			h.TimeAgoLang("en", updated),
-			`class="flex flex-wrap gap-1.5 sm:gap-2"`,
+			`class="flex gap-1.5 sm:flex-wrap sm:gap-2 `,
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("no %s", want)

@@ -2530,3 +2530,50 @@ html.wt-focus body {
     @apply font-semibold text-base-content;
   }
 }
+
+/* ===== Rail edge fade (partials/library/menu.html, the phone tab row) =====
+   A row that scrolls sideways fades out at an edge with tabs hidden past it,
+   and only there. Scroll-driven animations on the rail's own scroll set each
+   edge's fade to the pixels hidden past it, up to 24px: the left one over
+   the first 24px of the scroll, the right one over the last 24px. A row that
+   overflows by 2px fades 2px, its padding, not 24px over a pill that is on
+   screen. A row that fits has no scroll range, its timeline is inactive and
+   both widths stay at 0px: nothing is dimmed. Mask, not an overlay: the
+   strip's backdrop is on the parent and stays whole.
+   Only where scroll timelines are (Chrome 115, Safari 26): elsewhere the
+   animations would run once on the clock and stay at their last frame, a
+   left fade over the first tab at rest, so those get no fade -- the cut pill
+   at the edge says there is more. The 24px is the rail's scroll-px-6: a tab
+   brought into view, by app/library_tabs.js or by keyboard focus, stops
+   clear of the fade. Longhands, no animation shorthand: the build expands it
+   with animation-duration: 0s, and with a range set that jumps both fades
+   to their end (Chrome: 24px on the left at rest, none on the right). Left
+   out, the duration is auto: the range. */
+@property --rail-l {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+@property --rail-r {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+@keyframes rail-fade-l {
+  from { --rail-l: 0px; }
+  to { --rail-l: 24px; }
+}
+@keyframes rail-fade-r {
+  from { --rail-r: 24px; }
+  to { --rail-r: 0px; }
+}
+@utility rail-fade {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to right, transparent, #000 var(--rail-l), #000 calc(100% - var(--rail-r)), transparent);
+    animation-name: rail-fade-l, rail-fade-r;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0px 24px, calc(100% - 24px) 100%;
+  }
+}
