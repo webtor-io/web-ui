@@ -17,7 +17,7 @@ services/vault   the same service the vault UI calls
 | Half | Endpoints | Contract |
 |------|-----------|----------|
 | **Pass-through** | `/resource`, `/resource/{id}`, `/resource/{id}/list`, `/resource/{id}/export/{content_id}` | rest-api's, verbatim — paths, parameters and response bodies |
-| **Account-scoped** | `/library`, `/vault`, `/profile` | ours; rest-api has no notion of an account |
+| **Account-scoped** | `/library`, `/collections`, `/vault`, `/profile` | ours; rest-api has no notion of an account |
 
 The pass-through half returns **rest-api's own structs** (`ra.ResourceResponse`,
 `ra.ListResponse`, `ra.ExportResponse`), not a re-modelled copy. That is the
@@ -52,11 +52,17 @@ Base URL: `https://webtor.io/api/v1` (or `https://api.webtor.io/v1`, see
 | `GET` | `/resource/{id}.torrent` | `api:read` | The torrent file itself |
 | `GET` | `/resource/{id}/list` | `api:read` | Files and directories (`path`, `output`, `limit`, `offset`, `sort`) |
 | `GET` | `/resource/{id}/export/{content_id}` | `api:read` | Download / stream URLs (`types`, `output`, `archive-format`, `paths`, `imdb-id`) |
-| `GET` | `/library` | `api:read` | Your torrents and uploads (`type=all\|movies\|series`; an upload has no type of its own: `all` lists it, `movies`/`series` once a film or show is recognized in it; `sort=recent\|name\|year\|rating` and `watched=all\|watched\|unwatched` — year/rating/watched need a movies/series section; `limit`, `offset`) |
+| `GET` | `/library` | `api:read` | Your torrents, uploads and links (`type=all\|torrents\|uploads\|links\|movies\|series\|clips\|other`, the site's tabs, see [Library](#library); `sort=recent\|name\|year\|rating` and `watched=all\|watched\|unwatched` — year/rating/watched need a movies/series section; `collection=<id>` — only that collection's items, `404` for one that is not yours; `limit`, `offset`) |
 | `POST` | `/library` | `api:write` | Add a stored resource to the library |
 | `GET` | `/library/{id}` | `api:read` | One entry; `404` = not in your library |
 | `PATCH` | `/library/{id}` | `api:write` | Rename the entry |
 | `DELETE` | `/library/{id}` | `api:write` | Remove from the library; `409 conflict` for your upload: delete it on its page |
+| `GET` | `/collections` | `api:read` | Your collections (100 at most), by name |
+| `POST` | `/collections` | `api:write` | `{"name"}`: `201` new; `200` with the existing one when a collection has the name in any case; `409` past 100 |
+| `PATCH` | `/collections/{id}` | `api:write` | `{"name"}`: rename (a change of case too); `409` when another collection has the name |
+| `DELETE` | `/collections/{id}` | `api:write` | Delete the collection; its items stay in the library |
+| `POST` | `/collections/{id}/items` | `api:write` | `{"resource_ids": [1–1000 ids]}`: `{added, items_count, not_in_library}` |
+| `DELETE` | `/collections/{id}/items/{resource_id}` | `api:write` | Take the item out of the collection, not out of the library |
 | `GET` | `/vault` | `api:read` | Points, content counters, pledges |
 | `POST` | `/vault/pledges` | `api:write` | Pledge to a resource. Pledging an upload closes it for writing for good; its pledge cannot be removed through the API — delete the upload on the site to get the points back. Files that are not fully uploaded yet are dropped. A link (a resource of the link class) answers 422 `link_vault` where this server makes no copies of links (`LINK_VAULT` off), `link_insecure` for a link read over http; any other link, a clip without a strong validator included, is pledged as a torrent is, VP by its size |
 | `GET` | `/vault/pledges/{id}` | `api:read` | One pledge, with transfer status and progress |
@@ -146,8 +152,8 @@ it; a client that does not know a reason acts on the code alone.
 | `unauthorized` | 401 | No key, or a key nobody owns |
 | `forbidden` | 403 | Wrong scope, or the plan does not allow it |
 | `payment_required` | 402 | Free plan |
-| `not_found` | 404 | No such resource, file or library entry |
-| `conflict` | 409 | Pledge already exists, is still frozen, or belongs to an upload (delete the upload to get the points back), or the upload has no finished files yet |
+| `not_found` | 404 | No such resource, file, library entry or collection |
+| `conflict` | 409 | Pledge already exists, is still frozen, or belongs to an upload (delete the upload to get the points back), or the upload has no finished files yet; another collection has the name, or there are 100 collections already |
 | `bad_request` | 400 | Malformed body or query |
 | `private_torrent` | 403 / 422 | A private torrent you may not use. `reason`: `sign_in` (only a signed-in user who added it with their own tracker can play it), `no_record` (you have not added it with your own tracker: store its `.torrent` or a magnet with your tracker), `token_in_query`. `POST /vault/pledges` answers it 422 with `no_record` |
 | `private_torrent_file` | 403 | A private torrent's `.torrent` is never served, not even to a user who may play it |
@@ -246,10 +252,51 @@ source serves now. web-ui reads the field through its own type
 ## Library
 
 `type` maps onto the same queries the library UI's tabs use
-(`models.GetLibrary{,Movie,Series}TorrentList`), so `movies` means exactly what
-the Movies tab shows: a torrent with at least one recognized film. Classification
-comes from enrichment, which runs in the background after `POST /library` — a
-torrent added a second ago is real, listed under `all`, and not yet a "movie".
+(`models.GetLibrary{,Movie,Series}TorrentList`, `models.LibraryKind`), so
+`movies` means exactly what the Movies tab shows: a torrent with at least one
+recognized film. Classification comes from enrichment, which runs in the
+background after `POST /library` — a torrent added a second ago is real, listed
+under `all`, and not yet a "movie".
+
+The eight types are the site's two groups of tabs
+([library.md](library.md), design library-collections-2026-12-12 §3.1):
+
+| Group | `type` | Lists | Item field |
+|-------|--------|-------|------------|
+| Source | `all` | every item | |
+| | `torrents` | neither an upload nor a link | `source: torrent` |
+| | `uploads` | your uploads | `source: upload` |
+| | `links` | links, clips among them | `source: link` |
+| Media | `movies` | a recognized film, not a clip — one row per film of a pack | `media: movie` |
+| | `series` | a recognized show, neither a clip nor a film | `media: series` |
+| | `clips` | a link to a video of a post | `media: clip` |
+| | `other` | the rest: not enriched yet, no media, music, books, a direct link | `media: other` |
+
+`source` comes from the id's prefix, `media` from one SQL expression
+(`models.mediaExpr`) built from the same three predicates the tabs select
+with, in their priority clip > movie > series > other — so an item's `media`
+names the one Media type it is listed under, and the API cannot disagree with
+the site (`TestListLibraryTypesAgreeWithSections`, `TestLibraryMediaPartition`).
+`year`, `rating` and `watched` stay movies/series only; anything else with them
+is `400` as before.
+
+**Both sets are open.** A client reads a `media` it does not know as `other`.
+The promise for all of `/v1`: `type=other` never narrows. A later "Audio"
+arrives as `media=audio` and stays inside `type=other`; narrowing `other`
+would silently drop items from existing clients, and a breaking change moves
+the version prefix (see the reference's description).
+
+Every item also carries `collections`: the ids of your collections holding
+it, by name, `[]` when none — never `null`. `media` and `collections` cost one
+query per page (`models.GetLibraryLabels`), not one per item; `GET`, `POST` and
+`PATCH /library/{id}` answer with the same shape.
+
+`collection=<id>` narrows any `type` to one of your collections. It is a
+filter: `sort`, `watched`, `limit` and `offset` work as without it, `sort=recent`
+still orders by when the item was added to the library (its `added_at`), and
+`items_count` counts what is left. The answer echoes `collection`. An id that
+is not one of your collections — someone else's, a deleted one, not a UUID —
+answers `404`.
 
 Paging is done in memory. Those queries have no `LIMIT` (the UI reads the whole
 list to render counts), and a library large enough for that to matter does not
@@ -273,6 +320,70 @@ Membership is resolved with `models.GetLibraryByResourceID`, which returns nil
 for both "no such row" and "someone else's row". The API must not distinguish
 them: the difference is not the caller's business, and answering differently
 would confirm that another account holds a given infohash.
+
+## Collections
+
+A collection is a private, flat, named set of your library items
+([library.md](library.md), "Collections"); an item is a whole library entry
+and may be in any number of them. The endpoints call the models the site's
+forms call (`models/collection.go`), so the name rules, the limit of 100 and
+the scope to your own collections are the same on the site, in WebDAV and
+here.
+
+- **`{id}` is a UUID.** Anything else is `404` before the database is asked.
+  Someone else's collection and one that does not exist answer the same `404`
+  everywhere, `GET /library?collection=` included.
+- **Names.** 1–64 characters after trimming the spaces around them; no `/`,
+  `\`, control characters, leading dot, trailing dot or space. `400` says
+  which rule in `message`. Names that differ only in case are one
+  collection: `kids` and `Kids` are the same `name_key`.
+- **`POST /collections` is idempotent by name**, as `POST /library` is by
+  id: a name a collection has already, in any case, answers `200` with that
+  collection, unchanged; only a new one answers `201`. A new one past 100
+  answers `409`; an existing name past 100 still answers `200`.
+- **`PATCH /collections/{id}`** renames; a change of case alone renames too.
+  Items stay: they belong to the id, not to the name.
+- **Deleting** a collection, or taking an item out of one, never touches the
+  library. `DELETE /collections/{id}/items/{resource_id}` is not idempotent,
+  as `DELETE /library/{id}` is not: an item that is not in it answers `404`.
+- **`POST /collections/{id}/items`** takes 1–1000 ids (`400` for none, more,
+  or one that is not 40 hex once lower-cased), puts in those that are in your
+  library in one `INSERT … SELECT FROM library ON CONFLICT DO NOTHING`, and
+  answers `added` (new in the collection), `items_count` (in it now) and
+  `not_in_library` (the ids that are not in your library, someone else's
+  included, in the order sent). Adding again is safe: `added: 0`.
+- **No `PUT`** and no `GET /collections/{id}`: the list holds 100 at most.
+- **Metric:** `webui_collection_ops_total{surface="api"}` counts `list`
+  (`GET /collections` and a `GET /library?collection=`), `create` (a new one
+  only), `rename`, `delete`, `add`, `remove` ([metrics.md](metrics.md)).
+
+```
+KEY=<from the profile page>
+API=https://api.webtor.io/v1
+curl -H "Authorization: Bearer $KEY" "$API/collections"
+curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+     -d '{"name":"Kids"}' "$API/collections"                 # 201, or 200 with the existing one
+C=<id from the answer>
+curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+     -d '{"resource_ids":["08ada5a7a6183aae1e09d831df6748d566095a10"]}' "$API/collections/$C/items"
+curl -H "Authorization: Bearer $KEY" "$API/library?collection=$C&type=movies"
+curl -H "Authorization: Bearer $KEY" -X PATCH -H 'Content-Type: application/json' \
+     -d '{"name":"Family"}' "$API/collections/$C"
+curl -H "Authorization: Bearer $KEY" -X DELETE "$API/collections/$C/items/08ada5a7a6183aae1e09d831df6748d566095a10"
+curl -H "Authorization: Bearer $KEY" -X DELETE "$API/collections/$C"   # the items stay in the library
+```
+
+A library listed by type straight into a collection, a page at a time
+(`jq` for the ids):
+
+```
+curl -s -H "Authorization: Bearer $KEY" "$API/library?type=movies&limit=1000" \
+  | jq '{resource_ids: [.items[].resource_id] | unique}' \
+  | curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d @- "$API/collections/$C/items"
+```
+
+`unique` because `type=movies` lists a pack once per film; the insert would
+absorb the repeats, but they count against the 1000.
 
 ## Vault pledge status
 
@@ -443,6 +554,10 @@ the GDPR export already covers (`docs/data_export.md`).
 - `handlers/api/handler_test.go` — the authorize matrix (anonymous, unknown key,
   free plan, missing write scope, foreign scope) and that the docs actually
   serve the spec under the named instance.
+- `handlers/api/collections_test.go` — every collection endpoint against
+  Postgres, someone else's collection on each, the limit, idempotent create,
+  bulk add with repeats and foreign ids, the guards that answer before the
+  database, and `type=` against the site's own sections for one fixture.
 
 Manual smoke test against a local instance:
 

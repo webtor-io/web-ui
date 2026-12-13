@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -12,6 +13,7 @@ import (
 	restapi "github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/libapi"
+	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -23,27 +25,37 @@ import (
 //	@Description
 //	@Description	`type` filters the same way the library tabs do: `movies` and `series` mean a torrent or upload with
 //	@Description	at least one recognized film or show, which is decided by enrichment — one added a moment ago may
-//	@Description	not be classified yet and shows up only under `all`. There is no type for uploads: `all` lists them.
+//	@Description	not be classified yet and shows up under `other` until it is.
+//	@Description
+//	@Description	The types come in the tabs' two groups. By source: `all`, `torrents`, `uploads`, `links` (clips are
+//	@Description	links) — an item's `source`. By media, where every item is in exactly one: `movies`, `series`,
+//	@Description	`clips`, `other` — an item's `media`. `other` is everything that is neither a clip nor a film nor a
+//	@Description	show, and stays so for as long as `/v1` lasts: a `media` value added later, one a client does not
+//	@Description	know, is listed under it.
+//	@Description
+//	@Description	`collection` narrows any of them to the items of one of your collections; it answers `404` for an id
+//	@Description	that is not one of your collections.
 //	@Tags			library
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			type	query		string	false	"Filter"	Enums(all, movies, series)	default(all)
-//	@Param			sort	query		string	false	"Sort order; year and rating need type=movies or type=series"	Enums(recent, name, year, rating)		default(recent)
-//	@Param			watched	query		string	false	"Watched filter; needs type=movies or type=series"	Enums(all, watched, unwatched)		default(all)
-//	@Param			limit	query		int		false	"Page size (default 100, max 1000)"
-//	@Param			offset	query		int		false	"Page offset"
-//	@Success		200		{object}	libapi.LibraryListResponse
-//	@Failure		400		{object}	libapi.ErrorResponse
-//	@Failure		401		{object}	libapi.ErrorResponse
-//	@Failure		402		{object}	libapi.ErrorResponse
-//	@Failure		429		{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait"
+//	@Param			type		query		string	false	"Filter"	Enums(all, torrents, uploads, links, movies, series, clips, other)	default(all)
+//	@Param			sort		query		string	false	"Sort order; year and rating need type=movies or type=series"	Enums(recent, name, year, rating)		default(recent)
+//	@Param			watched		query		string	false	"Watched filter; needs type=movies or type=series"	Enums(all, watched, unwatched)		default(all)
+//	@Param			collection	query		string	false	"Only the items of this collection (its id)"	format(uuid)
+//	@Param			limit		query		int		false	"Page size (default 100, max 1000)"
+//	@Param			offset		query		int		false	"Page offset"
+//	@Success		200			{object}	libapi.LibraryListResponse
+//	@Failure		400			{object}	libapi.ErrorResponse
+//	@Failure		401			{object}	libapi.ErrorResponse
+//	@Failure		402			{object}	libapi.ErrorResponse
+//	@Failure		404			{object}	libapi.ErrorResponse	"`collection` is not one of your collections"
+//	@Failure		429			{object}	libapi.ErrorResponse	"Too many requests with this key — the `Retry-After` header says how long to wait"
 //	@Router			/library [get]
 func (s *Handler) listLibrary(c *gin.Context) {
 	typ := c.DefaultQuery("type", libapi.LibraryTypeAll)
-	switch typ {
-	case libapi.LibraryTypeAll, libapi.LibraryTypeMovies, libapi.LibraryTypeSeries:
-	default:
-		s.abort(c, libapi.NewError(http.StatusBadRequest, libapi.CodeBadRequest, "type must be all, movies or series", nil))
+	if _, rows := libraryKinds[typ]; !rows && typ != libapi.LibraryTypeMovies && typ != libapi.LibraryTypeSeries {
+		s.abort(c, libapi.NewError(http.StatusBadRequest, libapi.CodeBadRequest,
+			"type must be all, torrents, uploads, links, movies, series, clips or other", nil))
 		return
 	}
 	sort := c.DefaultQuery("sort", libapi.LibrarySortRecent)
@@ -82,6 +94,14 @@ func (s *Handler) listLibrary(c *gin.Context) {
 		s.abort(c, err)
 		return
 	}
+	colRaw := c.Query("collection")
+	var colID uuid.UUID
+	if colRaw != "" {
+		if colID, err = collectionParam(colRaw); err != nil {
+			s.abort(c, err)
+			return
+		}
+	}
 
 	db, err := s.db()
 	if err != nil {
@@ -89,10 +109,24 @@ func (s *Handler) listLibrary(c *gin.Context) {
 		return
 	}
 	u := auth.GetUserFromContext(c)
-	rows, lerr := loadLibrary(c.Request.Context(), db, u.ID, typ, sort, watched)
+	ctx := c.Request.Context()
+	// A filter, not an order: the list keeps type's rows and sort, minus
+	// those outside the collection. Nil when not filtering.
+	var in map[string]bool
+	if colRaw != "" {
+		if in, err = collectionMembers(ctx, db, u.ID, colID); err != nil {
+			s.abort(c, err)
+			return
+		}
+	}
+	rows, lerr := loadLibrary(ctx, db, u.ID, typ, sort, watched)
 	if lerr != nil {
 		s.abort(c, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to load the library", lerr))
 		return
+	}
+	if in != nil {
+		rows = slices.DeleteFunc(rows, func(l *models.Library) bool { return !in[l.ResourceID] })
+		metrics.CollectionOp(metrics.CollectionSurfaceAPI, "list")
 	}
 
 	res := &libapi.LibraryListResponse{
@@ -109,11 +143,17 @@ func (s *Handler) listLibrary(c *gin.Context) {
 			return watched
 		}(),
 	}
+	if colRaw != "" {
+		res.Collection = colID.String()
+	}
 	// Paged in memory: the underlying queries are the library UI's, which read
 	// the whole list to render counts, and a library big enough for that to
 	// matter does not exist yet. Worth revisiting the day it does.
-	for i := res.Offset; i < len(rows) && len(res.Items) < res.Limit; i++ {
-		res.Items = append(res.Items, libapi.NewLibraryItem(rows[i]))
+	start := min(res.Offset, len(rows))
+	page := rows[start : start+min(res.Limit, len(rows)-start)]
+	if res.Items, err = libraryItems(ctx, db, u.ID, page...); err != nil {
+		s.abort(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, res)
 }
@@ -139,7 +179,7 @@ func (s *Handler) getLibraryItem(c *gin.Context) {
 		s.abort(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, libapi.NewLibraryItem(l))
+	s.writeLibraryItem(c, http.StatusOK, l)
 }
 
 // addLibrary godoc
@@ -195,7 +235,7 @@ func (s *Handler) addLibrary(c *gin.Context) {
 		return
 	}
 	if existing != nil {
-		c.JSON(http.StatusOK, libapi.NewLibraryItem(existing))
+		s.writeLibraryItem(c, http.StatusOK, existing)
 		return
 	}
 
@@ -233,7 +273,7 @@ func (s *Handler) addLibrary(c *gin.Context) {
 			"the entry was added but could not be read back", derr))
 		return
 	}
-	c.JSON(http.StatusCreated, libapi.NewLibraryItem(created))
+	s.writeLibraryItem(c, http.StatusCreated, created)
 }
 
 // renameLibrary godoc
@@ -281,7 +321,7 @@ func (s *Handler) renameLibrary(c *gin.Context) {
 		s.abort(c, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to rename", derr))
 		return
 	}
-	c.JSON(http.StatusOK, libapi.NewLibraryItem(l))
+	s.writeLibraryItem(c, http.StatusOK, l)
 }
 
 // deleteLibrary godoc
@@ -360,6 +400,54 @@ func (s *Handler) db() (*pg.DB, *libapi.Error) {
 	return db, nil
 }
 
+// writeLibraryItem answers with one row in the wire shape.
+func (s *Handler) writeLibraryItem(c *gin.Context, status int, l *models.Library) {
+	db, err := s.db()
+	if err != nil {
+		s.abort(c, err)
+		return
+	}
+	items, err := libraryItems(c.Request.Context(), db, auth.GetUserFromContext(c).ID, l)
+	if err != nil {
+		s.abort(c, err)
+		return
+	}
+	c.JSON(status, items[0])
+}
+
+// libraryItems is rows in the wire shape, labelled in one query for all of
+// them: a page costs one query more than its rows, not one per row.
+func libraryItems(ctx context.Context, db *pg.DB, userID uuid.UUID, rows ...*models.Library) ([]libapi.LibraryItem, *libapi.Error) {
+	items := make([]libapi.LibraryItem, 0, len(rows))
+	if len(rows) == 0 {
+		return items, nil
+	}
+	ids := make([]string, len(rows))
+	for i, l := range rows {
+		ids[i] = l.ResourceID
+	}
+	labels, err := models.GetLibraryLabels(ctx, db, userID, ids)
+	if err != nil {
+		return nil, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to load the library", err)
+	}
+	for _, l := range rows {
+		items = append(items, libapi.NewLibraryItem(l, labels[l.ResourceID]))
+	}
+	return items, nil
+}
+
+// libraryKinds are the types that list rows, by the site's own sections
+// (handlers/library getLibraryList): the same models.LibraryKind, so the same
+// predicate. movies and series list rows through their own queries.
+var libraryKinds = map[string]models.LibraryKind{
+	libapi.LibraryTypeAll:      models.LibraryAll,
+	libapi.LibraryTypeTorrents: models.LibraryTorrents,
+	libapi.LibraryTypeUploads:  models.LibraryUploads,
+	libapi.LibraryTypeLinks:    models.LibraryLinks,
+	libapi.LibraryTypeClips:    models.LibraryClips,
+	libapi.LibraryTypeOther:    models.LibraryOther,
+}
+
 func loadLibrary(ctx context.Context, db *pg.DB, userID uuid.UUID, typ string, sort string, watched string) ([]*models.Library, error) {
 	st := models.SortTypeRecentlyAdded
 	switch sort {
@@ -379,7 +467,7 @@ func loadLibrary(ctx context.Context, db *pg.DB, userID uuid.UUID, typ string, s
 	case libapi.LibraryTypeSeries:
 		return models.GetLibrarySeriesTorrentList(ctx, db, userID, st, watched)
 	default:
-		return models.GetLibraryTorrentsList(ctx, db, userID, st, models.LibraryAll)
+		return models.GetLibraryTorrentsList(ctx, db, userID, st, libraryKinds[typ])
 	}
 }
 

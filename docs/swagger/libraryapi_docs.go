@@ -15,6 +15,400 @@ const docTemplatelibraryapi = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/collections": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every collection of the account (100 at most, so there is no paging), ordered by name regardless of\ncase. A collection is private: nobody else can see it, and there is no way to share one.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "collections"
+                ],
+                "summary": "List your collections",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.CollectionListResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Idempotent by name: when one of your collections already has the name, in any case, it answers\n` + "`" + `200` + "`" + ` with that collection and changes nothing; only a new collection answers ` + "`" + `201` + "`" + `. An account\nhas 100 collections at most: a new one past that answers ` + "`" + `409` + "`" + `.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "collections"
+                ],
+                "summary": "Create a collection",
+                "parameters": [
+                    {
+                        "description": "Name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/libapi.CollectionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A collection with this name exists already",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.Collection"
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.Collection"
+                        }
+                    },
+                    "400": {
+                        "description": "The name is refused; ` + "`" + `message` + "`" + ` says why",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "You have 100 collections already",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/collections/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes the collection and nothing else: its items stay in your library, and in your other\ncollections.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "collections"
+                ],
+                "summary": "Delete a collection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Collection id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The items stay: they belong to the collection's id, not to its name. A change of case only\n(` + "`" + `kids` + "`" + ` → ` + "`" + `Kids` + "`" + `) renames; another collection's name, in any case, answers ` + "`" + `409` + "`" + `.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "collections"
+                ],
+                "summary": "Rename a collection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Collection id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/libapi.CollectionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.Collection"
+                        }
+                    },
+                    "400": {
+                        "description": "The name is refused; ` + "`" + `message` + "`" + ` says why",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Another collection has this name",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/collections/{id}/items": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes 1 to 1000 ids of your library items in one request. Idempotent: an item already in the\ncollection is left as it is, and ` + "`" + `added` + "`" + ` counts only the new ones. An id that is not in your\nlibrary is not added and comes back in ` + "`" + `not_in_library` + "`" + ` — add it to the library first\n(` + "`" + `POST /library` + "`" + `).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "collections"
+                ],
+                "summary": "Put library items into a collection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Collection id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Items to put in",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/libapi.CollectionItemsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.CollectionItemsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "No ids, more than 1000, or one that is not a resource id",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/collections/{id}/items/{resource_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only out of the collection: the item stays in your library and in your other collections. Not\nidempotent, as ` + "`" + `DELETE /library/{resource_id}` + "`" + `: an item that is not in the collection answers ` + "`" + `404` + "`" + `.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "collections"
+                ],
+                "summary": "Take an item out of a collection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Collection id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "description": "Resource id",
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Taken out"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such collection, or the item is not in it",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests with this key — the ` + "`" + `Retry-After` + "`" + ` header says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/device/code": {
             "post": {
                 "description": "For devices without a browser (CLI, TV): returns a ` + "`" + `user_code` + "`" + ` for the person and a secret\n` + "`" + `device_code` + "`" + ` for the machine. Show ` + "`" + `user_code` + "`" + ` and send the person to ` + "`" + `verification_uri` + "`" + `\n(or render ` + "`" + `verification_uri_complete` + "`" + ` as a QR code / link), then poll ` + "`" + `POST /device/token` + "`" + `\nevery ` + "`" + `interval` + "`" + ` seconds until the code expires or the key arrives.\n\nNo authentication — this is how a device obtains its key in the first place. The optional\n` + "`" + `name` + "`" + ` labels the issued key in the profile's device list.",
@@ -113,7 +507,7 @@ const docTemplatelibraryapi = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The torrents and uploads saved to the account, newest first by default.\n\n` + "`" + `type` + "`" + ` filters the same way the library tabs do: ` + "`" + `movies` + "`" + ` and ` + "`" + `series` + "`" + ` mean a torrent or upload with\nat least one recognized film or show, which is decided by enrichment — one added a moment ago may\nnot be classified yet and shows up only under ` + "`" + `all` + "`" + `. There is no type for uploads: ` + "`" + `all` + "`" + ` lists them.",
+                "description": "The torrents and uploads saved to the account, newest first by default.\n\n` + "`" + `type` + "`" + ` filters the same way the library tabs do: ` + "`" + `movies` + "`" + ` and ` + "`" + `series` + "`" + ` mean a torrent or upload with\nat least one recognized film or show, which is decided by enrichment — one added a moment ago may\nnot be classified yet and shows up under ` + "`" + `other` + "`" + ` until it is.\n\nThe types come in the tabs' two groups. By source: ` + "`" + `all` + "`" + `, ` + "`" + `torrents` + "`" + `, ` + "`" + `uploads` + "`" + `, ` + "`" + `links` + "`" + ` (clips are\nlinks) — an item's ` + "`" + `source` + "`" + `. By media, where every item is in exactly one: ` + "`" + `movies` + "`" + `, ` + "`" + `series` + "`" + `,\n` + "`" + `clips` + "`" + `, ` + "`" + `other` + "`" + ` — an item's ` + "`" + `media` + "`" + `. ` + "`" + `other` + "`" + ` is everything that is neither a clip nor a film nor a\nshow, and stays so for as long as ` + "`" + `/v1` + "`" + ` lasts: a ` + "`" + `media` + "`" + ` value added later, one a client does not\nknow, is listed under it.\n\n` + "`" + `collection` + "`" + ` narrows any of them to the items of one of your collections; it answers ` + "`" + `404` + "`" + ` for an id\nthat is not one of your collections.",
                 "produces": [
                     "application/json"
                 ],
@@ -125,8 +519,13 @@ const docTemplatelibraryapi = `{
                     {
                         "enum": [
                             "all",
+                            "torrents",
+                            "uploads",
+                            "links",
                             "movies",
-                            "series"
+                            "series",
+                            "clips",
+                            "other"
                         ],
                         "type": "string",
                         "default": "all",
@@ -157,6 +556,13 @@ const docTemplatelibraryapi = `{
                         "default": "all",
                         "description": "Watched filter; needs type=movies or type=series",
                         "name": "watched",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Only the items of this collection (its id)",
+                        "name": "collection",
                         "in": "query"
                     },
                     {
@@ -193,6 +599,12 @@ const docTemplatelibraryapi = `{
                     },
                     "402": {
                         "description": "Payment Required",
+                        "schema": {
+                            "$ref": "#/definitions/libapi.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "` + "`" + `collection` + "`" + ` is not one of your collections",
                         "schema": {
                             "$ref": "#/definitions/libapi.ErrorResponse"
                         }
@@ -1342,6 +1754,95 @@ const docTemplatelibraryapi = `{
                 }
             }
         },
+        "libapi.Collection": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-02T15:04:05Z"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+                },
+                "items_count": {
+                    "description": "ItemsCount is how many library items the collection holds.",
+                    "type": "integer",
+                    "example": 12
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Kids"
+                }
+            }
+        },
+        "libapi.CollectionItemsRequest": {
+            "type": "object",
+            "required": [
+                "resource_ids"
+            ],
+            "properties": {
+                "resource_ids": {
+                    "description": "ResourceIDs are 1 to 1000 ids of your library items.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "08ada5a7a6183aae1e09d831df6748d566095a10"
+                    ]
+                }
+            }
+        },
+        "libapi.CollectionItemsResponse": {
+            "type": "object",
+            "properties": {
+                "added": {
+                    "description": "Added is how many items were not in the collection yet.",
+                    "type": "integer",
+                    "example": 2
+                },
+                "items_count": {
+                    "description": "ItemsCount is how many items the collection holds now.",
+                    "type": "integer",
+                    "example": 14
+                },
+                "not_in_library": {
+                    "description": "NotInLibrary are the ids sent that are not in your library, in the\norder sent: nothing was done with them. Empty, never null.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "libapi.CollectionListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/libapi.Collection"
+                    }
+                },
+                "items_count": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "libapi.CollectionRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "example": "Kids"
+                }
+            }
+        },
         "libapi.DeviceCodeRequest": {
             "type": "object",
             "properties": {
@@ -1455,9 +1956,24 @@ const docTemplatelibraryapi = `{
                     "type": "string",
                     "example": "2026-01-02T15:04:05Z"
                 },
+                "collections": {
+                    "description": "Collections are the ids of your collections that hold the item,\nordered by their names; empty, never null, when none does.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+                    ]
+                },
                 "files_count": {
                     "type": "integer",
                     "example": 3
+                },
+                "media": {
+                    "description": "Media is the one Media section the item is in: movie, series, clip or\nother — type=movies|series|clips|other. An open set: a value a client\ndoes not know reads as other, and type=other keeps listing it for as\nlong as /v1 lasts.",
+                    "type": "string",
+                    "example": "movie"
                 },
                 "name": {
                     "description": "Name is the library name, which the user may have renamed; it starts as\nthe torrent name.",
@@ -1472,12 +1988,22 @@ const docTemplatelibraryapi = `{
                 "size": {
                     "type": "integer",
                     "example": 734003200
+                },
+                "source": {
+                    "description": "Source is where the item came from, by its id: torrent, upload or link\n(a clip is a link) — the type=torrents|uploads|links it is listed\nunder. An open set.",
+                    "type": "string",
+                    "example": "torrent"
                 }
             }
         },
         "libapi.LibraryListResponse": {
             "type": "object",
             "properties": {
+                "collection": {
+                    "description": "Collection echoes the collection the list is narrowed to; omitted when\nnot filtering.",
+                    "type": "string",
+                    "example": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+                },
                 "items": {
                     "type": "array",
                     "items": {
@@ -2135,6 +2661,10 @@ const docTemplatelibraryapi = `{
         {
             "description": "The torrents saved to your account — the library WebDAV and S3 mount.",
             "name": "library"
+        },
+        {
+            "description": "Your private sets of library items — the collections/ folder WebDAV mounts.",
+            "name": "collections"
         },
         {
             "description": "Vault Points and the pledges that keep content available long-term.",
