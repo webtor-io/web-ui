@@ -2629,5 +2629,32 @@
     "library.applyFilters": "Anwenden",
     "library.media.emptyHint": "Filme und Serien erscheinen, sobald sie in deiner Bibliothek erkannt werden.",
     "library.other.emptyHint": "Alles in deiner Bibliothek ist ein Film, eine Serie oder ein Clip.",
-    "support.linkAccepted": "Beschwerde eingegangen; wenn die Adresse bei Webtor vorhanden ist, wird die Ressource geprüft."
+    "support.linkAccepted": "Beschwerde eingegangen; wenn die Adresse bei Webtor vorhanden ist, wird die Ressource geprüft.",
+    "library.group.collections": "Sammlungen",
+    "library.collections": "Alle Sammlungen",
+    "library.collections.name": "Name der Sammlung",
+    "library.collections.create": "Erstellen",
+    "library.collections.toCollection": "Zur Sammlung",
+    "library.collections.items": {
+        "one": "{{.Count}} Eintrag",
+        "other": "{{.Count}} Einträge"
+    },
+    "library.collections.actions": "„{{.Name}}“ umbenennen oder löschen",
+    "library.collections.rename": "Umbenennen",
+    "library.collections.delete": "Sammlung löschen",
+    "library.collections.deleteConfirm": "„{{.Name}}“ löschen? Die Einträge bleiben in deiner Bibliothek.",
+    "library.collections.empty": "Noch keine Sammlungen",
+    "library.collections.emptyHint": "Ordne Einträge deiner Bibliothek in eigene Sammlungen. Ein Eintrag kann in mehreren liegen; nimmst du ihn aus einer Sammlung, bleibt er in der Bibliothek.",
+    "library.collections.emptyCollection": "Diese Sammlung ist leer",
+    "library.collections.emptyCollectionHint": "Wähle auf einem beliebigen Tab der Bibliothek Einträge aus und dann „Zur Sammlung“ – oder nutze das Feld auf der Seite eines Eintrags.",
+    "library.collections.removeFromCollection": "Aus Sammlung entfernen",
+    "library.collections.removeConfirm": "Auswahl aus dieser Sammlung entfernen? In deiner Bibliothek bleibt sie.",
+    "library.collections.removeFrom": "Aus „{{.Name}}“ entfernen",
+    "library.collections.err.empty": "Gib einen Namen für die Sammlung ein.",
+    "library.collections.err.long": "Der Name einer Sammlung darf höchstens 64 Zeichen lang sein.",
+    "library.collections.err.char": "Der Name einer Sammlung darf kein / oder \\ und keine Steuerzeichen enthalten.",
+    "library.collections.err.edge": "Der Name einer Sammlung darf nicht mit einem Punkt beginnen und nicht mit einem Punkt oder Leerzeichen enden.",
+    "library.collections.err.limit": "Du hast 100 Sammlungen, mehr geht nicht. Lösche eine, um eine neue anzulegen.",
+    "library.collections.err.taken": "Eine andere Sammlung heißt schon so.",
+    "toast.addedToCollection": "Zur Sammlung hinzugefügt"
 }

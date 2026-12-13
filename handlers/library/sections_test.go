@@ -78,7 +78,8 @@ var (
 )
 
 // The first row has a button per group, the open tab's group marked; the
-// second row the tabs of that group alone, the open one marked.
+// second row the tabs of that group alone, the open one marked. Collections
+// is a group of its own, after Source and Media.
 func TestLibraryMenuGroupFromSection(t *testing.T) {
 	all := models.LibraryCounts{All: 9, Torrents: 3, Uploads: 1, Links: 2, Movies: 4, Series: 1, Clips: 1, Other: 2}
 	source := []string{"/lib/", "/lib/torrents", "/lib/uploads", "/lib/links"}
@@ -94,11 +95,12 @@ func TestLibraryMenuGroupFromSection(t *testing.T) {
 		{shared.SectionTypeMovies, "/lib/movies", media, "/lib/movies"},
 		{shared.SectionTypeClips, "/lib/movies", media, "/lib/clips"},
 		{shared.SectionTypeOther, "/lib/movies", media, "/lib/other"},
+		{shared.SectionTypeCollections, "/lib/collections", []string{"/lib/collections"}, "/lib/collections"},
 	} {
 		out := renderMenu(t, c.section, all)
 		groups := groupRe.FindAllStringSubmatch(out, -1)
-		if len(groups) != 2 || groups[0][1] != "/lib/" || groups[0][3] != "Source" || groups[1][1] != "/lib/movies" || groups[1][3] != "Media" {
-			t.Fatalf("%s: groups %q, want Source → /lib/ and Media → /lib/movies", c.section, groups)
+		if len(groups) != 3 || groups[0][1] != "/lib/" || groups[0][3] != "Source" || groups[1][1] != "/lib/movies" || groups[1][3] != "Media" || groups[2][1] != "/lib/collections" || groups[2][3] != "Collections" {
+			t.Fatalf("%s: groups %q, want Source → /lib/, Media → /lib/movies, Collections → /lib/collections", c.section, groups)
 		}
 		for _, g := range groups {
 			if (g[2] != "") != (g[1] == c.group) {
@@ -127,7 +129,7 @@ func TestLibraryMenuGroupFromSection(t *testing.T) {
 			t.Errorf("%s counts %q, want %s", name, got[name], want)
 		}
 	}
-	if ru := render(t, withUploads(parseLibrary(t), true), `{{ template "library/groups" . }}`, &web.Context{Lang: "ru", Path: "/ru/lib/", Data: &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}}}); !strings.Contains(ru, ">Источник</a>") || !strings.Contains(ru, ">Медиа</a>") || !strings.Contains(ru, `href="/ru/lib/movies"`) {
+	if ru := render(t, withUploads(parseLibrary(t), true), `{{ template "library/groups" . }}`, &web.Context{Lang: "ru", Path: "/ru/lib/", Data: &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}}}); !strings.Contains(ru, ">Источник</a>") || !strings.Contains(ru, ">Медиа</a>") || !strings.Contains(ru, ">Коллекции</a>") || !strings.Contains(ru, `href="/ru/lib/movies"`) || !strings.Contains(ru, `href="/ru/lib/collections"`) {
 		t.Errorf("ru groups: %s", ru)
 	}
 }
@@ -273,7 +275,7 @@ func TestLibraryGroupLeadsToFirstTabWithRows(t *testing.T) {
 	} {
 		for _, section := range []shared.SectionType{shared.SectionTypeAll, shared.SectionTypeClips} {
 			groups := groupRe.FindAllStringSubmatch(renderMenu(t, section, c.counts), -1)
-			if len(groups) != 2 || groups[0][1] != "/lib/" || groups[1][1] != c.media {
+			if len(groups) != 3 || groups[0][1] != "/lib/" || groups[1][1] != c.media || groups[2][1] != "/lib/collections" {
 				t.Errorf("%s %+v: groups %q, want Source → /lib/ and Media → %s", section, c.counts, groups, c.media)
 			}
 		}
@@ -317,7 +319,7 @@ func TestLibraryGroupSwitchNeutral(t *testing.T) {
 		t.Error("the group switch is not a full-width join on a phone")
 	}
 	segs := regexp.MustCompile(`<a class="(btn join-item [^"]*)" href="[^"]*"( aria-current="true")?`).FindAllStringSubmatch(out, -1)
-	if len(segs) != 2 {
+	if len(segs) != 3 {
 		t.Fatalf("%d group segments", len(segs))
 	}
 	for _, s := range segs {

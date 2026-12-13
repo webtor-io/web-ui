@@ -2637,5 +2637,32 @@
     "library.applyFilters": "Aplicar",
     "library.media.emptyHint": "Filmes e séries aparecem quando são reconhecidos na sua biblioteca.",
     "library.other.emptyHint": "Tudo na sua biblioteca é filme, série ou clipe.",
-    "support.linkAccepted": "Denúncia recebida; se o endereço estiver no Webtor, o recurso será analisado."
+    "support.linkAccepted": "Denúncia recebida; se o endereço estiver no Webtor, o recurso será analisado.",
+    "library.group.collections": "Coleções",
+    "library.collections": "Todas as coleções",
+    "library.collections.name": "Nome da coleção",
+    "library.collections.create": "Criar",
+    "library.collections.toCollection": "Adicionar à coleção",
+    "library.collections.items": {
+        "one": "{{.Count}} item",
+        "other": "{{.Count}} itens"
+    },
+    "library.collections.actions": "Renomear ou excluir “{{.Name}}”",
+    "library.collections.rename": "Renomear",
+    "library.collections.delete": "Excluir coleção",
+    "library.collections.deleteConfirm": "Excluir “{{.Name}}”? Os itens continuam na sua biblioteca.",
+    "library.collections.empty": "Nenhuma coleção ainda",
+    "library.collections.emptyHint": "Agrupe itens da sua biblioteca em coleções suas. Um item pode estar em várias; tirado de uma coleção, ele continua na biblioteca.",
+    "library.collections.emptyCollection": "Esta coleção está vazia",
+    "library.collections.emptyCollectionHint": "Selecione itens em qualquer aba da biblioteca e escolha “Adicionar à coleção”, ou use o campo na página de um item.",
+    "library.collections.removeFromCollection": "Tirar da coleção",
+    "library.collections.removeConfirm": "Tirar a seleção desta coleção? Ela continua na sua biblioteca.",
+    "library.collections.removeFrom": "Tirar de “{{.Name}}”",
+    "library.collections.err.empty": "Digite um nome para a coleção.",
+    "library.collections.err.long": "O nome de uma coleção pode ter no máximo 64 caracteres.",
+    "library.collections.err.char": "O nome de uma coleção não pode conter / nem \\ nem caracteres de controle.",
+    "library.collections.err.edge": "O nome de uma coleção não pode começar com ponto nem terminar com ponto ou espaço.",
+    "library.collections.err.limit": "Você já tem 100 coleções, o máximo. Exclua uma para criar outra.",
+    "library.collections.err.taken": "Outra coleção já tem esse nome.",
+    "toast.addedToCollection": "Adicionado à coleção"
 }

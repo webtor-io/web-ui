@@ -132,7 +132,8 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 			`[required={{ with .Data.VaultPledgeAddForm }}{{ printf "%.2f" .Required }}{{ end }}]` +
 			`[pledgeEmpty={{ with .Data.VaultPledgeAddForm }}{{ .UploadEmpty }}{{ end }}]` +
 			`[pledgeIncomplete={{ with .Data.VaultPledgeAddForm }}{{ .UploadIncomplete }}{{ end }}]` +
-			`[demo={{ with .Data.Demo }}{{ .Kind }}:{{ .Credit }}{{ end }}]{{ end }}`,
+			`[demo={{ with .Data.Demo }}{{ .Kind }}:{{ .Credit }}{{ end }}]` +
+			`[collect={{ with .Data.Resource.Collect }}{{ len .All }}/{{ len .In }}/{{ .ErrKey }}{{ end }}]{{ end }}`,
 		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][vault={{ .Data.VaultKept }}][target={{ .Data.Target }}]{{ end }}`,
 	}
 	for name, body := range files {

@@ -51,6 +51,8 @@ var sorts = map[shared.SectionType]Sort{
 	shared.SectionTypeSeries:   videoSort,
 	shared.SectionTypeUploads:  NewSort(models.SortTypeRecentlyAdded, models.SortTypeRecentlyUpdated, models.SortTypeName),
 	shared.SectionTypeLinks:    rowSort,
+	// A collection's rows; "added" is when a row was put in it.
+	shared.SectionTypeCollections: rowSort,
 }
 
 func (s *SortHelper) MakeSort(args *shared.IndexArgs) *Sort {

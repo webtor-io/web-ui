@@ -2,11 +2,12 @@
 {{ define "main" }}
 <section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
   {{/* The root of "remove selected" (partials/bulk_select.html). In My
-       uploads it deletes the uploads, elsewhere it takes rows out of the
-       library. */}}
+       uploads it deletes the uploads, in a collection it takes rows out of
+       the collection, elsewhere out of the library. */}}
   {{ $uploads := eq .Data.Args.Section "uploads" }}
   {{ $links := or (eq .Data.Args.Section "links") (eq .Data.Args.Section "clips") }}
-  <div class="max-w-[900px] mx-auto group/bulk" data-bulk-confirm="{{ if $uploads }}{{ t $.Lang "library.uploads.deleteConfirm" }}{{ else if $links }}{{ t $.Lang "library.links.removeConfirm" }}{{ else }}{{ t $.Lang "library.bulkRemoveConfirm" }}{{ end }}">
+  {{ $coll := eq .Data.Args.Section "collections" }}
+  <div class="max-w-[900px] mx-auto group/bulk" data-bulk-confirm="{{ if $uploads }}{{ t $.Lang "library.uploads.deleteConfirm" }}{{ else if $coll }}{{ t $.Lang "library.collections.removeConfirm" }}{{ else if $links }}{{ t $.Lang "library.links.removeConfirm" }}{{ else }}{{ t $.Lang "library.bulkRemoveConfirm" }}{{ end }}">
 
     <!-- Badge (hidden on mobile to save vertical space) -->
     <div class="hidden sm:inline-flex badge badge-lg bg-w-purple/10 border-w-purple/30 text-w-purpleL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase">
@@ -64,23 +65,35 @@
             {{ template "library/watched_filter" (withContext $ .Data.Args) }}
             {{ template "library/genre_filter" (withContext $ .Data) }}
             {{ template "library/sort" (withContext $ .Data.Args) }}
+            {{/* The form's action is the section's path: the open collection rides along. */}}
+            {{ with .Data.Collection }}<input type="hidden" name="c" value="{{ .ID }}">{{ end }}
             <noscript><button type="submit" class="btn btn-sm btn-ghost border border-w-line text-w-sub">{{ t $.Lang "library.applyFilters" }}</button></noscript>
           </form>
           {{/* With uploads off /upload/delete is not served, and /lib/remove
                would leave an upload's files with no row: My files then
                only lists and opens. */}}
-          {{ $bulk := "/lib/remove" }}{{ if $uploads }}{{ $bulk = "/upload/delete" }}{{ end }}
-          {{ if and .Data.Items (or (not $uploads) uploadsEnabled) }}{{ template "bulk_select/bar" (withContext $ $bulk) }}{{ end }}
+          {{ $bulk := "/lib/remove" }}{{ if $uploads }}{{ $bulk = "/upload/delete" }}{{ else if $coll }}{{ $bulk = "/lib/collections/remove" }}{{ end }}
+          {{ if and .Data.Items (or (not $uploads) uploadsEnabled) }}{{ template "bulk_select/bar" (withContext $ $bulk) }}
+          {{/* In a collection select mode only takes rows out of it, never
+               out of the library (in My files that would delete them); the
+               collection rides with #bulk-remove by the form attribute.
+               Every other tab can put the selection into a collection. */}}
+          {{ with .Data.Collection }}<input type="hidden" name="c" value="{{ .ID }}" form="bulk-remove">{{ else }}{{ template "library/bulk_collect" $ }}{{ end }}
+          {{ end }}
         </div>
         {{ end }}
       </div>
     </div>
     {{ end }}
 
-    {{ if $.ErrKey }}<p role="alert" class="text-sm text-error mb-3">{{ t $.Lang $.ErrKey }}</p>{{ end }}
+    {{/* With no controls row above it (an empty tab, Collections), nothing
+         sits between it and the tab strip's hairline on a phone. */}}
+    {{ if $.ErrKey }}<p role="alert" class="text-sm text-error mb-3{{ if .Data.SectionEmpty }} max-sm:mt-3{{ end }}">{{ t $.Lang $.ErrKey }}</p>{{ end }}
 
     <!-- Content -->
-    {{ if not .Data.SectionEmpty }}
+    {{ if $coll }}
+      {{ template "library/collections" . }}
+    {{ else if not .Data.SectionEmpty }}
       {{/* Status, not a control: over the list, not in the sticky bar. */}}
       {{ with .Data.Quota }}<p class="text-xs text-w-muted mb-3">{{ tp $.Lang "library.uploads.quota" "Used" (bitsForHumans .Used) "Cap" (bitsForHumans .Cap) }}</p>{{ end }}
       {{/* Not hidden, explained: the addon's catalogs are Movies and Series. */}}

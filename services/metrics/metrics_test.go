@@ -251,6 +251,7 @@ func TestMetricNames(t *testing.T) {
 		"webui_link_precheck_total":                dto.MetricType_COUNTER,
 		"webui_ai_calls_total":                     dto.MetricType_COUNTER,
 		"webui_stremio_streams_total":              dto.MetricType_COUNTER,
+		"webui_collection_ops_total":               dto.MetricType_COUNTER,
 	}
 	for _, f := range families {
 		typ, ok := want[f.GetName()]
@@ -673,5 +674,32 @@ func TestStatusViewCountsTheLinkKeys(t *testing.T) {
 	}
 	if got := testutil.ToFloat64(s.statusView.WithLabelValues("other", statusview.ModeBadge)); got != 0 {
 		t.Errorf("other: %v", got)
+	}
+}
+
+// Every op of the site exists at 0 from the start, and a surface or an op
+// from outside the sets is counted as other, not as a new series.
+func TestCollectionOpsExistAtZeroAndAreBounded(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := newSet(reg)
+	old := std
+	std = s
+	defer func() { std = old }()
+	for _, op := range CollectionOps {
+		if !hasSeries(t, reg, "webui_collection_ops_total", map[string]string{"surface": "site", "op": op}) {
+			t.Errorf("no site/%s series before the first op", op)
+		}
+	}
+	n := len(CollectionSurfaces) * len(CollectionOps)
+	if got := testutil.CollectAndCount(s.collections); got != n {
+		t.Errorf("%d series up front, want %d", got, n)
+	}
+	CollectionOp(CollectionSurfaceSite, "add")
+	if got := testutil.ToFloat64(s.collections.WithLabelValues("site", "add")); got != 1 {
+		t.Errorf("site/add = %v, want 1", got)
+	}
+	CollectionOp("webdav", "move")
+	if got := testutil.ToFloat64(s.collections.WithLabelValues("other", "other")); got != 1 {
+		t.Errorf("other/other = %v after a surface and an op from outside the sets, want 1", got)
 	}
 }

@@ -2637,5 +2637,32 @@
     "library.applyFilters": "Applica",
     "library.media.emptyHint": "Film e serie compaiono quando vengono riconosciuti nella tua libreria.",
     "library.other.emptyHint": "Tutto nella tua libreria è un film, una serie o una clip.",
-    "support.linkAccepted": "Segnalazione ricevuta; se l'indirizzo è presente in Webtor, la risorsa verrà esaminata."
+    "support.linkAccepted": "Segnalazione ricevuta; se l'indirizzo è presente in Webtor, la risorsa verrà esaminata.",
+    "library.group.collections": "Raccolte",
+    "library.collections": "Tutte le raccolte",
+    "library.collections.name": "Nome della raccolta",
+    "library.collections.create": "Crea",
+    "library.collections.toCollection": "Aggiungi alla raccolta",
+    "library.collections.items": {
+        "one": "{{.Count}} elemento",
+        "other": "{{.Count}} elementi"
+    },
+    "library.collections.actions": "Rinomina o elimina «{{.Name}}»",
+    "library.collections.rename": "Rinomina",
+    "library.collections.delete": "Elimina raccolta",
+    "library.collections.deleteConfirm": "Eliminare «{{.Name}}»? I suoi elementi restano nella tua libreria.",
+    "library.collections.empty": "Ancora nessuna raccolta",
+    "library.collections.emptyHint": "Raggruppa gli elementi della libreria in raccolte tue. Un elemento può stare in più raccolte; tolto da una raccolta, resta nella libreria.",
+    "library.collections.emptyCollection": "Questa raccolta è vuota",
+    "library.collections.emptyCollectionHint": "Seleziona degli elementi in una scheda qualsiasi della libreria e scegli «Aggiungi alla raccolta», oppure usa il campo nella pagina di un elemento.",
+    "library.collections.removeFromCollection": "Togli dalla raccolta",
+    "library.collections.removeConfirm": "Togliere la selezione da questa raccolta? Resta nella tua libreria.",
+    "library.collections.removeFrom": "Togli da «{{.Name}}»",
+    "library.collections.err.empty": "Inserisci un nome per la raccolta.",
+    "library.collections.err.long": "Il nome di una raccolta può avere al massimo 64 caratteri.",
+    "library.collections.err.char": "Il nome di una raccolta non può contenere / né \\ né caratteri di controllo.",
+    "library.collections.err.edge": "Il nome di una raccolta non può iniziare con un punto né finire con un punto o uno spazio.",
+    "library.collections.err.limit": "Hai già 100 raccolte, il massimo. Eliminane una per crearne un'altra.",
+    "library.collections.err.taken": "Un'altra raccolta ha già questo nome.",
+    "toast.addedToCollection": "Aggiunto alla raccolta"
 }

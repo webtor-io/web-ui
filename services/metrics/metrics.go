@@ -84,6 +84,7 @@ type set struct {
 	linkPrecheck *prometheus.CounterVec
 	aiCalls      *prometheus.CounterVec
 	stremio      *prometheus.CounterVec
+	collections  *prometheus.CounterVec
 }
 
 func newSet(r prometheus.Registerer) *set {
@@ -162,6 +163,15 @@ func newSet(r prometheus.Registerer) *set {
 			Namespace: namespace, Subsystem: "stremio", Name: "streams_total",
 			Help: "Streams in the Stremio addon's /stream answers, by kind (StremioKinds: infohash, url, yt, external, nzb, archive; other = anything else), hls (a url whose path ends in .m3u8 or .mpd; false for every other kind), headers (the addon sent proxyHeaders, which are not passed on) and paid (claims.Paid: the viewer's tier is not free, or there are no claims to read one from).",
 		}, []string{"kind", "hls", "headers", "paid"}),
+		collections: f.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "collection_ops_total",
+			Help: "Operations on collections that succeeded, by surface (CollectionSurfaces: site) and op (CollectionOps: list = a view of the list or of one collection, create = a new collection, rename, delete, add = items put in one, remove = items taken out of one; other = anything else).",
+		}, []string{"surface", "op"}),
+	}
+	for _, sf := range CollectionSurfaces {
+		for _, op := range CollectionOps {
+			s.collections.WithLabelValues(sf, op).Add(0)
+		}
 	}
 	for _, k := range StremioKinds {
 		for _, headers := range []string{"true", "false"} {
@@ -588,4 +598,20 @@ var StremioKinds = []string{StremioKindInfoHash, StremioKindURL, StremioKindYT, 
 // a url.
 func StremioStream(kind string, hls, headers, paid bool) {
 	std.stremio.WithLabelValues(oneOf(kind, StremioKinds), strconv.FormatBool(hls), strconv.FormatBool(headers), strconv.FormatBool(paid)).Inc()
+}
+
+// The surfaces and operations of collections (design
+// library-collections-2026-12-12 §5.7), closed sets. Only the site is
+// built; WebDAV, S3 and the API add their surface when they come.
+const CollectionSurfaceSite = "site"
+
+var (
+	CollectionSurfaces = []string{CollectionSurfaceSite}
+	CollectionOps      = []string{"list", "create", "rename", "delete", "add", "remove"}
+)
+
+// CollectionOp counts one operation on collections that succeeded; a
+// surface or an op from outside the sets counts as other.
+func CollectionOp(surface, op string) {
+	std.collections.WithLabelValues(oneOf(surface, CollectionSurfaces), oneOf(op, CollectionOps)).Inc()
 }

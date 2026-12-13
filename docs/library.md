@@ -86,16 +86,17 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
 
 - **Menu in two rows** (`templates/partials/library/menu.html`,
   `helpers.MakeMenu`). Row 1, `library/groups`: a segmented control
-  (`<nav class="join">`) with a segment per group ("Source", "Media";
-  `library.group.*`), no counts, above the sticky bar and not sticky itself;
+  (`<nav class="join">`) with a segment per group ("Source", "Media",
+  "Collections"; `library.group.*`), no counts, above the sticky bar and not sticky itself;
   a group leads to its first tab with rows (`IndexData.Count`), or to its
   first tab while none has any: Source to All, Media to Movies, or to
   Series, Clips or Other when Movies is empty. It is neutral and a size up
   from the tabs (`btn`, 40px): the open group is filled (`bg-w-card`), not
   purple, so purple marks only the open tab. Full width on a phone, segments
-  `flex-1 whitespace-nowrap` (two groups fit 360px in all 12 locales; three
-  were measured only with guessed "Collections" labels, so re-check when
-  `library.group.collections` lands); content width from `sm`. Row 2,
+  `flex-1 whitespace-nowrap` (the three groups fit 360px in all 12 locales,
+  measured 2026-12-13 with the shipped labels: no segment's text overflows;
+  the widest are tr "Koleksiyonlar", 125px of 336, and de "Sammlungen",
+  123px); content width from `sm`. Row 2,
   `library/menu`, inside the sticky bar: the tabs of the open tab's group (`btn-sm` pills), each with its count
   (`text-xs tabular-nums`), the open one `aria-current="page"`. **The group is derived from the section**: each
   section is in one group of `baseMenu`, and `MakeMenu` marks the group whose
@@ -344,8 +345,8 @@ link; NULL for a torrent and an upload. The host is never an address
 
 A collection (migration 81, `models/collection.go`) is a user's private,
 flat set of library rows; a row may be in any number of them (design §4,
-owner decisions of 2026-12-12). No sharing of any kind. The site's pages
-come in a later change of the same phase.
+owner decisions of 2026-12-12). No sharing of any kind. The site's pages:
+the next section.
 
 - **Tables.** `collection` (`collection_id`, `user_id`, `name`, `name_key`,
   `created_at`; unique `(user_id, name_key)`) and `collection_item`
@@ -384,3 +385,64 @@ come in a later change of the same phase.
   `TestCollections`: create and its limit, rename keeps items, rows and
   sorts, another user's collection never reachable, removal and purge
   clear items, deletes keep the library and the upload's reserve).
+
+## Collections: the site
+
+The third group of the menu, "Collections" (`SectionTypeCollections`,
+`/lib/collections`), free for every signed-in user (design §5.1). While the
+library is empty both menu rows are hidden, as on every tab.
+
+- **The list**, `/lib/collections` (`templates/partials/library/collections.html`):
+  a form for a new collection, then a row per collection (by key) with its
+  item count, opening it; rename and delete sit behind one `⋯` per row, a
+  `<details>` menu that opens without JS. Delete says first that the items
+  stay in the library. With none: an empty state saying what collections
+  are. It does not mention WebDAV's `collections/` folder of design §5.1:
+  WebDAV comes in Phase 3, and until then the line would be false.
+- **One collection**, `/lib/collections?c=<id>`: its rows through
+  `library/list` and `torrent_list`, as a row tab lists them, sorted by
+  "added" (when the row was put in the collection) or by name. Row 2 of the
+  menu has two pills at most, "All collections" and the open one (its
+  name cut to the pill, whole in `title`), however many collections there
+  are. An unknown id, someone else's and a `c` that is no id are one 404:
+  `index` looks the id up among the user's own (`ListCollections`, read on
+  every tab anyway for `#bulk-collect`'s names), and an id never tells that
+  it exists.
+- **Select mode** in a collection posts to `/lib/collections/remove` with
+  the collection riding along (`<input name="c" form="bulk-remove">`): it
+  takes rows out of the collection, never out of the library, and says
+  so. On every other tab select mode adds `#bulk-collect` next to "Remove":
+  a name, typed or picked from a `<datalist>`, and "To collection", posting
+  the same ids (`app/bulk_select.js` fills both forms; no question asked,
+  nothing leaves anything; Umami `bulk-collect` with the count).
+- **The resource page** (`library/button`): on the page of a row of the
+  viewer's library that is not their own upload (`ExtendedResource.Collect`,
+  set in `prepareGetData`; a failure to read the collections costs the
+  form, not the page), a field with the user's names in a `<datalist>` and
+  "To collection"; a new name creates the collection. Under it a chip per
+  collection holding the resource, its × taking it out of that collection
+  only. `#library-button` is `display: contents`, so the library button
+  and this block are items of the page's row of actions; the block goes
+  last, on a line of its own (`order-last basis-full`).
+- **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
+  `/rename`, `/delete` (field `c`, the id), `/add` (by `name`, creating the
+  collection when no collection has its key; `resource_id` or
+  `resource_ids`, capped at `web.MaxBulkIDs`), `/remove` (`c` and the ids;
+  the owner is checked before anything is removed). Someone else's
+  collection is 404 on every one. Each answers by a redirect to the page
+  the form was on (`X-Return-Url`); a refused name or the limit comes back
+  with its own reason (`library.collections.err.*`), shown over the list
+  or under the resource page's field. Only "add" has a toast; the other
+  changes are visible on the page.
+- **Without JS** every form here works: each carries `_csrf`, and with no
+  `X-Return-Url` (a plain form post sends none) the redirect goes to
+  `/lib/collections`, or, for one id, to the resource's page, in the
+  page's language. Select mode needs JS, as on every tab.
+- **Metric** `webui_collection_ops_total{surface="site", op}` (docs/metrics.md).
+- Tests: `handlers/library/collections_test.go` (404 for someone else's
+  collection on every route, remove keeps the library, add by name, the
+  no-JS redirects, the reasons, the list, the collection page and its
+  pills, the fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
+  (the form only on a library row that is not an upload; the form's
+  markup), `TestLibraryMenuGroupFromSection`,
+  `assets/src/js/lib/bulkCollect.test.js`.

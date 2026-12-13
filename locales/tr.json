@@ -2629,5 +2629,32 @@
     "library.applyFilters": "Uygula",
     "library.media.emptyHint": "Filmler ve diziler kütüphanende tanındıkça burada görünür.",
     "library.other.emptyHint": "Kütüphanendeki her şey film, dizi ya da klip.",
-    "support.linkAccepted": "Şikâyet alındı; adres Webtor'da varsa kaynak incelenecek."
+    "support.linkAccepted": "Şikâyet alındı; adres Webtor'da varsa kaynak incelenecek.",
+    "library.group.collections": "Koleksiyonlar",
+    "library.collections": "Tüm koleksiyonlar",
+    "library.collections.name": "Koleksiyon adı",
+    "library.collections.create": "Oluştur",
+    "library.collections.toCollection": "Koleksiyona ekle",
+    "library.collections.items": {
+        "one": "{{.Count}} öğe",
+        "other": "{{.Count}} öğe"
+    },
+    "library.collections.actions": "“{{.Name}}” koleksiyonunu yeniden adlandır veya sil",
+    "library.collections.rename": "Yeniden adlandır",
+    "library.collections.delete": "Koleksiyonu sil",
+    "library.collections.deleteConfirm": "“{{.Name}}” koleksiyonu silinsin mi? İçindekiler kütüphanende kalır.",
+    "library.collections.empty": "Henüz koleksiyon yok",
+    "library.collections.emptyHint": "Kütüphanendeki öğeleri kendi koleksiyonlarında topla. Bir öğe birden çok koleksiyonda olabilir; koleksiyondan çıkarılan öğe kütüphanede kalır.",
+    "library.collections.emptyCollection": "Bu koleksiyon boş",
+    "library.collections.emptyCollectionHint": "Kütüphanenin herhangi bir sekmesinde öğeleri seçip “Koleksiyona ekle”ye bas ya da bir öğenin sayfasındaki alanı kullan.",
+    "library.collections.removeFromCollection": "Koleksiyondan çıkar",
+    "library.collections.removeConfirm": "Seçilenler bu koleksiyondan çıkarılsın mı? Kütüphanende kalırlar.",
+    "library.collections.removeFrom": "“{{.Name}}” koleksiyonundan çıkar",
+    "library.collections.err.empty": "Koleksiyon için bir ad gir.",
+    "library.collections.err.long": "Koleksiyon adı en fazla 64 karakter olabilir.",
+    "library.collections.err.char": "Koleksiyon adında / ya da \\ ve kontrol karakterleri olamaz.",
+    "library.collections.err.edge": "Koleksiyon adı noktayla başlayamaz, nokta ya da boşlukla bitemez.",
+    "library.collections.err.limit": "100 koleksiyonun var, bu en fazlası. Yenisini oluşturmak için birini sil.",
+    "library.collections.err.taken": "Bu adda başka bir koleksiyon zaten var.",
+    "toast.addedToCollection": "Koleksiyona eklendi"
 }

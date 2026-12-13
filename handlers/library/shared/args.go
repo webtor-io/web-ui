@@ -1,6 +1,9 @@
 package shared
 
-import "github.com/webtor-io/web-ui/models"
+import (
+	uuid "github.com/satori/go.uuid"
+	"github.com/webtor-io/web-ui/models"
+)
 
 // WatchedFilter is a tri-state filter for movie/series listings in the library:
 // "" (all), "unwatched" (exclude watched), "watched" (only watched).
@@ -18,4 +21,7 @@ type IndexArgs struct {
 	Watched WatchedFilter
 	// Genre is a genre slug (services/genre), "" for all genres.
 	Genre string
+	// Collection is the open collection of Collections (?c=), uuid.Nil on
+	// the list of them.
+	Collection uuid.UUID
 }

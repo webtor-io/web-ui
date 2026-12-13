@@ -41,10 +41,11 @@
         {{ if and (or (ne .Title "uploads") uploadsEnabled (gt $n 0)) (or (not .HideEmpty) .Active (gt $n 0)) }}
         {{ $titleKey := printf "library.%s" .Title }}
         {{/* The one-word tabs are lower case in the locales and capitalised
-             here; "My files" is a phrase in sentence case, which capitalize
-             would turn into "My Files" ("Мои Файлы"). */}}
-        {{ $case := " capitalize" }}{{ if eq .Title "uploads" }}{{ $case = "" }}{{ end }}
-        {{ if .Active }}
+             here; "My files" and "All collections" are phrases in sentence
+             case, which capitalize would turn into "My Files" ("Мои Файлы"). */}}
+        {{ $case := " capitalize" }}{{ if or (eq .Title "uploads") (eq .Title "collections") }}{{ $case = "" }}{{ end }}
+        {{/* In an open collection its own pill is the open one, not the list's. */}}
+        {{ if and .Active (not $d.Collection) }}
             <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL{{ $case }}" href="{{ langPath $.Lang .TargetURL }}" aria-current="page" data-async-target="main">
                 {{ t $.Lang $titleKey }}
                 <span class="text-xs tabular-nums opacity-80">{{ $n }}</span>
@@ -57,6 +58,16 @@
         {{ end }}
         {{ end }}
     {{ end }}{{ end }}{{ end }}
+    {{/* Collections' row: "All collections" and the open one, two pills at
+         most, however many there are (design §5.1). The name is the user's,
+         up to 64 characters: cut to the pill's width, whole in title; on a
+         phone narrow enough that both pills fit 360px. */}}
+    {{ with $d.Collection }}
+        <a class="btn btn-sm bg-w-purple/15 border-w-purple/30 text-w-purpleL max-w-64 max-sm:max-w-44" href="{{ langPath $.Lang "/lib/collections" }}?c={{ .ID }}" aria-current="page" title="{{ .Name }}" data-async-target="main">
+            <span class="truncate min-w-0">{{ .Name }}</span>
+            <span class="text-xs tabular-nums opacity-80">{{ .ItemsCount }}</span>
+        </a>
+    {{ end }}
     {{ "library_tabs.js" | asset }}
 </div>
 {{ end }}
