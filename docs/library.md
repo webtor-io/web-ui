@@ -136,14 +136,15 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   is explained, not hidden.
 - **Rows** (`templates/partials/library/torrent_list.html`). Every row of
   every tab has one 40px slot with the row's `kind_icon`
-  (`Library.IconKind`, by the sections' own tests: a clip's play, a link's
-  chain, an upload, else a torrent's magnet), so every name starts at the
+  (`Library.IconKind`, by the sections' own tests: a clip's video camera,
+  the resource page's type chip's, a link's chain, an upload, else a
+  torrent's magnet), so every name starts at the
   same x; in select mode the box sits centred on the slot and the chevron
   goes. A clip's frame covers its slot: `posterURL <id> 96 .IsAdult`
   (`GetLibraryTorrentsList` joins `resource_metadata.is_adult`: an adult
   frame comes blurred, unblurred through `/raw/` to a user who opted in; no
   18+ badge on a row); `onerror` removes the image when there is no frame
-  and the play icon shows. Its name without the file's extension
+  and the video camera shows. Its name without the file's extension
   (`TorrentResource.ShownName`). Names wrap at the dots and underscores of
   a release name (`softBreak`, a `<wbr>` after each), and only a part wider
   than the row is cut (`break-words`), inside their two-line clamp; the

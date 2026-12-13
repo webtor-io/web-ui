@@ -15,10 +15,11 @@
        class="flex items-center gap-4 p-4 hover:bg-base-300/30 transition-colors group">{{ end }}
         {{/* One slot per row, in every tab, so every name starts at the same
              x: the row's kind_icon (Library.IconKind -- a torrent's magnet,
-             an upload, a link, a clip's play), muted as the file list's.
+             an upload, a link, a clip's video camera, as the resource
+             page's type chip), muted as the file list's.
              A clip's frame covers it: blurred if it is adult, unless the
              user opted in (posterURL's /raw/); no frame, and the image goes,
-             leaving the play icon. In select mode the box takes the slot. */}}
+             leaving the camera. In select mode the box takes the slot. */}}
         <span class="relative size-10 shrink-0 rounded-lg bg-base-300/60 grid place-items-center overflow-hidden text-w-muted group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
             <span class="size-5">{{ template "kind_icon" .IconKind }}</span>
             {{ if eq .IconKind "post" }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 size-full object-cover">{{ end }}
