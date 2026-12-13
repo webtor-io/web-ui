@@ -475,7 +475,12 @@
     "library.uploads.deleteConfirm": "Usunąć zaznaczone ze wszystkimi plikami na stałe? Kopie w Vault też zostaną usunięte.",
     "library.uploads.gone": "Usunięto z magazynu",
     "library.uploads.quota": "Zajęte {{.Used}} z {{.Cap}}",
-    "library.files": "pliki",
+    "library.files": {
+        "one": "{{.Count}} plik",
+        "few": "{{.Count}} pliki",
+        "many": "{{.Count}} plików",
+        "other": "{{.Count}} pliku"
+    },
     "library.source.torrent": "torrent",
     "library.source.upload": "moje pliki",
     "library.addToLibrary": "Dodaj do biblioteki",
@@ -2142,18 +2147,42 @@
     "aboutPage.ctaButton": "Wypróbuj Webtor",
     "time.now": "właśnie teraz",
     "time.seconds": "%v sekund temu",
-    "time.minute": "1 minutę temu",
-    "time.minutes": "%v minut temu",
-    "time.hour": "1 godzinę temu",
-    "time.hours": "%v godzin temu",
-    "time.day": "1 dzień temu",
-    "time.days": "%v dni temu",
-    "time.week": "1 tydzień temu",
-    "time.weeks": "%v tygodni temu",
-    "time.month": "1 miesiąc temu",
-    "time.months": "%v miesięcy temu",
-    "time.year": "1 rok temu",
-    "time.years": "%v lat temu",
+    "time.minutes": {
+        "one": "{{.Count}} minutę temu",
+        "few": "{{.Count}} minuty temu",
+        "many": "{{.Count}} minut temu",
+        "other": "{{.Count}} minuty temu"
+    },
+    "time.hours": {
+        "one": "{{.Count}} godzinę temu",
+        "few": "{{.Count}} godziny temu",
+        "many": "{{.Count}} godzin temu",
+        "other": "{{.Count}} godziny temu"
+    },
+    "time.days": {
+        "one": "{{.Count}} dzień temu",
+        "few": "{{.Count}} dni temu",
+        "many": "{{.Count}} dni temu",
+        "other": "{{.Count}} dnia temu"
+    },
+    "time.weeks": {
+        "one": "{{.Count}} tydzień temu",
+        "few": "{{.Count}} tygodnie temu",
+        "many": "{{.Count}} tygodni temu",
+        "other": "{{.Count}} tygodnia temu"
+    },
+    "time.months": {
+        "one": "{{.Count}} miesiąc temu",
+        "few": "{{.Count}} miesiące temu",
+        "many": "{{.Count}} miesięcy temu",
+        "other": "{{.Count}} miesiąca temu"
+    },
+    "time.years": {
+        "one": "{{.Count}} rok temu",
+        "few": "{{.Count}} lata temu",
+        "many": "{{.Count}} lat temu",
+        "other": "{{.Count}} roku temu"
+    },
     "error.forbidden": "Ta treść została zablokowana na żądanie właściciela praw.",
     "error.not_found": "Zasób nie został znaleziony.",
     "error.page_not_found": "Nie znaleziono strony.",

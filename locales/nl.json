@@ -475,7 +475,10 @@
     "library.uploads.deleteConfirm": "De selectie met alle bestanden definitief verwijderen? De kopieën in Vault worden ook verwijderd.",
     "library.uploads.gone": "Verwijderd uit de opslag",
     "library.uploads.quota": "{{.Used}} van {{.Cap}} gebruikt",
-    "library.files": "bestanden",
+    "library.files": {
+        "one": "{{.Count}} bestand",
+        "other": "{{.Count}} bestanden"
+    },
     "library.source.torrent": "torrent",
     "library.source.upload": "mijn bestanden",
     "library.addToLibrary": "Toevoegen aan bibliotheek",
@@ -2112,18 +2115,30 @@
     "aboutPage.ctaButton": "Probeer Webtor",
     "time.now": "zojuist",
     "time.seconds": "%v seconden geleden",
-    "time.minute": "1 minuut geleden",
-    "time.minutes": "%v minuten geleden",
-    "time.hour": "1 uur geleden",
-    "time.hours": "%v uur geleden",
-    "time.day": "1 dag geleden",
-    "time.days": "%v dagen geleden",
-    "time.week": "1 week geleden",
-    "time.weeks": "%v weken geleden",
-    "time.month": "1 maand geleden",
-    "time.months": "%v maanden geleden",
-    "time.year": "1 jaar geleden",
-    "time.years": "%v jaar geleden",
+    "time.minutes": {
+        "one": "{{.Count}} minuut geleden",
+        "other": "{{.Count}} minuten geleden"
+    },
+    "time.hours": {
+        "one": "{{.Count}} uur geleden",
+        "other": "{{.Count}} uur geleden"
+    },
+    "time.days": {
+        "one": "{{.Count}} dag geleden",
+        "other": "{{.Count}} dagen geleden"
+    },
+    "time.weeks": {
+        "one": "{{.Count}} week geleden",
+        "other": "{{.Count}} weken geleden"
+    },
+    "time.months": {
+        "one": "{{.Count}} maand geleden",
+        "other": "{{.Count}} maanden geleden"
+    },
+    "time.years": {
+        "one": "{{.Count}} jaar geleden",
+        "other": "{{.Count}} jaar geleden"
+    },
     "error.forbidden": "Deze content is geblokkeerd op verzoek van de rechthebbende.",
     "error.not_found": "Bron niet gevonden.",
     "error.page_not_found": "Pagina niet gevonden.",

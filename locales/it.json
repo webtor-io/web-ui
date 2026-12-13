@@ -475,7 +475,10 @@
     "library.uploads.deleteConfirm": "Eliminare definitivamente la selezione con tutti i suoi file? Verranno eliminate anche le copie in Vault.",
     "library.uploads.gone": "Rimosso dallo spazio di archiviazione",
     "library.uploads.quota": "{{.Used}} di {{.Cap}} occupati",
-    "library.files": "file",
+    "library.files": {
+        "one": "{{.Count}} file",
+        "other": "{{.Count}} file"
+    },
     "library.source.torrent": "torrent",
     "library.source.upload": "i miei file",
     "library.addToLibrary": "Aggiungi alla libreria",
@@ -2116,18 +2119,30 @@
     "aboutPage.ctaButton": "Prova Webtor",
     "time.now": "proprio ora",
     "time.seconds": "%v secondi fa",
-    "time.minute": "1 minuto fa",
-    "time.minutes": "%v minuti fa",
-    "time.hour": "1 ora fa",
-    "time.hours": "%v ore fa",
-    "time.day": "1 giorno fa",
-    "time.days": "%v giorni fa",
-    "time.week": "1 settimana fa",
-    "time.weeks": "%v settimane fa",
-    "time.month": "1 mese fa",
-    "time.months": "%v mesi fa",
-    "time.year": "1 anno fa",
-    "time.years": "%v anni fa",
+    "time.minutes": {
+        "one": "{{.Count}} minuto fa",
+        "other": "{{.Count}} minuti fa"
+    },
+    "time.hours": {
+        "one": "{{.Count}} ora fa",
+        "other": "{{.Count}} ore fa"
+    },
+    "time.days": {
+        "one": "{{.Count}} giorno fa",
+        "other": "{{.Count}} giorni fa"
+    },
+    "time.weeks": {
+        "one": "{{.Count}} settimana fa",
+        "other": "{{.Count}} settimane fa"
+    },
+    "time.months": {
+        "one": "{{.Count}} mese fa",
+        "other": "{{.Count}} mesi fa"
+    },
+    "time.years": {
+        "one": "{{.Count}} anno fa",
+        "other": "{{.Count}} anni fa"
+    },
     "error.forbidden": "Questo contenuto è stato bloccato su richiesta del titolare dei diritti.",
     "error.not_found": "Risorsa non trovata.",
     "error.page_not_found": "Pagina non trovata.",

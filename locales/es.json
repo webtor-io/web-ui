@@ -475,7 +475,10 @@
     "library.uploads.deleteConfirm": "¿Eliminar lo seleccionado con todos sus archivos para siempre? Las copias en Vault también se eliminarán.",
     "library.uploads.gone": "Eliminado del almacenamiento",
     "library.uploads.quota": "{{.Used}} de {{.Cap}} ocupados",
-    "library.files": "archivos",
+    "library.files": {
+        "one": "{{.Count}} archivo",
+        "other": "{{.Count}} archivos"
+    },
     "library.source.torrent": "torrent",
     "library.source.upload": "mis archivos",
     "library.addToLibrary": "Añadir a la biblioteca",
@@ -2112,18 +2115,30 @@
     "aboutPage.ctaButton": "Probar Webtor",
     "time.now": "justo ahora",
     "time.seconds": "hace %v segundos",
-    "time.minute": "hace 1 minuto",
-    "time.minutes": "hace %v minutos",
-    "time.hour": "hace 1 hora",
-    "time.hours": "hace %v horas",
-    "time.day": "hace 1 día",
-    "time.days": "hace %v días",
-    "time.week": "hace 1 semana",
-    "time.weeks": "hace %v semanas",
-    "time.month": "hace 1 mes",
-    "time.months": "hace %v meses",
-    "time.year": "hace 1 año",
-    "time.years": "hace %v años",
+    "time.minutes": {
+        "one": "hace {{.Count}} minuto",
+        "other": "hace {{.Count}} minutos"
+    },
+    "time.hours": {
+        "one": "hace {{.Count}} hora",
+        "other": "hace {{.Count}} horas"
+    },
+    "time.days": {
+        "one": "hace {{.Count}} día",
+        "other": "hace {{.Count}} días"
+    },
+    "time.weeks": {
+        "one": "hace {{.Count}} semana",
+        "other": "hace {{.Count}} semanas"
+    },
+    "time.months": {
+        "one": "hace {{.Count}} mes",
+        "other": "hace {{.Count}} meses"
+    },
+    "time.years": {
+        "one": "hace {{.Count}} año",
+        "other": "hace {{.Count}} años"
+    },
     "error.forbidden": "Este contenido ha sido bloqueado a petición del titular de los derechos.",
     "error.not_found": "Recurso no encontrado.",
     "error.page_not_found": "Página no encontrada.",

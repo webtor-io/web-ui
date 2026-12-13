@@ -475,7 +475,10 @@
     "library.uploads.deleteConfirm": "Die Auswahl mit allen Dateien endgültig löschen? Kopien im Vault werden ebenfalls gelöscht.",
     "library.uploads.gone": "Aus dem Speicher entfernt",
     "library.uploads.quota": "{{.Used}} von {{.Cap}} belegt",
-    "library.files": "Dateien",
+    "library.files": {
+        "one": "{{.Count}} Datei",
+        "other": "{{.Count}} Dateien"
+    },
     "library.source.torrent": "Torrent",
     "library.source.upload": "meine Dateien",
     "library.addToLibrary": "Zur Bibliothek hinzufügen",
@@ -2112,18 +2115,30 @@
     "aboutPage.ctaButton": "Webtor starten",
     "time.now": "gerade eben",
     "time.seconds": "vor %v Sekunden",
-    "time.minute": "vor 1 Minute",
-    "time.minutes": "vor %v Minuten",
-    "time.hour": "vor 1 Stunde",
-    "time.hours": "vor %v Stunden",
-    "time.day": "vor 1 Tag",
-    "time.days": "vor %v Tagen",
-    "time.week": "vor 1 Woche",
-    "time.weeks": "vor %v Wochen",
-    "time.month": "vor 1 Monat",
-    "time.months": "vor %v Monaten",
-    "time.year": "vor 1 Jahr",
-    "time.years": "vor %v Jahren",
+    "time.minutes": {
+        "one": "vor {{.Count}} Minute",
+        "other": "vor {{.Count}} Minuten"
+    },
+    "time.hours": {
+        "one": "vor {{.Count}} Stunde",
+        "other": "vor {{.Count}} Stunden"
+    },
+    "time.days": {
+        "one": "vor {{.Count}} Tag",
+        "other": "vor {{.Count}} Tagen"
+    },
+    "time.weeks": {
+        "one": "vor {{.Count}} Woche",
+        "other": "vor {{.Count}} Wochen"
+    },
+    "time.months": {
+        "one": "vor {{.Count}} Monat",
+        "other": "vor {{.Count}} Monaten"
+    },
+    "time.years": {
+        "one": "vor {{.Count}} Jahr",
+        "other": "vor {{.Count}} Jahren"
+    },
     "error.forbidden": "Dieser Inhalt wurde auf Anfrage des Rechteinhabers gesperrt.",
     "error.not_found": "Ressource nicht gefunden.",
     "error.page_not_found": "Seite nicht gefunden.",

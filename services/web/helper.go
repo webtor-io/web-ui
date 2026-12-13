@@ -581,43 +581,33 @@ func (s *Helper) TimeAgo(t time.Time) string {
 }
 
 // TimeAgoLang formats a time.Time into a localized relative string.
+// Each unit is one plural message, so the count picks its form: "2 часа
+// назад", "5 часов назад", "21 час назад", and "1 hour ago" from the same
+// key's "one" form.
 // Template usage: {{ timeAgoLang $.Lang .CreatedAt }}
 func (s *Helper) TimeAgoLang(lang string, t time.Time) string {
 	d := time.Since(t)
 	loc := i18n.GlobalService().Localizer(lang)
-	tr := func(key string) string { return i18n.TranslateWithLocalizer(loc, key) }
 
 	var key string
 	var n int
 	switch {
 	case d < time.Minute:
-		return tr("time.now")
-	case d < 2*time.Minute:
-		return tr("time.minute")
+		return i18n.TranslateWithLocalizer(loc, "time.now")
 	case d < time.Hour:
 		key, n = "time.minutes", int(d.Minutes())
-	case d < 2*time.Hour:
-		return tr("time.hour")
 	case d < 24*time.Hour:
 		key, n = "time.hours", int(d.Hours())
-	case d < 48*time.Hour:
-		return tr("time.day")
 	case d < 7*24*time.Hour:
 		key, n = "time.days", int(d.Hours()/24)
-	case d < 14*24*time.Hour:
-		return tr("time.week")
 	case d < 30*24*time.Hour:
 		key, n = "time.weeks", int(d.Hours()/(24*7))
-	case d < 60*24*time.Hour:
-		return tr("time.month")
 	case d < 365*24*time.Hour:
 		key, n = "time.months", int(d.Hours()/(24*30))
-	case d < 2*365*24*time.Hour:
-		return tr("time.year")
 	default:
 		key, n = "time.years", int(d.Hours()/(24*365))
 	}
-	return fmt.Sprintf(tr(key), n)
+	return i18n.TranslateWithLocalizerPlural(loc, key, n, nil)
 }
 
 // Deref dereferences a pointer to float64, returning 0 if the pointer is nil

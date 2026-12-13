@@ -475,7 +475,12 @@
     "library.uploads.deleteConfirm": "Удалить выбранное со всеми файлами навсегда? Копии в Vault тоже удалятся",
     "library.uploads.gone": "Удалено из хранилища",
     "library.uploads.quota": "Занято {{.Used}} из {{.Cap}}",
-    "library.files": "файлов",
+    "library.files": {
+        "one": "{{.Count}} файл",
+        "few": "{{.Count}} файла",
+        "many": "{{.Count}} файлов",
+        "other": "{{.Count}} файла"
+    },
     "library.source.torrent": "торрент",
     "library.source.upload": "мои файлы",
     "library.addToLibrary": "В библиотеку",
@@ -2142,18 +2147,42 @@
     "aboutPage.ctaButton": "Открыть Webtor",
     "time.now": "только что",
     "time.seconds": "%v секунд назад",
-    "time.minute": "1 минуту назад",
-    "time.minutes": "%v минут назад",
-    "time.hour": "1 час назад",
-    "time.hours": "%v часов назад",
-    "time.day": "1 день назад",
-    "time.days": "%v дней назад",
-    "time.week": "1 неделю назад",
-    "time.weeks": "%v недель назад",
-    "time.month": "1 месяц назад",
-    "time.months": "%v месяцев назад",
-    "time.year": "1 год назад",
-    "time.years": "%v лет назад",
+    "time.minutes": {
+        "one": "{{.Count}} минуту назад",
+        "few": "{{.Count}} минуты назад",
+        "many": "{{.Count}} минут назад",
+        "other": "{{.Count}} минуты назад"
+    },
+    "time.hours": {
+        "one": "{{.Count}} час назад",
+        "few": "{{.Count}} часа назад",
+        "many": "{{.Count}} часов назад",
+        "other": "{{.Count}} часа назад"
+    },
+    "time.days": {
+        "one": "{{.Count}} день назад",
+        "few": "{{.Count}} дня назад",
+        "many": "{{.Count}} дней назад",
+        "other": "{{.Count}} дня назад"
+    },
+    "time.weeks": {
+        "one": "{{.Count}} неделю назад",
+        "few": "{{.Count}} недели назад",
+        "many": "{{.Count}} недель назад",
+        "other": "{{.Count}} недели назад"
+    },
+    "time.months": {
+        "one": "{{.Count}} месяц назад",
+        "few": "{{.Count}} месяца назад",
+        "many": "{{.Count}} месяцев назад",
+        "other": "{{.Count}} месяца назад"
+    },
+    "time.years": {
+        "one": "{{.Count}} год назад",
+        "few": "{{.Count}} года назад",
+        "many": "{{.Count}} лет назад",
+        "other": "{{.Count}} года назад"
+    },
     "error.forbidden": "Этот контент заблокирован по запросу правообладателя.",
     "error.not_found": "Ресурс не найден.",
     "error.page_not_found": "Страница не найдена.",
