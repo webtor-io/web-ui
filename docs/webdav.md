@@ -89,8 +89,12 @@ round-trippable paths. Below `PrefixDirectory` (all in `services/libfs`):
   `.torrent` inside `torrents/` only: a destination elsewhere or nested is a
   403, the name of another row a 412 (it renamed the row by the
   destination's base name whatever the destination was, and to a taken name
-  made two rows of one name). S3's CopyObject inside `torrents` goes through
-  the same Move and gets the same refusals.
+  made two rows of one name). The check is not under a lock: two renames
+  onto one free name at the same moment both pass, as an add of a torrent
+  of a taken name or the API's rename make two rows of one name anyway.
+  S3's CopyObject inside `torrents` goes through the same Move: a nested key
+  is 403 `AccessDenied`, a taken name 412 `PreconditionFailed`
+  (`TestCopyObjectOntoTakenNameIs412`; it was a 500 the SDKs retried).
 - `CollectionsDirectory` — `collections/`, see [Collections](#collections).
 - `DebugDirectory` — wraps everything and logs every call (`Stat`,
   `ReadDir`, `Open`, `Create`, `RemoveAll`, `Mkdir`, `Copy`, `Move`;
@@ -178,11 +182,18 @@ library-collections-2026-12-12 §4.3, §5.2. Code: `services/libfs/collections.g
   bare, the others get `name [last 8 hex of the ID]`. Putting one in never
   renames another, but **taking the first out renames the next**: a client
   then sees a new path (it downloads it again, a player loses "watched").
+  So a DELETE of a shared name is not idempotent: sent again (a client's
+  retry after a lost answer, or a stale listing) it takes out the item that
+  now has the name. Only the membership goes, the row stays in the library;
+  to be safe, take such items out on the site.
 - **Times.** A collection's folder has the collection's `created_at`, an
   item's folder the time it was put in, the files `torrent_resource.created_at`
   exactly as in `all/` (`TestWebDAVCollectionModTimes`): rclone and sync tools
   see a copy as unchanged, and rclone's owncloud mode does not try to set the
   time.
+- **Inside an item** a path is looked up as sent, else in NFC: a name stored
+  NFD still matches as sent, and macOS's NFD finds one stored NFC. `all/`
+  compares exactly (S3 shares it), so an NFD path there is a 404.
 - Path names `.` and `..` (and an empty one) are a 400.
 
 ### Methods
@@ -192,8 +203,8 @@ Paths after the address; C a collection, I an item, p a path inside it.
 | Method | Path → Destination | Does | Answers |
 |---|---|---|---|
 | MKCOL | `collections/C` | makes C | 201; 405 the name (any case) is taken; 400 the name, with the reason; 403 the limit (100) |
-| MKCOL | `collections/C/I` | nothing (see below) | 405 I is in C or in the library; 409 no C; 403 I is not in the library |
-| MKCOL | `collections/C/I/sub` | nothing | 405 sub is a folder of I (I in C, else by name in the library); 409 no C; else 403 |
+| MKCOL | `collections/C/I` | nothing (see below) | 405 I is in C or in the library (by its name, or by the suffixed name a collection gives it); 409 no C and I is in the library; 403 I is not in the library, C or no C |
+| MKCOL | `collections/C/I/sub` | nothing | 405 sub is a folder of I (I in C, else of a library row of I's name); 409 no C and I is in the library; else 403 |
 | COPY | `all\|movies\|series/I[/p]` → `collections/C/I[/p]` | puts I in C, whole | 201; 204 I was in C; 404 no I or p; 409 no C; 412 `Overwrite: F` and I in C; 400 the item's name or p differ (the body says the destination expected); 403 two items of the library are named I ("add on the site") |
 | COPY | `collections/C1/I[/p]` → `collections/C2/I[/p]` | puts I in C2 | as above; 403 C1 = C2 |
 | MOVE | `all\|movies\|series/I[/p]` → `collections/C/I[/p]` | **puts I in C, the source stays** | as COPY |
@@ -208,10 +219,12 @@ Paths after the address; C a collection, I an item, p a path inside it.
 
 - **MKCOL of an item adds nothing** (variant R of design §10.2, the owner's
   default): rclone takes the 405 for success without asking and goes on to
-  the COPY that adds the item. So `rclone mkdir collections/A/X` and a "New
-  folder" inside a collection succeed and show nothing new. Adding by name
-  there (P) or refusing (Q, 403: breaks `rclone copy`) is the one branch in
-  `mkdirItem`.
+  the COPY that adds the item. So `rclone mkdir collections/A/X` for an item
+  X of the library succeeds and shows nothing new. Adding by name there (P)
+  or refusing (Q, 403: breaks `rclone copy`) is the one branch in
+  `mkdirItem`. A name not in the library is a 403 even when C is not there
+  (not the 409 that would make rclone create C and then fail, leaving an
+  empty collection).
 - **MOVE into a collection adds and leaves the source** (owner's decision of
   2026-12-12). It is not what RFC 4918 says a MOVE does; it is there so that a
   drag in Cyberduck and `rclone move` add without a byte moved. A client that
@@ -232,16 +245,32 @@ Paths after the address; C a collection, I an item, p a path inside it.
 
 Tried with rclone 1.75.1 (`handlers/webdav/rclone_test.go`, vendors `other`
 and `owncloud`, run with `WEBDAV_RCLONE=1`); Cyberduck, Finder, Windows
-Explorer and `rclone mount` not tried: what is said of them below is what
-they are documented to send.
+Explorer, RaiDrive, Mountain Duck and `rclone mount` not tried: what is said
+of them below is what they are documented to send.
 
-- **rclone.** Make a collection: `rclone mkdir webtor:collections/Kids`.
+- **rclone.** The remote:
+  `rclone config create webtor webdav url=https://webtor.io/s/<code>/webdav/ vendor=other`
+  (`vendor=owncloud` works as well). The URL is the password and now sits
+  in `rclone.conf` in plain text.
+  Make a collection: `rclone mkdir webtor:collections/Kids`.
   Put an item in: `rclone copy "webtor:all/X" "webtor:collections/Kids/X"`
   (MKCOL 405, then one COPY per file: the first 201, the others 204; no GET,
   no byte moved; into a collection that is not there, rclone makes it).
-  Again: nothing to transfer. Or `rclone move` (one MOVE; `all/X` stays).
-  Move an item: `rclone move "webtor:collections/Kids/X" "webtor:collections/Other/X"`.
+  Again: nothing to transfer. This is the way to add: it can be run again.
+  When the collection holds another item of X's name, X goes in as
+  `X [last 8 hex]` (the 400 says so): copy into that folder.
+  `rclone move` adds as well (one MOVE; `all/X` stays), and moves an item
+  between collections: `rclone move "webtor:collections/Kids/X" "webtor:collections/Other/X"`.
+  But **`rclone move` fails when X is in the destination already** (run
+  again, or added before): rclone sees the folder, sends no MOVE, tries to
+  delete the source's files one by one and gets 403 for each ("Couldn't
+  delete"; its stats count them as deleted). Nothing changes; to take X out
+  of the source, `rclone purge` it there.
   Rename: `rclone moveto webtor:collections/Kids webtor:collections/Family`.
+  **Not a rename of the case or the normalisation only** (`Kids` to
+  `kids`): names are compared without them, so rclone sees the destination
+  there, sends no MOVE and fails the same way. Rename on the site, or twice
+  through another name.
   Take an item out: `rclone purge "webtor:collections/Kids/X"`. Delete a
   collection: `rclone rmdir` (empty only, rclone checks) or `rclone purge`
   (the items stay in the library). `rclone delete` of files in a collection
@@ -250,7 +279,13 @@ they are documented to send.
   renames it, Delete deletes it (the items stay in the library). Copy/Paste
   or Duplicate of an item's folder from `all/` into a collection is one COPY;
   a drag is a MOVE, which adds as well. Delete of an item's folder takes it
-  out. A New Folder inside a collection makes nothing (see MKCOL above).
+  out. A New Folder inside a collection is refused (403) unless it has the
+  name of an item of the library (405, see MKCOL above); either way it makes
+  nothing.
+- **Drives mounted by a client** (RaiDrive, Mountain Duck, `rclone mount`,
+  Explorer): a copy into a collection there may read every file and then
+  upload it, which is refused (PUT above): it adds nothing. The instructions
+  page sends users to `rclone copy` or Cyberduck to add.
 - **Finder** mounts the volume read-only (`DAV: 1, 3`, no locking): it shows
   the collections and changes none.
 - **Media scanners.** Point a player's library scan at `movies/` and

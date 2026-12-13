@@ -118,8 +118,15 @@ func (s *ContentDirectory) getContentItem(ctx context.Context, path string) (*Co
 
 // byName lists the rows of this root named name, NFC and case aside, as
 // collections/ compares (§4.3); a pack listed once per movie in movies/
-// counts once.
-func (s *ContentDirectory) byName(ctx context.Context, name string) ([]*models.Library, error) {
+// counts once. With orSuffixed a row matches by its suffixed name (§4.3)
+// too: a collection may name an item so.
+//
+// ponytail: loads the whole root for one name, per COPY (one per file) and
+// per MKCOL: ~11 µs a library row on a local database, so a COPY took 18 ms
+// at 1000 rows, 57 ms at 5000, 211 ms at 20000 (2026-12-13). A query by
+// name per root (NFC and case in SQL, the suffixed form too) when large
+// libraries copy into collections.
+func (s *ContentDirectory) byName(ctx context.Context, name string, orSuffixed bool) ([]*models.Library, error) {
 	ls, err := s.getContentWithContext(ctx)
 	if err != nil {
 		return nil, err
@@ -128,7 +135,10 @@ func (s *ContentDirectory) byName(ctx context.Context, name string) ([]*models.L
 	seen := map[string]bool{}
 	var rows []*models.Library
 	for _, l := range ls {
-		if l.Torrent == nil || seen[l.ResourceID] || itemKey(l.Torrent.Name) != key {
+		if l.Torrent == nil || seen[l.ResourceID] {
+			continue
+		}
+		if itemKey(l.Torrent.Name) != key && (!orSuffixed || itemKey(suffixed(l)) != key) {
 			continue
 		}
 		seen[l.ResourceID] = true
@@ -141,7 +151,7 @@ func (s *ContentDirectory) byName(ctx context.Context, name string) ([]*models.L
 // that name: none is a 404, two or more a 403 -- the name cannot say which
 // is meant (models.GetLibraryByTorrentName would take either).
 func (s *ContentDirectory) one(ctx context.Context, name string) (*models.Library, error) {
-	rows, err := s.byName(ctx, name)
+	rows, err := s.byName(ctx, name, false)
 	if err != nil {
 		return nil, err
 	}

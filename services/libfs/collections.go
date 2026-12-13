@@ -196,8 +196,25 @@ func (s *CollectionsDirectory) locate(ctx context.Context, path string) (*place,
 	}
 	if len(segs) > 2 {
 		p.rest = "/" + strings.Join(segs[2:], "/")
+		if p.item != nil && !norm.NFC.IsNormalString(p.rest) {
+			if _, rest, err := s.statIn(ctx, p.item.row, p.rest); err == nil {
+				p.rest = rest
+			}
+		}
 	}
 	return p, nil
+}
+
+// statIn stats rest in row's item: as sent, else in NFC. macOS sends NFD and
+// names are mostly stored NFC; one stored NFD matches as sent. all/ (which S3
+// shares) compares exactly, as before.
+func (s *CollectionsDirectory) statIn(ctx context.Context, row *models.Library, rest string) (*vfs.FileInfo, string, error) {
+	fi, err := s.all.TorrentDirectory.Stat(ctx, row.Torrent, rest)
+	if nfc := norm.NFC.String(rest); vfs.IsNotFound(err) && nfc != rest {
+		rest = nfc
+		fi, err = s.all.TorrentDirectory.Stat(ctx, row.Torrent, rest)
+	}
+	return fi, rest, err
 }
 
 var errNotFound = vfs.NewHTTPError(http.StatusNotFound, errors.New("file not found"))
@@ -297,7 +314,15 @@ func (s *CollectionsDirectory) Mkdir(ctx context.Context, path string) error {
 	case len(p.segs) == 1:
 		return s.create(ctx, p)
 	case p.c == nil:
-		// rclone makes the parent on a 409 and asks again (§5.2).
+		// rclone makes the parent on a 409 and asks again (§5.2): only for
+		// an item of the library, or a failed mkdir leaves a collection.
+		rows, err := s.all.byName(ctx, p.segs[1], true)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return notInLibrary(p.segs[1])
+		}
 		return vfs.HTTPErrorf(http.StatusConflict, "there is no collection %q: create it first", p.segs[0])
 	case len(p.segs) == 2:
 		return s.mkdirItem(ctx, p)
@@ -348,40 +373,49 @@ func nameError(err error) error {
 	return err
 }
 
+func notInLibrary(name string) error {
+	return vfs.HTTPErrorf(http.StatusForbidden, "there is no %q in your library: a collection holds items of the library only", name)
+}
+
 // mkdirItem answers MKCOL collections/C/I. Variant R (design §10.2, the
 // owner's default): nothing is added, the COPY that follows adds I; 405
 // ("exists"), which rclone takes for success without asking, so that
-// `rclone copy` goes on to that COPY. Variant P would add I by name here
-// (s.all.one, then models.AddCollectionItems), variant Q would answer 403:
-// either is this one branch.
+// `rclone copy` goes on to that COPY. I may be a suffixed name (§4.3): the
+// one COPY's 400 asks for when C holds an item of I's name. Variant P would
+// add I by name here (s.all.one, then models.AddCollectionItems), variant Q
+// would answer 403: either is this one branch.
 func (s *CollectionsDirectory) mkdirItem(ctx context.Context, p *place) error {
 	if p.item != nil {
 		return vfs.HTTPErrorf(http.StatusMethodNotAllowed, "%q is in the collection", p.item.name)
 	}
-	rows, err := s.all.byName(ctx, p.segs[1])
+	rows, err := s.all.byName(ctx, p.segs[1], true)
 	if err != nil {
 		return err
 	}
 	if len(rows) == 0 {
-		return vfs.HTTPErrorf(http.StatusForbidden, "there is no %q in your library: a collection holds items of the library only", p.segs[1])
+		return notInLibrary(p.segs[1])
 	}
 	return vfs.HTTPErrorf(http.StatusMethodNotAllowed, "MKCOL adds nothing: copy %q from all/ into the collection", p.segs[1])
 }
 
 // mkdirSub answers MKCOL collections/C/I/sub: 405 where sub is a folder of
 // I, so that `rclone copy` of an item with folders goes on. I is looked up
-// in C, else in the library: before the first COPY it is not in C yet.
+// in C, else in the library: before the first COPY it is not in C yet. Two
+// rows of I's name: 405 when sub is a folder of either, as for I itself;
+// the COPY decides (from a collection it knows the row, from all/ it says
+// the name is ambiguous).
 func (s *CollectionsDirectory) mkdirSub(ctx context.Context, p *place) error {
-	row := (*models.Library)(nil)
+	var rows []*models.Library
 	if p.item != nil {
-		row = p.item.row
-	} else if r, err := s.all.one(ctx, p.segs[1]); err == nil {
-		row = r
-	} else if vfs.StatusCode(err) >= http.StatusInternalServerError {
-		return err
+		rows = []*models.Library{p.item.row}
+	} else {
+		var err error
+		if rows, err = s.all.byName(ctx, p.segs[1], true); err != nil {
+			return err
+		}
 	}
-	if row != nil {
-		fi, err := s.all.TorrentDirectory.Stat(ctx, row.Torrent, p.rest)
+	for _, row := range rows {
+		fi, _, err := s.statIn(ctx, row, p.rest)
 		if err == nil && fi.IsDir {
 			return vfs.HTTPErrorf(http.StatusMethodNotAllowed, "%q is a folder of %q", p.rest, p.segs[1])
 		}

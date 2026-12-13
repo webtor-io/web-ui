@@ -2095,7 +2095,7 @@
     "instructions.webdav.folderAll": "<strong>all/</strong> – Úplné procházení obsahu (pouze pro čtení)",
     "instructions.webdav.folderMovies": "<strong>movies/</strong> – Všechny rozpoznané filmy (pouze pro čtení)",
     "instructions.webdav.folderSeries": "<strong>series/</strong> – TV pořady a epizody (pouze pro čtení)",
-    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Vaše kolekce, každá jako složka: zkopírujte do ní složku položky z all/ a položka se přidá, smažte ji tam a odebere se; v knihovně zůstane (zapisovatelné)",
+    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Vaše kolekce, každá jako složka. Položku přidáte tak, že její složku zkopírujete z all/ do kolekce přes <code>rclone copy</code> nebo Kopírovat a Vložit v Cyberducku: kopíruje se na serveru, nic se nestahuje. Kopírování na připojeném disku může stáhnout všechny soubory a nic nepřidá. Smažte tam složku položky a odebere se; v knihovně zůstane (zapisovatelné)",
     "instructions.webdav.notePaid": "WebDAV přístup je dostupný pouze pro <strong>platící uživatele</strong>.",
     "instructions.s3.title": "Integrace S3",
     "instructions.s3.heading": "Jak připojit Webtor přes S3",

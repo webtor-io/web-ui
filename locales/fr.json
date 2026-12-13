@@ -2067,7 +2067,7 @@
     "instructions.webdav.folderAll": "<strong>all/</strong> – Navigation complète (lecture seule)",
     "instructions.webdav.folderMovies": "<strong>movies/</strong> – Tous les films reconnus (lecture seule)",
     "instructions.webdav.folderSeries": "<strong>series/</strong> – Séries et épisodes (lecture seule)",
-    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Vos collections, un dossier chacune : copiez-y le dossier d'un élément depuis all/ pour l'ajouter, supprimez-le là pour le retirer ; il reste dans la bibliothèque (écriture)",
+    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Vos collections, un dossier chacune. Pour ajouter un élément, copiez son dossier depuis all/ dans une collection avec <code>rclone copy</code> ou avec Copier puis Coller dans Cyberduck : la copie se fait sur le serveur, rien n'est téléchargé. Une copie dans un lecteur monté peut télécharger tous les fichiers et n'ajoute rien. Supprimez là le dossier d'un élément pour le retirer ; il reste dans la bibliothèque (écriture)",
     "instructions.webdav.notePaid": "L'accès WebDAV n'est disponible que pour les <strong>utilisateurs payants</strong>.",
     "instructions.s3.title": "Intégration S3",
     "instructions.s3.heading": "Comment connecter Webtor en S3",

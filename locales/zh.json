@@ -2047,7 +2047,7 @@
     "instructions.webdav.folderAll": "<strong>all/</strong> — 浏览全部内容（只读）",
     "instructions.webdav.folderMovies": "<strong>movies/</strong> — 已识别的电影（只读）",
     "instructions.webdav.folderSeries": "<strong>series/</strong> — 剧集及各集内容（只读）",
-    "instructions.webdav.folderCollections": "<strong>collections/</strong> — 你的合集，每个合集一个文件夹：从 all/ 复制某项的文件夹进去即可添加，在其中删除即可移出；它仍留在媒体库里（可写）",
+    "instructions.webdav.folderCollections": "<strong>collections/</strong> — 你的合集，每个合集一个文件夹。要添加某项，请用 <code>rclone copy</code> 或 Cyberduck 的“复制”和“粘贴”，把它的文件夹从 all/ 复制到合集里：复制在服务器上完成，不会下载任何内容。在挂载的网络驱动器里复制可能会下载全部文件，而且不会添加任何内容。在其中删除某项的文件夹即可移出；它仍留在媒体库里（可写）",
     "instructions.webdav.notePaid": "WebDAV 访问仅向<strong>付费用户</strong>开放。",
     "instructions.s3.title": "S3 集成",
     "instructions.s3.heading": "如何通过 S3 连接 Webtor",

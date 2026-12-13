@@ -85,6 +85,7 @@ func newDavTree(t *testing.T) *davTree {
 		hFilm: {files: []ra.ListItem{
 			file("/"+film+"/movie.mkv", 100, "video/x-matroska"),
 			file("/"+film+"/Subs/en.srt", 5, "text/plain"),
+			file("/"+film+"/Ещё/русский.srt", 6, "text/plain"),
 			file("/"+film+"/notes.txt", 3, "text/plain"),
 		}},
 		hSolo:   {files: []ra.ListItem{file("/solo.mkv", 7, "video/x-matroska")}},
@@ -233,6 +234,10 @@ func TestWebDAVCollections(t *testing.T) {
 	d.want(405, "MKCOL", c+"Дети/"+strings.ToUpper(film)+"/")
 	d.want(403, "MKCOL", c+"Дети/Nope/")
 	d.want(409, "MKCOL", c+"None/"+film+"/")
+	// Not 409 for a name not in the library: rclone would make None, then
+	// fail on the 403, and leave an empty collection behind.
+	d.want(403, "MKCOL", c+"None/Nope/")
+	d.want(403, "MKCOL", c+"None/Nope/Subs/")
 	d.want(405, "MKCOL", c+"Дети/"+film+"/Subs/")
 	d.want(403, "MKCOL", c+"Дети/"+film+"/notes.txt/")
 	d.want(403, "MKCOL", c+"Дети/"+film+"/Nope/")
@@ -272,6 +277,17 @@ func TestWebDAVCollections(t *testing.T) {
 	}
 	if _, err := d.fs.Stat(d.ctx, nfd); err != nil {
 		t.Errorf("Stat of the NFD path: %v", err)
+	}
+	// Below the item too: the names are stored NFC.
+	nfd = norm.NFD.String(c + "дети/" + film + "/Ещё/русский.srt")
+	if fi, err := d.fs.Stat(d.ctx, nfd); err != nil || fi.Size != 6 {
+		t.Errorf("Stat of an NFD file name: %+v, %v", fi, err)
+	}
+	if _, u, err := d.fs.Open(d.ctx, nfd); err != nil || u == nil {
+		t.Errorf("Open of an NFD file name: %v, %v", u, err)
+	}
+	if fis, err := d.fs.ReadDir(d.ctx, norm.NFD.String(c+"дети/"+film+"/Ещё/"), false); err != nil || len(fis) != 1 {
+		t.Errorf("ReadDir of an NFD folder: %v, %v", fis, err)
 	}
 
 	// COPY between collections.
@@ -401,11 +417,31 @@ func TestWebDAVCollectionItemNames(t *testing.T) {
 	if body := d.want(400, "COPY", "/collections/Other/Shared name/", "Destination", "/collections/Mix/Shared name/"); !strings.Contains(body, "collections/Mix/Shared name [55555555]") {
 		t.Errorf("the expected name: %q", body)
 	}
+	// rclone makes the folder COPY's 400 names before it copies into it.
+	d.want(405, "MKCOL", "/collections/Mix/Shared name [55555555]/")
+	d.want(403, "MKCOL", "/collections/Mix/Shared name [deadbeef]/")
 	d.want(201, "COPY", "/collections/Other/Shared name/", "Destination", "/collections/Mix/Shared name [55555555]/")
 	d.want(204, "DELETE", "/collections/Mix/shared name/")
 	if got := strings.Join(d.names("/collections/Mix/"), ","); got != "Shared Name/,Shared name [55555555]/" {
 		t.Errorf("Mix after its first is gone: %s", got)
 	}
+
+	// Two library rows of one name, one with a folder Subs: MKCOL of the
+	// folder is 405 as MKCOL of the item is, and the COPY decides. From a
+	// collection it knows the row; from all/ it cannot, and says so.
+	if _, err := d.db.Exec(`UPDATE torrent_resource SET name = ? WHERE resource_id = ?`, film, hSolo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := models.AddCollectionItems(ctx, d.db, d.uid, other.ID, []string{hFilm}); err != nil {
+		t.Fatal(err)
+	}
+	d.want(405, "MKCOL", "/collections/Mix/"+film+"/")
+	d.want(405, "MKCOL", "/collections/Mix/"+film+"/Subs/")
+	d.want(403, "MKCOL", "/collections/Mix/"+film+"/Nope/")
+	if body := d.want(403, "COPY", "/all/"+film+"/Subs/en.srt", "Destination", "/collections/Mix/"+film+"/Subs/en.srt"); !strings.Contains(body, "ambiguous") {
+		t.Errorf("COPY of an ambiguous name without the reason: %q", body)
+	}
+	d.want(201, "COPY", "/collections/Other/"+film+"/Subs/en.srt", "Destination", "/collections/Mix/"+film+"/Subs/en.srt")
 }
 
 // A file in collections/ is the file in all/: same size and ModTime

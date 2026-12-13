@@ -2063,7 +2063,7 @@
     "instructions.webdav.folderAll": "<strong>all/</strong> – Tam içerik gözden geçirme (salt okunur)",
     "instructions.webdav.folderMovies": "<strong>movies/</strong> – Tüm tanınan filmler (salt okunur)",
     "instructions.webdav.folderSeries": "<strong>series/</strong> – TV şovları ve bölümler (salt okunur)",
-    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Koleksiyonların, her biri bir klasör: eklemek için bir öğenin klasörünü all/ içinden kopyala, çıkarmak için orada sil; öğe kütüphanede kalır (yazılabilir)",
+    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Koleksiyonların, her biri bir klasör. Bir öğe eklemek için klasörünü all/ içinden bir koleksiyona <code>rclone copy</code> ile ya da Cyberduck'ta Kopyala ve Yapıştır ile kopyala: kopyalama sunucuda yapılır, hiçbir şey indirilmez. Bağlı bir sürücüde kopyalamak tüm dosyaları indirebilir ve hiçbir şey eklemez. Çıkarmak için öğenin klasörünü orada sil; öğe kütüphanede kalır (yazılabilir)",
     "instructions.webdav.notePaid": "WebDAV erişimi yalnızca <strong>ücretli kullanıcılar</strong> için kullanılabilir.",
     "instructions.s3.title": "S3 Entegrasyonu",
     "instructions.s3.heading": "Webtor'a S3 ile nasıl bağlanılır",

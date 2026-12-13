@@ -21,6 +21,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	"github.com/urfave/cli"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -40,6 +41,11 @@ const (
 	liveFilm   = "Фильм первый"
 	liveSeries = "Мой сериал"
 	liveSolo   = "Solo clip"
+	// liveDup is two rows' name: in a collection with both, the second is
+	// "Двойник [bbbbbbb2]" (§4.3).
+	liveDup  = "Двойник"
+	liveDupA = "44444444444444444444444444444444aaaaaaa1"
+	liveDupB = "55555555555555555555555555555555bbbbbbb2"
 )
 
 var liveFiles = map[string][]ra.ListItem{
@@ -54,12 +60,16 @@ var liveFiles = map[string][]ra.ListItem{
 	"3333333333333333333333333333333333333333": {
 		{PathStr: "/solo.mkv", Size: 300},
 	},
+	liveDupA: {{PathStr: "/dup-a.mkv", Size: 10}},
+	liveDupB: {{PathStr: "/dup-b.mkv", Size: 20}},
 }
 
 var liveNames = map[string]string{
 	"1111111111111111111111111111111111111111": liveFilm,
 	"2222222222222222222222222222222222222222": liveSeries,
 	"3333333333333333333333333333333333333333": liveSolo,
+	liveDupA: liveDup,
+	liveDupB: liveDup,
 }
 
 // restStub is rest-api's list (tree output: the direct children of path)
@@ -347,6 +357,83 @@ func TestRcloneLive(t *testing.T) {
 			lines := strings.Split(strings.TrimSpace(ls[len(ls)-1]), "\n")
 			sort.Strings(lines)
 			t.Logf("%s collections/: %v", vendor, lines)
+
+			// The second of two items of one name, into a collection that
+			// holds the first: under the suffixed name COPY's 400 asks for,
+			// whose MKCOL is a 405 like the bare name's.
+			ctx := context.Background()
+			site, _, err := models.CreateCollection(ctx, db, uid, "Site")
+			if err != nil {
+				t.Fatal(err)
+			}
+			k, _, err := models.CreateCollection(ctx, db, uid, "K")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, a := range []struct {
+				c  uuid.UUID
+				id string
+			}{{site.ID, liveDupA}, {site.ID, liveDupB}, {k.ID, liveDupA}} {
+				if _, err := models.AddCollectionItems(ctx, db, uid, a.c, []string{a.id}); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(2 * time.Millisecond) // created_at orders them
+			}
+			suffixedDup := liveDup + " [bbbbbbb2]"
+			got = run("copy-suffixed", true, "copy", "R:collections/Site/"+suffixedDup, "R:collections/K/"+suffixedDup)
+			if m := members("K"); len(m) != 2 {
+				t.Errorf("copy-suffixed: K %v, want both", m)
+			}
+			if count(got, "MKCOL /collections/K/"+suffixedDup+"/ 405") != 1 {
+				t.Errorf("copy-suffixed: no MKCOL 405 of the suffixed name: %v", got)
+			}
+
+			// What rclone cannot do, pinned so that an rclone that does it
+			// is noticed (docs/webdav.md, Clients). An item already in the
+			// destination: rclone sees the folder, sends no MOVE, deletes
+			// the source's files one by one and gets 403s. Nothing changes.
+			rowsBefore := func() int {
+				var n int
+				if _, err := db.QueryOne(pg.Scan(&n), `SELECT count(*) FROM library WHERE user_id = ?`, uid); err != nil {
+					t.Fatal(err)
+				}
+				return n
+			}
+			got = run("move-again-member", false, "move", "R:all/"+liveSeries, "R:collections/B/"+liveSeries)
+			if n := count(got, "MOVE "); n != 0 {
+				t.Errorf("move-again-member: %d MOVE (rclone changed: update docs/webdav.md)", n)
+			}
+			if m := members("B"); strings.Join(m, ",") != liveSeries || rowsBefore() != len(liveNames) {
+				t.Errorf("move-again-member: B %v, %d rows", m, rowsBefore())
+			}
+			run("copy-solo-into-b", true, "copy", "R:all/"+liveSolo, "R:collections/B/"+liveSolo)
+			got = run("move-between-member", false, "move", "R:collections/A2/"+liveSolo, "R:collections/B/"+liveSolo)
+			if n := count(got, "MOVE "); n != 0 {
+				t.Errorf("move-between-member: %d MOVE (rclone changed: update docs/webdav.md)", n)
+			}
+			if a, b := members("A2"), members("B"); strings.Join(a, ",") != liveSolo || strings.Join(b, ",") != liveSolo+","+liveSeries {
+				t.Errorf("move-between-member: A2 %v, B %v", a, b)
+			}
+			// A rename of the case only: the same, the name stays.
+			got = run("moveto-case-only", false, "moveto", "R:collections/A2", "R:collections/a2")
+			if n := count(got, "MOVE "); n != 0 {
+				t.Errorf("moveto-case-only: %d MOVE (rclone changed: update docs/webdav.md)", n)
+			}
+			var names []string
+			if _, err := db.Query(&names, `SELECT name FROM collection WHERE user_id = ? ORDER BY 1`, uid); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Join(names, ",") != "A2,B,K,Site" {
+				t.Errorf("moveto-case-only: collections %v", names)
+			}
+
+			// mkdir of a name not in the library into a collection that is
+			// not there: refused, and no collection left behind.
+			run("mkdir-not-in-library", false, "mkdir", "R:collections/Ghost/Nope")
+			var ghosts int
+			if _, err := db.QueryOne(pg.Scan(&ghosts), `SELECT count(*) FROM collection WHERE user_id = ? AND name = 'Ghost'`, uid); err != nil || ghosts != 0 {
+				t.Errorf("mkdir-not-in-library left %d collections Ghost, %v", ghosts, err)
+			}
 		})
 	}
 }

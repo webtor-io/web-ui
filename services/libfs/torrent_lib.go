@@ -131,6 +131,12 @@ func (s *TorrentLibraryDirectory) Move(ctx context.Context, name, dest string, o
 	if err != nil {
 		return false, err
 	}
+	// ponytail: check, then update, no lock and no unique (user_id, name):
+	// two renames onto one free name at once both pass. Nothing else keeps
+	// names unique either (an add of a torrent of a taken name, the API's
+	// rename), so a lock here alone buys nothing; a per-user
+	// models.AdvisoryXactLock around every writer of library.name when
+	// names are to be unique.
 	if other != nil && other.ResourceID != ls.ResourceID {
 		return false, vfs.HTTPErrorf(412, "%s.torrent exists", to)
 	}

@@ -2063,7 +2063,7 @@
     "instructions.webdav.folderAll": "<strong>all/</strong> – Volledige inhoud bladeren (alleen-lezen)",
     "instructions.webdav.folderMovies": "<strong>movies/</strong> – Alle herkende films (alleen-lezen)",
     "instructions.webdav.folderSeries": "<strong>series/</strong> – TV-shows en afleveringen (alleen-lezen)",
-    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Je collecties, elk een map: kopieer de map van een item uit all/ erin om het toe te voegen, verwijder hem daar om het eruit te halen; in de bibliotheek blijft het staan (schrijfbaar)",
+    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Je collecties, elk een map. Om een item toe te voegen, kopieer je de map ervan uit all/ naar een collectie met <code>rclone copy</code> of met Kopiëren en Plakken in Cyberduck: er wordt op de server gekopieerd, er wordt niets gedownload. Kopiëren in een gekoppelde schijf kan alle bestanden downloaden en voegt niets toe. Verwijder daar de map van een item om het eruit te halen; in de bibliotheek blijft het staan (schrijfbaar)",
     "instructions.webdav.notePaid": "WebDAV-toegang is alleen beschikbaar voor <strong>betalende gebruikers</strong>.",
     "instructions.s3.title": "S3-integratie",
     "instructions.s3.heading": "Webtor verbinden via S3",

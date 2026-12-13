@@ -2095,7 +2095,7 @@
     "instructions.webdav.folderAll": "<strong>all/</strong> – Pełne przeglądanie zawartości (tylko odczyt)",
     "instructions.webdav.folderMovies": "<strong>movies/</strong> – Wszystkie rozpoznane filmy (tylko odczyt)",
     "instructions.webdav.folderSeries": "<strong>series/</strong> – Seriale i odcinki (tylko odczyt)",
-    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Twoje kolekcje, każda jako folder: skopiuj do niej folder pozycji z all/, aby ją dodać, usuń go tam, aby ją wyjąć; w bibliotece zostaje (zapis)",
+    "instructions.webdav.folderCollections": "<strong>collections/</strong> – Twoje kolekcje, każda jako folder. Aby dodać pozycję, skopiuj jej folder z all/ do kolekcji przez <code>rclone copy</code> albo Kopiuj i Wklej w Cyberduck: kopia powstaje na serwerze, nic się nie pobiera. Kopiowanie na zamontowanym dysku może pobrać wszystkie pliki i niczego nie doda. Usuń tam folder pozycji, aby ją wyjąć; w bibliotece zostaje (zapis)",
     "instructions.webdav.notePaid": "Dostęp WebDAV jest dostępny tylko dla <strong>użytkowników płatnych</strong>.",
     "instructions.s3.title": "Integracja S3",
     "instructions.s3.heading": "Jak podłączyć Webtor przez S3",
