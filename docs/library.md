@@ -339,3 +339,48 @@ link; NULL for a torrent and an upload. The host is never an address
   version stays 79 and `serve` exits with the error (it migrates first); the
   pod's restart retries. If it keeps failing, deploy at a quiet hour (22–03
   UTC). `TestLinkColumnsGiveUpOnALock` holds it.
+
+## Collections: the data
+
+A collection (migration 81, `models/collection.go`) is a user's private,
+flat set of library rows; a row may be in any number of them (design §4,
+owner decisions of 2026-12-12). No sharing of any kind. The site's pages
+come in a later change of the same phase.
+
+- **Tables.** `collection` (`collection_id`, `user_id`, `name`, `name_key`,
+  `created_at`; unique `(user_id, name_key)`) and `collection_item`
+  (`collection_id`, `user_id`, `resource_id`, `created_at`; key
+  `(collection_id, resource_id)`). An item points at its collection by
+  `(collection_id, user_id)` and at its library row by `(user_id,
+  resource_id)`, so it never crosses users, and both cascade: a row leaving
+  the library by any path (remove, purge on a ban or the stoplist, the
+  account) leaves every collection, and a deleted collection takes only its
+  items. Nothing done to a collection touches `library`, `upload_reserve`
+  or any bytes. Migration 81 waits 3 s at most for its locks (its foreign
+  keys wait for writers of `library` and `"user"`, not readers), as 80
+  does; `TestCollectionsGiveUpOnALock` holds it.
+- **Names** (`models.CollectionName`, the one validator for every
+  surface): 1–64 runes after NFC; no `/`, `\` or control character, no
+  leading dot (so no `.` or `..`), no trailing dot or space. It does not
+  trim: the site and the API trim, WebDAV and S3 refuse. The stored name is
+  the NFC form; `name_key` is it lowercased in Go, not by SQL `lower()`,
+  whose result depends on the database's locale, so `kids` and `Kids` (and
+  NFD and NFC) are one collection. Each refusal is its own error
+  (`ErrCollectionNameEmpty`, `…Long`, `…Char`, `…Edge`) for the page to
+  give the reason.
+- **Calls.** `ListCollections` (by key, with `ItemsCount`),
+  `GetCollection` (nil for an unknown id and for someone else's alike),
+  `CreateCollection` (an existing key returns that collection, `created`
+  false; a new one past `CollectionLimit` = 100 is `ErrCollectionLimit`; two
+  creates racing at 99 can make 101), `RenameCollection` (a new case of
+  the same name renames and keeps the items; another collection's key is
+  `ErrCollectionNameTaken`), `DeleteCollection`, `AddCollectionItems`
+  (only IDs that are rows of the user's library, into the user's own
+  collection; says how many were new), `RemoveCollectionItems`,
+  `CollectionsOf` (the resource page's chips) and `GetCollectionRows`
+  (`GetLibraryRows` of one collection, `HasPicture` included; "added" is
+  when the row was put in the collection).
+- Tests: `models/collection_test.go` (`TestCollectionName`: every rule;
+  `TestCollections`: create and its limit, rename keeps items, rows and
+  sorts, another user's collection never reachable, removal and purge
+  clear items, deletes keep the library and the upload's reserve).
