@@ -286,6 +286,12 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
     with nothing on it, and no 18+ over nothing. `lib/adultReveal.js`
     swaps every poster image beside the 18+ (it swapped the first one), so
     a reveal unblurs the backdrop too.
+  - **Placeholder name** breaks inside a word (`break-words`, which the
+    movie card's lacks): a clip's name, a file name or run-on hashtags,
+    may have no space, and `line-clamp-3` alone cut it mid-glyph at the
+    frame's edge. Its `p-3` sits on the gradient, not on the clamped name:
+    `overflow: hidden` clips at the padding box, so a padded clamp showed
+    the top of a 4th line under the ellipsis (screenshots of 2026-12-13).
   - **Body:** the shown name (`ShownName`, without the file's extension)
     in `.w-card-title`, two lines (`line-clamp-2!`: `.w-card-title`'s one
     line is unlayered CSS, which a plain utility does not override), the

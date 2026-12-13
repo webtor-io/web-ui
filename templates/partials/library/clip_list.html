@@ -16,8 +16,12 @@
     <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}" data-async-target="main" class="group flex flex-1">
         <div class="w-card-frame">
             <figure class="aspect-[2/3] overflow-hidden relative">
-                <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
-                    <div class="text-center font-bold text-lg p-3 line-clamp-3 drop-shadow-sm">{{ $name }}</div>
+                {{/* The name breaks inside a word (a file name, run-on
+                     hashtags have no space); the padding sits on the
+                     frame, since under line-clamp it shows a 4th line's
+                     top. */}}
+                <div class="absolute inset-0 p-3 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
+                    <div class="text-center font-bold text-lg line-clamp-3 break-words drop-shadow-sm">{{ $name }}</div>
                 </div>
                 {{/* The pictures and their 18+ in one layer: a picture that
                      fails removes the layer and leaves the placeholder, and

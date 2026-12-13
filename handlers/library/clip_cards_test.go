@@ -22,8 +22,9 @@ var (
 		`<img src="([^"]+)" alt="([^"]*)" loading="lazy" onerror="this.parentElement.remove\(\)" class="absolute inset-0 size-full object-contain [^"]*">` +
 		`(.*?)</div>\s*(?:<span class="absolute bottom-2|</figure>)`)
 	// clipMetaRe finds a clip card's meta line: host left, time right.
-	clipMetaRe  = regexp.MustCompile(`<div class="flex flex-wrap justify-between items-center gap-x-2 mt-1.5 text-xs text-w-muted">\s*<span class="truncate">([^<]*)</span>\s*<span class="shrink-0">([^<]*)</span>`)
-	clipBadgeRe = regexp.MustCompile(`<div class="w-adult-badge absolute inset-0 z-10 grid place-items-center pointer-events-none" data-resource-id="([^"]+)">\s*<span class="badge badge-lg [^"]*pointer-events-auto[^"]*">18\+</span>`)
+	clipMetaRe        = regexp.MustCompile(`<div class="flex flex-wrap justify-between items-center gap-x-2 mt-1.5 text-xs text-w-muted">\s*<span class="truncate">([^<]*)</span>\s*<span class="shrink-0">([^<]*)</span>`)
+	clipPlaceholderRe = regexp.MustCompile(`<div class="absolute inset-0 p-3 bg-gradient-to-br [^"]*">\s*<div class="text-center font-bold text-lg line-clamp-3 break-words drop-shadow-sm">`)
+	clipBadgeRe       = regexp.MustCompile(`<div class="w-adult-badge absolute inset-0 z-10 grid place-items-center pointer-events-none" data-resource-id="([^"]+)">\s*<span class="badge badge-lg [^"]*pointer-events-auto[^"]*">18\+</span>`)
 )
 
 func clipsPage(t *testing.T, showAdult bool, states map[string]vault.PledgeState, items ...any) string {
@@ -98,6 +99,12 @@ func TestLibraryClipCards(t *testing.T) {
 	}
 	if strings.Contains(out, ".mp4") || strings.Contains(out, ".webm") {
 		t.Error("a clip's name keeps the file's extension")
+	}
+	// The placeholder's name breaks where it has no space (a file name, run-on
+	// hashtags): line-clamp-3 alone cut it mid-glyph at the frame's edge. No
+	// padding on the clamped name, which would show a 4th line's top in it.
+	if n := len(clipPlaceholderRe.FindAllString(out, -1)); n != 3 {
+		t.Errorf("%d placeholder names that break, unpadded, want one per card", n)
 	}
 	var meta [][2]string
 	for _, m := range clipMetaRe.FindAllStringSubmatch(out, -1) {
