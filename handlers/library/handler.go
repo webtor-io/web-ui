@@ -10,6 +10,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/library/helpers"
 	"github.com/webtor-io/web-ui/jobs"
 	"github.com/webtor-io/web-ui/services/api"
+	co "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/poster_resolver"
 	"github.com/webtor-io/web-ui/services/template"
@@ -44,6 +45,9 @@ type Handler struct {
 	tmdbImageBaseURL string
 	// uploads counts My files' quota; nil where uploads are off.
 	uploads *uploads.Service
+	// webdav: WebDAV is on here, so the empty list of collections says that
+	// collections/ is empty there too.
+	webdav bool
 }
 
 func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, pg *cs.PG, jobs *j.Jobs, cl *http.Client, s3Cl *cs.S3Client, en *enrich.Enricher, thumb *thumbnail.Service, up *uploads.Service) {
@@ -66,6 +70,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		posterCacheS3Bucket: bucket,
 		tmdbImageBaseURL:    tmdb.ImageBaseURL(c),
 		uploads:             up,
+		webdav:              !c.Bool(co.DisableWebDAVFlag),
 	}
 	lg := r.Group("/lib")
 	lg.GET("/", h.index)

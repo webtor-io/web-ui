@@ -17,6 +17,7 @@ const (
 	ErrCodeInvalidRequest       = "InvalidRequest"
 	ErrCodeInvalidArgument      = "InvalidArgument"
 	ErrCodeMethodNotAllowed     = "MethodNotAllowed"
+	ErrCodePreconditionFailed   = "PreconditionFailed"
 	ErrCodeNotImplemented       = "NotImplemented"
 	ErrCodeInternalError        = "InternalError"
 	ErrCodeInvalidAccessKey     = "InvalidAccessKeyId"
@@ -108,6 +109,8 @@ func errorFromVFS(err error, bucketOnly bool) *Error {
 		return newError(http.StatusBadRequest, ErrCodeInvalidRequest, "Invalid Request", err)
 	case http.StatusMethodNotAllowed:
 		return newError(http.StatusMethodNotAllowed, ErrCodeMethodNotAllowed, "The specified method is not allowed against this resource", err)
+	case http.StatusPreconditionFailed: // CopyObject in torrents/ onto a taken name
+		return newError(http.StatusPreconditionFailed, ErrCodePreconditionFailed, "At least one of the preconditions you specified did not hold", err)
 	default:
 		return newError(http.StatusInternalServerError, ErrCodeInternalError, "We encountered an internal error", err)
 	}

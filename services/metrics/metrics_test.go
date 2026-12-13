@@ -685,9 +685,11 @@ func TestCollectionOpsExistAtZeroAndAreBounded(t *testing.T) {
 	old := std
 	std = s
 	defer func() { std = old }()
-	for _, op := range CollectionOps {
-		if !hasSeries(t, reg, "webui_collection_ops_total", map[string]string{"surface": "site", "op": op}) {
-			t.Errorf("no site/%s series before the first op", op)
+	for _, sf := range []string{"site", "webdav"} {
+		for _, op := range CollectionOps {
+			if !hasSeries(t, reg, "webui_collection_ops_total", map[string]string{"surface": sf, "op": op}) {
+				t.Errorf("no %s/%s series before the first op", sf, op)
+			}
 		}
 	}
 	n := len(CollectionSurfaces) * len(CollectionOps)
@@ -698,7 +700,7 @@ func TestCollectionOpsExistAtZeroAndAreBounded(t *testing.T) {
 	if got := testutil.ToFloat64(s.collections.WithLabelValues("site", "add")); got != 1 {
 		t.Errorf("site/add = %v, want 1", got)
 	}
-	CollectionOp("webdav", "move")
+	CollectionOp("s3", "move")
 	if got := testutil.ToFloat64(s.collections.WithLabelValues("other", "other")); got != 1 {
 		t.Errorf("other/other = %v after a surface and an op from outside the sets, want 1", got)
 	}

@@ -467,6 +467,18 @@ func TestCollectionsListRenders(t *testing.T) {
 	if !strings.Contains(empty, "No collections yet") || !strings.Contains(empty, `action="/lib/collections/new"`) {
 		t.Error("no collections: no empty state or no form")
 	}
+	// WebDAV's collections/ is mentioned where WebDAV is on, and only there
+	// (design §5.1): elsewhere the line would point at nothing.
+	const davLine = "The collections/ folder in WebDAV stays empty until you create a collection."
+	if strings.Contains(empty, davLine) {
+		t.Error("the WebDAV line without WebDAV")
+	}
+	if dav := collectionsPage(t, &IndexData{Args: data.Args, Counts: data.Counts, WebDAV: true}, ""); !strings.Contains(dav, davLine) {
+		t.Error("no WebDAV line where WebDAV is on")
+	}
+	if strings.Contains(collectionsPage(t, &IndexData{Args: data.Args, Counts: data.Counts, WebDAV: true, Collections: data.Collections}, ""), davLine) {
+		t.Error("the WebDAV line with collections")
+	}
 	refused := collectionsPage(t, data, "library.collections.err.limit")
 	if !strings.Contains(refused, `<p role="alert" class="text-sm text-error mb-3 max-sm:mt-3">You have 100 collections`) {
 		t.Error("the limit's reason is not shown")
