@@ -35,9 +35,9 @@ func renderView(t *testing.T, view string, data *Data) string {
 	}
 	var buf bytes.Buffer
 	if err := tpl.ExecuteTemplate(&buf, "main", struct {
-		Lang, ErrKey string
-		Data         *Data
-	}{"en", "", data}); err != nil {
+		Lang, ErrKey, CSRF string
+		Data               *Data
+	}{"en", "", "tok", data}); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()

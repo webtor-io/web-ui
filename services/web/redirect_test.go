@@ -179,3 +179,45 @@ func TestRedirectNonCanonicalDisabled(t *testing.T) {
 		t.Error("expected nil middleware when redirect domain is empty")
 	}
 }
+
+// A form posted without JS sends no X-Return-Url (lib/async.js's): the
+// redirect goes back to the page in the Referer, when it is one of this
+// host's -- not relative to the post's own path, which no page answers
+// (POST /library/movie/:id/mark landed on 404 /library/movie/:id/?...).
+func TestRedirectBackToTheRefererWithoutJS(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(i18n.GinMiddleware(i18n.New(os.DirFS("../../locales"))))
+	r.POST("/ok/*path", func(c *gin.Context) { RedirectWithSuccess(c) })
+	r.POST("/err/*path", func(c *gin.Context) { RedirectWithError(c, NewUserError("error.not_found", nil)) })
+	for _, tc := range []struct{ name, ret, referer, want string }{
+		{"the page of origin", "", "http://example.com/ru/lib/movies?sort=2", "/ru/lib/movies?"},
+		{"X-Return-Url first", "/lib/series", "http://example.com/ru/lib/movies", "/lib/series?"},
+		// "": as before, relative to the post's path (http.Redirect resolves it).
+		{"another site's page", "", "http://evil.test/ru/lib/movies", ""},
+		{"a path that is another host", "", "http://example.com//evil.test/x", ""},
+		{"no Referer", "", "", ""},
+	} {
+		for _, p := range []string{"/ok/library/movie/tt1/mark", "/err/library/movie/tt1/mark"} {
+			req := httptest.NewRequest(http.MethodPost, p, nil)
+			if tc.ret != "" {
+				req.Header.Set("X-Return-Url", tc.ret)
+			}
+			if tc.referer != "" {
+				req.Header.Set("Referer", tc.referer)
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			loc, want := w.Header().Get("Location"), tc.want
+			if want == "" {
+				want = p[:strings.LastIndex(p, "/")+1] + "?"
+			}
+			if w.Code != http.StatusFound || !strings.HasPrefix(loc, want) {
+				t.Errorf("%s, %s: %d %q, want 302 %s...", tc.name, p, w.Code, loc, want)
+			}
+			if u, err := url.Parse(loc); err != nil || u.Query().Get("from") != p {
+				t.Errorf("%s, %s: %q, want from=%s", tc.name, p, loc, p)
+			}
+		}
+	}
+}

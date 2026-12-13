@@ -120,6 +120,7 @@
 		<div class="modal-action justify-center">
 			{{ if $canStore }}
 				<form action="{{ langPath .Ctx.Lang "/vault/add" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+					<input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
 					<input type="hidden" name="resource_id" value="{{ .Data.ResourceID }}" />
 					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed">
 						{{ t .Ctx.Lang "vault.storeInVault" }}

@@ -19,6 +19,7 @@
                     title="{{ t $.Lang "profile.addons.validation" }}"
                     {{ if $canAddAddon }}required{{ else }}disabled{{ end }}
                 />
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <button type="submit" class="btn btn-soft join-item" data-umami-event="addon-url-add"{{ if not $canAddAddon }} disabled{{ end }}>
                     {{ t $.Lang "profile.addons.add" }}
                 </button>
@@ -37,6 +38,7 @@
 
         <!-- Addon URL List -->
         <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/stremio/addon-url/update" }}" data-async-target="#addon-urls">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <h3 class="text-sm font-semibold mb-2">{{ t $.Lang "profile.addons.yourAddons" }}</h3>
             <p class="text-xs text-w-muted mb-3">{{ t $.Lang "profile.addons.dragHint" }}</p>
 

@@ -173,3 +173,19 @@ test('a cancelled POST never opens a job stream; only interaction requests a vis
     });
     assert.equal(visible, 2, 'job errors retain their visible explanation');
 });
+
+// gin-csrf reads the body's _csrf before X-CSRF-TOKEN, and the form's token
+// can be the newer one (swapped in after the session changed): it goes as it
+// is. A renewed window._CSRF reaches the form through useWatchHistory.js.
+test('the body carries the form\'s token, not window._CSRF', async () => {
+    const f = form();
+    f.insertAdjacentHTML('afterbegin', '<input type="hidden" name="_csrf" value="new">');
+    window._CSRF = 'old';
+    let posted;
+    await fetchStreamRender(f, {
+        fetchImpl: async (u, opts) => { posted = opts.body; return { ok: true, text: async () => jobLog }; },
+        EventSourceImpl: fakeEventSource([{ level: 'rendertemplate', body: '<video class="player"></video>' }]),
+    });
+    assert.equal(posted.get('_csrf'), 'new');
+    delete window._CSRF;
+});

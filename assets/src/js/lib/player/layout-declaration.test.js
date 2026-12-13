@@ -17,6 +17,10 @@ const dom = new JSDOM(`<!doctype html><body>
             <button type="submit">Watch</button>
         </form>
         <a id="nav" href="/about" data-async-target="main">about</a>
+        <div id="lb"></div>
+        <form id="lib-add" action="/lib/add" method="post" data-async-target="#lb" data-async-push-state="false">
+            <input type="hidden" name="_csrf" value="new"><input type="hidden" name="resource_id" value="r">
+        </form>
     </main>
 </body>`, { url: 'https://webtor.io/?passthrough=on', pretendToBeVisual: true });
 const w = dom.window;
@@ -69,4 +73,19 @@ test('the layout closes an open menu on a click outside it', () => {
     w.document.body.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     assert.equal(d.open, false);
     d.remove();
+});
+
+// gin-csrf reads a form's _csrf before X-CSRF-TOKEN. The page's
+// window._CSRF can be the older of the two: after the session changed, a form
+// swapped in by an async navigation holds the new session's token and nothing
+// renews window._CSRF. The form's own token goes as it is (a renewed
+// window._CSRF reaches the forms through useWatchHistory.js).
+test('an async post carries its form\'s token, not window._CSRF', async () => {
+    w._CSRF = 'old';
+    w.document.getElementById('lib-add').requestSubmit();
+    await new Promise((r) => setTimeout(r, 50));
+    const post = fetched.find((f) => f.url.endsWith('/lib/add'));
+    assert.ok(post, 'posted');
+    assert.equal(post.opts.body.get('_csrf'), 'new');
+    assert.equal(post.opts.body.get('resource_id'), 'r');
 });

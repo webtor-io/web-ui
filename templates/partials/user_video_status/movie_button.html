@@ -17,6 +17,7 @@
         </svg>
         {{ t $.Lang "library.watched" }}
     </button>
+    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
 </form>
 {{ else }}
 <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang (printf "/library/movie/%s/mark" $videoID) }}" data-async-target="main" data-async-no-scroll="true">
@@ -27,6 +28,7 @@
         </svg>
         {{ t $.Lang "library.markWatchedShort" }}
     </button>
+    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
 </form>
 {{ end }}
 {{ end }}

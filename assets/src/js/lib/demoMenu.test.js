@@ -127,7 +127,7 @@ const LIB = `
         <div class="dropdown-content">
             <form data-async-target="#lb"><button type="submit" id="library-c-1">Kids</button></form>
             <form data-async-target="#lb"><button type="submit" id="library-c-2">Later</button></form>
-            <form data-async-target="#lb"><input name="name"><button type="submit" id="create">Create</button></form>
+            <form data-async-target="#lb"><input name="name" id="library-c-new"><button type="submit" id="library-c-create">Create</button></form>
         </div>
     </details>`;
 function press(id, other = '') {
@@ -150,8 +150,8 @@ test('after a tick the focus is on the same row of the menu come back', () => {
 });
 
 test('a control with no twin gives it to the menu\'s button', () => {
-    press('create');
-    answer(LIB.replace(' id="create"', ''));
+    press('library-c-create');
+    answer(LIB.replace(' id="library-c-create"', ''));
     assert.equal(document.activeElement, document.querySelector('#lb summary'));
 });
 
@@ -168,6 +168,49 @@ test('only the answer to that press moves it', () => {
     assert.equal(document.activeElement, document.body);
     window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('lb') } }));
     assert.equal(document.activeElement, document.getElementById('library-c-1'));
+});
+
+test('Enter in the new name\'s field: back in the field, refused or not', () => {
+    press('library-c-new');
+    answer(LIB);
+    assert.equal(document.activeElement, document.getElementById('library-c-new'));
+});
+
+// Create (partials/library/button.html gives it an id): after a refused
+// name the focus is back on it, next to the field that holds the name and
+// the alert under it; after a created one, there for the next.
+test('Create pressed: back on Create, refused or not', () => {
+    press('library-c-create');
+    answer(LIB.replace('</form>\n        </div>', '</form><p role="alert">refused</p>\n        </div>'));
+    assert.equal(document.activeElement, document.getElementById('library-c-create'));
+});
+
+// #library-button (data-keep-focus): "Add to library" swaps in the menu,
+// "Remove from library" swaps in "Add to library". Neither control is the
+// other's twin, and the menu may come back closed.
+const ADD = '<form data-async-target="#lb"><button type="submit">Add to library</button></form>';
+function keep(html) {
+    document.body.innerHTML = `<div id="lb" data-keep-focus>${html}</div>`;
+}
+
+test('after "Add to library" the focus is on the menu\'s button, closed or open', () => {
+    for (const menu of [LIB.replace(' open', ''), LIB]) {
+        keep(ADD);
+        const b = document.querySelector('#lb button');
+        b.focus();
+        b.form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+        answer(menu);
+        assert.equal(document.activeElement, document.querySelector('#lb summary'));
+    }
+});
+
+test('after "Remove from library" the focus is on "Add to library"', () => {
+    keep(LIB.replace('</div>\n    </details>', '<form data-async-target="#lb"><button type="submit" id="rm">Remove</button></form></div>\n    </details>'));
+    const rm = document.getElementById('rm');
+    rm.focus();
+    rm.form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    answer(ADD);
+    assert.equal(document.activeElement, document.querySelector('#lb button'));
 });
 
 test('nor away from where the viewer went meanwhile', () => {

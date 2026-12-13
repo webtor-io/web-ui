@@ -106,6 +106,7 @@
             {{ range . }}
             <li>
                 <form method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/add" }}" data-async-target="main" data-async-push-state="false">
+                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                     <input type="hidden" name="resource_ids" class="js-bulk-ids" />
                     <input type="hidden" name="c" value="{{ .ID }}" />
                     <button type="submit" class="flex w-full items-center gap-3 min-h-11 sm:min-h-9 px-2.5 rounded-lg text-left text-sm text-w-text hover:bg-base-300/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-w-purpleL cursor-pointer">
@@ -120,6 +121,7 @@
         </ul>
         {{ end }}
         <form class="flex gap-2 p-1" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/add" }}" data-async-target="main" data-async-push-state="false">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <input type="hidden" name="resource_ids" class="js-bulk-ids" />
             <input type="text" name="name" required autocomplete="off" class="input input-sm max-sm:h-11 flex-1 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.new" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
             <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap max-sm:h-11">{{ t $.Lang "library.collections.create" }}</button>

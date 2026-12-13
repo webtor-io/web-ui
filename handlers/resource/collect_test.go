@@ -1,17 +1,31 @@
 package resource
 
 import (
+	"bytes"
 	"context"
+	"html"
 	"html/template"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	uuid "github.com/satori/go.uuid"
+	"github.com/urfave/cli"
 	ra "github.com/webtor-io/rest-api/services"
 
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
+	sc "github.com/webtor-io/web-ui/services/common"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -132,8 +146,8 @@ func libraryButton(t *testing.T, user *auth.User, res *ExtendedResource) string 
 // closes from outside (data-demo-menu). In the menu a row per collection,
 // ticked (aria-pressed) where the resource is, posting to remove or to add
 // by the collection's id; a field for a new one; and "Remove from library".
-// Every collection form carries the session's token: without JS nothing
-// else would. One's own upload: no removal, the collections all the same,
+// Every form carries the session's token: without JS nothing else would
+// (TestLibraryButtonFormsWithoutJS). One's own upload: no removal, the collections all the same,
 // its button saying "To collection".
 func TestLibraryButtonTemplate(t *testing.T) {
 	me := &auth.User{ID: uuid.NewV4(), Email: "me@example.com"}
@@ -190,7 +204,7 @@ func TestLibraryButtonTemplate(t *testing.T) {
                     <input type="hidden" name="resource_id" value="` + torrentT + `" />
                     <button type="submit" id="library-c-` + b.ID.String() + `" aria-pressed="false"`,
 		`<span class="min-w-0 truncate" title="Kids">Kids</span>`,
-		`<input type="text" name="name" value="" required`,
+		`<input type="text" id="library-c-new" name="name" value="" required`,
 		`<div class="my-1.5 border-t border-w-line"></div>`,
 		`action="/lib/remove"`,
 	} {
@@ -198,8 +212,8 @@ func TestLibraryButtonTemplate(t *testing.T) {
 			t.Errorf("with collections: no %q", want)
 		}
 	}
-	if n := strings.Count(out, `<input type="hidden" name="_csrf" value="tok" />`); n != 3 {
-		t.Errorf("%d forms with the token, want 3: two rows and the new name", n)
+	if n := strings.Count(out, `<input type="hidden" name="_csrf" value="tok" />`); n != 4 {
+		t.Errorf("%d forms with the token, want 4: two rows, the new name and the removal", n)
 	}
 
 	out = libraryButton(t, me, res(true, &CollectForm{All: []*models.Collection{a}, Open: true}))
@@ -210,7 +224,10 @@ func TestLibraryButtonTemplate(t *testing.T) {
 	out = libraryButton(t, me, res(true, &CollectForm{All: []*models.Collection{a}, Open: true, ErrKey: "library.collections.err.edge", Name: "Season 1."}))
 	for _, want := range []string{
 		details + ` open>`,
-		`<input type="text" name="name" value="Season 1." required`,
+		`<input type="text" id="library-c-new" name="name" value="Season 1." required`,
+		// Create has an id too: pressed, it gets the focus back next to the
+		// refused name (lib/demoMenu.js), not the menu's summary.
+		`<button type="submit" id="library-c-create" class="btn btn-sm btn-soft`,
 		`<p role="alert" class="px-2.5 pb-1 text-xs text-error">A collection name cannot start with a dot or end with a dot or a space.</p>`,
 	} {
 		if !strings.Contains(out, want) {
@@ -229,5 +246,113 @@ func TestLibraryButtonTemplate(t *testing.T) {
 	up.Collect = nil
 	if out := libraryButton(t, me, up); strings.TrimSpace(out) != "" {
 		t.Errorf("one's own upload, no collections read: want nothing, got %q", out)
+	}
+
+	// Its target keeps the focus across "Add to library" and "Remove from
+	// library" (lib/demoMenu.js): in both of the page's headers.
+	page, err := os.ReadFile("../../templates/views/resource/get.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(page), `<div id="library-button" class="contents" data-keep-focus `); n != 2 {
+		t.Errorf("%d #library-button with data-keep-focus, want 2", n)
+	}
+}
+
+var (
+	formRe   = regexp.MustCompile(`(?s)<form [^>]*action="([^"]*)"[^>]*>(.*?)</form>`)
+	inputRe  = regexp.MustCompile(`<input type="(?:hidden|text)"(?: id="[^"]*")? name="([^"]+)" value="([^"]*)"`)
+	noJSUser = &auth.User{ID: uuid.NewV4(), Email: "me@example.com"}
+)
+
+// Without JS each form of the library button is a plain POST, and the
+// session's CSRF check (handlers/session, gin-csrf; /lib/ is not exempt)
+// takes the token from its body alone: the header is lib/async.js's. Every
+// form of the button, in each state, goes through the real middleware with
+// the fields it renders and nothing else, as a browser without JS sends it;
+// and, without its _csrf, is refused -- the check is live here.
+func TestLibraryButtonFormsWithoutJS(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	app := cli.NewApp()
+	app.Flags = session.RegisterFlags([]cli.Flag{cli.StringFlag{Name: sc.SessionSecretFlag}, cli.StringFlag{Name: sc.DomainFlag}})
+	app.Action = func(c *cli.Context) error { return session.RegisterHandler(c, r, nil) }
+	if err := app.Run([]string{"x", "--" + sc.SessionSecretFlag, "0123456789abcdef0123456789abcdef", "--" + sc.DomainFlag, "http://localhost"}); err != nil {
+		t.Fatal(err)
+	}
+	tpl, err := template.New("button.html").Funcs(intentFuncs(t)).ParseFiles("../../templates/partials/library/button.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &models.Collection{ID: uuid.NewV4(), Name: "Kids"}
+	states := map[string]*ExtendedResource{
+		"not in the library": {ResourceResponse: &ra.ResourceResponse{ID: torrentT}},
+		"in it":              {ResourceResponse: &ra.ResourceResponse{ID: torrentT}, InLibrary: true, Collect: &CollectForm{All: []*models.Collection{a}, In: []*models.Collection{a}}},
+	}
+	r.GET("/:state", func(c *gin.Context) {
+		ctx := &w.Context{Lang: "en", CSRF: session.GetFromContext(c).CSRF, Path: "/" + torrentT, User: noJSUser}
+		if err := tpl.ExecuteTemplate(c.Writer, "library/button", &w.CtxData{Ctx: ctx, Data: states[c.Param("state")]}); err != nil {
+			c.String(http.StatusInternalServerError, err.Error())
+		}
+	})
+	r.POST("/lib/*path", func(c *gin.Context) { c.String(http.StatusOK, "passed") })
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := &http.Client{Jar: jar}
+	post := func(action string, fields [][2]string) int {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		for _, f := range fields {
+			_ = mw.WriteField(f[0], f[1])
+		}
+		_ = mw.Close()
+		res, err := cl.Post(srv.URL+action, mw.FormDataContentType(), &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	want := map[string][]string{
+		"not in the library": {"/lib/add"},
+		"in it":              {"/lib/collections/remove", "/lib/collections/add", "/lib/remove"},
+	}
+	for state, actions := range want {
+		res, err := cl.Get(srv.URL + "/" + url.PathEscape(state))
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		forms := formRe.FindAllStringSubmatch(string(page), -1)
+		if res.StatusCode != http.StatusOK || len(forms) != len(actions) {
+			t.Fatalf("%s: status %d, %d forms, want %d:\n%s", state, res.StatusCode, len(forms), len(actions), page)
+		}
+		for i, f := range forms {
+			if f[1] != actions[i] {
+				t.Errorf("%s: form %d posts to %s, want %s", state, i, f[1], actions[i])
+			}
+			var fields, untokened [][2]string
+			for _, in := range inputRe.FindAllStringSubmatch(f[2], -1) {
+				v := html.UnescapeString(in[2])
+				if in[1] == "name" {
+					v = "Later" // required: a browser sends none empty
+				}
+				fields = append(fields, [2]string{in[1], v})
+				if in[1] != "_csrf" {
+					untokened = append(untokened, fields[len(fields)-1])
+				}
+			}
+			if code := post(f[1], fields); code != http.StatusOK {
+				t.Errorf("%s: %s without JS: %d, want it through the CSRF check", state, f[1], code)
+			}
+			if code := post(f[1], untokened); code != http.StatusBadRequest {
+				t.Errorf("%s: %s without its _csrf: %d, want 400", state, f[1], code)
+			}
+		}
 	}
 }

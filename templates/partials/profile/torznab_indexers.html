@@ -12,6 +12,7 @@
             {{ $indexerCount := len .Data.TorznabIndexers }}
             {{ $canAddIndexer := or (lt $indexerCount 3) (.Claims | isPaid) }}
             <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/torznab/indexer/add" }}" data-async-target="#torznab-indexers" class="flex flex-col sm:flex-row gap-2{{ if not $canAddIndexer }} opacity-50{{ end }}">
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <input
                     name="url"
                     placeholder="{{ t $.Lang "profile.indexers.placeholder" }}"
@@ -50,6 +51,7 @@
 
         <!-- Indexer List -->
         <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/torznab/indexer/update" }}" data-async-target="#torznab-indexers">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <h3 class="text-sm font-semibold mb-2">{{ t $.Lang "profile.indexers.yourIndexers" }}</h3>
             <p class="text-xs text-w-muted mb-3">{{ t $.Lang "profile.indexers.dragHint" }}</p>
 
