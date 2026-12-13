@@ -82,9 +82,11 @@
          start in the card its pill opens (BufferingLabel.jsx SlowCard, top
          layer) or in the audio player's box. Styles: player.css
          .wt-slow-card, .wt-page-card. Drawn after the
-         page's async binding (lib/async.js), so a link here is a plain
-         navigation: no data-async-target, which Umami would take for a link
-         that navigates itself and not hold for its event (lib/umami.js). */}}
+         page's async binding (lib/async.js): the player binds the links it
+         draws (BufferingLabel.jsx PageCardHTML, rebindAsync), so a link here
+         navigates as the page's links do, data-async-target="main" -- a plain
+         one reloaded the page, Umami holding it for its event first (owner,
+         2026-12-13). */}}
     {{- /* A player that has not started 30 s after the press (player-dead):
          "taking long", and the ways on -- this file's download, Try again,
          the report form (before 2026-12, an endless spinner). Not an error:
@@ -103,7 +105,7 @@
         <div class="wt-page-card-row">
             <button type="submit" form="form-download-{{ .Item.ID }}" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="player-slow-action" data-umami-event-action="download">{{ t $.Lang "resource.download" }}{{ with $dl.Size }} [{{ . }}]{{ end }}</button>
             <button type="submit" form="form-stream-{{ .Item.ID }}" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="retry">{{ t $.Lang "action.noPeers.retry" }}</button>
-            <a href="{{ langPath $.Lang "/support" }}?cause=2&infohash={{ .Resource.ID }}&filename={{ .Resource.Name | urlquery }}" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="report">{{ t $.Lang "resource.reportShort" }}</a>
+            <a href="{{ langPath $.Lang "/support" }}?cause=2&infohash={{ .Resource.ID }}&filename={{ .Resource.Name | urlquery }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="player-slow-action" data-umami-event-action="report">{{ t $.Lang "resource.reportShort" }}</a>
         </div>
     </template>
     {{- end }}
@@ -113,11 +115,11 @@
          only (.Demo, services/common DemoOf). */}}
     {{- if and .Demo $fileInfo }}
     <template data-demo-end>
-        <a href="{{ langPath $.Lang "/" }}" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="demo-end" data-umami-event-action="own-link">{{ t $.Lang "home.demo.endTitle" }}</a>
+        <a href="{{ langPath $.Lang "/" }}" class="wt-resume-btn wt-resume-btn--primary" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="own-link">{{ t $.Lang "home.demo.endTitle" }}</a>
         <div class="wt-page-card-row">
             <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-action="replay">{{ t $.Lang "home.demo.endReplay" }}</button>
             {{- if not ($.User | hasAuth) }}
-            <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
+            <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
             {{- end }}
         </div>
     </template>

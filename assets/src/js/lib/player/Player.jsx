@@ -43,7 +43,7 @@ import {
 } from './track-dialog.js';
 import { Controls } from './Controls';
 import { LoadingSpinner, ShareIcon } from './icons';
-import { BufferingPill, CardDialog, LockIcon, capCardOpen, closeCapCard, closeSlowCard, onCards, openCapCard, openSlowCard, slowCardOpen } from './BufferingLabel';
+import { BufferingPill, CardDialog, LockIcon, PageCardHTML, capCardOpen, closeCapCard, closeSlowCard, onCards, openCapCard, openSlowCard, slowCardOpen } from './BufferingLabel';
 import { answerLabel, capLock, lockKey, statusSpoke } from './buffering-label';
 import { currentPlayerCause, currentPlayerLabel, onPlayerLabel } from '../playerLabel';
 import { init as initI18n, t, tf } from './i18n';
@@ -2240,12 +2240,12 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 ways on, a box in it (a video's is its pill's, above). */}
             {slowStart && !isVideo && (
                 <div class="wt-player-overlay wt-page-card wt-page-card--slow" data-verdict={slowStart.verdict}>
-                    <div class="wt-page-card-body" dangerouslySetInnerHTML={{ __html: slowStart.html }} />
+                    <PageCardHTML class="wt-page-card-body" html={slowStart.html} />
                 </div>
             )}
             {demoEnd && !nextLoading && (
                 <div class="wt-player-overlay wt-page-card wt-page-card--end" onDblClick={(e) => e.stopPropagation()}>
-                    <div class="wt-page-card-body" onClick={onDemoEndClick} dangerouslySetInnerHTML={{ __html: demoEnd }} />
+                    <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd} />
                 </div>
             )}
 

@@ -799,7 +799,9 @@ Problem melden" at 320 px, and at 8 px a side ru's pair missed a 360 px phone's 
 the pill, `track`; the failed card's own opening is not counted: `player-dead` is its impression) and `download|retry|report` (Umami's own click on the template's attributes).
 Each way on leaves fullscreen first -- each needs the page: the download dialog, the new job's log,
 the support page -- and closes the card a task later, after the click has done its work: a
-`<button form=…>` taken out of the document has no form and submits nothing. The ×, Esc and a click
+`<button form=…>` taken out of the document has no form and submits nothing. Report is an async
+navigation of main, as the page's links are (`data-async-target="main"`); the way on hears it in the
+capture phase, since the link's async handler stops the click. The ×, Esc and a click
 beside it close it as they close the lock's. **It closes by itself when its words stop being true**:
 the player revives (`player-revived`), its first `canplay` comes after it, or the player goes
 (`destroyPlayer`, with `keepStage` too: a new job's render replacing it, the next file's player) --
@@ -831,6 +833,14 @@ between the primary and the ghosts) -- "Try your own
 link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
 for a guest "Sign in" -- and takes it down at `play` or `seeking`; in iPhone fullscreen it takes
 the viewer out of the system player first. `docs/links.md`, "Demo menu".
+
+**The cards' links are async navigations** (owner, 2026-12-13: "Try your own link" reloaded the
+whole page). The markup is drawn after the page's async binding (`lib/async.js` `bindAsync`), so the
+player binds what it draws: `PageCardHTML` (`BufferingLabel.jsx`) renders a card's markup and calls
+`rebindAsync` on it each time it is drawn, and the template's links carry
+`data-async-target="main"` -- Umami counts them without holding the click (`lib/umami.js`). Leaving
+the page takes the player as any async navigation does (main swapped, the stream view's
+`destroyPlayer`, which closes the slow card too).
 
 The demo card owns the picture while it is up: the top bar (title, share) is hidden
 (`.wt-player:has(.wt-page-card--end) .wt-player-top-overlay`), as the resume prompt and the recover

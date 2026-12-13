@@ -7812,6 +7812,83 @@ test('the demo card\'s Watch again: from the start, playing', async (t) => {
     assert.equal(endCard(p), null);
 });
 
+// The cards' links lead to other pages and go there as the page's links do,
+// an async navigation of main (lib/async.js), not a reload of the page
+// (owner, 2026-12-13: "Try your own link" reloaded it). The page binds its
+// links at load (layout.js bindAsync), before the player draws a card; the
+// player binds what it draws (BufferingLabel.jsx PageCardHTML).
+const { bindAsync } = await import('../async.js');
+// bindPage: the page's binding, its window listeners and the address it
+// pushes taken back after the test. Before the card is drawn, as on the
+// page: bound by this, the card would not prove the player's own binding.
+function bindPage(t) {
+    const added = [];
+    const add = window.addEventListener;
+    window.addEventListener = function (...args) { added.push(args); return add.apply(this, args); };
+    try { bindAsync(); } finally { window.addEventListener = add; }
+    const at = window.location.href;
+    t.after(() => {
+        for (const args of added) window.removeEventListener(...args);
+        window.history.replaceState(null, '', at);
+    });
+}
+// navigatesAsync: a click on `a` is an async navigation -- the browser's own
+// cancelled, the href fetched with the async header, the address pushed. The
+// answer is held: the swap is loadAsyncView's, and leaving the page takes
+// the player (destroyPlayer, the stream view's destroy).
+async function navigatesAsync(p, a) {
+    p.setResponse(() => new Promise(() => {}));
+    const href = a.getAttribute('href');
+    const n = p.calls.length;
+    assert.equal(click(a), false, `${href}: the browser's own navigation cancelled`);
+    await flush();
+    const got = p.calls.slice(n).filter((c) => c.url === href);
+    assert.equal(got.length, 1, `${href}: fetched once`);
+    assert.equal(got[0].params.headers['X-Requested-With'], 'XMLHttpRequest');
+    assert.equal(window.location.pathname + window.location.search, href);
+}
+
+test('the demo card\'s links are async navigations, each time the card is drawn', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('demo-guest');
+    bindPage(t);
+    for (const action of ['own-link', 'sign-in', 'own-link']) {
+        p.video.dispatchEvent(new dom.window.Event('play'));
+        await settle();
+        assert.equal(endCard(p), null);
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        await navigatesAsync(p, endCard(p).querySelector(`a[data-umami-event-action="${action}"]`));
+    }
+});
+
+test('the slow card\'s report link is an async navigation: out of fullscreen, the card closed', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    let exits = 0;
+    document.exitFullscreen = () => { exits++; return Promise.resolve(); };
+    t.after(() => {
+        delete document.exitFullscreen;
+        delete document.fullscreenElement;
+    });
+    const p = await dies(t, await cardPlayer('plain'));
+    bindPage(t);
+    Object.defineProperty(document, 'fullscreenElement', { value: p.container.querySelector('.wt-player-stage'), configurable: true });
+    const box = await openSlow(p);
+    await navigatesAsync(p, box.querySelector('[data-umami-event-action="report"]'));
+    assert.equal(exits, 1, 'out of fullscreen');
+    await settle();
+    assert.equal(slowBox(), null, 'the card closed');
+});
+
+test('the audio player\'s slow box: its report link is an async navigation', async (t) => {
+    withHeldRequests(t);
+    const p = await cardPlayer('plain', { tag: 'audio' });
+    bindPage(t);
+    await dies(t, p);
+    await navigatesAsync(p, p.container.querySelector('.wt-page-card--slow [data-umami-event-action="report"]'));
+});
+
 test('no demo card on a page that is no demo', async (t) => {
     t.after(() => destroyPlayer());
     const p = await demoPlayer('plain');

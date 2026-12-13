@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { t, tf } from './i18n';
+import { rebindAsync } from '../async';
 
 // The player's buffering label and the cards behind it (docs/player.md
 // "Buffering label"; buffering-label.js says when it is the lock). Design:
@@ -250,6 +251,18 @@ export function CapCard({ label, onClose }) {
     );
 }
 
+// PageCardHTML: the markup of a page's card (Player.jsx pageCard), its links
+// bound as the page's are. It is drawn after the page's async binding
+// (lib/async.js), so a link with data-async-target is bound here, as a swap
+// binds what it puts in (loadAsyncView): unbound, "Try your own link" reloaded
+// the whole page (owner, 2026-12-13). The link's handler stops the click
+// there: a way on that must hear it listens in the capture phase (SlowCard).
+export function PageCardHTML({ html, ...rest }) {
+    const ref = useRef(null);
+    useEffect(() => { if (ref.current) rebindAsync(ref.current); }, [html]);
+    return <div ref={ref} {...rest} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 // SlowCard: the slow start's card (the slow pill's, Player.jsx), in the same
 // box (owner, 2026-12-12: as the lock). Its words and ways on are the file
 // card's own (partials/file.html <template data-slow-start>, `html`, read by
@@ -259,8 +272,9 @@ export function CapCard({ label, onClose }) {
 // page (the download dialog, the new job's log, the support page): out of
 // fullscreen first, and the card closes -- a task later, after the click has
 // done its work: a <button form=…> taken out of the document has no form
-// and submits nothing. SAFETY: same-origin markup the server's html/template
-// escaped, as the async swaps put into the page.
+// and submits nothing. Heard in the capture phase: the report link's async
+// handler stops its click (PageCardHTML). SAFETY: same-origin markup the
+// server's html/template escaped, as the async swaps put into the page.
 export function SlowCard({ verdict, html, onClose }) {
     const { title, row } = useMemo(() => {
         const tpl = document.createElement('template');
@@ -282,7 +296,7 @@ export function SlowCard({ verdict, html, onClose }) {
                     <div class="tx-pt">{title}</div>
                 </div>
             </div>
-            <div class="tx-pr" onClick={onWay} dangerouslySetInnerHTML={{ __html: row }} />
+            <PageCardHTML class="tx-pr" onClickCapture={onWay} html={row} />
         </CardDialog>
     );
 }
