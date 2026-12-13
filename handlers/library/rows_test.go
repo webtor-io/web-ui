@@ -147,7 +147,7 @@ func TestLibraryRowPictures(t *testing.T) {
 	}
 	out := libraryPage(t, shared.SectionTypeAll, models.LibraryCounts{All: 6, Torrents: 2, Uploads: 2, Links: 2, Clips: 2}, rows...)
 	var got []string
-	for _, m := range regexp.MustCompile(`<img src="/lib/poster/([^/]+)/96.jpg" ` + imgTail + `\s*</span>`).FindAllStringSubmatch(out, -1) {
+	for _, m := range regexp.MustCompile(`<img src="/lib/poster/([^/]+)/96.jpg" `+imgTail+`\s*</span>`).FindAllStringSubmatch(out, -1) {
 		got = append(got, m[1])
 	}
 	if want := []string{testTorrent, testUpload, testClip}; strings.Join(got, " ") != strings.Join(want, " ") {

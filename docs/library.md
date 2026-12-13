@@ -256,9 +256,39 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
   shows the library's own name and no meta line, instead of failing the
   page.
+- **The Vault mark** (owner, 2026-12-13): a row or a card whose resource
+  the user pledged says so, in the state the Vault page's status column
+  gives the pledge (`vault.Pledge.State`, mirroring
+  `views/vault/index.html`): not funded "Expiring" (pink), funded on a
+  resource still loading "Loading" (cyan; the page's live "Checking
+  activity…" drawn still), any other funded pledge "Saved" (purple). The
+  nav's Vault icon at 16px, stroke 2 (`partials/library/vault_mark.html`);
+  Expiring the Vault page's clock instead (owner, 2026-12-13), so it
+  differs by shape and not by colour alone (Loading and Expiring read
+  alike to a colour-blind eye),
+  "Vault: <state>" in `title` and in an `sr-only` span, so a screen reader
+  hears it in the link's name; the state's words are the Vault page's own
+  keys (`vault.pledges.saved`, `vault.dashboard.loading`,
+  `vault.pledges.expiring`). Not a control: the row or the card opens the
+  resource, whose page has the Vault button.
+  - Row: before the chevron; a gone upload's at the row's end, where the
+    chevron would be.
+  - Card: the poster's bottom right corner (the watched and rating badges
+    hold the top ones), on a dark round (`bg-black/70`, `size-7`), over the
+    18+ layer, under the select-mode label.
+  - Data: `IndexData.Vault`, the user's pledges by resource
+    (`vault.GetUserPledgeStates`, one query on `vault.pledge` by
+    `user_id` with its `vault.resource`); `IndexData.VaultState` for the
+    templates. Only where Vault is configured (`web.Context.Vault`, the
+    nav link's and the routes' gate): elsewhere nil and no query. A failed
+    query logs a warning and the page shows no marks.
 - Tests: `handlers/library/sections_test.go` (default section, group from
   section, hidden tabs, rows, empty states), `helpers/menu_test.go`,
   `TestUploadsGoneRows` (gone marks in My files, All and Other),
+  `handlers/library/vault_mark_test.go` (`TestLibraryVaultMark`: state,
+  tone and words per row and card, en and ru, none without Vault;
+  `TestLibraryVaultStates`: the user's pledges only, no query without
+  Vault), `models/vault/pledge_test.go` (`TestPledgeState`),
   `handlers/library/rows_test.go` (`TestLibraryRowPictures`: an image only
   with a picture, the icon under every one; `TestLibraryRowSource`: the
   source per kind and tab, en and ru; `TestLibraryRowAdultLabel`: the 18+
