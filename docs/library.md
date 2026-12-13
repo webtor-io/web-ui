@@ -598,15 +598,19 @@ them), and the menu is the only way to see, rename or delete them.
   the `X-CSRF-TOKEN` header, and only `lib/async.js` sends the header: a
   form without the field answered a plain post 400 "CSRF token mismatch"
   (so did "Add to library" and "Remove from library" until 2026-12-13).
-  The body's token is read first, so a script that posts a page's form
-  (`app/layout.js` for every async one, `lib/player/background-render.js`)
-  puts `window._CSRF` in it: a tab whose session was renewed under it
-  (`useWatchHistory.js`) holds a fresh token there and the old one in
-  its forms. With no `X-Return-Url` (a plain form post sends none) the
-  redirect goes to `/lib/collections`, or, for one id, to the resource's
-  page, in the page's language (`returnTo`; `/lib/add` and `/lib/remove`
-  too); any other form, the list's watched toggles among them, goes back
-  to the page in the `Referer` when it is this host's (`web.ReturnURL`,
+  The body's token is read first, and a form posted by script carries its
+  own: one swapped in after the session changed holds the newer token,
+  `window._CSRF` the page's older one. Where `window._CSRF` is renewed
+  (`useWatchHistory.js`, from a 400's `X-CSRF-Token`) the page's `_csrf`
+  fields are renewed with it. In a `.join` the field sits between the
+  items: a hidden input is still the `:first-child` or `:last-child` that
+  daisyUI's corners and margin go by. With no `X-Return-Url` (a plain form
+  post sends none) the redirect goes to `/lib/collections`, or, for one
+  id, to the resource's page, in the page's language (`returnTo`; `/lib/add`
+  and `/lib/remove` too; an id that would make it another host's,
+  `/evil.test`, is not followed); any other form, the list's watched
+  toggles among them, goes back to the page in the `Referer` when it is
+  this host's (`web.ReturnURL`,
   `TestWatchedToggleWithoutJS`), and a browser sending none gets the old
   relative redirect, which no page answers. Select
   mode, and so the select bar's "To collection" menu, needs JS, as on

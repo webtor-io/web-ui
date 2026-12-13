@@ -100,7 +100,9 @@ func TestRemoveKeepsUploads(t *testing.T) {
 }
 
 // Without JS (no X-Return-Url) the resource page's "Remove from library"
-// comes back to that page, even refused: here with no database.
+// comes back to that page, even refused: here with no database. A posted id
+// that makes the path another host's ("/evil.test": //evil.test) is not
+// followed: back to the page in the Referer instead.
 func TestRemoveWithoutJSComesBackToTheResource(t *testing.T) {
 	const torrent = "0123456789abcdef0123456789abcdef01234567"
 	h := &Handler{pg: &cs.PG{}}
@@ -112,11 +114,16 @@ func TestRemoveWithoutJSComesBackToTheResource(t *testing.T) {
 		c.Next()
 	})
 	r.POST("/lib/remove", h.remove)
-	req := httptest.NewRequest(http.MethodPost, "/lib/remove", strings.NewReader(url.Values{"resource_id": {torrent}}.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	if loc := w.Header().Get("Location"); w.Code != http.StatusFound || !strings.HasPrefix(loc, "/"+torrent+"?") {
-		t.Errorf("%d to %q, want a redirect to /%s", w.Code, loc, torrent)
+	// The id's own page, or (true) the Referer's, with its query.
+	for id, referer := range map[string]bool{torrent: false, "/evil.test": true, "/evil.test/x?y": true, `\evil.test`: true} {
+		req := httptest.NewRequest(http.MethodPost, "/lib/remove", strings.NewReader(url.Values{"resource_id": {id}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Referer", "http://example.com/"+torrent+"?tab=files")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		loc, err := url.Parse(w.Header().Get("Location"))
+		if w.Code != http.StatusFound || err != nil || loc.Host != "" || loc.Path != "/"+torrent || (loc.Query().Get("tab") == "files") != referer {
+			t.Errorf("resource_id %q: %d to %q, want a redirect to /%s (the Referer's: %v)", id, w.Code, w.Header().Get("Location"), torrent, referer)
+		}
 	}
 }
