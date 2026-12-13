@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -29,12 +30,22 @@ var clipsFields = []string{"title", "benefit", "description", "about.steps.title
 	"about.steps.step1.title", "about.steps.step1.text", "about.steps.step2.text", "about.steps.step3.text",
 	"about.explained.p1", "about.explained.p2"}
 
+// channelsFields are the keys of tool.platformChannels (site.noun
+// "channels"): a platform whose links open posts of public channels, and
+// only the videos it plays in a browser, without its app (owner, 2026-12-13).
+var channelsFields = []string{"benefit", "description", "about.steps.step1.text", "about.steps.step2.text",
+	"about.explained.p1", "about.explained.p2"}
+
+// nounFields: every noun's copy, by the key word nounKeys makes of it.
+var nounFields = map[string][]string{"Clips": clipsFields, "Channels": channelsFields}
+
 // siteKeys: the texts that say what the site opens and name the platforms of
 // the platform list (LINK_PLATFORMS_FILE), the platform pages among them.
 // Names come only through placeholders: none is written into a locale.
 var siteKeys = append([]string{"home.placeholder_posts", "home.accepts", "home.acceptsPosts", "home.listSeparator",
 	"home.demo.torrent", "home.demo.page", "home.demo.file", "home.demo.post", "about.cta.post", "about.ownContent"},
-	append(prefixed("tool.platform.", platformFields), prefixed("tool.platformClips.", clipsFields)...)...)
+	slices.Concat(prefixed("tool.platform.", platformFields), prefixed("tool.platformClips.", clipsFields),
+		prefixed("tool.platformChannels.", channelsFields))...)
 
 func prefixed(p string, keys []string) []string {
 	out := make([]string, len(keys))
@@ -87,10 +98,10 @@ func words(s string) []string {
 }
 
 // A platform page's copy, derived as AddPlatformPages derives it -- the
-// shared copy, and for clips tool.platformClips over it -- for a one-word
+// shared copy, and for a noun its copy over it -- for a one-word
 // label and one with brackets (as a label may be: letters, digits and
 // " .&+()-"), in every language: the label is in the title, the benefit and
-// the description, every text renders, a clips page's own keys did replace
+// the description, every text renders, a noun's own keys did replace
 // the shared ones, and the <title> ("Title – Benefit") does not say one
 // thing twice: the benefit, the page's H1 as well, does not open with the
 // title's first word, and no three words come twice.
@@ -102,9 +113,12 @@ func TestPlatformPageCopy(t *testing.T) {
 		t.Fatalf("%d languages, want 12", len(SupportedLangs))
 	}
 	h := NewHelper(svc)
-	for i, tc := range []struct{ noun, label string }{
-		{"", "Example"}, {"", "Example (Other)"}, {"Clips", "Example"}, {"Clips", "Example (Other)"},
-	} {
+	type page struct{ noun, label string }
+	cases := []page{{"", "Example"}, {"", "Example (Other)"}}
+	for _, noun := range slices.Sorted(maps.Keys(nounFields)) {
+		cases = append(cases, page{noun, "Example"}, page{noun, "Example (Other)"})
+	}
+	for i, tc := range cases {
 		to := fmt.Sprintf("tool.case%dVideoDownloader", i)
 		data := map[string]any{"Platform": tc.label}
 		if err := svc.Derive("tool.platform", to, data); err != nil {
@@ -129,7 +143,7 @@ func TestPlatformPageCopy(t *testing.T) {
 				}
 			}
 			if tc.noun != "" {
-				for _, f := range clipsFields {
+				for _, f := range nounFields[tc.noun] {
 					if own := h.Tp(lang, "tool.platform"+tc.noun+"."+f, "Platform", tc.label); get(f) != own {
 						t.Errorf("%s: %s is %q, not the noun's %q", name, f, get(f), own)
 					}
@@ -152,12 +166,22 @@ func TestPlatformPageCopy(t *testing.T) {
 	}
 }
 
-// The clips copy only replaces keys of the shared one: a key of its own
-// would be derived for that page and read by nothing.
-func TestClipsCopyReplacesSharedKeys(t *testing.T) {
+var nounKey = regexp.MustCompile(`^tool\.platform([A-Z]\w*)\.(.+)$`)
+
+// A noun's copy only replaces keys of the shared one: a key of its own
+// would be derived for that page and read by nothing. And each is in
+// nounFields, so the tests above check it in every locale.
+func TestNounCopyReplacesSharedKeys(t *testing.T) {
 	for k := range localeFiles(t)[DefaultLang] {
-		if f, ok := strings.CutPrefix(k, "tool.platformClips."); ok && !slices.Contains(platformFields, f) {
+		m := nounKey.FindStringSubmatch(k)
+		if m == nil {
+			continue
+		}
+		if !slices.Contains(platformFields, m[2]) {
 			t.Errorf("%s is not a key of tool.platform", k)
+		}
+		if !slices.Contains(nounFields[m[1]], m[2]) {
+			t.Errorf("%s is not in nounFields[%q]: no test checks it in every locale", k, m[1])
 		}
 	}
 }
