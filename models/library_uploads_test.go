@@ -68,12 +68,12 @@ func TestLibraryUploadsSection(t *testing.T) {
 			t.Errorf("all: %v, want all three (Clip, Film, Photos)", got)
 		}
 
-		torrents, _, _, uploads, _, err := GetLibraryCounts(ctx, db, uid)
+		cnt, err := GetLibraryCounts(ctx, db, uid)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if torrents != 1 || uploads != 2 {
-			t.Errorf("counts: torrents=%d uploads=%d, want 1 and 2", torrents, uploads)
+		if cnt.Torrents != 1 || cnt.Uploads != 2 {
+			t.Errorf("counts: torrents=%d uploads=%d, want 1 and 2", cnt.Torrents, cnt.Uploads)
 		}
 
 		if l, err := GetLibraryByName(ctx, db, uid, "Photos"); err != nil || l != nil {
@@ -142,9 +142,9 @@ func TestLibraryLinksSection(t *testing.T) {
 			t.Errorf("kind %d: %v, want %v", kind, got, want)
 		}
 	}
-	torrents, _, _, uploads, links, err := GetLibraryCounts(ctx, db, uid)
-	if err != nil || torrents != 1 || uploads != 1 || links != 1 {
-		t.Errorf("counts: torrents=%d uploads=%d links=%d, %v; want 1 each", torrents, uploads, links, err)
+	cnt, err := GetLibraryCounts(ctx, db, uid)
+	if err != nil || cnt.Torrents != 1 || cnt.Uploads != 1 || cnt.Links != 1 {
+		t.Errorf("counts: %+v, %v; want 1 torrent, 1 upload, 1 link", cnt, err)
 	}
 	if l, err := GetLibraryByName(ctx, db, uid, "Clip.mp4"); err != nil || l != nil {
 		t.Errorf("by name, a link: %+v, %v; want nil", l, err)

@@ -31,40 +31,71 @@ type RateFormData struct {
 }
 
 type IndexData struct {
-	Args         *shared.IndexArgs
-	Items        []any
-	TorrentCount int
-	MovieCount   int
-	SeriesCount  int
-	UploadCount  int
-	LinkCount    int
-	RateForm     *RateFormData
+	Args     *shared.IndexArgs
+	Items    []any
+	Counts   models.LibraryCounts
+	RateForm *RateFormData
 	// Genres are the options of the genre filter; empty hides it.
 	Genres []GenreOption
 	// Quota is My files' use of the account's space; nil shows no line.
 	Quota *uploads.Usage
 }
 
-// SectionEmpty reports whether the section has nothing at all, as opposed to
-// nothing that matches the filters: only then the page shows its "no torrents
-// yet" state instead of the list.
-func (d *IndexData) SectionEmpty() bool {
-	if len(d.Items) > 0 {
-		return false
-	}
-	switch d.Args.Section {
+// Count is the number in the section's tab: rows, or cards for Movies and
+// Series; 0 for an unknown section.
+func (d *IndexData) Count(section shared.SectionType) int {
+	c := d.Counts
+	switch section {
+	case shared.SectionTypeAll:
+		return c.All
 	case shared.SectionTypeTorrents:
-		return d.TorrentCount == 0
-	case shared.SectionTypeMovies:
-		return d.MovieCount == 0
-	case shared.SectionTypeSeries:
-		return d.SeriesCount == 0
+		return c.Torrents
 	case shared.SectionTypeUploads:
-		return d.UploadCount == 0
+		return c.Uploads
 	case shared.SectionTypeLinks:
-		return d.LinkCount == 0
+		return c.Links
+	case shared.SectionTypeMovies:
+		return c.Movies
+	case shared.SectionTypeSeries:
+		return c.Series
+	case shared.SectionTypeClips:
+		return c.Clips
+	case shared.SectionTypeOther:
+		return c.Other
 	}
-	return true
+	return 0
+}
+
+// SectionEmpty reports whether the section has nothing at all, as opposed to
+// nothing that matches the filters: only then the page shows its empty state
+// (EmptyKey) instead of the list.
+func (d *IndexData) SectionEmpty() bool {
+	return len(d.Items) == 0 && d.Count(d.Args.Section) == 0
+}
+
+// EmptyKey is the text of the section's empty state. library.noTorrents
+// comes with the page's "add a torrent" and Stremio buttons: an empty
+// library, or Torrents. Movies and Series of a library that has rows say
+// that nothing in it is recognised yet, not that there are no torrents;
+// Other of one, that everything is a movie, a series or a clip.
+func (d *IndexData) EmptyKey() string {
+	switch d.Args.Section {
+	case shared.SectionTypeUploads:
+		return "library.uploads.empty"
+	case shared.SectionTypeLinks:
+		return "library.links.empty"
+	case shared.SectionTypeClips:
+		return "library.clips.empty"
+	case shared.SectionTypeOther:
+		if d.Counts.All > 0 {
+			return "library.other.empty"
+		}
+	case shared.SectionTypeMovies, shared.SectionTypeSeries:
+		if d.Counts.All > 0 {
+			return "library.media.empty"
+		}
+	}
+	return "library.noTorrents"
 }
 
 type GenreOption struct {
@@ -109,7 +140,7 @@ func (s *Handler) bindIndexArgs(c *gin.Context) (args *shared.IndexArgs) {
 		}
 	}
 	if c.Param("type") == "" {
-		args.Section = shared.SectionTypeTorrents
+		args.Section = shared.SectionTypeAll
 	} else {
 		args.Section = shared.SectionType(c.Param("type"))
 	}
@@ -169,20 +200,16 @@ func (s *Handler) index(c *gin.Context) {
 		}
 	}
 
-	tc, mc, sc, uc, lc, err := models.GetLibraryCounts(ctx, db, u.ID)
+	cnt, err := models.GetLibraryCounts(ctx, db, u.ID)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get library counts"))
 		return
 	}
 
 	indexData := &IndexData{
-		Args:         args,
-		Items:        ls,
-		TorrentCount: tc,
-		MovieCount:   mc,
-		SeriesCount:  sc,
-		UploadCount:  uc,
-		LinkCount:    lc,
+		Args:   args,
+		Items:  ls,
+		Counts: *cnt,
 	}
 
 	indexData.Quota = s.quota(ctx, u, claims.GetFromContext(c), args.Section)
@@ -247,16 +274,18 @@ func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared
 		return nil, errors.New("no db")
 	}
 	switch args.Section {
+	case shared.SectionTypeAll:
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryAll)
 	case shared.SectionTypeTorrents:
 		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryTorrents)
+	case shared.SectionTypeUploads:
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryUploads)
 	case shared.SectionTypeLinks:
 		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryLinks)
-	case shared.SectionTypeUploads:
-		items, err = s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryUploads)
-		if err == nil {
-			annotateGone(ctx, db, u.ID, items)
-		}
-		return
+	case shared.SectionTypeClips:
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryClips)
+	case shared.SectionTypeOther:
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryOther)
 	case shared.SectionTypeMovies:
 		return s.getMovieList(ctx, u.ID, db, args.Sort, libraryFilter(args))
 	case shared.SectionTypeSeries:
@@ -274,6 +303,9 @@ func (s *Handler) getTorrentList(ctx context.Context, id uuid.UUID, db *pg.DB, s
 	for i, v := range ls {
 		items[i] = v
 	}
+	// All and Other hold uploads too: a gone one is marked wherever it is
+	// listed.
+	annotateGone(ctx, db, id, items)
 	return
 }
 

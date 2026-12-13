@@ -122,7 +122,78 @@ func configureEnrich(c *cli.Command) {
 		},
 	)
 
-	c.Subcommands = []cli.Command{runCmd, popularCmd, cleanupCmd}
+	linkKindsCmd := cli.Command{
+		Name:   "link-kinds",
+		Usage:  "Stores the kind and host of library links added before they were stored (migration 80): one pass, a link rest-api does not know stays without",
+		Action: enrichLinkKinds,
+	}
+	linkKindsCmd.Flags = cs.RegisterPGFlags(linkKindsCmd.Flags)
+	linkKindsCmd.Flags = api.RegisterFlags(linkKindsCmd.Flags)
+	linkKindsCmd.Flags = append(linkKindsCmd.Flags, cli.BoolFlag{
+		Name:  "dry-run",
+		Usage: "ask rest-api and report, write nothing",
+	})
+
+	c.Subcommands = []cli.Command{runCmd, popularCmd, cleanupCmd, linkKindsCmd}
+}
+
+func enrichLinkKinds(c *cli.Context) error {
+	pg := cs.NewPG(c)
+	defer pg.Close()
+	db := pg.Get()
+	if db == nil {
+		return errors.New("db is nil")
+	}
+	sapi := api.New(c, http.DefaultClient)
+	return backfillLinkKinds(context.Background(), db, func(ctx context.Context, id string) (*api.Resource, error) {
+		return sapi.GetResourceWithLink(ctx, api.InternalClaims(), id)
+	}, c.Bool("dry-run"))
+}
+
+// backfillLinkKinds asks rest-api once for each link in the list taken up
+// front and stores its kind and host. A link rest-api does not know (404) or
+// gives no kind stays NULL: a loop "while any is NULL" would never end. A
+// failed lookup is counted and skipped; a second run asks only what is still
+// NULL.
+func backfillLinkKinds(ctx context.Context, db *gopg.DB, get func(context.Context, string) (*api.Resource, error), dryRun bool) error {
+	ids, err := models.GetLinkIDsWithoutKind(ctx, db)
+	if err != nil {
+		return errors.Wrap(err, "failed to list links without a kind")
+	}
+	var filled, unknown, failed int
+	for _, id := range ids {
+		rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		r, err := get(rctx, id)
+		cancel()
+		if err != nil {
+			failed++
+			log.WithError(err).WithField("id", id).Warn("link-kinds: lookup failed")
+			continue
+		}
+		if r == nil || r.Link == nil || r.Link.Kind == "" {
+			unknown++
+			continue
+		}
+		if dryRun {
+			filled++
+			continue
+		}
+		ok, err := models.SetLinkKind(ctx, db, id, r.Link.Kind, r.Link.Host)
+		if err != nil {
+			return errors.Wrapf(err, "failed to store the kind of %s", id)
+		}
+		if ok {
+			filled++
+		}
+	}
+	log.WithFields(log.Fields{
+		"total":   len(ids),
+		"filled":  filled,
+		"unknown": unknown,
+		"failed":  failed,
+		"dry_run": dryRun,
+	}).Info("link-kinds: done")
+	return nil
 }
 
 // enrichCleanupMatches scans every movie/series row that carries a

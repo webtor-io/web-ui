@@ -40,12 +40,17 @@ var videoSort = NewSort(
 	models.SortTypeRating, models.SortTypeName,
 )
 
+var rowSort = NewSort(models.SortTypeRecentlyAdded, models.SortTypeName)
+
 var sorts = map[shared.SectionType]Sort{
-	shared.SectionTypeTorrents: NewSort(models.SortTypeRecentlyAdded, models.SortTypeName),
+	shared.SectionTypeAll:      rowSort,
+	shared.SectionTypeTorrents: rowSort,
+	shared.SectionTypeClips:    rowSort,
+	shared.SectionTypeOther:    rowSort,
 	shared.SectionTypeMovies:   videoSort,
 	shared.SectionTypeSeries:   videoSort,
 	shared.SectionTypeUploads:  NewSort(models.SortTypeRecentlyAdded, models.SortTypeRecentlyUpdated, models.SortTypeName),
-	shared.SectionTypeLinks:    NewSort(models.SortTypeRecentlyAdded, models.SortTypeName),
+	shared.SectionTypeLinks:    rowSort,
 }
 
 func (s *SortHelper) MakeSort(args *shared.IndexArgs) *Sort {

@@ -5,7 +5,7 @@
        uploads it deletes the uploads, elsewhere it takes rows out of the
        library. */}}
   {{ $uploads := eq .Data.Args.Section "uploads" }}
-  {{ $links := eq .Data.Args.Section "links" }}
+  {{ $links := or (eq .Data.Args.Section "links") (eq .Data.Args.Section "clips") }}
   <div class="max-w-[900px] mx-auto group/bulk" data-bulk-confirm="{{ if $uploads }}{{ t $.Lang "library.uploads.deleteConfirm" }}{{ else if $links }}{{ t $.Lang "library.links.removeConfirm" }}{{ else }}{{ t $.Lang "library.bulkRemoveConfirm" }}{{ end }}">
 
     <!-- Badge (hidden on mobile to save vertical space) -->
@@ -19,62 +19,92 @@
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-2 sm:mb-4">{{ t $.Lang "library.title" }}</h1>
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-8">{{ t $.Lang "library.subtitle" }}</p>
 
-    <!-- Menu + Filters + Sort (sticky on scroll) -->
-    <div class="sticky top-[72px] z-10 -mx-3 sm:-mx-6 px-3 sm:px-6 py-3 mb-3 bg-w-bg/90 backdrop-blur-lg border-b border-w-line/30">
-      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-        {{ template "library/menu" . }}
-        <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
-          {{/* Filters and sort make way for the selection's buttons: on a
-               phone the row has no room for both.
+    {{/* An empty library has no menu: every tab would say 0, and the
+         card below says what to do. */}}
+    {{ if gt .Data.Counts.All 0 }}
+    {{ template "library/groups" . }}
 
-               One form, so a change of any select sends all of them. It
-               renders main again, this bar with it, so Back restores the
-               selects together with the list: a #list swap left them at
-               the newer values, and a #list entry replayed on a resource
-               page blanked its file list. The price: the changed select
-               loses keyboard focus. Shown while the section has titles, so
-               filters that match nothing can be changed; "Select" only
-               while there is something to select.
-               `contents`: the selects wrap in this row together with the
-               select-mode button, two lines on a 360px phone. */}}
-          {{ if not .Data.SectionEmpty }}
-          {{/* A line of its own on a phone: sort and "Select" then share the next one. */}}
-          {{ with .Data.Quota }}<span class="basis-full sm:basis-auto text-xs text-w-muted whitespace-nowrap group-data-[bulk-on]/bulk:hidden">{{ tp $.Lang "library.uploads.quota" "Used" (bitsForHumans .Used) "Cap" (bitsForHumans .Cap) }}</span>{{ end }}
+    <!-- Tabs + Filters + Sort (sticky on scroll) -->
+    {{/* One sticky row from sm: tabs left, controls right, at least gap-x-6
+         apart, so in select mode the selection's buttons do not run on as
+         more tabs; once the controls wrap, their line starts at the left
+         edge (justify-between, no ml-auto). From 948px the bar stops at
+         the column, its hairline as wide as the list: 59.25rem, in rem so
+         that Tailwind orders it after sm:-mx-6 (an arbitrary px breakpoint
+         goes before the named ones and loses). Below sm the bar and its
+         row make no box (max-sm:contents): the tabs stick alone, as their
+         own strip, and the controls scroll with the page -- in select mode
+         the tabs let go and the controls row, the selection's buttons by
+         then, sticks instead, with no hairline (Vault's toolbar): its
+         padding keeps the list 12px below, as in normal mode. */}}
+    <div class="sticky top-[72px] z-10 -mx-3 sm:-mx-6 min-[59.25rem]:mx-0 px-3 sm:px-6 min-[59.25rem]:px-0 py-3 mb-3 bg-w-bg/90 backdrop-blur-lg border-b border-w-line/30 max-sm:contents">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 max-sm:contents">
+        <div class="max-sm:sticky max-sm:top-[72px] max-sm:z-10 max-sm:-mx-3 max-sm:px-3 max-sm:py-3 max-sm:bg-w-bg/90 max-sm:backdrop-blur-lg max-sm:border-b max-sm:border-w-line/30 max-sm:group-data-[bulk-on]/bulk:static">
+          {{ template "library/menu" . }}
+        </div>
+        {{/* Filters and sort make way for the selection's buttons: on a
+             phone the row has no room for both.
+
+             One form, so a change of any select sends all of them. It
+             renders main again, this bar with it, so Back restores the
+             selects together with the list: a #list swap left them at
+             the newer values, and a #list entry replayed on a resource
+             page blanked its file list. The price: the changed select
+             loses keyboard focus. Shown while the section has titles, so
+             filters that match nothing can be changed; "Select" only
+             while there is something to select. Without JS the selects
+             do not submit themselves: the Apply button does.
+             On a phone the selects fill their line; "Select" keeps its size,
+             also alone on a line (es, pt "Recently added"): stretched, it
+             read as the page's main button. */}}
+        {{ if not .Data.SectionEmpty }}
+        <div class="flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:px-3 max-sm:py-3 max-sm:bg-w-bg/90 max-sm:backdrop-blur-lg max-sm:group-data-[bulk-on]/bulk:sticky max-sm:group-data-[bulk-on]/bulk:top-[72px] max-sm:group-data-[bulk-on]/bulk:z-10">
           <form action="{{ langPath $.Lang $.Path }}" data-async-target="main" data-async-no-scroll="true" class="contents group-data-[bulk-on]/bulk:hidden">
             {{ template "library/watched_filter" (withContext $ .Data.Args) }}
             {{ template "library/genre_filter" (withContext $ .Data) }}
             {{ template "library/sort" (withContext $ .Data.Args) }}
+            <noscript><button type="submit" class="btn btn-sm btn-ghost border border-w-line text-w-sub">{{ t $.Lang "library.applyFilters" }}</button></noscript>
           </form>
           {{/* With uploads off /upload/delete is not served, and /lib/remove
                would leave an upload's files with no row: My files then
                only lists and opens. */}}
           {{ $bulk := "/lib/remove" }}{{ if $uploads }}{{ $bulk = "/upload/delete" }}{{ end }}
           {{ if and .Data.Items (or (not $uploads) uploadsEnabled) }}{{ template "bulk_select/bar" (withContext $ $bulk) }}{{ end }}
-          {{ end }}
         </div>
+        {{ end }}
       </div>
     </div>
+    {{ end }}
 
     {{ if $.ErrKey }}<p role="alert" class="text-sm text-error mb-3">{{ t $.Lang $.ErrKey }}</p>{{ end }}
 
     <!-- Content -->
     {{ if not .Data.SectionEmpty }}
+      {{/* Status, not a control: over the list, not in the sticky bar. */}}
+      {{ with .Data.Quota }}<p class="text-xs text-w-muted mb-3">{{ tp $.Lang "library.uploads.quota" "Used" (bitsForHumans .Used) "Cap" (bitsForHumans .Cap) }}</p>{{ end }}
+      {{/* Not hidden, explained: the addon's catalogs are Movies and Series. */}}
+      {{ if or (eq .Data.Args.Section "clips") (eq .Data.Args.Section "other") }}<p class="text-xs text-w-muted mb-3">{{ t $.Lang "library.notInStremio" }}</p>{{ end }}
       {{ template "library/list" . }}
     {{ else }}
       <!-- Empty state -->
-      <div class="text-center py-16">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" class="w-16 h-16 text-w-muted/40 mx-auto mb-4">
+      {{/* Vault's card. On a phone nothing sits between the tab strip's
+           hairline (or, in an empty library, the h1) and the card, hence
+           its own top margin. */}}
+      <div class="bg-base-200/50 rounded-xl p-10 text-center max-sm:mt-3">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-16 h-16 text-w-muted/40 mx-auto mb-4">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
         </svg>
         {{ if $uploads }}
-        <p class="text-lg font-semibold text-w-sub mb-6">{{ t $.Lang "library.uploads.empty" }}</p>
-        {{ if uploadsEnabled }}<a class="btn btn-soft" href="{{ langPath $.Lang "/" }}" data-async-target="main">{{ t $.Lang "library.uploads.upload" }}</a>{{ end }}
-        {{ else if $links }}
-        <p class="text-lg font-semibold text-w-sub">{{ t $.Lang "library.links.empty" }}</p>
+        <p class="text-base font-semibold text-w-text">{{ t $.Lang "library.uploads.empty" }}</p>
+        {{ if uploadsEnabled }}<a class="btn btn-soft mt-6" href="{{ langPath $.Lang "/" }}" data-async-target="main">{{ t $.Lang "library.uploads.upload" }}</a>{{ end }}
+        {{ else if ne .Data.EmptyKey "library.noTorrents" }}
+        <p class="text-base font-semibold text-w-text">{{ t $.Lang .Data.EmptyKey }}</p>
+        {{ if or (eq .Data.EmptyKey "library.media.empty") (eq .Data.EmptyKey "library.other.empty") }}<p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mt-2">{{ t $.Lang (printf "%sHint" .Data.EmptyKey) }}</p>{{ end }}
         {{ else }}
-        <p class="text-lg font-semibold text-w-sub mb-2">{{ t $.Lang "library.noTorrents" }}</p>
-        <p class="text-sm text-w-muted mb-6">{{ t $.Lang "library.noTorrentsHint" }}</p>
-        <div class="flex flex-wrap items-center justify-center gap-3">
+        <p class="text-base font-semibold text-w-text mb-2">{{ t $.Lang "library.noTorrents" }}</p>
+        <p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mb-6">{{ t $.Lang "library.noTorrentsHint" }}</p>
+        {{/* Stacked at one width on a phone, side by side from sm. */}}
+        <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
           <a class="btn btn-soft" href="{{ langPath $.Lang "/" }}" data-async-target="main">{{ t $.Lang "library.browseTorrents" }}</a>
           {{/* Anchor navigation, so no data-async-target: async swaps #main without honouring the fragment. */}}
           <a class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" href="{{ langPath $.Lang "/profile" }}#stremio" data-umami-event="library-empty-connect-stremio">{{ t $.Lang "library.watchOnTv" }}</a>

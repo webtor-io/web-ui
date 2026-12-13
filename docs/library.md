@@ -1,0 +1,202 @@
+# Library sections
+
+The library page splits one list of rows (`library`, one per user and
+resource) two ways. Design: product research "library-collections-2026-12-12",
+§3 and §6 (owner decisions of 2026-12-12).
+
+## Two groups, one row each way
+
+| Group | Section | Rows | `models` |
+|---|---|---|---|
+| Source | All | every row | `LibraryAll` |
+| | Torrents | not an upload, not a link | `LibraryTorrents` |
+| | My files | uploads (`9c5db5752b7c…`) | `LibraryUploads` |
+| | Links | links (`a71016d62482…`), clips included | `LibraryLinks` |
+| Media | Movies | `NOT isClip AND hasMovie`, a card per `movie` row | `GetLibraryMovieListFiltered` |
+| | Series | `NOT isClip AND NOT hasMovie AND hasSeries`, a card per `series` row | `GetLibrarySeriesListFiltered` |
+| | Clips | `isClip` | `LibraryClips` |
+| | Other | `NOT isClip AND NOT hasMovie AND NOT hasSeries` | `LibraryOther` |
+
+- **Predicates** (`models/library.go`): `isClip(a)` is `EXISTS` a
+  `torrent_resource` row of `a.resource_id` with `link_kind = 'clip'`;
+  `hasMovie(a)` and `hasSeries(a)` are `EXISTS` a `movie` / `series` row.
+  `EXISTS` is never NULL, so `NOT` of it is safe. A comparison on `link_kind`
+  is not: `link_kind <> 'clip'` is NULL for every torrent and would drop it.
+- **Media is an exact partition**, priority clip > movie > series > other:
+  with c, m, s the three predicates exactly one of c, ¬c∧m, ¬c∧¬m∧s, ¬c∧¬m∧¬s
+  holds. Other is the complement: a torrent never enriched or still
+  processing, an error, no media, music, books, a gone upload, a link whose
+  kind is not stored. Accepted exception: a pack of N movies is N cards.
+- **The guards hold it while enrichment is mid-way.** A clip keeps a stale
+  movie row when its kind lookup fails before the delete
+  (`services/enrich/enrich.go`, the clip branch); movie and series rows are
+  replaced in two transactions. So the movie lists carry `NOT isClip` and the
+  series lists `NOT isClip AND NOT hasMovie` (`moviesGuard`, `seriesGuard`) —
+  in the page's card lists, which Stremio shares, and in
+  `GetLibraryMovieTorrentList` / `GetLibrarySeriesTorrentList`, which the
+  JSON API `type=movies|series` and WebDAV/S3 `movies/`, `series/` read.
+  Otherwise they change nothing there but one case: a clip enriched before
+  2026-12-07 (e9f49450, before which a clip went through the mapper) keeps
+  the movie or series row it was matched to until it is enriched again (an
+  add or a load of it once its `media_info` is a day old). Once `enrich link-kinds`
+  stores its kind it leaves Movies and Series — on the site, in Stremio, in
+  the API and in WebDAV/S3 — for Clips. That is clip > movie, and visible.
+  How many, after the backfill:
+
+  ```sql
+  SELECT count(*) FROM library l JOIN torrent_resource t USING (resource_id)
+  WHERE t.link_kind = 'clip' AND (EXISTS (SELECT 1 FROM movie m WHERE m.resource_id = l.resource_id)
+     OR EXISTS (SELECT 1 FROM series s WHERE s.resource_id = l.resource_id));
+  ```
+- **Counts** (`GetLibraryCounts`): one query, a CTE with `clip`, `mc` (movie
+  rows) and `sc` (series rows) per row, then the eight counts of
+  `LibraryCounts` by `FILTER`. Movies and Series count cards, as their grids
+  show them: `sum(mc) FILTER (WHERE NOT clip)`, `sum(sc) FILTER (WHERE NOT clip
+  AND mc = 0)`.
+- **Cost.** Three index probes per row (`torrent_resource` PK,
+  `idx_movie_resource_id`, `idx_series_resource_id`), no pagination, inside
+  the page's 10 s context.
+- `TestLibraryMediaPartition` (`models/library_media_test.go`) pins the
+  partition on eleven rows, all eight combinations of clip, movie and series
+  rows among them, the agreement of the API/WebDAV lists with the tabs
+  and of the counts with the lists.
+
+## The page
+
+`/lib/<section>` (`handlers/library/index.go`), sections in
+`handlers/library/shared/section.go`. URLs are flat: `/lib/` is All (it was
+Torrents until 2026-12; All is a superset, so every old link to `/lib/` still
+shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
+`/lib/movies`, `/lib/series`, `/lib/clips`, `/lib/other`. An unknown
+`/lib/<x>` still answers 200 with an empty page.
+
+- **Menu in two rows** (`templates/partials/library/menu.html`,
+  `helpers.MakeMenu`). Row 1, `library/groups`: a segmented control
+  (`<nav class="join">`) with a segment per group ("Source", "Media";
+  `library.group.*`), no counts, above the sticky bar and not sticky itself;
+  a group leads to its first tab with rows (`IndexData.Count`), or to its
+  first tab while none has any: Source to All, Media to Movies, or to
+  Series, Clips or Other when Movies is empty. It is neutral and a size up
+  from the tabs (`btn`, 40px): the open group is filled (`bg-w-card`), not
+  purple, so purple marks only the open tab. Full width on a phone, segments
+  `flex-1 whitespace-nowrap` (two groups fit 360px in all 12 locales; three
+  were measured only with guessed "Collections" labels, so re-check when
+  `library.group.collections` lands); content width from `sm`. Row 2,
+  `library/menu`, inside the sticky bar: the tabs of the open tab's group (`btn-sm` pills), each with its count
+  (`text-xs tabular-nums`), the open one `aria-current="page"`. **The group is derived from the section**: each
+  section is in one group of `baseMenu`, and `MakeMenu` marks the group whose
+  item it marks. `MakeMenu` clones the groups and their items before marking:
+  the menu is shared by every request, and marking in place showed one
+  request's tab in another's (the same bug as `MakeSort`'s;
+  `TestMakeMenuDoesNotShareActive`).
+- **An empty library has no menu** (`Counts.All == 0`): neither row
+  renders, only the h1 and the empty card. Every tab would say 0, and the
+  card says what to do; one row brings both rows back.
+- **What sticks.** From `sm` the whole bar (tabs left, filters, sort and
+  "Select" right; `justify-between`, so wrapped controls start at the left
+  edge) sticks under the navbar, and from 948px it stops at the 900px
+  column. On a phone the bar is `max-sm:contents`: only the tab row sticks,
+  as its own strip, and the controls scroll with the page; in select mode
+  the tabs let go and the controls row, the selection's buttons by then,
+  sticks instead, with no hairline (Vault's toolbar). Those buttons are
+  outlined on a phone only: from `sm` they share the bar with the tabs, and
+  outlined they read as more tabs. The quota line of My files sits over
+  the list, not in the bar. Without JS a `<noscript>` "Apply" button
+  submits the filter form (`library.applyFilters`).
+- **Which tabs show.** All, Torrents, Movies and Series always. My files
+  while uploads are on or it has rows (`docs/uploads.md`). Links, Clips and
+  Other (`MenuItem.HideEmpty`) while they have rows or are the open tab.
+- **Counts:** `IndexData.Counts` is `GetLibraryCounts`, `IndexData.Count(section)`
+  the tab's number (cards for Movies and Series).
+- **Each tab:**
+
+  | Tab | Sorts | Filters | List | "Remove selected" asks |
+  |---|---|---|---|---|
+  | All, Torrents, Other | added, name | — | `torrent_list` | `library.bulkRemoveConfirm` |
+  | My files | added, updated, name | — | `torrent_list` | `library.uploads.deleteConfirm` (and deletes) |
+  | Links, Clips | added, name | — | `torrent_list` | `library.links.removeConfirm` |
+  | Movies, Series | added, year, rating, name | watched, genre | `video_list` | `library.bulkRemoveConfirm` |
+
+  An upload in All's or Other's selection is kept, as on any tab but My
+  files (`library.uploadKept`). Gone uploads (`annotateGone`) are marked in
+  every row list, so in All and Other too.
+- **Empty states** (`IndexData.EmptyKey`), in Vault's card
+  (`bg-base-200/50 rounded-xl p-10`, a title in `text-base font-semibold`):
+  My files, Links and Clips have their own title (`library.uploads.empty`,
+  `library.links.empty`, `library.clips.empty`), in an empty library too.
+  In a library that has rows, Movies and Series say nothing is recognized
+  yet (`library.media.empty` + `library.media.emptyHint`), not "No torrents
+  yet", and Other that everything is a movie, a series or a clip
+  (`library.other.empty` + `library.other.emptyHint`).
+  `library.noTorrents` with the "Open a torrent" and Stremio buttons
+  (`docs/onboarding_empty_states.md`): Torrents always; All, Movies, Series
+  and Other of an empty library.
+- **Clips and Other say they are not in Stremio** (`library.notInStremio`,
+  over the list): the addon's catalogs are Movies and Series, and an absence
+  is explained, not hidden.
+- **Rows** (`templates/partials/library/torrent_list.html`). Every row of
+  every tab has one 40px slot with the row's `kind_icon`
+  (`Library.IconKind`, by the sections' own tests: a clip's play, a link's
+  chain, an upload, else a torrent's magnet), so every name starts at the
+  same x; in select mode the box sits centred on the slot and the chevron
+  goes. A clip's frame covers its slot: `posterURL <id> 96 .IsAdult`
+  (`GetLibraryTorrentsList` joins `resource_metadata.is_adult`: an adult
+  frame comes blurred, unblurred through `/raw/` to a user who opted in; no
+  18+ badge on a row); `onerror` removes the image when there is no frame
+  and the play icon shows. Its name without the file's extension
+  (`TorrentResource.ShownName`). Names wrap at the dots and underscores of
+  a release name (`softBreak`, a `<wbr>` after each), and only a part wider
+  than the row is cut (`break-words`), inside their two-line clamp; the
+  whole name is in `title`. A clip and a direct
+  link: `· host` at the end of the meta line, never the address; on a phone
+  the host takes a line of its own, without the dot. The file count only above one:
+  a link is always one, and `library.files` has no plural forms ("1 files").
+  A row whose `torrent_resource` is
+  missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
+  shows the library's own name and no meta line, instead of failing the
+  page.
+- Tests: `handlers/library/sections_test.go` (default section, group from
+  section, hidden tabs, rows, empty states), `helpers/menu_test.go`,
+  `TestUploadsGoneRows` (gone marks in My files, All and Other).
+
+## A link's kind and host
+
+`torrent_resource.link_kind` and `link_host` (migration 80, nullable, no
+default) are rest-api's `link.kind` (`direct`, `clip`) and `link.host` of a
+link; NULL for a torrent and an upload. The host is never an address
+(docs/links.md, "What web-ui never sees").
+
+- **Written when a link is added.** `api.LibraryTorrent` reads a link with
+  `GetResourceWithLink` (uncached: the cached `GetResource` drops `link`), and
+  `models.AddLinkToLibrary(…, kind, host)` stores them. A row that has a kind
+  keeps it; a row without one (added before migration 80) gets it from the
+  next add by any user that brings a kind (`ON CONFLICT … DO UPDATE … WHERE
+  link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`: an add without a
+  kind writes nothing, so never a host without a kind) — but not from the
+  JSON API's add by a user who has the row already: `POST /library` answers
+  200 before any write.
+- **`TorrentResource.IsClip()` and `ShownName()`** read the column.
+  `models.ShownName(name, clip)` is the one implementation of the shown name
+  (a clip's without the file's extension); the resource page's header uses it
+  too.
+- **Backfill** for older rows, run by hand once after the deploy, in a web-ui
+  pod (`kubectl exec`, not a Job):
+
+  ```
+  ./server enrich link-kinds --dry-run   # asks rest-api, writes nothing
+  ./server enrich link-kinds
+  ```
+
+  One pass over the list taken up front: the links some library holds whose
+  `link_kind` is NULL, ordered by ID (`models.GetLinkIDsWithoutKind`). Each is
+  asked with web-ui's internal claims; a 404 or a link without a kind stays
+  NULL, a failed lookup is logged and skipped. A second run asks only what is
+  still NULL. The last line, `link-kinds: done`, gives `total`, `filled`,
+  `unknown` and `failed`. Until a row is filled it is not in Clips: a clip
+  sits in Other, or in Movies or Series while it keeps an old row (above).
+- **Migration 80 waits 3 s at most** for its lock (`SET LOCAL lock_timeout`
+  in a `.tx.` file: go-pg/migrations runs it in the transaction of the version
+  bump). Under a long reader of `torrent_resource` the migration fails, the
+  version stays 79 and `serve` exits with the error (it migrates first); the
+  pod's restart retries. If it keeps failing, deploy at a quiet hour (22–03
+  UTC). `TestLinkColumnsGiveUpOnALock` holds it.

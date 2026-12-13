@@ -1,6 +1,10 @@
 {{ define "library/torrent_list" }}
 <div class="bg-base-200/50 rounded-xl divide-y divide-w-line">
     {{ range $.Data }}
+    {{ $row := . }}
+    {{/* A row without its torrent_resource (library has no foreign key to
+         it): the library's own name and no meta line. */}}
+    {{ $name := .Name }}{{ with .Torrent }}{{ $name = .ShownName }}{{ end }}
     <div class="relative">
     {{/* An upload whose files storage removed (handlers/library annotateGone):
          its name and icon dimmed, and no link -- its page would only say the
@@ -9,23 +13,33 @@
     {{ if .Gone }}<div class="flex items-center gap-4 p-4">{{ else }}
     <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}" data-async-target="main"
        class="flex items-center gap-4 p-4 hover:bg-base-300/30 transition-colors group">{{ end }}
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-w-purpleL shrink-0 group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
-        </svg>
+        {{/* One slot per row, in every tab, so every name starts at the same
+             x: the row's kind_icon (Library.IconKind -- a torrent's magnet,
+             an upload, a link, a clip's play), muted as the file list's.
+             A clip's frame covers it: blurred if it is adult, unless the
+             user opted in (posterURL's /raw/); no frame, and the image goes,
+             leaving the play icon. In select mode the box takes the slot. */}}
+        <span class="relative size-10 shrink-0 rounded-lg bg-base-300/60 grid place-items-center overflow-hidden text-w-muted group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
+            <span class="size-5">{{ template "kind_icon" .IconKind }}</span>
+            {{ if eq .IconKind "post" }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 size-full object-cover">{{ end }}
+        </span>
         <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm line-clamp-2 group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}">{{ .Torrent.Name }}</div>
-            <div class="text-xs text-w-muted mt-0.5">{{ if .Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .Torrent.SizeBytes | bitsForHumans }}{{ end }}{{ if .Torrent.FileCount }} · {{ .Torrent.FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ $row := . }}{{ with .Torrent.UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}</div>
+            {{/* A dotted release name wraps at its dots (softBreak);
+                 break-words only cuts a part wider than the row. The whole
+                 name is in title. */}}
+            <div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}" title="{{ $name }}">{{ softBreak $name }}</div>
+            {{ with .Torrent }}<div class="text-xs text-w-muted mt-0.5">{{ if $row.Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .SizeBytes | bitsForHumans }}{{ end }}{{/* One file says nothing (a link is always one), and library.files has no plural forms: "1 files". */}}{{ if gt .FileCount 1 }} · {{ .FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ with .UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}{{/* A link's host, never its address (docs/links.md): its own line on a phone, so no " ·" dangles at a line's end. */}}{{ with .LinkHost }}<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">{{ . }}</span>{{ end }}</div>{{ end }}
         </div>
         {{ if .Gone }}</div>{{ else }}
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-w-muted/40 group-hover:text-w-purpleL shrink-0 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-w-muted/40 group-hover:text-w-purpleL shrink-0 transition-colors group-data-[bulk-on]/bulk:invisible">
             <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
         </svg>
     </a>{{ end }}
     {{/* Select mode (partials/bulk_select.html): the whole row toggles, and
-         its box takes the bookmark's place. Outside the anchor -- a checkbox
-         inside <a> would navigate on toggle. */}}
+         its box sits centred on the slot, which it hides. Outside the
+         anchor -- a checkbox inside <a> would navigate on toggle. */}}
     <label class="hidden group-data-[bulk-on]/bulk:flex absolute inset-0 items-center pl-4 cursor-pointer has-[:checked]:bg-w-purple/10">
-        <input type="checkbox" class="js-bulk-box checkbox checkbox-sm" value="{{ .ResourceID }}" aria-label="{{ .Torrent.Name }}" />
+        <span class="size-10 grid place-items-center"><input type="checkbox" class="js-bulk-box checkbox checkbox-sm" value="{{ .ResourceID }}" aria-label="{{ $name }}" /></span>
     </label>
     </div>
     {{ end }}

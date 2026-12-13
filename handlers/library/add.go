@@ -49,7 +49,7 @@ func (s *Handler) addTorrentToLibrary(c *gin.Context, u *auth.User) (err error, 
 		return errors.New("no db"), id
 	}
 	if it.Info == nil {
-		err = models.AddLinkToLibrary(ctx, db, u.ID, rID, it.Name, it.Size)
+		err = models.AddLinkToLibrary(ctx, db, u.ID, rID, it.Name, it.Size, it.LinkKind, it.LinkHost)
 	} else {
 		_, err = models.AddTorrentToLibrary(ctx, db, u.ID, rID, it.Info, "", it.TorrentSize)
 	}

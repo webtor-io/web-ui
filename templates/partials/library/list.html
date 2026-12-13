@@ -1,12 +1,12 @@
 {{ define "library/list"}}
-    {{ if or (eq .Data.Args.Section "torrents") (eq .Data.Args.Section "uploads") (eq .Data.Args.Section "links") }}
-    <div id="list" data-async-layout="{{`{{ template "library/torrent_list" (withContext $ .Data.Items) }}`}}">
-        {{ template "library/torrent_list" (withContext $ .Data.Items) }}
-    </div>
-    {{ else }}
+    {{ if or (eq .Data.Args.Section "movies") (eq .Data.Args.Section "series") }}
         <div id="list" data-async-layout="{{`{{ template "library/video_list" (withContext $ .Data.Items) }}`}}">
             {{ template "library/video_list" (withContext $ .Data.Items) }}
         </div>
         {{ if .Data.RateForm }}{{ template "library/rate_modal" (withContext $ .Data.RateForm) }}{{ end }}
+    {{ else }}
+    <div id="list" data-async-layout="{{`{{ template "library/torrent_list" (withContext $ .Data.Items) }}`}}">
+        {{ template "library/torrent_list" (withContext $ .Data.Items) }}
+    </div>
     {{ end }}
 {{ end }}

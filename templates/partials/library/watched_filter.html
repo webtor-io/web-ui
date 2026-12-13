@@ -8,7 +8,7 @@
 */}}
 {{ with .Data }}
 {{ if or (eq (printf "%s" .Section) "movies") (eq (printf "%s" .Section) "series") }}
-<select class="select select-sm w-auto max-w-full bg-base-300 border-w-line focus:border-w-purple focus:outline-none" name="watched" onchange="this.form.requestSubmit()">
+<select class="select select-sm w-auto max-w-full max-sm:grow-[999] bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" name="watched" aria-label="{{ t $.Ctx.Lang "library.watchedLabel" }}" onchange="this.form.requestSubmit()">
     <option value="" {{ if eq (printf "%s" .Watched) "" }}selected{{ end }}>{{ t $.Ctx.Lang "library.filterAll" }}</option>
     <option value="unwatched" {{ if eq (printf "%s" .Watched) "unwatched" }}selected{{ end }}>{{ t $.Ctx.Lang "library.filterUnwatched" }}</option>
     <option value="watched" {{ if eq (printf "%s" .Watched) "watched" }}selected{{ end }}>{{ t $.Ctx.Lang "library.filterWatched" }}</option>

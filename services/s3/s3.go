@@ -268,6 +268,16 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, bucketName
 	if hasDotSegment(key) {
 		return newError(http.StatusBadRequest, ErrCodeInvalidArgument, "Invalid key", nil)
 	}
+	// A sub-resource names a different operation on the same key: DELETE
+	// ?tagging is DeleteObjectTagging and DELETE ?uploadId= AbortMultipartUpload,
+	// and read as the plain DeleteObject either one removes the torrent from the
+	// library. The POST-only ones (uploads, restore, select) need no entry: POST
+	// is refused below.
+	for _, unsupported := range []string{"tagging", "acl", "retention", "legal-hold", "torrent", "attributes", "uploadId"} {
+		if _, ok := query[unsupported]; ok {
+			return newError(http.StatusNotImplemented, ErrCodeNotImplemented, "This object sub-resource is not supported", nil)
+		}
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		return h.getObject(w, r, bucketName, key)

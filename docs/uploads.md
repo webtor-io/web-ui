@@ -289,16 +289,19 @@ keyed by content: a blob goes once no other resource's row names it
 
 `/lib/uploads` lists the account's uploads; the Torrents section and WebDAV
 `torrents/` no longer do (`models.LibraryTorrents`), Movies and Series count
-them like torrents, and the JSON API's `GET /library`, WebDAV `all/` and the
-data export list them with the rest (`models.LibraryAll`, `docs/api.md`,
-`docs/webdav.md`). "My files" sorts by date added, by last update
+them like torrents, an upload neither is in Other, and the library's All
+(`/lib/`), the JSON API's `GET /library`, WebDAV `all/` and the data export
+list them with the rest (`models.LibraryAll`, `docs/library.md`,
+`docs/api.md`, `docs/webdav.md`). "My files" sorts by date added, by last update
 (`torrent_resource.updated_at`, which moves when the size or the file count
 changes) and by name.
 
 Its bulk bar deletes (`/upload/delete`) and says so, "Delete"
-(`bulk.delete`); the other sections' bar says "Remove".
+(`bulk.delete`); the other sections' bar says "Remove", and keeps an upload
+selected in All or Other (below).
 
-An upload marked gone (`upload_reserve.gone_at`, `models.UploadGoneIDs`) has
+An upload marked gone (`upload_reserve.gone_at`, `models.UploadGoneIDs`), in
+My files and wherever else a row list shows it (All, Other), has
 its name and icon dimmed, says "Removed from storage" (`library.uploads.gone`)
 where its size was, in the meta line every row has, and has no link: its page would only say the files are gone. Select mode
 still deletes it. Three things write the mark, each only on a row a quota
