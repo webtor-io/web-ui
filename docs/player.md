@@ -127,8 +127,9 @@ ru, pt and pl, more than the 286 px a 320 px phone's player leaves inside the ov
 overlay is a size container (`.wt-buffering`) and from 310 px of it (a 360 px phone: 326) the whole
 pill fits in every language. Measured in headless Chrome on the production build, 2026-12-12: the
 pill inside the player at 320 px (16:9 and the natural 150 px box) and 360 px in all 12 languages,
-clear of the controls' button row. A start that never got its playlist dies in the 150 px box a
-video has before its metadata, where the 44 px touch pill lay on the seek strip (53-97 px, the
+clear of the controls' button row. A start that never got its playlist dies in the box a video has
+before its metadata -- 150 px then, 16:9 since 2026-12-13 (170 px on a 320 px phone) -- where the
+44 px touch pill lay on the seek strip (53-97 px, the
 controls from 84): while a slow or failed start is up the box is at least 190 px, as under the
 demo card (`.wt-player--video:has(.wt-buffering--slow)`, the overlay's mark of the start), and the
 page under the player moves down by the difference (40 px from the 150 px box, 20 from a 320 px
@@ -2131,7 +2132,14 @@ what plays.
 - **The card is a top-layer popover** docked to the player's bottom-right corner, above the control
   bar (`useDockedPopover`): inside the frame (`overflow: hidden`) a phone-width player cut its top
   off. It is re-placed on scroll / resize / a change of its height, and re-shown on a fullscreen
-  change (the top layer is ordered by arrival).
+  change (the top layer is ordered by arrival). **It stays inside the player** (`dockCard`): a card
+  taller than the room between the top bar and the controls takes the top bar's place (the player's
+  `data-docked-tall`: no title or share while it is up), and a player too short even then grows by
+  what is missing (an inline `min-height`, the picture letterboxed) while it is up. On a 320-390 px
+  phone the 165 px card stuck 32-71 px out of the player's top, over the page's Watch and Download
+  (2026-12-12); now the 16:9 player grows to 250 px while it is up -- by 41 px at 390, 58 at 360, 80
+  at 320 (ru, two lines of "autoplay next"; headless Chrome, 2026-12-13) -- and gives them back when
+  the card goes. A desktop's fits as it is.
 - Look: the player's own vocabulary (the glass buttons of the resume prompt), not the site's —
   a pink button here means a homepage CTA. `NextIcon` is Play's exact triangle plus a bar, in a
   30×24 box; the button is wider by what the bar adds, so the two triangles match.
@@ -2170,7 +2178,8 @@ result. Event `next-item-credits {source: loaded|fetched|none, found, lead_s}`. 
 
 Between two players the new container takes the old picture's `aspect-ratio`
 (`initPlayer({ aspectRatio })`): until `canplay` reports the real one it had a default height, and
-the controls, pinned to its bottom, jumped inside the held stage.
+the controls, pinned to its bottom, jumped inside the held stage. That default is 16:9 since
+2026-12-13 (player.css `.wt-player--video`; the `<video>`'s own 150 px before).
 
 **The stage.** Fullscreen is requested on `.wt-player-stage`, a wrapper that outlives the player it
 holds (`initPlayer(target, { stage })`, `destroyPlayer({ keepStage })`): a fullscreen element stays
@@ -2195,6 +2204,11 @@ alone. The lookup therefore runs for signed-in viewers of any video, not only wh
 file. `watched` is still recomputed on every update (rewinding un-watches, as before).
 
 ## Saved position — `useWatchHistory`
+
+**The prompt owns the picture** (audit B1, 2026-12-11): neither the top bar nor the controls are drawn
+under its scrim, which took their clicks anyway, and the box is 16:9 until `canplay` gives the video's
+own ratio. Before, a stream with no picture (canplay sets no ratio) kept the `<video>`'s 150 px, and on
+a phone the two buttons lay over the title and the seek bar.
 
 A position under `MIN_SAVED_POSITION` (30 s) is neither saved nor offered: it is a viewer who looked
 in and left, and "Continue from 0:12?" is a question about nothing. Exactly 0 still goes through —

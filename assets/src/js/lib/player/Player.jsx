@@ -43,7 +43,7 @@ import {
 } from './track-dialog.js';
 import { Controls } from './Controls';
 import { LoadingSpinner, ShareIcon } from './icons';
-import { BufferingPill, capCardOpen, closeCapCard, closeSlowCard, onCards, openCapCard, openSlowCard, slowCardOpen } from './BufferingLabel';
+import { BufferingPill, CardDialog, LockIcon, capCardOpen, closeCapCard, closeSlowCard, onCards, openCapCard, openSlowCard, slowCardOpen } from './BufferingLabel';
 import { answerLabel, capLock, lockKey, statusSpoke } from './buffering-label';
 import { currentPlayerCause, currentPlayerLabel, onPlayerLabel } from '../playerLabel';
 import { init as initI18n, t, tf } from './i18n';
@@ -98,6 +98,22 @@ function loadCastSender() {
         });
     }
     return castSenderPromise;
+}
+
+// The pills' icons: an icon of 16 px or less is drawn with a 2 px line
+// (owner, 2026-12-12; buffering-label.test.js reads every stroked icon here).
+// "Caught up": 3.5 of 24 at the pill's 14 px (3 drew 1.75).
+function CheckIcon() {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+    );
+}
+
+// The offer's ×: 4 of 24 at its 12 px (2.5 drew 1.25).
+function OfferCloseIcon() {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    );
 }
 
 /**
@@ -2061,7 +2077,6 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (e.target.closest('.wt-player-controls')) return;
         if (e.target.closest('.wt-resume-prompt')) return;
         if (e.target.closest('.wt-catchup')) return;
-        if (e.target.closest('.wt-offer-card')) return;
         if (e.target.closest('.wt-recover')) return;
         if (e.target.closest('.wt-page-card')) return;
         resetHideTimer();
@@ -2140,7 +2155,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             {catchUp && catchUp.caughtUp && isVideo && (
                 <div class="wt-catchup wt-catchup--done" role="status"
                      onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    <CheckIcon />
                     <span class="wt-catchup-text">{t('player.subtitleCaughtUp')}</span>
                 </div>
             )}
@@ -2170,32 +2185,36 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                         aria-expanded={offer.kind === 'upsell' ? String(offerCard) : undefined}>
                         <span class="wt-offer-mark" aria-hidden="true">✦ AI</span>
                         <span class="wt-catchup-text">{offer.label}</span>
-                        {offer.kind === 'upsell' && (
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        )}
+                        {offer.kind === 'upsell' && <LockIcon />}
                     </button>
                     <button type="button" class="wt-catchup-close"
                         aria-label={t('player.subtitleCatchUpDismiss')} onClick={() => handleOfferDismiss('close')}>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        <OfferCloseIcon />
                     </button>
                 </div>
             )}
+            {/* The upsell's card: the lock's dialog (CardDialog), the top
+                layer -- in the player's frame a 320 px phone cut its ways out
+                off, and at 360-390 px it lay over the whole control row
+                (2026-12-13). The film plays on under it. Esc, a click beside
+                it, its × and its button only close it: Not now and Don't
+                offer again are the answers (handleOfferDismiss). */}
             {isVideo && offer && offer.kind === 'upsell' && offerCard && !catchUp && (() => {
                 const card = readUpsellCard(findSubtitlesModal(trackContainer));
+                const close = () => setOfferCard(false);
                 return (
-                    <div class="wt-offer-card" role="dialog" aria-label={offer.label}
-                         onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()}>
+                    <CardDialog title={offer.label} cls="wt-offer-card" onClose={close}>
                         <p class="wt-offer-card-text">{card.text}</p>
                         {card.href && (
                             <a class="wt-offer-card-cta" href={card.href} target="_blank" rel="noopener"
                                data-umami-event="donate-subtitle-translate" data-umami-event-tier={card.tier}
-                               data-umami-event-source="player">{card.cta}</a>
+                               data-umami-event-source="player" onClick={close}>{card.cta}</a>
                         )}
                         <div class="wt-offer-card-row">
                             <button type="button" class="wt-offer-card-link" onClick={() => handleOfferDismiss('later')}>{t('player.subtitleOfferLater')}</button>
                             <button type="button" class="wt-offer-card-link" onClick={() => handleOfferDismiss('never')}>{t('player.subtitleOfferNever')}</button>
                         </div>
-                    </div>
+                    </CardDialog>
                 );
             })()}
 

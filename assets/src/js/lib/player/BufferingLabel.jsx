@@ -25,8 +25,9 @@ function Spinner() {
     );
 }
 
-// 3.7 of 24 at its 13 px: 2 px (2.2 drew 1.19 px).
-function LockIcon() {
+// 3.7 of 24 at its 13 px: 2 px (2.2 drew 1.19 px); 2.16 px at 14 as the
+// upsell pill's lock (Player.jsx).
+export function LockIcon() {
     return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -152,8 +153,10 @@ function leaveFullscreen(doc) {
 // out, however it was asked for. Focus starts on the box itself (tabindex
 // -1, no ring): no ring on a button the viewer did not reach by keyboard; Tab
 // reaches them all. Without showModal (jsdom; a browser without <dialog>) it
-// is shown by DaisyUI's .modal-open class instead.
-function CardDialog({ title, cls, verdict, onClose, children }) {
+// is shown by DaisyUI's .modal-open class instead. The upsell's card is one
+// too (Player.jsx), mounted in the player's own tree: a modal dialog is in
+// the top layer wherever it sits.
+export function CardDialog({ title, cls, verdict, onClose, children }) {
     const dialogRef = useRef(null);
     const boxRef = useRef(null);
     const onCloseRef = useRef(onClose);

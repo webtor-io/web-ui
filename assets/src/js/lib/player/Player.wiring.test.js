@@ -3791,6 +3791,7 @@ test('the × on a start offer is for this page only', async (t) => {
 });
 
 test('a free viewer gets the upsell: a card, a CTA, and a way to never see it again', async (t) => {
+    const calls = stubDialog(t);
     t.after(() => destroyPlayer());
     clearOfferMemory();
     const p = await mountPlayer((page) => lockChip(page));
@@ -3804,6 +3805,14 @@ test('a free viewer gets the upsell: a card, a CTA, and a way to never see it ag
     await settle();
     const card = offerCard(p);
     assert.ok(card);
+    // The lock's dialog (BufferingLabel.jsx CardDialog): the top layer, not
+    // a box in the player's frame -- on a 320 px phone the frame cut its two
+    // ways out off, and at 360-390 px it lay over the whole control row
+    // (gallery, 2026-12-13).
+    const dialog = card.closest('dialog');
+    assert.ok(dialog && dialog.classList.contains('modal'), 'a <dialog class="modal">');
+    assert.deepEqual(calls, ['showModal'], 'opened with showModal()');
+    assert.equal(dialog.getAttribute('aria-label'), pill.querySelector('.wt-catchup-text').textContent, 'named by the offer');
     const cta = card.querySelector('a.wt-offer-card-cta');
     assert.ok(cta.getAttribute('href').endsWith('/donate'), 'the picker’s own link');
     assert.equal(cta.getAttribute('target'), '_blank', 'paying must not cost the viewer the film');
@@ -3815,6 +3824,7 @@ test('a free viewer gets the upsell: a card, a CTA, and a way to never see it ag
     await settle();
     assert.equal(offerPill(p), null);
     assert.equal(offerCard(p), null);
+    assert.deepEqual(calls, ['showModal', 'close'], 'closed as a dialog');
     assert.deepEqual(JSON.parse(window.localStorage.getItem('wt-subtitle-offer')), { never: true });
 
     // The next film: same viewer, same state of the list.
@@ -3824,19 +3834,66 @@ test('a free viewer gets the upsell: a card, a CTA, and a way to never see it ag
     assert.equal(offerPill(again), null, 'asked not to be offered, not offered');
 });
 
-test('the × on the upsell is thirty days, not forever', async (t) => {
-    t.after(() => destroyPlayer());
-    clearOfferMemory();
-    const p = await mountPlayer((page) => lockChip(page));
-    await startPlayback(p);
-    const before = Date.now();
-    click(offerPill(p).querySelector('.wt-catchup-close'));
-    await settle();
-    const saved = JSON.parse(window.localStorage.getItem('wt-subtitle-offer'));
-    assert.equal(saved.never, undefined);
-    const days = (saved.until - before) / 86400000;
-    assert.ok(days > 29.9 && days < 30.1, `until is ${days} days out`);
-});
+for (const [how, act] of [
+    ['the × on the upsell', (p) => click(offerPill(p).querySelector('.wt-catchup-close'))],
+    ['the card\'s Not now', (p) => {
+        click(offerPill(p).querySelector('.wt-offer-main'));
+        return settle().then(() => click(Array.from(offerCard(p).querySelectorAll('.wt-offer-card-link')).find((b) => b.textContent === 'player.subtitleOfferLater')));
+    }],
+]) {
+    test(`${how} is thirty days, not forever`, async (t) => {
+        stubDialog(t);
+        t.after(() => destroyPlayer());
+        clearOfferMemory();
+        const p = await mountPlayer((page) => lockChip(page));
+        await startPlayback(p);
+        const before = Date.now();
+        await act(p);
+        await settle();
+        assert.equal(offerPill(p), null);
+        assert.equal(offerCard(p), null);
+        const saved = JSON.parse(window.localStorage.getItem('wt-subtitle-offer'));
+        assert.equal(saved.never, undefined);
+        const days = (saved.until - before) / 86400000;
+        assert.ok(days > 29.9 && days < 30.1, `until is ${days} days out`);
+    });
+}
+
+// Esc, a click beside the card, its own × or its button close it and answer
+// nothing: the offer stays on the pill, nothing is remembered, nothing is
+// reported as a dismissal -- only Not now and Don't offer again are answers.
+for (const [how, act] of [
+    ['Esc', (dialog) => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }))],
+    ['a click beside it', (dialog) => click(dialog.querySelector('.modal-backdrop button'))],
+    ['its ×', (dialog) => click(dialog.querySelector('.wt-cap-card-x'))],
+    // The link opens in a new tab: back on the film, no card over it.
+    ['its button', (dialog) => {
+        const a = dialog.querySelector('a.wt-offer-card-cta');
+        a.addEventListener('click', (e) => e.preventDefault()); // jsdom does not open tabs
+        click(a);
+    }],
+]) {
+    test(`the upsell card closes on ${how}, remembering nothing`, async (t) => {
+        const calls = stubDialog(t);
+        t.after(() => destroyPlayer());
+        clearOfferMemory();
+        const p = await mountPlayer((page) => lockChip(page));
+        await startPlayback(p);
+        click(offerPill(p).querySelector('.wt-offer-main'));
+        await settle();
+        act(offerCard(p).closest('dialog'));
+        await settle();
+        assert.equal(offerCard(p), null, 'closed');
+        assert.deepEqual(calls, ['showModal', 'close'], 'out of the top layer');
+        assert.ok(offerPill(p), 'the offer stays');
+        assert.equal(offerPill(p).querySelector('.wt-offer-main').getAttribute('aria-expanded'), 'false');
+        assert.equal(window.localStorage.getItem('wt-subtitle-offer'), null, 'nothing remembered');
+        assert.equal(p.events.filter((e) => e.name === 'subtitle-offer-dismiss').length, 0, 'nothing answered');
+        click(offerPill(p).querySelector('.wt-offer-main'));
+        await settle();
+        assert.ok(offerCard(p), 'and it opens again');
+    });
+}
 
 test('a locked translation the ladder did not want is not pitched on screen', async (t) => {
     t.after(() => destroyPlayer());
@@ -7675,6 +7732,32 @@ test('player.css: the demo card -- a box of 190 px, no top bar over it, a finger
     const COARSE = '@media (pointer: coarse)';
     assert.equal((findRule(rules, '.wt-page-card .wt-resume-btn', [COARSE]) || {})['min-height'], '44px');
     assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
+});
+
+// A card button's words wrap rather than run out of its card: in the audio
+// player's one-row recover card "Продолжить просмотр" ran 37 px past a 320
+// px phone (cs, fr, it, nl, pl, pt too; ru past 360 px; gallery,
+// 2026-12-13). No .wt-resume-btn rule may hold its words on one line.
+test('player.css: no card button keeps its words on one line', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const btns = rules.filter((r) => r.sel.includes('wt-resume-btn'));
+    assert.ok(btns.length > 5, 'the buttons\' rules are read');
+    for (const r of btns) assert.notEqual(r.decls['white-space'], 'nowrap', `${r.at.join(' ')} ${r.sel}`);
+});
+
+// Audit B1 (2026-12-11): a video before its first canplay -- or one whose
+// stream has no picture at all, where canplay sets no ratio -- was the
+// <video>'s own 150 px, and on a phone the "Continue from" prompt lay over
+// the title and the seek bar. The box is 16:9 until canplay says otherwise
+// (Player.jsx sets the real ratio inline), and the prompt owns the picture
+// as the demo's end does: neither bar is drawn under it (its scrim took
+// their clicks anyway).
+test('player.css: a video box is 16:9 before its metadata, and the resume prompt has no bar over or under it', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    assert.equal((findRule(rules, '.wt-player--video') || {})['aspect-ratio'], '16 / 9');
+    for (const bar of ['.wt-player-top-overlay', '.wt-player-controls']) {
+        assert.equal((findRule(rules, `.wt-player:has(.wt-resume-prompt) ${bar}`) || {}).visibility, 'hidden', bar);
+    }
 });
 
 // A demo item's clip that ends: the page's card over the picture -- the

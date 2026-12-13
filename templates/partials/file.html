@@ -3,7 +3,11 @@
 {{- /* group/card: the stream button reads its player's state from here
      (partials/button.html, lib/streamToggle.js). */}}
 <div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3">
-    <h2 class="text-base font-semibold line-clamp-2" title="{{ .Item.Name }}">{{ .Item.Name }}</h2>
+    {{- /* A clip's one file is the clip: the page's title (its h1), not the
+         name the platform made of the post's caption, cut mid-word with an
+         ellipsis on the extension (audit m8, 2026-12-11). */}}
+    {{- $name := .Item.Name }}{{ if .Resource.IsClip }}{{ $name = .ShownName }}{{ end }}
+    <h2 class="text-base font-semibold line-clamp-2" title="{{ $name }}">{{ $name }}</h2>
     {{- $dl := makeFileDownload $ . }}
     {{/* The buttons on a phone (owner, 2026-10-14, variant D): Watch and
          Download share the width, the watched toggle is a 44 px icon at the

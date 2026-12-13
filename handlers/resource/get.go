@@ -291,6 +291,40 @@ func (d *GetData) ShownName() string {
 	return d.Resource.ShownName()
 }
 
+// ClipDesc is a link's description (a clip's post's text) as the page says
+// it: each run of spaces one space, no blank lines, and without the
+// addresses it ends with -- the post's own short link, which the platform
+// appends and which, said as text (no links are made of it), is a dead line
+// (audit m8, 2026-12-11). "" for a torrent and for a link without one.
+func (r *ExtendedResource) ClipDesc() string {
+	if r.Link == nil {
+		return ""
+	}
+	var lines [][]string
+	for _, l := range strings.Split(r.Link.Desc, "\n") {
+		if f := strings.Fields(l); len(f) > 0 {
+			lines = append(lines, f)
+		}
+	}
+	for len(lines) > 0 {
+		last := lines[len(lines)-1]
+		w := last[len(last)-1]
+		if !strings.HasPrefix(w, "https://") && !strings.HasPrefix(w, "http://") {
+			break
+		}
+		if len(last) == 1 {
+			lines = lines[:len(lines)-1]
+		} else {
+			lines[len(lines)-1] = last[:len(last)-1]
+		}
+	}
+	out := make([]string, len(lines))
+	for i, f := range lines {
+		out[i] = strings.Join(f, " ")
+	}
+	return strings.Join(out, "\n")
+}
+
 // IsClip: a post's video. Its one file is the clip itself.
 func (r *ExtendedResource) IsClip() bool {
 	return r.Link != nil && r.Link.Kind == api.LinkKindClip
