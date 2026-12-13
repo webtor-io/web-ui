@@ -16,11 +16,14 @@
      (CollectForm.Open): back from its own forms, and right after "Add to
      library" when there is a collection to tick. On a phone the menu is
      the action row's width under the button (the row is max-sm:relative,
-     the menu absolute with no top: it stays where it falls). Plain forms;
-     the collections' carry _csrf and work without JS. */}}
+     the menu absolute with no top: it stays where it falls); from sm it is
+     under the button, moved left where the card would cut it
+     (data-menu-fit), and a collection's row keeps the focus after its
+     press (lib/demoMenu.js; the row's id names it). Plain forms; the
+     collections' carry _csrf and work without JS. */}}
 {{ $own := uploadOwned .Data.ID }}
 {{ with .Data }}{{ if and .InLibrary (or .Collect (not $own)) }}{{ $f := .Collect }}
-<details class="dropdown group shrink-0 max-sm:grow max-sm:static" data-demo-menu{{ if and $f $f.Open }} open{{ end }}>
+<details class="dropdown group shrink-0 max-sm:grow max-sm:static" data-demo-menu data-menu-fit{{ if and $f $f.Open }} open{{ end }}>
     <summary class="btn btn-sm btn-ghost border border-w-line text-w-text hover:border-w-pink/40 whitespace-nowrap max-sm:w-full">
         {{ if $own }}
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 text-w-purpleL" aria-hidden="true">
@@ -48,7 +51,7 @@
                     <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
                     <input type="hidden" name="c" value="{{ .ID }}" />
                     <input type="hidden" name="resource_id" value="{{ $.Data.ID }}" />
-                    <button type="submit" aria-pressed="{{ $in }}" class="flex w-full items-center gap-3 min-h-11 sm:min-h-9 px-2.5 rounded-lg text-left text-sm text-w-text hover:bg-base-300/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-w-purpleL cursor-pointer">
+                    <button type="submit" id="library-c-{{ .ID }}" aria-pressed="{{ $in }}" class="flex w-full items-center gap-3 min-h-11 sm:min-h-9 px-2.5 rounded-lg text-left text-sm text-w-text hover:bg-base-300/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-w-purpleL cursor-pointer">
                         <span class="grid place-items-center size-4 shrink-0 rounded border {{ if $in }}border-w-purple bg-w-purple text-white{{ else }}border-w-muted{{ end }}" aria-hidden="true">{{ if $in }}<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="size-3"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>{{ end }}</span>
                         <span class="min-w-0 truncate" title="{{ .Name }}">{{ .Name }}</span>
                     </button>

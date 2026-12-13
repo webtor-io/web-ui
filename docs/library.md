@@ -508,17 +508,19 @@ them), and the menu is the only way to see, rename or delete them.
   takes rows out of the collection, never out of the library, and says
   so. On every other tab select mode adds "To collection ▾" next to
   "Remove": a `<details data-demo-menu>` (end-aligned from `sm`) holding
-  `#bulk-collect`, a button per collection (`name="c"`, its id, and
-  `formnovalidate`) and a "New collection…" field with its own "Create",
-  posting the same ids (`app/bulk_select.js` fills both forms; no question
-  asked, nothing leaves anything; Umami `bulk-collect` with the count).
-  With nothing selected its summary is `aria-disabled` and does not open
-  (a `<summary>` cannot be disabled); Cancel and the boxes are clicks
-  outside it, so `lib/demoMenu.js` closes it. The pressed button's `c`
-  reaches the server because `lib/async.js` builds the body with
-  `new FormData(form, e.submitter)`, as a plain submit does (Chrome 112,
-  Safari 16.4, Firefox 111; an older browser drops `c` and the empty name
-  is refused with its reason).
+  `#bulk-collect`, a form per collection (its id in a hidden `c`) and a
+  form of its own for a "New collection…" field and "Create", each posting
+  the same ids (`app/bulk_select.js` fills every `.js-bulk-ids`; no
+  question asked, nothing leaves anything; Umami `bulk-collect` with the
+  count, taken in the capture phase: `lib/async.js` stops a form's submit
+  from bubbling). Not one form with a submit button per collection: Enter
+  in the name field clicks a form's first submit button, which filed the
+  selection into the first collection and never created the typed one,
+  and `lib/async.js` sends no button's value (`new FormData(form)`; the
+  submitter argument needs Safari 16.4, the site supports iOS 15). With
+  nothing selected its summary is `aria-disabled` and does not open (a
+  `<summary>` cannot be disabled); Cancel and the boxes are clicks outside
+  it, so `lib/demoMenu.js` closes it.
 - **The resource page** (`library/button`, owner's decision 2026-12-13,
   variant A: one button, no field or chips in the header card). Not in the
   library: "Add to library", as before (an anonymous visitor: the sign-in).
@@ -545,9 +547,18 @@ them), and the menu is the only way to see, rename or delete them.
   actions; on a phone the action row is `max-sm:relative` and the details
   `max-sm:static`, so the menu (absolute, no top: it stays under the
   button) is the row's full width; from `sm` it is `w-72` under the
-  button, start-aligned. Keyboard: the summary is a button (Enter/Space),
-  Esc closes and gives it the focus back (`lib/demoMenu.js`). A toggle
-  swaps `#library-button`, so the focus is not kept on the row pressed.
+  button, start-aligned, and moved left by as much as it would run past
+  the header card's content box (the card is `overflow-x-clip`: last in the
+  row at 640–710px the panel was cut) or the window: `lib/demoMenu.js`
+  measures a menu marked `data-menu-fit` on every `toggle`, which comes for
+  a menu swapped in open too, and once when it is wired (`layout.js` is
+  async). End-aligned instead, it would run past the card's left edge where
+  the button comes first in the row (no Vault). Keyboard: the summary is a
+  button (Enter/Space), Esc closes and gives it the focus back. A toggle
+  swaps `#library-button`; the focus goes back to the same collection's
+  row in the menu come back (its `id`, `library-c-<id>`), else to the
+  summary, unless the viewer has gone elsewhere meanwhile
+  (`lib/demoMenu.js`).
 - **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
   `/rename`, `/delete` (field `c`, the id), `/add` (by `c`, the id of one
   of the user's collections, or else by `name`, creating the

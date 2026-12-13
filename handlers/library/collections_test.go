@@ -587,16 +587,57 @@ func TestCollectionPageRenders(t *testing.T) {
 	other := collectionsPage(t, &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeOther}, Counts: counts, Items: []any{row}, Collections: []*models.Collection{a, b}}, "")
 	for _, want := range []string{
 		`<details class="dropdown dropdown-end group hidden group-data-[bulk-on]/bulk:inline-block max-sm:static" data-demo-menu>`,
-		`<form id="bulk-collect"`, `action="/lib/collections/add"`,
-		// A button per collection sends its id with the selection, past
-		// the new name's required.
-		`<button type="submit" name="c" value="` + a.ID.String() + `" formnovalidate`,
-		`<button type="submit" name="c" value="` + b.ID.String() + `" formnovalidate`,
+		`<div id="bulk-collect"`, `action="/lib/collections/add"`,
+		`<input type="hidden" name="c" value="` + a.ID.String() + `"`,
+		`<input type="hidden" name="c" value="` + b.ID.String() + `"`,
 		`<input type="text" name="name" required`, `placeholder="New collection…"`,
 		`action="/lib/remove"`,
 	} {
 		if !strings.Contains(other, want) {
 			t.Errorf("Other: no %q", want)
+		}
+	}
+}
+
+var submitRe = regexp.MustCompile(`<button type="submit"[^>]*>`)
+
+// Select mode's "To collection": a form per collection, its id hidden, and
+// a form of its own for a new name. As one form with a submit button per
+// collection, Enter in the name field clicked the form's first submit -- the
+// first collection's -- and the selection went there, the typed name never
+// created, under "Added to collection"; and a pressed button's value needs a
+// FormData that takes the submitter (Safari 16.4; the site supports iOS 15).
+func TestBulkCollectIsAFormPerAction(t *testing.T) {
+	a := &models.Collection{ID: uuid.NewV4(), Name: "Kids"}
+	b := &models.Collection{ID: uuid.NewV4(), Name: "Watch later"}
+	row := &models.Library{ResourceID: testTorrent, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "Album"}}
+	out := collectionsPage(t, &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeOther}, Counts: models.LibraryCounts{All: 1, Torrents: 1, Other: 1}, Items: []any{row}, Collections: []*models.Collection{a, b}}, "")
+	i := strings.Index(out, `id="bulk-collect"`)
+	if i < 0 {
+		t.Fatal("no #bulk-collect")
+	}
+	menu := out[i : i+strings.Index(out[i:], "</details>")]
+	forms := formRe.FindAllString(menu, -1)
+	if len(forms) != 3 {
+		t.Fatalf("%d forms in the menu, want one per collection and one for a new name: %s", len(forms), menu)
+	}
+	for k, f := range forms {
+		submits := submitRe.FindAllString(f, -1)
+		if len(submits) != 1 || strings.Contains(submits[0], "name=") {
+			t.Errorf("form %d: submits %q, want one, with no value of its own", k, submits)
+		}
+		if !strings.Contains(f, `class="js-bulk-ids"`) {
+			t.Errorf("form %d sends no selection", k)
+		}
+		named := strings.Contains(f, `name="name"`)
+		picked := strings.Contains(f, `name="c"`)
+		if named == picked {
+			t.Errorf("form %d: a name field %v, a collection %v; want one of the two", k, named, picked)
+		}
+	}
+	for k, c := range []*models.Collection{a, b} {
+		if !strings.Contains(forms[k], `<input type="hidden" name="c" value="`+c.ID.String()+`"`) {
+			t.Errorf("form %d is not %s's", k, c.Name)
 		}
 	}
 }

@@ -34,6 +34,7 @@ const collect = document.getElementById('bulk-collect');
 const menu = collect.closest('details');
 const summary = menu.querySelector('summary');
 const $ = (form, sel) => form.querySelector(sel);
+const forms = () => [...collect.querySelectorAll('form')];
 const boxes = () => [...root.querySelectorAll('input.js-bulk-box')];
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 const tick = (box) => { box.checked = !box.checked; box.dispatchEvent(new window.Event('change', { bubbles: true })); };
@@ -46,30 +47,33 @@ test('the page has both, "To collection" a menu that does not open with nothing 
     assert.equal(summary.getAttribute('aria-disabled'), 'true');
     click(summary);
     assert.equal(menu.open, false);
-    assert.equal($(collect, '.js-bulk-ids').value, '');
+    for (const f of forms()) assert.equal($(f, '.js-bulk-ids').value, '');
 });
 
-test('a button per collection sends its id; a new name has its own button', () => {
-    const picks = [...collect.querySelectorAll('button[name="c"]')];
-    assert.equal(picks.length, 2);
-    for (const b of picks) {
-        assert.equal(b.type, 'submit');
-        assert.ok(b.value, 'the collection id');
-        assert.ok(b.formNoValidate, 'not held back by the empty name');
+// A form per collection and one for a new name: what is sent is the form's
+// own fields, whichever button or key sent it, and in a browser whose
+// FormData takes no submitter (Safari before 16.4) too.
+test('each collection is a form of its own with its id; a new name is another', () => {
+    const [kids, later, named] = forms();
+    assert.equal(forms().length, 3);
+    for (const [f, id] of [[kids, '6f0b1d4e-0000-4000-8000-000000000001'], [later, '6f0b1d4e-0000-4000-8000-000000000002']]) {
+        assert.equal(new window.FormData(f).get('c'), id);
+        assert.equal($(f, 'input[name="name"]'), null);
+        assert.equal(f.querySelectorAll('button[type="submit"]').length, 1);
     }
-    assert.ok($(collect, 'input[name="name"]').required);
-    assert.ok($(collect, 'button[type="submit"]:not([name])'));
+    assert.equal($(named, 'input[name="c"]'), null, 'Enter in the name field sends no collection');
+    assert.ok($(named, 'input[name="name"]').required);
 });
 
 test('"To collection" sends the same ids as "Remove selected", and opens', () => {
     tick(boxes()[1]);
-    assert.equal($(collect, '.js-bulk-ids').value, boxes()[1].value);
+    for (const f of forms()) assert.equal(new window.FormData(f).get('resource_ids'), boxes()[1].value);
     assert.equal(summary.getAttribute('aria-disabled'), 'false');
     click(summary);
     assert.equal(menu.open, true);
     click($(remove, '.js-bulk-all'));
-    assert.equal($(collect, '.js-bulk-ids').value, $(remove, '.js-bulk-ids').value);
-    assert.deepEqual($(collect, '.js-bulk-ids').value.split(',').sort(), boxes().map((b) => b.value).sort());
+    for (const f of forms()) assert.equal($(f, '.js-bulk-ids').value, $(remove, '.js-bulk-ids').value);
+    assert.deepEqual($(forms()[0], '.js-bulk-ids').value.split(',').sort(), boxes().map((b) => b.value).sort());
 });
 
 test('a click outside closes the menu', () => {
@@ -78,16 +82,21 @@ test('a click outside closes the menu', () => {
     assert.equal(menu.open, false);
 });
 
-test('its submit asks nothing and is counted', () => {
-    collect.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+// lib/async.js stops a form's submit there: the count is taken on the way
+// down to it.
+test('a submit of any of its forms asks nothing and is counted', () => {
+    for (const f of [forms()[0], forms()[2]]) {
+        f.addEventListener('submit', (e) => e.stopPropagation(), { once: true });
+        f.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    }
     assert.deepEqual(asked, [], 'nothing leaves the library: no question');
-    assert.deepEqual(tracked, [['bulk-collect', { count: 2 }]]);
+    assert.deepEqual(tracked, [['bulk-collect', { count: 2 }], ['bulk-collect', { count: 2 }]]);
 });
 
 test('cancel empties it, closes it (a click outside) and keeps it shut', () => {
     menu.open = true;
     click($(remove, '.js-bulk-cancel'));
-    assert.equal($(collect, '.js-bulk-ids').value, '');
+    for (const f of forms()) assert.equal($(f, '.js-bulk-ids').value, '');
     assert.equal(menu.open, false);
     assert.equal(summary.getAttribute('aria-disabled'), 'true');
 });

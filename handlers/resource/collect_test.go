@@ -142,7 +142,7 @@ func TestLibraryButtonTemplate(t *testing.T) {
 	res := func(in bool, f *CollectForm) *ExtendedResource {
 		return &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: torrentT}, InLibrary: in, Collect: f}
 	}
-	const details = `<details class="dropdown group shrink-0 max-sm:grow max-sm:static" data-demo-menu`
+	const details = `<details class="dropdown group shrink-0 max-sm:grow max-sm:static" data-demo-menu data-menu-fit`
 
 	anon := libraryButton(t, &auth.User{}, res(false, nil))
 	if !strings.Contains(anon, `href="/login?from=library&return-url=%2f`+torrentT+`"`) || strings.Contains(anon, "<details") {
@@ -183,12 +183,12 @@ func TestLibraryButtonTemplate(t *testing.T) {
                     <input type="hidden" name="_csrf" value="tok" />
                     <input type="hidden" name="c" value="` + a.ID.String() + `" />
                     <input type="hidden" name="resource_id" value="` + torrentT + `" />
-                    <button type="submit" aria-pressed="true"`,
+                    <button type="submit" id="library-c-` + a.ID.String() + `" aria-pressed="true"`,
 		`action="/lib/collections/add" data-async-target="#library-button" data-async-push-state="false">
                     <input type="hidden" name="_csrf" value="tok" />
                     <input type="hidden" name="c" value="` + b.ID.String() + `" />
                     <input type="hidden" name="resource_id" value="` + torrentT + `" />
-                    <button type="submit" aria-pressed="false"`,
+                    <button type="submit" id="library-c-` + b.ID.String() + `" aria-pressed="false"`,
 		`<span class="min-w-0 truncate" title="Kids">Kids</span>`,
 		`<input type="text" name="name" value="" required`,
 		`<div class="my-1.5 border-t border-w-line"></div>`,
