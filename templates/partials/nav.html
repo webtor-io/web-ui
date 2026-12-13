@@ -73,7 +73,6 @@
             <div tabindex="0" class="dropdown-content absolute top-full inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[400px] bg-base-200 border border-w-line rounded-box z-[1] p-3 shadow-lg mt-2">
                 <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main" onsubmit="document.activeElement && document.activeElement.blur()">
                     <input type="text" name="resource" placeholder="{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input input-sm join-item flex-1 min-w-0 bg-base-300 border border-w-line focus:outline-none focus:border-w-cyan text-sm placeholder:text-w-muted font-sans" required />
-                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                     {{/* relative: DaisyUI's .input is position:relative, so it paints its grey
      border over the join's overlapped 1px edge — a non-positioned button's
      left border is invisible no matter its color. Positioning the button
@@ -82,7 +81,6 @@
                 </form>
                 <div class="divider text-w-muted text-[0.65rem] font-semibold tracking-widest uppercase my-2 before:bg-w-line after:bg-w-line">{{ t $.Lang "home.or" }}</div>
                 <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="nav-dropzone" data-async-target="main" onsubmit="document.activeElement && document.activeElement.blur()">
-                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                     <label for="nav-dropzone-input" tabindex="0" class="upload-dashed rounded-xl py-3 px-4 text-center cursor-pointer block">
                         <p class="text-sm text-w-sub"><span class="text-w-pinkL font-semibold">{{ t $.Lang "home.dropzone" }}</span> {{ t $.Lang "home.dropzoneHint" }}</p>
                     </label>

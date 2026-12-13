@@ -6,7 +6,6 @@
         </h2>
 
         <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath .Ctx.Lang "/stremio/settings/update" }}" data-async-target="#stremio-settings">
-            <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
             {{ $resolutions := .Data.PreferredResolutions }}
 
             <input type="hidden" name="resolution_order" id="resolution_order" value="{{ range $i, $r := $resolutions }}{{ if $i }},{{ end }}{{ $r.Resolution }}{{ end }}">

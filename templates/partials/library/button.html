@@ -18,12 +18,9 @@
      the action row's width under the button (the row is max-sm:relative,
      the menu absolute with no top: it stays where it falls); from sm it is
      under the button, moved left where the card would cut it
-     (data-menu-fit). A press keeps the focus (lib/demoMenu.js): on a
-     collection's row, the new name's field or its Create, after it (their
-     ids name them; the field holds a refused name, or is empty for the next
-     one), and on the control that took the pressed one's place after "Add
-     to library" and "Remove from library" (#library-button is
-     data-keep-focus). Plain forms with _csrf: every one works without JS. */}}
+     (data-menu-fit), and a collection's row keeps the focus after its
+     press (lib/demoMenu.js; the row's id names it). Plain forms; the
+     collections' carry _csrf and work without JS. */}}
 {{ $own := uploadOwned .Data.ID }}
 {{ with .Data }}{{ if and .InLibrary (or .Collect (not $own)) }}{{ $f := .Collect }}
 <details class="dropdown group shrink-0 max-sm:grow max-sm:static" data-demo-menu data-menu-fit{{ if and $f $f.Open }} open{{ end }}>
@@ -66,15 +63,14 @@
         <form class="flex gap-2 p-1" method="post" enctype="multipart/form-data" action="{{ langPath $.Ctx.Lang "/lib/collections/add" }}" data-async-target="#library-button" data-async-push-state="false">
             <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
             <input type="hidden" name="resource_id" value="{{ $.Data.ID }}" />
-            <input type="text" id="library-c-new" name="name" value="{{ .Name }}" required autocomplete="off" class="input input-sm max-sm:h-11 flex-1 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Ctx.Lang "library.collections.new" }}" aria-label="{{ t $.Ctx.Lang "library.collections.name" }}" />
-            <button type="submit" id="library-c-create" class="btn btn-sm btn-soft whitespace-nowrap max-sm:h-11">{{ t $.Ctx.Lang "library.collections.create" }}</button>
+            <input type="text" name="name" value="{{ .Name }}" required autocomplete="off" class="input input-sm max-sm:h-11 flex-1 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Ctx.Lang "library.collections.new" }}" aria-label="{{ t $.Ctx.Lang "library.collections.name" }}" />
+            <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap max-sm:h-11">{{ t $.Ctx.Lang "library.collections.create" }}</button>
         </form>
         {{ with .ErrKey }}<p role="alert" class="px-2.5 pb-1 text-xs text-error">{{ t $.Ctx.Lang . }}</p>{{ end }}
         {{ end }}
         {{ if not $own }}
         {{ if $f }}<div class="my-1.5 border-t border-w-line"></div>{{ end }}
         <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Ctx.Lang "/lib/remove" }}" data-async-target="#library-button">
-            <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
             <input type="hidden" name="resource_id" value="{{ .ID }}" />
             <button type="submit" class="flex w-full items-center gap-3 min-h-11 sm:min-h-9 px-2.5 rounded-lg text-left text-sm text-w-pinkL hover:bg-w-pink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-w-pinkL cursor-pointer">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 shrink-0" aria-hidden="true">
@@ -90,7 +86,6 @@
 <div class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full">
     {{ if $.Ctx.User | hasAuth }}
     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Ctx.Lang "/lib/add" }}" data-async-target="#library-button">
-        <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
         <input type="hidden" name="resource_id" value="{{ .ID }}" />
         <button type="submit" class="btn btn-soft btn-sm whitespace-nowrap" data-umami-event="add-to-library">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">

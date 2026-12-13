@@ -81,11 +81,9 @@ func notFound(c *gin.Context) {
 
 // returnTo makes path, in the page's language, where the redirect goes when
 // the form came without lib/async.js's X-Return-Url: a browser without JS
-// posts a plain form and sends no such header. Callers build path from a
-// posted resource_id: "/evil.test" would make it //evil.test, another host,
-// so such a path is not taken (web.ReturnURL then reads the Referer).
+// posts a plain form and sends no such header.
 func returnTo(c *gin.Context, path string) {
-	if c.GetHeader("X-Return-Url") == "" && auth.IsSafeReturnPath(path) {
+	if c.GetHeader("X-Return-Url") == "" {
 		c.Request.Header.Set("X-Return-Url", i18n.LangPath(i18n.GetLang(c), path))
 	}
 }

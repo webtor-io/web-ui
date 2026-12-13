@@ -14,7 +14,6 @@
 
 
 <form class="stream max-sm:flex-auto max-sm:min-w-0" id="form-stream-item-mp4" action="/stream-video" method="post" enctype="multipart/form-data" data-async-target="#log-item-mp4" data-async-push-state="false">
-    <input type="hidden" name="_csrf" value="" />
     <input type="hidden" name="resource-id" value="08ada5a7a6183aae1e09d831df6748d566095a10" />
     <input type="hidden" name="item-id" value="item-mp4" />
     <button type="submit" class="btn btn-soft max-sm:w-full max-sm:px-2 whitespace-nowrap" data-umami-event="stream">
@@ -45,7 +44,6 @@
         
 
 <form class="download max-sm:flex-auto max-sm:min-w-0" id="form-download-item-mp4" action="/download-file" method="post" enctype="multipart/form-data" data-async-target="#log-item-mp4-download" data-async-push-state="false" onsubmit="var d=document.getElementById('download-modal-item-mp4');if(d&&!d.open)d.showModal()" onclick="var d=document.getElementById('download-modal-item-mp4');if(d&&!d.open&&this.dataset.busy)d.showModal()">
-    <input type="hidden" name="_csrf" value="" />
     <input type="hidden" name="resource-id" value="08ada5a7a6183aae1e09d831df6748d566095a10" />
     <input type="hidden" name="item-id" value="item-mp4" />
     <button type="submit" class="btn btn-soft max-sm:w-full max-sm:px-2 whitespace-nowrap" data-umami-event="download">
@@ -68,7 +66,6 @@
         
 
 <form class="file-info shrink-0" id="form-file-info-item-mp4" action="/file-info" method="post" enctype="multipart/form-data" data-async-target="#log-item-mp4-info" data-async-push-state="false" onsubmit="var d=document.getElementById('info-modal-item-mp4');if(d&&!d.open)d.showModal()" onclick="var d=document.getElementById('info-modal-item-mp4');if(d&&!d.open&&this.dataset.busy)d.showModal()">
-    <input type="hidden" name="_csrf" value="" />
     <input type="hidden" name="resource-id" value="08ada5a7a6183aae1e09d831df6748d566095a10" />
     <input type="hidden" name="item-id" value="item-mp4" />
     <button type="submit" class="btn btn-ghost border border-w-line max-sm:w-11 max-sm:px-0 whitespace-nowrap" data-umami-event="file-info" title="File info">

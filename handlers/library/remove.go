@@ -21,10 +21,6 @@ func (s *Handler) remove(c *gin.Context) {
 		return
 	}
 	rIDs, err := web.FormBulkIDs(c)
-	// Without JS only the resource page's form, of one row, posts here.
-	if len(rIDs) == 1 {
-		returnTo(c, "/"+rIDs[0])
-	}
 	kept := 0
 	if err == nil {
 		kept, err = s.removeFromLibrary(c.Request.Context(), u, rIDs)

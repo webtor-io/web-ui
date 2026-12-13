@@ -15,7 +15,6 @@
                     {{ end }}
                 </select>
                 <input type="password" required name="access_token" class="input bg-base-300 border-w-line focus:border-w-pink focus:outline-none w-full join-item" placeholder="{{ t $.Lang "profile.backends.enterToken" }}">
-                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <button type="submit" class="btn btn-soft join-item" data-umami-event="streaming-backend-add">{{ t $.Lang "profile.backends.add" }}</button>
             </form>
 
@@ -28,7 +27,6 @@
 
         <!-- Streaming Backends List -->
         <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/streaming/backends/update" }}" data-async-target="#streaming-backends">
-            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <h3 class="text-sm font-semibold mb-2">{{ t $.Lang "profile.backends.yourBackends" }}</h3>
             <p class="text-xs text-w-muted mb-3">{{ t $.Lang "profile.backends.dragHint" }}</p>
 

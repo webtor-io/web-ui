@@ -18,7 +18,6 @@
                     title="{{ t .Ctx.Lang "profile.embedDomains.validation" }}"
                     {{ if $canAddDomain }}required{{ else }}disabled{{ end }}
                 />
-                <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
                 <button type="submit" class="btn btn-soft join-item" data-umami-event="embed-domain-add"{{ if not $canAddDomain }} disabled{{ end }}>
                     {{ t .Ctx.Lang "profile.embedDomains.add" }}
                 </button>

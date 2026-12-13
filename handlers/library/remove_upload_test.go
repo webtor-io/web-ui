@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
-	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -96,34 +95,5 @@ func TestRemoveKeepsUploads(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// Without JS (no X-Return-Url) the resource page's "Remove from library"
-// comes back to that page, even refused: here with no database. A posted id
-// that makes the path another host's ("/evil.test": //evil.test) is not
-// followed: back to the page in the Referer instead.
-func TestRemoveWithoutJSComesBackToTheResource(t *testing.T) {
-	const torrent = "0123456789abcdef0123456789abcdef01234567"
-	h := &Handler{pg: &cs.PG{}}
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.Use(func(c *gin.Context) {
-		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: uuid.NewV4()})
-		c.Request = c.Request.WithContext(ctx)
-		c.Next()
-	})
-	r.POST("/lib/remove", h.remove)
-	// The id's own page, or (true) the Referer's, with its query.
-	for id, referer := range map[string]bool{torrent: false, "/evil.test": true, "/evil.test/x?y": true, `\evil.test`: true} {
-		req := httptest.NewRequest(http.MethodPost, "/lib/remove", strings.NewReader(url.Values{"resource_id": {id}}.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.Header.Set("Referer", "http://example.com/"+torrent+"?tab=files")
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		loc, err := url.Parse(w.Header().Get("Location"))
-		if w.Code != http.StatusFound || err != nil || loc.Host != "" || loc.Path != "/"+torrent || (loc.Query().Get("tab") == "files") != referer {
-			t.Errorf("resource_id %q: %d to %q, want a redirect to /%s (the Referer's: %v)", id, w.Code, w.Header().Get("Location"), torrent, referer)
-		}
 	}
 }
