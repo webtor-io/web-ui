@@ -3,11 +3,13 @@
      (IndexData.VaultState, withContext $.Ctx <state>), in the words and the
      tone of the Vault page's status column: Saved purple, Loading cyan,
      Expiring pink (style.css .tx-badge data-tone vault, cyan, pink). The
-     nav's Vault icon, 16px, stroke 2. Not a control: the row or the card
+     nav's Vault icon, 16px, stroke 2; Expiring the column's clock instead
+     (owner, 2026-12-13), so it differs by shape too: by colour alone it
+     read as Loading to a colour-blind eye. Not a control: the row or the card
      opens the resource, whose page has the Vault button. "Vault: Saved" in
      title, and for a screen reader in the name of the link around it. */ -}}
 {{- $label := t .Ctx.Lang "vault.pledges.saved" }}{{ $tone := "text-w-purpleL" }}
 {{- if eq .Data "loading" }}{{ $label = t .Ctx.Lang "vault.dashboard.loading" }}{{ $tone = "text-w-cyan" }}
 {{- else if eq .Data "expiring" }}{{ $label = t .Ctx.Lang "vault.pledges.expiring" }}{{ $tone = "text-w-pinkL" }}{{ end -}}
-<span class="w-vault-mark shrink-0 {{ $tone }}" data-vault-state="{{ .Data }}" title="{{ t .Ctx.Lang "nav.vault" }}: {{ $label }}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4 block" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span class="sr-only">{{ t .Ctx.Lang "nav.vault" }}: {{ $label }}</span></span>
+<span class="w-vault-mark shrink-0 {{ $tone }}" data-vault-state="{{ .Data }}" title="{{ t .Ctx.Lang "nav.vault" }}: {{ $label }}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4 block" aria-hidden="true">{{ if eq .Data "expiring" }}<path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>{{ else }}<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>{{ end }}</svg><span class="sr-only">{{ t .Ctx.Lang "nav.vault" }}: {{ $label }}</span></span>
 {{- end }}

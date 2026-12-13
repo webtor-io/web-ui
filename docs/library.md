@@ -262,7 +262,10 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   `views/vault/index.html`): not funded "Expiring" (pink), funded on a
   resource still loading "Loading" (cyan; the page's live "Checking
   activity…" drawn still), any other funded pledge "Saved" (purple). The
-  nav's Vault icon at 16px, stroke 2 (`partials/library/vault_mark.html`),
+  nav's Vault icon at 16px, stroke 2 (`partials/library/vault_mark.html`);
+  Expiring the Vault page's clock instead (owner, 2026-12-13), so it
+  differs by shape and not by colour alone (Loading and Expiring read
+  alike to a colour-blind eye),
   "Vault: <state>" in `title` and in an `sr-only` span, so a screen reader
   hears it in the link's name; the state's words are the Vault page's own
   keys (`vault.pledges.saved`, `vault.dashboard.loading`,

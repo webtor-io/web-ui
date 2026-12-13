@@ -20,12 +20,23 @@ import (
 
 // markRe finds a Vault mark: its state, tone, title and the words a screen
 // reader gets.
-var markRe = regexp.MustCompile(`<span class="w-vault-mark shrink-0 ([^"]+)" data-vault-state="([^"]+)" title="([^"]+)"><svg [^>]*class="size-4 block" aria-hidden="true">.*?</svg><span class="sr-only">([^<]+)</span></span>`)
+var markRe = regexp.MustCompile(`<span class="w-vault-mark shrink-0 ([^"]+)" data-vault-state="([^"]+)" title="([^"]+)"><svg [^>]*class="size-4 block" aria-hidden="true">(.*?)</svg><span class="sr-only">([^<]+)</span></span>`)
 
-// marks lists each mark in the page as "state tone title|sr-only".
+// markIcons tells the mark's two glyphs apart: the Vault layers, and the
+// Vault page's clock for Expiring.
+var markIcons = map[string]string{"layers": `<path d="M12 2L2 7l10 5 10-5-10-5z"/>`, "clock": `<path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>`}
+
+// marks lists each mark in the page as "state tone title|sr-only", and its
+// glyph after a slash.
 func marks(out string) (got []string) {
 	for _, m := range markRe.FindAllStringSubmatch(out, -1) {
-		got = append(got, m[2]+" "+m[1]+" "+m[3]+"|"+m[4])
+		icon := "?"
+		for k, p := range markIcons {
+			if strings.HasPrefix(m[4], p) {
+				icon = k
+			}
+		}
+		got = append(got, m[2]+" "+m[1]+" "+m[3]+"|"+m[5]+"/"+icon)
 	}
 	return
 }
@@ -49,8 +60,8 @@ func TestLibraryVaultMark(t *testing.T) {
 	states := map[string]vault.PledgeState{testTorrent: vault.PledgeSaved, testUpload: vault.PledgeLoading, testLink: vault.PledgeExpiring, gone: vault.PledgeSaved}
 	counts := models.LibraryCounts{All: 5, Torrents: 1, Uploads: 2, Links: 2, Clips: 1}
 	for lang, want := range map[string][]string{
-		"en": {"saved text-w-purpleL Vault: Saved|Vault: Saved", "loading text-w-cyan Vault: Loading|Vault: Loading", "expiring text-w-pinkL Vault: Expiring|Vault: Expiring", "saved text-w-purpleL Vault: Saved|Vault: Saved"},
-		"ru": {"saved text-w-purpleL Vault: Сохранён|Vault: Сохранён", "loading text-w-cyan Vault: Загружается|Vault: Загружается", "expiring text-w-pinkL Vault: Истекает|Vault: Истекает", "saved text-w-purpleL Vault: Сохранён|Vault: Сохранён"},
+		"en": {"saved text-w-purpleL Vault: Saved|Vault: Saved/layers", "loading text-w-cyan Vault: Loading|Vault: Loading/layers", "expiring text-w-pinkL Vault: Expiring|Vault: Expiring/clock", "saved text-w-purpleL Vault: Saved|Vault: Saved/layers"},
+		"ru": {"saved text-w-purpleL Vault: Сохранён|Vault: Сохранён/layers", "loading text-w-cyan Vault: Загружается|Vault: Загружается/layers", "expiring text-w-pinkL Vault: Истекает|Vault: Истекает/clock", "saved text-w-purpleL Vault: Сохранён|Vault: Сохранён/layers"},
 	} {
 		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}, Items: rows, Counts: counts, Vault: states}
 		out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: lang, Path: "/lib/", Data: data})
@@ -76,7 +87,7 @@ func TestLibraryVaultMark(t *testing.T) {
 	}
 	data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeMovies}, Items: movies, Counts: models.LibraryCounts{All: 2, Movies: 2}, Vault: states}
 	out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/movies", Data: data})
-	if got, want := marks(out), []string{"saved text-w-purpleL Vault: Saved|Vault: Saved", "loading text-w-cyan Vault: Loading|Vault: Loading"}; !reflect.DeepEqual(got, want) {
+	if got, want := marks(out), []string{"saved text-w-purpleL Vault: Saved|Vault: Saved/layers", "loading text-w-cyan Vault: Loading|Vault: Loading/layers"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("cards: marks %q, want %q", got, want)
 	}
 	if n := strings.Count(out, `<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70"><span class="w-vault-mark`); n != 2 {
