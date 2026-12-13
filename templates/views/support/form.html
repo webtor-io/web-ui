@@ -20,6 +20,7 @@
     {{ end }}
     {{ with .Data }}
         <form action="{{ langPath $.Lang "/support" }}" method="post" enctype="multipart/form-data" data-async-target="main">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <select class="select w-full bg-base-300 border-w-line focus:border-w-cyan focus:outline-none" name="cause">
                 {{ range $ct := .CauseTypes }}
                     {{ with $.Data.Form }}

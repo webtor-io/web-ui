@@ -17,6 +17,8 @@ func (s *Handler) add(c *gin.Context) {
 		c.Status(http.StatusForbidden)
 		return
 	}
+	// Without JS only the resource page's form posts here.
+	returnTo(c, "/"+c.PostForm("resource_id"))
 	err, rID := s.addTorrentToLibrary(c, u)
 	var pe *api.PrivateError
 	if errors.As(err, &pe) {

@@ -165,6 +165,7 @@
         {{ if not $ownFiles }}
         <!-- search -->
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <div class="join-item flex items-center bg-base-300 border border-w-line rounded-l-[14px] flex-1 h-12 focus-within:border-w-pink focus-within:shadow-[0_0_40px_rgba(232,67,147,0.12)] transition-all">
                 {{/* Every page says "Open" and shows an arrow, not a loupe:
                      the field takes a magnet, an infohash or a link, and a
@@ -197,6 +198,7 @@
              it. The folder picker stays outside the form: its click would
              bubble up to the zone and open the file picker too. */}}
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="dropzone" data-async-target="main"{{ if uploadsEnabled }} data-uploads data-upload-busy="{{ t $.Lang "upload.deleteBusy" }}"{{ if not ($.Claims | isPaid) }} data-upload-upsell{{ end }}{{ if $.Vault }} data-upload-vault{{ end }}{{ end }}>
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <div class="upload-dashed rounded-2xl py-6 px-6 text-center cursor-pointer">
                 <p class="text-[0.95rem] text-w-sub">{{ if uploadsEnabled }}<span class="text-w-pinkL font-semibold">{{ if $ownFiles }}{{ t $.Lang "home.dropzoneOwnFiles" }}{{ else }}{{ t $.Lang "home.dropzoneUploads" }}{{ end }}</span> {{ t $.Lang "home.dropzoneUploadsHint" }}{{ else }}<span class="text-w-pinkL font-semibold">{{ t $.Lang "home.dropzone" }}</span> {{ t $.Lang "home.dropzoneHint" }}{{ end }}</p>
                 {{/* The size badge is the own-files page's alone, and there
@@ -254,6 +256,7 @@
             {{ $demos := demoExamples }}
             {{ if eq (len $demos) 1 }}{{ with index $demos 0 }}
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <input type="hidden" name="resource" value="{{ .URL }}" />
                 <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
                 {{ template "demo_autoplay" . }}
@@ -272,6 +275,7 @@
                     {{ range $demos }}
                     <li>
                         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main" class="flex flex-col items-stretch gap-0 p-0">
+                            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                             <input type="hidden" name="resource" value="{{ .URL }}" />
                             <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
                             {{ template "demo_autoplay" . }}

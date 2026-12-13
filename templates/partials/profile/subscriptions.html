@@ -13,6 +13,7 @@
         {{ end }}
 
         <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/subscription/update" }}" data-async-target="#subscriptions">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <ul id="subscription-list" class="w-full bg-base-200/50 rounded-xl divide-y divide-w-line">
                 {{ range $sub := $subs }}
                 <li class="p-3 sm:p-4 select-none flex items-center gap-2 sm:gap-4 subscription-item hover:bg-base-300/30 transition-colors"

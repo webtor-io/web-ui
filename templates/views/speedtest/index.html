@@ -27,6 +27,7 @@ window._speedtestI18n = {
 
     <!-- Hidden form for posting results -->
     <form id="speedtest-form" action="{{ langPath $.Lang "/speedtest" }}" method="post" data-async-target="main" data-async-push-state="false" class="hidden">
+      <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
       <input type="hidden" name="speed" id="speedtest-speed-input" value="0" />
       {{ range .Data.URLs }}
       <input type="hidden" name="{{ .Type }}-url" value="{{ .URL }}" class="speedtest-url" data-type="{{ .Type }}" />

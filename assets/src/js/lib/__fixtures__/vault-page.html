@@ -24,6 +24,7 @@
     Выбрать
 </button>
 <form id="bulk-remove" class="hidden group-data-[bulk-on]/bulk:flex flex-wrap items-center gap-1 sm:gap-2" method="post" enctype="multipart/form-data" action="/ru/vault/remove" data-async-target="main" data-async-push-state="false">
+    <input type="hidden" name="_csrf" value="csrf-token" />
     <input type="hidden" name="resource_ids" class="js-bulk-ids" />
     <button type="button" class="js-bulk-all btn btn-sm btn-ghost max-sm:border max-sm:border-w-line text-w-sub whitespace-nowrap">Выбрать все</button>
     <button type="submit" class="js-bulk-submit btn btn-sm btn-ghost max-sm:border max-sm:border-w-pink/30 text-w-pinkL hover:bg-w-pink/10 whitespace-nowrap" data-path="/vault/remove" disabled>

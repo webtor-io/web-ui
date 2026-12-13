@@ -36,6 +36,9 @@
             {{- end }}
         </script>
         {{ "style.css" | asset }}
+        {{- /* #progress is indeterminate, and only layout.js hides it: without
+               scripts it ran across the top of every page for good. */}}
+        <noscript><style>#progress{display:none}</style></noscript>
         {{- template "head_extra" . }}
     </head>
     <body class="flex flex-col min-h-screen font-sans antialiased">

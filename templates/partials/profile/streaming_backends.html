@@ -8,6 +8,7 @@
         <!-- Add New Backend Form -->
         <div class="mb-7">
             <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/streaming/backends/create" }}" data-async-target="#streaming-backends" class="join w-full">
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <select name="type" class="select bg-base-300 border-w-line focus:border-w-pink focus:outline-none join-item" required>
                     <option value="">{{ t $.Lang "profile.backends.selectType" }}</option>
                     {{ range .Data.AvailableBackendTypes }}
@@ -27,6 +28,7 @@
 
         <!-- Streaming Backends List -->
         <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/streaming/backends/update" }}" data-async-target="#streaming-backends">
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <h3 class="text-sm font-semibold mb-2">{{ t $.Lang "profile.backends.yourBackends" }}</h3>
             <p class="text-xs text-w-muted mb-3">{{ t $.Lang "profile.backends.dragHint" }}</p>
 

@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
+	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -95,5 +96,27 @@ func TestRemoveKeepsUploads(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Without JS (no X-Return-Url) the resource page's "Remove from library"
+// comes back to that page, even refused: here with no database.
+func TestRemoveWithoutJSComesBackToTheResource(t *testing.T) {
+	const torrent = "0123456789abcdef0123456789abcdef01234567"
+	h := &Handler{pg: &cs.PG{}}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: uuid.NewV4()})
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	r.POST("/lib/remove", h.remove)
+	req := httptest.NewRequest(http.MethodPost, "/lib/remove", strings.NewReader(url.Values{"resource_id": {torrent}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if loc := w.Header().Get("Location"); w.Code != http.StatusFound || !strings.HasPrefix(loc, "/"+torrent+"?") {
+		t.Errorf("%d to %q, want a redirect to /%s", w.Code, loc, torrent)
 	}
 }

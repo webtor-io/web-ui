@@ -83,6 +83,7 @@
                          the ZIP form is a menu item with padding of its own
                          (DaisyUI .menu), and a click there submits nothing. */}}
                     <form class="{{ .Action }} js-archive-form" action="{{ langPath $.Lang .Endpoint }}" method="post" enctype="multipart/form-data" data-async-target="#log-{{ .ID }}" data-async-push-state="false" onclick="if(event.target!==this||this.dataset.busy)document.getElementById('progress-modal-{{ .ID }}').showModal()">
+                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                         <input type="hidden" name="resource-id" value="{{ .ResourceID }}" />
                         <input type="hidden" name="item-id" value="{{ .ItemID }}" />
                         <input type="hidden" name="archive-format" value="tar" />
@@ -109,6 +110,7 @@
                         <ul tabindex="0" class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-[1] w-40 p-2 shadow-lg mt-2">
                             <li>
                                 <form class="{{ .Action }} js-archive-form" action="{{ langPath $.Lang .Endpoint }}" method="post" enctype="multipart/form-data" data-async-target="#log-{{ .ID }}" data-async-push-state="false" onclick="if(event.target!==this||this.dataset.busy){document.getElementById('progress-modal-{{ .ID }}').showModal();document.activeElement.blur()}">
+                                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                                     <input type="hidden" name="resource-id" value="{{ .ResourceID }}" />
                                     <input type="hidden" name="item-id" value="{{ .ItemID }}" />
                                     <input type="hidden" name="archive-format" value="zip" />
@@ -194,12 +196,14 @@
                                 {{ if $action }}
                                     {{ if $watched }}
                                     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.UnmarkURL }}" data-async-target="main" data-async-no-scroll="true">
+                                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                                         <button type="submit" class="btn btn-ghost btn-xs btn-circle text-green-500 hover:bg-green-500/10" title="{{ t $.Lang "library.unmarkWatched" }}" data-umami-event="unmark-file-watched">
                                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                         </button>
                                     </form>
                                     {{ else }}
                                     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.MarkURL }}" data-async-target="main" data-async-no-scroll="true">
+                                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                                         <button type="submit" class="btn btn-ghost btn-xs btn-circle text-w-muted/60 hover:text-base-content" title="{{ t $.Lang "library.markWatched" }}" data-umami-event="mark-file-watched">
                                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
                                         </button>
@@ -231,12 +235,14 @@
                                 {{ if $action }}
                                     {{ if $watched }}
                                     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.UnmarkURL }}" data-async-target="#list">
+                                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                                         <button type="submit" class="btn btn-ghost btn-xs btn-circle text-green-500 hover:bg-green-500/10" title="{{ t $.Lang "library.unmarkWatched" }}" data-umami-event="unmark-file-watched">
                                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                         </button>
                                     </form>
                                     {{ else }}
                                     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang $action.MarkURL }}" data-async-target="#list">
+                                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                                         <button type="submit" class="btn btn-ghost btn-xs btn-circle text-w-muted/60 hover:text-base-content" title="{{ t $.Lang "library.markWatched" }}" data-umami-event="mark-file-watched">
                                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
                                         </button>
