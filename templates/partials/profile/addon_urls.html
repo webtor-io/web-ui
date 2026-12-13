@@ -10,7 +10,6 @@
             {{ $addonCount := len .Data.AddonUrls }}
             {{ $canAddAddon := or (lt $addonCount 3) (.Claims | isPaid) }}
             <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/stremio/addon-url/add" }}" data-async-target="#addon-urls" class="join w-full{{ if not $canAddAddon }} opacity-50{{ end }}">
-                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <input
                     name="url"
                     placeholder="{{ t $.Lang "profile.addons.placeholder" }}"
@@ -20,6 +19,7 @@
                     title="{{ t $.Lang "profile.addons.validation" }}"
                     {{ if $canAddAddon }}required{{ else }}disabled{{ end }}
                 />
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <button type="submit" class="btn btn-soft join-item" data-umami-event="addon-url-add"{{ if not $canAddAddon }} disabled{{ end }}>
                     {{ t $.Lang "profile.addons.add" }}
                 </button>

@@ -10,7 +10,6 @@
             {{ $domainCount := len .Data.EmbedDomains }}
             {{ $canAddDomain := lt $domainCount 3 }}
             <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath .Ctx.Lang "/embed-domain/add" }}" data-async-target="#embed-domains" class="join w-full{{ if not $canAddDomain }} opacity-50{{ end }}">
-                <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
                 <input
                     name="domain"
                     placeholder="{{ t .Ctx.Lang "profile.embedDomains.placeholder" }}"
@@ -19,6 +18,7 @@
                     title="{{ t .Ctx.Lang "profile.embedDomains.validation" }}"
                     {{ if $canAddDomain }}required{{ else }}disabled{{ end }}
                 />
+                <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
                 <button type="submit" class="btn btn-soft join-item" data-umami-event="embed-domain-add"{{ if not $canAddDomain }} disabled{{ end }}>
                     {{ t .Ctx.Lang "profile.embedDomains.add" }}
                 </button>

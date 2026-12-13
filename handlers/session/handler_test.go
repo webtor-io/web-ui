@@ -152,7 +152,12 @@ func sessionCookie(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 // form in templates/ carries _csrf -- without it no form passes the check
 // without JS; where the answer then goes is each handler's (web.ReturnURL) --
 // but the ones below, each with its reason; one that no longer needs its line
-// fails too.
+// fails too. A method this test cannot read (templated, misspelt) fails as
+// well: it could be a POST. And the token is never first in a daisyUI .join
+// or before a form's .join-item, nor last in a .join: a hidden input is still
+// an element, and join.css gives the start corners and the 0 margin to the
+// :first-child, the end corners to the :last-child -- it squared the nav
+// search's corners and shifted it by a pixel, for every visitor.
 func TestEveryPostFormCarriesTheToken(t *testing.T) {
 	// "file" for all of its forms, "file /path" for the form posting there.
 	const job = "rendered by a job (jobs/load.go, jobs/scripts/action.go) into a log only JS shows; a run is shared, so another session's token in it would override the header of this one's"
@@ -174,7 +179,11 @@ func TestEveryPostFormCarriesTheToken(t *testing.T) {
 	// A comment's "<form method=\"dialog\">" would start a match that swallows
 	// the real form after it (partials/profile/subscriptions.html).
 	comment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
-	post := regexp.MustCompile(`(?i)\bmethod="post"`)
+	method := regexp.MustCompile(`(?i)\smethod\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
+	formmethod := regexp.MustCompile(`(?i)\sformmethod\s*=\s*["']?\s*post\b`)
+	join := regexp.MustCompile(`\sclass="(?:[^"]*\s)?join(?:\s|")`)
+	first := regexp.MustCompile(`^\s*<input type="hidden" name="_csrf"`)
+	last := regexp.MustCompile(`<input type="hidden" name="_csrf"[^>]*>\s*$`)
 	path := regexp.MustCompile(`action="[^"]*?"(/[^"]*)"`)
 	used := map[string]bool{}
 	n := 0
@@ -188,7 +197,16 @@ func TestEveryPostFormCarriesTheToken(t *testing.T) {
 		}
 		rel := strings.TrimPrefix(filepath.ToSlash(p), "../../templates/")
 		for _, m := range form.FindAllStringSubmatch(comment.ReplaceAllString(string(b), ""), -1) {
-			if !post.MatchString(m[1]) {
+			v := "get"
+			if mm := method.FindStringSubmatch(m[1]); mm != nil {
+				v = strings.ToLower(strings.TrimSpace(mm[1] + mm[2] + mm[3]))
+			}
+			switch {
+			case v == "post":
+			case v != "get" && v != "dialog":
+				t.Errorf("%s: method %q, not a literal get, post or dialog: is it a POST?", rel, v)
+				continue
+			case !formmethod.MatchString(m[2]):
 				continue
 			}
 			n++
@@ -208,6 +226,10 @@ func TestEveryPostFormCarriesTheToken(t *testing.T) {
 			}
 			if !ok && !has {
 				t.Errorf("%s: a POST form without _csrf answers 400 without JS", key)
+			}
+			isJoin := join.MatchString(m[1])
+			if (isJoin || strings.Contains(m[2], "join-item")) && first.MatchString(m[2]) || isJoin && last.MatchString(m[2]) {
+				t.Errorf("%s: the token at an end of a join takes its corners: put it after the first item, before the last", key)
 			}
 		}
 		return nil

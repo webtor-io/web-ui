@@ -8,7 +8,6 @@
         <!-- Add New Backend Form -->
         <div class="mb-7">
             <form method="post" data-async-push-state="false" action="{{ langPath $.Lang "/streaming/backends/create" }}" data-async-target="#streaming-backends" class="join w-full">
-                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <select name="type" class="select bg-base-300 border-w-line focus:border-w-pink focus:outline-none join-item" required>
                     <option value="">{{ t $.Lang "profile.backends.selectType" }}</option>
                     {{ range .Data.AvailableBackendTypes }}
@@ -16,6 +15,7 @@
                     {{ end }}
                 </select>
                 <input type="password" required name="access_token" class="input bg-base-300 border-w-line focus:border-w-pink focus:outline-none w-full join-item" placeholder="{{ t $.Lang "profile.backends.enterToken" }}">
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <button type="submit" class="btn btn-soft join-item" data-umami-event="streaming-backend-add">{{ t $.Lang "profile.backends.add" }}</button>
             </form>
 

@@ -165,7 +165,6 @@
         {{ if not $ownFiles }}
         <!-- search -->
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
-            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <div class="join-item flex items-center bg-base-300 border border-w-line rounded-l-[14px] flex-1 h-12 focus-within:border-w-pink focus-within:shadow-[0_0_40px_rgba(232,67,147,0.12)] transition-all">
                 {{/* Every page says "Open" and shows an arrow, not a loupe:
                      the field takes a magnet, an infohash or a link, and a
@@ -179,6 +178,7 @@
                 <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ if linksEnabled }}{{ if platformSites }}{{ t $.Lang "home.placeholder_posts" }}{{ else }}{{ t $.Lang "home.placeholder_links" }}{{ end }}{{ else }}{{ t $.Lang "home.placeholder" }}{{ end }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
             </div>
             <input name="instruction" value="{{ .Instruction }}" type="hidden" />
+            <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search"{{ with .Tool }} data-umami-event-page="{{ .Url }}"{{ end }}>{{ t $.Lang "home.open" }}</button>
         </form>
         {{/* What the field opens, on the home page only (a tool page has its
