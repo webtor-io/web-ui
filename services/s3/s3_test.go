@@ -792,3 +792,53 @@ func errorsAs(err error, target *awserr.RequestFailure) bool {
 	}
 	return false
 }
+
+// CreateBucket of a bucket that is there is 409 BucketAlreadyOwnedByYou,
+// which rclone, sending it before every upload and copy, takes for success.
+// A bucket sub-resource is no CreateBucket: 501 whatever the method.
+func TestBucketWrites(t *testing.T) {
+	fs := newFakeFS()
+	srv := newTestServer(t, fs)
+	defer srv.Close()
+	cl := newSignedClient(t, srv.URL)
+	b := aws.String("all")
+	for _, tc := range []struct {
+		name   string
+		req    *request.Request
+		status int
+	}{
+		{"CreateBucket", func() *request.Request { r, _ := cl.CreateBucketRequest(&awss3.CreateBucketInput{Bucket: b}); return r }(), http.StatusConflict},
+		{"PutBucketTagging", func() *request.Request {
+			r, _ := cl.PutBucketTaggingRequest(&awss3.PutBucketTaggingInput{Bucket: b, Tagging: &awss3.Tagging{TagSet: []*awss3.Tag{{Key: aws.String("k"), Value: aws.String("v")}}}})
+			return r
+		}(), http.StatusNotImplemented},
+		{"DeleteBucketTagging", func() *request.Request {
+			r, _ := cl.DeleteBucketTaggingRequest(&awss3.DeleteBucketTaggingInput{Bucket: b})
+			return r
+		}(), http.StatusNotImplemented},
+		{"DeleteBucket", func() *request.Request { r, _ := cl.DeleteBucketRequest(&awss3.DeleteBucketInput{Bucket: b}); return r }(), http.StatusForbidden},
+	} {
+		_ = tc.req.Send()
+		_ = tc.req.HTTPResponse.Body.Close()
+		if tc.req.HTTPResponse.StatusCode != tc.status {
+			t.Errorf("%s: %d (%v), want %d", tc.name, tc.req.HTTPResponse.StatusCode, tc.req.Error, tc.status)
+		}
+	}
+	if len(fs.writes) != 0 {
+		t.Errorf("filesystem writes %v", fs.writes)
+	}
+}
+
+// A PUT with partNumber is a part of a multipart upload, never a PutObject.
+func TestPutPartIsNotAPutObject(t *testing.T) {
+	fs := newFakeFS()
+	srv := newTestServer(t, fs)
+	defer srv.Close()
+	r, _ := newSignedClient(t, srv.URL).PutObjectRequest(&awss3.PutObjectInput{Bucket: aws.String("torrents"), Key: aws.String("x.torrent"), Body: strings.NewReader("d4:infoe")})
+	r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.URL.RawQuery = "partNumber=1" })
+	_ = r.Send()
+	_ = r.HTTPResponse.Body.Close()
+	if r.HTTPResponse.StatusCode != http.StatusNotImplemented || len(fs.writes) != 0 {
+		t.Errorf("PUT ?partNumber: %d (%v), writes %v; want 501 and none", r.HTTPResponse.StatusCode, r.Error, fs.writes)
+	}
+}

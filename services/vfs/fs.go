@@ -54,11 +54,20 @@ type CreateOptions struct {
 type RemoveAllOptions struct {
 	IfMatch     ConditionalMatch
 	IfNoneMatch ConditionalMatch
+	// WholeItem reads a path inside an item of a collection as the item:
+	// S3 takes an item out of its collection by the DeleteObject of any key
+	// of it (design library-collections-2026-12-12 §5.3). WebDAV leaves it
+	// unset, and a DELETE of a file there is refused.
+	WholeItem bool
 }
 
 type CopyOptions struct {
 	NoRecursive bool
 	NoOverwrite bool
+	// MakeCollection makes the destination's collection when there is none
+	// (S3: no folder is made before a CopyObject, §5.3). Unset, that is a
+	// 409, on which a WebDAV client makes the folder and asks again.
+	MakeCollection bool
 }
 
 type MoveOptions struct {
