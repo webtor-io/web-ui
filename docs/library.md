@@ -462,8 +462,10 @@ them), and the menu is the only way to see, rename or delete them.
   `display: contents`, so the library button and this block are items of
   the page's row of actions; the block goes last, on a line of its own
   (`order-last basis-full`). On a phone the field has a line of its own
-  and the button the next, full width as the row's other buttons: beside
-  it, a long "To collection" left the field 100px wide.
+  and the button the next, at its own width (beside it, a long "To
+  collection" left the field 100px wide). The button is the select bar's,
+  purple ghost with a hairline: the full-width pink `btn-soft` of the first
+  version outweighed the page's own Watch (owner's lead, 2026-12-13).
 - **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
   `/rename`, `/delete` (field `c`, the id), `/add` (by `name`, creating the
   collection when no collection has its key; `resource_id` or
