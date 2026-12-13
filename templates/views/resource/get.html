@@ -323,7 +323,10 @@
          made the chip read as a "download" button (2026-12 audit). A post's
          video names its platform, the label from the platform list by the
          link's host (never a name in the code); a platform the site does not
-         name leaves "Post" alone. */}}
+         name leaves "Post" alone. The icon is 16 px drawn with a 2 px line:
+         at 14 px and 1.5 the outline glyphs blurred on a 1x screen and the
+         post's play-in-a-circle read as a dot (owner, 2026-12-12); a post
+         wears the video camera. */}}
     {{- $kind := "torrent" }}{{ $label := t $.Lang "resource.torrent" }}
     {{- if .Resource.Link }}
         {{- if .Resource.IsClip }}{{ $kind = "post" }}{{ $label = t $.Lang "link.badgePost" }}{{ with platformLabel .Resource.Link.Host }}{{ $label = printf "%s · %s" $label . }}{{ end }}
@@ -332,7 +335,7 @@
     {{- else if . | isEnrichedMovie }}{{ $kind = "movie" }}{{ $label = t $.Lang "resource.movie" }}
     {{- else if . | isEnrichedSeries }}{{ $kind = "series" }}{{ $label = t $.Lang "resource.series" }}{{ end }}
     <div class="hidden sm:inline-flex badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase" data-resource-kind="{{ $kind }}">
-        <span class="w-3.5 h-3.5 shrink-0">{{ template "kind_icon" $kind }}</span>
+        <span class="size-4 shrink-0 *:stroke-2">{{ template "kind_icon" $kind }}</span>
         {{ $label }}
     </div>
 

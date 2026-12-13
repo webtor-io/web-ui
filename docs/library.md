@@ -196,8 +196,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   is explained, not hidden.
 - **Rows** (`templates/partials/library/torrent_list.html`). Every row of
   every tab has one 40px slot with the row's `kind_icon`
-  (`Library.IconKind`, by the sections' own tests: a clip's play, a link's
-  chain, an upload, else a torrent's magnet), so every name starts at the
+  (`Library.IconKind`, by the sections' own tests: a clip's video camera,
+  the resource page's type chip's, a link's chain, an upload, else a torrent's magnet), so every name starts at the
   same x; in select mode the box sits centred on the slot and the chevron
   goes. The resource's picture covers the slot in every row list, of any
   kind, where one exists (owner, 2026-12-12): exactly what

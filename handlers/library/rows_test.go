@@ -21,7 +21,7 @@ var slotRe = regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<sp
 // rowIcons names the kind_icon of each row's slot, in order, by its path.
 func rowIcons(t *testing.T, out string) (kinds []string) {
 	t.Helper()
-	paths := map[string]string{"torrent": `<path d="m6 15-4-4`, "upload": `d="M3 16.5v2.25`, "link": `d="M13.19 8.688`, "post": `d="M21 12a9 9 0 1 1-18 0`}
+	paths := map[string]string{"torrent": `<path d="m6 15-4-4`, "upload": `d="M3 16.5v2.25`, "link": `d="M13.19 8.688`, "post": `d="m15.75 10.5 4.72-4.72`}
 	for _, m := range slotRe.FindAllStringSubmatch(out, -1) {
 		kind := "?"
 		for k, p := range paths {
@@ -34,23 +34,23 @@ func rowIcons(t *testing.T, out string) (kinds []string) {
 	return
 }
 
-// A clip's row: its frame over the play icon, its name without the file's
+// A clip's row: its frame over the video camera, its name without the file's
 // extension, and its host; a direct link's: the chain and the name as it
 // is. The host goes on a line of its own on a phone, so no " ·" ends a line.
 func TestLibraryClipAndLinkRows(t *testing.T) {
 	added := time.Now().Add(-time.Hour)
 	clip := &models.Library{ResourceID: testClip, CreatedAt: added, HasPicture: true, Torrent: &models.TorrentResource{Name: "A walk in the park.mp4", SizeBytes: 1 << 20, FileCount: 1, LinkKind: models.LinkKindClip, LinkHost: "video.example"}}
 	link := &models.Library{ResourceID: testLink, CreatedAt: added, Torrent: &models.TorrentResource{Name: "notes.v2.pdf", SizeBytes: 1 << 20, FileCount: 1, LinkKind: "direct", LinkHost: "files.example"}}
-	// The frame lies over the play icon in the slot: a frame that fails to
-	// load removes itself and leaves the icon, not an empty slab.
-	frame := regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5"><svg[^>]*>.{0,80}d="M21 12a9 9 0 1 1-18 0.*?</svg></span>\s*<img src="/lib/poster/` + testClip + `/96.jpg" ` + imgTail + `\s*</span>`)
+	// The frame lies over the video camera in the slot: a frame that fails
+	// to load removes itself and leaves the icon, not an empty slab.
+	frame := regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5"><svg[^>]*>.{0,80}d="m15\.75 10\.5 4\.72-4\.72.*?</svg></span>\s*<img src="/lib/poster/` + testClip + `/96.jpg" ` + imgTail + `\s*</span>`)
 	host := func(h string) string {
 		return `<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">` + h + `</span></div>`
 	}
 
 	out := libraryPage(t, shared.SectionTypeClips, models.LibraryCounts{All: 1, Links: 1, Clips: 1}, clip)
 	if !frame.MatchString(out) {
-		t.Error("clips: no frame over the play icon in the slot")
+		t.Error("clips: no frame over the video camera in the slot")
 	}
 	for _, want := range []string{`title="A walk in the park">A walk in the park</div>`, `aria-label="A walk in the park"`, host("video.example")} {
 		if !strings.Contains(out, want) {
@@ -63,7 +63,7 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 
 	out = libraryPage(t, shared.SectionTypeLinks, models.LibraryCounts{All: 2, Links: 2, Clips: 1}, clip, link)
 	if !frame.MatchString(out) {
-		t.Error("links: no frame over the play icon in the clip's slot")
+		t.Error("links: no frame over the video camera in the clip's slot")
 	}
 	for _, want := range []string{`>notes.<wbr>v2.<wbr>pdf</div>`, host("files.example"), host("video.example")} {
 		if !strings.Contains(out, want) {
@@ -97,7 +97,7 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 
 // Every row of every tab has the one slot, so the names line up, and its
 // icon says what the row is: a torrent's magnet, an upload, a link, a
-// clip's play. A long dotted name wraps inside the clamp, and the whole of
+// clip's video camera. A long dotted name wraps inside the clamp, and the whole of
 // it is in the title.
 func TestLibraryRowSlots(t *testing.T) {
 	added := time.Now().Add(-time.Hour)
