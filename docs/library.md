@@ -174,7 +174,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   |---|---|---|---|---|
   | All, Torrents, Other | added, name | — | `torrent_list` | `library.bulkRemoveConfirm` |
   | My files | added, updated, name | — | `torrent_list` | `library.uploads.deleteConfirm` (and deletes) |
-  | Links, Clips | added, name | — | `torrent_list` | `library.links.removeConfirm` |
+  | Links | added, name | — | `torrent_list` | `library.links.removeConfirm` |
+  | Clips | added, name | — | `clip_list` (cards) | `library.links.removeConfirm` |
   | Movies, Series | added, year, rating, name | watched, genre | `video_list` | `library.bulkRemoveConfirm` |
 
   An upload in All's or Other's selection is kept, as on any tab but My
@@ -246,8 +247,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   name, as the resource page's badge pairs `resource.torrent` with
   `resource.upload`); a link whose host is not known yet, nothing. The
   word goes in its own tab (Torrents, My files), where every row would say
-  it (owner, 2026-12-13); a host stays in Links and Clips, where it differs
-  row to row. On a
+  it (owner, 2026-12-13); a host stays in Links, where it differs row to
+  row (and on the Clips tab's cards, below). On a
   phone the source takes a line of its own, without the dot
   (`max-sm:block`, `max-sm:hidden` on the " · "); from `sm` it follows the
   time. The file count only above one:
@@ -256,6 +257,53 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
   shows the library's own name and no meta line, instead of failing the
   page.
+- **Clip cards** (owner, 2026-12-13: clips as cards, like the movies;
+  `templates/partials/library/clip_list.html`). The Clips tab only: All,
+  Links and a collection mix kinds and keep rows, a clip among them a row
+  like any other; the API, WebDAV, S3 and Stremio do not change. The
+  movie cards' frame and grid (`.w-card-frame`, `aspect-[2/3]`,
+  `grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4`, `isolate` as in
+  `video_list`), so the tab looks like Movies.
+  - **The picture is contained, not cropped.** It is what
+    `/lib/poster/<id>/240.jpg` serves (the post picture while `media_info`
+    has it; 240, the movie cards' width, so one size in the cache), and only
+    where `HasPicture`, as in the rows. A clip's comes in any aspect, a
+    9:16 short video as often as a 16:9 one: a 2:3 crop keeps a 16:9
+    picture's middle third. Under it a blurred, scaled-up copy of itself
+    fills the frame (`object-cover scale-150 blur-lg brightness-50
+    saturate-150`, `aria-hidden`, `alt=""`), so the frame reads as the
+    picture's and not as black bars. A blur fades to transparent at its own
+    edge; at 150% that edge lies outside the frame. Dimmed so the picture
+    stands out from its fill (in the screenshots of 2026-12-13, 75% and
+    saturated competed with it, 50% alone read brown).
+  - **One URL, one request.** Both images have the same `src`; measured in
+    headless Chrome (2026-12-13): one server hit per URL under the route's
+    `public, max-age=86400` and under `private, no-store`, also for a 404,
+    and one `/raw/` hit after a reveal. Measured above the fold only.
+  - **One layer.** Both images and the 18+ sit in one element: `onerror`
+    on the contained image removes it, so a picture that fails leaves the
+    movie card's placeholder (the gradient with the name), not a backdrop
+    with nothing on it, and no 18+ over nothing. `lib/adultReveal.js`
+    swaps every poster image beside the 18+ (it swapped the first one), so
+    a reveal unblurs the backdrop too.
+  - **Body:** the shown name (`ShownName`, without the file's extension)
+    in `.w-card-title`, two lines (`line-clamp-2!`: `.w-card-title`'s one
+    line is unlayered CSS, which a plain utility does not override), the
+    whole name in `title`; then the host left (truncated; nothing when not
+    known yet) and the added time right (`timeAgoLang`, as the rows), where
+    a movie card has its year and rating. Where both do not fit, the time
+    wraps under the host (`flex-wrap`): on one line a 360 phone's card cut
+    the host to four letters.
+  - **Overlays:** the movie card's 18+ (large, a button: a click reveals
+    the picture), over a blurred picture only; the Vault mark in the bottom
+    right corner; in select mode the box top left, value the resource ID
+    ("Remove selected" asks `library.links.removeConfirm`, as before). No
+    watched or rating badge and no genres: they need a movie's or a series'
+    video ID, and a clip has none. The card opens the resource page, as a
+    row does.
+  - Not checked: real post pictures (the screenshots' stand-ins are
+    generated gradients and boxes at 1080×1920, 1920×1080 and 1080×1080,
+    resized to 240 as the route does); hover.
 - **The Vault mark** (owner, 2026-12-13): a row or a card whose resource
   the user pledged says so, in the state the Vault page's status column
   gives the pledge (`vault.Pledge.State`, mirroring
@@ -273,8 +321,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   resource, whose page has the Vault button.
   - Row: before the chevron; a gone upload's at the row's end, where the
     chevron would be.
-  - Card: the poster's bottom right corner (the watched and rating badges
-    hold the top ones), on a dark round (`bg-black/70`, `size-7`), over the
+  - Card (a movie's, a series', a clip's): the poster's bottom right
+    corner (the watched and rating badges hold the top ones), on a dark round (`bg-black/70`, `size-7`), over the
     18+ layer, under the select-mode label.
   - Data: `IndexData.Vault`, the user's pledges by resource
     (`vault.GetUserPledgeStates`, one query on `vault.pledge` by
@@ -292,8 +340,13 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   `handlers/library/rows_test.go` (`TestLibraryRowPictures`: an image only
   with a picture, the icon under every one; `TestLibraryRowSource`: the
   source per kind and tab, en and ru; `TestLibraryRowAdultLabel`: the 18+
-  only over a blurred picture), `assets/src/js/lib/adultReveal.test.js`
-  (a card's reveal unblurs the row), `models/library_picture_test.go`
+  only over a blurred picture), `handlers/library/clip_cards_test.go`
+  (`TestLibraryClipCards`: cards in Clips and rows in Links and All,
+  pictures only with one, one URL for both images, the layer's `onerror`,
+  the 18+ and `/raw/`, the Vault mark, select box, name, host and time, no
+  watched or rating badge), `assets/src/js/lib/adultReveal.test.js`
+  (a card's reveal unblurs the row; a clip card's, its backdrop too),
+  `models/library_picture_test.go`
   (`TestLibraryHasPicture`: every branch of `hasPicture` and each of its
   conditions, in every kind of list; adding and renaming a row still work;
   a column the model lacks does not break the lists).

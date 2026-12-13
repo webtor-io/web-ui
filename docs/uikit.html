@@ -624,6 +624,10 @@
     </div>
 
     <div class="uikit-note">
+      <strong>Clip card</strong> (the library's Clips tab, <code>templates/partials/library/clip_list.html</code>; docs/library.md "Clip cards"): the same frame and grid, but a clip's picture comes in any aspect, so it is <code>object-contain</code> over a blurred copy of itself (<code>object-cover scale-150 blur-lg brightness-50 saturate-150</code>, same URL, one request) — never cropped to 2:3. Body: the clip's name in <code>.w-card-title</code> on two lines (<code>line-clamp-2!</code>), then its host left and the added time right, the time wrapping under the host where both do not fit. No watched or rating badge and no genre line: a clip has no video ID. The 18+, the Vault mark and the select box as on a movie card.
+    </div>
+
+    <div class="uikit-note">
       <strong>Container queries (210px threshold):</strong> <code>.w-card-frame</code> has <code>container-type: inline-size</code>. When the card is narrower than 210px, badge text labels (<code>.w-card-badge-label</code>) are hidden and <code>.w-card-badge</code> shrinks to icon-only padding. Stars switch from full (<code>.w-card-stars-full</code>) to compact (<code>.w-card-stars-compact</code>). This is card-width-based, not screen-width-based, so it adapts correctly regardless of the number of grid columns.
     </div>
   </div>

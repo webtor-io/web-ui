@@ -48,10 +48,13 @@ function saveReveals(set) {
 function revealCard(badgeWrapper) {
     const card = badgeWrapper.parentElement;
     if (!card) return;
-    const img = card.querySelector('img[src*="/lib/poster/"]');
-    if (img && img.src.indexOf('/lib/poster/raw/') === -1 && img.src.indexOf('/og.jpg') === -1) {
-        img.src = img.src.replace('/lib/poster/', '/lib/poster/raw/');
-    }
+    // Every picture beside the badge: a clip card has two of one URL, the
+    // contained picture and its blurred backdrop.
+    card.querySelectorAll('img[src*="/lib/poster/"]').forEach((img) => {
+        if (img.src.indexOf('/lib/poster/raw/') === -1 && img.src.indexOf('/og.jpg') === -1) {
+            img.src = img.src.replace('/lib/poster/', '/lib/poster/raw/');
+        }
+    });
     badgeWrapper.remove();
 }
 

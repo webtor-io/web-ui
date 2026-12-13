@@ -34,9 +34,10 @@ func rowIcons(t *testing.T, out string) (kinds []string) {
 	return
 }
 
-// A clip's row: its frame over the video camera, its name without the file's
-// extension, and its host; a direct link's: the chain and the name as it
-// is. The host goes on a line of its own on a phone, so no " ·" ends a line.
+// A clip's row (in Links and All; Clips has cards, TestLibraryClipCards): its
+// frame over the video camera, its name without the file's extension, and its
+// host; a direct link's: the chain and the name as it is. The host goes on a
+// line of its own on a phone, so no " ·" ends a line.
 func TestLibraryClipAndLinkRows(t *testing.T) {
 	added := time.Now().Add(-time.Hour)
 	clip := &models.Library{ResourceID: testClip, CreatedAt: added, HasPicture: true, Torrent: &models.TorrentResource{Name: "A walk in the park.mp4", SizeBytes: 1 << 20, FileCount: 1, LinkKind: models.LinkKindClip, LinkHost: "video.example"}}
@@ -48,27 +49,17 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 		return `<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">` + h + `</span></div>`
 	}
 
-	out := libraryPage(t, shared.SectionTypeClips, models.LibraryCounts{All: 1, Links: 1, Clips: 1}, clip)
-	if !frame.MatchString(out) {
-		t.Error("clips: no frame over the video camera in the slot")
-	}
-	for _, want := range []string{`title="A walk in the park">A walk in the park</div>`, `aria-label="A walk in the park"`, host("video.example")} {
-		if !strings.Contains(out, want) {
-			t.Errorf("clips: no %s", want)
-		}
-	}
-	if strings.Contains(out, "A walk in the park.mp4") {
-		t.Error("clips: the clip's name keeps the file's extension")
-	}
-
-	out = libraryPage(t, shared.SectionTypeLinks, models.LibraryCounts{All: 2, Links: 2, Clips: 1}, clip, link)
+	out := libraryPage(t, shared.SectionTypeLinks, models.LibraryCounts{All: 2, Links: 2, Clips: 1}, clip, link)
 	if !frame.MatchString(out) {
 		t.Error("links: no frame over the video camera in the clip's slot")
 	}
-	for _, want := range []string{`>notes.<wbr>v2.<wbr>pdf</div>`, host("files.example"), host("video.example")} {
+	for _, want := range []string{`title="A walk in the park">A walk in the park</div>`, `aria-label="A walk in the park"`, `>notes.<wbr>v2.<wbr>pdf</div>`, host("files.example"), host("video.example")} {
 		if !strings.Contains(out, want) {
 			t.Errorf("links: no %s", want)
 		}
+	}
+	if strings.Contains(out, "A walk in the park.mp4") {
+		t.Error("links: the clip's name keeps the file's extension")
 	}
 	if got := rowIcons(t, out); strings.Join(got, " ") != "post link" {
 		t.Errorf("links: slot icons %v, want [post link]", got)
@@ -208,8 +199,9 @@ func TestLibraryRowSource(t *testing.T) {
 	}
 	// In the tabs: a torrent's and an upload's word only outside their
 	// own tab (Torrents, My files), where every row would say it; a link's
-	// and a clip's host in theirs too, since it differs row to row. After a
-	// gone upload's line as after any other.
+	// and a clip's host in Links too, since it differs row to row (Clips has
+	// cards, TestLibraryClipCards). After a gone upload's line as after any
+	// other.
 	gone := &models.Library{ResourceID: testUpload, CreatedAt: added, Gone: true, Torrent: &models.TorrentResource{Name: "Photos"}}
 	for _, c := range []struct {
 		section shared.SectionType
@@ -221,7 +213,6 @@ func TestLibraryRowSource(t *testing.T) {
 		{shared.SectionTypeUploads, gone, ""},
 		{shared.SectionTypeLinks, rows[2], "files.example"},
 		{shared.SectionTypeLinks, rows[3], "video.example"},
-		{shared.SectionTypeClips, rows[3], "video.example"},
 		{shared.SectionTypeOther, rows[0], "torrent"},
 		{shared.SectionTypeOther, rows[1], "my files"},
 		{shared.SectionTypeOther, gone, "my files"},
@@ -278,9 +269,9 @@ func TestLibraryRowAdultLabel(t *testing.T) {
 	}
 }
 
-// An adult clip's frame comes unblurred (/raw/) to a user who opted in, and
-// blurred to everyone else; a clip not classified adult never goes through
-// /raw/.
+// An adult clip's frame in its row comes unblurred (/raw/) to a user who
+// opted in, and blurred to everyone else; a clip not classified adult never
+// goes through /raw/. Its card: TestLibraryClipCards.
 func TestLibraryClipAdultFrame(t *testing.T) {
 	adult := &models.Library{ResourceID: testClip, CreatedAt: time.Now(), HasPicture: true, Torrent: &models.TorrentResource{Name: "c.mp4", LinkKind: models.LinkKindClip}, ResourceMetadata: &models.ResourceMetadata{IsAdult: true}}
 	plain := &models.Library{ResourceID: testLink, CreatedAt: time.Now(), HasPicture: true, Torrent: &models.TorrentResource{Name: "d.mp4", LinkKind: models.LinkKindClip}}
@@ -291,8 +282,8 @@ func TestLibraryClipAdultFrame(t *testing.T) {
 		{true, []string{`src="/lib/poster/raw/` + testClip + `/96.jpg"`, `src="/lib/poster/` + testLink + `/96.jpg"`}},
 		{false, []string{`src="/lib/poster/` + testClip + `/96.jpg"`, `src="/lib/poster/` + testLink + `/96.jpg"`}},
 	} {
-		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeClips}, Items: []any{adult, plain}, Counts: models.LibraryCounts{All: 2, Links: 2, Clips: 2}}
-		out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/clips", Data: data, UserSettings: &models.UserSettings{ShowAdult: c.showAdult}})
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeLinks}, Items: []any{adult, plain}, Counts: models.LibraryCounts{All: 2, Links: 2, Clips: 2}}
+		out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/links", Data: data, UserSettings: &models.UserSettings{ShowAdult: c.showAdult}})
 		for _, want := range c.want {
 			if !strings.Contains(out, want) {
 				t.Errorf("show adult %v: no %s", c.showAdult, want)

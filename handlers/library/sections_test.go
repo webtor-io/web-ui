@@ -177,8 +177,9 @@ func libraryPage(t *testing.T, section shared.SectionType, counts models.Library
 	return render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/" + string(section), Data: data})
 }
 
-// Clips and Other list rows like Torrents, with the Stremio line, the sorts
-// of a row tab and each its question for "Remove selected".
+// Clips (cards, TestLibraryClipCards) and Other (rows like Torrents) have
+// the Stremio line, the sorts of a row tab and each its question for
+// "Remove selected".
 func TestLibraryClipsAndOtherRender(t *testing.T) {
 	added := time.Now().Add(-time.Hour)
 	clip := &models.Library{ResourceID: testClip, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Clip.mp4", LinkKind: models.LinkKindClip}}
@@ -187,15 +188,16 @@ func TestLibraryClipsAndOtherRender(t *testing.T) {
 	for _, c := range []struct {
 		section shared.SectionType
 		row     *models.Library
+		list    string
 		confirm string
 	}{
-		{shared.SectionTypeClips, clip, "Remove the selection from the library? The pages stay available by their links."},
-		{shared.SectionTypeOther, album, "Remove the selected items from your library? The torrents themselves stay available."},
+		{shared.SectionTypeClips, clip, "clip_list", "Remove the selection from the library? The pages stay available by their links."},
+		{shared.SectionTypeOther, album, "torrent_list", "Remove the selected items from your library? The torrents themselves stay available."},
 	} {
 		out := libraryPage(t, c.section, models.LibraryCounts{All: 1, Clips: 1, Other: 1}, c.row)
 		for _, want := range []string{
 			line,
-			`id="list" data-async-layout="{{ template &#34;library/torrent_list&#34;`,
+			`id="list" data-async-layout="{{ template &#34;library/` + c.list + `&#34;`,
 			`href="/` + c.row.ResourceID + `"`,
 			`data-bulk-confirm="` + c.confirm + `"`,
 			`>Recently added</option>`, `>Name (A-Z)</option>`,

@@ -68,6 +68,7 @@ the address of the source (see "What web-ui never sees").
   its by-name lookup, so a link is neither listed nor reachable by name there.
 - **A link's row shows its host** (`· host`, from `link_host`), never the
   address; a clip's also its frame and its name without the file's extension.
+  In the Clips tab a clip is a card instead (docs/library.md, "Clip cards").
 - No folder `links/` in WebDAV yet.
 
 ## Actions and the pre-check

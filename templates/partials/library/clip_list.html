@@ -1,0 +1,61 @@
+{{ define "library/clip_list" }}
+{{/* The Clips tab (docs/library.md, "Clip cards"): a card per clip, in the
+     frame and grid of the Movies tab (library/video_list, uikit §7 "Video
+     Card"), withContext $ IndexData. A clip's picture (the post picture
+     /lib/poster/ serves, Library.HasPicture) comes in any aspect, a 9:16
+     short video as often as a 16:9 one, so it is not cropped: it is
+     contained, over a blurred, scaled-up copy of itself that fills the
+     frame. One URL for both, so one request. A clip has no video id: no
+     watched or rating badge, no genres; host and added time take the year's
+     and the rating's places. isolate: as video_list's, the overlays stack
+     under the page's sticky bar. */}}
+<div class="isolate grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+    {{ range $.Data.Items }}
+    {{ $name := .Name }}{{ $host := "" }}{{ with .Torrent }}{{ $name = .ShownName }}{{ $host = .LinkHost }}{{ end }}
+    <div class="relative flex flex-col">
+    <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}" data-async-target="main" class="group flex flex-1">
+        <div class="w-card-frame">
+            <figure class="aspect-[2/3] overflow-hidden relative">
+                <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
+                    <div class="text-center font-bold text-lg p-3 line-clamp-3 drop-shadow-sm">{{ $name }}</div>
+                </div>
+                {{/* The pictures and their 18+ in one layer: a picture that
+                     fails removes the layer and leaves the placeholder, and
+                     a reveal (lib/adultReveal.js) swaps every picture beside
+                     the 18+, the backdrop too. The backdrop scales 150% so
+                     its blur's faded edge lies outside the frame. */}}
+                {{ if .HasPicture }}{{ $src := posterURL .ResourceID 240 .IsAdult $.Ctx }}
+                <div class="absolute inset-0">
+                    <img src="{{ $src }}" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 size-full object-cover scale-150 blur-lg brightness-50 saturate-150">
+                    <img src="{{ $src }}" alt="{{ $name }}" loading="lazy" onerror="this.parentElement.remove()" class="absolute inset-0 size-full object-contain group-hover:scale-105 transition-transform duration-300">
+                    {{ if showAdultBadge .IsAdult $.Ctx }}
+                    <div class="w-adult-badge absolute inset-0 z-10 grid place-items-center pointer-events-none" data-resource-id="{{ .ResourceID }}">
+                        <span class="badge badge-lg bg-transparent text-white/90 border-2 border-white/70 font-bold text-base tracking-wider backdrop-blur-sm leading-none flex items-center justify-center cursor-pointer pointer-events-auto select-none">18+</span>
+                    </div>
+                    {{ end }}
+                </div>
+                {{ end }}
+                {{ with $.Data.VaultState .ResourceID }}<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70">{{ template "library/vault_mark" (withContext $.Ctx .) }}</span>{{ end }}
+            </figure>
+            <div class="p-3">
+                {{/* line-clamp-2!: .w-card-title's one line is unlayered CSS,
+                     which a plain utility does not override. */}}
+                <h3 class="w-card-title line-clamp-2! break-words" title="{{ $name }}">{{ $name }}</h3>
+                {{/* Host left, time right, as a movie's year and rating;
+                     where both do not fit (a phone's card, a long host),
+                     the time wraps under the host, which keeps the line. */}}
+                <div class="flex flex-wrap justify-between items-center gap-x-2 mt-1.5 text-xs text-w-muted">
+                    <span class="truncate">{{ $host }}</span>
+                    <span class="shrink-0">{{ timeAgoLang $.Ctx.Lang .CreatedAt }}</span>
+                </div>
+            </div>
+        </div>
+    </a>
+    {{/* Select mode: as a movie card's (library/video_list). */}}
+    <label class="hidden group-data-[bulk-on]/bulk:block absolute inset-0 z-20 rounded-xl cursor-pointer has-[:checked]:ring-2 has-[:checked]:ring-w-purple has-[:checked]:bg-w-purple/10">
+        <input type="checkbox" class="js-bulk-box checkbox absolute top-2 left-2 bg-base-100/80 border-white/70" value="{{ .ResourceID }}" aria-label="{{ $name }}" />
+    </label>
+    </div>
+    {{ end }}
+</div>
+{{ end }}
