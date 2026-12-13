@@ -41,3 +41,27 @@ func TestDebugDirectoryLogsRefusalsAtWarn(t *testing.T) {
 		}
 	}
 }
+
+// Every method goes through the same choice: BaseDirectory refuses each of
+// them with a 403, and each refusal is logged at warn under its own message.
+func TestDebugDirectoryLogsEveryMethodsRefusalAtWarn(t *testing.T) {
+	hook := test.NewGlobal()
+	d := &DebugDirectory{Inner: &BaseDirectory{}}
+	ctx := context.Background()
+	for msg, call := range map[string]func(){
+		"open":       func() { d.Open(ctx, "/x") },
+		"read dir":   func() { d.ReadDir(ctx, "/x", false) },
+		"stat":       func() { d.Stat(ctx, "/x") },
+		"remove all": func() { d.RemoveAll(ctx, "/x", nil) },
+		"create":     func() { d.Create(ctx, "/x", nil, nil) },
+		"move":       func() { d.Move(ctx, "/x", "/y", nil) },
+		"mkdir":      func() { d.Mkdir(ctx, "/x") },
+		"copy":       func() { d.Copy(ctx, "/x", "/y", nil) },
+	} {
+		hook.Reset()
+		call()
+		if e := hook.LastEntry(); e == nil || e.Level != log.WarnLevel || e.Message != msg {
+			t.Errorf("%s: logged %+v, want warning %q", msg, e, msg)
+		}
+	}
+}
