@@ -295,7 +295,7 @@ func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared
 }
 
 func (s *Handler) getTorrentList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, kind models.LibraryKind) (items []any, err error) {
-	ls, err := models.GetLibraryTorrentsList(ctx, db, id, sort, kind)
+	ls, err := models.GetLibraryRows(ctx, db, id, sort, kind)
 	if err != nil {
 		return
 	}

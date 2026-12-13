@@ -475,6 +475,8 @@
     "library.uploads.gone": "Eliminado del almacenamiento",
     "library.uploads.quota": "{{.Used}} de {{.Cap}} ocupados",
     "library.files": "archivos",
+    "library.source.torrent": "torrent",
+    "library.source.upload": "mis archivos",
     "library.addToLibrary": "Añadir a la biblioteca",
     "library.removeFromLibrary": "Eliminar de la biblioteca",
     "bulk.select": "Seleccionar",

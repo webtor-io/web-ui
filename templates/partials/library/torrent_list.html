@@ -1,6 +1,7 @@
 {{ define "library/torrent_list" }}
 <div class="bg-base-200/50 rounded-xl divide-y divide-w-line">
-    {{ range $.Data }}
+    {{ $tab := $.Data.Args.Section }}
+    {{ range $.Data.Items }}
     {{ $row := . }}
     {{/* A row without its torrent_resource (library has no foreign key to
          it): the library's own name and no meta line. */}}
@@ -16,19 +17,33 @@
         {{/* One slot per row, in every tab, so every name starts at the same
              x: the row's kind_icon (Library.IconKind -- a torrent's magnet,
              an upload, a link, a clip's play), muted as the file list's.
-             A clip's frame covers it: blurred if it is adult, unless the
-             user opted in (posterURL's /raw/); no frame, and the image goes,
-             leaving the play icon. In select mode the box takes the slot. */}}
+             The resource's picture covers it where the list query found one
+             (Library.HasPicture: a matched title's poster, a cover, a frame,
+             a clip's post picture, what /lib/poster/ serves), and only
+             there: a row without one asks for nothing that would 404.
+             Blurred if it is adult, unless the user opted in (posterURL's
+             /raw/); one that fails all the same removes itself, and its
+             18+ with it, and leaves the icon. A gone upload's picture has nothing to serve it.
+             object-top: a 2:3 poster keeps its top square, where its title
+             is whole more often than at the centre square's edges; a
+             frame or a square cover crops as before. A blurred one
+             carries the cards' 18+ (showAdultBadge), scaled to the slot,
+             on a dark chip (white on a bright blur read as nothing at
+             10 px), and not a button: the whole row opens the resource,
+             whose page reveals it. .w-adult-badge all the same, so a reveal made on a
+             card (lib/adultReveal.js) unblurs the row too. In select mode
+             the box takes the slot. */}}
         <span class="relative size-10 shrink-0 rounded-lg bg-base-300/60 grid place-items-center overflow-hidden text-w-muted group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
             <span class="size-5">{{ template "kind_icon" .IconKind }}</span>
-            {{ if eq .IconKind "post" }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 size-full object-cover">{{ end }}
+            {{ if and .HasPicture (not .Gone) }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.parentElement.querySelector('.w-adult-badge')?.remove();this.remove()" class="absolute inset-0 size-full object-cover object-top">{{ if showAdultBadge .IsAdult $.Ctx }}
+            <span class="w-adult-badge absolute inset-0 grid place-items-center pointer-events-none" data-resource-id="{{ .ResourceID }}"><span class="rounded border border-white/70 bg-black/55 px-1 text-[10px] font-bold leading-[14px] tracking-wide text-white select-none">18+</span></span>{{ end }}{{ end }}
         </span>
         <div class="flex-1 min-w-0">
             {{/* A dotted release name wraps at its dots (softBreak);
                  break-words only cuts a part wider than the row. The whole
                  name is in title. */}}
             <div class="font-medium text-sm line-clamp-2 break-words group-hover:text-w-purpleL transition-colors{{ if .Gone }} opacity-60{{ end }}" title="{{ $name }}">{{ softBreak $name }}</div>
-            {{ with .Torrent }}<div class="text-xs text-w-muted mt-0.5">{{ if $row.Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .SizeBytes | bitsForHumans }}{{ end }}{{/* One file says nothing (a link is always one), and library.files has no plural forms: "1 files". */}}{{ if gt .FileCount 1 }} · {{ .FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ with .UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}{{/* A link's host, never its address (docs/links.md): its own line on a phone, so no " ·" dangles at a line's end. */}}{{ with .LinkHost }}<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">{{ . }}</span>{{ end }}</div>{{ end }}
+            {{ with .Torrent }}<div class="text-xs text-w-muted mt-0.5">{{ if $row.Gone }}{{ t $.Ctx.Lang "library.uploads.gone" }}{{ else }}{{ .SizeBytes | bitsForHumans }}{{ end }}{{/* One file says nothing (a link is always one), and library.files has no plural forms: "1 files". */}}{{ if gt .FileCount 1 }} · {{ .FileCount }} {{ t $.Ctx.Lang "library.files" }}{{ end }} · {{/* An upload's last change; nil for torrents. */}}{{ with .UpdatedAt }}{{ timeAgoLang $.Ctx.Lang . }}{{ else }}{{ timeAgoLang $.Ctx.Lang $row.CreatedAt }}{{ end }}{{/* Where the row comes from, since a picture may cover its icon: a link's or a clip's host, never its address (docs/links.md); a torrent's or an upload's word, but not in its own tab, where every row would say it. Its own line on a phone, so no " ·" dangles at a line's end. */}}{{ $src := .LinkHost }}{{ if eq $row.IconKind "torrent" }}{{ $src = "" }}{{ if ne $tab "torrents" }}{{ $src = t $.Ctx.Lang "library.source.torrent" }}{{ end }}{{ else if eq $row.IconKind "upload" }}{{ $src = "" }}{{ if ne $tab "uploads" }}{{ $src = t $.Ctx.Lang "library.source.upload" }}{{ end }}{{ end }}{{ with $src }}<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">{{ . }}</span>{{ end }}</div>{{ end }}
         </div>
         {{ if .Gone }}</div>{{ else }}
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-w-muted/40 group-hover:text-w-purpleL shrink-0 transition-colors group-data-[bulk-on]/bulk:invisible">
