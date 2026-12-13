@@ -19,7 +19,7 @@ const dom = new JSDOM(`<!doctype html><body>
         <a id="nav" href="/about" data-async-target="main">about</a>
         <div id="lb"></div>
         <form id="lib-add" action="/lib/add" method="post" data-async-target="#lb" data-async-push-state="false">
-            <input type="hidden" name="_csrf" value="old"><input type="hidden" name="resource_id" value="r">
+            <input type="hidden" name="_csrf" value="new"><input type="hidden" name="resource_id" value="r">
         </form>
     </main>
 </body>`, { url: 'https://webtor.io/?passthrough=on', pretendToBeVisual: true });
@@ -75,17 +75,17 @@ test('the layout closes an open menu on a click outside it', () => {
     d.remove();
 });
 
-// gin-csrf reads a form's _csrf before X-CSRF-TOKEN. A tab that outlived its
-// session holds a fresh token in window._CSRF (useWatchHistory.js renews it)
-// and the page's old one in every form: the old one in the body would get
-// the press a 400 "CSRF token mismatch", swapped into its target.
-test('an async post carries the fresh token in its body, not the page\'s', async () => {
-    w._CSRF = 'new';
+// gin-csrf reads a form's _csrf before X-CSRF-TOKEN. The page's
+// window._CSRF can be the older of the two: after the session changed, a form
+// swapped in by an async navigation holds the new session's token and nothing
+// renews window._CSRF. The form's own token goes as it is (a renewed
+// window._CSRF reaches the forms through useWatchHistory.js).
+test('an async post carries its form\'s token, not window._CSRF', async () => {
+    w._CSRF = 'old';
     w.document.getElementById('lib-add').requestSubmit();
     await new Promise((r) => setTimeout(r, 50));
     const post = fetched.find((f) => f.url.endsWith('/lib/add'));
     assert.ok(post, 'posted');
     assert.equal(post.opts.body.get('_csrf'), 'new');
-    assert.equal(post.opts.headers['X-CSRF-TOKEN'], 'new');
     assert.equal(post.opts.body.get('resource_id'), 'r');
 });

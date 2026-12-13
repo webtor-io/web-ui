@@ -9019,12 +9019,17 @@ test('a paused direct-file seek updates the displayed position', async (t) => {
 // every save got the same 400 until a reload (1133 on 2026-11-07, three tabs).
 // The 400 carries the session's current token (handlers/session) and the
 // player takes it, so the next save -- window._CSRF is read at each send --
-// goes out with it.
+// goes out with it; and so do the page's forms, whose _csrf gin-csrf reads
+// before the header.
 test('a position save refused for a stale CSRF token: the token the 400 hands back replaces the page\'s', async (t) => {
     withHlsJs(t);
     cleanRestart();
     t.after(() => { destroyPlayer(); cleanRestart(); });
     const p = await mountPlayer((page) => sessionWithSaved(page));
+    const pageForm = document.createElement('form');
+    pageForm.innerHTML = '<input type="hidden" name="_csrf" value="csrf-token">';
+    document.body.append(pageForm);
+    t.after(() => pageForm.remove());
     const harnessFetch = globalThis.fetch;
     t.after(() => { globalThis.fetch = window.fetch = harnessFetch; });
     globalThis.fetch = window.fetch = (url, params) => {
@@ -9038,6 +9043,7 @@ test('a position save refused for a stale CSRF token: the token the 400 hands ba
     await settle();
     assert.equal(positionPuts(p).length, 1, 'the answer\'s PUT');
     assert.equal(positionPuts(p)[0].params.headers['X-CSRF-TOKEN'], 'csrf-token', 'sent with the page\'s token');
+    assert.equal(pageForm.querySelector('input').value, 'fresh-token', 'the page\'s form takes it too');
     // Playing on, then the tab goes to the background: the next save.
     p.video.paused = false;
     p.video.currentTime = 620;

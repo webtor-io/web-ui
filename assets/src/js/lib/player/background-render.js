@@ -71,9 +71,6 @@ export async function fetchStreamRender(form, { fetchImpl, EventSourceImpl, toke
     const target = selector ? document.querySelector(selector) : null;
     let text = '';
     const body = new FormData(form);
-    // The form's _csrf is the page's, and gin-csrf reads it before the
-    // header: the fresher token goes in both (app/layout.js does the same).
-    if (window._CSRF && body.has('_csrf')) body.set('_csrf', window._CSRF);
     if (token) body.set('cf-turnstile-response', token);
     declare(body, form);
     // Explicit fields belong to THIS restart, after the ordinary declaration.
