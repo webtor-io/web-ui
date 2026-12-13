@@ -406,10 +406,10 @@ today is this.
 |---|---|---|
 | A row leaves the library: "Remove" on the site, the JSON API, WebDAV/S3 `torrents/` | its items go | `collection_item_library_fk`, every path ends in a `library` DELETE (`RemoveFromLibrary`) |
 | A ban, the stoplist, a rightholder's complaint | its items go, without a word, as the library row does | `PurgeResourceByID` |
-| One's own upload deleted | its items go | `/upload/delete` → `RemoveFromLibrary` |
+| One's own upload deleted | its items go, everyone's | `/upload/delete` → `PurgeResourceByID` (`RemoveFromLibrary` only for an upload that is not one's own, or with no reserve held for it) |
 | The account deleted | all go: `user → library → collection_item`, `user → collection` | `collection_user_fk` |
 | An upload's files gone | the row stays, muted, in the collection too | `annotateGone` (`rowItems`) |
-| One's own upload | can be put in, by select mode on any tab that lists it (its resource page has no library button, so no form); taking it out of a collection leaves the upload | `RemoveCollectionItems` |
+| One's own upload | can be put in, from its resource page (which has no library button, but has the form) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
 | A new version of a link | the item keeps the old ID, as the library does | — |
 | A collection deleted | only its items | `collection_item_collection_fk` |
 | Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows` |
@@ -422,13 +422,17 @@ not open from the library: with `USE_DIRECT_LINKS=false` no access widens.
 
 The third group of the menu, "Collections" (`SectionTypeCollections`,
 `/lib/collections`), free for every signed-in user (design §5.1). While the
-library is empty both menu rows are hidden, as on every tab.
+library is empty both menu rows are hidden, as on every tab, unless the
+user has collections: they outlive their rows (a removed row only leaves
+them), and the menu is the only way to see, rename or delete them.
 
 - **The list**, `/lib/collections` (`templates/partials/library/collections.html`):
   a form for a new collection, then a row per collection (by key) with its
   item count, opening it; rename and delete sit behind one `⋯` per row, a
-  `<details>` menu that opens without JS. Delete says first that the items
-  stay in the library. With none: an empty state saying what collections
+  `<details>` menu that opens without JS; with it a click outside and Esc
+  close it (`data-demo-menu`, `lib/demoMenu.js`, wired by `app/layout.js`
+  for every page): left open, its panel lay over the next rows' `⋯`.
+  Delete says first that the items stay in the library. With none: an empty state saying what collections
   are. It does not mention WebDAV's `collections/` folder of design §5.1:
   WebDAV comes in Phase 3, and until then the line would be false.
 - **One collection**, `/lib/collections?c=<id>`: its rows through
@@ -448,24 +452,37 @@ library is empty both menu rows are hidden, as on every tab.
   the same ids (`app/bulk_select.js` fills both forms; no question asked,
   nothing leaves anything; Umami `bulk-collect` with the count).
 - **The resource page** (`library/button`): on the page of a row of the
-  viewer's library that is not their own upload (`ExtendedResource.Collect`,
-  set in `prepareGetData`; a failure to read the collections costs the
-  form, not the page), a field with the user's names in a `<datalist>` and
-  "To collection"; a new name creates the collection. Under it a chip per
-  collection holding the resource, its × taking it out of that collection
-  only. `#library-button` is `display: contents`, so the library button
-  and this block are items of the page's row of actions; the block goes
-  last, on a line of its own (`order-last basis-full`).
+  viewer's library, their own upload included (design §4.4; its page has
+  no library button, the form is outside that `uploadOwned` block;
+  `ExtendedResource.Collect`, set in `prepareGetData`; a failure to read
+  the collections costs the form, not the page), a field with the user's
+  names in a `<datalist>` and "To collection"; a new name creates the
+  collection. Under it a chip per collection holding the resource, its ×
+  taking it out of that collection only. `#library-button` is
+  `display: contents`, so the library button and this block are items of
+  the page's row of actions; the block goes last, on a line of its own
+  (`order-last basis-full`). On a phone the field has a line of its own
+  and the button the next, full width as the row's other buttons: beside
+  it, a long "To collection" left the field 100px wide.
 - **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
   `/rename`, `/delete` (field `c`, the id), `/add` (by `name`, creating the
   collection when no collection has its key; `resource_id` or
-  `resource_ids`, capped at `web.MaxBulkIDs`), `/remove` (`c` and the ids;
-  the owner is checked before anything is removed). Someone else's
-  collection is 404 on every one. Each answers by a redirect to the page
-  the form was on (`X-Return-Url`); a refused name or the limit comes back
-  with its own reason (`library.collections.err.*`), shown over the list
-  or under the resource page's field. Only "add" has a toast; the other
-  changes are visible on the page.
+  `resource_ids`, capped at `web.MaxBulkIDs`; when none of the ids is a
+  row of the library any more -- removed in another tab, by WebDAV, by a
+  purge -- it refuses with `error.not_found` and creates nothing, while
+  rows already in the collection are a success), `/remove` (`c` and the
+  ids). Someone else's collection, an unknown one and a `c` that is no id
+  are one answer: 404 on rename and delete; on remove nothing of the
+  user's is in it, so it succeeds removing nothing (`RemoveCollectionItems`
+  is scoped to the user): a 404 there blanked `#library-button` (async.js
+  swaps the error page's empty fragment), when the chip's collection was
+  deleted in another tab. Each answers by a redirect to the page the form
+  was on (`X-Return-Url`); a refused name or the limit comes back with its
+  own reason (`library.collections.err.*`), shown over the list or under
+  the resource page's field, and from "new" and "add" with the name in
+  `?name=`, back in the field (up to 256 bytes, what 64 runes can be: a
+  longer paste is not worth a redirect header too long for the ingress).
+  Only "add" has a toast; the other changes are visible on the page.
 - **Without JS** every form here works: each carries `_csrf`, and with no
   `X-Return-Url` (a plain form post sends none) the redirect goes to
   `/lib/collections`, or, for one id, to the resource's page, in the
@@ -478,13 +495,16 @@ library is empty both menu rows are hidden, as on every tab.
   `surface` when they come. Design §5.7 wants it for the Stremio trigger
   and for WebDAV's GET+PUT decision, which `webui_http_requests_total`
   cannot tell apart.
-- Tests: `handlers/library/collections_test.go` (404 for someone else's
-  collection on every route, remove keeps the library, add by name, the
-  no-JS redirects, the reasons, the list, the collection page and its
-  pills, the fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
-  (the form only on a library row that is not an upload; the form's
+- Tests: `handlers/library/collections_test.go` (someone else's
+  collection on every route, remove keeps the library, add by name, add of
+  rows gone from the library, the no-JS redirects, the reasons and the
+  refused name, the list, the collection page and its pills, the menu of
+  an empty library with collections, the hint quoting the button, the
+  fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
+  (the form on a library row, one's own upload included; the form's
   markup), `TestLibraryMenuGroupFromSection`,
-  `assets/src/js/lib/bulkCollect.test.js`.
+  `assets/src/js/lib/bulkCollect.test.js`, the layout's menus in
+  `assets/src/js/lib/player/layout-declaration.test.js`.
 
 ### Export
 

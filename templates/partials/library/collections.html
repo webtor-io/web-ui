@@ -19,7 +19,7 @@
 {{ else }}
     <form class="flex gap-2 mb-3 max-sm:mt-3" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/new" }}" data-async-target="main" data-async-push-state="false">
         <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
-        <input type="text" name="name" required autocomplete="off" class="input input-sm flex-1 sm:flex-none sm:w-72 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.name" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
+        <input type="text" name="name" value="{{ $d.RefusedName }}" required autocomplete="off" class="input input-sm flex-1 sm:flex-none sm:w-72 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.name" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
         <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap">{{ t $.Lang "library.collections.create" }}</button>
     </form>
     {{ if $d.Collections }}
@@ -38,9 +38,12 @@
                 </span>
             </a>
             {{/* Rename and delete behind one button per row, a <details>
-                 menu that opens without JS. Deleting says first that the
-                 items stay in the library: a collection only groups rows. */}}
-            <details class="dropdown dropdown-end">
+                 menu that opens without JS; with it a click outside and Esc
+                 close it (lib/demoMenu.js, wired by app/layout.js): left
+                 open, it lay over the next rows' buttons. Deleting says
+                 first that the items stay in the library: a collection only
+                 groups rows. */}}
+            <details class="dropdown dropdown-end" data-demo-menu>
                 <summary class="btn btn-sm btn-ghost btn-square text-w-sub" aria-label="{{ tp $.Lang "library.collections.actions" "Name" .Name }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />

@@ -2642,7 +2642,7 @@
     "library.collections": "Tutte le raccolte",
     "library.collections.name": "Nome della raccolta",
     "library.collections.create": "Crea",
-    "library.collections.toCollection": "Aggiungi alla raccolta",
+    "library.collections.toCollection": "Nella raccolta",
     "library.collections.items": {
         "one": "{{.Count}} elemento",
         "other": "{{.Count}} elementi"
@@ -2654,7 +2654,7 @@
     "library.collections.empty": "Ancora nessuna raccolta",
     "library.collections.emptyHint": "Raggruppa gli elementi della libreria in raccolte tue. Un elemento può stare in più raccolte; tolto da una raccolta, resta nella libreria.",
     "library.collections.emptyCollection": "Questa raccolta è vuota",
-    "library.collections.emptyCollectionHint": "Seleziona degli elementi in una scheda qualsiasi della libreria e scegli «Aggiungi alla raccolta», oppure usa il campo nella pagina di un elemento.",
+    "library.collections.emptyCollectionHint": "Seleziona degli elementi in una scheda qualsiasi della libreria e scegli «Nella raccolta», oppure usa il campo nella pagina di un elemento.",
     "library.collections.removeFromCollection": "Togli dalla raccolta",
     "library.collections.removeConfirm": "Togliere la selezione da questa raccolta? Resta nella tua libreria.",
     "library.collections.removeFrom": "Togli da «{{.Name}}»",

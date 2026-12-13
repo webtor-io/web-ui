@@ -21,8 +21,9 @@
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-8">{{ t $.Lang "library.subtitle" }}</p>
 
     {{/* An empty library has no menu: every tab would say 0, and the
-         card below says what to do. */}}
-    {{ if gt .Data.Counts.All 0 }}
+         card below says what to do. Unless it has collections: they
+         outlive their rows, and the menu is the only way to them. */}}
+    {{ if or (gt .Data.Counts.All 0) .Data.Collections }}
     {{ template "library/groups" . }}
 
     <!-- Tabs + Filters + Sort (sticky on scroll) -->

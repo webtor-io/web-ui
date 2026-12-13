@@ -2642,7 +2642,7 @@
     "library.collections": "Todas as coleções",
     "library.collections.name": "Nome da coleção",
     "library.collections.create": "Criar",
-    "library.collections.toCollection": "Adicionar à coleção",
+    "library.collections.toCollection": "Para a coleção",
     "library.collections.items": {
         "one": "{{.Count}} item",
         "other": "{{.Count}} itens"
@@ -2654,7 +2654,7 @@
     "library.collections.empty": "Nenhuma coleção ainda",
     "library.collections.emptyHint": "Agrupe itens da sua biblioteca em coleções suas. Um item pode estar em várias; tirado de uma coleção, ele continua na biblioteca.",
     "library.collections.emptyCollection": "Esta coleção está vazia",
-    "library.collections.emptyCollectionHint": "Selecione itens em qualquer aba da biblioteca e escolha “Adicionar à coleção”, ou use o campo na página de um item.",
+    "library.collections.emptyCollectionHint": "Selecione itens em qualquer aba da biblioteca e escolha “Para a coleção”, ou use o campo na página de um item.",
     "library.collections.removeFromCollection": "Tirar da coleção",
     "library.collections.removeConfirm": "Tirar a seleção desta coleção? Ela continua na sua biblioteca.",
     "library.collections.removeFrom": "Tirar de “{{.Name}}”",

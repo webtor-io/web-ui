@@ -221,18 +221,20 @@ type ExtendedResource struct {
 	// Link is rest-api's link field of a media link (nil for a torrent).
 	Link *api.ResourceLink
 	// Collect is the "To collection" form of library/button; nil, and no
-	// form, unless the resource is a row of the viewer's library and not
-	// their own upload (whose page has no library button).
+	// form, unless the resource is a row of the viewer's library -- their
+	// own upload included, whose page has no library button (design §4.4).
 	Collect *CollectForm
 }
 
 // CollectForm: All are the viewer's collections, the names the form offers;
 // In those that hold the resource, its chips. ErrKey is why the form's last
-// post was refused (a name, the limit).
+// post was refused (a name, the limit), Name the name it refused, back in
+// the field.
 type CollectForm struct {
 	All    []*models.Collection
 	In     []*models.Collection
 	ErrKey string
+	Name   string
 }
 
 // collectForm reads the viewer's collections for the form. A failure costs
@@ -360,7 +362,7 @@ func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, 
 			if err != nil {
 				return nil, errors.Wrap(err, "failed to check if resource is in-library")
 			}
-			if d.Resource.InLibrary && !uploads.Owned(args.ID) {
+			if d.Resource.InLibrary {
 				d.Resource.Collect = collectForm(ctx, db, args)
 			}
 		}
@@ -666,10 +668,11 @@ func (s *Handler) get(c *gin.Context) {
 		}
 	}
 
-	// A refused "To collection" comes back with its reason
+	// A refused "To collection" comes back with its reason and the name
 	// (handlers/library collections.go).
 	if f := d.Resource.Collect; f != nil && c.Query("status") == "error" && strings.HasPrefix(c.Query("from"), "/lib/collections/") {
 		f.ErrKey = c.Query("err")
+		f.Name = c.Query("name")
 	}
 
 	// Prepare rate modal if requested (via rate button or after marking watched).

@@ -95,6 +95,7 @@ import { initDecodeDeclaration } from '../lib/player/decode-declaration';
 import initAsyncView from '../lib/asyncView';
 import loadAsyncView from '../lib/loadAsyncView';
 import toast from '../lib/toast';
+import { initDemoMenu } from '../lib/demoMenu';
 
 // Lang switcher: flip <html lang> synchronously on click — before the
 // async-target fetch starts — so any client-side code reading
@@ -115,6 +116,10 @@ document.addEventListener('click', (e) => {
 // and it cannot throw: nothing in it may stop the two lines below.
 initDecodeDeclaration(window, document);
 initTurnstileAction();
+// A click outside an open <details data-demo-menu> and Esc close it: the
+// home page's demo menu, the rename/delete menus of /lib/collections. Here,
+// once for every page, as main is swapped in from page to page.
+initDemoMenu(window);
 bindAsync({
     async fetch(f, url, fetchParams) {
         showProgress();

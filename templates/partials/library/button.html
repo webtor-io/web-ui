@@ -38,20 +38,25 @@
         </a>
     {{ end }}
 </div>
+{{ end }}
 {{/* "To collection" (design library-collections-2026-12-12 §5.1): only for
      a row of the viewer's library (ExtendedResource.Collect is nil
-     otherwise). A name from the list or a new one, which creates the
-     collection; under it a chip per collection holding the resource, its
-     x taking it out of that collection and nothing else. Last in the row,
-     on a line of its own. Plain forms with _csrf: they work without JS. */}}
+     otherwise), one's own upload too (§4.4). A name from the list or a new
+     one, which creates the collection; under it a chip per collection
+     holding the resource, its x taking it out of that collection and
+     nothing else. Last in the row, on a line of its own; on a phone the
+     field has its line and the button the next, as the row's other
+     buttons, full width: beside a long "To collection" (fr, nl) the field
+     was 100px. A refused name comes back in the field. Plain forms with
+     _csrf: they work without JS. */}}
 {{ with .Data.Collect }}
 <div class="order-last basis-full min-w-0">
-    <form class="flex gap-2 sm:max-w-md" method="post" enctype="multipart/form-data" action="{{ langPath $.Ctx.Lang "/lib/collections/add" }}" data-async-target="#library-button" data-async-push-state="false">
+    <form class="flex flex-wrap gap-2 sm:max-w-md" method="post" enctype="multipart/form-data" action="{{ langPath $.Ctx.Lang "/lib/collections/add" }}" data-async-target="#library-button" data-async-push-state="false">
         <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
         <input type="hidden" name="resource_id" value="{{ $.Data.ID }}" />
-        <input type="text" name="name" list="collect-names" required autocomplete="off" class="input input-sm max-sm:h-11 flex-1 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Ctx.Lang "library.collections.name" }}" aria-label="{{ t $.Ctx.Lang "library.collections.name" }}" />
+        <input type="text" name="name" value="{{ .Name }}" list="collect-names" required autocomplete="off" class="input input-sm max-sm:h-11 flex-1 max-sm:basis-full min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Ctx.Lang "library.collections.name" }}" aria-label="{{ t $.Ctx.Lang "library.collections.name" }}" />
         <datalist id="collect-names">{{ range .All }}<option value="{{ .Name }}"></option>{{ end }}</datalist>
-        <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap">
+        <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap max-sm:grow">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 10.5v6m3-3H9m4.06-7.19-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
             </svg>
@@ -77,6 +82,5 @@
     </ul>
     {{ end }}
 </div>
-{{ end }}
 {{ end }}
 {{ end }}

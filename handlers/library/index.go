@@ -50,6 +50,9 @@ type IndexData struct {
 	// open one (?c=), nil on the list and on the other tabs.
 	Collections []*models.Collection
 	Collection  *models.Collection
+	// RefusedName is the name a refused "new collection" brings back to
+	// its field (collections.go keepRefusedName).
+	RefusedName string
 }
 
 // VaultState is the state of the user's pledge on the resource ("saved",
@@ -311,9 +314,13 @@ func (s *Handler) index(c *gin.Context) {
 
 	wctx := web.NewContext(c)
 	indexData.Vault = s.vaultStates(ctx, wctx.Vault, u.ID)
-	// A failed "remove selected" comes back here with ?err= (remove.go).
+	// A failed "remove selected" comes back here with ?err= (remove.go), a
+	// refused collection name with the name as well.
 	if c.Query("status") == "error" {
 		wctx = wctx.WithErrKey(c.Query("err"))
+		if strings.HasPrefix(c.Query("from"), "/lib/collections/") {
+			indexData.RefusedName = c.Query("name")
+		}
 	}
 	s.tb.Build("library/index").HTML(http.StatusOK, wctx.WithData(indexData))
 }

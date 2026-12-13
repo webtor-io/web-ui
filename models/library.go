@@ -173,6 +173,18 @@ func IsInLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID strin
 	return exists, nil
 }
 
+// CountLibraryRows says how many of rIDs are rows of the user's library.
+func CountLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, rIDs []string) (int, error) {
+	n, err := db.Model((*Library)(nil)).
+		Context(ctx).
+		Where("user_id = ? AND resource_id = ANY(?::text[])", uID, pg.Array(rIDs)).
+		Count()
+	if err != nil {
+		return 0, errors.Wrap(err, "failed to count library rows")
+	}
+	return n, nil
+}
+
 // GetLibraryByName finds a torrent of the user's library by its name, never an
 // upload or a link: it serves WebDAV torrents/, which shows neither.
 func GetLibraryByName(ctx context.Context, db *pg.DB, uID uuid.UUID, name string) (*Library, error) {

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-contrib/multitemplate"
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
@@ -25,6 +26,7 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
+	tmpl "github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -33,6 +35,7 @@ import (
 type collectionsEnv struct {
 	db       *pg.DB
 	me, them uuid.UUID
+	h        *Handler
 	r        *gin.Engine
 }
 
@@ -61,6 +64,7 @@ func newCollectionsEnv(t *testing.T) *collectionsEnv {
 	}
 	t.Cleanup(func() { _ = locales.Close() })
 	h := &Handler{pg: pgtest.CS(t, db)}
+	e.h = h
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(gin.Recovery(), i18n.GinMiddleware(i18n.New(locales.FS())), func(c *gin.Context) {
@@ -78,6 +82,31 @@ func newCollectionsEnv(t *testing.T) *collectionsEnv {
 	cg.POST("/remove", h.collectionRemove)
 	e.r = r
 	return e
+}
+
+// stubIndex gives the library page a view of what index hands it, in place
+// of the real templates and their helpers: [refused=IndexData.RefusedName]
+// [err=the context's ErrKey].
+func (e *collectionsEnv) stubIndex(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	view := filepath.Join(dir, "templates/views/library/index.html")
+	for _, d := range []string{filepath.Dir(view), filepath.Join(dir, "templates/partials")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(view, []byte(`[refused={{ .Data.RefusedName }}][err={{ .ErrKey }}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	re := multitemplate.NewRenderer()
+	e.r.HTMLRender = re
+	tm := tmpl.NewManager[*web.Context](re)
+	e.h.tb = tm.MustRegisterViews("library/*")
+	if err := tm.Init(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // collection makes u's collection name holding ids.
@@ -141,9 +170,14 @@ func (e *collectionsEnv) itemsOf(t *testing.T, id uuid.UUID) []string {
 	return ids
 }
 
-// Someone else's collection is not found on every route, as an unknown one
-// and a c that is no id: 404, and the collection, its name and its items as
-// they were. Not 403: an id must not tell that it exists.
+// Someone else's collection is not found, as an unknown one and a c that is
+// no id: 404 on the page, rename and delete, and the collection, its name
+// and its items as they were. Not 403: an id must not tell that it exists.
+// Remove answers all three alike too, but as for a collection that does not
+// hold the rows: a success that removes nothing. Its chip's form targets
+// #library-button, and a 404 there swapped in the error page's empty
+// fragment: the library button and the whole form were gone, without a
+// word, when the chip's collection had been deleted in another tab.
 func TestCollectionOfSomeoneElseIsNotFound(t *testing.T) {
 	e := newCollectionsEnv(t)
 	theirs := e.collection(t, e.them, "Theirs", testTorrent)
@@ -162,11 +196,17 @@ func TestCollectionOfSomeoneElseIsNotFound(t *testing.T) {
 			}{
 				{"/lib/collections/rename", url.Values{"c": {c.id}, "name": {"Mine"}}},
 				{"/lib/collections/delete", url.Values{"c": {c.id}}},
-				{"/lib/collections/remove", url.Values{"c": {c.id}, "resource_id": {testTorrent}}},
 			} {
 				if w := e.post(t, p.path, p.form, "/lib/collections"); w.Code != http.StatusNotFound {
 					t.Errorf("POST %s: status %d, want 404", p.path, w.Code)
 				}
+			}
+			w := e.post(t, "/lib/collections/remove", url.Values{"c": {c.id}, "resource_id": {testTorrent}}, "/"+testTorrent, "X-Requested-With", "XMLHttpRequest")
+			if w.Code != http.StatusFound {
+				t.Fatalf("POST /lib/collections/remove: status %d, want a redirect back to the page", w.Code)
+			}
+			if path, q := redirect(t, w); path != "/"+testTorrent || q.Get("status") != "success" {
+				t.Errorf("POST /lib/collections/remove: redirect %s?%s, want success back to the resource page", path, q.Encode())
 			}
 		})
 	}
@@ -212,6 +252,33 @@ func TestCollectionAddByName(t *testing.T) {
 	cols, err := models.ListCollections(context.Background(), e.db, e.me)
 	if err != nil || len(cols) != 1 || cols[0].Name != "Watch later" || cols[0].ItemsCount != 2 {
 		t.Fatalf("collections %+v, %v; want one, Watch later, with 2 items", cols, err)
+	}
+}
+
+// "To collection" of rows no longer in the library (removed in another tab,
+// by WebDAV, by a purge, since the page was drawn) says so and creates
+// nothing: it answered "Added to collection" and left an empty collection.
+// Rows already in the collection are no such case: nothing is new, and that
+// is a success.
+func TestCollectionAddOfRowsGoneFromTheLibrary(t *testing.T) {
+	e := newCollectionsEnv(t)
+	if err := models.RemoveFromLibrary(context.Background(), e.db, e.me, testTorrent); err != nil {
+		t.Fatal(err)
+	}
+	_, q := redirect(t, e.post(t, "/lib/collections/add", url.Values{"name": {"Kids"}, "resource_id": {testTorrent}}, "/"+testTorrent))
+	if q.Get("status") != "error" || q.Get("err") != "error.not_found" {
+		t.Errorf("a row gone: %s, want error error.not_found", q.Encode())
+	}
+	if cols, err := models.ListCollections(context.Background(), e.db, e.me); err != nil || len(cols) != 0 {
+		t.Errorf("collections %+v, %v; want none created", cols, err)
+	}
+	mine := e.collection(t, e.me, "Mine", testClip)
+	_, q = redirect(t, e.post(t, "/lib/collections/add", url.Values{"name": {"Mine"}, "resource_id": {testClip}}, "/"+testClip))
+	if q.Get("status") != "success" {
+		t.Errorf("a row already in the collection: %s, want success", q.Encode())
+	}
+	if items := e.itemsOf(t, mine.ID); len(items) != 1 || items[0] != testClip {
+		t.Errorf("items %v, want [%s]", items, testClip)
 	}
 }
 
@@ -274,6 +341,46 @@ func TestCollectionErrorsSayWhy(t *testing.T) {
 	}
 }
 
+// A refused name comes back in ?name= to the field it was typed in, on the
+// list ("new") and on a resource page ("add"): it was emptied, and "Season
+// 1." meant typing it all again to drop the dot. Not from "rename": that
+// would fill the list's field for a new collection. Not past 256 bytes, what
+// 64 runes can be: a redirect that long is not worth it.
+func TestCollectionRefusedNameComesBack(t *testing.T) {
+	e := newCollectionsEnv(t)
+	other := e.collection(t, e.me, "Other")
+	e.collection(t, e.me, "Taken")
+	for _, c := range []struct {
+		path, back string
+		form       url.Values
+		want       string
+	}{
+		{"/lib/collections/new", "/lib/collections", url.Values{"name": {" Season 1. "}}, "Season 1."},
+		{"/lib/collections/add", "/" + testTorrent, url.Values{"name": {"a/b"}, "resource_id": {testTorrent}}, "a/b"},
+		{"/lib/collections/rename", "/lib/collections", url.Values{"c": {other.ID.String()}, "name": {"TAKEN"}}, ""},
+		{"/lib/collections/new", "/lib/collections", url.Values{"name": {strings.Repeat("я", 129)}}, ""},
+	} {
+		_, q := redirect(t, e.post(t, c.path, c.form, c.back))
+		if q.Get("status") != "error" || q.Get("name") != c.want {
+			t.Errorf("%s %.40q: status %s, name %q; want error and %q", c.path, c.form.Get("name"), q.Get("status"), q.Get("name"), c.want)
+		}
+	}
+	refused := collectionsPage(t, &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeCollections}, RefusedName: "Season 1."}, "library.collections.err.edge")
+	if !strings.Contains(refused, `<input type="text" name="name" value="Season 1." required`) {
+		t.Error("the list's field does not have the refused name")
+	}
+	// Last: it leaves the test in a directory of its own.
+	e.stubIndex(t)
+	w := e.get(t, "/lib/collections?status=error&err=library.collections.err.edge&from=/lib/collections/new&name=Season+1.")
+	if body := w.Body.String(); w.Code != http.StatusOK || body != "[refused=Season 1.][err=library.collections.err.edge]" {
+		t.Errorf("the list after a refusal: %d %q", w.Code, body)
+	}
+	w = e.get(t, "/lib/collections?status=error&err=error.unknown&from=/lib/remove&name=Season+1.")
+	if body := w.Body.String(); body != "[refused=][err=error.unknown]" {
+		t.Errorf("another form's refusal: %q, want no name", body)
+	}
+}
+
 // collectionsPage renders the library page of data as /lib/collections, the
 // session's CSRF token "tok".
 func collectionsPage(t *testing.T, data *IndexData, errKey string) string {
@@ -329,6 +436,32 @@ func TestCollectionsListRenders(t *testing.T) {
 	if !strings.Contains(refused, `<p role="alert" class="text-sm text-error mb-3 max-sm:mt-3">You have 100 collections`) {
 		t.Error("the limit's reason is not shown")
 	}
+	// Left open, a row's menu lay over the next rows' buttons: a click
+	// outside and Esc close it (lib/demoMenu.js, wired by app/layout.js).
+	if n := strings.Count(out, `<details class="dropdown dropdown-end" data-demo-menu>`); n != 2 {
+		t.Errorf("%d menus that close from outside, want 2", n)
+	}
+}
+
+// An empty library has no menu, unless there are collections: they outlive
+// their rows, and without the menu nothing led to them -- no way to see,
+// rename or delete one short of typing /lib/collections.
+func TestEmptyLibraryWithCollectionsHasTheMenu(t *testing.T) {
+	kids := &models.Collection{ID: uuid.NewV4(), Name: "Kids"}
+	for _, c := range []struct {
+		name string
+		data *IndexData
+		menu bool
+	}{
+		{"no collections", &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}}, false},
+		{"all", &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}, Collections: []*models.Collection{kids}}, true},
+		{"collections", &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeCollections}, Collections: []*models.Collection{kids}}, true},
+	} {
+		out := collectionsPage(t, c.data, "")
+		if got := strings.Contains(out, `href="/lib/collections"`); got != c.menu {
+			t.Errorf("%s: a link to the collections %v, want %v", c.name, got, c.menu)
+		}
+	}
 }
 
 // The limit's text in every locale says the limit there is.
@@ -348,6 +481,31 @@ func TestCollectionLimitTextSaysTheLimit(t *testing.T) {
 		}
 		if s, _ := m["library.collections.err.limit"].(string); !strings.Contains(s, strconv.Itoa(models.CollectionLimit)) {
 			t.Errorf("%s: %q does not say %d", f, s, models.CollectionLimit)
+		}
+	}
+}
+
+// The empty collection's hint names the button to press: in every locale it
+// quotes "To collection" as it is translated (no-break spaces aside).
+func TestCollectionHintQuotesTheButton(t *testing.T) {
+	files, err := filepath.Glob("../../locales/*.json")
+	if err != nil || len(files) != 12 {
+		t.Fatalf("locales %v, %v", files, err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		sp := strings.NewReplacer("\u00a0", " ").Replace
+		label, _ := m["library.collections.toCollection"].(string)
+		hint, _ := m["library.collections.emptyCollectionHint"].(string)
+		if label == "" || !strings.Contains(sp(hint), sp(label)) {
+			t.Errorf("%s: %q does not quote %q", f, hint, label)
 		}
 	}
 }

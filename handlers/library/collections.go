@@ -2,6 +2,7 @@ package library
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -25,7 +26,8 @@ import (
 // form was on (web.RedirectWithSuccess*, X-Return-Url). The forms also work
 // without JS: they carry _csrf, and returnTo stands in for the header the
 // browser then does not send. A collection that is not the user's -- someone
-// else's or none -- is 404, the same for both (notFound).
+// else's or none -- is the same for both: 404 on rename and delete
+// (notFound), nothing to take out on remove.
 
 // collectionErrKeys are the reasons the page gives for a refused name or a
 // full list, by the model's errors.
@@ -51,6 +53,21 @@ func redirectWithCollectionErr(c *gin.Context, err error) {
 		}
 	}
 	web.RedirectWithError(c, err)
+}
+
+// keepRefusedName brings a refused name back to the form's page in ?name=
+// (CollectForm.Name, IndexData.RefusedName), so that fixing one character is
+// not typing it all again. Only what a name can be in bytes: a longer paste
+// is not worth a redirect header too long for the proxy in front.
+func keepRefusedName(c *gin.Context, name string) {
+	u, err := url.Parse(c.GetHeader("X-Return-Url"))
+	if err != nil || name == "" || len(name) > 4*64 { // 64 runes of 4 bytes at most
+		return
+	}
+	q := u.Query()
+	q.Set("name", name)
+	u.RawQuery = q.Encode()
+	c.Request.Header.Set("X-Return-Url", u.String())
 }
 
 // notFound answers an unknown collection and someone else's alike: 404 and
@@ -105,8 +122,10 @@ func (s *Handler) collectionNew(c *gin.Context) {
 		return
 	}
 	returnTo(c, "/lib/collections")
-	_, created, err := models.CreateCollection(c.Request.Context(), db, u.ID, formName(c))
+	name := formName(c)
+	_, created, err := models.CreateCollection(c.Request.Context(), db, u.ID, name)
 	if err != nil {
+		keepRefusedName(c, name)
 		redirectWithCollectionErr(c, err)
 		return
 	}
@@ -171,8 +190,23 @@ func (s *Handler) collectionAdd(c *gin.Context) {
 		returnTo(c, "/"+rIDs[0])
 	}
 	ctx := c.Request.Context()
-	col, created, err := models.CreateCollection(ctx, db, u.ID, formName(c))
+	// None of the rows is in the library any more (gone in another tab, by
+	// WebDAV, by a purge since the page was drawn): nothing would go in, so
+	// say so, and leave no new empty collection behind. Not "nothing was
+	// added": rows already in the collection are a success.
+	n, err := models.CountLibraryRows(ctx, db, u.ID, rIDs)
 	if err != nil {
+		web.RedirectWithError(c, err)
+		return
+	}
+	if n == 0 {
+		web.RedirectWithError(c, web.NewUserError("error.not_found", errors.New("no row of the library to add")))
+		return
+	}
+	name := formName(c)
+	col, created, err := models.CreateCollection(ctx, db, u.ID, name)
+	if err != nil {
+		keepRefusedName(c, name)
 		redirectWithCollectionErr(c, err)
 		return
 	}
@@ -189,22 +223,13 @@ func (s *Handler) collectionAdd(c *gin.Context) {
 
 // collectionRemove takes the form's rows out of the user's collection c,
 // never out of the library: the resource page's chip and select mode in a
-// collection.
+// collection. A c that is not the user's (deleted in another tab, someone
+// else's, none) has nothing of theirs in it: the redirect re-renders the
+// form's block without the chip, where a 404 would leave #library-button
+// empty (an async swap of the error page's blank fragment).
 func (s *Handler) collectionRemove(c *gin.Context) {
 	u, db := s.collectionUser(c)
 	if u == nil {
-		return
-	}
-	ctx := c.Request.Context()
-	// RemoveCollectionItems of someone else's collection removes nothing
-	// and says so as for a row not in it: the owner is checked first.
-	col, err := models.GetCollection(ctx, db, u.ID, formCollectionID(c))
-	if err != nil {
-		web.RedirectWithError(c, err)
-		return
-	}
-	if col == nil {
-		notFound(c)
 		return
 	}
 	rIDs, err := web.FormBulkIDs(c)
@@ -215,7 +240,8 @@ func (s *Handler) collectionRemove(c *gin.Context) {
 	if len(rIDs) == 1 {
 		returnTo(c, "/"+rIDs[0])
 	}
-	if _, err := models.RemoveCollectionItems(ctx, db, u.ID, col.ID, rIDs); err != nil {
+	// Scoped to the user's own collection by the model.
+	if _, err := models.RemoveCollectionItems(c.Request.Context(), db, u.ID, formCollectionID(c), rIDs); err != nil {
 		web.RedirectWithError(c, err)
 		return
 	}
