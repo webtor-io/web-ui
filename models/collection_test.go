@@ -317,6 +317,20 @@ func TestCollections(t *testing.T) {
 		if got := itemCounts(t, db, b); !reflect.DeepEqual(got, map[string]int{"Kids": 0}) {
 			t.Errorf("b's collections: %v", got)
 		}
+		// The export's read: each user's items alone.
+		for uid, want := range map[uuid.UUID][]string{a: {shared}, b: nil} {
+			items, err := ListAllCollectionItems(ctx, db, uid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, it := range items {
+				got = append(got, it.ResourceID)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("all items of %v: %v, want %v", uid, got, want)
+			}
+		}
 	})
 
 	// Design test 5: a row leaving the library leaves every collection, by

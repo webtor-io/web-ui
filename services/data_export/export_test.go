@@ -1,0 +1,111 @@
+package data_export
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/go-pg/pg/v10"
+	uuid "github.com/satori/go.uuid"
+
+	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/models/pgtest"
+)
+
+// Design test 15 (library-collections-2026-12-12 §6, §5.7): the export
+// carries the user's collections, an empty one too, each with its rows in
+// the order they were put in, and nothing of another user's.
+func TestExportCollections(t *testing.T) {
+	ctx := context.Background()
+	db := pgtest.Start(t)
+	const r1, r2 = "4000000000000000000000000000000000000001", "4000000000000000000000000000000000000002"
+	var me, them uuid.UUID
+	for _, u := range []*uuid.UUID{&me, &them} {
+		if _, err := db.QueryOne(pg.Scan(u), `INSERT INTO "user" (email) VALUES (?) RETURNING user_id`, uuid.NewV4().String()+"@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []string{r1, r2} {
+			if _, err := db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 1, 1) ON CONFLICT DO NOTHING`, id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(`INSERT INTO library (user_id, resource_id, name) VALUES (?, ?, 'n')`, *u, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	create := func(uid uuid.UUID, name string, ids ...string) *models.Collection {
+		t.Helper()
+		c, _, err := models.CreateCollection(ctx, db, uid, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// One at a time, each a minute after the last: the order they
+		// were put in.
+		for i, id := range ids {
+			if _, err := models.AddCollectionItems(ctx, db, uid, c.ID, []string{id}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(`UPDATE collection_item SET created_at = now() - make_interval(mins => ?) WHERE collection_id = ? AND resource_id = ?`, 10-i, c.ID, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return c
+	}
+	kids := create(me, "Kids", r2, r1)
+	create(me, "Empty")
+	create(them, "Theirs", r1)
+
+	exp, err := Build(ctx, db, &models.User{UserID: me})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(exp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var top struct {
+		Collections []map[string]json.RawMessage `json:"collections"`
+	}
+	if err := json.Unmarshal(b, &top); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range top.Collections {
+		keys := make([]string, 0, len(c))
+		for k := range c {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		if want := []string{"created_at", "id", "items", "name"}; !reflect.DeepEqual(keys, want) {
+			t.Errorf("a collection's fields: %v, want %v", keys, want)
+		}
+		var name string
+		_ = json.Unmarshal(c["name"], &name)
+		names = append(names, name)
+	}
+	// By name; the other user's never.
+	if !reflect.DeepEqual(names, []string{"Empty", "Kids"}) {
+		t.Fatalf("collections: %v, want Empty, Kids", names)
+	}
+	if got := string(top.Collections[0]["items"]); got != "[]" {
+		t.Errorf("the empty collection's items: %s, want []", got)
+	}
+	var id string
+	var items []struct {
+		ResourceID string    `json:"resource_id"`
+		AddedAt    time.Time `json:"added_at"`
+	}
+	_ = json.Unmarshal(top.Collections[1]["id"], &id)
+	if err := json.Unmarshal(top.Collections[1]["items"], &items); err != nil {
+		t.Fatal(err)
+	}
+	if id != kids.ID.String() {
+		t.Errorf("Kids' id: %s, want %s", id, kids.ID)
+	}
+	if len(items) != 2 || items[0].ResourceID != r2 || items[1].ResourceID != r1 || !items[0].AddedAt.Before(items[1].AddedAt) {
+		t.Errorf("Kids' items: %+v, want r2, then r1", items)
+	}
+}

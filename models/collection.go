@@ -230,3 +230,28 @@ func CollectionsOf(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID str
 	}
 	return list, nil
 }
+
+// CollectionItem is one row of the user's library in one of their
+// collections; CreatedAt is when it was put there.
+type CollectionItem struct {
+	tableName struct{} `pg:"collection_item"`
+
+	CollectionID uuid.UUID `pg:"collection_id,pk,type:uuid"`
+	ResourceID   string    `pg:"resource_id,pk"`
+	CreatedAt    time.Time `pg:"created_at"`
+}
+
+// ListAllCollectionItems lists the items of every collection of the user,
+// in the order they were put in: the data export (services/data_export).
+func ListAllCollectionItems(ctx context.Context, db *pg.DB, uID uuid.UUID) ([]*CollectionItem, error) {
+	var list []*CollectionItem
+	err := db.Model(&list).
+		Context(ctx).
+		Where("user_id = ?", uID).
+		OrderExpr("created_at ASC, resource_id ASC").
+		Select()
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to list collection items")
+	}
+	return list, nil
+}

@@ -341,12 +341,20 @@ link; NULL for a torrent and an upload. The host is never an address
   pod's restart retries. If it keeps failing, deploy at a quiet hour (22–03
   UTC). `TestLinkColumnsGiveUpOnALock` holds it.
 
-## Collections: the data
+## Collections
 
 A collection (migration 81, `models/collection.go`) is a user's private,
-flat set of library rows; a row may be in any number of them (design §4,
-owner decisions of 2026-12-12). No sharing of any kind. The site's pages:
-the next section.
+flat set of library rows; a row may be in any number of them, and an item
+is a whole row: a torrent, an upload or a link, never one file of it
+(design library-collections-2026-12-12 §4, owner decisions of 2026-12-12).
+Free on the site for every signed-in user, 100 collections at most. No
+sharing of any kind: no link to a collection, no public page; someone
+else's collection is a 404 like one that does not exist. Built in Phase 2:
+the data, the site, the export and the metric. WebDAV's `collections/`
+(Phase 3), S3's bucket (Phase 4) and the JSON API (Phase 5) are not, and no
+route of theirs knows collections yet.
+
+### The data
 
 - **Tables.** `collection` (`collection_id`, `user_id`, `name`, `name_key`,
   `created_at`; unique `(user_id, name_key)`) and `collection_item`
@@ -378,15 +386,39 @@ the next section.
   `ErrCollectionNameTaken`), `DeleteCollection`, `AddCollectionItems`
   (only IDs that are rows of the user's library, into the user's own
   collection; says how many were new), `RemoveCollectionItems`,
-  `CollectionsOf` (the resource page's chips) and `GetCollectionRows`
+  `CollectionsOf` (the resource page's chips), `GetCollectionRows`
   (`GetLibraryRows` of one collection, `HasPicture` included; "added" is
-  when the row was put in the collection).
+  when the row was put in the collection) and `ListAllCollectionItems`
+  (every item of the user, for the export).
 - Tests: `models/collection_test.go` (`TestCollectionName`: every rule;
   `TestCollections`: create and its limit, rename keeps items, rows and
-  sorts, another user's collection never reachable, removal and purge
-  clear items, deletes keep the library and the upload's reserve).
+  sorts, another user's collection never reachable and its items never
+  listed, removal and purge clear items, deletes keep the library and the
+  upload's reserve), `migrations/up_test.go`
+  (`TestCollectionsGiveUpOnALock`).
 
-## Collections: the site
+### Lifecycle
+
+No code of its own (design §4.4): the foreign keys do it, and what holds
+today is this.
+
+| Event | Collections | By |
+|---|---|---|
+| A row leaves the library: "Remove" on the site, the JSON API, WebDAV/S3 `torrents/` | its items go | `collection_item_library_fk`, every path ends in a `library` DELETE (`RemoveFromLibrary`) |
+| A ban, the stoplist, a rightholder's complaint | its items go, without a word, as the library row does | `PurgeResourceByID` |
+| One's own upload deleted | its items go | `/upload/delete` → `RemoveFromLibrary` |
+| The account deleted | all go: `user → library → collection_item`, `user → collection` | `collection_user_fk` |
+| An upload's files gone | the row stays, muted, in the collection too | `annotateGone` (`rowItems`) |
+| One's own upload | can be put in, by select mode on any tab that lists it (its resource page has no library button, so no form); taking it out of a collection leaves the upload | `RemoveCollectionItems` |
+| A new version of a link | the item keeps the old ID, as the library does | — |
+| A collection deleted | only its items | `collection_item_collection_fk` |
+| Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows` |
+
+An item needs its library row (the foreign key, and `AddCollectionItems`
+joins the user's library), so a collection reaches nothing its owner could
+not open from the library: with `USE_DIRECT_LINKS=false` no access widens.
+
+### The site
 
 The third group of the menu, "Collections" (`SectionTypeCollections`,
 `/lib/collections`), free for every signed-in user (design §5.1). While the
@@ -438,7 +470,14 @@ library is empty both menu rows are hidden, as on every tab.
   `X-Return-Url` (a plain form post sends none) the redirect goes to
   `/lib/collections`, or, for one id, to the resource's page, in the
   page's language. Select mode needs JS, as on every tab.
-- **Metric** `webui_collection_ops_total{surface="site", op}` (docs/metrics.md).
+- **Metric** `webui_collection_ops_total{surface="site", op}`
+  (`services/metrics`, docs/metrics.md): `list` per view of the list or
+  of one collection, `create` (also by a new name in "To collection"),
+  `rename`, `delete`, `add`, `remove`, counted on success only. All six
+  series exist at 0 from the start (`TestCollectionOpsExistAtZeroAndAreBounded`). WebDAV, S3 and the API add their
+  `surface` when they come. Design §5.7 wants it for the Stremio trigger
+  and for WebDAV's GET+PUT decision, which `webui_http_requests_total`
+  cannot tell apart.
 - Tests: `handlers/library/collections_test.go` (404 for someone else's
   collection on every route, remove keeps the library, add by name, the
   no-JS redirects, the reasons, the list, the collection page and its
@@ -446,3 +485,14 @@ library is empty both menu rows are hidden, as on every tab.
   (the form only on a library row that is not an upload; the form's
   markup), `TestLibraryMenuGroupFromSection`,
   `assets/src/js/lib/bulkCollect.test.js`.
+
+### Export
+
+`/profile/export` has `collections` (`services/data_export`,
+docs/data_export.md): every collection, an empty one with `items: []`,
+`{id, name, created_at, items: [{resource_id, added_at}]}`, the items in
+the order they were put in; the privacy page says so (§1.2, §5). Two reads
+(`ListCollections`, `ListAllCollectionItems`); an item of a collection
+created between them waits for the next export.
+`TestExportCollections` (design test 15: fields, an empty collection,
+order, nothing of another user's).
