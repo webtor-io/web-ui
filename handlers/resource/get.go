@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/webtor-io/web-ui/handlers/common"
@@ -219,6 +220,35 @@ type ExtendedResource struct {
 	InLibrary bool
 	// Link is rest-api's link field of a media link (nil for a torrent).
 	Link *api.ResourceLink
+	// Collect is the "To collection" form of library/button; nil, and no
+	// form, unless the resource is a row of the viewer's library -- their
+	// own upload included, whose page has no library button (design §4.4).
+	Collect *CollectForm
+}
+
+// CollectForm: All are the viewer's collections, the names the form offers;
+// In those that hold the resource, its chips. ErrKey is why the form's last
+// post was refused (a name, the limit), Name the name it refused, back in
+// the field.
+type CollectForm struct {
+	All    []*models.Collection
+	In     []*models.Collection
+	ErrKey string
+	Name   string
+}
+
+// collectForm reads the viewer's collections for the form. A failure costs
+// the form, not the page: it logs and returns nil.
+func collectForm(ctx context.Context, db *pg.DB, args *GetArgs) *CollectForm {
+	all, err := models.ListCollections(ctx, db, args.User.ID)
+	if err == nil {
+		var in []*models.Collection
+		if in, err = models.CollectionsOf(ctx, db, args.User.ID, args.ID); err == nil {
+			return &CollectForm{All: all, In: in}
+		}
+	}
+	log.WithError(err).Warn("failed to read collections for the resource page")
+	return nil
 }
 
 // ShownName is the name the header says: a clip's name is its post's title
@@ -331,6 +361,9 @@ func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, 
 			d.Resource.InLibrary, err = models.IsInLibrary(ctx, db, args.User.ID, d.Resource.ID)
 			if err != nil {
 				return nil, errors.Wrap(err, "failed to check if resource is in-library")
+			}
+			if d.Resource.InLibrary {
+				d.Resource.Collect = collectForm(ctx, db, args)
 			}
 		}
 		// Load enrichment data
@@ -633,6 +666,13 @@ func (s *Handler) get(c *gin.Context) {
 				d.VaultPledgeRemoveForm = vaultPledgeRemoveForm
 			}
 		}
+	}
+
+	// A refused "To collection" comes back with its reason and the name
+	// (handlers/library collections.go).
+	if f := d.Resource.Collect; f != nil && c.Query("status") == "error" && strings.HasPrefix(c.Query("from"), "/lib/collections/") {
+		f.ErrKey = c.Query("err")
+		f.Name = c.Query("name")
 	}
 
 	// Prepare rate modal if requested (via rate button or after marking watched).

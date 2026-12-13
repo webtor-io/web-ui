@@ -173,6 +173,18 @@ func IsInLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID strin
 	return exists, nil
 }
 
+// CountLibraryRows says how many of rIDs are rows of the user's library.
+func CountLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, rIDs []string) (int, error) {
+	n, err := db.Model((*Library)(nil)).
+		Context(ctx).
+		Where("user_id = ? AND resource_id = ANY(?::text[])", uID, pg.Array(rIDs)).
+		Count()
+	if err != nil {
+		return 0, errors.Wrap(err, "failed to count library rows")
+	}
+	return n, nil
+}
+
 // GetLibraryByName finds a torrent of the user's library by its name, never an
 // upload or a link: it serves WebDAV torrents/, which shows neither.
 func GetLibraryByName(ctx context.Context, db *pg.DB, uID uuid.UUID, name string) (*Library, error) {
@@ -364,17 +376,26 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCo
 // GetLibraryTorrentsList lists the user's rows of a kind for the JSON API,
 // WebDAV and the data export: HasPicture is not read.
 func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
-	return getLibraryList(ctx, db, uID, sort, kind, false)
+	return getLibraryList(ctx, db, uID, sort, kind, false, uuid.Nil)
 }
 
 // GetLibraryRows is GetLibraryTorrentsList for the library page's row lists,
 // with HasPicture: only the page shows pictures, so only it pays for
 // hasPicture's probes.
 func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
-	return getLibraryList(ctx, db, uID, sort, kind, true)
+	return getLibraryList(ctx, db, uID, sort, kind, true, uuid.Nil)
 }
 
-func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool) ([]*Library, error) {
+// GetCollectionRows is GetLibraryRows of the rows in the user's collection
+// collectionID; someone else's collection has none. Added sorts by when a
+// row was put in the collection.
+func GetCollectionRows(ctx context.Context, db *pg.DB, uID, collectionID uuid.UUID, sort SortType) ([]*Library, error) {
+	return getLibraryList(ctx, db, uID, sort, LibraryAll, true, collectionID)
+}
+
+// getLibraryList lists the user's rows of kind; with a collection other than
+// uuid.Nil, only that collection's.
+func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool, collection uuid.UUID) ([]*Library, error) {
 	var list []*Library
 
 	query := db.Model(&list).
@@ -382,6 +403,13 @@ func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType
 		Where("library.user_id = ?", uID).
 		Relation("Torrent").
 		Relation("ResourceMetadata.is_adult")
+	added := "library.created_at DESC"
+	if collection != uuid.Nil {
+		// A join, not EXISTS: the item's created_at is the sort. One item
+		// per row at most (collection_item_pk).
+		query.Join("JOIN collection_item AS ci ON ci.user_id = library.user_id AND ci.resource_id = library.resource_id AND ci.collection_id = ?", collection)
+		added = "ci.created_at DESC, library.created_at DESC"
+	}
 	if pictures {
 		// The model's own columns, not library.*: go-pg fails a select on a
 		// column the struct lacks, so a column a migration adds before the
@@ -413,7 +441,7 @@ func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType
 	case SortTypeRecentlyAdded:
 		fallthrough
 	default:
-		query.OrderExpr("library.created_at DESC")
+		query.OrderExpr(added)
 	}
 
 	err := query.Select()

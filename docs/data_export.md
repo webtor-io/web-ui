@@ -29,6 +29,7 @@ breaks consumers.
   "generated_at": "2026-05-17T12:34:56Z",
   "user": { "user_id": "...", "email": "...", "tier": "...", ... },
   "library": [...],
+  "collections": [...],
   "upload_reserves": [...],
   "watch_history": [...],
   "movie_statuses": [...],
@@ -51,8 +52,9 @@ breaks consumers.
 }
 ```
 
-Empty collections are emitted as `[]` (not omitted) so consumers can detect
-"feature exists, user has nothing" vs "feature not in this schema version".
+Empty lists are emitted as `[]` (not omitted) so consumers can detect
+"feature exists, user has nothing" vs "feature not in this schema version";
+so is the `items` of a collection that holds nothing.
 Optional sub-objects (`stremio_settings`, `user_settings`, `vault`) are
 omitted entirely when the user has never used the feature.
 
@@ -62,6 +64,7 @@ omitted entirely when the user has never used the feature.
 | --------------------- | ------------------------------------------------------------------ |
 | `user`                | `models.User` (via `GetUserByID`)                                  |
 | `library`             | `models.GetLibraryTorrentsList` (with `TorrentResource` join)      |
+| `collections`         | `models.ListCollections` and `models.ListAllCollectionItems` (migration 81): `{id, name, created_at, items: [{resource_id, added_at}]}`, by name (case ignored), the items in the order they were put in; `added_at` is when the row went into that collection, `library[].added_at` when it went into the library. Every collection the user has, an empty one with `items: []` |
 | `upload_reserves`     | `models.ListAllUploadReserves`: the quota each of the account's uploads holds, `{resource_id, reserved_bytes, write_until, gone_at}` |
 | `watch_history`       | `models.ListAllWatchHistory`                                       |
 | `movie_statuses`      | `models.ListAllMovieStatuses`                                      |

@@ -1,6 +1,8 @@
 import av from '../lib/av';
 
-// "Remove selected" on the library and Vault pages (partials/bulk_select.html).
+// "Remove selected" on the library and Vault pages (partials/bulk_select.html),
+// and on the library's tabs "To collection" (#bulk-collect,
+// partials/library/collections.html), which sends the same ids.
 // Select mode is the data-bulk-on attribute on this view's root; the markup
 // shows and hides itself from it. The boxes carry no name: the selection goes
 // as one comma-joined field (a multipart part per box is cut off at 1000
@@ -23,6 +25,7 @@ av(function () {
     const submit = form.querySelector('.js-bulk-submit');
     const count = form.querySelector('.js-bulk-count');
     const ids = form.querySelector('.js-bulk-ids');
+    const collect = root.querySelector('#bulk-collect');
     const sel = new Set();
     const boxes = () => root.querySelectorAll('input.js-bulk-box:not(:disabled)');
 
@@ -36,6 +39,10 @@ av(function () {
         ids.value = [...sel].join(',');
         submit.disabled = sel.size === 0;
         count.textContent = sel.size ? ` (${sel.size})` : '';
+        if (collect) {
+            collect.querySelector('.js-bulk-ids').value = ids.value;
+            collect.querySelector('.js-bulk-submit').disabled = submit.disabled;
+        }
     }
     function setMode(on) {
         root.toggleAttribute('data-bulk-on', on);
@@ -79,6 +86,12 @@ av(function () {
             return;
         }
         if (window.umami) window.umami.track('bulk-remove', { path: submit.dataset.path, count: sel.size });
+    });
+    // Nothing to confirm: nothing leaves the library or a collection. The
+    // event goes with the submit, which the browser sends only once a name
+    // is typed (required).
+    if (collect) collect.addEventListener('submit', () => {
+        if (window.umami) window.umami.track('bulk-collect', { count: sel.size });
     });
     const onSwap = (e) => {
         const t = e.detail && e.detail.target;

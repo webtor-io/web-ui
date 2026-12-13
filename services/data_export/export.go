@@ -29,6 +29,7 @@ type Export struct {
 	GeneratedAt      time.Time           `json:"generated_at"`
 	User             UserData            `json:"user"`
 	Library          []LibraryItem       `json:"library"`
+	Collections      []CollectionItem    `json:"collections"`
 	UploadReserves   []UploadReserveItem `json:"upload_reserves"`
 	WatchHistory     []WatchHistoryItem  `json:"watch_history"`
 	MovieStatuses    []MovieStatusItem   `json:"movie_statuses"`
@@ -81,6 +82,22 @@ type LibraryItem struct {
 	SizeBytes   int64     `json:"size_bytes,omitempty"`
 	FileCount   int       `json:"file_count,omitempty"`
 	AddedAt     time.Time `json:"added_at"`
+}
+
+// CollectionItem is one collection: its name and the library rows in it, in
+// the order they were put in.
+type CollectionItem struct {
+	ID        uuid.UUID           `json:"id"`
+	Name      string              `json:"name"`
+	CreatedAt time.Time           `json:"created_at"`
+	Items     []CollectionRowItem `json:"items"`
+}
+
+// CollectionRowItem is a library row in a collection (library[].resource_id)
+// and when it was put there.
+type CollectionRowItem struct {
+	ResourceID string    `json:"resource_id"`
+	AddedAt    time.Time `json:"added_at"`
 }
 
 // UploadReserveItem is the space one of the account's uploads holds against
@@ -325,6 +342,9 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 	if err := exp.fillLibrary(ctx, db, u.UserID); err != nil {
 		return nil, err
 	}
+	if err := exp.fillCollections(ctx, db, u.UserID); err != nil {
+		return nil, err
+	}
 	if err := exp.fillUploadReserves(ctx, db, u.UserID); err != nil {
 		return nil, err
 	}
@@ -376,6 +396,40 @@ func (e *Export) fillLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID) erro
 			item.FileCount = l.Torrent.FileCount
 		}
 		e.Library = append(e.Library, item)
+	}
+	return nil
+}
+
+func (e *Export) fillCollections(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
+	cols, err := models.ListCollections(ctx, db, uID)
+	if err != nil {
+		return err
+	}
+	rows, err := models.ListAllCollectionItems(ctx, db, uID)
+	if err != nil {
+		return err
+	}
+	// Two reads: an item of a collection created between them belongs to
+	// no listed collection and waits for the next export.
+	items := make(map[uuid.UUID][]CollectionRowItem, len(cols))
+	for _, r := range rows {
+		items[r.CollectionID] = append(items[r.CollectionID], CollectionRowItem{
+			ResourceID: r.ResourceID,
+			AddedAt:    r.CreatedAt,
+		})
+	}
+	e.Collections = make([]CollectionItem, 0, len(cols))
+	for _, c := range cols {
+		it := items[c.ID]
+		if it == nil {
+			it = []CollectionRowItem{}
+		}
+		e.Collections = append(e.Collections, CollectionItem{
+			ID:        c.ID,
+			Name:      c.Name,
+			CreatedAt: c.CreatedAt,
+			Items:     it,
+		})
 	}
 	return nil
 }

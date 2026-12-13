@@ -86,16 +86,17 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
 
 - **Menu in two rows** (`templates/partials/library/menu.html`,
   `helpers.MakeMenu`). Row 1, `library/groups`: a segmented control
-  (`<nav class="join">`) with a segment per group ("Source", "Media";
-  `library.group.*`), no counts, above the sticky bar and not sticky itself;
+  (`<nav class="join">`) with a segment per group ("Source", "Media",
+  "Collections"; `library.group.*`), no counts, above the sticky bar and not sticky itself;
   a group leads to its first tab with rows (`IndexData.Count`), or to its
   first tab while none has any: Source to All, Media to Movies, or to
   Series, Clips or Other when Movies is empty. It is neutral and a size up
   from the tabs (`btn`, 40px): the open group is filled (`bg-w-card`), not
   purple, so purple marks only the open tab. Full width on a phone, segments
-  `flex-1 whitespace-nowrap` (two groups fit 360px in all 12 locales; three
-  were measured only with guessed "Collections" labels, so re-check when
-  `library.group.collections` lands); content width from `sm`. Row 2,
+  `flex-1 whitespace-nowrap` (the three groups fit 360px in all 12 locales,
+  measured 2026-12-13 with the shipped labels: no segment's text overflows;
+  the widest are tr "Koleksiyonlar", 125px of 336, and de "Sammlungen",
+  123px); content width from `sm`. Row 2,
   `library/menu`, inside the sticky bar: the tabs of the open tab's group (`btn-sm` pills), each with its count
   (`text-xs tabular-nums`), the open one `aria-current="page"`. **The group is derived from the section**: each
   section is in one group of `baseMenu`, and `MakeMenu` marks the group whose
@@ -398,3 +399,181 @@ link; NULL for a torrent and an upload. The host is never an address
   version stays 79 and `serve` exits with the error (it migrates first); the
   pod's restart retries. If it keeps failing, deploy at a quiet hour (22–03
   UTC). `TestLinkColumnsGiveUpOnALock` holds it.
+
+## Collections
+
+A collection (migration 81, `models/collection.go`) is a user's private,
+flat set of library rows; a row may be in any number of them, and an item
+is a whole row: a torrent, an upload or a link, never one file of it
+(design library-collections-2026-12-12 §4, owner decisions of 2026-12-12).
+Free on the site for every signed-in user, 100 collections at most. No
+sharing of any kind: no link to a collection, no public page; someone
+else's collection is a 404 like one that does not exist. Built in Phase 2:
+the data, the site, the export and the metric. WebDAV's `collections/`
+(Phase 3), S3's bucket (Phase 4) and the JSON API (Phase 5) are not, and no
+route of theirs knows collections yet.
+
+### The data
+
+- **Tables.** `collection` (`collection_id`, `user_id`, `name`, `name_key`,
+  `created_at`; unique `(user_id, name_key)`) and `collection_item`
+  (`collection_id`, `user_id`, `resource_id`, `created_at`; key
+  `(collection_id, resource_id)`). An item points at its collection by
+  `(collection_id, user_id)` and at its library row by `(user_id,
+  resource_id)`, so it never crosses users, and both cascade: a row leaving
+  the library by any path (remove, purge on a ban or the stoplist, the
+  account) leaves every collection, and a deleted collection takes only its
+  items. Nothing done to a collection touches `library`, `upload_reserve`
+  or any bytes. Migration 81 waits 3 s at most for its locks (its foreign
+  keys wait for writers of `library` and `"user"`, not readers), as 80
+  does; `TestCollectionsGiveUpOnALock` holds it.
+- **Names** (`models.CollectionName`, the one validator for every
+  surface): 1–64 runes after NFC; no `/`, `\` or control character, no
+  leading dot (so no `.` or `..`), no trailing dot or space. It does not
+  trim: the site and the API trim, WebDAV and S3 refuse. The stored name is
+  the NFC form; `name_key` is it lowercased in Go, not by SQL `lower()`,
+  whose result depends on the database's locale, so `kids` and `Kids` (and
+  NFD and NFC) are one collection. Each refusal is its own error
+  (`ErrCollectionNameEmpty`, `…Long`, `…Char`, `…Edge`) for the page to
+  give the reason.
+- **Calls.** `ListCollections` (by key, with `ItemsCount`),
+  `GetCollection` (nil for an unknown id and for someone else's alike),
+  `CreateCollection` (an existing key returns that collection, `created`
+  false; a new one past `CollectionLimit` = 100 is `ErrCollectionLimit`; two
+  creates racing at 99 can make 101), `RenameCollection` (a new case of
+  the same name renames and keeps the items; another collection's key is
+  `ErrCollectionNameTaken`), `DeleteCollection`, `AddCollectionItems`
+  (only IDs that are rows of the user's library, into the user's own
+  collection; says how many were new), `RemoveCollectionItems`,
+  `CollectionsOf` (the resource page's chips), `GetCollectionRows`
+  (`GetLibraryRows` of one collection, `HasPicture` included; "added" is
+  when the row was put in the collection) and `ListAllCollectionItems`
+  (every item of the user, for the export).
+- Tests: `models/collection_test.go` (`TestCollectionName`: every rule;
+  `TestCollections`: create and its limit, rename keeps items, rows and
+  sorts, another user's collection never reachable and its items never
+  listed, removal and purge clear items, deletes keep the library and the
+  upload's reserve), `migrations/up_test.go`
+  (`TestCollectionsGiveUpOnALock`).
+
+### Lifecycle
+
+No code of its own (design §4.4): the foreign keys do it, and what holds
+today is this.
+
+| Event | Collections | By |
+|---|---|---|
+| A row leaves the library: "Remove" on the site, the JSON API, WebDAV/S3 `torrents/` | its items go | `collection_item_library_fk`, every path ends in a `library` DELETE (`RemoveFromLibrary`) |
+| A ban, the stoplist, a rightholder's complaint | its items go, without a word, as the library row does | `PurgeResourceByID` |
+| One's own upload deleted | its items go, everyone's | `/upload/delete` → `PurgeResourceByID` (`RemoveFromLibrary` only for an upload that is not one's own, or with no reserve held for it) |
+| The account deleted | all go: `user → library → collection_item`, `user → collection` | `collection_user_fk` |
+| An upload's files gone | the row stays, muted, in the collection too | `annotateGone` (`rowItems`) |
+| One's own upload | can be put in, from its resource page (which has no library button, but has the form) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
+| A new version of a link | the item keeps the old ID, as the library does | — |
+| A collection deleted | only its items | `collection_item_collection_fk` |
+| Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows` |
+
+An item needs its library row (the foreign key, and `AddCollectionItems`
+joins the user's library), so a collection reaches nothing its owner could
+not open from the library: with `USE_DIRECT_LINKS=false` no access widens.
+
+### The site
+
+The third group of the menu, "Collections" (`SectionTypeCollections`,
+`/lib/collections`), free for every signed-in user (design §5.1). While the
+library is empty both menu rows are hidden, as on every tab, unless the
+user has collections: they outlive their rows (a removed row only leaves
+them), and the menu is the only way to see, rename or delete them.
+
+- **The list**, `/lib/collections` (`templates/partials/library/collections.html`):
+  a form for a new collection, then a row per collection (by key) with its
+  item count, opening it; rename and delete sit behind one `⋯` per row, a
+  `<details>` menu that opens without JS; with it a click outside and Esc
+  close it (`data-demo-menu`, `lib/demoMenu.js`, wired by `app/layout.js`
+  for every page): left open, its panel lay over the next rows' `⋯`.
+  Delete says first that the items stay in the library. With none: an empty state saying what collections
+  are. It does not mention WebDAV's `collections/` folder of design §5.1:
+  WebDAV comes in Phase 3, and until then the line would be false.
+- **One collection**, `/lib/collections?c=<id>`: its rows through
+  `library/list` and `torrent_list`, as a row tab lists them, sorted by
+  "added" (when the row was put in the collection) or by name. Row 2 of the
+  menu has two pills at most, "All collections" and the open one (its
+  name cut to the pill, whole in `title`), however many collections there
+  are. An unknown id, someone else's and a `c` that is no id are one 404:
+  `index` looks the id up among the user's own (`ListCollections`, read on
+  every tab anyway for `#bulk-collect`'s names), and an id never tells that
+  it exists.
+- **Select mode** in a collection posts to `/lib/collections/remove` with
+  the collection riding along (`<input name="c" form="bulk-remove">`): it
+  takes rows out of the collection, never out of the library, and says
+  so. On every other tab select mode adds `#bulk-collect` next to "Remove":
+  a name, typed or picked from a `<datalist>`, and "To collection", posting
+  the same ids (`app/bulk_select.js` fills both forms; no question asked,
+  nothing leaves anything; Umami `bulk-collect` with the count).
+- **The resource page** (`library/button`): on the page of a row of the
+  viewer's library, their own upload included (design §4.4; its page has
+  no library button, the form is outside that `uploadOwned` block;
+  `ExtendedResource.Collect`, set in `prepareGetData`; a failure to read
+  the collections costs the form, not the page), a field with the user's
+  names in a `<datalist>` and "To collection"; a new name creates the
+  collection. Under it a chip per collection holding the resource, its ×
+  taking it out of that collection only. `#library-button` is
+  `display: contents`, so the library button and this block are items of
+  the page's row of actions; the block goes last, on a line of its own
+  (`order-last basis-full`). On a phone the field has a line of its own
+  and the button the next, at its own width (beside it, a long "To
+  collection" left the field 100px wide). The button is the select bar's,
+  purple ghost with a hairline: the full-width pink `btn-soft` of the first
+  version outweighed the page's own Watch (owner's lead, 2026-12-13).
+- **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
+  `/rename`, `/delete` (field `c`, the id), `/add` (by `name`, creating the
+  collection when no collection has its key; `resource_id` or
+  `resource_ids`, capped at `web.MaxBulkIDs`; when none of the ids is a
+  row of the library any more -- removed in another tab, by WebDAV, by a
+  purge -- it refuses with `error.not_found` and creates nothing, while
+  rows already in the collection are a success), `/remove` (`c` and the
+  ids). Someone else's collection, an unknown one and a `c` that is no id
+  are one answer: 404 on rename and delete; on remove nothing of the
+  user's is in it, so it succeeds removing nothing (`RemoveCollectionItems`
+  is scoped to the user): a 404 there blanked `#library-button` (async.js
+  swaps the error page's empty fragment), when the chip's collection was
+  deleted in another tab. Each answers by a redirect to the page the form
+  was on (`X-Return-Url`); a refused name or the limit comes back with its
+  own reason (`library.collections.err.*`), shown over the list or under
+  the resource page's field, and from "new" and "add" with the name in
+  `?name=`, back in the field (up to 256 bytes, what 64 runes can be: a
+  longer paste is not worth a redirect header too long for the ingress).
+  Only "add" has a toast; the other changes are visible on the page.
+- **Without JS** every form here works: each carries `_csrf`, and with no
+  `X-Return-Url` (a plain form post sends none) the redirect goes to
+  `/lib/collections`, or, for one id, to the resource's page, in the
+  page's language. Select mode needs JS, as on every tab.
+- **Metric** `webui_collection_ops_total{surface="site", op}`
+  (`services/metrics`, docs/metrics.md): `list` per view of the list or
+  of one collection, `create` (also by a new name in "To collection"),
+  `rename`, `delete`, `add`, `remove`, counted on success only. All six
+  series exist at 0 from the start (`TestCollectionOpsExistAtZeroAndAreBounded`). WebDAV, S3 and the API add their
+  `surface` when they come. Design §5.7 wants it for the Stremio trigger
+  and for WebDAV's GET+PUT decision, which `webui_http_requests_total`
+  cannot tell apart.
+- Tests: `handlers/library/collections_test.go` (someone else's
+  collection on every route, remove keeps the library, add by name, add of
+  rows gone from the library, the no-JS redirects, the reasons and the
+  refused name, the list, the collection page and its pills, the menu of
+  an empty library with collections, the hint quoting the button, the
+  fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
+  (the form on a library row, one's own upload included; the form's
+  markup), `TestLibraryMenuGroupFromSection`,
+  `assets/src/js/lib/bulkCollect.test.js`, the layout's menus in
+  `assets/src/js/lib/player/layout-declaration.test.js`.
+
+### Export
+
+`/profile/export` has `collections` (`services/data_export`,
+docs/data_export.md): every collection, an empty one with `items: []`,
+`{id, name, created_at, items: [{resource_id, added_at}]}`, the items in
+the order they were put in; the privacy page says so (§1.2, §5). Two reads
+(`ListCollections`, `ListAllCollectionItems`); an item of a collection
+created between them waits for the next export.
+`TestExportCollections` (design test 15: fields, an empty collection,
+order, nothing of another user's).

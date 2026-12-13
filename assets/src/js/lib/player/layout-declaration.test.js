@@ -56,3 +56,17 @@ test('with a throwing localStorage the layout still binds the async navigation a
     // And the declaration took part (the switch held for the page).
     assert.equal(w.__wtDecode.optin, 'on');
 });
+
+// The layout also closes an open <details data-demo-menu> on a click
+// outside it (lib/demoMenu.js), on every page: the home page's demo menu and
+// the rename/delete menus of /lib/collections, which no view script wires.
+test('the layout closes an open menu on a click outside it', () => {
+    const d = w.document.createElement('details');
+    d.setAttribute('data-demo-menu', '');
+    d.innerHTML = '<summary>Rename or delete</summary>';
+    d.open = true;
+    w.document.body.append(d);
+    w.document.body.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    assert.equal(d.open, false);
+    d.remove();
+});

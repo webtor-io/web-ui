@@ -1,0 +1,93 @@
+{{ define "library/collections" }}
+{{/* /lib/collections (design library-collections-2026-12-12 §5.1): the
+     user's collections, or with ?c= the rows of one. Every form here also
+     works without JS: a plain POST with _csrf, and a redirect back here
+     (handlers/library collections.go). The first box of each branch has
+     its own top margin on a phone: nothing sits between it and the tab
+     strip's hairline there. */}}
+{{ $d := .Data }}
+{{ with $d.Collection }}
+    {{ if $d.Items }}{{ template "library/list" $ }}{{ else }}
+    <div class="bg-base-200/50 rounded-xl p-10 text-center max-sm:mt-3">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-16 h-16 text-w-muted/40 mx-auto mb-4" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+        </svg>
+        <p class="text-base font-semibold text-w-text">{{ t $.Lang "library.collections.emptyCollection" }}</p>
+        <p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mt-2">{{ t $.Lang "library.collections.emptyCollectionHint" }}</p>
+    </div>
+    {{ end }}
+{{ else }}
+    <form class="flex gap-2 mb-3 max-sm:mt-3" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/new" }}" data-async-target="main" data-async-push-state="false">
+        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
+        <input type="text" name="name" value="{{ $d.RefusedName }}" required autocomplete="off" class="input input-sm flex-1 sm:flex-none sm:w-72 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.name" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
+        <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap">{{ t $.Lang "library.collections.create" }}</button>
+    </form>
+    {{ if $d.Collections }}
+    <ul class="bg-base-200/50 rounded-xl divide-y divide-w-line">
+        {{ range $d.Collections }}
+        <li class="flex items-center gap-1 pr-2">
+            <a href="{{ langPath $.Lang "/lib/collections" }}?c={{ .ID }}" data-async-target="main" class="flex-1 min-w-0 flex items-center gap-4 p-4 hover:bg-base-300/30 transition-colors rounded-l-xl group">
+                <span class="size-10 shrink-0 rounded-lg bg-base-300/60 grid place-items-center text-w-muted">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+                    </svg>
+                </span>
+                <span class="min-w-0">
+                    <span class="block font-medium text-sm truncate group-hover:text-w-purpleL transition-colors" title="{{ .Name }}">{{ .Name }}</span>
+                    <span class="block text-xs text-w-muted mt-0.5">{{ tn $.Lang "library.collections.items" .ItemsCount }}</span>
+                </span>
+            </a>
+            {{/* Rename and delete behind one button per row, a <details>
+                 menu that opens without JS; with it a click outside and Esc
+                 close it (lib/demoMenu.js, wired by app/layout.js): left
+                 open, it lay over the next rows' buttons. Deleting says
+                 first that the items stay in the library: a collection only
+                 groups rows. */}}
+            <details class="dropdown dropdown-end" data-demo-menu>
+                <summary class="btn btn-sm btn-ghost btn-square text-w-sub" aria-label="{{ tp $.Lang "library.collections.actions" "Name" .Name }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+                    </svg>
+                </summary>
+                <div class="dropdown-content z-20 mt-1 w-80 max-w-[calc(100vw-1.5rem)] rounded-box border border-w-line bg-w-card p-3 shadow-lg">
+                    <form class="flex gap-2" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/rename" }}" data-async-target="main" data-async-push-state="false">
+                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
+                        <input type="hidden" name="c" value="{{ .ID }}" />
+                        <input type="text" name="name" value="{{ .Name }}" required autocomplete="off" class="input input-sm flex-1 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" aria-label="{{ t $.Lang "library.collections.name" }}" />
+                        <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap">{{ t $.Lang "library.collections.rename" }}</button>
+                    </form>
+                    <form class="mt-3 pt-3 border-t border-w-line" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/delete" }}" data-async-target="main" data-async-push-state="false">
+                        <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
+                        <input type="hidden" name="c" value="{{ .ID }}" />
+                        <p class="text-xs text-w-sub leading-relaxed mb-2">{{ tp $.Lang "library.collections.deleteConfirm" "Name" .Name }}</p>
+                        <button type="submit" class="btn btn-sm btn-ghost w-full border border-w-pink/30 text-w-pinkL hover:bg-w-pink/10">{{ t $.Lang "library.collections.delete" }}</button>
+                    </form>
+                </div>
+            </details>
+        </li>
+        {{ end }}
+    </ul>
+    {{ else }}
+    <div class="bg-base-200/50 rounded-xl p-10 text-center">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-16 h-16 text-w-muted/40 mx-auto mb-4" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+        </svg>
+        <p class="text-base font-semibold text-w-text">{{ t $.Lang "library.collections.empty" }}</p>
+        <p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mt-2">{{ t $.Lang "library.collections.emptyHint" }}</p>
+    </div>
+    {{ end }}
+{{ end }}
+{{ end }}
+
+{{ define "library/bulk_collect" }}
+{{/* Select mode's "To collection" on every tab but Collections: the same
+     ids as #bulk-remove (app/bulk_select.js fills both), into the
+     collection the name gives, a new one if no collection has it yet. No
+     question asked: nothing leaves anything. JS only, as select mode is. */}}
+<form id="bulk-collect" class="hidden group-data-[bulk-on]/bulk:flex items-center gap-1 sm:gap-2 max-sm:w-full" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/add" }}" data-async-target="main" data-async-push-state="false">
+    <input type="hidden" name="resource_ids" class="js-bulk-ids" />
+    <input type="text" name="name" list="bulk-collect-names" required autocomplete="off" class="input input-sm max-sm:flex-1 sm:w-44 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.name" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
+    <datalist id="bulk-collect-names">{{ range .Data.Collections }}<option value="{{ .Name }}"></option>{{ end }}</datalist>
+    <button type="submit" class="js-bulk-submit btn btn-sm btn-ghost max-sm:border max-sm:border-w-purple/30 text-w-purpleL hover:bg-w-purple/10 whitespace-nowrap" disabled>{{ t $.Lang "library.collections.toCollection" }}</button>
+</form>
+{{ end }}

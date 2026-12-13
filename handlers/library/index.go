@@ -20,6 +20,7 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/genre"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/web"
 	"golang.org/x/text/collate"
@@ -44,6 +45,14 @@ type IndexData struct {
 	// Vault is the state of the user's pledges by resource, for the Vault
 	// mark of a row or a card; nil where Vault is not configured.
 	Vault map[string]vault.PledgeState
+	// Collections are the user's collections: the list of Collections, and
+	// the names #bulk-collect offers on the other tabs. Collection is the
+	// open one (?c=), nil on the list and on the other tabs.
+	Collections []*models.Collection
+	Collection  *models.Collection
+	// RefusedName is the name a refused "new collection" brings back to
+	// its field (collections.go keepRefusedName).
+	RefusedName string
 }
 
 // VaultState is the state of the user's pledge on the resource ("saved",
@@ -73,6 +82,8 @@ func (d *IndexData) Count(section shared.SectionType) int {
 		return c.Clips
 	case shared.SectionTypeOther:
 		return c.Other
+	case shared.SectionTypeCollections:
+		return len(d.Collections)
 	}
 	return 0
 }
@@ -81,6 +92,10 @@ func (d *IndexData) Count(section shared.SectionType) int {
 // nothing that matches the filters: only then the page shows its empty state
 // (EmptyKey) instead of the list.
 func (d *IndexData) SectionEmpty() bool {
+	// Collections has no filters, and its list no rows to sort or select.
+	if d.Args.Section == shared.SectionTypeCollections {
+		return len(d.Items) == 0
+	}
 	return len(d.Items) == 0 && d.Count(d.Args.Section) == 0
 }
 
@@ -179,6 +194,15 @@ func (s *Handler) index(c *gin.Context) {
 		return
 	}
 	args := s.bindIndexArgs(c)
+	coll := args.Section == shared.SectionTypeCollections
+	if raw := c.Query("c"); coll && raw != "" {
+		id, err := uuid.FromString(raw)
+		if err != nil {
+			notFound(c)
+			return
+		}
+		args.Collection = id
+	}
 
 	db := s.pg.Get()
 	if db == nil {
@@ -188,6 +212,27 @@ func (s *Handler) index(c *gin.Context) {
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
+
+	// On every tab: Collections lists them, the others offer their names
+	// to #bulk-collect. The open one is looked up among them, so someone
+	// else's is not found, as an unknown one.
+	cols, err := models.ListCollections(ctx, db, u.ID)
+	if err != nil {
+		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to list collections"))
+		return
+	}
+	var open *models.Collection
+	if args.Collection != uuid.Nil {
+		for _, col := range cols {
+			if uuid.Equal(col.ID, args.Collection) {
+				open = col
+			}
+		}
+		if open == nil {
+			notFound(c)
+			return
+		}
+	}
 
 	ls, err := s.getLibraryList(ctx, u, args)
 	if err != nil {
@@ -218,9 +263,14 @@ func (s *Handler) index(c *gin.Context) {
 	}
 
 	indexData := &IndexData{
-		Args:   args,
-		Items:  ls,
-		Counts: *cnt,
+		Args:        args,
+		Items:       ls,
+		Counts:      *cnt,
+		Collections: cols,
+		Collection:  open,
+	}
+	if coll {
+		metrics.CollectionOp(metrics.CollectionSurfaceSite, "list")
 	}
 
 	indexData.Quota = s.quota(ctx, u, claims.GetFromContext(c), args.Section)
@@ -264,9 +314,13 @@ func (s *Handler) index(c *gin.Context) {
 
 	wctx := web.NewContext(c)
 	indexData.Vault = s.vaultStates(ctx, wctx.Vault, u.ID)
-	// A failed "remove selected" comes back here with ?err= (remove.go).
+	// A failed "remove selected" comes back here with ?err= (remove.go), a
+	// refused collection name with the name as well.
 	if c.Query("status") == "error" {
 		wctx = wctx.WithErrKey(c.Query("err"))
+		if strings.HasPrefix(c.Query("from"), "/lib/collections/") {
+			indexData.RefusedName = c.Query("name")
+		}
 	}
 	s.tb.Build("library/index").HTML(http.StatusOK, wctx.WithData(indexData))
 }
@@ -318,6 +372,16 @@ func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared
 		return s.getMovieList(ctx, u.ID, db, args.Sort, libraryFilter(args))
 	case shared.SectionTypeSeries:
 		return s.getSeriesList(ctx, u.ID, db, args.Sort, libraryFilter(args))
+	case shared.SectionTypeCollections:
+		// The list of collections has no rows.
+		if args.Collection == uuid.Nil {
+			return nil, nil
+		}
+		ls, err := models.GetCollectionRows(ctx, db, u.ID, args.Collection, args.Sort)
+		if err != nil {
+			return nil, err
+		}
+		return rowItems(ctx, db, u.ID, ls), nil
 	}
 	return
 }
@@ -327,14 +391,18 @@ func (s *Handler) getTorrentList(ctx context.Context, id uuid.UUID, db *pg.DB, s
 	if err != nil {
 		return
 	}
-	items = make([]any, len(ls))
+	return rowItems(ctx, db, id, ls), nil
+}
+
+// rowItems are the rows of torrent_list. All, Other and a collection hold
+// uploads too: a gone one is marked wherever it is listed.
+func rowItems(ctx context.Context, db *pg.DB, userID uuid.UUID, ls []*models.Library) []any {
+	items := make([]any, len(ls))
 	for i, v := range ls {
 		items[i] = v
 	}
-	// All and Other hold uploads too: a gone one is marked wherever it is
-	// listed.
-	annotateGone(ctx, db, id, items)
-	return
+	annotateGone(ctx, db, userID, items)
+	return items
 }
 
 func libraryFilter(args *shared.IndexArgs) models.LibraryFilter {

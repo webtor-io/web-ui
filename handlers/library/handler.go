@@ -82,4 +82,10 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 	plg.GET("/person/photo/:name/:file", h.personPhoto)
 	lg.POST("/add", h.add)
 	lg.POST("/remove", h.remove)
+	cg := lg.Group("/collections")
+	cg.POST("/new", h.collectionNew)
+	cg.POST("/rename", h.collectionRename)
+	cg.POST("/delete", h.collectionDelete)
+	cg.POST("/add", h.collectionAdd)
+	cg.POST("/remove", h.collectionRemove)
 }

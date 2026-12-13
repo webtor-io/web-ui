@@ -505,7 +505,7 @@
                         </div>
                         {{- end }}
                         {{- template "resource/upload_actions" $ }}
-                        <div id="library-button" class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
@@ -590,7 +590,7 @@
                         </div>
                         {{- end }}
                         {{- template "resource/upload_actions" $ }}
-                        <div id="library-button" class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}

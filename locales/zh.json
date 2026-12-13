@@ -2609,5 +2609,31 @@
     "library.applyFilters": "应用",
     "library.media.emptyHint": "电影和剧集在媒体库中被识别后会显示在这里。",
     "library.other.emptyHint": "媒体库中的一切都是电影、剧集或剪辑。",
-    "support.linkAccepted": "投诉已受理；如果该地址在 Webtor 中，将对该资源进行审核。"
+    "support.linkAccepted": "投诉已受理；如果该地址在 Webtor 中，将对该资源进行审核。",
+    "library.group.collections": "合集",
+    "library.collections": "全部合集",
+    "library.collections.name": "合集名称",
+    "library.collections.create": "创建",
+    "library.collections.toCollection": "加入合集",
+    "library.collections.items": {
+        "other": "{{.Count}} 项"
+    },
+    "library.collections.actions": "重命名或删除“{{.Name}}”",
+    "library.collections.rename": "重命名",
+    "library.collections.delete": "删除合集",
+    "library.collections.deleteConfirm": "删除“{{.Name}}”？其中的内容仍保留在媒体库中。",
+    "library.collections.empty": "还没有合集",
+    "library.collections.emptyHint": "把媒体库中的内容整理到你自己的合集里。同一项可以放进多个合集；从合集移出后，它仍在媒体库里。",
+    "library.collections.emptyCollection": "这个合集是空的",
+    "library.collections.emptyCollectionHint": "在媒体库任意标签页中选择内容，然后点“加入合集”；也可以使用条目页面上的输入框。",
+    "library.collections.removeFromCollection": "移出合集",
+    "library.collections.removeConfirm": "将所选内容移出此合集？它们仍保留在媒体库中。",
+    "library.collections.removeFrom": "移出“{{.Name}}”",
+    "library.collections.err.empty": "请输入合集名称。",
+    "library.collections.err.long": "合集名称最多 64 个字符。",
+    "library.collections.err.char": "合集名称不能包含 /、\\ 或控制字符。",
+    "library.collections.err.edge": "合集名称不能以点开头，也不能以点或空格结尾。",
+    "library.collections.err.limit": "你已有 100 个合集，已达上限。删除一个后才能新建。",
+    "library.collections.err.taken": "已有其他合集使用此名称。",
+    "toast.addedToCollection": "已加入合集"
 }

@@ -39,6 +39,11 @@ var baseMenu = Menu{
 		{Title: shared.SectionTypeClips, TargetURL: "/lib/clips", HideEmpty: true},
 		{Title: shared.SectionTypeOther, TargetURL: "/lib/other", HideEmpty: true},
 	}},
+	// One item: the list. An open collection is the second pill of the row,
+	// drawn by library/menu from IndexData.Collection, not an item here.
+	{Title: "collections", Items: []MenuItem{
+		{Title: shared.SectionTypeCollections, TargetURL: "/lib/collections"},
+	}},
 }
 
 type MenuHelper struct{}

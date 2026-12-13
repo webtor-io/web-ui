@@ -12,4 +12,7 @@ const (
 	SectionTypeLinks    SectionType = "links"
 	SectionTypeClips    SectionType = "clips"
 	SectionTypeOther    SectionType = "other"
+	// SectionTypeCollections is the user's collections (/lib/collections),
+	// or one of them (?c=<id>): a group of its own, not a filter of rows.
+	SectionTypeCollections SectionType = "collections"
 )

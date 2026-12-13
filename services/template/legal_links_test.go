@@ -119,7 +119,7 @@ func TestPrivacySaysClipPicture(t *testing.T) {
 	if strings.Contains(off, "a post without one gets a frame") {
 		t.Error("links off: privacy speaks of a post's picture")
 	}
-	if !strings.Contains(on, "Last updated: December 8, 2026") {
+	if !strings.Contains(on, "Last updated: December 13, 2026") {
 		t.Error("privacy's Last updated is not the release day")
 	}
 }
@@ -147,5 +147,22 @@ func TestDMCAIdentifiesBySource(t *testing.T) {
 	}
 	if out := renderLegal(t, "dmca.html", false); strings.Contains(out, phrase) {
 		t.Errorf("links off: DMCA page has %q", phrase)
+	}
+}
+
+// Collections (design library-collections-2026-12-12 §5.7): what is kept and
+// that the export has them. Collections need nothing but the database, so
+// the text is not gated.
+func TestPrivacySaysCollections(t *testing.T) {
+	for _, links := range []bool{true, false} {
+		out := renderLegal(t, "privacy.html", links)
+		for _, p := range []string{
+			"and the collections you sort it into, with the names you give them",
+			"profile, library and your collections, watch history",
+		} {
+			if !strings.Contains(out, p) {
+				t.Errorf("links %v: privacy lacks %q", links, p)
+			}
+		}
 	}
 }
