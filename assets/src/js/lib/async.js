@@ -210,7 +210,7 @@ async function async(selector, params = {}, scope = null) {
             const targetSelector = this.getAttribute('data-async-target');
             const target = document.querySelector(targetSelector);
             const layout = target.getAttribute('data-async-layout');
-            let {url, fetchParams} = params.fetchParams.call(this);
+            let {url, fetchParams} = params.fetchParams.call(this, e.submitter);
             const push = function(url, fetchParams) {
                 if (!history) return;
                 window.history.pushState({
@@ -261,17 +261,20 @@ function asyncForms(p = {}) {
                 }
             }
         },
-        fetchParams() {
+        // The pressed button's name and value go too, as a plain submit sends
+        // them: select mode's "To collection" is a button per collection,
+        // name="c" (partials/library/collections.html).
+        fetchParams(submitter) {
             let method = 'get';
             if (this.getAttribute('method')) {
                 method = this.getAttribute('method').toLowerCase();
             }
-            const formData = new FormData(this);
+            const formData = new FormData(this, submitter);
             switch (method) {
                 case 'post':
                     return {url: this.action, fetchParams: {
                             method,
-                            body: new FormData(this),
+                            body: formData,
                         }
                     };
                 case 'get':

@@ -255,6 +255,41 @@ func TestCollectionAddByName(t *testing.T) {
 	}
 }
 
+// "To collection" by id, c: a row of the resource page's menu, a
+// collection's button in select mode. Into the user's own collection, with
+// the toast; someone else's, an unknown one and a c that is no id change
+// nothing and say nothing, as remove does (a 404 would blank
+// #library-button), and create nothing, whatever name rides along.
+func TestCollectionAddByID(t *testing.T) {
+	e := newCollectionsEnv(t)
+	mine := e.collection(t, e.me, "Kids")
+	theirs := e.collection(t, e.them, "Theirs", testClip)
+	path, q := redirect(t, e.post(t, "/lib/collections/add", url.Values{"c": {mine.ID.String()}, "resource_id": {testTorrent}}, "/"+testTorrent))
+	if path != "/"+testTorrent || q.Get("status") != "success" || q.Get("message") != "Added to collection" {
+		t.Errorf("mine: redirect %s?%s, want success with the toast back to the page", path, q.Encode())
+	}
+	redirect(t, e.post(t, "/lib/collections/add", url.Values{"c": {mine.ID.String()}, "resource_ids": {testTorrent + "," + testClip}}, "/lib/"))
+	if items := e.itemsOf(t, mine.ID); len(items) != 2 {
+		t.Errorf("mine after select mode: %v, want both rows", items)
+	}
+	for _, c := range []struct{ name, id string }{
+		{"someone else's", theirs.ID.String()},
+		{"unknown", uuid.NewV4().String()},
+		{"not an id", "theirs"},
+	} {
+		_, q := redirect(t, e.post(t, "/lib/collections/add", url.Values{"c": {c.id}, "name": {"Typed"}, "resource_id": {testTorrent}}, "/"+testTorrent))
+		if q.Get("status") != "success" || q.Get("message") != "" {
+			t.Errorf("%s: %s, want a success that says nothing", c.name, q.Encode())
+		}
+	}
+	if items := e.itemsOf(t, theirs.ID); len(items) != 1 || items[0] != testClip {
+		t.Errorf("their items %v, want [%s]", items, testClip)
+	}
+	if cols, err := models.ListCollections(context.Background(), e.db, e.me); err != nil || len(cols) != 1 {
+		t.Errorf("my collections %+v, %v; want Kids alone", cols, err)
+	}
+}
+
 // "To collection" of rows no longer in the library (removed in another tab,
 // by WebDAV, by a purge, since the page was drawn) says so and creates
 // nothing: it answered "Added to collection" and left an empty collection.
@@ -485,8 +520,9 @@ func TestCollectionLimitTextSaysTheLimit(t *testing.T) {
 	}
 }
 
-// The empty collection's hint names the button to press: in every locale it
-// quotes "To collection" as it is translated (no-break spaces aside).
+// The empty collection's hint names the buttons to press: in every locale it
+// quotes "To collection" and "In library" as they are translated (no-break
+// spaces aside).
 func TestCollectionHintQuotesTheButton(t *testing.T) {
 	files, err := filepath.Glob("../../locales/*.json")
 	if err != nil || len(files) != 12 {
@@ -502,10 +538,12 @@ func TestCollectionHintQuotesTheButton(t *testing.T) {
 			t.Fatal(err)
 		}
 		sp := strings.NewReplacer("\u00a0", " ").Replace
-		label, _ := m["library.collections.toCollection"].(string)
 		hint, _ := m["library.collections.emptyCollectionHint"].(string)
-		if label == "" || !strings.Contains(sp(hint), sp(label)) {
-			t.Errorf("%s: %q does not quote %q", f, hint, label)
+		for _, key := range []string{"library.collections.toCollection", "library.inLibrary"} {
+			label, _ := m[key].(string)
+			if label == "" || !strings.Contains(sp(hint), sp(label)) {
+				t.Errorf("%s: %q does not quote %q", f, hint, label)
+			}
 		}
 	}
 }
@@ -548,8 +586,13 @@ func TestCollectionPageRenders(t *testing.T) {
 
 	other := collectionsPage(t, &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeOther}, Counts: counts, Items: []any{row}, Collections: []*models.Collection{a, b}}, "")
 	for _, want := range []string{
+		`<details class="dropdown dropdown-end group hidden group-data-[bulk-on]/bulk:inline-block max-sm:static" data-demo-menu>`,
 		`<form id="bulk-collect"`, `action="/lib/collections/add"`,
-		`<option value="Kids"></option><option value="Watch later"></option>`,
+		// A button per collection sends its id with the selection, past
+		// the new name's required.
+		`<button type="submit" name="c" value="` + a.ID.String() + `" formnovalidate`,
+		`<button type="submit" name="c" value="` + b.ID.String() + `" formnovalidate`,
+		`<input type="text" name="name" required`, `placeholder="New collection…"`,
 		`action="/lib/remove"`,
 	} {
 		if !strings.Contains(other, want) {

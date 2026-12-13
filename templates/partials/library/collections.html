@@ -80,14 +80,42 @@
 {{ end }}
 
 {{ define "library/bulk_collect" }}
-{{/* Select mode's "To collection" on every tab but Collections: the same
-     ids as #bulk-remove (app/bulk_select.js fills both), into the
-     collection the name gives, a new one if no collection has it yet. No
-     question asked: nothing leaves anything. JS only, as select mode is. */}}
-<form id="bulk-collect" class="hidden group-data-[bulk-on]/bulk:flex items-center gap-1 sm:gap-2 max-sm:w-full" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/add" }}" data-async-target="main" data-async-push-state="false">
-    <input type="hidden" name="resource_ids" class="js-bulk-ids" />
-    <input type="text" name="name" list="bulk-collect-names" required autocomplete="off" class="input input-sm max-sm:flex-1 sm:w-44 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.name" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
-    <datalist id="bulk-collect-names">{{ range .Data.Collections }}<option value="{{ .Name }}"></option>{{ end }}</datalist>
-    <button type="submit" class="js-bulk-submit btn btn-sm btn-ghost max-sm:border max-sm:border-w-purple/30 text-w-purpleL hover:bg-w-purple/10 whitespace-nowrap" disabled>{{ t $.Lang "library.collections.toCollection" }}</button>
-</form>
+{{/* Select mode's "To collection" on every tab but Collections: a menu
+     (<details data-demo-menu>, as the resource page's library button) with
+     a button per collection, which sends its id as c with the selection,
+     and a field for a new one, created with it. The same ids as
+     #bulk-remove (app/bulk_select.js fills both; with none selected the
+     menu does not open). No question asked: nothing leaves anything. JS
+     only, as select mode is. From sm the menu is end-aligned: the button
+     ends the bar. On a phone it is the bar's width under it (the bar is
+     sticky, so positioned, and the menu has no top). */}}
+<details class="dropdown dropdown-end group hidden group-data-[bulk-on]/bulk:inline-block max-sm:static" data-demo-menu>
+    <summary class="btn btn-sm btn-ghost max-sm:border max-sm:border-w-purple/30 text-w-purpleL hover:bg-w-purple/10 whitespace-nowrap aria-disabled:opacity-50 aria-disabled:cursor-not-allowed" aria-disabled="true">
+        {{ t $.Lang "library.collections.toCollection" }}
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+        </svg>
+    </summary>
+    <form id="bulk-collect" class="dropdown-content z-20 mt-1 w-72 max-sm:w-auto max-sm:inset-x-3 rounded-box border border-w-line bg-w-card p-1.5 shadow-lg" method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/lib/collections/add" }}" data-async-target="main" data-async-push-state="false">
+        <input type="hidden" name="resource_ids" class="js-bulk-ids" />
+        {{ with .Data.Collections }}
+        <ul class="max-h-60 overflow-y-auto overscroll-contain">
+            {{ range . }}
+            <li>
+                <button type="submit" name="c" value="{{ .ID }}" formnovalidate class="flex w-full items-center gap-3 min-h-11 sm:min-h-9 px-2.5 rounded-lg text-left text-sm text-w-text hover:bg-base-300/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-w-purpleL cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 shrink-0 text-w-muted" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+                    </svg>
+                    <span class="min-w-0 truncate" title="{{ .Name }}">{{ .Name }}</span>
+                </button>
+            </li>
+            {{ end }}
+        </ul>
+        {{ end }}
+        <div class="flex gap-2 p-1">
+            <input type="text" name="name" required autocomplete="off" class="input input-sm max-sm:h-11 flex-1 min-w-0 bg-w-surface border-w-line text-w-text focus:border-w-purple focus:outline-none" placeholder="{{ t $.Lang "library.collections.new" }}" aria-label="{{ t $.Lang "library.collections.name" }}" />
+            <button type="submit" class="btn btn-sm btn-soft whitespace-nowrap max-sm:h-11">{{ t $.Lang "library.collections.create" }}</button>
+        </div>
+    </form>
+</details>
 {{ end }}

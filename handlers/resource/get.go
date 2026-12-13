@@ -28,6 +28,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/services/api"
@@ -220,21 +221,44 @@ type ExtendedResource struct {
 	InLibrary bool
 	// Link is rest-api's link field of a media link (nil for a torrent).
 	Link *api.ResourceLink
-	// Collect is the "To collection" form of library/button; nil, and no
-	// form, unless the resource is a row of the viewer's library -- their
-	// own upload included, whose page has no library button (design §4.4).
+	// Collect is the collections part of library/button's menu; nil, and
+	// no such part, unless the resource is a row of the viewer's library --
+	// their own upload included, whose menu has no removal (design §4.4).
 	Collect *CollectForm
 }
 
-// CollectForm: All are the viewer's collections, the names the form offers;
-// In those that hold the resource, its chips. ErrKey is why the form's last
-// post was refused (a name, the limit), Name the name it refused, back in
-// the field.
+// CollectForm: All are the viewer's collections, a row of the menu each;
+// In those that hold the resource, the rows ticked. ErrKey is why the
+// menu's last post was refused (a name, the limit), Name the name it
+// refused, back in the field. Open renders the menu open (collectOpen).
 type CollectForm struct {
 	All    []*models.Collection
 	In     []*models.Collection
 	ErrKey string
 	Name   string
+	Open   bool
+}
+
+// Holds says whether the collection id holds the resource: its row's tick.
+func (f *CollectForm) Holds(id uuid.UUID) bool {
+	for _, c := range f.In {
+		if c.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// collectOpen: the menu comes back open from its own forms (from is the
+// redirect's, web.RedirectWithSuccess*), a toggle, a new name or a refused
+// one, so that the next tick is one click away; and right after "Add to
+// library" when there is a collection to tick. Without one nothing opens:
+// "New collection" waits in the menu.
+func collectOpen(f *CollectForm, status, from string) bool {
+	if strings.HasPrefix(from, "/lib/collections/") {
+		return true
+	}
+	return from == "/lib/add" && status == "success" && len(f.All) > 0
 }
 
 // collectForm reads the viewer's collections for the form. A failure costs
@@ -668,11 +692,15 @@ func (s *Handler) get(c *gin.Context) {
 		}
 	}
 
-	// A refused "To collection" comes back with its reason and the name
-	// (handlers/library collections.go).
-	if f := d.Resource.Collect; f != nil && c.Query("status") == "error" && strings.HasPrefix(c.Query("from"), "/lib/collections/") {
-		f.ErrKey = c.Query("err")
-		f.Name = c.Query("name")
+	// A refused name comes back with its reason and the name, the menu
+	// open (handlers/library collections.go).
+	if f := d.Resource.Collect; f != nil {
+		status, from := c.Query("status"), c.Query("from")
+		f.Open = collectOpen(f, status, from)
+		if status == "error" && strings.HasPrefix(from, "/lib/collections/") {
+			f.ErrKey = c.Query("err")
+			f.Name = c.Query("name")
+		}
 	}
 
 	// Prepare rate modal if requested (via rate button or after marking watched).
