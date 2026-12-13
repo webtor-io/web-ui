@@ -11,6 +11,10 @@ import (
 	"github.com/webtor-io/web-ui/services/web"
 )
 
+// imgTail is the rest of a row picture's tag after its src: a picture that
+// fails removes itself and its 18+.
+var imgTail = regexp.QuoteMeta(`alt="" loading="lazy" onerror="this.parentElement.querySelector('.w-adult-badge')?.remove();this.remove()" class="absolute inset-0 size-full object-cover object-top">`)
+
 // slotRe finds a row's leading slot and the kind_icon in it.
 var slotRe = regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5">(<svg.*?</svg>)</span>`)
 
@@ -39,7 +43,7 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	link := &models.Library{ResourceID: testLink, CreatedAt: added, Torrent: &models.TorrentResource{Name: "notes.v2.pdf", SizeBytes: 1 << 20, FileCount: 1, LinkKind: "direct", LinkHost: "files.example"}}
 	// The frame lies over the play icon in the slot: a frame that fails to
 	// load removes itself and leaves the icon, not an empty slab.
-	frame := regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5"><svg[^>]*>.{0,80}d="M21 12a9 9 0 1 1-18 0.*?</svg></span>\s*<img src="/lib/poster/` + testClip + `/96.jpg" alt="" loading="lazy" onerror="this.remove\(\)" class="absolute inset-0 size-full object-cover object-top">\s*</span>`)
+	frame := regexp.MustCompile(`(?s)<span class="relative size-10 [^"]*">\s*<span class="size-5"><svg[^>]*>.{0,80}d="M21 12a9 9 0 1 1-18 0.*?</svg></span>\s*<img src="/lib/poster/` + testClip + `/96.jpg" ` + imgTail + `\s*</span>`)
 	host := func(h string) string {
 		return `<span class="max-sm:hidden"> · </span><span class="max-sm:block max-sm:truncate">` + h + `</span></div>`
 	}
@@ -143,7 +147,7 @@ func TestLibraryRowPictures(t *testing.T) {
 	}
 	out := libraryPage(t, shared.SectionTypeAll, models.LibraryCounts{All: 6, Torrents: 2, Uploads: 2, Links: 2, Clips: 2}, rows...)
 	var got []string
-	for _, m := range regexp.MustCompile(`<img src="/lib/poster/([^/]+)/96.jpg" alt="" loading="lazy" onerror="this.remove\(\)" class="absolute inset-0 size-full object-cover object-top">\s*</span>`).FindAllStringSubmatch(out, -1) {
+	for _, m := range regexp.MustCompile(`<img src="/lib/poster/([^/]+)/96.jpg" ` + imgTail + `\s*</span>`).FindAllStringSubmatch(out, -1) {
 		got = append(got, m[1])
 	}
 	if want := []string{testTorrent, testUpload, testClip}; strings.Join(got, " ") != strings.Join(want, " ") {

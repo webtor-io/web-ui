@@ -22,8 +22,8 @@
              a clip's post picture, what /lib/poster/ serves), and only
              there: a row without one asks for nothing that would 404.
              Blurred if it is adult, unless the user opted in (posterURL's
-             /raw/); one that fails all the same removes itself and leaves
-             the icon. A gone upload's picture has nothing to serve it.
+             /raw/); one that fails all the same removes itself, and its
+             18+ with it, and leaves the icon. A gone upload's picture has nothing to serve it.
              object-top: a 2:3 poster keeps its top square, where its title
              is whole more often than at the centre square's edges; a
              frame or a square cover crops as before. A blurred one
@@ -35,7 +35,7 @@
              the box takes the slot. */}}
         <span class="relative size-10 shrink-0 rounded-lg bg-base-300/60 grid place-items-center overflow-hidden text-w-muted group-data-[bulk-on]/bulk:invisible{{ if .Gone }} opacity-60{{ end }}">
             <span class="size-5">{{ template "kind_icon" .IconKind }}</span>
-            {{ if and .HasPicture (not .Gone) }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.remove()" class="absolute inset-0 size-full object-cover object-top">{{ if showAdultBadge .IsAdult $.Ctx }}
+            {{ if and .HasPicture (not .Gone) }}<img src="{{ posterURL .ResourceID 96 .IsAdult $.Ctx }}" alt="" loading="lazy" onerror="this.parentElement.querySelector('.w-adult-badge')?.remove();this.remove()" class="absolute inset-0 size-full object-cover object-top">{{ if showAdultBadge .IsAdult $.Ctx }}
             <span class="w-adult-badge absolute inset-0 grid place-items-center pointer-events-none" data-resource-id="{{ .ResourceID }}"><span class="rounded border border-white/70 bg-black/55 px-1 text-[10px] font-bold leading-[14px] tracking-wide text-white select-none">18+</span></span>{{ end }}{{ end }}
         </span>
         <div class="flex-1 min-w-0">
