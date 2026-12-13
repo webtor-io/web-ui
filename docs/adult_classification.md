@@ -182,7 +182,7 @@ These call sites delegate to `web.PosterURL`:
 - `getCachedPoster240(VideoContentWithMetadata, *web.Context)` — library card grid
 - `getResourcePosterURL(*GetData, width int, *web.Context)` — resource page header
 - Continue-watching template calls `posterURL` directly with `.IsAdult` + `$.Ctx`
-- Library row list (`partials/library/torrent_list.html`) calls it for a clip's frame with `Library.IsAdult` (`GetLibraryTorrentsList` joins `resource_metadata.is_adult`) + `$.Ctx`. The row has no 18+ badge: blurred for everyone but users who opted in
+- Library row list (`partials/library/torrent_list.html`) calls it for every row with a picture (`Library.HasPicture`) with `Library.IsAdult` (`GetLibraryRows` joins `resource_metadata.is_adult`) + `$.Ctx`. The row has no 18+ badge: blurred for everyone but users who opted in
 
 `web.PosterURL` is a package function so handler-side callers can use it directly; the `Helper.PosterURL` method wraps it for template registration via reflection (`{{ posterURL ... }}`).
 

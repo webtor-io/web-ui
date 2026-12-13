@@ -55,10 +55,13 @@ resource) two ways. Design: product research "library-collections-2026-12-12",
   AND mc = 0)`.
 - **Cost.** Three index probes per row (`torrent_resource` PK,
   `idx_movie_resource_id`, `idx_series_resource_id`), no pagination, inside
-  the page's 10 s context. The page's row lists add `hasPicture`, up to
-  four more per row (`idx_movie_resource_id` and `idx_series_resource_id`
-  then the metadata PK, `thumbnail_resource_id_idx`, the `media_info` PK;
-  OR stops at the first picture). Each `EXISTS` is fenced with `OFFSET 0`:
+  the page's 10 s context. The page's row lists add `hasPicture`: three
+  more index probes for a row without a picture (`idx_movie_resource_id`,
+  `idx_series_resource_id`, `thumbnail_resource_id_idx`), one metadata-PK
+  probe for each movie or series row the resource has, the `media_info` PK
+  only with a thumbnail, so six for a row matched to a movie and a series
+  without posters and with a thumbnail; OR stops at the first picture
+  (1,450 probes for the 500 rows below). Each `EXISTS` is fenced with `OFFSET 0`:
   without it Postgres turned them into hashes of the whole `movie`,
   `series`, `thumbnail` and `media_info` tables, built on every query.
   Measured on a pgtest database (2026-12-12; 50k resources, 15k movies,
@@ -156,16 +159,29 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   movie's poster, else a series', else the resource's thumbnail — a cover
   file, an ffmpeg frame, a clip's post picture — while `media_info` still
   has it). The server knows which rows have one and emits the `<img>` only
-  for them, so no row asks for a picture that answers 404 (no-store, and
-  the resolver keeps a miss 30 s: a list of picture-less torrents would cost
-  1-4 queries per row per view). `GetLibraryRows` (the page's lists; the
+  for them, so no row asks for a picture that answers 404: a miss costs a
+  rest-api lookup and up to four queries, the resolver keeps it 30 s per
+  pod, and the 404 is cached an hour (edge and browser) only for a public
+  resource rest-api knows, no-store otherwise. `GetLibraryRows` (the page's lists; the
   API, WebDAV and the export keep `GetLibraryTorrentsList` without it) adds
   `hasPicture` as the column `has_picture`, read into `Library.HasPicture`
-  (`pg:"-"`: scanned, never written). A gone upload gets no image (its
+  (`pg:"-"`: scanned, never written), next to the model's own columns
+  (`?TableColumns`, not `library.*`: go-pg fails on a column the struct
+  lacks, and stage migrates the prod database before prod runs the code
+  that knows it). A gone upload gets no image (its
   route has nothing to serve). Not mirrored, so `onerror` still removes an
   image and leaves the `kind_icon` under it: one movie row of a pack
   (Resolve reads an arbitrary one), a poster URL that answers 404, a
-  thumbnail whose S3 object is gone, a resource rest-api does not know.
+  thumbnail whose S3 object is gone, a resource rest-api does not know, a
+  private resource (an upload, a private torrent) rest-api refuses this
+  viewer (a no-store 404, and a refusal is not cached: a rest-api call per
+  view), a thumbnail on an instance without the thumbnail service (no bucket). A
+  private resource's picture that is served is no-store too, and an
+  upload's right is asked of rest-api uncached: each view of a row with an
+  upload's cover costs one rest-api call. The image is `object-top`: a 2:3
+  poster keeps its top square (on 25 real posters the centre square cut
+  the title through at an edge on 11, the top square on 1); a frame or a
+  square cover crops as before.
   `posterURL <id> 96 .IsAdult` (the list joins `resource_metadata.is_adult`:
   an adult picture comes blurred, unblurred through `/raw/` to a user who
   opted in; no 18+ badge on a row). A clip's name without the file's
@@ -193,7 +209,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   with a picture, the icon under every one; `TestLibraryRowSource`: the
   source per kind and tab, en and ru), `models/library_picture_test.go`
   (`TestLibraryHasPicture`: every branch of `hasPicture` and each of its
-  conditions, in every kind of list; adding and renaming a row still work).
+  conditions, in every kind of list; adding and renaming a row still work;
+  a column the model lacks does not break the lists).
 
 ## A link's kind and host
 

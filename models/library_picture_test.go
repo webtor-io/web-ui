@@ -101,4 +101,16 @@ func TestLibraryHasPicture(t *testing.T) {
 	if err := UpdateLibraryName(ctx, db, added); err != nil {
 		t.Fatal(err)
 	}
+
+	// A column the model does not know yet (a migration that lands before
+	// the code reading it: stage migrates the prod database first) leaves
+	// the lists working.
+	exec(`ALTER TABLE library ADD COLUMN zz_later uuid`)
+	ls, err := GetLibraryRows(ctx, db, uid, SortTypeName, LibraryAll)
+	if err != nil {
+		t.Fatalf("with a column the model lacks: %v", err)
+	}
+	if len(ls) != len(want)+1 {
+		t.Errorf("with a column the model lacks: %d rows, want %d", len(ls), len(want)+1)
+	}
 }

@@ -94,7 +94,9 @@ func hasSeries(a string) string {
 // Resolve reads one movie row of a pack (LIMIT 1, no order) and here any
 // movie row's poster counts; a poster URL that answers 404; a thumbnail whose
 // S3 object is gone; a resource rest-api does not know, whose thumbnail is not
-// looked at; a gone upload, which the template leaves out itself.
+// looked at; a private resource (an upload, a private torrent) rest-api
+// refuses the viewer; a thumbnail on an instance without the thumbnail
+// service; a gone upload, which the template leaves out itself.
 func hasPicture(a string) string {
 	r := a + ".resource_id"
 	return "(EXISTS (SELECT 1 FROM movie pm JOIN movie_metadata pmd ON pmd.movie_metadata_id = pm.movie_metadata_id WHERE pm.resource_id = " + r + " AND pmd.poster_url <> '' AND pmd.video_id <> '' OFFSET 0)" +
@@ -381,7 +383,11 @@ func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType
 		Relation("Torrent").
 		Relation("ResourceMetadata.is_adult")
 	if pictures {
-		query.ColumnExpr("library.*").ColumnExpr(hasPicture("library") + " AS has_picture")
+		// The model's own columns, not library.*: go-pg fails a select on a
+		// column the struct lacks, so a column a migration adds before the
+		// code reads it (stage migrates the prod database first) would
+		// break every row tab.
+		query.ColumnExpr("?TableColumns").ColumnExpr(hasPicture("library") + " AS has_picture")
 	}
 
 	switch kind {
