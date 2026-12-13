@@ -88,17 +88,13 @@ floated poster is 690px: the full chain stays there. Narrower blocks between
 chain now. Notes are not part of the measure: with them whole "missing"
 needs 800–930px in every language, before the rename too.
 
-A link nothing moves for (`idle_torrent` of a link) draws no pill (owner,
-2026-12): "Idle" ("Ожидает") read as "queued, about to start", even after
-the clip was watched. The badge keeps its place in the row, unseen and not
-read out (`Badge.Tone` `none`, `.tx-badge[data-tone="none"]`), so nothing
-moves when something starts. A torrent's "Idle" is unchanged. Unseen, the
-badge cannot take the focus the chain had when the chain gives way to it
-(`keepFocus`), nor the focus of the plan box's × pressed in badge mode
-(`app/resource/status.js` `onDismiss`): both go where `focusBadgeMode`
-puts it, the block itself then (`tabindex="-1"` set on it in place, no
-ring, taken off again at its first blur, so a later click on its text does
-not focus it), and back to the chain when the chain returns.
+A link nothing moves for (`idle_torrent` of a link) shows "Idle"
+("Ожидает") exactly as a torrent does: muted, the idle icon, no swarm in
+brackets (link-seeder's frames carry no peers), so the page goes "Checking
+activity…" → "Idle" (design row `link_idle`). Owner, 2026-12-13, reversing
+2026-12-12, when the pill was laid out but unseen because "Idle" read as
+"queued, about to start" even after the clip was watched — the page then
+flashed "Checking activity…" and was left with no status at all.
 
 `statusview.View.Mode` is `chain` or `badge`, and the key (the cause) is
 separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
@@ -111,7 +107,8 @@ separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
 `vaulting_idle` (caching or saving, nothing measurable moving, no verdict —
 a reconnecting stats stream, pieces asked for and not arriving) were added
 after the approval; link keys `source_caching` (chain), `source_cached`,
-`source_unavailable` (badge) — added after approval, see "Link"; and a link's
+`source_unavailable` (badge) — added after approval, see "Link"; `link_idle`
+(badge): a link's `idle_torrent`, a row of its own (2026-12-13); and a link's
 copy in Vault, `link_copying`, `link_copied`, `link_copy_failed` (badge) —
 added after approval, see "A link's copy in Vault".
 
@@ -497,7 +494,7 @@ Keys added after the approval (the 25 approved states are unchanged):
 Reused keys: `cached` / `cached_flow` (no source); `cached_tier` only at
 `state: "ok"`, otherwise `tier` ("up to N times"); `checking` only before the
 stream; `stalled` with the link's hint; `idle_torrent` (nothing cached, nothing
-moving: muted "Waiting", as a torrent); `status_unknown` with no hint (a
+moving: muted "Idle", as a torrent; design row `link_idle`); `status_unknown` with no hint (a
 torrent's says "torrent status").
 
 **A clip that keeps nothing** (ruling R13, 2026-12-06). link-seeder writes no

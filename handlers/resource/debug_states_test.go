@@ -50,6 +50,7 @@ var debugStateQueries = map[string]string{
 	"source_caching":     "debug_status=caching&progress=43&rate=3355443&user_rate=1153434&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
 	"source_cached":      "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
 	"source_unavailable": "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=unreachable&debug_pieces=half",
+	"link_idle":          "debug_status=idle&viewer=zero&link=1&host=files.example.org&source_state=ok",
 
 	"link_copying":     "debug_status=vaulting&progress=40&viewer=zero&link=1&host=files.example.org&source_state=ok",
 	"link_copied":      "debug_status=vaulted&viewer=zero&link=1&host=files.example.org&source_state=gone&vaulted_on=2026-12-20",
@@ -60,11 +61,14 @@ var debugStateQueries = map[string]string{
 var debugHatched = map[string]bool{"missing": true, "missing_idle": true, "vault_missing": true}
 
 // viewKeyOf is the server's key for a design key: the server cannot tell a
-// stream from a download and says "tier" for all three.
+// stream from a download and says "tier" for all three; a link's "Idle" is
+// a torrent's.
 func viewKeyOf(design string) string {
 	switch design {
 	case "tier_dl", "stream_ok", "stream_stall", "stream_over":
 		return "tier"
+	case "link_idle":
+		return "idle_torrent"
 	}
 	return design
 }

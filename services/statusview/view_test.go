@@ -387,6 +387,10 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			badge: "muted down В кэше 43%", bar: Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "source_unavailable", in: anonFree(linkBar(linkT("caching", 43, 0, "unreachable")), zero), key: KeySourceUnavailable,
 			badge: "err warn Источник недоступен · сайт не отвечает", bar: Bar{Mode: "pieces", Tone: "flow"}, hint: "Сайт не ответил."},
+		// Nothing moves, nothing kept: a torrent's "Idle", seen (owner,
+		// 2026-12-13), with no swarm in brackets.
+		{design: "link_idle", in: anonFree(linkT("idle", 0, 0, "ok"), zero), key: KeyIdleTorrent,
+			badge: "muted idle Ожидает", bar: Bar{Mode: "divider"}},
 		// A link's copy in Vault (url-import Э3), added after the approval.
 		{design: "link_copying", in: anonFree(linkT("vaulting", 40, 0, "ok"), zero), key: KeyLinkCopying,
 			badge: "vault up+ Сохраняем копию в Vault", bar: Bar{Mode: "divider"}},
@@ -1668,7 +1672,7 @@ func TestBuild_Link(t *testing.T) {
 			"err warn Источник недоступен", "Ресурс временно недоступен."},
 		{"old link-seeder", anonFree(linkT("unknown", 0, 0, ""), zero), KeyUnknown, "", "muted unknown Статус недоступен", ""},
 		{"the page before its stream", anonFree(pending, Viewer{}), KeyChecking, "", "cyan dots Проверяем активность…", ""},
-		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "none idle Ожидает", ""},
+		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "muted idle Ожидает", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := Build(c.in)
@@ -1764,7 +1768,7 @@ func TestBuild_ClipThatKeepsNothing(t *testing.T) {
 			"Источник [flow+ 9 Мбит/с] Вы", "", "Источник [off нет передачи] Вы", false},
 		// Another viewer's read: nothing goes to this one, nothing is kept.
 		{"read, nobody watching", anonFree(clip(linkT("caching", 0, 26, "ok")), zero), KeyIdleTorrent,
-			"", "none idle Ожидает", "", false},
+			"", "muted idle Ожидает", "", false},
 		{"waiting for the source", anonFree(clip(linkT("caching", 0, 0, "ok")), stalled), KeyStalled,
 			"Источник [swarm 0 Мбит/с · ждём данные] Вы", "", "", false},
 		{"at the cap", anonFree(clip(linkT("caching", 0, 26, "ok")), atCap), KeyTier,

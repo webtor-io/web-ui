@@ -172,9 +172,8 @@ type View struct {
 // "In Vault" Vault's purple with its layers.
 type Badge struct {
 	// Tone is its colour: muted | cyan | warn | err | ok | vault (style.css
-	// .tx-badge, the old badge's utility colours), or none: laid out and not
-	// shown (an idle link). The element has one more, pink, for the Vault
-	// page's own "Expiring"; Build never uses it.
+	// .tx-badge, the old badge's utility colours). The element has one more,
+	// pink, for the Vault page's own "Expiring"; Build never uses it.
 	Tone string `json:"tone"`
 	// Icon: idle | dots | noseed | pause | down | check | up | clock | warn
 	// | unknown | vault (#tx-b-*, status/badge_symbols; dots are DaisyUI's
@@ -1090,13 +1089,9 @@ func (b *builder) badge() Badge {
 	case b.key == KeyMissing || b.key == KeyMissingIdle:
 		return Badge{Tone: "warn", Icon: "warn", Label: b.t("resource.status.missing") + " · " + ps,
 			Extra: "(" + b.tn("resource.status.peers", t.Peers) + ", " + b.tn("resource.status.seeders", t.Seeders) + ")"}
-	case b.key == KeyIdleTorrent && t.Link:
-		// A link nothing moves for has nothing to report (owner, 2026-12):
-		// "Idle" read as "queued, about to start", after the clip was watched
-		// too. The pill keeps its place, unseen (tone none), so the row does
-		// not move when something starts.
-		return Badge{Tone: "none", Icon: "idle", Label: b.t("resource.status.idle")}
 	case b.key == KeyIdleTorrent:
+		// A link's too, as a torrent's (owner, 2026-12-13); its swarm suffix
+		// is empty: link-seeder's frames carry no peers.
 		return Badge{Tone: "muted", Icon: "idle", Label: b.t("resource.status.idle"), Extra: swarm}
 	case b.key == KeyCached || b.key == KeyCachedFlow || b.key == KeyCachedTier:
 		return Badge{Tone: "ok", Icon: "check", Label: b.t("resource.status.cached")}
