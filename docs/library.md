@@ -93,27 +93,37 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   replaces the wrap-on-phone of the header spec's §1.3). Below `sm` the tab
   row is a rail: `flex` with no wrap, `max-sm:overflow-x-auto
   max-sm:scrollbar-none`, from `sm` `sm:flex-wrap` as before. Why: with
-  two-digit counts the Source row is 398–416px against the 336px of a 360
-  screen in ru, de, pl, es and tr, one tab wrapped alone onto a second line
-  and the pinned strip grew from 57px to 95. Only the tab row is a rail:
-  the controls row still wraps, so no filter hides past an edge.
+  two-digit counts the Source row is 349–411px against the 336px of a 360
+  screen in every locale but zh (en 349, it 356, fr 385, de 393, pl 397,
+  pt 402, cs 404, es 405, nl 406, ru 409, tr 411), a tab wrapped alone onto
+  a second line and the pinned strip grew from 57px to 95. With one-digit
+  counts it overflows in 9 of the 12 (not en, it, zh). Only the tab row is
+  a rail: the controls row still wraps, so no filter hides past an edge.
   - Full-bleed: the strip around the rail has no padding, the rail has the
     page's 12px as its own (`max-sm:p-3`), all round. The tabs scroll to the
     screen's edge and the first one rests on the page's 12px line;
     `overflow-x` also clips vertically, at the padding box, and the pill
     borders and the focus ring (4px out) fit in the 12px. The strip stays
-    12 + 32 + 12 + 1px hairline = 57px in all 12 locales (measured, also with
-    two-digit counts and in select mode).
+    12 + 32 + 12 + 1px hairline = 57px in all 12 locales (measured in
+    Chrome at 360, All and Movies, also with two-digit counts, and All in
+    select mode).
   - An edge fades only where tabs are hidden past it (`rail-fade`,
-    `assets/src/styles/style.css`): a scroll-driven animation on the rail's
-    own scroll sets each edge's mask, 0 at its own end of the scroll. A row
-    that fits (Source in en, it, zh and ja with one-digit counts, in zh
-    also with two-digit ones) has no scroll range, an inactive timeline and
-    no fade. Only where scroll timelines exist
-    (`@supports`; Chrome, Safari 26): elsewhere no fade, and the cut pill at
-    the edge is the sign there is more.
+    `assets/src/styles/style.css`): scroll-driven animations on the rail's
+    own scroll set each edge's mask to the pixels hidden past it, up to
+    24px (`animation-range`: the left over the first 24px of the scroll,
+    the right over the last 24px). A row that overflows by 2px (ru Media
+    at 390) fades 2px, its padding, not 24px over a pill on screen. A row
+    that fits (Source in en, it and zh with one-digit counts, in zh also
+    with two-digit ones) has no scroll range, an inactive timeline and no
+    fade. Only where scroll timelines exist (`@supports`; Chrome, Safari
+    26): elsewhere no fade, and the cut pill at the edge is the sign there
+    is more. Longhands, no `animation` shorthand: the build expands it with
+    `animation-duration: 0s`, which jumps both fades to their end (Chrome:
+    24px on the left at rest); left out, the duration is `auto`.
   - `assets/src/js/app/library_tabs.js` (view root: the rail) scrolls it on
-    load and on each render of main just far enough to show the open tab
+    load, on each render of main and when the rail's size changes (a
+    `ResizeObserver`: a phone turned from landscape, where the row wraps,
+    to portrait) just far enough to show the open tab
     whole, clear of the fade (the rail's `scroll-px-6`, 24px), by
     `scrollLeft`: no `scrollIntoView`, which also scrolls the page, and no
     animation. It does the same for a tab that takes the keyboard's focus

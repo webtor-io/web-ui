@@ -20,16 +20,18 @@
 {{/* The second row: the tabs of the open tab's group. From sm they wrap
      in the sticky bar. Below sm they are one line that scrolls sideways
      (owner, 2026-12-12): with two-digit counts the Source row is
-     398-416px against 336 in ru, de, pl, es and tr, one tab wrapped alone
-     onto a second line and the pinned strip grew from 57px to 95. The
-     rail runs to the screen's edges (its strip has no padding) and has
-     the page's 12px as its own padding, all round: overflow-x clips at
-     the padding box, and the borders and the focus ring (4px out) need
-     the room. An edge fades only where tabs are hidden past it
-     (rail-fade, style.css). library_tabs.js brings the open tab into view
-     on load and on each render of main, and a tab the keyboard focuses,
-     clear of the fade (scroll-px-6). Without JS the rail still scrolls by
-     swipe, from its start. No shrink-0: DaisyUI's .btn is flex-shrink:0. */}}
+     349-411px against 336 at 360 in every locale but zh, a tab wrapped
+     alone onto a second line and the pinned strip grew from 57px to 95.
+     The rail runs to the screen's edges (its strip has no padding) and
+     has the page's 12px as its own padding, all round: overflow-x clips
+     at the padding box, and the borders and the focus ring (4px out)
+     need the room. An edge fades only where tabs are hidden past it, as
+     wide as what is hidden, up to 24px (rail-fade, style.css).
+     library_tabs.js brings the open tab into view on load, on each render
+     of main and when the rail's size changes (a phone turned to
+     portrait), and a tab the keyboard focuses, clear of the fade
+     (scroll-px-6). Without JS the rail still scrolls by swipe, from its
+     start. No shrink-0: DaisyUI's .btn is flex-shrink:0. */}}
 <div class="flex gap-1.5 sm:flex-wrap sm:gap-2 max-sm:overflow-x-auto max-sm:scrollbar-none max-sm:p-3 max-sm:scroll-px-6 max-sm:rail-fade">
     {{ $d := .Data }}
     {{ range $d.Args | makeMenu }}{{ if .Active }}{{ range .Items }}
