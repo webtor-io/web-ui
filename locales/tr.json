@@ -579,7 +579,7 @@
     "resource.status.caching": "Önbelleğe alınıyor",
     "resource.status.cached": "Önbelleğe alındı",
     "resource.status.vaulting": "Kaydediliyor",
-    "resource.status.vaulted": "Vault'ta",
+    "resource.status.vaulted": "Vault'ta saklanıyor",
     "resource.status.peers": {
         "one": "{{.Count}} eş",
         "other": "{{.Count}} eş"
@@ -704,6 +704,7 @@
     "vault.storeInVault": "Vault'ta sakla",
     "vault.cancel": "İptal",
     "vault.alreadyStored": "Zaten Vault'ta ve kullanılabilir tutulacak.",
+    "vault.storedByOthers": "Zaten Vault'ta saklanıyor. Taahhüdün onu “Vault'um” bölümüne ekler ve başkaları kendi taahhütlerini kaldırsa bile orada tutar.",
     "vault.pledgeSuccess": "Taahhüdün başarıyla kaydedildi ve dosyalar yakında Vault'a kaydedilecek.",
     "vault.gotIt": "Anladım!",
     "vault.removePledge": "Taahhüdü kaldır",

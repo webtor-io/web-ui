@@ -579,7 +579,7 @@
     "resource.status.caching": "Кэширование",
     "resource.status.cached": "В кэше",
     "resource.status.vaulting": "Сохраняется",
-    "resource.status.vaulted": "В Vault",
+    "resource.status.vaulted": "Хранится в Vault",
     "resource.status.peers": {
         "one": "{{.Count}} пир",
         "few": "{{.Count}} пира",
@@ -726,6 +726,7 @@
     "vault.storeInVault": "Сохранить в Vault",
     "vault.cancel": "Отмена",
     "vault.alreadyStored": "Это уже в Vault и останется доступным.",
+    "vault.storedByOthers": "Уже хранится в Vault. Ваш вклад добавит его в «Мой Vault» и сохранит, даже если другие уберут свои.",
     "vault.pledgeSuccess": "Файлы отправлены в Vault и скоро будут сохранены.",
     "vault.gotIt": "Понятно!",
     "vault.removePledge": "Убрать из Vault",

@@ -99,8 +99,13 @@
 		     back before the freeze ends either. No freeze configured, no line.
 		     An upload's line is its own, freeze or not: saving closes it for
 		     good, its pledge is never removed, deleting it gives the VP back.
-		     An unfinished part is lost to the save: said first. */}}
+		     An unfinished part is lost to the save: said first. Before all of
+		     them, a resource other people's pledges already keep: what the
+		     viewer's own pledge adds (storedByOthers). */}}
 		{{ $canStore := or (not .Data.Available) (ge (derefFloat64 .Data.Available) .Data.Required) }}
+		{{ if and $canStore .Data.StoredByOthers }}
+			<p class="pb-2 text-sm text-w-sub">{{ t .Ctx.Lang "vault.storedByOthers" }}</p>
+		{{ end }}
 		{{ if and $canStore .Data.UploadIncomplete }}
 			<p class="pb-2 text-sm text-w-sub">{{ t .Ctx.Lang "vault.uploadIncomplete" }}</p>
 		{{ end }}
@@ -121,7 +126,7 @@
 			{{ if $canStore }}
 				<form action="{{ langPath .Ctx.Lang "/vault/add" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
 					<input type="hidden" name="resource_id" value="{{ .Data.ResourceID }}" />
-					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed">
+					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed"{{ with .Ctx.Data.VaultStored }} data-umami-event-stored="{{ . }}"{{ end }}>
 						{{ t .Ctx.Lang "vault.storeInVault" }}
 					</button>
 				</form>

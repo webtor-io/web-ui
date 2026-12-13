@@ -361,7 +361,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 				}
 			}},
 		{design: "vaulted_idle", in: anonFree(Torrent{State: "vaulted"}, zero), key: KeyVaultedIdle,
-			badge: "vault vault В Vault",
+			badge: "vault vault Хранится в Vault",
 			bar:   Bar{Mode: "divider"}},
 		// The bar is what the cache holds, in Vault's purple (as approved).
 		{design: "vault_waiting", in: anonFree(Torrent{State: "vault_waiting", SwarmKnown: true, Pieces: true}, zero), key: KeyVaultWait,
@@ -1827,7 +1827,7 @@ func TestBuild_LinkCopy(t *testing.T) {
 		{"Vault saves it", linkT("vaulting", 40, 0, "ok"), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
 		{"queued", linkT("vault_waiting", 0, 0, ""), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
 		{"kept, the source gone", copied("gone", "2026-12-20"), KeyLinkCopied, "vault vault Копия в Vault от 2026-12-20", kept},
-		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault В Vault", kept},
+		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault Хранится в Vault", kept},
 		{"failed, the source refuses", linkT("vault_failed", 37, 0, "unreachable"), KeyLinkCopyFailed,
 			"warn warn Перенос не удался, повторяем", "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
 	} {

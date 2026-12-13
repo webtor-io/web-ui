@@ -437,7 +437,7 @@ copies play with the flag off (pledges closed, rollback step 1, `web-ui-alt`
 only during rollout step 5). The copy's states outrank the source's
 (`statusview.linkCopyKey`): `link_copying` (badge `link.vaultCopying`),
 `link_copied` ("Копия в Vault от YYYY-MM-DD", the day in UTC; without a date
-"В Vault") and `link_copy_failed` (`link.vaultFailed`). link-seeder's frames come
+"Хранится в Vault") and `link_copy_failed` (`link.vaultFailed`). link-seeder's frames come
 without `~v` (TorrentStat), so for a link that lives only in its copy the source
 says `gone` while the page says the copy.
 

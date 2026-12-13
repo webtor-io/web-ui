@@ -579,7 +579,7 @@
     "resource.status.caching": "Em cache",
     "resource.status.cached": "Em cache",
     "resource.status.vaulting": "Salvando",
-    "resource.status.vaulted": "No Vault",
+    "resource.status.vaulted": "Armazenado no Vault",
     "resource.status.peers": {
         "one": "{{.Count}} peer",
         "other": "{{.Count}} peers"
@@ -704,6 +704,7 @@
     "vault.storeInVault": "Salvar no Vault",
     "vault.cancel": "Cancelar",
     "vault.alreadyStored": "Já está no Vault e continuará disponível.",
+    "vault.storedByOthers": "Já está armazenado no Vault. Seu compromisso o adiciona a “Meu Vault” e o mantém lá mesmo que outros removam os deles.",
     "vault.pledgeSuccess": "Seu compromisso foi registrado com sucesso e os arquivos serão salvos no Vault em instantes.",
     "vault.gotIt": "Entendi!",
     "vault.removePledge": "Remover compromisso",
