@@ -814,14 +814,18 @@ video::cue {
    transferStatus.js playerLabel) it is the lock -- a button with the
    viewer's cap -- that opens the status's own stream plan box (.tx-pbox,
    style.css, docs/uikit.html §21) in a modal dialog (.wt-cap-dialog below).
-   Owner's mockups, variant A (2026-09-26). */
+   Owner's mockups, variant A (2026-09-26). A start that has not come in 30 s
+   (player-dead) makes it a button the same way: "Buffering | Taking long to
+   start", or "Couldn't start" in the error tone, opening the slow start's
+   card in the same box (owner, 2026-12-12). */
 .wt-buffering {
     padding: 8px;
     box-sizing: border-box;
+    container-type: inline-size;
 }
 /* A control now: over the controls (20), under the catch-up pill (40), the
    offer card (41) and the resume prompt (50). */
-.wt-buffering--cap {
+.wt-buffering--button {
     z-index: 35;
 }
 /* Dark in every state, whatever the frame behind it (owner, 2026-09-26: on a
@@ -901,7 +905,37 @@ button.wt-buffering-pill:focus-visible {
     width: 12px;
     height: 12px;
     margin-left: -3px;
+}
+.wt-buffering-pill--cap .wt-buffering-chev {
     color: #fd79a8;
+}
+/* "Couldn't start": the site's error tone, as .tx-node[data-tone=err]
+   (style.css) -- the edge and the words. Hovered or open a layer of its own
+   tone, 0.10, and a brighter edge: the other pills' white layer put #f87171
+   at 4.3:1 on a white frame, and the edge alone hardly showed (review,
+   2026-12-12); this one keeps it at 4.7:1. */
+button.wt-buffering-pill--failed,
+button.wt-buffering-pill--failed:hover,
+button.wt-buffering-pill--failed[aria-expanded="true"] {
+    border-color: rgba(248, 113, 113, 0.45);
+    background: rgba(10, 14, 26, 0.9);
+    color: #f87171;
+}
+button.wt-buffering-pill--failed:hover,
+button.wt-buffering-pill--failed[aria-expanded="true"] {
+    border-color: rgba(248, 113, 113, 0.75);
+    background: linear-gradient(rgba(248, 113, 113, 0.1), rgba(248, 113, 113, 0.1)), rgba(10, 14, 26, 0.9);
+}
+/* A narrow player (a 320 px phone, 302 px of player): the slow pill without
+   "Buffering" and its separator -- the spinner says it. The whole pill is
+   308 px in ru, 305 in pt, 300 in pl on touch (headless Chrome, 2026-12-12),
+   more than the 286 px inside the overlay's padding; from 310 px (a 360 px
+   phone: 326) it fits in every language. The lock, 250 px, keeps its word. */
+@container (max-width: 309px) {
+    .wt-buffering-pill--slow .wt-buffering-word,
+    .wt-buffering-pill--slow .wt-buffering-sep {
+        display: none;
+    }
 }
 /* Fullscreen with a mouse: the same pill, larger. */
 @media (pointer: fine) {
@@ -1026,6 +1060,89 @@ button.wt-buffering-pill:focus-visible {
         margin-right: -34px;
     }
 }
+/* The slow start's card (BufferingLabel.jsx SlowCard): the lock's box with
+   the file card's words and ways on (partials/file.html, the template's
+   classes). The edge the pill's own white, not the plan's pink; "could not
+   start" the error tone on the edge, the mark and the title
+   (.tx-node[data-tone=err]). Download is the box's button (.tx-sbtn's size,
+   neutral), the two others under it where the cap card has its note, at
+   the box's small size (12 px, as .tx-ps) -- side by side with the title, or
+   under it, full width, below 685 px. A grid: as wide as the wider of the
+   button and the pair, not as the three in a row. At 13 px the pair was
+   325 px and pushed the column under the title at 1280 (240 + 16 + 325 over
+   the box's 576), and "Report a problem" (ru) took two lines in its half on
+   a 390 px phone (2026-12-12). */
+.wt-slow-card.tx-pbox {
+    border-color: rgba(255, 255, 255, 0.14);
+}
+.wt-slow-card .tx-bolt {
+    color: #94a3b8;
+}
+.wt-slow-card[data-verdict="failed"].tx-pbox {
+    border-color: rgba(248, 113, 113, 0.45);
+}
+.wt-slow-card[data-verdict="failed"] .tx-bolt,
+.wt-slow-card[data-verdict="failed"] .tx-pt {
+    color: #f87171;
+}
+.wt-slow-card .wt-page-card-row {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 2px 4px;
+}
+.wt-slow-card .wt-resume-btn {
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    text-decoration: none;
+}
+.wt-slow-card .wt-resume-btn--primary {
+    grid-column: 1 / -1;
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+}
+.wt-slow-card .wt-resume-btn--ghost {
+    padding: 6px 8px;
+    font-size: 12px;
+    color: #94a3b8;
+}
+.wt-slow-card .wt-resume-btn--ghost:hover {
+    color: #f1f5f9;
+}
+.wt-slow-card .wt-resume-btn:focus-visible {
+    outline: 2px solid #fd79a8;
+    outline-offset: 2px;
+}
+/* Below 685 px Download is full width, 44 px, as the lock's button; the two
+   others share the line under it by their own widths, each a row of its own
+   where they do not fit (equal halves wrapped "Ein Problem melden" at 320 px,
+   2026-12-12). The row is the box's width: .tx-pr centres its column, and
+   the row took only the three buttons' width -- Download 229-445 px of the
+   lock's 328-578 in zh, tr, en and on a phone sideways. The links 6 px a
+   side, not 8: they grow to fill the line anyway, and ru's pair missed a
+   360 px phone's line by 0.2 px (review, 2026-12-12). */
+@container (max-width: 684px) {
+    .wt-slow-card .wt-page-card-row {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+    .wt-slow-card .wt-resume-btn--primary {
+        flex-basis: 100%;
+        min-height: 44px;
+    }
+    .wt-slow-card .wt-resume-btn--ghost {
+        flex: 1 1 auto;
+        padding: 6px;
+    }
+}
+@media (pointer: coarse) {
+    .wt-slow-card .wt-resume-btn--ghost {
+        min-height: 44px;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
     .wt-buffering-spin {
         animation: none;
@@ -1123,6 +1240,140 @@ button.wt-buffering-pill:focus-visible {
     .wt-recover-text {
         font-size: 13px;
     }
+}
+
+/* The page's cards in the player (Player.jsx pageCard, the <template>s of
+   partials/file.html; owner, 2026-12): the demo's end over the picture, and
+   in the audio player the slow start's words and ways on (a video's slow
+   start is its buffering pill's, its card in the lock's box: .wt-slow-card
+   above). The resume prompt's vocabulary (.wt-resume-btn), compact. Centred
+   in what the controls leave -- their 66 px are under the bottom padding --
+   and under them (20): scrubbing back at the demo's end, fullscreen. Words
+   wrap rather than leave the picture. */
+.wt-page-card {
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 8px 66px;
+    box-sizing: border-box;
+}
+.wt-page-card-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    box-sizing: border-box;
+    color: #fff;
+    text-align: center;
+    pointer-events: auto;
+}
+.wt-page-card-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+.wt-page-card .wt-resume-btn {
+    justify-content: center;
+    max-width: 100%;
+    white-space: normal;
+    text-decoration: none;
+}
+.wt-page-card-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.85);
+}
+.wt-page-card-text--failed {
+    color: #f87171;
+}
+/* While the demo's end is up the box is at least 190 px tall: a picture
+   wider than 16:9 on a phone is 126-172 px (2.39:1 at 320-430 px), and the
+   card is 97 px over the controls' 66 -- at 360 and 390 px its primary ran
+   off the player's top and its ghosts lay under the controls (2026-12-12).
+   The last frame is letterboxed (object-fit), under the card's scrim.
+   A slow or failed start too: one that never got its playlist dies in the
+   150 px box a video has before its metadata, and the 44 px touch pill lay
+   on the seek strip (53-97 px, the controls from 84; review, 2026-12-12).
+   Keyed on the start, not the pill: the lock winning the pill of a slow
+   start keeps the floor, or the box jumped 20-40 px as the cap's word came
+   and went. Not the lock alone: it comes and goes while a 170 px box
+   plays. */
+.wt-player--video:has(.wt-page-card--end),
+.wt-player--video:has(.wt-buffering--slow) {
+    min-height: 190px;
+}
+/* The audio player's slow start: the recover card's glass and spacing, its
+   phone step too (2026-12-12: 10px 12px read as a toolbar strip next to
+   it); the next card's compact button (7px 14px, 13px). */
+.wt-page-card--slow .wt-page-card-body {
+    gap: 12px;
+    padding: 16px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.wt-page-card--slow .wt-resume-btn {
+    padding: 7px 14px;
+    font-size: 13px;
+}
+@media (max-width: 600px) {
+    .wt-page-card--slow .wt-page-card-body {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+    .wt-page-card--slow .wt-page-card-text {
+        font-size: 13px;
+    }
+}
+.wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"],
+.wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"] {
+    display: none;
+}
+/* "Could not start": the site's error tone on the card's edge too
+   (style.css .tx-node[data-tone=err]) -- a state is an edge and a word in
+   this family, as catch-up's cyan and the offer's pink. */
+.wt-page-card--slow[data-verdict="failed"] .wt-page-card-body {
+    border-color: rgba(248, 113, 113, 0.45);
+}
+/* The demo's end: the resume prompt's scrim, which takes the clicks on it,
+   and its column's 10 px. */
+.wt-page-card--end {
+    z-index: 15;
+    background: rgba(0, 0, 0, 0.75);
+    pointer-events: auto;
+}
+.wt-page-card--end .wt-page-card-body {
+    gap: 10px;
+}
+/* The demo's end owns the picture, as the resume prompt and the recover
+   card do under their scrims: the top bar goes while it is up. On a phone's
+   16:9 picture the card sits in its band -- its gradient greyed the card's
+   button, its title ran across it, at 320 px its share took the button's
+   end (2026-12-12). (0,3,0): over .wt-player--controls-visible's visible. */
+.wt-player:has(.wt-page-card--end) .wt-player-top-overlay {
+    visibility: hidden;
+}
+/* A finger's 44 px on every card button. The ghost row's 44 px put 4 px
+   over its words, so the demo card's gap gives them back: the resume
+   prompt's 18 px from the primary to the ghost's words. Not .wt-resume-btn
+   alone -- the resume prompt and the recover card keep theirs. */
+@media (pointer: coarse) {
+    .wt-page-card .wt-resume-btn {
+        min-height: 44px;
+    }
+    .wt-page-card--end .wt-page-card-body {
+        gap: 6px;
+    }
+}
+/* The audio player is its control bar: the card is a box in it. */
+.wt-player--audio .wt-page-card {
+    position: static;
+    padding: 10px 10px 0;
+    background: none;
 }
 
 /* The "AI translation is catching up" pill.

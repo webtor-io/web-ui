@@ -4803,6 +4803,7 @@ test('the lock only with the status\'s word on the cap, and only where the pill 
     assert.equal(lock.textContent.replaceAll(' ', ' '), 'player.buffering5 Мбит/с');
     assert.equal(lock.getAttribute('aria-expanded'), 'false');
     assert.ok(lock.querySelector('.wt-buffering-chev'), 'the chevron: there is more');
+    assert.equal(p.container.querySelector('.wt-buffering--slow'), null, 'no slow start: no floor under a playing box');
     assert.deepEqual(p.events.filter((e) => e.name === 'player-label-lock-shown').map((e) => e.data), [CAP_LABEL.props]);
     // The word goes (the swarm, not the cap; the cap let go): plain again.
     publishPlayerLabel(null);
@@ -5187,7 +5188,7 @@ test('leaving the page takes the card with it', async (t) => {
     await settle();
     assert.equal(capDialog(p), null, 'gone');
     assert.deepEqual(calls, ['showModal', 'close'], 'closed as a dialog');
-    assert.equal(document.querySelector('.wt-cap-card-host'), null, 'nothing left on the page');
+    assert.equal(document.querySelector('.wt-player-card-host'), null, 'nothing left on the page');
 });
 
 // The status takes its word back inside the grace window; a word a second
@@ -7120,8 +7121,8 @@ test('a held manifest does not hide a real error: MediaError 4 that holds for th
     assert.deepEqual([ev[0].data.why, ev[0].data.err, ev[0].data.path], ['error', 4, 'hlsjs']);
 });
 
-// The verdict reaches the page from the element, bubbling (app/action.js: the
-// slow-start box under the log). "slow" for any player, an error included --
+// The verdict reaches the page from the element, bubbling (a hook: nothing
+// on the page listens since 2026-12-12; the player draws it itself). "slow" for any player, an error included --
 // a slow swarm is legitimate, so 30 s bring ways on, not an error -- and
 // "failed" only for the transcoder's restart after nginx-vod refused the
 // stream (decode-declaration.js markVodRescue), dead on an error. The file
@@ -7164,6 +7165,615 @@ for (const c of [
         assert.equal(verdicts(p).length, 1, 'and the Umami event, as before');
     });
 }
+
+// ---- the page's cards inside the player (pageCard) ----------------------
+//
+// The resource page's file card renders <template>s the player draws
+// (partials/file.html; owner, 2026-12): the slow start at player-dead -- a
+// video's pill and the card it opens, the audio player's box -- and a demo
+// clip's end over the picture. The card is the Go-rendered one
+// (handlers/resource TestPlayerCardFixturesAreCurrent), the job's render --
+// the harness's #page -- in its log, #file around it, as on the page.
+const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
+const cardPage = (markup) => `<div id="file">${markup}</div>`;
+function inCard(page, name) {
+    const main = document.createElement('main');
+    main.innerHTML = cardPage(CARDS[name]);
+    document.body.appendChild(main);
+    // The job's render is a view (loadAsyncView keepJobs: a log with a job).
+    page.container.setAttribute('data-async-view', '');
+    main.querySelector('#log-item-mp4').appendChild(page.container);
+    return main;
+}
+const endCard = (p) => p.container.querySelector('.wt-page-card--end');
+const actions = (card) => Array.from(card.querySelectorAll('[data-umami-event-action]'), (a) => a.dataset.umamiEventAction);
+// dies: a player asked to play whose element sits on a MediaError for the
+// quiet -- player-dead, "failed" where the file is nginx-vod's rescue (as
+// above), "slow" otherwise. Under withHeldRequests. `paused`: the element
+// paused with its error, as Chrome does on an append failure before
+// metadata -- not playing, so nothing but the verdict asks for a spinner.
+async function dies(t, p, { rescued = false, paused = false } = {}) {
+    if (rescued) markVodRescue(window, { resourceId: 'res', itemId: 'item' });
+    t.after(() => { if (window.__wtDecode) window.__wtDecode.vodRescued = {}; });
+    mockClock(t, () => {
+        playAsked(p);
+        Object.defineProperty(p.video, 'error', { value: { code: 4 }, configurable: true });
+        p.video.dispatchEvent(new dom.window.Event('error'));
+        if (paused) {
+            p.video.paused = true;
+            p.video.dispatchEvent(new dom.window.Event('pause'));
+        }
+        tickBy(t, 32000);
+    });
+    await settle();
+    return p;
+}
+const cardPlayer = (name, opts) => mountPlayer((page) => { sessionPlayer(page); if (name) inCard(page, name); }, opts);
+// The window's events in order, the element's bubbling ones included.
+function heardOnWindow(t, names) {
+    const heard = [];
+    const on = (e) => heard.push(e.type);
+    for (const n of names) window.addEventListener(n, on);
+    t.after(() => { for (const n of names) window.removeEventListener(n, on); });
+    return heard;
+}
+
+// A video's slow start is its buffering pill's (owner, 2026-12-12: as the
+// lock): "Buffering | Taking long to start" or "Couldn't start", a button
+// that opens the card -- the lock's box, on the page. "Taking long" at the
+// viewer's click only; "Couldn't start" at once as well, nothing to wait
+// for (owner, 2026-12-12). Nothing in the picture.
+const slowPill = (p) => p.container.querySelector('button.wt-buffering-pill--slow');
+const failedPill = (p) => p.container.querySelector('button.wt-buffering-pill--failed');
+const slowBox = () => document.querySelector('.wt-slow-card');
+const slowDialog = () => slowBox() && slowBox().closest('dialog');
+const liveSays = (p) => p.container.querySelector('[data-buffering-live]').textContent;
+const opens = (p) => p.events.filter((e) => e.name === 'player-slow-action').map((e) => e.data.action);
+async function openSlow(p) {
+    click(slowPill(p) || failedPill(p));
+    await settle();
+    assert.ok(slowBox(), 'fixture: the card is open');
+    return slowBox();
+}
+
+test('player-dead, "slow": the pill says it, a button, the spinner going on; nothing in the picture, nothing opened by itself; the hidden player shown after the verdict', async (t) => {
+    withHeldRequests(t);
+    const heard = heardOnWindow(t, ['player-dead', 'player_show']);
+    const p = await dies(t, await cardPlayer('plain'), { paused: true });
+    assert.equal(verdicts(p)[0].data.paused, true, 'not playing');
+    const pill = slowPill(p);
+    assert.ok(pill, 'the pill, a button');
+    assert.ok(pill.closest('.wt-player-stage'), 'inside the player: in fullscreen too');
+    assert.ok(pill.querySelector('svg.wt-buffering-spin'), 'the spinner goes on');
+    assert.equal(pill.querySelector('.wt-buffering-word').textContent, 'player.buffering');
+    assert.equal(pill.querySelector('.wt-buffering-slow').textContent, 'player.slowStart');
+    assert.ok(pill.querySelector('.wt-buffering-sep'));
+    assert.ok(pill.querySelector('.wt-buffering-chev'), 'the chevron: there is more');
+    assert.equal(pill.getAttribute('aria-expanded'), 'false');
+    assert.ok(pill.closest('.wt-buffering--button'), 'over the controls, as the lock');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1, 'one pill');
+    assert.equal(liveSays(p), 'player.slowStart', 'and said');
+    assert.equal(p.container.querySelector('.wt-page-card'), null, 'no card in the picture');
+    assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
+    assert.deepEqual(heard, ['player-dead', 'player_show'], 'the verdict, and the hidden player shown for its pill');
+    await wait(300);
+    assert.equal(slowBox(), null, 'the card: never by itself');
+    assert.deepEqual(opens(p), []);
+});
+
+test('player-dead, "failed": "Couldn\'t start", a button without a spinner, its card opened at once', async (t) => {
+    const calls = stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    const pill = failedPill(p);
+    assert.ok(pill, 'the failed pill');
+    assert.equal(pill.querySelector('svg.wt-buffering-spin'), null, 'no spinner');
+    assert.equal(pill.querySelector('.wt-buffering-word'), null, 'no "Buffering"');
+    assert.equal(pill.textContent, 'player.startFailed');
+    assert.equal(slowPill(p), null);
+    assert.equal(liveSays(p), 'player.startFailed');
+    assert.equal(p.container.querySelector('.wt-page-card'), null, 'no card in the picture');
+    // Nothing to wait for: the card at once (owner, 2026-12-12), the lock's
+    // box on the page, the red title.
+    const box = slowBox();
+    assert.ok(box, 'opened by itself');
+    assert.deepEqual(calls, ['showModal'], 'the top layer');
+    assert.equal(box.dataset.verdict, 'failed');
+    assert.equal(box.querySelector('.tx-pt').textContent, 'Playback could not start in the browser');
+    assert.deepEqual(actions(box), ['download', 'retry', 'report']);
+    assert.equal(pill.getAttribute('aria-expanded'), 'true');
+    assert.equal(pill.querySelector('.wt-buffering-chev'), null, 'open: the chevron goes');
+    assert.deepEqual(opens(p), [], 'Umami "open" is the viewer\'s click; player-dead is the impression');
+});
+
+// The cap and a slow start at once: the lock wins the pill -- its cause is
+// known and its card has the fix.
+test('a slow start at the cap: the lock wins the pill', async (t) => {
+    withHeldRequests(t);
+    publishPlayerLabel(CAP_LABEL);
+    t.after(() => publishPlayerLabel(null));
+    const p = await dies(t, await cardPlayer('plain'));
+    assert.ok(lockButton(p), 'the lock');
+    assert.equal(slowPill(p), null, 'not the slow pill');
+    assert.equal(p.container.querySelector('.wt-buffering-slow'), null, 'no slow segment');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1);
+    assert.equal(liveSays(p), lockButton(p).getAttribute('aria-label'));
+    assert.ok(p.container.querySelector('.wt-buffering.wt-buffering--slow'), 'the start\'s mark stays: the box keeps its 190 px floor');
+    publishPlayerLabel(null);
+    await settle();
+    assert.ok(slowPill(p), 'the word gone: the slow pill');
+});
+
+// "Couldn't start" has no wait for the cap to explain: its pill stays, and
+// no lock comes in its place or is counted seen.
+test('a failed start at the cap: "Couldn\'t start" keeps the pill, no lock', async (t) => {
+    withHeldRequests(t);
+    publishPlayerLabel(CAP_LABEL);
+    t.after(() => publishPlayerLabel(null));
+    const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    assert.ok(failedPill(p), 'the failed pill');
+    assert.equal(lockButton(p), null, 'not the lock');
+    assert.equal(p.container.querySelectorAll('.wt-buffering-pill').length, 1);
+    assert.equal(liveSays(p), 'player.startFailed');
+    assert.deepEqual(p.events.filter((e) => e.name === 'player-label-lock-shown'), [], 'no lock seen');
+});
+
+test('a click on the pill opens the card: the lock\'s box on the page, the template\'s words and ways on, Umami "open"', async (t) => {
+    const calls = stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    const box = await openSlow(p);
+    const dialog = slowDialog();
+    assert.ok(dialog.classList.contains('modal') && dialog.classList.contains('wt-cap-dialog'), 'the lock\'s dialog');
+    assert.deepEqual(calls, ['showModal'], 'the top layer');
+    assert.ok(box.classList.contains('modal-box') && box.classList.contains('tx-pbox') && box.classList.contains('wt-cap-card'), 'the lock\'s box');
+    assert.equal(dialog.closest('.wt-player-card-host').parentElement, document.body, 'a host of its own on <body>');
+    assert.equal(box.closest('.wt-player'), null, 'not inside the player');
+    assert.equal(box.dataset.verdict, 'slow');
+    assert.equal(box.querySelector('.tx-pt').textContent, 'Playback is taking long to start', 'the file card\'s words');
+    assert.equal(dialog.getAttribute('aria-label'), 'Playback is taking long to start');
+    assert.equal(box.querySelectorAll('[data-slow-title]').length, 0, 'one title, not the template\'s two');
+    assert.deepEqual(actions(box), ['download', 'retry', 'report']);
+    assert.deepEqual(Array.from(box.querySelectorAll('button[form]'), (b) => b.getAttribute('form')), ['form-download-item-mp4', 'form-stream-item-mp4']);
+    assert.match(box.querySelector('[data-umami-event-action="report"]').getAttribute('href'), /^\/support\?cause=2&infohash=/);
+    assert.ok(box.querySelector('.wt-cap-card-x'), 'its ×');
+    assert.equal(document.activeElement, box, 'focus on the box');
+    assert.equal(slowPill(p).getAttribute('aria-expanded'), 'true');
+    assert.equal(slowPill(p).querySelector('.wt-buffering-chev'), null, 'open: the chevron goes');
+    assert.deepEqual(opens(p), ['open'], 'Umami player-slow-action open');
+});
+
+test('the failed card closed, its red pill opens it again: Umami "open"', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'), { rescued: true });
+    click(slowDialog().querySelector('.wt-cap-card-x'));
+    await settle();
+    assert.equal(slowBox(), null, 'closed');
+    assert.equal(failedPill(p).getAttribute('aria-expanded'), 'false', 'the pill stays');
+    assert.ok(failedPill(p).querySelector('.wt-buffering-chev'), 'closed: the chevron again');
+    const box = await openSlow(p);
+    assert.equal(box.dataset.verdict, 'failed');
+    assert.equal(box.querySelector('.tx-pt').textContent, 'Playback could not start in the browser');
+    assert.deepEqual(opens(p), ['open']);
+});
+
+// One modal at a time holds for the failed card's own opening too: over
+// the lock's card it does not open, and its pill is there for later.
+test('a failed start while the lock\'s card is up: not opened over it, the pill opens it after', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    t.after(() => closeCapCard());
+    const q = await cardPlayer('plain');
+    assert.equal(openCapCard(CAP_LABEL), true, 'fixture: the lock\'s card');
+    const p = await dies(t, q, { rescued: true });
+    assert.equal(slowBox(), null, 'not over the lock\'s');
+    assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+    assert.ok(failedPill(p), 'the pill');
+    closeCapCard();
+    await settle();
+    await openSlow(p);
+    assert.equal(slowBox().dataset.verdict, 'failed');
+});
+
+// Nor over a modal the viewer opened while waiting (file info, Download,
+// subtitles: the page's own <dialog>s).
+test('a failed start while a page dialog is open: not stacked on it, the pill opens it after', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const q = await cardPlayer('plain');
+    const info = document.createElement('dialog');
+    info.className = 'modal';
+    document.body.appendChild(info);
+    t.after(() => info.remove());
+    info.showModal();
+    const p = await dies(t, q, { rescued: true });
+    assert.equal(slowBox(), null, 'not over the viewer\'s dialog');
+    assert.ok(failedPill(p), 'the pill');
+    info.removeAttribute('open');
+    await openSlow(p);
+    assert.equal(slowBox().dataset.verdict, 'failed');
+});
+
+// One modal at a time: neither card opens while the other is up.
+test('one card at a time: the slow card not over the lock\'s, the lock\'s not over the slow one', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    t.after(() => closeCapCard());
+    const p = await dies(t, await cardPlayer('plain'));
+    assert.equal(openCapCard(CAP_LABEL), true, 'fixture: the lock\'s card');
+    click(slowPill(p));
+    await settle();
+    assert.equal(slowBox(), null, 'not opened over it');
+    assert.deepEqual(opens(p), [], 'nor counted');
+    closeCapCard();
+    await settle();
+    await openSlow(p);
+    assert.equal(openCapCard(CAP_LABEL), false, 'the lock\'s does not open over it');
+    assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+});
+
+// The lock's impression is the card on screen: a click on the lock refused
+// because the slow card is up (where the pill stays reachable under it: the
+// .modal-open fallback) is not counted.
+test('the lock clicked while the slow card is up: refused, and not counted', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    t.after(() => { publishPlayerLabel(null); closeCapCard(); });
+    const p = await dies(t, await cardPlayer('plain'));
+    await openSlow(p);
+    publishPlayerLabel(CAP_LABEL);
+    await settle();
+    assert.ok(lockButton(p), 'fixture: the lock wins the pill');
+    click(lockButton(p));
+    await settle();
+    assert.equal(document.querySelector('.wt-player-card-host[data-card="cap"]'), null, 'not opened over it');
+    assert.ok(slowBox(), 'the slow card stays');
+    assert.equal(document.querySelectorAll('dialog.wt-cap-dialog').length, 1);
+    assert.deepEqual(p.events.filter((e) => e.name === 'donate-player-label-shown'), [], 'not counted');
+});
+
+for (const [how, act] of [
+    ['its ×', (dialog) => click(dialog.querySelector('.wt-cap-card-x'))],
+    ['Esc', (dialog) => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }))],
+    ['a click beside it', (dialog) => click(dialog.querySelector('.modal-backdrop button'))],
+]) {
+    test(`the slow card closes on ${how}; the pill stays`, async (t) => {
+        const calls = stubDialog(t);
+        withHeldRequests(t);
+        const p = await dies(t, await cardPlayer('plain'));
+        await openSlow(p);
+        act(slowDialog());
+        await settle();
+        assert.equal(slowBox(), null, 'closed');
+        assert.deepEqual(calls, ['showModal', 'close'], 'as a dialog');
+        assert.equal(slowPill(p).getAttribute('aria-expanded'), 'false', 'the pill stays');
+        assert.ok(slowPill(p).querySelector('.wt-buffering-chev'));
+    });
+}
+
+// Its ways on need the page -- the download dialog, the new job's log, the
+// support page: out of fullscreen first, the card closed -- after the click
+// has done its work: a <button form=…> out of the document submits nothing.
+test('the slow card\'s ways on: out of fullscreen first, the card\'s own forms and the report page, the card closed after', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const sent = [];
+    const onSubmit = (e) => { e.preventDefault(); sent.push(e.target.id); };
+    document.addEventListener('submit', onSubmit);
+    let exits = 0;
+    document.exitFullscreen = () => { exits++; return Promise.resolve(); };
+    t.after(() => {
+        document.removeEventListener('submit', onSubmit);
+        delete document.exitFullscreen;
+        delete document.fullscreenElement;
+    });
+    const p = await dies(t, await cardPlayer('plain'));
+    let box = await openSlow(p);
+    click(box.querySelector('[data-umami-event-action="download"]'));
+    assert.equal(exits, 0, 'not in fullscreen: nothing to leave');
+    assert.ok(slowBox(), 'the click first');
+    await settle();
+    assert.equal(slowBox(), null, 'then the card goes');
+    Object.defineProperty(document, 'fullscreenElement', { value: p.container.querySelector('.wt-player-stage'), configurable: true });
+    box = await openSlow(p);
+    click(box.querySelector('[data-umami-event-action="retry"]'));
+    assert.equal(exits, 1, 'out of fullscreen');
+    await settle();
+    assert.equal(slowBox(), null);
+    box = await openSlow(p);
+    const report = box.querySelector('[data-umami-event-action="report"]');
+    report.addEventListener('click', (e) => e.preventDefault()); // jsdom does not navigate
+    click(report);
+    assert.equal(exits, 2);
+    await settle();
+    assert.equal(slowBox(), null);
+    assert.deepEqual(sent, ['form-download-item-mp4', 'form-stream-item-mp4'], 'the card\'s own forms');
+    assert.deepEqual(opens(p), ['open', 'open', 'open']);
+});
+
+// The card says the player has not started: it goes when that stops being
+// true, the pill with it.
+test('the slow card goes when the player revives', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    await openSlow(p);
+    p.video.dispatchEvent(new dom.window.Event('playing'));
+    await settle();
+    assert.deepEqual(verdicts(p).map((e) => e.name), ['player-dead', 'player-revived']);
+    assert.equal(slowBox(), null, 'the card');
+    assert.equal(slowPill(p), null, 'and the pill');
+});
+
+test('the slow start goes at the first canplay after it, its card too; one after a first canplay stays', async (t) => {
+    stubDialog(t);
+    withHeldRequests(t);
+    const p = await dies(t, await cardPlayer('plain'));
+    await openSlow(p);
+    p.video.dispatchEvent(new dom.window.Event('canplay'));
+    await settle();
+    assert.equal(slowBox(), null, 'it can play after all');
+    assert.equal(slowPill(p), null);
+    destroyPlayer();
+    const q = await cardPlayer('plain');
+    q.video.dispatchEvent(new dom.window.Event('canplay'));
+    await dies(t, q);
+    assert.ok(slowPill(q), 'canplay, and no further: the pill says so');
+    await openSlow(q);
+    q.video.dispatchEvent(new dom.window.Event('canplay'));
+    await settle();
+    assert.ok(slowPill(q), 'a later canplay is no news');
+    assert.ok(slowBox(), 'nor for the card');
+});
+
+// A new job in the log replaces the old one's render; the view's destroy is
+// destroyPlayer (app/action/stream.js), and a move to the next file's
+// player destroyPlayer({ keepStage }): either way the card goes with its
+// player. A watched toggle (loadAsyncView keepJobs) renders the file card
+// anew around the running log: the pill and the card stay, and a slow start
+// after it is the page's template as it is now.
+test('the slow card: gone with its player, kept by a watched toggle, from the card on the page', async (t) => {
+    const { default: loadAsyncView } = await import('../loadAsyncView.js');
+    stubDialog(t);
+    withHeldRequests(t);
+    for (const keepStage of [false, true]) {
+        const p = await dies(t, await cardPlayer('plain'));
+        await openSlow(p);
+        const main = p.container.closest('main');
+        loadAsyncView(main, cardPage(CARDS.plain), { keepJobs: true });
+        await settle();
+        assert.ok(slowPill(p) && slowBox(), 'kept with its player');
+        assert.ok(p.container.closest('#file') && main.contains(p.container), 'in the card rendered anew');
+        destroyPlayer({ keepStage });
+        await settle();
+        assert.equal(slowBox(), null, `destroyPlayer({ keepStage: ${keepStage} }): gone`);
+    }
+    const q = await cardPlayer('plain');
+    const qmain = q.container.closest('main');
+    loadAsyncView(qmain, cardPage(CARDS.plain.replace('Playback is taking long to start', 'Taking long, anew')), { keepJobs: true });
+    await dies(t, q);
+    assert.equal((await openSlow(q)).querySelector('.tx-pt').textContent, 'Taking long, anew');
+});
+
+for (const verdict of ['slow', 'failed']) {
+    test(`an audio file, "${verdict}": the card in the player's own box, as before -- no pill, nothing on the page`, async (t) => {
+        withHeldRequests(t);
+        const p = await dies(t, await cardPlayer('plain', { tag: 'audio' }), { rescued: verdict === 'failed' });
+        const card = p.container.querySelector('.wt-page-card--slow');
+        assert.ok(card && card.closest('.wt-player--audio'));
+        assert.equal(card.dataset.verdict, verdict);
+        assert.equal(p.container.querySelector('.wt-buffering-pill'), null, 'no pill');
+        assert.deepEqual(actions(card), ['download', 'retry', 'report']);
+        assert.equal(slowBox(), null);
+    });
+}
+
+for (const verdict of ['slow', 'failed']) {
+    test(`a page without the card (the embed), "${verdict}": player-dead is the event alone -- no slow pill, no card, the player not shown`, async (t) => {
+        withHeldRequests(t);
+        const heard = heardOnWindow(t, ['player-dead', 'player_show']);
+        const p = await dies(t, await cardPlayer(null), { rescued: verdict === 'failed' });
+        assert.equal(verdicts(p).length, 1, 'fixture: dead');
+        assert.equal(slowPill(p) || failedPill(p), null);
+        assert.equal(p.container.querySelector('.wt-page-card'), null);
+        assert.equal(document.querySelector('.wt-player-card-host'), null, 'no card on the page');
+        assert.deepEqual(heard, ['player-dead']);
+    });
+}
+
+// The audio player's card: the words by the verdict -- both are in the
+// template, player.css shows one; "could not start" in red.
+test('player.css: the audio player\'s slow card shows the words of its verdict', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    for (const sel of ['.wt-page-card--slow:not([data-verdict="failed"]) [data-slow-title="failed"]', '.wt-page-card--slow[data-verdict="failed"] [data-slow-title="slow"]']) {
+        assert.equal((findRule(rules, sel) || {}).display, 'none', sel);
+    }
+    assert.equal((findRule(rules, '.wt-page-card-text--failed') || {}).color, '#f87171');
+});
+
+// The slow pill's card is the lock's box (owner, 2026-12-12), not a look of
+// its own: the plan's pink edge goes, the pill's white is its edge; "could
+// not start" the site's error tone on the edge, the mark and the title. Its
+// Download is the box's button at .tx-sbtn's size, neutral; 44 px below the
+// box's 685 px switch, as the lock's button.
+test('player.css: the slow card is the lock\'s box, its edge white or the error tone', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+    const err = findRule(style, '.tx-node[data-tone="err"] .tx-pill');
+    assert.equal((findRule(rules, '.wt-slow-card.tx-pbox') || {})['border-color'], findRule(rules, '.wt-buffering-pill').border.replace(/^1px solid /, ''), 'the pill\'s edge');
+    assert.equal((findRule(rules, '.wt-slow-card[data-verdict="failed"].tx-pbox') || {})['border-color'], err['border-color']);
+    for (const sel of ['.wt-slow-card[data-verdict="failed"] .tx-pt', '.wt-slow-card[data-verdict="failed"] .tx-bolt']) {
+        assert.equal((findRule(rules, sel) || {}).color, err.color, sel);
+    }
+    const primary = findRule(rules, '.wt-slow-card .wt-resume-btn--primary') || {};
+    const sbtn = findRule(style, '.tx-sbtn');
+    assert.deepEqual([primary['min-height'], primary.padding, primary['font-size']], [sbtn['min-height'], sbtn.padding, sbtn['font-size']], 'the box\'s button size');
+    assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--primary', ['@container (max-width: 684px)']) || {})['min-height'], '44px');
+    // The two others at the box's small size: at 13 px they pushed the
+    // column under the title at 1280 and wrapped in their half on a phone.
+    assert.equal((findRule(rules, '.wt-slow-card .wt-resume-btn--ghost') || {})['font-size'], findRule(style, '.tx-ps')['font-size']);
+    // Below 685 px they share their line by their own widths, wrapping to a
+    // row each only where they do not fit: equal halves wrapped "Ein Problem
+    // melden" in two lines on a 320 px phone.
+    const NARROW = ['@container (max-width: 684px)'];
+    const row = findRule(rules, '.wt-slow-card .wt-page-card-row', NARROW) || {};
+    assert.equal(row['flex-wrap'], 'wrap');
+    // The box's width, as the lock's button: .tx-pr centres its column, and
+    // the row took the three buttons' width -- Download 229 px in zh on a
+    // 390 px phone, 445 of 578 sideways (review, 2026-12-12).
+    assert.equal(row.width, '100%', 'the row spans the box');
+    const ghost = findRule(rules, '.wt-slow-card .wt-resume-btn--ghost', NARROW) || {};
+    assert.equal(ghost.flex, '1 1 auto');
+    // ru's pair, the widest: their words 129.3 + 132.9 px at 12 px (Chrome,
+    // 2026-12-12). A 360 px phone's row is 298 px; at 8 px a side they
+    // missed it by 0.2 px and the card took three rows. A few px to spare
+    // for another platform's text.
+    const side = (pad) => { const v = (pad || '').split(/\s+/).map(parseFloat); return v.length > 1 ? v[1] : v[0]; };
+    const padX = side(ghost.padding || findRule(rules, '.wt-slow-card .wt-resume-btn--ghost').padding);
+    const gapX = side((findRule(rules, '.wt-slow-card .wt-page-card-row') || {}).gap);
+    const pair = 129.3 + 132.9 + 4 * padX + gapX;
+    assert.ok(pair <= 298 - 4, `ru's pair on a 360 px phone: ${pair.toFixed(1)} of 298 px`);
+});
+
+// The audio player's card: the recover card's glass at the recover card's
+// spacing, its phone step included; its buttons the next card's compact one
+// (.wt-next-card-go, 0.4375rem 0.875rem at 0.8125rem); "could not start" the
+// site's error tone on the edge.
+test('player.css: the audio player\'s slow card is the recover card\'s glass and spacing, the next card\'s button, the error tone\'s edge', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+    const PHONE = '@media (max-width: 600px)';
+    const body = findRule(rules, '.wt-page-card--slow .wt-page-card-body') || {};
+    const recover = findRule(rules, '.wt-recover-card');
+    assert.deepEqual([body.padding, body.gap], [recover.padding, recover.gap], 'the recover card\'s 16px 20px, 12px');
+    const phone = findRule(rules, '.wt-page-card--slow .wt-page-card-body', [PHONE]) || {};
+    const recoverPhone = findRule(rules, '.wt-recover-card', [PHONE]);
+    assert.deepEqual([phone.padding, phone.gap], [recoverPhone.padding, recoverPhone.gap], 'and its phone step');
+    assert.equal((findRule(rules, '.wt-page-card--slow .wt-page-card-text', [PHONE]) || {})['font-size'],
+        findRule(rules, '.wt-recover-text', [PHONE])['font-size'], 'its words too');
+    const btn = findRule(rules, '.wt-page-card--slow .wt-resume-btn') || {};
+    assert.deepEqual([btn.padding, btn['font-size']], ['7px 14px', '13px'], 'the next card\'s compact button');
+    assert.equal((findRule(rules, '.wt-page-card--slow[data-verdict="failed"] .wt-page-card-body') || {})['border-color'],
+        findRule(style, '.tx-node[data-tone="err"] .tx-pill')['border-color'], 'could not start: the error tone\'s edge');
+});
+
+// The demo's end over a 2.39:1 clip: a 360/390 px phone's box is 143/156 px,
+// and the 97 px card ran off its top and under the controls -- the box is at
+// least 190 px while it is up. It owns the picture, as the resume prompt and
+// the recover card do under their scrims: on a phone's 16:9 picture the top
+// bar's gradient, title and share lay over its button (gallery,
+// 2026-12-12). A finger's 44 px on every card button; the demo card's
+// column the resume prompt's -- 10 px, and on a touch screen 6, since the
+// ghost row's 44 px put 4 px over its words: 6 + 4.25 + 8 = the resume
+// prompt's 10 + 8 from the primary to the ghost's words.
+test('player.css: the demo card -- a box of 190 px, no top bar over it, a finger\'s 44 px, the resume prompt\'s rhythm', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card--end)') || {})['min-height'], '190px');
+    assert.equal((findRule(rules, '.wt-player:has(.wt-page-card--end) .wt-player-top-overlay') || {}).visibility, 'hidden');
+    assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body') || {}).gap, '10px');
+    const COARSE = '@media (pointer: coarse)';
+    assert.equal((findRule(rules, '.wt-page-card .wt-resume-btn', [COARSE]) || {})['min-height'], '44px');
+    assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
+});
+
+// A demo item's clip that ends: the page's card over the picture -- the
+// visitor's own link, Watch again, and for a guest the sign-in.
+const demoPlayer = (name) => mountPlayer((page) => { page.video.setAttribute('controls', ''); inCard(page, name); });
+for (const c of [
+    { name: 'a guest', card: 'demo-guest', want: ['own-link', 'replay', 'sign-in'] },
+    { name: 'signed in', card: 'demo-user', want: ['own-link', 'replay'] },
+]) {
+    test(`a demo clip that ends, ${c.name}: the card inside the player`, async (t) => {
+        t.after(() => destroyPlayer());
+        const p = await demoPlayer(c.card);
+        p.video.dispatchEvent(new dom.window.Event('play'));
+        p.video.dispatchEvent(new dom.window.Event('pause'));
+        await settle();
+        assert.equal(endCard(p), null, 'not before the end');
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        const card = endCard(p);
+        assert.ok(card && card.closest('.wt-player-stage'), 'inside the player: in fullscreen too');
+        assert.deepEqual(actions(card), c.want);
+        assert.equal(card.querySelector('a').getAttribute('href'), '/', 'the own link: the home page');
+        assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
+    });
+}
+
+test('the demo card goes when it plays or seeks again', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('demo-guest');
+    for (const again of ['play', 'seeking']) {
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        assert.ok(endCard(p));
+        p.video.dispatchEvent(new dom.window.Event(again));
+        await settle();
+        assert.equal(endCard(p), null, again);
+    }
+});
+
+test('the demo card\'s Watch again: from the start, playing', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('demo-user');
+    let plays = 0;
+    p.video.play = () => { plays++; return Promise.resolve(); };
+    p.video.currentTime = 14;
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    click(endCard(p).querySelector('[data-demo-replay]'));
+    await settle();
+    assert.equal(p.video.currentTime, 0);
+    assert.equal(plays, 1);
+    assert.equal(endCard(p), null);
+});
+
+test('no demo card on a page that is no demo', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('plain');
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.equal(p.container.querySelector('.wt-page-card'), null);
+    assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as before');
+});
+
+// iPhone fullscreen is the system player (video.webkitEnterFullscreen):
+// nothing of the page is drawn over it, so a card due there was never seen.
+// The card takes the viewer out of it, as the grace popup does; no card, no
+// exit.
+function nativeFullscreen(video) {
+    const fs = { exit: 0 };
+    video.webkitDisplayingFullscreen = true;
+    video.webkitExitFullscreen = () => { fs.exit++; video.webkitDisplayingFullscreen = false; };
+    return fs;
+}
+test('in iPhone fullscreen the slow start leaves it; a page without the card does not', async (t) => {
+    withHeldRequests(t);
+    t.after(() => destroyPlayer());
+    const p = await cardPlayer('plain');
+    const fs = nativeFullscreen(p.video);
+    await dies(t, p);
+    assert.ok(slowPill(p));
+    assert.equal(fs.exit, 1, 'out of the system player: the pill is the page\'s');
+    destroyPlayer();
+    const q = await cardPlayer(null);
+    const qfs = nativeFullscreen(q.video);
+    await dies(t, q);
+    assert.equal(qfs.exit, 0, 'the embed: no card, the viewer stays');
+});
+
+test('in iPhone fullscreen a demo clip\'s end leaves it; a page that is no demo does not', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [card, want] of [['demo-guest', 1], ['plain', 0]]) {
+        const p = await demoPlayer(card);
+        const fs = nativeFullscreen(p.video);
+        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await settle();
+        assert.equal(fs.exit, want, card);
+        destroyPlayer();
+    }
+});
 
 // The give-up after a held manifest is the card's: no verdict stands in front
 // of it (stream-restart.js blocked). A 4xx gives up at once

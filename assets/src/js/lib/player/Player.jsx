@@ -43,7 +43,7 @@ import {
 } from './track-dialog.js';
 import { Controls } from './Controls';
 import { LoadingSpinner, ShareIcon } from './icons';
-import { BufferingPill, capCardOpen, closeCapCard, onCapCard, openCapCard } from './BufferingLabel';
+import { BufferingPill, capCardOpen, closeCapCard, closeSlowCard, onCards, openCapCard, openSlowCard, slowCardOpen } from './BufferingLabel';
 import { answerLabel, capLock, lockKey, statusSpoke } from './buffering-label';
 import { currentPlayerCause, currentPlayerLabel, onPlayerLabel } from '../playerLabel';
 import { init as initI18n, t, tf } from './i18n';
@@ -52,7 +52,7 @@ import { getLang } from '../i18n';
 import { shareResource } from '../share/share';
 import '../../../styles/player.css';
 import { readStreamUrl } from './stream-url.js';
-import { createDeadPlayerWatch, DEAD_EVENT, startVerdict } from './dead-player.js';
+import { createDeadPlayerWatch, DEAD_EVENT, REVIVED_EVENT, startVerdict } from './dead-player.js';
 import { loopGivesUp } from './fragment-loop.js';
 import { createVodGuard, isVodStream, composeGuards } from './vod-guard.js';
 import {
@@ -65,6 +65,9 @@ let _currentPlayer = null;
 // subtitles that did not load.
 const TOAST_MS = 1200;
 const SUBTITLE_ERROR_TOAST_MS = 6000;
+
+// What the live region says for a slow start's pill (BufferingLabel.jsx).
+const SLOW_WORDS = { slow: 'player.slowStart', failed: 'player.startFailed' };
 
 // A stream restart's exact place (exactRestartPlace): how often it looks at
 // the new run, and for how long at most.
@@ -531,17 +534,32 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     }
 
     // A player that never starts says so (dead-player.js): an Umami event,
-    // and the same word as an event on the element, bubbling to the job's
-    // view (app/action.js: the slow-start box under the log, 2026-12) --
+    // and the same word as an event on the element, bubbling --
     // player-dead with its verdict (startVerdict: failed only for the
-    // transcoder's restart after nginx-vod's refusal), player-revived. A
-    // restart a guard has begun is the guard's.
+    // transcoder's restart after nginx-vod's refusal), player-revived. And
+    // to the viewer, where the page has the slow-start card (pageCard): a
+    // video's buffering pill says it -- "Buffering | Taking long to start",
+    // "Couldn't start" -- and opens the card with three ways on: "Taking
+    // long" at the viewer's click only (owner, 2026-12-12: as the lock), a
+    // wait still; "Couldn't start" by itself as well, nothing to wait for;
+    // the audio
+    // player, its control bar, draws the card in its box. In fullscreen too
+    // (the iPhone's system player is left for it). A player the page keeps
+    // out of sight until it can play (app/action.js) is shown for it
+    // (player_show), and the job's log hidden: the pill says it, "failed"
+    // too. Gone when it revives, or at its first canplay (below), the card
+    // with it. A restart a guard has begun is the guard's.
     // Nor one the stream restart has taken over (stream-restart.js engaged:
     // a restart gone out, its card up or waiting, a restart waiting for the
     // grace popup): that player is not dead, it is being replaced or has
     // said so itself -- one message, not two.
     // Declared above the HLS hook: its effect runs first, and every hls.js
     // instance is bound to it before its loadSource (beforeLoad below).
+    const [slowStart, setSlowStart] = useState(null); // { verdict, html }
+    const endSlowStart = () => {
+        setSlowStart(null);
+        closeSlowCard();
+    };
     useEffect(() => {
         const w = createDeadPlayerWatch({
             video: videoEl,
@@ -563,6 +581,22 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 try {
                     videoEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
                 } catch (e) { /* the page goes on */ }
+                if (name === REVIVED_EVENT) endSlowStart();
+                const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start') : null;
+                if (html) {
+                    leaveNativeFullscreen(videoEl);
+                    const slow = { verdict: detail.verdict, html };
+                    setSlowStart(slow);
+                    window.dispatchEvent(new CustomEvent('player_show'));
+                    // "Couldn't start" waits for nothing: its card opens at
+                    // once (owner, 2026-12-12), unless a modal is up -- the
+                    // lock's card, or one the viewer opened meanwhile (file
+                    // info, Download, subtitles): not stacked on it, the
+                    // pill is there for later. Closed, its pill opens it
+                    // again. A video's only: the audio player draws it in
+                    // its box.
+                    if (isVideo && slow.verdict === 'failed' && !document.querySelector('dialog[open]')) openSlowCard(slow);
+                }
             },
         });
         deadWatchRef.current = w;
@@ -870,6 +904,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 const target = Math.min(time, maxTime);
                 state.setCurrentTime(target, { restore });
                 video.currentTime = target;
+                if (play && video.paused) {
+                    const r = video.play();
+                    if (r && r.catch) r.catch(() => {});
+                }
                 // The same seek treatment a session gets, minus the
                 // transcoder round-trip: the poll is kicked with the new
                 // position and the hold window opens now — a direct seek
@@ -1293,6 +1331,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     containerEl.style.aspectRatio = ratio;
                     containerEl.style.setProperty('--wt-ratio', ratio);
                 }
+                // It can play after all: the slow start that came before
+                // this (above) goes, its card with it. One that comes after
+                // it stays.
+                endSlowStart();
                 window.dispatchEvent(new CustomEvent('player_ready'));
             }
         }
@@ -1828,6 +1870,34 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         video.addEventListener('ended', onEnded);
         return () => video.removeEventListener('ended', onEnded);
     }, [autoplayNext, goNext]);
+    // A demo item's clip has ended (owner, 2026-12): the page's card over
+    // the picture instead of a frozen frame (pageCard; demo pages only; the
+    // iPhone's system player is left for it).
+    // Gone when it plays or seeks again -- Watch again, Play, the viewer
+    // scrubbing back.
+    const [demoEnd, setDemoEnd] = useState(null); // html
+    useEffect(() => {
+        const onEnded = () => {
+            const html = pageCard(videoEl, 'demo-end');
+            if (html) leaveNativeFullscreen(videoEl);
+            setDemoEnd(html);
+        };
+        const onBack = () => setDemoEnd(null);
+        videoEl.addEventListener('ended', onEnded);
+        videoEl.addEventListener('play', onBack);
+        videoEl.addEventListener('seeking', onBack);
+        return () => {
+            videoEl.removeEventListener('ended', onEnded);
+            videoEl.removeEventListener('play', onBack);
+            videoEl.removeEventListener('seeking', onBack);
+        };
+    }, []);
+    // Its Watch again (data-demo-replay): from the start, playing.
+    const onDemoEndClick = useCallback((e) => {
+        if (!e.target.closest('[data-demo-replay]')) return;
+        setDemoEnd(null);
+        handleSeekRef.current(0, { play: true });
+    }, []);
     // The card lives in the top layer, docked to the player's corner: inside
     // the frame a narrow player cut its top off (useDockedPopover).
     const nextCardRef = useRef(null);
@@ -1909,17 +1979,23 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             setCapCause(cause);
         });
     }, []);
-    // Whether the card the lock opens is open. The card is the page's, not
-    // this player's (BufferingLabel.jsx openCapCard): only the viewer closes
-    // it -- not the film playing again, not the status taking its word back
+    // Whether the cards the pill opens are open (BufferingLabel.jsx). They
+    // are the page's, not this player's: only the viewer closes the lock's
+    // -- not the film playing again, not the status taking its word back
     // (owner, 2026-09-26), not the next file's player replacing this one. A
     // player mounted under an open card reads it on mounting.
-    const [capCardUp, setCapCardUp] = useState(() => capCardOpen());
+    const cardsOpen = () => ({ cap: capCardOpen(), slow: slowCardOpen() });
+    const [cardsUp, setCardsUp] = useState(cardsOpen);
     useEffect(() => {
-        setCapCardUp(capCardOpen());
-        return onCapCard(setCapCardUp);
+        setCardsUp(cardsOpen());
+        return onCards(() => setCardsUp(cardsOpen()));
     }, []);
-    const bufferingShown = showControls && isVideo && !recoverCard && (sessionSeeking || preHolding || nextLoading || (backgroundRestarting && (state.loading || !state.playing)) || (awaitingStart && !state.playing) || (state.playing && state.loading));
+    // A video's slow start is its pill's (the audio player draws the card in
+    // its box, below). "Taking long" keeps the spinner, playing or not;
+    // "could not start" has none: its pill alone.
+    const slowVerdict = isVideo && slowStart ? slowStart.verdict : null;
+    const bufferingShown = showControls && isVideo && !recoverCard && slowVerdict !== 'failed' && (slowVerdict === 'slow' || sessionSeeking || preHolding || nextLoading || (backgroundRestarting && (state.loading || !state.playing)) || (awaitingStart && !state.playing) || (state.playing && state.loading));
+    const pillShown = bufferingShown || (showControls && !recoverCard && slowVerdict === 'failed');
     // The grace popup is up, or comes up in this very render's effect (the
     // clock, a session seek's target included, has just crossed the window):
     // the frame before it must not draw the lock, nor count it seen.
@@ -1967,10 +2043,18 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             closeCapCard();
             return;
         }
-        if (!lock) return;
-        track('donate-player-label-shown', lock.props);
-        openCapCard(lock);
+        if (openCapCard(lock)) track('donate-player-label-shown', lock.props);
     }, [lock]);
+    // The slow pill's card, the same way; its opening is Umami's
+    // player-slow-action `open`, beside the card's own download, retry and
+    // report.
+    const toggleSlowCard = useCallback(() => {
+        if (slowCardOpen()) {
+            closeSlowCard();
+            return;
+        }
+        if (openSlowCard(slowStart)) track('player-slow-action', { action: 'open' });
+    }, [slowStart]);
 
     const handleVideoClick = useCallback((e) => {
         if (!isVideo || sessionSeekingRef.current || showResumePromptRef.current) return;
@@ -1979,6 +2063,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (e.target.closest('.wt-catchup')) return;
         if (e.target.closest('.wt-offer-card')) return;
         if (e.target.closest('.wt-recover')) return;
+        if (e.target.closest('.wt-page-card')) return;
         resetHideTimer();
         if (fromTouch() && containerEl) {
             const r = containerEl.getBoundingClientRect();
@@ -2121,11 +2206,27 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 role=status, mounted with the pill -- is not read out by most
                 screen readers, and the lock, a button, said nothing. */}
             <span class="sr-only" role="status" data-buffering-live>
-                {bufferingShown ? (lock ? tf('player.bufferingCap', lock.rate) : t('player.buffering')) : ''}
+                {pillShown ? (lock ? tf('player.bufferingCap', lock.rate) : t(SLOW_WORDS[slowVerdict] || 'player.buffering')) : ''}
             </span>
-            {bufferingShown && (
-                <div class={`wt-player-overlay wt-buffering${lock ? ' wt-buffering--cap' : ''}`}>
-                    <BufferingPill label={lock} open={!!lock && capCardUp} onToggle={toggleCapCard} />
+            {pillShown && (
+                <div class={`wt-player-overlay wt-buffering${lock || slowVerdict ? ' wt-buffering--button' : ''}${slowVerdict ? ' wt-buffering--slow' : ''}`}>
+                    <BufferingPill label={lock} slow={slowVerdict} open={lock ? cardsUp.cap : cardsUp.slow}
+                        onToggle={lock ? toggleCapCard : toggleSlowCard} />
+                </div>
+            )}
+
+            {/* The page's cards (pageCard, partials/file.html): over the
+                picture at a demo clip's end, its next step; in the audio
+                player, which is its control bar, the slow start's message and
+                ways on, a box in it (a video's is its pill's, above). */}
+            {slowStart && !isVideo && (
+                <div class="wt-player-overlay wt-page-card wt-page-card--slow" data-verdict={slowStart.verdict}>
+                    <div class="wt-page-card-body" dangerouslySetInnerHTML={{ __html: slowStart.html }} />
+                </div>
+            )}
+            {demoEnd && !nextLoading && (
+                <div class="wt-player-overlay wt-page-card wt-page-card--end" onDblClick={(e) => e.stopPropagation()}>
+                    <div class="wt-page-card-body" onClick={onDemoEndClick} dangerouslySetInnerHTML={{ __html: demoEnd }} />
                 </div>
             )}
 
@@ -2148,7 +2249,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             )}
 
             {/* Big play button — shown when paused, regardless of loading state */}
-            {showControls && isVideo && !state.playing && !sessionSeeking && !preHolding && !showResumePrompt && !awaitingStart && !nextLoading && !backgroundRestarting && !recoverCard && (
+            {showControls && isVideo && !state.playing && !sessionSeeking && !preHolding && !showResumePrompt && !awaitingStart && !nextLoading && !backgroundRestarting && !recoverCard && !slowStart && !demoEnd && (
                 <div class="wt-player-overlay wt-player-overlay--play" onDblClick={(e) => e.stopPropagation()}>
                     <button type="button" class="wt-player-big-play" onClick={(e) => { e.stopPropagation(); togglePlay(); }} aria-label={t('player.play')}>
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-16 h-16">
@@ -2290,6 +2391,26 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
 // renders without a label rather than mis-parsing document.title.
 function getResourceTitle(videoEl) {
     return videoEl?.dataset?.resourceTitle || '';
+}
+
+// pageCard: the markup of a card the page renders for this player -- a
+// <template data-NAME> in the file's card, #file (partials/file.html: the
+// slow start, the demo's end) -- or null: another page (the embed), another
+// kind of file, not a demo. Looked up when it is due, never kept: a watched
+// toggle renders the card anew around the running player
+// (lib/loadAsyncView.js keepJobs). SAFETY: same-origin markup the server's
+// html/template escaped, as the async swaps put into the page.
+function pageCard(videoEl, name) {
+    const file = videoEl.closest && videoEl.closest('#file');
+    const tpl = file && file.querySelector(`template[data-${name}]`);
+    return tpl ? tpl.innerHTML : null;
+}
+
+// iPhone fullscreen is the system player (video.webkitEnterFullscreen,
+// hooks/usePlayerState.js): nothing of the page is drawn over it, so a card
+// due there would never be seen. Out of it first, as the grace popup does.
+function leaveNativeFullscreen(videoEl) {
+    if (videoEl.webkitDisplayingFullscreen) videoEl.webkitExitFullscreen();
 }
 
 function formatTime(seconds) {
@@ -2482,8 +2603,10 @@ export function destroyPlayer({ keepStage = false } = {}) {
     releaseTrackDialog();
     // The card the lock opened is the viewer's to close, not the player's
     // (BufferingLabel.jsx openCapCard): a move to the next file (keepStage)
-    // leaves it open; leaving the page takes it.
+    // leaves it open; leaving the page takes it. The slow start's card says
+    // this player has not started: it goes with it, either way.
     if (!keepStage) closeCapCard();
+    closeSlowCard();
     if (!_currentPlayer) return;
     const { stage, mountEl, playerContainer, videoEl } = _currentPlayer;
 

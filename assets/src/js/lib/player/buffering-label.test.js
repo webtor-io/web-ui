@@ -218,6 +218,97 @@ test('on a pure white frame the words and the cap read at 4.5:1 or better, hover
     }
 });
 
+// Owner, 2026-12-12: an icon of 16 px or less is drawn with a 2 px line at
+// the size it is drawn at (at 1.25-1.75 px the chevron and the spinner
+// blurred at 1x). Every stroked icon of the pill and its cards, at every
+// size player.css and style.css give it: stroke-width of the 24 viewBox x
+// px / 24.
+const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
+const FINE = '@media (pointer: fine)';
+const sizeOf = (sheet, sel, at = []) => {
+    const d = findRule(sheet, sel, at);
+    assert.ok(d && d.width, `a width for ${sel}`);
+    return parseFloat(d.width);
+};
+const ICONS = [
+    ['Spinner', [sizeOf(rules, '.wt-buffering-spin'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-spin', [FINE])]],
+    ['ChevronIcon', [sizeOf(rules, '.wt-buffering-chev'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-chev', [FINE])]],
+    ['LockIcon', [sizeOf(rules, '.wt-buffering-cap svg'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-cap svg', [FINE])]],
+    ['CloseIcon', [sizeOf(rules, '.wt-cap-card-x svg')]],
+    ['ClockIcon', [sizeOf(style, '.tx-bolt')]],
+    ['AlertIcon', [sizeOf(style, '.tx-bolt')]],
+];
+test('every stroked icon of the pill and its cards is drawn with a 2 px line', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const src = await readFile(new URL('./BufferingLabel.jsx', import.meta.url), 'utf8');
+    for (const [name, sizes] of ICONS) {
+        const body = src.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?<\\/svg>`));
+        assert.ok(body, `${name} in BufferingLabel.jsx`);
+        assert.match(body[0], /viewBox="0 0 24 24"/, name);
+        const widths = [...body[0].matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+        assert.ok(widths.length, `${name} is stroked`);
+        for (const px of sizes) {
+            for (const w of widths) assert.ok(w * px / 24 >= 2, `${name}: ${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
+        }
+    }
+});
+
+// The slow pill in every language is wider than a 320 px phone's player
+// (ru 308 px on touch in 286): in a narrow player it says the slow start
+// without "Buffering" -- the spinner says that. The overlay is the
+// container; the lock keeps its word.
+test('a narrow player: the slow pill without its "Buffering"', () => {
+    assert.equal(rule('.wt-buffering')['container-type'], 'inline-size');
+    const narrow = rules.filter((r) => r.at.length === 1 && /^@container \(max-width: \d+px\)$/.test(r.at[0]) && r.sel.includes('wt-buffering-pill--slow'));
+    assert.equal(narrow.length, 1);
+    const sels = narrow[0].sel.split(',').map((x) => x.trim());
+    assert.deepEqual(sels, ['.wt-buffering-pill--slow .wt-buffering-word', '.wt-buffering-pill--slow .wt-buffering-sep']);
+    assert.equal(narrow[0].decls.display, 'none');
+    const px = Number(narrow[0].at[0].match(/(\d+)px/)[1]);
+    assert.ok(px >= 308 && px < 326, `at least the widest pill (ru, 308 px), below a 360 px phone's 326: ${px}`);
+});
+
+// "Couldn't start" (owner, 2026-12-12): the site's error tone, the edge and
+// the words of .tx-node[data-tone=err]; read at 4.5:1 or better on a pure
+// white frame at rest, hovered and open -- the white layer the other pills
+// take on hover put #f87171 at 4.3:1. Hovered or open it takes a layer of
+// its own tone instead: with the edge alone it hardly changed beside the
+// lock and the slow pill (review, 2026-12-12), so its fill steps at least
+// 1.1:1 on black and on white (theirs 1.20 and 1.28).
+test('the failed pill: the error tone, 4.5:1 or better on a white frame in every state, its own tone lit on hover', () => {
+    const err = findRule(style, '.tx-node[data-tone="err"] .tx-pill');
+    const failed = rule('button.wt-buffering-pill--failed');
+    assert.equal(failed.color, err.color);
+    assert.equal(failed['border-color'], err['border-color']);
+    const base = layers(failed.background);
+    for (const sel of ['button.wt-buffering-pill--failed:hover', 'button.wt-buffering-pill--failed[aria-expanded="true"]']) {
+        const d = rules.filter((r) => r.at.length === 0 && r.sel.split(',').map((x) => x.trim()).includes(sel));
+        assert.ok(d.length, sel);
+        const lit = layers(d.map((r) => r.decls.background).filter(Boolean).pop());
+        const painted = paint(WHITE, lit);
+        assert.ok(contrast(hex(failed.color), painted) >= 4.5, `${sel}: ${contrast(hex(failed.color), painted).toFixed(2)}:1`);
+        assert.deepEqual(lit[0], base[0], `${sel}: the same dark base`);
+        assert.ok(lit.length > 1 && lit.slice(1).every(({ rgb }) => rgb.join() === hex(err.color).join()), `${sel}: lit by the error tone alone`);
+        for (const [name, frame] of [['black', [0, 0, 0]], ['white', WHITE]]) {
+            const step = contrast(paint(frame, lit), paint(frame, base));
+            assert.ok(step >= 1.1, `${sel} on ${name}: the fill steps ${step.toFixed(3)}:1`);
+        }
+    }
+    const rest = paint(WHITE, base);
+    assert.ok(contrast(hex(failed.color), rest) >= 4.5, `at rest ${contrast(hex(failed.color), rest).toFixed(2)}:1`);
+});
+
+// A start that never got its playlist dies in the 150 px box a video has
+// before its metadata, and the 44 px touch pill lay on the seek strip
+// (review, 2026-12-12): a slow or failed start holds the box at the demo
+// card's 190 px, the lock winning its pill too (the overlay's mark, not the
+// pill's kind). Not the lock alone -- it comes and goes while a 170 px box plays.
+test('a slow or failed start holds the box at 190 px, the lock alone does not', () => {
+    assert.equal((findRule(rules, '.wt-player--video:has(.wt-buffering--slow)') || {})['min-height'], '190px');
+    const floors = rules.filter((r) => r.decls['min-height'] && r.sel.includes('wt-player--video'));
+    assert.ok(!floors.some((r) => /wt-buffering--button|wt-buffering-pill--cap|wt-buffering-pill\)|wt-buffering\)/.test(r.sel)), 'no floor for the lock');
+});
+
 test('the lock shows the keyboard\'s focus', () => {
     const ring = rule('button.wt-buffering-pill:focus-visible');
     assert.match(ring.outline, /^2px solid /);

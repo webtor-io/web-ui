@@ -99,15 +99,15 @@
     </div>
     
     <div id="log-item-mp4" class="mt-3" data-async-layout="{{ template &#34;main&#34; . }}"></div>
-    <div class="hidden mt-2 mb-3 rounded-xl border border-w-line/50 bg-base-300/30 px-4 py-3" data-slow-start data-failed-text="Playback could not start in the browser">
-        <p class="text-sm text-w-sub mb-2.5" data-slow-title="slow">Playback is taking long to start</p>
-        <p class="text-sm text-error mb-2.5" data-slow-title="failed" hidden>Playback could not start in the browser</p>
-        <div class="flex flex-wrap gap-2">
-            <button type="submit" form="form-download-item-mp4" class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap" data-umami-event="player-slow-action" data-umami-event-action="download">Download [123 MB]</button>
-            <button type="submit" form="form-stream-item-mp4" class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap" data-umami-event="player-slow-action" data-umami-event-action="retry">Try again</button>
-            <a href="/support?cause=2&infohash=08ada5a7a6183aae1e09d831df6748d566095a10&filename=Sintel" class="btn btn-sm btn-ghost border border-w-line whitespace-nowrap" data-umami-event="player-slow-action" data-umami-event-action="report">Report a problem</a>
+    <template data-slow-start>
+        <p class="wt-page-card-text" data-slow-title="slow">Playback is taking long to start</p>
+        <p class="wt-page-card-text wt-page-card-text--failed" data-slow-title="failed">Playback could not start in the browser</p>
+        <div class="wt-page-card-row">
+            <button type="submit" form="form-download-item-mp4" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="player-slow-action" data-umami-event-action="download">Download [123 MB]</button>
+            <button type="submit" form="form-stream-item-mp4" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="retry">Try again</button>
+            <a href="/support?cause=2&infohash=08ada5a7a6183aae1e09d831df6748d566095a10&filename=Sintel" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="report">Report a problem</a>
         </div>
-    </div>
+    </template>
     
     <dialog id="download-modal-item-mp4" class="modal">
         <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl max-w-3xl px-5 py-4 sm:p-6" onclick="if(event.target.closest('.closeable-close'))this.closest('dialog').close()">

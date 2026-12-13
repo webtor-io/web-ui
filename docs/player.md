@@ -107,9 +107,38 @@ shows a compact pill: a small spinner and `player.buffering` ("Buffering"; 32 px
 40 px in fullscreen with a mouse). The plain pill takes no clicks: they go through to the picture,
 as they went through the spinner. It is said by one live region of the player's
 (`data-buffering-live`, `sr-only`, `role="status"`), there from the mount and empty while nothing
-waits: "Buffering", or at the cap the lock's reason (`player.bufferingCap`). The pill's own
+waits: "Buffering", at the cap the lock's reason (`player.bufferingCap`), at a slow start its words
+(`player.slowStart`, `player.startFailed`). The pill's own
 `role="status"`, mounted together with its words, was not read out by most screen readers, and the
 lock, a button, said nothing (2026-10-03).
+
+**A start that has not come in 30 s makes the pill a button too** (`player-dead`, below; owner,
+2026-12-12: "as the lock"): "Buffering | Taking long to start ›" (`player.slowStart`), the spinner
+going on, or — the verdict `failed` — "Couldn't start ›" (`player.startFailed`) with no spinner, in
+the site's error tone (the edge `rgba(248,113,113,.45)` and the words `#f87171`,
+`.tx-node[data-tone=err]`; hovered or open a layer of its own tone, 0.10, and a brighter edge: the
+white layer the other pills take put `#f87171` at 4.3:1 on a white frame, the edge alone hardly
+showed, and this one keeps 4.7:1). A click opens **the slow start's card** in the lock's
+box (below); "Taking long" never by itself (a wait still), "Couldn't start" by itself as well at
+the verdict (nothing to wait for; owner, 2026-12-12), its pill opening it again once closed. The lock wins the pill when both hold: its cause is known and its card
+has the fix; "Couldn't start" has no wait, so no lock beside it either. In a narrow player the slow
+pill drops "Buffering" and its separator -- the spinner says it: whole, it is 300-308 px on touch in
+ru, pt and pl, more than the 286 px a 320 px phone's player leaves inside the overlay's padding; the
+overlay is a size container (`.wt-buffering`) and from 310 px of it (a 360 px phone: 326) the whole
+pill fits in every language. Measured in headless Chrome on the production build, 2026-12-12: the
+pill inside the player at 320 px (16:9 and the natural 150 px box) and 360 px in all 12 languages,
+clear of the controls' button row. A start that never got its playlist dies in the 150 px box a
+video has before its metadata, where the 44 px touch pill lay on the seek strip (53-97 px, the
+controls from 84): while a slow or failed start is up the box is at least 190 px, as under the
+demo card (`.wt-player--video:has(.wt-buffering--slow)`, the overlay's mark of the start), and the
+page under the player moves down by the difference (40 px from the 150 px box, 20 from a 320 px
+phone's 16:9 box). The mark is the start's, not the pill's: when the lock wins a slow start's pill
+the floor stays, or the box jumped 20-40 px each time the cap's word came and went.
+Rendered: the pill 7 px above the controls and 17 px under the top bar at 320, 360 and 390 px, 13
+and 7 px on a 1280 desktop. Not for the lock alone: it comes and goes while a 170 px box plays
+(there it reaches 3 px into the controls' top at 320 px, as before). The chevron of every pill is
+4 of 24 at its 12 px: a 2 px line (2.5 drew 1.25 px; the owner's rule for icons of 16 px or less),
+and the lock's own icon 3.7 at 13 px.
 
 **At the plan's cap the pill is the lock**: a button "Buffering | [lock] 5 Mbps ›" with the viewer's
 own cap (a paying viewer's own, "20 Mbps"), 44 px on touch. **Wherever the pill is shown** — the film
@@ -132,7 +161,7 @@ ring is pink on a dark halo, seen on any frame.
 
 **The card** is the transfer status's stream plan box — `.tx-pbox`, the status's own box (bolt, "the
 video loads slower than it plays", the stream job's `data-status-stall-sub` line, the button
-`offer.watchUncapped` and the trial note) with a close × — in a native `<dialog class="modal">`
+`offer.watchUncapped` and the trial note) with a close × (3 of 24 at 16 px: 2 px) — in a native `<dialog class="modal">`
 opened with `showModal()`, like `#subtitles`, `#embed` and the grace popup. The top layer: centred on
 the screen over DaisyUI's dimmed backdrop, never cut by the player's rounded `overflow:hidden` frame
 (it was, inside the player — the owner's stage screenshot, 2026-09-26), and over a fullscreen player
@@ -140,8 +169,9 @@ the screen over DaisyUI's dimmed backdrop, never cut by the player's rounded `ov
 from 685 px of screen (the status block's compact switch, style.css; 670 until 2026-12), the text over a
 full-width 44 px button below that, with the card's own padding (player.css) switching at the same width. **The card is the page's,
 not the player's**: a Preact root of its own on `<body>` (`BufferingLabel.jsx` `openCapCard`), its
-state the document's (open is "`.wt-cap-card-host` is on the page", a change is a `player_cap_card`
-event on `window`). Rendered inside the player it went with it: moving to the next file destroys the
+state the document's (open is "`.wt-player-card-host[data-card=cap]` is on the page", a change is a
+`player_card` event on `window`; the slow start's card the same with `data-card=slow`, and one card
+at a time: neither opens while the other is up). Rendered inside the player it went with it: moving to the next file destroys the
 player it was opened from (`destroyPlayer({ keepStage: true })`) and a card opened while the next file
 loaded — or at a stall near the end, before autoplay moved on under it — vanished with nobody closing
 it (review, 2026-09-27). A top-layer dialog is on top wherever it sits in the document, over a
@@ -739,16 +769,82 @@ their count is the rule's error.
 The viewer hears it too (2026-12; before, the 30 s were telemetry only: an endless spinner over
 "Starting the player", every step `done`). The watch's events are also dispatched on the element,
 bubbling (`Player.jsx`): `player-dead` with `detail.verdict` (`dead-player.js` `startVerdict`) and
-`player-revived`. The job's view (`app/action.js`) shows the file card's slow-start box, the log's
-next sibling (`partials/file.html` `data-slow-start`): "Playback is taking long to start" under the
-spinner, which goes on, and three ways on -- the file's Download with its size, Watch again (both
-`<button form=…>` of the card's own forms, `button.html` ids) and the report form (Umami
-`player-slow-action`, `action` `download|retry|report`). Not an error: a slow swarm is legitimate
-(owner). `verdict: failed` only for the transcoder's restart after nginx-vod's stream was refused
-(`vodRescueFor`) that dies on `error` or `recovering`: then the log's running step is marked failed
-with "Playback could not start in the browser" (`sdk.error`), or the box says it where the player is
-already shown. The box goes when the player shows, revives, or a new job takes the log. While the page
-prepares, a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
+`player-revived` -- a hook; nothing on the page listens since the player says it itself. Not an
+error: a slow swarm is legitimate (owner). `verdict: failed` only for the transcoder's restart after
+nginx-vod's stream was refused (`vodRescueFor`, the file by `itemOf`) that dies on `error` or
+`recovering`.
+
+**A video says it with its buffering pill** (owner, 2026-12-12: "as the lock"; "Buffering label"
+above): "Buffering | Taking long to start ›", the spinner going on, or "Couldn't start ›" in the
+error tone without one. Nothing over the picture: the player already merges "Buffering" with the
+plan's word, and the slow start says its own the same way. **The viewer's click opens the card**:
+"Taking long" never by itself, it is a wait still; "Couldn't start" opens it at the verdict as well
+(owner, 2026-12-12: nothing to wait for), unless a modal is up -- the lock's card, or a dialog the
+viewer opened while waiting (file info, Download, subtitles; `dialog[open]`): not stacked on it,
+the pill is there for later -- and once closed its pill opens it again. Video only: the audio player draws the
+card in its box. The card is the lock's box (`BufferingLabel.jsx` `SlowCard`: `.tx-pbox.wt-cap-card.wt-slow-card`
+in the same `<dialog class="modal">`, top layer, the page dimmed, over a fullscreen player, a host
+of its own on `<body>`), a clock in the bolt's place and the title "Playback is taking long to
+start" -- or a warning mark and "Playback could not start in the browser", both red, the edge in
+the error tone -- then the three ways on where the lock's card has its button and note: Download
+with the file's size (the box's button size, `.tx-sbtn`'s 32 px, neutral: pink is the plan's), and
+under it, at the box's small size (12 px, `.tx-ps`), Try again (both `<button form=…>` of the file
+card's own forms, `button.html` ids) and the report form. Side by side with the title from 685 px of
+screen, under it below: Download full width, 44 px (the row is the box's width: `.tx-pr` centres
+its column, and the row had taken only the three buttons' width, Download 229 px in zh on a 390 px
+phone), the two others 6 px a side, sharing the line by their own widths and a row each where they
+do not fit (at 13 px the pair pushed the column under the title at 1280, equal halves wrapped "Ein
+Problem melden" at 320 px, and at 8 px a side ru's pair missed a 360 px phone's line by 0.2 px). Umami `player-slow-action`, `action` `open` (the click on
+the pill, `track`; the failed card's own opening is not counted: `player-dead` is its impression) and `download|retry|report` (Umami's own click on the template's attributes).
+Each way on leaves fullscreen first -- each needs the page: the download dialog, the new job's log,
+the support page -- and closes the card a task later, after the click has done its work: a
+`<button form=…>` taken out of the document has no form and submits nothing. The ×, Esc and a click
+beside it close it as they close the lock's. **It closes by itself when its words stop being true**:
+the player revives (`player-revived`), its first `canplay` comes after it, or the player goes
+(`destroyPlayer`, with `keepStage` too: a new job's render replacing it, the next file's player) --
+the lock's card stays in all three by the owner's earlier word, this one says something that is
+then false. One card at a time: neither opens while the other is up.
+
+How: the words and the ways on are markup the page renders, `<template data-slow-start>` in the file
+card (`partials/file.html`), not copies; the player finds it in its `#file` when the verdict comes
+(`pageCard`) -- looked up then, never kept, so a watched toggle that renders the card anew around
+the running job (`lib/loadAsyncView.js` keepJobs) changes nothing: the player, its pill and an open
+card stay. The card takes the verdict's title and the template's row (`SlowCard`). No template (the
+embed, an image), no pill of the slow start: the event alone, as before. A player the page still
+keeps out of sight under the log (`app/action.js`, until `player_ready`) is shown for it:
+`player_show` after the `player-dead` event, the log hidden -- one message, as for the recover card.
+In iPhone fullscreen, the system player (`video.webkitEnterFullscreen`), nothing of the page is
+drawn, so the slow start takes the viewer out of it, as the grace popup does
+(`leaveNativeFullscreen`), and the pill is seen.
+
+**The audio player** keeps the card in its own box (`.wt-page-card--slow`, in flow; it has no pill):
+the words of the verdict, "could not start" red with the error tone on the edge, and the three ways
+on -- Download the one glass button, the others ghosts; the recover card's glass at the recover
+card's spacing (16px 20px, gap 12; 12px 14px, gap 10 and 13 px words under 600 px), the next card's
+compact button (7px 14px, 13 px). While the page prepares,
+a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
+
+**A demo clip's end** is the same kind of card (`<template data-demo-end>`, demo item pages only):
+at `ended` the player draws it over the picture with the resume prompt's scrim and column (10 px
+between the primary and the ghosts) -- "Try your own
+link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
+for a guest "Sign in" -- and takes it down at `play` or `seeking`; in iPhone fullscreen it takes
+the viewer out of the system player first. `docs/links.md`, "Demo menu".
+
+The demo card owns the picture while it is up: the top bar (title, share) is hidden
+(`.wt-player:has(.wt-page-card--end) .wt-player-top-overlay`), as the resume prompt and the recover
+card cover it with their scrims -- on a phone's 16:9 picture the card sits in its band, and its
+gradient, title and share lay over the card's button. On a touch screen (`pointer: coarse`) every
+card button is at least 44 px tall (the audio player's too); the demo card's gap is 6 px there, so
+its ghosts' words stay the resume prompt's 18 px under the primary. The demo card is then 97 px,
+and the controls take the bottom 66 -- more than a picture wider than 16:9 leaves on a phone: a
+2.39:1 clip is 126-172 px tall at 320-430 px, and at 360 and 390 px the card's primary ran off the
+player's top and its ghosts lay under the controls (2026-12-12). So the box is at least 190 px
+while it is up (`.wt-player--video:has(.wt-page-card--end)`); the last frame is letterboxed
+(object-fit) under the scrim, and the page under the player moves down by the difference until the
+card goes (a 320 px phone's 16:9 picture, 170 px, by 20 px). Measured in headless Chrome, the page's own wrappers: the
+card 16 px under the box's top and 11 px above the controls at 320, 360, 390 and 430 px in all 12
+languages; without the floor 320-390 px fail again.
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of
