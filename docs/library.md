@@ -55,7 +55,21 @@ resource) two ways. Design: product research "library-collections-2026-12-12",
   AND mc = 0)`.
 - **Cost.** Three index probes per row (`torrent_resource` PK,
   `idx_movie_resource_id`, `idx_series_resource_id`), no pagination, inside
-  the page's 10 s context.
+  the page's 10 s context. The page's row lists add `hasPicture`: three
+  more index probes for a row without a picture (`idx_movie_resource_id`,
+  `idx_series_resource_id`, `thumbnail_resource_id_idx`), one metadata-PK
+  probe for each movie or series row the resource has, the `media_info` PK
+  only with a thumbnail, so six for a row matched to a movie and a series
+  without posters and with a thumbnail; OR stops at the first picture
+  (1,450 probes for the 500 rows below). Each `EXISTS` is fenced with `OFFSET 0`:
+  without it Postgres turned them into hashes of the whole `movie`,
+  `series`, `thumbnail` and `media_info` tables, built on every query.
+  Measured on a pgtest database (2026-12-12; 50k resources, 15k movies,
+  5k series, 10k thumbnails, 50k other users' rows; one user with 500
+  rows, 30% movie, 10% series, 20% thumbnail; `EXPLAIN (ANALYZE, TIMING
+  OFF)`, median of 31, Docker on a Mac): All 27 ms without the column,
+  123 ms unfenced, 40 ms fenced (1,450 probes, 694 → 4,294 buffers);
+  Other (300 rows) 50 → 58 ms.
 - `TestLibraryMediaPartition` (`models/library_media_test.go`) pins the
   partition on eleven rows, all eight combinations of clip, movie and series
   rows among them, the agreement of the API/WebDAV lists with the tabs
@@ -89,6 +103,51 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   the menu is shared by every request, and marking in place showed one
   request's tab in another's (the same bug as `MakeSort`'s;
   `TestMakeMenuDoesNotShareActive`).
+- **Tabs on a phone: one line that scrolls** (owner, 2026-12-12; it
+  replaces the wrap-on-phone of the header spec's §1.3). Below `sm` the tab
+  row is a rail: `flex` with no wrap, `max-sm:overflow-x-auto
+  max-sm:scrollbar-none`, from `sm` `sm:flex-wrap` as before. Why: with
+  two-digit counts the Source row is 349–411px against the 336px of a 360
+  screen in every locale but zh (en 349, it 356, fr 385, de 393, pl 397,
+  pt 402, cs 404, es 405, nl 406, ru 409, tr 411), a tab wrapped alone onto
+  a second line and the pinned strip grew from 57px to 95. With one-digit
+  counts it overflows in 9 of the 12 (not en, it, zh). Only the tab row is
+  a rail: the controls row still wraps, so no filter hides past an edge.
+  - Full-bleed: the strip around the rail has no padding, the rail has the
+    page's 12px as its own (`max-sm:p-3`), all round. The tabs scroll to the
+    screen's edge and the first one rests on the page's 12px line;
+    `overflow-x` also clips vertically, at the padding box, and the pill
+    borders and the focus ring (4px out) fit in the 12px. The strip stays
+    12 + 32 + 12 + 1px hairline = 57px in all 12 locales (measured in
+    Chrome at 360, All and Movies, also with two-digit counts, and All in
+    select mode).
+  - An edge fades only where tabs are hidden past it (`rail-fade`,
+    `assets/src/styles/style.css`): scroll-driven animations on the rail's
+    own scroll set each edge's mask to the pixels hidden past it, up to
+    24px (`animation-range`: the left over the first 24px of the scroll,
+    the right over the last 24px). A row that overflows by 2px (ru Media
+    at 390) fades 2px, its padding, not 24px over a pill on screen. A row
+    that fits (Source in en, it and zh with one-digit counts, in zh also
+    with two-digit ones) has no scroll range, an inactive timeline and no
+    fade. Only where scroll timelines exist (`@supports`; Chrome, Safari
+    26): elsewhere no fade, and the cut pill at the edge is the sign there
+    is more. Longhands, no `animation` shorthand: the build expands it with
+    `animation-duration: 0s`, which jumps both fades to their end (Chrome:
+    24px on the left at rest); left out, the duration is `auto`.
+  - `assets/src/js/app/library_tabs.js` (view root: the rail) scrolls it on
+    load, on each render of main and when the rail's size changes (a
+    `ResizeObserver`: a phone turned from landscape, where the row wraps,
+    to portrait) just far enough to show the open tab
+    whole, clear of the fade (the rail's `scroll-px-6`, 24px), by
+    `scrollLeft`: no `scrollIntoView`, which also scrolls the page, and no
+    animation. It does the same for a tab that takes the keyboard's focus
+    (`:focus-visible` only: Chrome does not scroll a partly visible tab, and
+    its ring was cut at the edge; a tap's focus is left alone, so the rail
+    does not move under the finger before the click).
+  - Without JS the rail still scrolls by swipe, from its start, and an open
+    tab past the right edge stays partly hidden until swiped to: accepted by
+    the owner. Pills need no `shrink-0`: DaisyUI's `.btn` is
+    `flex-shrink: 0`.
 - **An empty library has no menu** (`Counts.All == 0`): neither row
   renders, only the h1 and the empty card. Every tab would say 0, and the
   card says what to do; one row brings both rows back.
@@ -96,7 +155,8 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   "Select" right; `justify-between`, so wrapped controls start at the left
   edge) sticks under the navbar, and from 948px it stops at the 900px
   column. On a phone the bar is `max-sm:contents`: only the tab row sticks,
-  as its own strip, and the controls scroll with the page; in select mode
+  as its own 57px strip (72 + 57 = 129px pinned; the row is a rail and does
+  not wrap, see above), and the controls scroll with the page; in select mode
   the tabs let go and the controls row, the selection's buttons by then,
   sticks instead, with no hairline (Vault's toolbar). Those buttons are
   outlined on a phone only: from `sm` they share the bar with the tabs, and
@@ -137,20 +197,60 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
 - **Rows** (`templates/partials/library/torrent_list.html`). Every row of
   every tab has one 40px slot with the row's `kind_icon`
   (`Library.IconKind`, by the sections' own tests: a clip's video camera,
-  the resource page's type chip's, a link's chain, an upload, else a
-  torrent's magnet), so every name starts at the
+  the resource page's type chip's, a link's chain, an upload, else a torrent's magnet), so every name starts at the
   same x; in select mode the box sits centred on the slot and the chevron
-  goes. A clip's frame covers its slot: `posterURL <id> 96 .IsAdult`
-  (`GetLibraryTorrentsList` joins `resource_metadata.is_adult`: an adult
-  frame comes blurred, unblurred through `/raw/` to a user who opted in; no
-  18+ badge on a row); `onerror` removes the image when there is no frame
-  and the video camera shows. Its name without the file's extension
-  (`TorrentResource.ShownName`). Names wrap at the dots and underscores of
-  a release name (`softBreak`, a `<wbr>` after each), and only a part wider
-  than the row is cut (`break-words`), inside their two-line clamp; the
-  whole name is in `title`. A clip and a direct
-  link: `· host` at the end of the meta line, never the address; on a phone
-  the host takes a line of its own, without the dot. The file count only above one:
+  goes. The resource's picture covers the slot in every row list, of any
+  kind, where one exists (owner, 2026-12-12): exactly what
+  `/lib/poster/<id>/96.jpg` serves (`poster_resolver.Resolve`: a matched
+  movie's poster, else a series', else the resource's thumbnail — a cover
+  file, an ffmpeg frame, a clip's post picture — while `media_info` still
+  has it). The server knows which rows have one and emits the `<img>` only
+  for them, so no row asks for a picture that answers 404: a miss costs a
+  rest-api lookup and up to four queries, the resolver keeps it 30 s per
+  pod, and the 404 is cached an hour (edge and browser) only for a public
+  resource rest-api knows, no-store otherwise. `GetLibraryRows` (the page's lists; the
+  API, WebDAV and the export keep `GetLibraryTorrentsList` without it) adds
+  `hasPicture` as the column `has_picture`, read into `Library.HasPicture`
+  (`pg:"-"`: scanned, never written), next to the model's own columns
+  (`?TableColumns`, not `library.*`: go-pg fails on a column the struct
+  lacks, and stage migrates the prod database before prod runs the code
+  that knows it). A gone upload gets no image (its
+  route has nothing to serve). Not mirrored, so `onerror` still removes an
+  image and leaves the `kind_icon` under it: one movie row of a pack
+  (Resolve reads an arbitrary one), a poster URL that answers 404, a
+  thumbnail whose S3 object is gone, a resource rest-api does not know, a
+  private resource (an upload, a private torrent) rest-api refuses this
+  viewer (a no-store 404, and a refusal is not cached: a rest-api call per
+  view), a thumbnail on an instance without the thumbnail service (no bucket). A
+  private resource's picture that is served is no-store too, and an
+  upload's right is asked of rest-api uncached: each view of a row with an
+  upload's cover costs one rest-api call. The image is `object-top`: a 2:3
+  poster keeps its top square (on 25 real posters the centre square cut
+  the title through at an edge on 11, the top square on 1); a frame or a
+  square cover crops as before.
+  `posterURL <id> 96 .IsAdult` (the list joins `resource_metadata.is_adult`:
+  an adult picture comes blurred, unblurred through `/raw/` to a user who
+  opted in). A blurred picture carries the cards' 18+ (`showAdultBadge`),
+  scaled to the slot: 10 px on a dark chip (`bg-black/55`; white alone
+  read as nothing on a bright blur), and no button (the wrapper's
+  `pointer-events-none` covers the label, so a tap on it opens the row).
+  It is `.w-adult-badge` with the row's id all the same, so a reveal made
+  on a card (`lib/adultReveal.js`) unblurs the row too. A clip's name without the file's
+  extension (`TorrentResource.ShownName`). Names wrap at the dots and
+  underscores of a release name (`softBreak`, a `<wbr>` after each), and
+  only a part wider than the row is cut (`break-words`), inside their
+  two-line clamp; the whole name is in `title`. **The row's source** ends
+  its meta line, since a picture may cover the icon: a clip's and a direct
+  link's host (never the address), a torrent's `library.source.torrent`
+  ("torrent"), an upload's `library.source.upload` ("my files", the tab's
+  name, as the resource page's badge pairs `resource.torrent` with
+  `resource.upload`); a link whose host is not known yet, nothing. The
+  word goes in its own tab (Torrents, My files), where every row would say
+  it (owner, 2026-12-13); a host stays in Links and Clips, where it differs
+  row to row. On a
+  phone the source takes a line of its own, without the dot
+  (`max-sm:block`, `max-sm:hidden` on the " · "); from `sm` it follows the
+  time. The file count only above one:
   a link is always one, and `library.files` has no plural forms ("1 files").
   A row whose `torrent_resource` is
   missing (`library` has no foreign key to it, go-pg leaves `Torrent` nil)
@@ -158,7 +258,15 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   page.
 - Tests: `handlers/library/sections_test.go` (default section, group from
   section, hidden tabs, rows, empty states), `helpers/menu_test.go`,
-  `TestUploadsGoneRows` (gone marks in My files, All and Other).
+  `TestUploadsGoneRows` (gone marks in My files, All and Other),
+  `handlers/library/rows_test.go` (`TestLibraryRowPictures`: an image only
+  with a picture, the icon under every one; `TestLibraryRowSource`: the
+  source per kind and tab, en and ru; `TestLibraryRowAdultLabel`: the 18+
+  only over a blurred picture), `assets/src/js/lib/adultReveal.test.js`
+  (a card's reveal unblurs the row), `models/library_picture_test.go`
+  (`TestLibraryHasPicture`: every branch of `hasPicture` and each of its
+  conditions, in every kind of list; adding and renaming a row still work;
+  a column the model lacks does not break the lists).
 
 ## A link's kind and host
 

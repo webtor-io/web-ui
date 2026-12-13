@@ -475,6 +475,8 @@
     "library.uploads.gone": "Verwijderd uit de opslag",
     "library.uploads.quota": "{{.Used}} van {{.Cap}} gebruikt",
     "library.files": "bestanden",
+    "library.source.torrent": "torrent",
+    "library.source.upload": "mijn bestanden",
     "library.addToLibrary": "Toevoegen aan bibliotheek",
     "library.removeFromLibrary": "Verwijderen uit bibliotheek",
     "bulk.select": "Selecteren",

@@ -475,6 +475,8 @@
     "library.uploads.gone": "Удалено из хранилища",
     "library.uploads.quota": "Занято {{.Used}} из {{.Cap}}",
     "library.files": "файлов",
+    "library.source.torrent": "торрент",
+    "library.source.upload": "мои файлы",
     "library.addToLibrary": "В библиотеку",
     "library.removeFromLibrary": "Убрать из библиотеки",
     "bulk.select": "Выбрать",

@@ -5,8 +5,8 @@
         </div>
         {{ if .Data.RateForm }}{{ template "library/rate_modal" (withContext $ .Data.RateForm) }}{{ end }}
     {{ else }}
-    <div id="list" data-async-layout="{{`{{ template "library/torrent_list" (withContext $ .Data.Items) }}`}}">
-        {{ template "library/torrent_list" (withContext $ .Data.Items) }}
+    <div id="list" data-async-layout="{{`{{ template "library/torrent_list" (withContext $ .Data) }}`}}">
+        {{ template "library/torrent_list" (withContext $ .Data) }}
     </div>
     {{ end }}
 {{ end }}

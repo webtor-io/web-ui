@@ -358,7 +358,7 @@ func TestUploadsSectionRenders(t *testing.T) {
 			`data-bulk-confirm="Delete the selection with all its files for good? Vault copies will be deleted too."`,
 			`href="/` + testUpload + `"`,
 			h.TimeAgoLang("en", updated),
-			`class="flex flex-wrap gap-1.5 sm:gap-2"`,
+			`class="flex gap-1.5 sm:flex-wrap sm:gap-2 `,
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("no %s", want)
@@ -527,7 +527,8 @@ func TestUploadsMenuItem(t *testing.T) {
 
 // My files, All and Other mark the uploads whose files storage removed: those
 // whose reserve has gone_at. Another account's mark and an upload without a
-// reserve row leave a row as it is.
+// reserve row leave a row as it is. The page's lists also read which rows
+// have a picture (models.GetLibraryRows): the live upload's cover.
 func TestUploadsGoneRows(t *testing.T) {
 	const (
 		gone = "9c5db5752b7c0a23456789abcdef0123456789ab"
@@ -561,6 +562,12 @@ func TestUploadsGoneRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := db.Exec(`INSERT INTO media_info (resource_id, status) VALUES (?, ?)`, live, models.MediaInfoStatusDone); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO thumbnail (resource_id, path, source_kind, hash, format, size) VALUES (?, 'cover.jpg', 1, 'h', 'jpg', 1)`, live); err != nil {
+		t.Fatal(err)
+	}
 	// All and Other list the uploads too, marked the same.
 	for _, section := range []shared.SectionType{shared.SectionTypeUploads, shared.SectionTypeAll, shared.SectionTypeOther} {
 		items, err := h.getLibraryList(context.Background(), &auth.User{ID: u}, &shared.IndexArgs{Section: section, Sort: models.SortTypeName})
@@ -571,6 +578,9 @@ func TestUploadsGoneRows(t *testing.T) {
 		for _, it := range items {
 			l := it.(*models.Library)
 			got[l.ResourceID] = l.Gone
+			if l.HasPicture != (l.ResourceID == live) {
+				t.Errorf("%s, %s: HasPicture %v", section, l.ResourceID, l.HasPicture)
+			}
 		}
 		if want := map[string]bool{gone: true, live: false, bare: false}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: gone %v, want %v", section, got, want)

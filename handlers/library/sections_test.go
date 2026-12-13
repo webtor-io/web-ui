@@ -360,8 +360,8 @@ func TestLibraryStickyBarOnPhone(t *testing.T) {
 	}
 	has("bar", class(`<div class="(sticky top-\[72px\] [^"]*)">`), "max-sm:contents", "min-[59.25rem]:mx-0", "min-[59.25rem]:px-0")
 	has("bar row", class(`<div class="(flex flex-wrap items-center justify-between [^"]*)">`), "gap-x-6", "max-sm:contents")
-	tabs := class(`<div class="([^"]*)">\s*<div class="flex flex-wrap gap-1.5 sm:gap-2">`)
-	has("tab strip", tabs, "max-sm:sticky", "max-sm:top-[72px]", "max-sm:border-b", "max-sm:group-data-[bulk-on]/bulk:static")
+	tabs := class(`<div class="([^"]*)">\s*<div class="flex gap-1.5 `)
+	has("tab strip", tabs, "max-sm:sticky", "max-sm:top-[72px]", "max-sm:-mx-3", "max-sm:border-b", "max-sm:group-data-[bulk-on]/bulk:static")
 	controls := class(`<div class="([^"]*)">\s*<form action="/lib/torrents"`)
 	has("controls", controls, "max-sm:group-data-[bulk-on]/bulk:sticky", "max-sm:group-data-[bulk-on]/bulk:top-[72px]")
 	if strings.Contains(" "+controls+" ", " max-sm:sticky ") {
@@ -395,5 +395,41 @@ func TestLibraryStickyBarOnPhone(t *testing.T) {
 	}
 	if empty := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{}); strings.Contains(empty, "bulk:sticky") {
 		t.Error("an empty section has a controls row")
+	}
+}
+
+// Below sm the tab row is one line that scrolls sideways (owner,
+// 2026-12-12): one locale's tab wrapped alone onto a second line and the
+// pinned strip grew by 38px. The rail runs from screen edge to screen edge
+// with the page's 12px as its own padding, all round, as overflow-x clips at
+// the padding box: the strip around it has none. From sm the row wraps in
+// the bar, as before. The script that brings the open tab into view is in
+// the rail, its view root.
+func TestLibraryTabRailOnPhone(t *testing.T) {
+	row := &models.Library{ResourceID: testLink, CreatedAt: time.Now(), Torrent: &models.TorrentResource{Name: "notes.pdf", LinkKind: "direct"}}
+	out := libraryPage(t, shared.SectionTypeLinks, models.LibraryCounts{All: 60, Torrents: 30, Uploads: 12, Links: 18}, row)
+	m := regexp.MustCompile(`(?s)<div class="([^"]*)">\s*<div class="(flex gap-1.5 [^"]*)">(.*?)</div>`).FindStringSubmatch(out)
+	if m == nil {
+		t.Fatal("no tab rail")
+	}
+	strip, rail, inner := " "+m[1]+" ", " "+m[2]+" ", m[3]
+	for _, c := range []string{"sm:flex-wrap", "sm:gap-2", "max-sm:overflow-x-auto", "max-sm:scrollbar-none", "max-sm:p-3", "max-sm:scroll-px-6", "max-sm:rail-fade"} {
+		if !strings.Contains(rail, " "+c+" ") {
+			t.Errorf("rail: no %s in %q", c, rail)
+		}
+	}
+	if strings.Contains(rail, " flex-wrap ") {
+		t.Errorf("rail: wraps below sm, %q", rail)
+	}
+	for _, c := range []string{"max-sm:px-3", "max-sm:py-3", "max-sm:p-3"} {
+		if strings.Contains(strip, " "+c+" ") {
+			t.Errorf("strip: %s, the rail's padding, in %q", c, strip)
+		}
+	}
+	if n := len(tabRe.FindAllString(inner, -1)); n != 4 {
+		t.Errorf("rail: %d tabs, want All, Torrents, My files, Links", n)
+	}
+	if !strings.Contains(inner, "<!--library_tabs.js-->") {
+		t.Error("rail: no library_tabs.js")
 	}
 }
