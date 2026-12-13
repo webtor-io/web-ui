@@ -117,8 +117,10 @@ document.addEventListener('click', (e) => {
 initDecodeDeclaration(window, document);
 initTurnstileAction();
 // A click outside an open <details data-demo-menu> and Esc close it: the
-// home page's demo menu, the rename/delete menus of /lib/collections. Here,
-// once for every page, as main is swapped in from page to page.
+// home page's demo menu, the rename/delete menus of /lib/collections, the
+// library's menus (lib/demoMenu.js, which also keeps a panel inside the box
+// that clips it). Here, once for every page, as main is swapped in from page
+// to page.
 initDemoMenu(window);
 bindAsync({
     async fetch(f, url, fetchParams) {

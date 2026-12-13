@@ -66,3 +66,131 @@ test('a menu rendered after the wiring closes too', () => {
     click(document.body);
     assert.equal(d.open, false);
 });
+
+// fit(): jsdom lays nothing out, so the boxes are given. The card clips
+// across, its content ends at 616 - 24 = 592; the panel is 288 wide.
+function card(left) {
+    document.body.innerHTML = `
+        <div id="card" style="overflow-x: clip; padding-right: 24px">
+            <details data-demo-menu data-menu-fit class="dropdown">
+                <summary>In library</summary>
+                <div class="dropdown-content">…</div>
+            </details>
+        </div>`;
+    const d = document.querySelector('details');
+    const panel = d.querySelector('.dropdown-content');
+    document.getElementById('card').getBoundingClientRect = () => ({ right: 616 });
+    d.getBoundingClientRect = () => ({ left });
+    Object.defineProperty(panel, 'offsetParent', { configurable: true, get: () => (d.open ? d : null) });
+    Object.defineProperty(panel, 'offsetWidth', { configurable: true, value: 288 });
+    return { d, panel };
+}
+const toggled = () => new Promise((r) => setTimeout(r, 5));
+Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 640 });
+
+test('a panel running past the card that clips it moves left by as much', async () => {
+    const { d, panel } = card(396);
+    d.open = true;
+    await toggled();
+    assert.equal(panel.style.transform, 'translateX(-92px)');
+});
+
+test('a menu that does not ask is left alone (the home page centres its own)', async () => {
+    const { d, panel } = card(396);
+    d.removeAttribute('data-menu-fit');
+    d.open = true;
+    await toggled();
+    assert.equal(panel.style.transform, '');
+});
+
+test('one that fits stays at its button, and a fit of before is undone', async () => {
+    const { d, panel } = card(200);
+    panel.style.transform = 'translateX(-92px)';
+    d.open = true;
+    await toggled();
+    assert.equal(panel.style.transform, '');
+});
+
+test('and inside the window when nothing clips it', async () => {
+    const { d, panel } = card(396);
+    document.getElementById('card').style.overflowX = 'visible';
+    d.open = true;
+    await toggled();
+    assert.equal(panel.style.transform, 'translateX(-44px)');
+});
+
+// The library button's menu after a tick: #library-button swapped, the menu
+// in it open again (lib/loadAsyncView.js then sends 'async').
+const LIB = `
+    <details data-demo-menu open>
+        <summary>In library</summary>
+        <div class="dropdown-content">
+            <form data-async-target="#lb"><button type="submit" id="library-c-1">Kids</button></form>
+            <form data-async-target="#lb"><button type="submit" id="library-c-2">Later</button></form>
+            <form data-async-target="#lb"><input name="name"><button type="submit" id="create">Create</button></form>
+        </div>
+    </details>`;
+function press(id, other = '') {
+    document.body.innerHTML = `<div id="lb">${LIB}</div><main id="main">${other}</main>`;
+    const b = document.getElementById(id);
+    b.focus();
+    b.form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+}
+function answer(html, target = 'lb') {
+    const t = document.getElementById(target);
+    t.innerHTML = html;
+    window.dispatchEvent(new window.CustomEvent('async', { detail: { target: t } }));
+}
+
+test('after a tick the focus is on the same row of the menu come back', () => {
+    press('library-c-2');
+    answer(LIB);
+    assert.equal(document.activeElement, document.getElementById('library-c-2'));
+    assert.ok(document.activeElement.isConnected);
+});
+
+test('a control with no twin gives it to the menu\'s button', () => {
+    press('create');
+    answer(LIB.replace(' id="create"', ''));
+    assert.equal(document.activeElement, document.querySelector('#lb summary'));
+});
+
+test('not after an answer that closes the menu', () => {
+    press('library-c-1');
+    answer('<form><button type="submit">Add to library</button></form>');
+    assert.equal(document.activeElement, document.body);
+});
+
+test('only the answer to that press moves it', () => {
+    press('library-c-1', '<details data-demo-menu open><summary>Other</summary></details>');
+    document.getElementById('lb').innerHTML = LIB;
+    answer('<details data-demo-menu open><summary>Other</summary></details>', 'main');
+    assert.equal(document.activeElement, document.body);
+    window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('lb') } }));
+    assert.equal(document.activeElement, document.getElementById('library-c-1'));
+});
+
+test('nor away from where the viewer went meanwhile', () => {
+    press('library-c-1', '<input id="search">');
+    document.getElementById('search').focus();
+    answer(LIB);
+    assert.equal(document.activeElement, document.getElementById('search'));
+});
+
+// layout.js is an async script: a page that arrives with the menu open (the
+// redirect of a press made before it ran) had its 'toggle' before the wiring.
+test('a menu already open when it is wired is fitted too', async () => {
+    const w = new JSDOM(`<!doctype html><body><div id="card" style="overflow-x: clip; padding-right: 24px">
+        <details data-demo-menu data-menu-fit class="dropdown" open><summary>In library</summary><div class="dropdown-content">…</div></details>
+    </div></body>`).window;
+    await toggled();
+    const d = w.document.querySelector('details');
+    const panel = d.querySelector('.dropdown-content');
+    w.document.getElementById('card').getBoundingClientRect = () => ({ right: 616 });
+    d.getBoundingClientRect = () => ({ left: 396 });
+    Object.defineProperty(panel, 'offsetParent', { get: () => d });
+    Object.defineProperty(panel, 'offsetWidth', { value: 288 });
+    Object.defineProperty(w.document.documentElement, 'clientWidth', { value: 640 });
+    initDemoMenu(w);
+    assert.equal(panel.style.transform, 'translateX(-92px)');
+});

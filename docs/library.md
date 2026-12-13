@@ -446,7 +446,7 @@ route of theirs knows collections yet.
   `ErrCollectionNameTaken`), `DeleteCollection`, `AddCollectionItems`
   (only IDs that are rows of the user's library, into the user's own
   collection; says how many were new), `RemoveCollectionItems`,
-  `CollectionsOf` (the resource page's chips), `GetCollectionRows`
+  `CollectionsOf` (the ticks of the resource page's menu), `GetCollectionRows`
   (`GetLibraryRows` of one collection, `HasPicture` included; "added" is
   when the row was put in the collection) and `ListAllCollectionItems`
   (every item of the user, for the export).
@@ -469,7 +469,7 @@ today is this.
 | One's own upload deleted | its items go, everyone's | `/upload/delete` → `PurgeResourceByID` (`RemoveFromLibrary` only for an upload that is not one's own, or with no reserve held for it) |
 | The account deleted | all go: `user → library → collection_item`, `user → collection` | `collection_user_fk` |
 | An upload's files gone | the row stays, muted, in the collection too | `annotateGone` (`rowItems`) |
-| One's own upload | can be put in, from its resource page (which has no library button, but has the form) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
+| One's own upload | can be put in, from its resource page (its library button's menu has no removal, but has the collections) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
 | A new version of a link | the item keeps the old ID, as the library does | — |
 | A collection deleted | only its items | `collection_item_collection_fk` |
 | Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows` |
@@ -507,41 +507,78 @@ them), and the menu is the only way to see, rename or delete them.
 - **Select mode** in a collection posts to `/lib/collections/remove` with
   the collection riding along (`<input name="c" form="bulk-remove">`): it
   takes rows out of the collection, never out of the library, and says
-  so. On every other tab select mode adds `#bulk-collect` next to "Remove":
-  a name, typed or picked from a `<datalist>`, and "To collection", posting
-  the same ids (`app/bulk_select.js` fills both forms; no question asked,
-  nothing leaves anything; Umami `bulk-collect` with the count).
-- **The resource page** (`library/button`): on the page of a row of the
-  viewer's library, their own upload included (design §4.4; its page has
-  no library button, the form is outside that `uploadOwned` block;
-  `ExtendedResource.Collect`, set in `prepareGetData`; a failure to read
-  the collections costs the form, not the page), a field with the user's
-  names in a `<datalist>` and "To collection"; a new name creates the
-  collection. Under it a chip per collection holding the resource, its ×
-  taking it out of that collection only. `#library-button` is
-  `display: contents`, so the library button and this block are items of
-  the page's row of actions; the block goes last, on a line of its own
-  (`order-last basis-full`). On a phone the field has a line of its own
-  and the button the next, at its own width (beside it, a long "To
-  collection" left the field 100px wide). The button is the select bar's,
-  purple ghost with a hairline: the full-width pink `btn-soft` of the first
-  version outweighed the page's own Watch (owner's lead, 2026-12-13).
+  so. On every other tab select mode adds "To collection ▾" next to
+  "Remove": a `<details data-demo-menu>` (end-aligned from `sm`) holding
+  `#bulk-collect`, a form per collection (its id in a hidden `c`) and a
+  form of its own for a "New collection…" field and "Create", each posting
+  the same ids (`app/bulk_select.js` fills every `.js-bulk-ids`; no
+  question asked, nothing leaves anything; Umami `bulk-collect` with the
+  count, taken in the capture phase: `lib/async.js` stops a form's submit
+  from bubbling). Not one form with a submit button per collection: Enter
+  in the name field clicks a form's first submit button, which filed the
+  selection into the first collection and never created the typed one,
+  and `lib/async.js` sends no button's value (`new FormData(form)`; the
+  submitter argument needs Safari 16.4, the site supports iOS 15). With
+  nothing selected its summary is `aria-disabled` and does not open (a
+  `<summary>` cannot be disabled); Cancel and the boxes are clicks outside
+  it, so `lib/demoMenu.js` closes it.
+- **The resource page** (`library/button`, owner's decision 2026-12-13,
+  variant A: one button, no field or chips in the header card). Not in the
+  library: "Add to library", as before (an anonymous visitor: the sign-in).
+  In it: "In library ▾", a `<details class="dropdown" data-demo-menu>`
+  whose menu holds a row per collection of the viewer, ticked
+  (`aria-pressed`) where the resource is, posting by id (`c`) to
+  `/lib/collections/remove` or `/add`; a "New collection…" field and
+  "Create" (creates it and puts the resource in; a refused name comes back
+  in the field with its reason under it); a line and "Remove from library"
+  (pink, `/lib/remove`, no question, as the old button). One's own upload
+  (design §4.4) gets the menu without the removal, its button saying "To
+  collection": an upload leaves the library only as a whole. The
+  collections part is `ExtendedResource.Collect`, set in `prepareGetData`
+  for a row of the viewer's library; a failure to read the collections
+  costs that part, not the page (the menu then has the removal alone, and
+  an upload no button). The server opens the menu (`CollectForm.Open`,
+  `collectOpen`): back from its own forms (`from=/lib/collections/…` in the
+  redirect, async or not, so a toggle comes back with the menu open), and
+  right after "Add to library" (`from=/lib/add`, success) only when the user
+  has a collection to tick. A toggle has no toast, "Add" keeps
+  "Added to collection". The list scrolls inside the menu (`max-h-60`);
+  rows are 44px on a phone, 36px from `sm`. `#library-button` is
+  `display: contents`, so the button is an item of the page's row of
+  actions; on a phone the action row is `max-sm:relative` and the details
+  `max-sm:static`, so the menu (absolute, no top: it stays under the
+  button) is the row's full width; from `sm` it is `w-72` under the
+  button, start-aligned, and moved left by as much as it would run past
+  the header card's content box (the card is `overflow-x-clip`: last in the
+  row at 640–710px the panel was cut) or the window: `lib/demoMenu.js`
+  measures a menu marked `data-menu-fit` on every `toggle`, which comes for
+  a menu swapped in open too, and once when it is wired (`layout.js` is
+  async). End-aligned instead, it would run past the card's left edge where
+  the button comes first in the row (no Vault). Keyboard: the summary is a
+  button (Enter/Space), Esc closes and gives it the focus back. A toggle
+  swaps `#library-button`; the focus goes back to the same collection's
+  row in the menu come back (its `id`, `library-c-<id>`), else to the
+  summary, unless the viewer has gone elsewhere meanwhile
+  (`lib/demoMenu.js`).
 - **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
-  `/rename`, `/delete` (field `c`, the id), `/add` (by `name`, creating the
+  `/rename`, `/delete` (field `c`, the id), `/add` (by `c`, the id of one
+  of the user's collections, or else by `name`, creating the
   collection when no collection has its key; `resource_id` or
   `resource_ids`, capped at `web.MaxBulkIDs`; when none of the ids is a
   row of the library any more -- removed in another tab, by WebDAV, by a
   purge -- it refuses with `error.not_found` and creates nothing, while
   rows already in the collection are a success), `/remove` (`c` and the
   ids). Someone else's collection, an unknown one and a `c` that is no id
-  are one answer: 404 on rename and delete; on remove nothing of the
-  user's is in it, so it succeeds removing nothing (`RemoveCollectionItems`
-  is scoped to the user): a 404 there blanked `#library-button` (async.js
-  swaps the error page's empty fragment), when the chip's collection was
-  deleted in another tab. Each answers by a redirect to the page the form
+  are one answer: 404 on rename and delete; on remove and on add by `c`
+  nothing of the user's is in it, so it succeeds changing nothing, with no
+  toast (`RemoveCollectionItems` is scoped to the user, `add` reads the
+  collection with `GetCollection` first; a name sent along is ignored): a
+  404 there blanked `#library-button` (async.js swaps the error page's
+  empty fragment), when the row's collection was deleted in another tab.
+  Each answers by a redirect to the page the form
   was on (`X-Return-Url`); a refused name or the limit comes back with its
-  own reason (`library.collections.err.*`), shown over the list or under
-  the resource page's field, and from "new" and "add" with the name in
+  own reason (`library.collections.err.*`), shown over the list or in
+  the resource page's menu, and from "new" and "add" with the name in
   `?name=`, back in the field (up to 256 bytes, what 64 runes can be: a
   longer paste is not worth a redirect header too long for the ingress).
   Only "add" has a toast; the other changes are visible on the page.
@@ -558,14 +595,22 @@ them), and the menu is the only way to see, rename or delete them.
   and for WebDAV's GET+PUT decision, which `webui_http_requests_total`
   cannot tell apart.
 - Tests: `handlers/library/collections_test.go` (someone else's
-  collection on every route, remove keeps the library, add by name, add of
+  collection on every route, remove keeps the library, add by name, add by
+  id (`TestCollectionAddByID`: someone else's, unknown and no-id `c` change
+  nothing and say nothing), add of
   rows gone from the library, the no-JS redirects, the reasons and the
-  refused name, the list, the collection page and its pills, the menu of
-  an empty library with collections, the hint quoting the button, the
+  refused name, the list, the collection page, its pills and the select
+  bar's menu, the menu of
+  an empty library with collections, the hint quoting both buttons, the
   fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
-  (the form on a library row, one's own upload included; the form's
-  markup), `TestLibraryMenuGroupFromSection`,
-  `assets/src/js/lib/bulkCollect.test.js`, the layout's menus in
+  (the collections on a library row, one's own upload included, and when
+  the menu opens: `TestCollectFormOnlyOnALibraryRow`, `TestCollectOpen`;
+  every state of the button and its menu: `TestLibraryButtonTemplate`),
+  `TestLibraryMenuGroupFromSection`,
+  `assets/src/js/lib/bulkCollect.test.js` (the select bar's menu: shut at
+  zero, ids, a button per collection, closed from outside),
+  `assets/src/js/lib/asyncSubmitter.test.js` (the pressed button's value),
+  the layout's menus in
   `assets/src/js/lib/player/layout-declaration.test.js`.
 
 ### Export

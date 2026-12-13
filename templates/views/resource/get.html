@@ -497,7 +497,7 @@
                 </div>
                 {{ end }}
                 <div class="col-[1/-1] min-w-0 sm:pb-3">
-                    <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
+                    <div class="flex flex-wrap items-center gap-2 max-sm:relative max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
                         <div id="pledge-button" class="shrink-0 max-w-full max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">
@@ -582,7 +582,7 @@
                 </div>
                 {{ end }}
                 <div class="col-[1/-1] min-w-0 sm:pb-3">
-                    <div class="flex flex-wrap items-center gap-2 max-sm:[&_.btn]:min-h-11">
+                    <div class="flex flex-wrap items-center gap-2 max-sm:relative max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
                         <div id="pledge-button" class="shrink-0 max-w-full max-sm:grow max-sm:[&_.btn]:w-full" data-async-layout="{{`{{ template "resource/pledge_button" . }}`}}" data-async-get="">

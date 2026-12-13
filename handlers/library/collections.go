@@ -17,17 +17,18 @@ import (
 )
 
 // The site's forms of collections (design library-collections-2026-12-12
-// §5.1): create, rename and delete on /lib/collections, add by name from a
-// resource's page and from select mode on the other tabs (#bulk-collect),
-// remove from a resource's page and from select mode in a collection. Free
-// for every signed-in user. Nothing here takes a row out of the library.
+// §5.1): create, rename and delete on /lib/collections, add (by id or by a
+// name) from a resource's page and from select mode on the other tabs
+// (#bulk-collect), remove from a resource's page and from select mode in a
+// collection. Free for every signed-in user. Nothing here takes a row out of
+// the library.
 //
 // Each answers as /lib/add and /lib/remove do, by a redirect to the page the
 // form was on (web.RedirectWithSuccess*, X-Return-Url). The forms also work
 // without JS: they carry _csrf, and returnTo stands in for the header the
 // browser then does not send. A collection that is not the user's -- someone
 // else's or none -- is the same for both: 404 on rename and delete
-// (notFound), nothing to take out on remove.
+// (notFound), nothing to put in or take out on add and remove.
 
 // collectionErrKeys are the reasons the page gives for a refused name or a
 // full list, by the model's errors.
@@ -173,8 +174,12 @@ func (s *Handler) collectionDelete(c *gin.Context) {
 	web.RedirectWithSuccess(c)
 }
 
-// collectionAdd puts the form's rows into the user's collection by name,
-// creating it when no collection has the name yet.
+// collectionAdd puts the form's rows into the user's collection c (a row of
+// the resource page's menu, a collection picked in select mode), or by name,
+// creating it when no collection has the name yet. A c that is not the
+// user's (deleted in another tab, someone else's, none) is answered as
+// remove answers it: nothing changes, and the redirect re-renders the menu
+// without it.
 func (s *Handler) collectionAdd(c *gin.Context) {
 	u, db := s.collectionUser(c)
 	if u == nil {
@@ -203,15 +208,27 @@ func (s *Handler) collectionAdd(c *gin.Context) {
 		web.RedirectWithError(c, web.NewUserError("error.not_found", errors.New("no row of the library to add")))
 		return
 	}
-	name := formName(c)
-	col, created, err := models.CreateCollection(ctx, db, u.ID, name)
-	if err != nil {
-		keepRefusedName(c, name)
-		redirectWithCollectionErr(c, err)
-		return
-	}
-	if created {
-		metrics.CollectionOp(metrics.CollectionSurfaceSite, "create")
+	var col *models.Collection
+	if _, byID := c.GetPostForm("c"); byID {
+		if col, err = models.GetCollection(ctx, db, u.ID, formCollectionID(c)); err != nil {
+			web.RedirectWithError(c, err)
+			return
+		}
+		if col == nil {
+			web.RedirectWithSuccess(c)
+			return
+		}
+	} else {
+		name := formName(c)
+		var created bool
+		if col, created, err = models.CreateCollection(ctx, db, u.ID, name); err != nil {
+			keepRefusedName(c, name)
+			redirectWithCollectionErr(c, err)
+			return
+		}
+		if created {
+			metrics.CollectionOp(metrics.CollectionSurfaceSite, "create")
+		}
 	}
 	if _, err := models.AddCollectionItems(ctx, db, u.ID, col.ID, rIDs); err != nil {
 		web.RedirectWithError(c, err)
@@ -222,11 +239,11 @@ func (s *Handler) collectionAdd(c *gin.Context) {
 }
 
 // collectionRemove takes the form's rows out of the user's collection c,
-// never out of the library: the resource page's chip and select mode in a
+// never out of the library: the resource page's menu and select mode in a
 // collection. A c that is not the user's (deleted in another tab, someone
 // else's, none) has nothing of theirs in it: the redirect re-renders the
-// form's block without the chip, where a 404 would leave #library-button
-// empty (an async swap of the error page's blank fragment).
+// menu without it, where a 404 would leave #library-button empty (an async
+// swap of the error page's blank fragment).
 func (s *Handler) collectionRemove(c *gin.Context) {
 	u, db := s.collectionUser(c)
 	if u == nil {

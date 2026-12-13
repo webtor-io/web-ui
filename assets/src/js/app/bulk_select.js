@@ -1,8 +1,8 @@
 import av from '../lib/av';
 
 // "Remove selected" on the library and Vault pages (partials/bulk_select.html),
-// and on the library's tabs "To collection" (#bulk-collect,
-// partials/library/collections.html), which sends the same ids.
+// and on the library's tabs "To collection" (#bulk-collect in a menu,
+// partials/library/collections.html), whose forms send the same ids.
 // Select mode is the data-bulk-on attribute on this view's root; the markup
 // shows and hides itself from it. The boxes carry no name: the selection goes
 // as one comma-joined field (a multipart part per box is cut off at 1000
@@ -26,6 +26,11 @@ av(function () {
     const count = form.querySelector('.js-bulk-count');
     const ids = form.querySelector('.js-bulk-ids');
     const collect = root.querySelector('#bulk-collect');
+    // A <summary> cannot be disabled: with nothing selected the menu looks
+    // it (aria-disabled) and does not open. Cancel and the boxes are clicks
+    // outside it: lib/demoMenu.js closes it then.
+    const collectMenu = collect && collect.closest('details');
+    const collectButton = collectMenu && collectMenu.querySelector('summary');
     const sel = new Set();
     const boxes = () => root.querySelectorAll('input.js-bulk-box:not(:disabled)');
 
@@ -40,8 +45,8 @@ av(function () {
         submit.disabled = sel.size === 0;
         count.textContent = sel.size ? ` (${sel.size})` : '';
         if (collect) {
-            collect.querySelector('.js-bulk-ids').value = ids.value;
-            collect.querySelector('.js-bulk-submit').disabled = submit.disabled;
+            for (const f of collect.querySelectorAll('.js-bulk-ids')) f.value = ids.value;
+            collectButton.setAttribute('aria-disabled', String(!sel.size));
         }
     }
     function setMode(on) {
@@ -88,11 +93,17 @@ av(function () {
         if (window.umami) window.umami.track('bulk-remove', { path: submit.dataset.path, count: sel.size });
     });
     // Nothing to confirm: nothing leaves the library or a collection. The
-    // event goes with the submit, which the browser sends only once a name
-    // is typed (required).
-    if (collect) collect.addEventListener('submit', () => {
-        if (window.umami) window.umami.track('bulk-collect', { count: sel.size });
-    });
+    // event goes with the submit of any of its forms: a collection, or a new
+    // name (required: the browser sends none empty). Caught on the way down:
+    // lib/async.js stops a form's submit from bubbling.
+    if (collect) {
+        collectButton.addEventListener('click', (e) => {
+            if (!sel.size) e.preventDefault();
+        });
+        collect.addEventListener('submit', () => {
+            if (window.umami) window.umami.track('bulk-collect', { count: sel.size });
+        }, true);
+    }
     const onSwap = (e) => {
         const t = e.detail && e.detail.target;
         if (t && t !== root && root.contains(t)) sync();

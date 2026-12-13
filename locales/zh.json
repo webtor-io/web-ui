@@ -482,6 +482,7 @@
     "library.source.upload": "我的文件",
     "library.addToLibrary": "加入媒体库",
     "library.removeFromLibrary": "从媒体库移除",
+    "library.inLibrary": "已在媒体库",
     "bulk.select": "选择",
     "bulk.selectAll": "全选",
     "bulk.remove": "移除",
@@ -2622,6 +2623,7 @@
     "library.collections": "全部合集",
     "library.collections.name": "合集名称",
     "library.collections.create": "创建",
+    "library.collections.new": "新建合集…",
     "library.collections.toCollection": "加入合集",
     "library.collections.items": {
         "other": "{{.Count}} 项"
@@ -2633,10 +2635,9 @@
     "library.collections.empty": "还没有合集",
     "library.collections.emptyHint": "把媒体库中的内容整理到你自己的合集里。同一项可以放进多个合集；从合集移出后，它仍在媒体库里。",
     "library.collections.emptyCollection": "这个合集是空的",
-    "library.collections.emptyCollectionHint": "在媒体库任意标签页中选择内容，然后点“加入合集”；也可以使用条目页面上的输入框。",
+    "library.collections.emptyCollectionHint": "在媒体库任意标签页中选择内容，然后点“加入合集”；也可以在条目页面打开“已在媒体库”菜单。",
     "library.collections.removeFromCollection": "移出合集",
     "library.collections.removeConfirm": "将所选内容移出此合集？它们仍保留在媒体库中。",
-    "library.collections.removeFrom": "移出“{{.Name}}”",
     "library.collections.err.empty": "请输入合集名称。",
     "library.collections.err.long": "合集名称最多 64 个字符。",
     "library.collections.err.char": "合集名称不能包含 /、\\ 或控制字符。",
