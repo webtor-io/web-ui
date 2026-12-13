@@ -242,6 +242,16 @@ func TestWebDAVCollections(t *testing.T) {
 	d.want(403, "MKCOL", c+"Дети/"+film+"/notes.txt/")
 	d.want(403, "MKCOL", c+"Дети/"+film+"/Nope/")
 	d.want(409, "MKCOL", c+"None/"+film+"/Subs/")
+	d.want(409, "MKCOL", norm.NFD.String(c+"None/"+film+"/Ещё/"))
+	// Nor where the COPY that follows cannot add: a new collection is empty,
+	// so no item has a suffixed name in it, and below an item only its
+	// folders are.
+	d.want(409, "MKCOL", c+"None/Solo/")
+	d.want(403, "MKCOL", c+"None/Solo [22222222]/")
+	d.want(403, "MKCOL", c+"None/Solo [22222222]/x/")
+	d.want(403, "MKCOL", c+"None/"+film+"/Nope/")
+	d.want(403, "MKCOL", c+"None/"+film+"/notes.txt/")
+	d.want(403, "MKCOL", c+"None/"+film+"/Subs/en.srt/")
 
 	// COPY all/I/p → collections/C/I/p, as rclone copies: file by file.
 	adds := opCount(t, "add")
@@ -280,13 +290,21 @@ func TestWebDAVCollections(t *testing.T) {
 	}
 	// Below the item too: the names are stored NFC.
 	nfd = norm.NFD.String(c + "дети/" + film + "/Ещё/русский.srt")
-	if fi, err := d.fs.Stat(d.ctx, nfd); err != nil || fi.Size != 6 {
+	// Answered under the name as sent, or the client takes the answer for
+	// another path's.
+	if fi, err := d.fs.Stat(d.ctx, nfd); err != nil || fi.Size != 6 || fi.Path != nfd {
 		t.Errorf("Stat of an NFD file name: %+v, %v", fi, err)
 	}
 	if _, u, err := d.fs.Open(d.ctx, nfd); err != nil || u == nil {
 		t.Errorf("Open of an NFD file name: %v, %v", u, err)
 	}
-	if fis, err := d.fs.ReadDir(d.ctx, norm.NFD.String(c+"дети/"+film+"/Ещё/"), false); err != nil || len(fis) != 1 {
+	nfdDir := norm.NFD.String(c + "дети/" + film + "/Ещё/")
+	if fi, err := d.fs.Stat(d.ctx, nfdDir); err != nil || fi.Path != nfdDir {
+		t.Errorf("Stat of an NFD folder: %+v, %v", fi, err)
+	}
+	// Every child under the folder as sent: rclone drops one that is not
+	// ("Item with unknown path received") and copies nothing, exit 0.
+	if fis, err := d.fs.ReadDir(d.ctx, nfdDir, false); err != nil || len(fis) != 1 || fis[0].Path != nfdDir+"русский.srt" {
 		t.Errorf("ReadDir of an NFD folder: %v, %v", fis, err)
 	}
 

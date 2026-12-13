@@ -27,6 +27,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/web"
 	webdav "github.com/webtor-io/web-ui/services/webdav"
+	"golang.org/x/text/unicode/norm"
 )
 
 // The live client harness of design §5.2: the real rclone binary against
@@ -52,6 +53,7 @@ var liveFiles = map[string][]ra.ListItem{
 	"1111111111111111111111111111111111111111": {
 		{PathStr: "/" + liveFilm + "/movie.mkv", Size: 1000},
 		{PathStr: "/" + liveFilm + "/Subs/en.srt", Size: 50},
+		{PathStr: "/" + liveFilm + "/Ещё/русский.srt", Size: 1000}, // the size the stub serves
 	},
 	"2222222222222222222222222222222222222222": {
 		{PathStr: "/" + liveSeries + "/s01e01.mkv", Size: 700},
@@ -295,6 +297,21 @@ func TestRcloneLive(t *testing.T) {
 				}
 			}
 
+			// The item's folder, in NFD as macOS sends a path: listed and
+			// copied out under the path as sent. rclone drops a child whose
+			// href is not under the folder it asked for, and then copies
+			// nothing and exits 0.
+			nfdDir := "R:" + norm.NFD.String("collections/"+kids+"/"+liveFilm+"/Ещё")
+			got = run("lsf-nfd", true, "lsf", nfdDir)
+			if out := norm.NFC.String(got[len(got)-1]); out != "русский.srt\n" {
+				t.Errorf("lsf-nfd: %q", out)
+			}
+			local := t.TempDir()
+			run("copy-nfd", true, "copy", nfdDir, local)
+			if ents, err := os.ReadDir(local); err != nil || len(ents) != 1 || norm.NFC.String(ents[0].Name()) != "русский.srt" {
+				t.Errorf("copy-nfd: %v, %v", ents, err)
+			}
+
 			run("copyto", true, "copyto", "R:all/"+liveSolo+"/solo.mkv", "R:collections/"+kids+"/"+liveSolo+"/solo.mkv")
 			if m := members(kids); strings.Join(m, ",") != liveSolo+","+liveFilm {
 				t.Errorf("copyto: %v", m)
@@ -387,6 +404,21 @@ func TestRcloneLive(t *testing.T) {
 			if count(got, "MKCOL /collections/K/"+suffixedDup+"/ 405") != 1 {
 				t.Errorf("copy-suffixed: no MKCOL 405 of the suffixed name: %v", got)
 			}
+			collections := func(name string) int {
+				t.Helper()
+				var n int
+				if _, err := db.QueryOne(pg.Scan(&n), `SELECT count(*) FROM collection WHERE user_id = ? AND name = ?`, uid, name); err != nil {
+					t.Fatal(err)
+				}
+				return n
+			}
+			// The same into a collection that is not there: a new collection
+			// is empty, so the suffixed name cannot be right in it. Refused
+			// at the MKCOL, and no empty collection left behind.
+			run("copy-suffixed-new-collection", false, "copy", "R:collections/Site/"+suffixedDup, "R:collections/New/"+suffixedDup)
+			if n := collections("New"); n != 0 {
+				t.Errorf("copy-suffixed-new-collection left %d collections New", n)
+			}
 
 			// What rclone cannot do, pinned so that an rclone that does it
 			// is noticed (docs/webdav.md, Clients). An item already in the
@@ -430,9 +462,13 @@ func TestRcloneLive(t *testing.T) {
 			// mkdir of a name not in the library into a collection that is
 			// not there: refused, and no collection left behind.
 			run("mkdir-not-in-library", false, "mkdir", "R:collections/Ghost/Nope")
-			var ghosts int
-			if _, err := db.QueryOne(pg.Scan(&ghosts), `SELECT count(*) FROM collection WHERE user_id = ? AND name = 'Ghost'`, uid); err != nil || ghosts != 0 {
-				t.Errorf("mkdir-not-in-library left %d collections Ghost, %v", ghosts, err)
+			if n := collections("Ghost"); n != 0 {
+				t.Errorf("mkdir-not-in-library left %d collections Ghost", n)
+			}
+			// Nor below an item of the library, where it has no such folder.
+			run("mkdir-not-a-folder", false, "mkdir", "R:collections/Ghost/"+liveFilm+"/Nope")
+			if n := collections("Ghost"); n != 0 {
+				t.Errorf("mkdir-not-a-folder left %d collections Ghost", n)
 			}
 		})
 	}

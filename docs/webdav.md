@@ -192,8 +192,11 @@ library-collections-2026-12-12 §4.3, §5.2. Code: `services/libfs/collections.g
   see a copy as unchanged, and rclone's owncloud mode does not try to set the
   time.
 - **Inside an item** a path is looked up as sent, else in NFC: a name stored
-  NFD still matches as sent, and macOS's NFD finds one stored NFC. `all/`
-  compares exactly (S3 shares it), so an NFD path there is a 404.
+  NFD still matches as sent, and macOS's NFD finds one stored NFC. The answer
+  names the path as sent: a listing asked for in NFD lists under the NFD
+  folder, else rclone drops every child ("Item with unknown path received")
+  and copies nothing, exit 0. `all/` compares exactly (S3 shares it), so an
+  NFD path there is a 404.
 - Path names `.` and `..` (and an empty one) are a 400.
 
 ### Methods
@@ -203,8 +206,8 @@ Paths after the address; C a collection, I an item, p a path inside it.
 | Method | Path → Destination | Does | Answers |
 |---|---|---|---|
 | MKCOL | `collections/C` | makes C | 201; 405 the name (any case) is taken; 400 the name, with the reason; 403 the limit (100) |
-| MKCOL | `collections/C/I` | nothing (see below) | 405 I is in C or in the library (by its name, or by the suffixed name a collection gives it); 409 no C and I is in the library; 403 I is not in the library, C or no C |
-| MKCOL | `collections/C/I/sub` | nothing | 405 sub is a folder of I (I in C, else of a library row of I's name); 409 no C and I is in the library; else 403 |
+| MKCOL | `collections/C/I` | nothing (see below) | 405 I is in C or in the library (by its name, or by the suffixed name a collection gives it); 409 no C and I is in the library by its name; 403 I is not in the library, C or no C, or no C and I is a suffixed name (a new collection is empty) |
+| MKCOL | `collections/C/I/sub` | nothing | 405 sub is a folder of I (I in C, else of a library row of I's name); 409 no C and sub is a folder of a library row of I's name; else 403 |
 | COPY | `all\|movies\|series/I[/p]` → `collections/C/I[/p]` | puts I in C, whole | 201; 204 I was in C; 404 no I or p; 409 no C; 412 `Overwrite: F` and I in C; 400 the item's name or p differ (the body says the destination expected); 403 two items of the library are named I ("add on the site") |
 | COPY | `collections/C1/I[/p]` → `collections/C2/I[/p]` | puts I in C2 | as above; 403 C1 = C2 |
 | MOVE | `all\|movies\|series/I[/p]` → `collections/C/I[/p]` | **puts I in C, the source stays** | as COPY |
@@ -222,9 +225,10 @@ Paths after the address; C a collection, I an item, p a path inside it.
   the COPY that adds the item. So `rclone mkdir collections/A/X` for an item
   X of the library succeeds and shows nothing new. Adding by name there (P)
   or refusing (Q, 403: breaks `rclone copy`) is the one branch in
-  `mkdirItem`. A name not in the library is a 403 even when C is not there
-  (not the 409 that would make rclone create C and then fail, leaving an
-  empty collection).
+  `mkdirItem`. Without C, a 409 only where the COPY that follows can add:
+  a name not in the library, a suffixed name and a sub that is no folder of
+  I are a 403 (not the 409 that would make rclone create C and then fail,
+  leaving an empty collection).
 - **MOVE into a collection adds and leaves the source** (owner's decision of
   2026-12-12). It is not what RFC 4918 says a MOVE does; it is there so that a
   drag in Cyberduck and `rclone move` add without a byte moved. A client that

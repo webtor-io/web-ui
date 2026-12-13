@@ -48,11 +48,19 @@ type place struct {
 	items []item             // c's
 	item  *item              // segs[1] in c; nil when there is none
 	rest  string             // the path inside the item: "/a/b", "" for the item
+	sent  string             // rest as the client sent it (NFD from macOS)
 }
 
 // itemRoot is the item's folder under collections/, as the client named it.
 func (p *place) itemRoot() string {
 	return "/" + p.segs[0] + "/" + p.segs[1] + "/"
+}
+
+// asSent puts the client's form of p.rest back on a path TorrentDirectory
+// returned for it: a listing asked for in NFD answers in NFD, or rclone drops
+// every child as an "unknown path" and copies nothing, exit 0.
+func (p *place) asSent(path string) string {
+	return p.sent + strings.TrimPrefix(path, p.rest)
 }
 
 // segments splits a path into its names. "." and ".." are refused, not
@@ -162,6 +170,10 @@ func (s *CollectionsDirectory) locate(ctx context.Context, path string) (*place,
 	if len(segs) == 0 {
 		return p, nil
 	}
+	if len(segs) > 2 {
+		p.rest = "/" + strings.Join(segs[2:], "/")
+		p.sent = p.rest
+	}
 	db, uID, err := s.user(ctx)
 	if err != nil {
 		return nil, err
@@ -194,12 +206,9 @@ func (s *CollectionsDirectory) locate(ctx context.Context, path string) (*place,
 			break
 		}
 	}
-	if len(segs) > 2 {
-		p.rest = "/" + strings.Join(segs[2:], "/")
-		if p.item != nil && !norm.NFC.IsNormalString(p.rest) {
-			if _, rest, err := s.statIn(ctx, p.item.row, p.rest); err == nil {
-				p.rest = rest
-			}
+	if p.item != nil && !norm.NFC.IsNormalString(p.rest) {
+		if _, rest, err := s.statIn(ctx, p.item.row, p.rest); err == nil {
+			p.rest = rest
 		}
 	}
 	return p, nil
@@ -241,6 +250,7 @@ func (s *CollectionsDirectory) Stat(ctx context.Context, path string) (*vfs.File
 	if err != nil {
 		return nil, err
 	}
+	fi.Path = p.asSent(fi.Path)
 	return AddPrefix(fi, p.itemRoot()), nil
 }
 
@@ -279,6 +289,9 @@ func (s *CollectionsDirectory) ReadDir(ctx context.Context, path string, recursi
 	if err != nil {
 		return nil, err
 	}
+	for i := range fis {
+		fis[i].Path = p.asSent(fis[i].Path)
+	}
 	return AddPrefixes(fis, p.itemRoot()), nil
 }
 
@@ -314,14 +327,21 @@ func (s *CollectionsDirectory) Mkdir(ctx context.Context, path string) error {
 	case len(p.segs) == 1:
 		return s.create(ctx, p)
 	case p.c == nil:
-		// rclone makes the parent on a 409 and asks again (§5.2): only for
-		// an item of the library, or a failed mkdir leaves a collection.
-		rows, err := s.all.byName(ctx, p.segs[1], true)
+		// rclone makes the parent on a 409 and asks again (§5.2): only where
+		// the COPY that follows can add the item, or a failed mkdir leaves an
+		// empty collection behind. A new collection is empty, so an item has
+		// its bare name there (§4.3), and below it only its folders are.
+		rows, err := s.all.byName(ctx, p.segs[1], false)
 		if err != nil {
 			return err
 		}
 		if len(rows) == 0 {
 			return notInLibrary(p.segs[1])
+		}
+		if p.rest != "" {
+			if err := s.folderOf(ctx, rows, p.rest); err != nil {
+				return err
+			}
 		}
 		return vfs.HTTPErrorf(http.StatusConflict, "there is no collection %q: create it first", p.segs[0])
 	case len(p.segs) == 2:
@@ -414,10 +434,18 @@ func (s *CollectionsDirectory) mkdirSub(ctx context.Context, p *place) error {
 			return err
 		}
 	}
+	if err := s.folderOf(ctx, rows, p.rest); err != nil {
+		return err
+	}
+	return vfs.HTTPErrorf(http.StatusMethodNotAllowed, "%q is a folder of %q", p.rest, p.segs[1])
+}
+
+// folderOf is nil when rest is a folder of one of rows, else a 403.
+func (s *CollectionsDirectory) folderOf(ctx context.Context, rows []*models.Library, rest string) error {
 	for _, row := range rows {
-		fi, _, err := s.statIn(ctx, row, p.rest)
+		fi, _, err := s.statIn(ctx, row, rest)
 		if err == nil && fi.IsDir {
-			return vfs.HTTPErrorf(http.StatusMethodNotAllowed, "%q is a folder of %q", p.rest, p.segs[1])
+			return nil
 		}
 		if err != nil && !vfs.IsNotFound(err) {
 			return err
