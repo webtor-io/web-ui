@@ -527,17 +527,18 @@ func (s *CollectionsDirectory) Move(ctx context.Context, path, dest string, opts
 	}
 	switch {
 	case len(ss) == 1 && len(ds) == 1:
-		return s.rename(ctx, path, dest)
+		return s.rename(ctx, path, ds[0])
 	case len(ss) == 2 && len(ds) == 2:
 		return s.moveItem(ctx, path, dest, opts != nil && opts.NoOverwrite)
 	}
 	return false, vfs.HTTPErrorf(http.StatusForbidden, "MOVE in collections/ renames a collection or moves an item to another collection whole, under its name")
 }
 
-// rename renames a collection. A new case of its own name is the same
-// collection; another collection's name is 412 whatever Overwrite says: it
-// would be deleted with its items otherwise.
-func (s *CollectionsDirectory) rename(ctx context.Context, path, dest string) (bool, error) {
+// rename renames a collection to name. A new case of its own name is the
+// same collection; another collection's name is 412 whatever Overwrite says
+// (models.ErrCollectionNameTaken): it would be deleted with its items
+// otherwise.
+func (s *CollectionsDirectory) rename(ctx context.Context, path, name string) (bool, error) {
 	p, err := s.locate(ctx, path)
 	if err != nil {
 		return false, err
@@ -545,18 +546,11 @@ func (s *CollectionsDirectory) rename(ctx context.Context, path, dest string) (b
 	if p.c == nil {
 		return false, errNotFound
 	}
-	d, err := s.locate(ctx, dest)
-	if err != nil {
-		return false, err
-	}
-	if d.c != nil && d.c.ID != p.c.ID {
-		return false, vfs.HTTPErrorf(http.StatusPreconditionFailed, "another collection is named %q", d.c.Name)
-	}
 	db, uID, err := s.user(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := models.RenameCollection(ctx, db, uID, p.c.ID, d.segs[0]); err != nil {
+	if err := models.RenameCollection(ctx, db, uID, p.c.ID, name); err != nil {
 		return false, nameError(err)
 	}
 	metrics.CollectionOp(s.surface, "rename")

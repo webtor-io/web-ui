@@ -197,7 +197,7 @@ Paths after the address; C a collection, I an item, p a path inside it.
 | COPY | `all\|movies\|series/I[/p]` → `collections/C/I[/p]` | puts I in C, whole | 201; 204 I was in C; 404 no I or p; 409 no C; 412 `Overwrite: F` and I in C; 400 the item's name or p differ (the body says the destination expected); 403 two items of the library are named I ("add on the site") |
 | COPY | `collections/C1/I[/p]` → `collections/C2/I[/p]` | puts I in C2 | as above; 403 C1 = C2 |
 | MOVE | `all\|movies\|series/I[/p]` → `collections/C/I[/p]` | **puts I in C, the source stays** | as COPY |
-| MOVE | `collections/C1/I` → `collections/C2/I` | moves I, one transaction | 201; 204 I was in C2; 403 a new name for I, or a file; 409 no C2; 412 `Overwrite: F` and I in C2 |
+| MOVE | `collections/C1/I` → `collections/C2/I` | moves I, one transaction | 201; 204 I was in C2; 403 a new name for I, a file, or C2 = C1 in any case; 409 no C2; 412 `Overwrite: F` and I in C2 |
 | MOVE | `collections/C1` → `collections/C2` | renames C1; a new case is the same collection | 201; 412 C2 is another collection, whatever `Overwrite` says; 400 the name |
 | DELETE | `collections/C/I` | takes I out of C | 204; 404 |
 | DELETE | `collections/C` | deletes C, items or not; the rows stay in the library | 204; 404 |
@@ -231,8 +231,9 @@ Paths after the address; C a collection, I an item, p a path inside it.
 ### Clients
 
 Tried with rclone 1.75.1 (`handlers/webdav/rclone_test.go`, vendors `other`
-and `owncloud`); Cyberduck, Finder, Windows Explorer and `rclone mount` by
-their sources only.
+and `owncloud`, run with `WEBDAV_RCLONE=1`); Cyberduck, Finder, Windows
+Explorer and `rclone mount` not tried: what is said of them below is what
+they are documented to send.
 
 - **rclone.** Make a collection: `rclone mkdir webtor:collections/Kids`.
   Put an item in: `rclone copy "webtor:all/X" "webtor:collections/Kids/X"`

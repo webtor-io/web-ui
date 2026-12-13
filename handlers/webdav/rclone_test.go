@@ -142,7 +142,7 @@ func (w *statusWriter) WriteHeader(code int) {
 }
 
 func TestRcloneLive(t *testing.T) {
-	if os.Getenv("WEBDAV_RCLONE") == "" {
+	if os.Getenv("WEBDAV_RCLONE") != "1" {
 		t.Skip("set WEBDAV_RCLONE=1 to drive the real rclone")
 	}
 	rclone, err := exec.LookPath("rclone")

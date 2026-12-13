@@ -185,10 +185,13 @@ func opCount(t *testing.T, op string) float64 {
 	return 0
 }
 
-// countingBody counts what is read of a request's body.
+// countingBody counts what is read of a request's body, 1 MiB at most.
 type countingBody struct{ n *int }
 
 func (b countingBody) Read(p []byte) (int, error) {
+	if *b.n >= 1<<20 {
+		return 0, io.EOF
+	}
 	*b.n += len(p)
 	return len(p), nil
 }
@@ -300,6 +303,9 @@ func TestWebDAVCollections(t *testing.T) {
 	}
 	d.want(403, "MOVE", c+"Дети/Solo/", "Destination", c+"B/Other/")
 	d.want(403, "MOVE", c+"Дети/Solo/", "Destination", c+"Дети/Solo2/")
+	// Into its own collection under another case: it would leave and come
+	// back as the newest item, renaming the items named as it is.
+	d.want(403, "MOVE", c+"Дети/Solo/", "Destination", c+"дети/Solo/")
 	d.want(403, "MOVE", c+"Дети/Solo/solo.mkv", "Destination", c+"B/Solo/solo.mkv")
 	d.want(409, "MOVE", c+"Дети/Solo/", "Destination", c+"None/Solo/")
 	d.want(404, "MOVE", c+"Дети/Nope/", "Destination", c+"B/Nope/")
