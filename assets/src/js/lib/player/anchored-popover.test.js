@@ -61,3 +61,96 @@ test('player.css: no top bar under a card that took its place', () => {
     assert.equal((findRule(rules, '.wt-player[data-docked-tall] .wt-player-top-overlay') || {}).visibility, 'hidden');
     assert.match(readFileSync(new URL('./useAnchoredPopover.js', import.meta.url), 'utf8'), /setAttribute\('data-docked-tall'/);
 });
+
+// The hook and the stage, in a DOM. jsdom lays nothing out, so the sizes are
+// stubbed: a phone's player 302 x 170 px unless grown (its inline min-height),
+// the card 272 x 165.2 as above.
+const { JSDOM } = await import('jsdom');
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://webtor.io/' });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, CustomEvent: dom.window.CustomEvent });
+const { h, render } = await import('preact');
+const { useRef } = await import('preact/hooks');
+const { act } = await import('preact/test-utils');
+const { useDockedPopover } = await import('./useAnchoredPopover.js');
+const { replacePlayerOnStage } = await import('./player-stage.js');
+
+const NATURAL = 170;
+const GROWN = Math.ceil(CARD.height + CONTROLS + 8); // dockCard's `need`
+const playerHeight = (p) => Math.max(NATURAL, parseFloat(p.style.minHeight) || 0);
+
+function phonePlayer(at) {
+    document.body.innerHTML = '<div class="wt-player-stage"><div class="wt-player-mount"><div class="wt-player wt-player--video"><div class="wt-player-top-overlay"></div></div></div></div><div id="cards"></div>';
+    const player = document.querySelector('.wt-player');
+    Object.defineProperty(player.querySelector('.wt-player-top-overlay'), 'offsetHeight', { value: 56 });
+    player.getBoundingClientRect = () => ({ top: at.top, left: 9, right: 311, width: 302, height: playerHeight(player), bottom: at.top + playerHeight(player) });
+    return player;
+}
+
+function NextCard({ visible, anchor }) {
+    const ref = useRef(null);
+    useDockedPopover(visible, anchor, ref);
+    return h('div', { ref, class: 'wt-next-card' });
+}
+
+function withPopover(t) {
+    const proto = dom.window.HTMLElement.prototype;
+    const saved = { showPopover: proto.showPopover, hidePopover: proto.hidePopover, rect: proto.getBoundingClientRect };
+    proto.showPopover = function () {};
+    proto.hidePopover = function () {};
+    proto.getBoundingClientRect = function () { return { top: 0, left: 0, right: CARD.width, bottom: CARD.height, ...CARD }; };
+    t.after(() => Object.assign(proto, { showPopover: saved.showPopover, hidePopover: saved.hidePopover, getBoundingClientRect: saved.rect }));
+}
+
+// A scroll moves the player, not the room the card needs: the card follows,
+// and the player's growth stays as it is. Released and set again on every
+// scroll event, it cost two forced layouts each, and near the page's end a
+// document 80 px shorter for a moment could pull the scroll position up.
+test('scrolling moves the card with the player and leaves the growth alone', (t) => {
+    withPopover(t);
+    const at = { top: 151 };
+    const player = phonePlayer(at);
+    const root = document.getElementById('cards');
+    act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+    const card = root.querySelector('.wt-next-card');
+    assert.equal(player.style.minHeight, `${GROWN}px`, 'the player grows for the card');
+    assert.ok(player.hasAttribute('data-docked-tall'));
+    assert.equal(card.style.top, `${Math.round(at.top + GROWN - CONTROLS - CARD.height)}px`);
+
+    const seen = new dom.window.MutationObserver(() => {});
+    seen.observe(player, { attributes: true });
+    at.top = 51;
+    window.dispatchEvent(new dom.window.Event('scroll'));
+    assert.deepEqual(seen.takeRecords().map((r) => r.attributeName), [], 'the player is not released and grown again');
+    assert.equal(card.style.top, `${Math.round(at.top + GROWN - CONTROLS - CARD.height)}px`, 'the card follows');
+
+    act(() => render(h(NextCard, { visible: false, anchor: player }), root));
+    assert.equal(player.style.minHeight, '', 'gone with the card');
+    assert.ok(!player.hasAttribute('data-docked-tall'));
+    act(() => render(null, root));
+});
+
+// The next file comes while the card is up ("Watch now", autoplay), and the
+// stage holds its height until the new player is ready (player-stage.js).
+// The height to hold is the player's own: the new one comes in at it, and a
+// stage held at the growth left an empty strip of 41-80 px under the new
+// player that collapsed at player_ready, up to 15 s later -- the jump the
+// hold is there to prevent.
+test('a switch under the card holds the player\'s own height, not its growth', async (t) => {
+    withPopover(t);
+    const player = phonePlayer({ top: 151 });
+    const stage = document.querySelector('.wt-player-stage');
+    Object.defineProperty(stage, 'offsetHeight', { get: () => (player.isConnected ? playerHeight(player) : 0) });
+    const root = document.getElementById('cards');
+    act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+    assert.equal(player.style.minHeight, `${GROWN}px`);
+
+    const next = new dom.window.DOMParser().parseFromString('<div><video class="player"></video></div>', 'text/html');
+    let held = null;
+    await replacePlayerOnStage(next, {
+        stage,
+        destroyPlayer: () => { act(() => render(null, root)); stage.replaceChildren(); },
+        initPlayer: async () => { held = stage.style.minHeight; },
+    });
+    window.dispatchEvent(new CustomEvent('player_ready'));
+    assert.equal(held, `${NATURAL}px`);
+});

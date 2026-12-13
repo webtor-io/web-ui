@@ -2131,15 +2131,19 @@ what plays.
   eighteen seconds, less than a cold start, and the album would stutter between tracks.
 - **The card is a top-layer popover** docked to the player's bottom-right corner, above the control
   bar (`useDockedPopover`): inside the frame (`overflow: hidden`) a phone-width player cut its top
-  off. It is re-placed on scroll / resize / a change of its height, and re-shown on a fullscreen
-  change (the top layer is ordered by arrival). **It stays inside the player** (`dockCard`): a card
+  off. It follows a scroll (only its own position changes: the room it needs does not), is re-placed
+  on resize / a change of its height, and re-shown on a fullscreen change (the top layer is ordered
+  by arrival). **It stays inside the player** (`dockCard`): a card
   taller than the room between the top bar and the controls takes the top bar's place (the player's
   `data-docked-tall`: no title or share while it is up), and a player too short even then grows by
   what is missing (an inline `min-height`, the picture letterboxed) while it is up. On a 320-390 px
   phone the 165 px card stuck 32-71 px out of the player's top, over the page's Watch and Download
   (2026-12-12); now the 16:9 player grows to 250 px while it is up -- by 41 px at 390, 58 at 360, 80
   at 320 (ru, two lines of "autoplay next"; headless Chrome, 2026-12-13) -- and gives them back when
-  the card goes. A desktop's fits as it is.
+  the card goes. A desktop's fits as it is. A switch to the next file with the card up holds the
+  player's own height on the stage, not the growth (`replacePlayerOnStage` undocks before it
+  measures): held at 250 px, the stage stood empty under the new player until `player_ready`. The
+  page under the player moves up by the growth at the switch itself.
 - Look: the player's own vocabulary (the glass buttons of the resume prompt), not the site's —
   a pink button here means a homepage CTA. `NextIcon` is Play's exact triangle plus a bar, in a
   30×24 box; the button is wider by what the bar adds, so the two triangles match.

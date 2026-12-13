@@ -154,17 +154,23 @@ func TestClipTitleWithoutExt(t *testing.T) {
 }
 
 // A post's description as it comes: runs of spaces (a no-break one among
-// them: "Not a sunset.  An earthset" on the page, audit m8, 2026-12-11),
-// blank lines, and the post's own short address at the end -- said as text
-// (no links are made), a dead line. Said with each run of spaces one space,
-// no blank lines and no trailing addresses; the share card the same. An
-// address inside the text stays.
+// them showed as a double space on the page, audit m8, 2026-12-11), blank
+// lines, and the post's own short link at the end -- said as text (no links
+// are made), a dead line. Said with each run of spaces one space, no blank
+// lines and no trailing short links; the share card the same. An address
+// inside the text stays, and so does one the author ended with: a word or a
+// longer path after the host is not a short link (cutting every trailing
+// address left "Read more at" with nothing after it, review 2026-12-13).
 func TestClipHeaderDescTidy(t *testing.T) {
 	tpl := resourceTemplates(t)
 	for _, tc := range []struct{ desc, want string }{
-		{"  Not a sunrise.  Not a sunset.\u00a0 An earthset \n\n\n\tline two,\r\n see https://example.org/a here https://s.example/AbC1 \n", "Not a sunrise. Not a sunset. An earthset\nline two,\nsee https://example.org/a here"},
-		{"one line\nhttps://s.example/AbC1\n https://s.example/x2  ", "one line"},
+		{"  First line.  Second\u00a0 part \n\n\n\tline two,\r\n see https://example.org/a here https://s.example/AbC1x9Zq \n", "First line. Second part\nline two,\nsee https://example.org/a here"},
+		{"one line\nhttps://s.example/AbC1\n https://s.example/x2yz  ", "one line"},
 		{" https://s.example/AbC1 ", ""},
+		{"Read more at https://example.org/article", "Read more at https://example.org/article"},
+		{"Full video: https://example.org/v/AbC1x9Zq", "Full video: https://example.org/v/AbC1x9Zq"},
+		{"The archive: https://example.org/2024", "The archive: https://example.org/2024"},
+		{"Asked: https://example.org/AbC1x9Zq?x=1", "Asked: https://example.org/AbC1x9Zq?x=1"},
 	} {
 		gd := clipPage(api.LinkKindClip, "A post.mp4", tc.desc)
 		main := execute(t, tpl, "main", pageContext("en", gd))
@@ -186,7 +192,7 @@ func TestClipHeaderDescTidy(t *testing.T) {
 
 // A clip's file is the clip: its row in the file card says the page's title
 // -- not the name the platform made of the post's caption, cut mid-word with
-// an ellipsis glued to the extension ("...Before re....mp4", audit m8) -- and a
+// an ellipsis glued to the extension ("A caption cut mid-wo….mp4", audit m8) -- and a
 // demo item's title where the values give one, as the h1. Any other file
 // says its own name.
 func TestClipFileRowSaysTheTitle(t *testing.T) {

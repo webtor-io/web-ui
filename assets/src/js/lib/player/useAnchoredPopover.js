@@ -61,8 +61,8 @@ export function useAnchoredPopover(open, setOpen, rootRef, btnRef, menuRef) {
 // layer, placed by hand -- and kept inside the player all the same, which
 // makes room for it (dockCard below).
 //
-// Unlike a menu it stays up while the page moves, so it is re-placed on
-// scroll and resize instead of closed. And it is re-SHOWN when fullscreen
+// Unlike a menu it stays up while the page moves, so it follows a scroll and
+// is re-placed on resize instead of closed. And it is re-SHOWN when fullscreen
 // changes: the top layer is ordered by arrival, so an element that goes
 // fullscreen after the card came up would cover it.
 const CONTROLS_CLEARANCE = 76; // the control bar, .wt-next-card's old `bottom`
@@ -91,6 +91,15 @@ export function dockCard(box, card, bar, vw) {
     };
 }
 
+// undock: the player as it is without the card -- no growth, its top bar
+// back. Whoever measures a player the card may be docked to undocks it
+// first: the growth is the card's room, not the player's height
+// (useDockedPopover below, replacePlayerOnStage).
+export function undock(player) {
+    player.style.minHeight = '';
+    player.removeAttribute('data-docked-tall');
+}
+
 // `relayoutKey`: anything whose change alters the card's height (a line of
 // text appearing). The card is docked by its BOTTOM edge, so it has to be
 // placed again, or it would grow down over the controls.
@@ -104,21 +113,27 @@ export function useDockedPopover(visible, anchorEl, cardRef, relayoutKey = '') {
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* already closed */ }
             return undefined;
         }
+        const put = (d) => {
+            el.style.top = `${Math.round(d.top)}px`;
+            el.style.left = `${Math.round(d.left)}px`;
+        };
         // The player as it is without the card, every time: its own growth
         // is not room.
-        const release = () => {
-            anchorEl.style.minHeight = '';
-            anchorEl.removeAttribute('data-docked-tall');
-        };
         const place = () => {
-            release();
+            undock(anchorEl);
             const bar = anchorEl.querySelector('.wt-player-top-overlay');
             const d = dockCard(anchorEl.getBoundingClientRect(), el.getBoundingClientRect(), bar ? bar.offsetHeight : 0, window.innerWidth);
             if (d.tall) anchorEl.setAttribute('data-docked-tall', '');
             if (d.minHeight) anchorEl.style.minHeight = `${d.minHeight}px`;
-            el.style.top = `${Math.round(d.top)}px`;
-            el.style.left = `${Math.round(d.left)}px`;
+            put(d);
         };
+        // A scroll moves the player, not the room the card needs: the card
+        // follows the player as it is (grown already, so the bar does not
+        // count), and the player is left alone. Undocked and grown again on
+        // every scroll event, it cost two forced layouts each, and near the
+        // page's end a document 41-80 px shorter for a moment could pull the
+        // scroll position up (review, 2026-12-13).
+        const follow = () => put(dockCard(anchorEl.getBoundingClientRect(), el.getBoundingClientRect(), 0, window.innerWidth));
         placeRef.current = place;
         const show = () => {
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* not open */ }
@@ -126,17 +141,17 @@ export function useDockedPopover(visible, anchorEl, cardRef, relayoutKey = '') {
             place();
         };
         show();
-        window.addEventListener('scroll', place, true);
+        window.addEventListener('scroll', follow, true);
         window.addEventListener('resize', place);
         document.addEventListener('fullscreenchange', show);
         document.addEventListener('webkitfullscreenchange', show);
         return () => {
-            window.removeEventListener('scroll', place, true);
+            window.removeEventListener('scroll', follow, true);
             window.removeEventListener('resize', place);
             document.removeEventListener('fullscreenchange', show);
             document.removeEventListener('webkitfullscreenchange', show);
             placeRef.current = null;
-            release();
+            undock(anchorEl);
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* gone */ }
         };
     }, [visible, anchorEl]);
