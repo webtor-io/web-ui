@@ -75,10 +75,14 @@ func TestLibraryClipAndLinkRows(t *testing.T) {
 	if strings.Contains(out, " 1 files") {
 		t.Error("links: a link says it has 1 files")
 	}
-	// A torrent has no host: its word after the time.
+	// A torrent has no host: its word after the time, but not in its own
+	// tab, where every row would say it.
 	tor := &models.Library{ResourceID: testTorrent, CreatedAt: added, Torrent: &models.TorrentResource{Name: "Film", SizeBytes: 1 << 20}}
-	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); strings.Count(out, " · ") != 2 || !strings.Contains(out, host("torrent")) {
+	if out := libraryPage(t, shared.SectionTypeAll, models.LibraryCounts{All: 1, Torrents: 1}, tor); strings.Count(out, " · ") != 2 || !strings.Contains(out, host("torrent")) {
 		t.Errorf("torrent row: want size · time · torrent, got %d separators", strings.Count(out, " · "))
+	}
+	if out := libraryPage(t, shared.SectionTypeTorrents, models.LibraryCounts{All: 1, Torrents: 1}, tor); strings.Count(out, " · ") != 1 || strings.Contains(out, host("torrent")) {
+		t.Errorf("torrent row in Torrents: want size · time, got %d separators", strings.Count(out, " · "))
 	}
 	// A pack says how many files it has.
 	tor.Torrent.FileCount = 3
@@ -198,22 +202,74 @@ func TestLibraryRowSource(t *testing.T) {
 			t.Errorf("%s: sources %q, want %q", lang, got, want)
 		}
 	}
-	// In the tab of each kind too, and after a gone upload's line.
+	// In the tabs: a torrent's and an upload's word only outside their
+	// own tab (Torrents, My files), where every row would say it; a link's
+	// and a clip's host in theirs too, since it differs row to row. After a
+	// gone upload's line as after any other.
 	gone := &models.Library{ResourceID: testUpload, CreatedAt: added, Gone: true, Torrent: &models.TorrentResource{Name: "Photos"}}
 	for _, c := range []struct {
 		section shared.SectionType
 		row     any
 		want    string
 	}{
-		{shared.SectionTypeTorrents, rows[0], "torrent"},
-		{shared.SectionTypeUploads, gone, "my files"},
+		{shared.SectionTypeTorrents, rows[0], ""},
+		{shared.SectionTypeUploads, rows[1], ""},
+		{shared.SectionTypeUploads, gone, ""},
 		{shared.SectionTypeLinks, rows[2], "files.example"},
+		{shared.SectionTypeLinks, rows[3], "video.example"},
 		{shared.SectionTypeClips, rows[3], "video.example"},
+		{shared.SectionTypeOther, rows[0], "torrent"},
 		{shared.SectionTypeOther, rows[1], "my files"},
+		{shared.SectionTypeOther, gone, "my files"},
 	} {
 		out := libraryPage(t, c.section, counts, c.row)
 		if got := rowSources(out); len(got) != 1 || got[0] != c.want {
 			t.Errorf("%s: sources %q, want [%s]", c.section, got, c.want)
+		}
+	}
+}
+
+// A blurred picture carries the cards' 18+ (showAdultBadge), and only a
+// blurred one: an adult row with no picture, or a gone upload's, has
+// nothing blurred to label, and a user who opted in sees it unblurred. The
+// label is no button (no pointer-events-auto): the whole row opens the
+// resource. It is .w-adult-badge with the row's id, so a reveal made on a
+// card (lib/adultReveal.js) unblurs the row too.
+func TestLibraryRowAdultLabel(t *testing.T) {
+	added := time.Now().Add(-time.Hour)
+	adult := func() *models.ResourceMetadata { return &models.ResourceMetadata{IsAdult: true} }
+	const (
+		noPicture = "0123456789abcdef0123456789abcdef01234568"
+		gone      = "9c5db5752b7c0123456789abcdef0123456789ac"
+	)
+	rows := []any{
+		&models.Library{ResourceID: testTorrent, CreatedAt: added, HasPicture: true, ResourceMetadata: adult(), Torrent: &models.TorrentResource{Name: "Adult"}},
+		&models.Library{ResourceID: noPicture, CreatedAt: added, ResourceMetadata: adult(), Torrent: &models.TorrentResource{Name: "No picture"}},
+		&models.Library{ResourceID: gone, CreatedAt: added, HasPicture: true, Gone: true, ResourceMetadata: adult(), Torrent: &models.TorrentResource{Name: "Gone"}},
+		&models.Library{ResourceID: testClip, CreatedAt: added, HasPicture: true, Torrent: &models.TorrentResource{Name: "d.mp4", LinkKind: models.LinkKindClip}},
+	}
+	label := regexp.MustCompile(`(?s)<img src="(/lib/poster/[^"]+)"[^>]*>\s*<span class="w-adult-badge absolute inset-0 grid place-items-center pointer-events-none" data-resource-id="([^"]+)"><span class="([^"]*)">18\+</span></span>\s*</span>`)
+	for _, c := range []struct {
+		showAdult bool
+		want      []string
+	}{
+		{false, []string{testTorrent}},
+		{true, nil},
+	} {
+		data := &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}, Items: rows, Counts: models.LibraryCounts{All: 4, Torrents: 2, Uploads: 1, Links: 1, Clips: 1}}
+		out := render(t, withUploads(parseLibrary(t), true), `{{ template "main" . }}`, &web.Context{Lang: "en", Path: "/lib/", Data: data, UserSettings: &models.UserSettings{ShowAdult: c.showAdult}})
+		var got []string
+		for _, m := range label.FindAllStringSubmatch(out, -1) {
+			got = append(got, m[2])
+			if m[1] != "/lib/poster/"+m[2]+"/96.jpg" {
+				t.Errorf("show adult %v: 18+ over %s, not over its blurred picture", c.showAdult, m[1])
+			}
+			if strings.Contains(m[3], "pointer-events-auto") {
+				t.Errorf("show adult %v: the 18+ is a button", c.showAdult)
+			}
+		}
+		if strings.Join(got, " ") != strings.Join(c.want, " ") || strings.Count(out, ">18+<") != len(c.want) {
+			t.Errorf("show adult %v: 18+ on %v (%d in all), want %v", c.showAdult, got, strings.Count(out, ">18+<"), c.want)
 		}
 	}
 }

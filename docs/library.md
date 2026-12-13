@@ -184,7 +184,12 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   square cover crops as before.
   `posterURL <id> 96 .IsAdult` (the list joins `resource_metadata.is_adult`:
   an adult picture comes blurred, unblurred through `/raw/` to a user who
-  opted in; no 18+ badge on a row). A clip's name without the file's
+  opted in). A blurred picture carries the cards' 18+ (`showAdultBadge`),
+  scaled to the slot: 10 px on a dark chip (`bg-black/55`; white alone
+  read as nothing on a bright blur), and no button (the wrapper's
+  `pointer-events-none` covers the label, so a tap on it opens the row).
+  It is `.w-adult-badge` with the row's id all the same, so a reveal made
+  on a card (`lib/adultReveal.js`) unblurs the row too. A clip's name without the file's
   extension (`TorrentResource.ShownName`). Names wrap at the dots and
   underscores of a release name (`softBreak`, a `<wbr>` after each), and
   only a part wider than the row is cut (`break-words`), inside their
@@ -193,7 +198,10 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   link's host (never the address), a torrent's `library.source.torrent`
   ("torrent"), an upload's `library.source.upload` ("my files", the tab's
   name, as the resource page's badge pairs `resource.torrent` with
-  `resource.upload`); a link whose host is not known yet, nothing. On a
+  `resource.upload`); a link whose host is not known yet, nothing. The
+  word goes in its own tab (Torrents, My files), where every row would say
+  it (owner, 2026-12-13); a host stays in Links and Clips, where it differs
+  row to row. On a
   phone the source takes a line of its own, without the dot
   (`max-sm:block`, `max-sm:hidden` on the " · "); from `sm` it follows the
   time. The file count only above one:
@@ -207,7 +215,9 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   `TestUploadsGoneRows` (gone marks in My files, All and Other),
   `handlers/library/rows_test.go` (`TestLibraryRowPictures`: an image only
   with a picture, the icon under every one; `TestLibraryRowSource`: the
-  source per kind and tab, en and ru), `models/library_picture_test.go`
+  source per kind and tab, en and ru; `TestLibraryRowAdultLabel`: the 18+
+  only over a blurred picture), `assets/src/js/lib/adultReveal.test.js`
+  (a card's reveal unblurs the row), `models/library_picture_test.go`
   (`TestLibraryHasPicture`: every branch of `hasPicture` and each of its
   conditions, in every kind of list; adding and renaming a row still work;
   a column the model lacks does not break the lists).
