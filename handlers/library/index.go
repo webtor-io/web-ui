@@ -12,8 +12,10 @@ import (
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
+	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/handlers/library/shared"
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/genre"
@@ -39,6 +41,15 @@ type IndexData struct {
 	Genres []GenreOption
 	// Quota is My files' use of the account's space; nil shows no line.
 	Quota *uploads.Usage
+	// Vault is the state of the user's pledges by resource, for the Vault
+	// mark of a row or a card; nil where Vault is not configured.
+	Vault map[string]vault.PledgeState
+}
+
+// VaultState is the state of the user's pledge on the resource ("saved",
+// "loading", "expiring"), "" for none: the template's mark.
+func (d *IndexData) VaultState(resourceID string) string {
+	return string(d.Vault[resourceID])
 }
 
 // Count is the number in the section's tab: rows, or cards for Movies and
@@ -252,11 +263,28 @@ func (s *Handler) index(c *gin.Context) {
 	}
 
 	wctx := web.NewContext(c)
+	indexData.Vault = s.vaultStates(ctx, wctx.Vault, u.ID)
 	// A failed "remove selected" comes back here with ?err= (remove.go).
 	if c.Query("status") == "error" {
 		wctx = wctx.WithErrKey(c.Query("err"))
 	}
 	s.tb.Build("library/index").HTML(http.StatusOK, wctx.WithData(indexData))
+}
+
+// vaultStates is the state of the user's pledges by resource, for the
+// Vault marks; nil, and no query, where Vault is not configured (its nav
+// link and routes are not there either: web.Context.Vault). A failure costs
+// the marks, not the page.
+func (s *Handler) vaultStates(ctx context.Context, enabled bool, userID uuid.UUID) map[string]vault.PledgeState {
+	if !enabled {
+		return nil
+	}
+	st, err := vault.GetUserPledgeStates(ctx, s.pg.Get(), userID)
+	if err != nil {
+		log.WithError(err).Warn("failed to get vault pledge states for the library")
+		return nil
+	}
+	return st
 }
 
 // quota is the line of My files: the space its uploads use, from the same

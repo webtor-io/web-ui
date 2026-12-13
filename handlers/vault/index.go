@@ -80,10 +80,7 @@ func buildPledgeDisplay(enriched []vault.EnrichedPledge, expirePeriod time.Durat
 
 		// Mirror the LoadingCount predicate in services/vault.GetUserStats so the per-row
 		// live-progress UI and the dashboard "Loading" stat agree on what's loading.
-		showProgress := e.Pledge.Resource != nil &&
-			e.Pledge.Resource.Funded &&
-			!e.Pledge.Resource.Vaulted &&
-			!e.Pledge.Resource.Expired
+		showProgress := e.Pledge.Resource.Loading()
 
 		display = append(display, PledgeDisplay{
 			PledgeID:     e.Pledge.PledgeID.String(),

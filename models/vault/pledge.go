@@ -25,6 +25,47 @@ type Pledge struct {
 	Resource *Resource    `pg:"rel:has-one,fk:resource_id"`
 }
 
+// PledgeState is a pledge as the Vault page's status column draws it
+// (views/vault/index.html): the library marks its rows and cards with it.
+type PledgeState string
+
+const (
+	// PledgeSaved is every funded pledge whose resource is not loading:
+	// "Saved", the Vault page's fallthrough.
+	PledgeSaved PledgeState = "saved"
+	// PledgeLoading is a funded pledge whose resource is on its way in.
+	PledgeLoading PledgeState = "loading"
+	// PledgeExpiring is a pledge that lost its backing (not funded).
+	PledgeExpiring PledgeState = "expiring"
+)
+
+// State is the pledge's status, in the Vault page's order: not funded
+// first, then a resource still loading, else saved. Resource must be
+// loaded (Relation("Resource")); nil reads as not loading.
+func (p *Pledge) State() PledgeState {
+	switch {
+	case !p.Funded:
+		return PledgeExpiring
+	case p.Resource.Loading():
+		return PledgeLoading
+	}
+	return PledgeSaved
+}
+
+// GetUserPledgeStates is the state of each of the user's pledges, by
+// resource (a user pledges a resource once: pledge_resource_user_unique).
+func GetUserPledgeStates(ctx context.Context, db *pg.DB, userID uuid.UUID) (map[string]PledgeState, error) {
+	pledges, err := GetUserPledgesWithResources(ctx, db, userID)
+	if err != nil {
+		return nil, err
+	}
+	states := make(map[string]PledgeState, len(pledges))
+	for i := range pledges {
+		states[pledges[i].ResourceID] = pledges[i].State()
+	}
+	return states, nil
+}
+
 // GetUserPledges returns all pledges for a specific user
 func GetUserPledges(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]Pledge, error) {
 	var pledges []Pledge

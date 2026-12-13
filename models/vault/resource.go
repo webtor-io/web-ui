@@ -24,6 +24,14 @@ type Resource struct {
 	UpdatedAt  time.Time  `pg:"updated_at,notnull,default:now()"`
 }
 
+// Loading reports whether the resource is funded and on its way into the
+// vault: neither vaulted nor expired yet. False for nil. The Vault page's
+// live progress (handlers/vault buildPledgeDisplay) and a library row's
+// Vault mark (Pledge.State) ask it alike.
+func (r *Resource) Loading() bool {
+	return r != nil && r.Funded && !r.Vaulted && !r.Expired
+}
+
 // GetResource returns a resource by ID
 func GetResource(ctx context.Context, db *pg.DB, resourceID string) (*Resource, error) {
 	resource := &Resource{}

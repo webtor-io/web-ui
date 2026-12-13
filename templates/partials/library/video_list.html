@@ -38,6 +38,11 @@
                     <span class="badge badge-lg bg-transparent text-white/90 border-2 border-white/70 font-bold text-base tracking-wider backdrop-blur-sm leading-none flex items-center justify-center cursor-pointer pointer-events-auto select-none">18+</span>
                 </div>
                 {{ end }}
+                {{/* The Vault mark (library/vault_mark) in the poster's free
+                     corner, bottom right, on the dark round of the watched and
+                     rating badges; over the 18+ layer (same z, later), and
+                     under the select-mode label (z-20). */}}
+                {{ with $.Ctx.Data.VaultState .ResourceID }}<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70 pointer-events-none">{{ template "library/vault_mark" (withContext $.Ctx .) }}</span>{{ end }}
                 {{ if . | hasVideoID }}
                 {{/* Watched toggle (top-right) */}}
                 {{ if .UserWatched }}
