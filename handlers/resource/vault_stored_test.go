@@ -69,8 +69,9 @@ func TestStoredByOthers(t *testing.T) {
 }
 
 // Before the click: the line, above the Store button, wherever that button
-// is; not after the viewer's own pledge, not for a resource not stored, and
-// not without the button.
+// is, and without it, next to "not enough points" (an upgrade is not needed
+// to keep what is already kept); not after the viewer's own pledge, not for a
+// resource not stored.
 func TestVaultModalSaysStoredByOthers(t *testing.T) {
 	stored := func(available *float64) *VaultPledgeAddForm {
 		f := addForm(available)
@@ -80,7 +81,7 @@ func TestVaultModalSaysStoredByOthers(t *testing.T) {
 	checkModal(t, vaultModal(t), []modalCase{
 		{"stored by others", &GetData{VaultPledgeAddForm: stored(f64(250))}, []string{storedLineEn, storeForm}, nil, [2]string{storedLineEn, storeForm}},
 		{"stored by others, unlimited points", &GetData{VaultPledgeAddForm: stored(nil)}, []string{storedLineEn, storeForm}, nil, [2]string{storedLineEn, storeForm}},
-		{"stored by others, not enough points", &GetData{VaultPledgeAddForm: stored(f64(50))}, nil, []string{storedLineEn, storeForm}, [2]string{}},
+		{"stored by others, not enough points", &GetData{VaultPledgeAddForm: stored(f64(50))}, []string{storedLineEn}, []string{storeForm}, [2]string{}},
 		{"my pledge", &GetData{VaultPledgeAddForm: &VaultPledgeAddForm{Funded: true, Vaulted: true, FreezePeriod: freezePeriod, ResourceID: intentHash}},
 			[]string{removeAsk}, []string{storedLineEn}, [2]string{}},
 		{"not stored", &GetData{VaultPledgeAddForm: addForm(f64(250))}, []string{storeForm}, []string{storedLineEn, "Already stored"}, [2]string{}},

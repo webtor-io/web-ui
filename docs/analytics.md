@@ -232,8 +232,9 @@ the count says how often, and on which script.
 
 `vault-clicked` and `vault-clicked-anonymous` (the header's Save to Vault
 button and, `location=status`, the status hint's link) and
-`vault-store-confirmed` (the modal's Store button) carry `stored` since
-2026-12-13: whether the page found the resource already in Vault when it was
+`vault-store-confirmed` (the modal's Store button) carry `stored` since the
+deploy of web-ui PR #177 (start a window after it: earlier events have no
+`stored` and would read as failed reads): whether the page found the resource already in Vault when it was
 rendered (`GetData.VaultStored`, `handlers/resource`).
 
 - `stored=1`: the Vault row is vaulted or funded — the badge next to the

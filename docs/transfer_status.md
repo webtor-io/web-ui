@@ -326,7 +326,8 @@ copy is incomplete: the swarm has 73% of the torrent…") and, for the first
 two and only where Vault is
 configured, end with the page's own Vault link — the pledge form for a
 signed-in viewer, the login first otherwise (`data-umami-event`
-`vault-clicked` / `vault-clicked-anonymous`, `location=status`).
+`vault-clicked` / `vault-clicked-anonymous`, `location=status`, and
+`stored`: `docs/analytics.md` "Save to Vault on a stored resource").
 
 The first frame of a stream lists every piece: ~405 KB at 8k pieces, ~3.2 MB
 at 64k. `api.Stats` reads lines up to 16 MB (`statsMaxLine`) — at the old
