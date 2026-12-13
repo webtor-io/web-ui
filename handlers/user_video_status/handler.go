@@ -330,7 +330,7 @@ func redirectWithRatePrompt(c *gin.Context, message string) {
 		})
 		return
 	}
-	u, err := url.Parse(web.ReturnURL(c))
+	u, err := url.Parse(c.GetHeader("X-Return-Url"))
 	if err != nil || u == nil {
 		web.RedirectWithSuccessAndMessage(c, message)
 		return

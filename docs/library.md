@@ -561,20 +561,11 @@ them), and the menu is the only way to see, rename or delete them.
   a menu swapped in open too, and once when it is wired (`layout.js` is
   async). End-aligned instead, it would run past the card's left edge where
   the button comes first in the row (no Vault). Keyboard: the summary is a
-  button (Enter/Space), Esc closes and gives it the focus back. Every press
-  swaps `#library-button`, and the focus is put back unless the viewer has
-  gone elsewhere meanwhile (`lib/demoMenu.js`): a toggle, to the same
-  collection's row in the menu come back (its `id`, `library-c-<id>`);
-  Enter in the new name's field, to that field (`library-c-new`), which
-  holds a refused name with its reason under it, or is empty for the next
-  name after a create (the toast says it was made; the new row is ticked
-  above); "Create", to itself (`library-c-create`), next to that field
-  and the reason, refused or not; "Add to library", to the summary of the
-  menu that replaced it, open or not; and
-  "Remove from library", to "Add to library". The last two are not one
-  control coming back but one taking another's place: `#library-button`
-  carries `data-keep-focus`, which tells `lib/demoMenu.js` to put the focus
-  on the first control of what came back when no open menu did.
+  button (Enter/Space), Esc closes and gives it the focus back. A toggle
+  swaps `#library-button`; the focus goes back to the same collection's
+  row in the menu come back (its `id`, `library-c-<id>`), else to the
+  summary, unless the viewer has gone elsewhere meanwhile
+  (`lib/demoMenu.js`).
 - **Routes** (all POST, signed in, CSRF as every form): `/lib/collections/new`,
   `/rename`, `/delete` (field `c`, the id), `/add` (by `c`, the id of one
   of the user's collections, or else by `name`, creating the
@@ -597,34 +588,10 @@ them), and the menu is the only way to see, rename or delete them.
   `?name=`, back in the field (up to 256 bytes, what 64 runes can be: a
   longer paste is not worth a redirect header too long for the ingress).
   Only "add" has a toast; the other changes are visible on the page.
-- **Without JS** every form here works: the list's, the resource page's
-  "Add to library", its menu's rows, its new name and "Remove from
-  library". Each carries `_csrf` -- the session's CSRF check
-  (`handlers/session`, gin-csrf) reads the token from the body or from
-  the `X-CSRF-TOKEN` header, and only `lib/async.js` sends the header: a
-  form without the field answered a plain post 400 "CSRF token mismatch"
-  (so did "Add to library" and "Remove from library" until 2026-12-13).
-  The body's token is read first, and a form posted by script carries its
-  own: one swapped in after the session changed holds the newer token,
-  `window._CSRF` the page's older one. Where `window._CSRF` is renewed
-  (`useWatchHistory.js`, from a 400's `X-CSRF-Token`) the page's `_csrf`
-  fields are renewed with it. In a `.join` the field sits between the
-  items: a hidden input is still the `:first-child` or `:last-child` that
-  daisyUI's corners and margin go by. With no `X-Return-Url` (a plain form
-  post sends none) the redirect goes to `/lib/collections`, or, for one
-  id, to the resource's page, in the page's language (`returnTo`; `/lib/add`
-  and `/lib/remove` too; an id that would make it another host's,
-  `/evil.test`, is not followed); any other form, the list's watched
-  toggles among them, goes back to the page in the `Referer` when it is
-  this host's (`web.ReturnURL`,
-  `TestWatchedToggleWithoutJS`), and a browser sending none gets the old
-  relative redirect, which no page answers. Select
-  mode, and so the select bar's "To collection" menu, needs JS, as on
-  every tab. `TestEveryPostFormCarriesTheToken` (`handlers/session`) holds
-  every POST form in `templates/` to the field, and lists the few without
-  it and why; `TestLibraryButtonFormsWithoutJS` posts each of the
-  button's forms through the real middleware as a browser without JS
-  would.
+- **Without JS** every form here works: each carries `_csrf`, and with no
+  `X-Return-Url` (a plain form post sends none) the redirect goes to
+  `/lib/collections`, or, for one id, to the resource's page, in the
+  page's language. Select mode needs JS, as on every tab.
 - **Metric** `webui_collection_ops_total{surface="site", op}`
   (`services/metrics`, docs/metrics.md): `list` per view of the list or
   of one collection, `create` (also by a new name in "To collection"),
@@ -646,12 +613,7 @@ them), and the menu is the only way to see, rename or delete them.
   fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
   (the collections on a library row, one's own upload included, and when
   the menu opens: `TestCollectFormOnlyOnALibraryRow`, `TestCollectOpen`;
-  every state of the button and its menu: `TestLibraryButtonTemplate`;
-  its forms through the CSRF check without JS:
-  `TestLibraryButtonFormsWithoutJS`), `TestAddButtonPrivateNoRecord` and
-  `TestRemoveWithoutJSComesBackToTheResource` (the no-JS way back),
-  `assets/src/js/lib/demoMenu.test.js` (where the focus goes after each
-  press),
+  every state of the button and its menu: `TestLibraryButtonTemplate`),
   `TestLibraryMenuGroupFromSection`,
   `assets/src/js/lib/bulkCollect.test.js` (the select bar's menu: shut at
   zero, ids, a button per collection, closed from outside),

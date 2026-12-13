@@ -38,16 +38,12 @@ export function initDemoMenu(win = window) {
     // (a collection ticked), took the focused control away with the old
     // markup: the focus fell to <body> and the next Tab started over at the
     // top. It goes to the control with the same id in the new menu (a
-    // collection's row, the field of a new one), else to the menu's button.
-    // Not after an answer that closes the menu: nothing of it is left to go
-    // back to -- but in an element marked data-keep-focus, the target of
-    // presses that swap one control for another (the library button: "Add to
-    // library" for the menu, "Remove from library" for "Add to library"), it
-    // goes to the first control that came back.
+    // collection's row), else to the menu's button. Not after an answer that
+    // closes the menu: nothing of it is left to go back to.
     let back = null;
     doc.addEventListener('submit', (e) => {
         const form = e.target;
-        const d = form.closest && form.closest('details[data-demo-menu][open], [data-keep-focus]');
+        const d = form.closest && form.closest('details[data-demo-menu][open]');
         const a = doc.activeElement;
         back = d && d.contains(a) ? { id: a.id, target: form.getAttribute('data-async-target') } : null;
     }, true);
@@ -57,11 +53,10 @@ export function initDemoMenu(win = window) {
         const { id } = back;
         back = null;
         if (doc.activeElement && doc.activeElement !== doc.body) return;
-        const d = t.querySelector('details[data-demo-menu][open]') || (t.matches('[data-keep-focus]') ? t : null);
+        const d = t.querySelector('details[data-demo-menu][open]');
         if (!d) return;
         const same = id && doc.getElementById(id);
-        const to = same && d.contains(same) ? same : d.querySelector('summary, button');
-        if (to) to.focus();
+        (same && d.contains(same) ? same : d.querySelector('summary')).focus();
     });
 }
 

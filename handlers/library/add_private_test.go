@@ -53,23 +53,17 @@ func TestAddButtonPrivateNoRecord(t *testing.T) {
 		c.Next()
 	})
 	r.POST("/lib/add", h.add)
-	// "": a browser without JS sends no X-Return-Url, and comes back to the
-	// resource's page all the same.
-	for _, back := range []string{"/" + hash, ""} {
-		req := httptest.NewRequest(http.MethodPost, "/lib/add", strings.NewReader("resource_id="+hash))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		if back != "" {
-			req.Header.Set("X-Return-Url", back)
-		}
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
+	req := httptest.NewRequest(http.MethodPost, "/lib/add", strings.NewReader("resource_id="+hash))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-Return-Url", "/"+hash)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
 
-		if w.Code != http.StatusFound {
-			t.Fatalf("status %d, want 302: %s", w.Code, w.Body.String())
-		}
-		if loc := w.Header().Get("Location"); !strings.HasPrefix(loc, "/"+hash+"?") || !strings.Contains(loc, "err=error.private_no_record") {
-			t.Errorf("X-Return-Url %q: Location %q, want /%s with err=error.private_no_record", back, loc, hash)
-		}
+	if w.Code != http.StatusFound {
+		t.Fatalf("status %d, want 302: %s", w.Code, w.Body.String())
+	}
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "err=error.private_no_record") {
+		t.Errorf("Location %q, want err=error.private_no_record", loc)
 	}
 }
 

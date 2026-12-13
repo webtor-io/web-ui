@@ -15,7 +15,6 @@
         <div class="modal-action mt-0 justify-center">
             <form action="{{ langPath .Ctx.Lang (printf "/library/%s/%s/rate" .Data.Type .Data.VideoID) }}" method="post"
                   data-async-target="main" data-async-no-scroll="true" data-async-push-state="false">
-                <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
                 <input type="hidden" name="rating" value="{{ .Data.CurrentRating }}" id="lib-rate-value" />
                 <button type="submit" class="btn btn-soft">
                     {{ t .Ctx.Lang "library.rateAction" }}
@@ -24,7 +23,6 @@
             {{ if gt .Data.CurrentRating 0 }}
             <form action="{{ langPath .Ctx.Lang (printf "/library/%s/%s/unrate" .Data.Type .Data.VideoID) }}" method="post"
                   data-async-target="main" data-async-no-scroll="true" data-async-push-state="false">
-                <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
                 <button type="submit" class="btn btn-ghost text-w-sub">
                     {{ t .Ctx.Lang "library.drop" }}
                 </button>

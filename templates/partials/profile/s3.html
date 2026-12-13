@@ -8,7 +8,6 @@
         {{ if .Claims | isPaid }}
             {{ if not .Data.S3 }}
                 <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/s3-credentials/generate" }}" data-async-target="#s3">
-                    <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                     <button type="submit" class="btn btn-soft" data-umami-event="s3-generate-credentials">
                         {{ t $.Lang "profile.s3.generate" }}
                     </button>

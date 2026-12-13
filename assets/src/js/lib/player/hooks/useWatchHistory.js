@@ -14,16 +14,10 @@ export const worthSaving = (pos) => pos >= MIN_SAVED_POSITION;
 // issued for, and then every later save got the same 400 until a reload. That
 // 400 carries the session's current token (handlers/session); taking it here
 // loses one save instead of the rest of the evening. window._CSRF is read at
-// each send, the SuperTokens refresh included (lib/supertokens.js). The
-// page's forms hold the old token in their _csrf, which gin-csrf reads before
-// the header: they get the fresh one too. Here and not in the async
-// wrapper, which cannot tell which of the two is older -- a form swapped in
-// after the session changed holds the newer one.
+// each send, the SuperTokens refresh included (lib/supertokens.js).
 const takeFreshCSRF = (res) => {
     const token = res.status === 400 && res.headers.get('X-CSRF-Token');
-    if (!token) return;
-    window._CSRF = token;
-    for (const i of document.querySelectorAll('input[name="_csrf"]')) i.value = token;
+    if (token) window._CSRF = token;
 };
 
 /**

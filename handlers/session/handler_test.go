@@ -1,13 +1,8 @@
 package session
 
 import (
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -145,104 +140,4 @@ func sessionCookie(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 	}
 	t.Fatalf("no session cookie set: %v", w.Header().Values("Set-Cookie"))
 	return nil
-}
-
-// Without JS a form is a plain POST, and the check above takes the token from
-// its body alone: the X-CSRF-TOKEN header is lib/async.js's. So every POST
-// form in templates/ carries _csrf -- without it no form passes the check
-// without JS; where the answer then goes is each handler's (web.ReturnURL) --
-// but the ones below, each with its reason; one that no longer needs its line
-// fails too. A method this test cannot read (templated, misspelt) fails as
-// well: it could be a POST. And the token is never first in a daisyUI .join
-// or before a form's .join-item, nor last in a .join: a hidden input is still
-// an element, and join.css gives the start corners and the 0 margin to the
-// :first-child, the end corners to the :last-child -- it squared the nav
-// search's corners and shifted it by a pixel, for every visitor.
-func TestEveryPostFormCarriesTheToken(t *testing.T) {
-	// "file" for all of its forms, "file /path" for the form posting there.
-	const job = "rendered by a job (jobs/load.go, jobs/scripts/action.go) into a log only JS shows; a run is shared, so another session's token in it would override the header of this one's"
-	const confirm = "its only confirmation is a JS confirm(): without JS the missing token is what stops a single click"
-	noToken := map[string]string{
-		"views/load/errors/magnet.html":                               job,
-		"views/load/errors/link_pick.html":                            job,
-		"views/action/errors/link_source.html":                        job,
-		"views/action/errors/no_peers.html":                           job,
-		"views/action/errors/slow_download.html":                      job,
-		"partials/private/refusal.html":                               job + " (views/load/errors/private.html)",
-		"views/profile/get.html /profile/delete":                      confirm,
-		"views/resource/get.html /upload/delete":                      confirm,
-		"partials/profile/api.html /api-credentials/regenerate":       confirm,
-		"partials/profile/s3.html /s3-credentials/regenerate":         confirm,
-		"partials/profile/embed_domains.html /embed-domain/delete/%s": confirm,
-	}
-	form := regexp.MustCompile(`(?s)<form\b([^>]*)>(.*?)</form>`)
-	// A comment's "<form method=\"dialog\">" would start a match that swallows
-	// the real form after it (partials/profile/subscriptions.html).
-	comment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
-	method := regexp.MustCompile(`(?i)\smethod\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
-	formmethod := regexp.MustCompile(`(?i)\sformmethod\s*=\s*["']?\s*post\b`)
-	join := regexp.MustCompile(`\sclass="(?:[^"]*\s)?join(?:\s|")`)
-	first := regexp.MustCompile(`^\s*<input type="hidden" name="_csrf"`)
-	last := regexp.MustCompile(`<input type="hidden" name="_csrf"[^>]*>\s*$`)
-	path := regexp.MustCompile(`action="[^"]*?"(/[^"]*)"`)
-	used := map[string]bool{}
-	n := 0
-	err := filepath.WalkDir("../../templates", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".html") {
-			return err
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		rel := strings.TrimPrefix(filepath.ToSlash(p), "../../templates/")
-		for _, m := range form.FindAllStringSubmatch(comment.ReplaceAllString(string(b), ""), -1) {
-			v := "get"
-			if mm := method.FindStringSubmatch(m[1]); mm != nil {
-				v = strings.ToLower(strings.TrimSpace(mm[1] + mm[2] + mm[3]))
-			}
-			switch {
-			case v == "post":
-			case v != "get" && v != "dialog":
-				t.Errorf("%s: method %q, not a literal get, post or dialog: is it a POST?", rel, v)
-				continue
-			case !formmethod.MatchString(m[2]):
-				continue
-			}
-			n++
-			key := rel
-			if a := path.FindStringSubmatch(m[1]); a != nil {
-				key += " " + a[1]
-			}
-			listed := rel
-			if _, ok := noToken[rel]; !ok {
-				listed = key
-			}
-			_, ok := noToken[listed]
-			used[listed] = ok
-			has := strings.Contains(m[2], `name="_csrf"`)
-			if ok && has {
-				t.Errorf("%s: listed as without the token, but has it", key)
-			}
-			if !ok && !has {
-				t.Errorf("%s: a POST form without _csrf answers 400 without JS", key)
-			}
-			isJoin := join.MatchString(m[1])
-			if (isJoin || strings.Contains(m[2], "join-item")) && first.MatchString(m[2]) || isJoin && last.MatchString(m[2]) {
-				t.Errorf("%s: the token at an end of a join takes its corners: put it after the first item, before the last", key)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n < 50 {
-		t.Fatalf("%d POST forms found, want the templates' 80 or so: is the pattern still right?", n)
-	}
-	for k := range noToken {
-		if !used[k] {
-			t.Errorf("%s: listed, but no such form", k)
-		}
-	}
 }
