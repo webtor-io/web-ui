@@ -3,6 +3,7 @@ package resource
 import (
 	"context"
 	"html/template"
+	"os"
 	"strings"
 	"testing"
 
@@ -173,6 +174,14 @@ func TestLibraryButtonTemplate(t *testing.T) {
 	}
 
 	out = libraryButton(t, me, res(true, &CollectForm{}))
+	// Byte for byte as before one's own upload got this button (a127be03's
+	// render): its whitespace too, which the {{- and the summary's two
+	// comments keep.
+	if golden, err := os.ReadFile("testdata/library_button_in_library.html"); err != nil {
+		t.Fatal(err)
+	} else if out != string(golden) {
+		t.Errorf("in the library, a torrent: the render changed from testdata/library_button_in_library.html: %q", out)
+	}
 	for _, want := range []string{details + `>`, `action="/lib/collections/add"`, `placeholder="New collection…"`, `action="/lib/remove"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("in the library, no collections: no %q", want)
