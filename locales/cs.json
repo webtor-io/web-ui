@@ -2739,5 +2739,6 @@
     "library.collections.err.edge": "Název kolekce nesmí začínat tečkou ani končit tečkou nebo mezerou.",
     "library.collections.err.limit": "Máš už 100 kolekcí, víc není možné. Smaž jednu a vytvoř novou.",
     "library.collections.err.taken": "Jiná kolekce už má tento název.",
-    "toast.addedToCollection": "Přidáno do kolekce"
+    "toast.addedToCollection": "Přidáno do kolekce",
+    "toast.removedFromCollection": "Odebráno z kolekce"
 }

@@ -2683,5 +2683,6 @@
     "library.collections.err.edge": "Der Name einer Sammlung darf nicht mit einem Punkt beginnen und nicht mit einem Punkt oder Leerzeichen enden.",
     "library.collections.err.limit": "Du hast 100 Sammlungen, mehr geht nicht. Lösche eine, um eine neue anzulegen.",
     "library.collections.err.taken": "Eine andere Sammlung heißt schon so.",
-    "toast.addedToCollection": "Zur Sammlung hinzugefügt"
+    "toast.addedToCollection": "Zur Sammlung hinzugefügt",
+    "toast.removedFromCollection": "Aus der Sammlung entfernt"
 }

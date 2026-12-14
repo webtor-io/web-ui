@@ -2683,5 +2683,6 @@
     "library.collections.err.edge": "Koleksiyon adı noktayla başlayamaz, nokta ya da boşlukla bitemez.",
     "library.collections.err.limit": "100 koleksiyonun var, bu en fazlası. Yenisini oluşturmak için birini sil.",
     "library.collections.err.taken": "Bu adda başka bir koleksiyon zaten var.",
-    "toast.addedToCollection": "Koleksiyona eklendi"
+    "toast.addedToCollection": "Koleksiyona eklendi",
+    "toast.removedFromCollection": "Koleksiyondan çıkarıldı"
 }

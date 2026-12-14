@@ -2739,5 +2739,6 @@
     "library.collections.err.edge": "Nazwa kolekcji nie może zaczynać się od kropki ani kończyć kropką lub spacją.",
     "library.collections.err.limit": "Masz już 100 kolekcji — to maksimum. Usuń jedną, aby utworzyć nową.",
     "library.collections.err.taken": "Inna kolekcja ma już taką nazwę.",
-    "toast.addedToCollection": "Dodano do kolekcji"
+    "toast.addedToCollection": "Dodano do kolekcji",
+    "toast.removedFromCollection": "Usunięto z kolekcji"
 }

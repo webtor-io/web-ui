@@ -2691,5 +2691,6 @@
     "library.collections.err.edge": "O nome de uma coleção não pode começar com ponto nem terminar com ponto ou espaço.",
     "library.collections.err.limit": "Você já tem 100 coleções, o máximo. Exclua uma para criar outra.",
     "library.collections.err.taken": "Outra coleção já tem esse nome.",
-    "toast.addedToCollection": "Adicionado à coleção"
+    "toast.addedToCollection": "Adicionado à coleção",
+    "toast.removedFromCollection": "Tirado da coleção"
 }

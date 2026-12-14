@@ -556,8 +556,8 @@ them), and the menu is the only way to see, rename or delete them.
   `collectOpen`): back from its own forms (`from=/lib/collections/…` in the
   redirect, async or not, so a toggle comes back with the menu open), and
   right after "Add to library" (`from=/lib/add`, success) only when the user
-  has a collection to tick. A toggle has no toast, "Add" keeps
-  "Added to collection". The list scrolls inside the menu (`max-h-60`);
+  has a collection to tick. Ticking says "Added to collection",
+  unticking "Removed from collection". The list scrolls inside the menu (`max-h-60`);
   rows are 44px on a phone, 36px from `sm`. `#library-button` is
   `display: contents`, so the button is an item of the page's row of
   actions; on a phone the action row is `max-sm:relative` and the details
@@ -596,7 +596,9 @@ them), and the menu is the only way to see, rename or delete them.
   the resource page's menu, and from "new" and "add" with the name in
   `?name=`, back in the field (up to 256 bytes, what 64 runes can be: a
   longer paste is not worth a redirect header too long for the ingress).
-  Only "add" has a toast; the other changes are visible on the page.
+  "Add" and "remove" have a toast ("Added to collection", "Removed from
+  collection"; none when remove took nothing out); the other changes are
+  visible on the page.
 - **Without JS** every form here works: each carries `_csrf`, and with no
   `X-Return-Url` (a plain form post sends none) the redirect goes to
   `/lib/collections`, or, for one id, to the resource's page, in the
