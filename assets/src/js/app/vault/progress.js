@@ -87,7 +87,7 @@ function settleVaultedIcon(row) {
 
 // rowBadge is the badge the row draws for a status: the server's, and for a
 // vaulted torrent this page's word for a finished pledge ("Сохранён"/"Saved",
-// data-vault-saved-label) in place of the resource page's ("В Vault") -- the
+// data-vault-saved-label) in place of the resource page's ("Хранится в Vault") -- the
 // badge the page renders for a pledge already vaulted, so a row that finishes
 // looks as the finished ones do.
 //

@@ -349,10 +349,10 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			bar:   Bar{Mode: "pieces", Tone: "vault"},
 			hint:  "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
 		{design: "vaulted", in: anonFree(Torrent{State: "vaulted"}, flowing(24)), key: KeyVaulted,
-			chain: "Vault сохранено (vault) [flow+ 24 Мбит/с] Вы",
+			chain: "Vault хранится (vault) [flow+ 24 Мбит/с] Вы",
 			bar:   Bar{Mode: "divider"}},
 		{design: "vaulted_tier", in: anonFree(Torrent{State: "vaulted"}, atCap), key: KeyVaultedTier,
-			chain: "Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы",
+			chain: "Vault хранится (vault) [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "divider"},
 			check: func(t *testing.T, v *View) {
 				b := v.Plan.Download.Box
@@ -361,7 +361,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 				}
 			}},
 		{design: "vaulted_idle", in: anonFree(Torrent{State: "vaulted"}, zero), key: KeyVaultedIdle,
-			badge: "vault vault В Vault",
+			badge: "vault vault Хранится в Vault",
 			bar:   Bar{Mode: "divider"}},
 		// The bar is what the cache holds, in Vault's purple (as approved).
 		{design: "vault_waiting", in: anonFree(Torrent{State: "vault_waiting", SwarmKnown: true, Pieces: true}, zero), key: KeyVaultWait,
@@ -520,7 +520,7 @@ func TestBuild_OnlyParticipants(t *testing.T) {
 		{"a paused swarm, the viewer reads an incomplete cache: the route stays", Torrent{State: "caching", Progress: 43, Paused: true, Seeders: 14, SwarmKnown: true}, flowing(4), KeyActive,
 			"Рой 14 сидов [pause пауза] Кэш раздачи 43% [flow+ 4 Мбит/с] Вы"},
 		{"from Vault at the cap: no swarm", Torrent{State: "vaulted", Seeders: 3, SwarmKnown: true}, atCap, KeyVaultedTier,
-			"Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы"},
+			"Vault хранится (vault) [plan+ 5 Мбит/с · потолок] Вы"},
 		{"the viewer waits on a still swarm: the swarm is on the chain", caching(43, 14, 0), stalled, KeyStalled,
 			"Рой 14 сидов [flow — Мбит/с] Кэш раздачи 43% [swarm 0 Мбит/с · ждём данные] Вы"},
 		{"a stall on cached content: nothing to blame on a swarm", Torrent{State: "cached"}, stalled, KeyCachedFlow,
@@ -1018,7 +1018,7 @@ func TestBuild_FactBeforeTheBox(t *testing.T) {
 	}{
 		{"caching", caching(61, 31, 38), KeyTier, "Рой 31 сид [flow+ 38 Мбит/с] Кэш раздачи 61% [plan+ 5 Мбит/с · потолок] Вы"},
 		{"cached", Torrent{State: "cached", Progress: 100}, KeyCachedTier, "Кэш раздачи (cached) [plan+ 5 Мбит/с · потолок] Вы"},
-		{"vaulted", Torrent{State: "vaulted"}, KeyVaultedTier, "Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы"},
+		{"vaulted", Torrent{State: "vaulted"}, KeyVaultedTier, "Vault хранится (vault) [plan+ 5 Мбит/с · потолок] Вы"},
 	}
 	for _, c := range cases {
 		v := build(c.tr, capFact)
@@ -1423,6 +1423,12 @@ func TestBuild_English(t *testing.T) {
 		v.Hint != "No seeder with the whole torrent right now — the pieces come from 6 connected peers, and the swarm limits the speed." {
 		t.Errorf("no seeder: %q %q %q", v.Segs[0].Note, v.Nodes[0].Value, v.Hint)
 	}
+	// Vault's node says the badge's verb, "Stored in Vault" (owner,
+	// 2026-12-13): not "saved", the word of the Save to Vault button next to it.
+	v = Build(Input{Lang: "en", Loc: loc("en"), Torrent: Torrent{State: "vaulted"}, Viewer: flowing(24)})
+	if v.Mode != ModeChain || v.Nodes[1].Name != "Vault" || v.Nodes[1].Value != "stored" {
+		t.Errorf("vaulted: %s", chain(v))
+	}
 }
 
 // Every locale renders every state without a raw key leaking through.
@@ -1573,7 +1579,7 @@ func TestBuild_PresenceNotSpeed(t *testing.T) {
 		{cached, KeyCachedFlow, "Кэш раздачи (cached) [off — Мбит/с] Вы"},
 		{caching(43, 14, 38), KeyActive, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [off — Мбит/с] Вы"},
 		{caching(43, 14, 0), KeyActive, "Рой 14 сидов [flow — Мбит/с] Кэш раздачи 43% [off — Мбит/с] Вы"},
-		{Torrent{State: "vaulted"}, KeyVaulted, "Vault сохранено (vault) [off — Мбит/с] Вы"},
+		{Torrent{State: "vaulted"}, KeyVaulted, "Vault хранится (vault) [off — Мбит/с] Вы"},
 	} {
 		v := build(c.tr, conn)
 		if v.Key != c.key || v.Mode != ModeChain || chain(v) != c.chain {
@@ -1827,7 +1833,7 @@ func TestBuild_LinkCopy(t *testing.T) {
 		{"Vault saves it", linkT("vaulting", 40, 0, "ok"), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
 		{"queued", linkT("vault_waiting", 0, 0, ""), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
 		{"kept, the source gone", copied("gone", "2026-12-20"), KeyLinkCopied, "vault vault Копия в Vault от 2026-12-20", kept},
-		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault В Vault", kept},
+		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault Хранится в Vault", kept},
 		{"failed, the source refuses", linkT("vault_failed", 37, 0, "unreachable"), KeyLinkCopyFailed,
 			"warn warn Перенос не удался, повторяем", "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
 	} {
@@ -1843,7 +1849,7 @@ func TestBuild_LinkCopy(t *testing.T) {
 	clipCopy.Clip = true
 	for name, tr := range map[string]Torrent{"a file": copied("gone", "2026-12-20"), "a clip without a strong ETag": clipCopy} {
 		v := Build(anonFree(tr, flowing(9)))
-		if v.Mode != ModeChain || v.Nodes[0].Show || !v.Nodes[1].Show || v.Nodes[1].Kind != "vault" || v.Nodes[1].Value != "сохранено" ||
+		if v.Mode != ModeChain || v.Nodes[0].Show || !v.Nodes[1].Show || v.Nodes[1].Kind != "vault" || v.Nodes[1].Value != "хранится" ||
 			!v.Details.Rows[1].Show || nb(v.Details.Rows[1].Sub) != kept {
 			t.Errorf("reading the copy of %s: %s; details %+v", name, chain(v), v.Details.Rows[1])
 		}

@@ -580,7 +580,7 @@
     "resource.status.caching": "Mise en cache",
     "resource.status.cached": "En cache",
     "resource.status.vaulting": "Sauvegarde",
-    "resource.status.vaulted": "Dans Vault",
+    "resource.status.vaulted": "Conservé dans Vault",
     "resource.status.peers": {
         "one": "{{.Count}} pair",
         "other": "{{.Count}} pairs"
@@ -616,7 +616,7 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Cache",
     "resource.status.chain.torrentCache": "Cache du torrent",
-    "resource.status.chain.saved": "enregistré",
+    "resource.status.chain.saved": "conservé",
     "resource.status.chain.vaultWaiting": "attend des seeders",
     "resource.status.chain.vaultRetrying": "nouvel essai",
     "resource.status.chain.noTransfer": "aucun transfert",
@@ -705,6 +705,7 @@
     "vault.storeInVault": "Stocker dans Vault",
     "vault.cancel": "Annuler",
     "vault.alreadyStored": "C'est déjà dans Vault et restera disponible.",
+    "vault.storedByOthers": "Déjà conservé dans Vault. Votre engagement l'ajoute à « Mon Vault » et l'y garde même si d'autres retirent les leurs.",
     "vault.pledgeSuccess": "Votre engagement a été enregistré avec succès et les fichiers seront bientôt sauvegardés dans Vault.",
     "vault.gotIt": "Compris !",
     "vault.removePledge": "Retirer l'engagement",

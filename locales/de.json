@@ -578,7 +578,7 @@
     "resource.status.caching": "Zwischenspeicherung",
     "resource.status.cached": "Zwischengespeichert",
     "resource.status.vaulting": "Wird gespeichert",
-    "resource.status.vaulted": "Im Vault",
+    "resource.status.vaulted": "Im Vault aufbewahrt",
     "resource.status.peers": {
         "one": "{{.Count}} Peer",
         "other": "{{.Count}} Peers"
@@ -614,7 +614,7 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Cache",
     "resource.status.chain.torrentCache": "Torrent-Cache",
-    "resource.status.chain.saved": "gespeichert",
+    "resource.status.chain.saved": "aufbewahrt",
     "resource.status.chain.vaultWaiting": "wartet auf Seeder",
     "resource.status.chain.vaultRetrying": "neuer Versuch",
     "resource.status.chain.noTransfer": "keine Übertragung",
@@ -705,6 +705,7 @@
     "vault.storeInVault": "Im Vault speichern",
     "vault.cancel": "Abbrechen",
     "vault.alreadyStored": "Das ist bereits im Vault und bleibt verfügbar.",
+    "vault.storedByOthers": "Wird bereits im Vault aufbewahrt. Mit deiner Zusage kommt es in „Mein Vault“ und bleibt dort, auch wenn andere ihre entfernen.",
     "vault.pledgeSuccess": "Deine Zusage wurde erfolgreich registriert und die Dateien werden bald im Vault gespeichert.",
     "vault.gotIt": "Verstanden!",
     "vault.removePledge": "Zusage entfernen",

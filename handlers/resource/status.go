@@ -123,6 +123,27 @@ type TorrentStatus struct {
 	// vaultedAt: when Vault saved the resource (nil: not known) --
 	// statusview.Torrent.VaultedOn, a link's "Vault copy of <date>".
 	vaultedAt *time.Time
+	// vaultRead: the page's status is the Vault database's answer
+	// (prepareInitialStatus), not the idle of a read that failed or of no
+	// Vault -- GetData.VaultStored says nothing then.
+	vaultRead bool
+}
+
+// VaultStored is Umami's `stored` on the page's Save to Vault events
+// (vault-clicked, vault-clicked-anonymous, vault-store-confirmed;
+// docs/analytics.md): "1" when the page's Vault read found the resource
+// stored or being saved -- the badge next to the button said "Stored in
+// Vault" or "Saving N%" -- "0" when not, "" when nothing was read. The read
+// is the status badge's, every viewer's, anonymous ones included: no read of
+// its own.
+func (d *GetData) VaultStored() string {
+	switch st := d.TorrentStatus; {
+	case st == nil || !st.vaultRead:
+		return ""
+	case st.State == "vaulted" || st.State == "vaulting":
+		return "1"
+	}
+	return "0"
 }
 
 // movingFor: the swarm moves while its bytes arrive -- Completed grew at most
@@ -560,6 +581,7 @@ func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string, l
 			log.WithError(err).Warn("failed to get vault resource for initial status")
 		} else {
 			st = resolveStatus(db, nil, nil)
+			st.vaultRead = true
 		}
 	}
 	if links.Is(resourceID) {

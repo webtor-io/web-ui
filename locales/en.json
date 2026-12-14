@@ -704,7 +704,7 @@
     "@resource.status.cached": "Torrent-state label on the Vault dashboard's rows: caching finished, content now served from cache. Adjective/state.",
     "resource.status.vaulting": "Vaulting",
     "@resource.status.vaulting": "Torrent-state label on the Vault dashboard's rows: the torrent is being transferred into Vault long-term storage (in-progress). Coined verb from the noun 'Vault' (brand). Keep Vault untranslated.",
-    "resource.status.vaulted": "Vaulted",
+    "resource.status.vaulted": "Stored in Vault",
     "resource.status.peers": {
         "one": "{{.Count}} peer",
         "other": "{{.Count}} peers"
@@ -745,8 +745,8 @@
     "@resource.status.chain.cache": "Transfer chain: the middle node of a link -- Webtor's cache of its file, the share next to it ('43%') of the file -- and, on narrow screens, the short caption under the cache icon for a torrent too (resource.status.chain.torrentCache on wide ones). A noun, capitalised as a label.",
     "@resource.status.chain.torrentCache": "Transfer chain: the middle node of a torrent -- Webtor's cache of the whole torrent; the share next to it ('23%') is of the whole torrent, not of the file being watched. A noun, capitalised as a label",
     "resource.status.chain.torrentCache": "Torrent cache",
-    "resource.status.chain.saved": "saved",
-    "@resource.status.chain.saved": "Transfer chain: the value next to 'Vault' when the torrent is stored in Vault. A state (adjective/participle), not a button.",
+    "resource.status.chain.saved": "stored",
+    "@resource.status.chain.saved": "Transfer chain: the value next to 'Vault' once the torrent is stored in Vault. Lowercase; the same verb as the badge resource.status.vaulted ('Stored in Vault'), not the 'Save to Vault' button's word.",
     "resource.status.chain.vaultWaiting": "waiting for seeders",
     "resource.status.chain.vaultRetrying": "retrying",
     "@resource.status.chain.vaultRetrying": "Transfer chain: the value next to 'Vault' after its last transfer attempt failed — Vault is trying again on its own. A state, not a button.",
@@ -835,7 +835,7 @@
         "one": "{{.Done}} of {{.Total}} piece on the server",
         "other": "{{.Done}} of {{.Total}} pieces on the server"
     },
-    "@resource.status.vaulted": "Torrent-state label on the Vault dashboard's rows: the torrent is stored in Vault and kept available indefinitely (as long as pledges back it). Adjective/state. Keep Vault untranslated.",
+    "@resource.status.vaulted": "Status badge on the resource page (and on a link's Vault copy whose date is not known): the torrent is stored in Vault, by anyone's pledges, not necessarily this user's. It stands next to the Save to Vault button (vault.keepAvailable), so it names the torrent's state, 'Stored in Vault' (kept there), and must not read as the user's action or its result: not 'Saved' (vault.supporting, the button once the user's own pledge holds it) and not a bare 'In Vault'. The Vault dashboard's rows say vault.pledges.saved instead. Keep Vault untranslated.",
     "vault.supporting": "Saved to Vault",
     "vault.keepAvailable": "Save to Vault",
     "vault.error": "Unfortunately, your pledge could not be saved due to an error:",
@@ -853,6 +853,8 @@
     "vault.storeInVault": "Store in Vault",
     "vault.cancel": "Cancel",
     "vault.alreadyStored": "It is already in the Vault and will be kept available.",
+    "vault.storedByOthers": "Already stored in Vault. Your pledge adds it to My Vault and keeps it there even if others remove theirs.",
+    "@vault.storedByOthers": "Save to Vault modal, above the Store button, when the resource is already stored in Vault by other people's pledges and the user has none on it. The click is the user's own pledge (the full VP, frozen): it adds the resource to My Vault (vault.dashboard.title, quoted the way your language quotes a section name) and keeps it stored even if the others remove their pledges (theirs = their pledges). 'Already stored' is the resource's state, as resource.status.vaulted says it, not the user's action. Say 'it', never 'torrent': the same modal saves the user's own files. Vault is a brand name.",
     "vault.pledgeSuccess": "Your pledge has been successfully registered and the files will be saved in the Vault soon.",
     "vault.gotIt": "Got it!",
     "vault.removePledge": "Remove Pledge",

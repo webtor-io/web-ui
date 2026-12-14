@@ -187,7 +187,7 @@ func TestStatusStream_DashboardBadgeIsThePagesBadge(t *testing.T) {
 		{"debug_status=vault_waiting", statusview.KeyVaultWait, "Waiting for seeders", ""},
 		{"debug_status=vault_failed&progress=37&seeders=3", statusview.KeyVaultFailed, "Transfer failed, retrying 37%", ""},
 		{"debug_status=caching&progress=43&seeders=14&paused=1", statusview.KeyPaused, "Caching paused 43%", "(14 seeders)"},
-		{"debug_status=vaulted", statusview.KeyVaultedIdle, "Vaulted", ""},
+		{"debug_status=vaulted", statusview.KeyVaultedIdle, "Stored in Vault", ""},
 	} {
 		t.Run(c.key, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
