@@ -18,6 +18,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
@@ -28,6 +29,7 @@ import (
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
 	"github.com/webtor-io/web-ui/services/web"
 
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/torrent-store/links"
@@ -1957,10 +1959,39 @@ func ownKeyRefused(reason string, cl *api.Claims) bool {
 // test pins it to compare keys with the ones recorded before a change.
 var actionClock = time.Now
 
+// vaultSettle: rest-api keeps its answer to "does Vault keep a copy" for 30 s
+// from a check of up to 1 s (rest-api VaultCopies: vaultCopiesTTL,
+// vaultCopyCheckTimeout), so a start this soon after Vault took the resource
+// may still get the source's URLs; 4 s over for the pods' clocks.
+const vaultSettle = 35 * time.Second
+
+// VaultKey is the Vault part of an action job's id. Once Vault keeps the
+// resource, rest-api's export carries the copy's ~v URLs (a link's always, a
+// torrent's under rest-api's VAULT_TORRENTS), and every action exports; a job
+// rendered before must not be replayed after (owner 14.12: a click after
+// saving got the source's URLs until the ten-minute bucket rolled over). ""
+// for a resource Vault does not keep, so its id is the one it had. A lookup
+// that failed is a key of its own, never read as stored: the job runs, and
+// rest-api decides ~v as always. Within vaultSettle of the save every start
+// is its own job, so one that still got the source's URLs is never replayed.
+// Action puts it before the resource ID, which never starts with "/": no
+// other part of the key can read as it.
+func VaultKey(res *vaultModels.Resource, err error, now time.Time) string {
+	switch {
+	case err != nil:
+		return "/vault-unknown/"
+	case res == nil || !res.Vaulted:
+		return ""
+	case res.VaultedAt != nil && now.Sub(*res.VaultedAt) < vaultSettle:
+		return "/vault-settling-" + uuid.NewV4().String() + "/"
+	}
+	return "/vault/"
+}
+
 // purge is the start's own purge=true (the job queue runs it past the stored
 // job): not part of the id, only carried to the slow-download modal's
-// resubmit (SlowDownloadData.Purge).
-func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Service, userSubtitles *us.Service, thumbnailSvc *thumb.Service, enricher *enrich.Enricher, prefs *streamprefs.Service, cacheIndex CacheIndexer, c *web.Context, resourceID string, itemID string, action string, settings *models.StreamSettings, dsd *embed.DomainSettingsData, vsud *models.VideoStreamUserData, warmup WarmupSettings, grace GraceSettings, forceSlow bool, purge bool, debug string, archiveFormat string, selectedPaths []string) (r job.Runnable, id string) {
+// resubmit (SlowDownloadData.Purge). vaultKey is VaultKey's, "" without Vault.
+func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Service, userSubtitles *us.Service, thumbnailSvc *thumb.Service, enricher *enrich.Enricher, prefs *streamprefs.Service, cacheIndex CacheIndexer, c *web.Context, resourceID string, itemID string, action string, settings *models.StreamSettings, dsd *embed.DomainSettingsData, vsud *models.VideoStreamUserData, warmup WarmupSettings, grace GraceSettings, forceSlow bool, purge bool, debug string, archiveFormat string, selectedPaths []string, vaultKey string) (r job.Runnable, id string) {
 	vsudID := vsud.AudioID + "/" + vsud.SubtitleID + "/" + vsud.PreferredLang + "/" + fmt.Sprintf("%+v", vsud.AcceptLangTags) + "/" + vsud.Carry.Key()
 	// A render for one declaration must not be served to another: the
 	// transcoder may give the browser that declared HEVC the source as it
@@ -2034,7 +2065,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 	// NUL join: no path may alias another selection (or the other key parts)
 	// through plain concatenation.
 	selectedPathsKey := strings.Join(selectedPaths, "\x00")
-	id = fmt.Sprintf("%x", sha1.Sum([]byte(resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
+	id = fmt.Sprintf("%x", sha1.Sum([]byte(vaultKey+resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
 	return &ErrorWrapperScript{
 		tb:            tb,
 		c:             c,

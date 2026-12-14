@@ -20,6 +20,7 @@ import (
 	"github.com/webtor-io/web-ui/services/thumbnail"
 	"github.com/webtor-io/web-ui/services/uploads"
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -90,6 +91,7 @@ type Jobs struct {
 	claims        *claims.Claims
 	prefs         *streamprefs.Service
 	cacheIndex    scripts.CacheIndexer
+	vault         *vault.Vault // the action key's Vault read (vaultKey); nil without Vault
 	warmup        scripts.WarmupSettings
 	grace         scripts.GraceSettings
 	// poster makes a resource's picture (thumbnail.Service.Generate): a
@@ -129,7 +131,7 @@ func (s *Jobs) errorFormatter(c *web.Context) job.ErrorFormatter {
 	}
 }
 
-func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer) *Jobs {
+func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer, v *vault.Vault) *Jobs {
 	s := &Jobs{
 		q: q,
 		// Jobs render their own cards (load/errors/*): views are registered
@@ -143,6 +145,7 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 		claims:        uc,
 		prefs:         prefs,
 		cacheIndex:    cacheIndex,
+		vault:         v,
 		warmup: scripts.WarmupSettings{
 			TimeoutMin:            c.Int(warmupTimeoutMinFlag),
 			NoPeersTimeoutSec:     c.Int(warmupNoPeersTimeoutSecFlag),

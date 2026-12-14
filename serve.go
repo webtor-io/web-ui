@@ -492,7 +492,13 @@ func serve(c *cli.Context) error {
 	// to it (jobs/scripts/cache_note.go).
 	cacheIndex := ci.New(c, pg)
 
-	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex)
+	// Setting Vault (vaultApi is built earlier — the onboarding middleware
+	// needs to know whether Vault is configured before any route is mounted).
+	// Before the jobs: an action's job key says whether Vault keeps the
+	// resource (scripts.VaultKey).
+	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
+
+	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v)
 
 	// Setting JobHandler
 	wj.RegisterHandler(r, queues)
@@ -524,10 +530,6 @@ func serve(c *cli.Context) error {
 	if err != nil {
 		return err
 	}
-
-	// Setting Vault (vaultApi is built earlier — the onboarding middleware
-	// needs to know whether Vault is configured before any route is mounted)
-	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
 
 	// Setting VaultHandler
 	if v != nil {

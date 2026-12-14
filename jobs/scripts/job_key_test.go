@@ -1,10 +1,12 @@
 package scripts
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/webtor-io/web-ui/models"
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 )
 
 // Keys recorded at acf12dea (before the HEVC passthrough declaration
@@ -23,8 +25,8 @@ func pinClock(t *testing.T) {
 	t.Cleanup(func() { actionClock = time.Now })
 }
 
-func actionID(vsud *models.VideoStreamUserData) string {
-	_, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, nil, vsud, WarmupSettings{}, GraceSettings{}, false, false, "", "", nil)
+func actionID(vsud *models.VideoStreamUserData, vaultKey string) string {
+	_, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, nil, vsud, WarmupSettings{}, GraceSettings{}, false, false, "", "", nil, vaultKey)
 	return id
 }
 
@@ -39,7 +41,7 @@ func embedKey(t *testing.T, decl models.DecodeRequest) string {
 
 func TestActionIDWithoutDeclarationIsUnchanged(t *testing.T) {
 	pinClock(t)
-	if got := actionID(jobKeyVSUD()); got != goldenActionID {
+	if got := actionID(jobKeyVSUD(), ""); got != goldenActionID {
 		t.Errorf("job id %s, want %s (acf12dea)", got, goldenActionID)
 	}
 }
@@ -72,7 +74,7 @@ func TestJobKeysFollowTheDeclaration(t *testing.T) {
 	for i, r := range reqs {
 		v := jobKeyVSUD()
 		v.DecodeRequest = r
-		id := actionID(v)
+		id := actionID(v, "")
 		if j, ok := actions[id]; ok {
 			t.Errorf("action: requests %d and %d share the id %s", j, i, id)
 		}
@@ -82,5 +84,43 @@ func TestJobKeysFollowTheDeclaration(t *testing.T) {
 			t.Errorf("embed: requests %d and %d share the key %s", j, i, k)
 		}
 		embeds[k] = i
+	}
+}
+
+// A click after saving to Vault is not served the render from before the
+// save (owner 14.12): rest-api exports the copy's ~v URLs from then on. Not
+// in Vault keeps the id it had; a failed read is an id of its own, neither
+// stored nor not; the first seconds after the save are never replayed.
+func TestActionIDFollowsVault(t *testing.T) {
+	pinClock(t)
+	v := jobKeyVSUD()
+	key := func(res *vaultModels.Resource, err error) string { return actionID(v, VaultKey(res, err, jobKeyAt)) }
+	at := func(d time.Duration) *time.Time { x := jobKeyAt.Add(-d); return &x }
+
+	none := key(nil, nil)
+	if none != goldenActionID {
+		t.Errorf("not in Vault: id %s, want %s (acf12dea)", none, goldenActionID)
+	}
+	if got := key(&vaultModels.Resource{Funded: true}, nil); got != none {
+		t.Errorf("funded, not stored yet: id %s, want the one without Vault", got)
+	}
+	stored := key(&vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: at(time.Hour)}, nil)
+	if stored == none {
+		t.Error("stored and not stored share an id")
+	}
+	if got := key(&vaultModels.Resource{Vaulted: true}, nil); got != stored {
+		t.Errorf("stored without a date: id %s, want the stored one", got)
+	}
+	failed := key(nil, errors.New("read failed"))
+	if failed == "" || failed == stored || failed == none {
+		t.Errorf("failed read: id %q, want one of its own (stored %s, none %s)", failed, stored, none)
+	}
+	fresh := &vaultModels.Resource{Vaulted: true, VaultedAt: at(vaultSettle - time.Second)}
+	a, b := key(fresh, nil), key(fresh, nil)
+	if a == b || a == stored || a == none {
+		t.Errorf("just stored: ids %s, %s, want two of their own (stored %s)", a, b, stored)
+	}
+	if got := key(&vaultModels.Resource{Vaulted: true, VaultedAt: at(vaultSettle)}, nil); got != stored {
+		t.Errorf("stored %s ago: id %s, want the stored one", vaultSettle, got)
 	}
 }

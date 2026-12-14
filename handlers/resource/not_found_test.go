@@ -192,7 +192,7 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	tm := template.NewManager[*web.Context](re)
 	apiSvc := api.New(c, restAPI.Client())
 	queues := job.NewQueues(&job.NilStorage{})
-	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil)
+	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil, nil)
 	// Whether any load job was ever queued on this router.
 	r.GET("/test/loads", func(c *gin.Context) {
 		_, ok := queues.Get("load")

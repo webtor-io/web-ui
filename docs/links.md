@@ -432,7 +432,9 @@ without a strong validator is pledged too (since 2026-12-11): Vault copies it
 in one go and starts over on a break, never resuming (vault c4bb6d2, image
 `sha-76fc9b3`; the rollout order and the rollback are in docs/vault.md). The
 copy is served by Vault's `~v` mod, which web-ui never builds or sees:
-docs/vault.md, "Links (url-import Э3)".
+docs/vault.md, "Links (url-import Э3)". A start after the save is a new job,
+not the replay of one from before it (the job key carries the Vault state,
+docs/player.md "Vault in the key"; owner 14.12).
 
 A link's status reads Vault whenever Vault is configured, not by `LINK_VAULT`:
 copies play with the flag off (pledges closed, rollback step 1, `web-ui-alt`
