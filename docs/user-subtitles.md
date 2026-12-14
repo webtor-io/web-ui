@@ -11,7 +11,8 @@ the main site (not embed), authenticated users only.
    disclosure that opens `#my-uploads-panel` inline, on its own flex line
    below the chips.
 2. If unauthenticated: a sign-in CTA is shown inside the panel, with
-   `return-url` pointing at the current page.
+   `return-url` pointing at the current page — an async navigation of main,
+   which takes the dialog and the player with it.
 3. If authenticated: drag-and-drop or file-picker submits a standard POST
    multipart form to `/user-subtitle`.
 4. The server hashes the file (SHA-256), stores the raw blob in S3 under

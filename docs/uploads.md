@@ -147,7 +147,8 @@ outside the zone's form, so a click on it opens the folder picker only. A
 guest gets a sign-in prompt instead, from a drop and from that button alike:
 "Sign in to upload your own files — only you will see them." and a button,
 shown where a signed-in user's upload shows its progress (below), and
-scrolled into view.
+scrolled into view. Its button is an async navigation of main: `lib/drop.js`
+rebinds the clone it puts in (`rebindAsync`).
 
 `lib/upload.js` asks a token for the drop's total size and PUTs every file in
 16 MiB parts, two files at once, to

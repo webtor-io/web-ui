@@ -53,6 +53,9 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 		banner  any
 		want    []string
 		notWant []string
+		// asyncLink: a link that must be an async navigation of main
+		// (lib/async.js), not a page load.
+		asyncLink string
 	}{
 		{
 			// Not an airing season, or not a series at all: the slot renders
@@ -82,8 +85,9 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 			banner: &banner{SeriesTitle: "The Boys", SeriesVideoID: "tt1190634", Season: 3, Anonymous: true},
 			// The path is escaped by html/template in a query context — the
 			// login page decodes it back.
-			want:    []string{"/login?return-url=%2Fabc123%3Frelease_sub%3D1", "Notify me"},
-			notWant: []string{"<form", "/subscription/add"},
+			want:      []string{"/login?return-url=%2Fabc123%3Frelease_sub%3D1", "Notify me"},
+			notWant:   []string{"<form", "/subscription/add"},
+			asyncLink: "/login?return-url=",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -108,6 +112,11 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 			for _, notWant := range tt.notWant {
 				if strings.Contains(out, notWant) {
 					t.Errorf("output unexpectedly contains %q:\n%s", notWant, out)
+				}
+			}
+			if tt.asyncLink != "" {
+				if tag := linkTag(t, out, tt.asyncLink); !strings.Contains(tag, `data-async-target="main"`) {
+					t.Errorf("a page load, not an async navigation: %s", tag)
 				}
 			}
 			// A parameter that never arrived, or a key that has no

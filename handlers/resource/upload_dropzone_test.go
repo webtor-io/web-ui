@@ -95,6 +95,11 @@ func TestDropzoneUploads(t *testing.T) {
 				t.Errorf("the card lacks %q:\n%s", want, card)
 			}
 		}
+		// An async navigation of main (drop.js rebinds the clone), not a
+		// page load.
+		if tag := openTag(t, card, "/login?return-url="); !strings.Contains(tag, `data-async-target="main"`) {
+			t.Errorf("the sign-in link is a page load: %s", tag)
+		}
 		// No lock, no "Private files" heading: those are the refusal's. No
 		// script either: drop.js counts the prompt when it shows it, and a
 		// script in the clone would run and count it again.

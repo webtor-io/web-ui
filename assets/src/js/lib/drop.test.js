@@ -13,6 +13,8 @@ const BUSY = 'Wait until the upload finishes';
 const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://example.com/' });
 global.window = dom.window;
 global.document = dom.window.document;
+// The guest's card is announced to lib/async.js with a window event.
+global.CustomEvent = dom.window.CustomEvent;
 
 const { collect, torrentsOnly, initDrop, initAddFiles, markBusy, clearBusy, busyMarked } = await import('./drop.js');
 
@@ -21,11 +23,12 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 // ownWindow puts a fresh window in place for one test: listeners other tests
 // left on the shared document would cancel or take its events.
 function ownWindow(t, url) {
-    const prev = [global.window, global.document];
+    const prev = [global.window, global.document, global.CustomEvent];
     const w = (url ? new JSDOM('<!doctype html><body></body>', { url }) : new JSDOM('<!doctype html><body></body>')).window;
     global.window = w;
     global.document = w.document;
-    t.after(() => { [global.window, global.document] = prev; });
+    global.CustomEvent = w.CustomEvent;
+    t.after(() => { [global.window, global.document, global.CustomEvent] = prev; });
     return w;
 }
 

@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'preact/hooks';
+import { useState, useCallback, useRef, useEffect } from 'preact/hooks';
+import { rebindAsync } from '../../async';
 import { t, tf, langPath } from '../i18n';
 
 // Page-level health surface for the user's addons. Hidden when every
@@ -65,20 +66,28 @@ export function AddonHealthChip({ addons, onRetry }) {
                     </svg>
                 </button>
             </div>
-            {expanded && (
-                <div class="px-3 pb-3 pt-1 border-t border-yellow-500/20 flex flex-col gap-1.5">
-                    {addons.map(a => (
-                        <AddonRow key={a.baseUrl} addon={a} />
-                    ))}
-                    <a
-                        href={langPath('/profile')}
-                        class="text-xs text-yellow-100/70 hover:text-yellow-100 underline underline-offset-2 mt-1"
-                        data-async-target="main"
-                    >
-                        {t('discover.manageAddons')}
-                    </a>
-                </div>
-            )}
+            {expanded && <AddonList addons={addons} />}
+        </div>
+    );
+}
+
+// The drawer: its "Manage addons" is an async link, bound only when
+// announced (lib/async.js), and it is drawn anew on every expand.
+function AddonList({ addons }) {
+    const ref = useRef(null);
+    useEffect(() => { if (ref.current) rebindAsync(ref.current); }, []);
+    return (
+        <div ref={ref} class="px-3 pb-3 pt-1 border-t border-yellow-500/20 flex flex-col gap-1.5">
+            {addons.map(a => (
+                <AddonRow key={a.baseUrl} addon={a} />
+            ))}
+            <a
+                href={langPath('/profile')}
+                class="text-xs text-yellow-100/70 hover:text-yellow-100 underline underline-offset-2 mt-1"
+                data-async-target="main"
+            >
+                {t('discover.manageAddons')}
+            </a>
         </div>
     );
 }

@@ -8,7 +8,7 @@ says what happened.
 ## Causes
 
 The form value is the `PushRequest.Cause` it is sent as; links
-(`/support?cause=2&infohash=…` on a torrent page) and old forms post the same
+(`/support?cause=2&infohash=…` on a torrent page, an async navigation of main) and old forms post the same
 numbers, so they never change. The select lists them in `CauseTypes` order.
 
 | Value | Cause | Needs (checked server-side, `reporterErr` / `needsInfohash`) |

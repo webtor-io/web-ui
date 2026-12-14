@@ -136,7 +136,7 @@
                          wrapping row does not. */}}
                     {{- if .Data.Link }}
                     <div class="md:ml-auto shrink-0 max-w-full flex items-stretch">
-                        <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan shrink whitespace-normal sm:whitespace-nowrap h-auto min-h-8 py-1.5 text-left leading-snug" data-umami-event="report-problem">
+                        <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-cyan hover:text-w-cyan shrink whitespace-normal sm:whitespace-nowrap h-auto min-h-8 py-1.5 text-left leading-snug" data-async-target="main" data-umami-event="report-problem">
                             {{- /* A post's video is not "this file" to its viewer, and the long ru label ran to two lines on a phone: the short one there (owner, 2026-12). */}}
                             {{ if .Data.IsClip }}{{ t .Ctx.Lang "resource.reportShort" }}{{ else }}{{ t .Ctx.Lang "link.reportProblem" }}{{ end }}
                         </a>
@@ -178,7 +178,7 @@
                              twelve playback tickets in 2026-08 arrived with no way
                              to tell which torrent they were about. */}}
                         <a href="{{ langPath .Ctx.Lang "/support" }}?cause=2&infohash={{ .Data.ID }}&filename={{ .Data.Name | urlquery }}" class="btn btn-sm btn-ghost border border-w-line -ml-px relative hover:z-[1] text-w-sub hover:border-w-cyan hover:text-w-cyan px-2.5 rounded-l-none"
-                           title="{{ t .Ctx.Lang "resource.reportProblem" }}" aria-label="{{ t .Ctx.Lang "resource.reportProblem" }}" data-umami-event="report-problem">
+                           title="{{ t .Ctx.Lang "resource.reportProblem" }}" aria-label="{{ t .Ctx.Lang "resource.reportProblem" }}" data-async-target="main" data-umami-event="report-problem">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
                                 <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>
                             </svg>
