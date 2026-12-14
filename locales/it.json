@@ -2087,6 +2087,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Tutti i contenuti (sola lettura)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – Film riconosciuti (sola lettura)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – Serie ed episodi (sola lettura)",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Le tue raccolte, una cartella ciascuna. Per aggiungere un elemento, copia la sua cartella da all in una raccolta con <code>rclone copy</code> o <code>aws s3 cp --recursive</code>: la copia avviene sul server, non si scarica nulla. I file oltre 8 MB richiedono <code>multipart_threshold = 1TB</code> nella sezione s3 del profilo di aws-cli; rclone richiede <code>copy_cutoff = 1T</code> (sopra). Elimina lì la cartella di un elemento per toglierlo; resta nella libreria. Eliminare un singolo file di un elemento toglie anche l'elemento intero, quindi un pattern come <code>--include</code> può toglierne molti. Per spostare un elemento, copialo e poi eliminalo: <code>aws s3 mv</code> e <code>rclone move</code> segnalano errori (scrittura)",
     "instructions.s3.noteReadOnly": "Scaricando un file il client segue un redirect verso i server di streaming: è normale e tutti i client supportati lo gestiscono.",
     "instructions.s3.notePaid": "L'accesso S3 è riservato agli <strong>utenti a pagamento</strong>.",
     "instructions.vault.title": "Vault",

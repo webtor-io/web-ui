@@ -552,14 +552,11 @@ func TestWebDAVTorrentsMove(t *testing.T) {
 	}
 }
 
-// S3 mounts the same tree, but collections are WebDAV's alone until phase
-// 4: S3 shows no collections bucket and cannot reach one.
-func TestS3HasNoCollections(t *testing.T) {
+// S3 mounts the same tree as WebDAV, collections/ included (phase 4), in the
+// same sorted order whatever the map's.
+func TestS3HasCollections(t *testing.T) {
 	ctx := context.Background()
-	for source, want := range map[string]string{
-		"s3":     "all/,movies/,series/,torrents/",
-		"webdav": "all/,collections/,movies/,series/,torrents/",
-	} {
+	for _, source := range []string{"s3", "webdav"} {
 		fs := New(nil, nil, nil, source)
 		for i := 0; i < 5; i++ { // map order is random: sorted every time
 			fis, err := fs.ReadDir(ctx, "/", false)
@@ -570,24 +567,9 @@ func TestS3HasNoCollections(t *testing.T) {
 			for _, fi := range fis {
 				names = append(names, fi.Path)
 			}
-			if got := strings.Join(names, ","); got != want {
-				t.Errorf("%s root: %s, want %s", source, got, want)
+			if got := strings.Join(names, ","); got != "all/,collections/,movies/,series/,torrents/" {
+				t.Errorf("%s root: %s", source, got)
 			}
 		}
-		_, err := fs.Stat(ctx, "/collections/")
-		if source == "s3" && (err == nil || !strings.HasPrefix(err.Error(), "404")) {
-			t.Errorf("s3 collections/: %v, want a 404", err)
-		}
-	}
-	s3 := New(nil, nil, nil, "s3")
-	if err := s3.Mkdir(ctx, "/collections/A/"); err == nil || !strings.HasPrefix(err.Error(), "403") {
-		t.Errorf("s3 Mkdir: %v, want a 403", err)
-	}
-	if _, err := s3.Copy(ctx, "/all/X/", "/collections/A/X/", nil); err == nil || !strings.HasPrefix(err.Error(), "403") {
-		t.Errorf("s3 Copy: %v, want a 403", err)
-	}
-	var n int
-	if _, _, err := s3.Create(ctx, "/collections/A/x", io.NopCloser(countingBody{&n}), nil); err == nil || !strings.HasPrefix(err.Error(), "403") {
-		t.Errorf("s3 Create: %v, want a 403", err)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	co "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/libfs"
+	"github.com/webtor-io/web-ui/services/metrics"
 	s3 "github.com/webtor-io/web-ui/services/s3"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -37,11 +38,9 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessTok
 	if c.Bool(co.DisableS3Flag) {
 		return
 	}
-	// Same tree as WebDAV (services/libfs): the folders a user sees over S3 and
-	// over WebDAV are the same objects, by construction.
 	h := &Handler{
 		at: ats,
-		sh: s3.New(libfs.New(pg, sapi, jobs, "s3"), s3.SigningSecret(c), s3.MountPath),
+		sh: protocol(pg, sapi, jobs, s3.SigningSecret(c), s3.MountPath),
 	}
 
 	cr := r.Group(CredentialsPath)
@@ -57,6 +56,17 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessTok
 	gr.Use(h.authorize)
 	gr.Match(common.AnyMethods, "", h.handle)
 	gr.Match(common.AnyMethods, "/*rest", h.handle)
+}
+
+// protocol is the S3 handler over the library tree. Same tree as WebDAV
+// (services/libfs): the folders a user sees over S3 and over WebDAV are the
+// same objects, by construction. torrents renames on a copy; collections is
+// where folders are things (design library-collections-2026-12-12 §5.3).
+func protocol(pg *cs.PG, sapi *api.Api, jobs *j.Jobs, secret, mount string) *s3.Handler {
+	h := s3.New(libfs.New(pg, sapi, jobs, metrics.CollectionSurfaceS3), secret, mount)
+	h.RenameBucket = libfs.RootTorrents
+	h.CollectionsBucket = libfs.RootCollections
+	return h
 }
 
 // authorize checks who is calling. The signature itself is verified later, in

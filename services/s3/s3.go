@@ -3,12 +3,13 @@
 // S3 client at their library.
 //
 // It is a sibling of services/webdav: same tree, same folder layout, different
-// wire format. The four top-level folders are exposed as buckets, which keeps
+// wire format. The top-level folders are exposed as buckets, which keeps
 // bucket + key a plain concatenation into a filesystem path.
 //
-// Read-only by design except for the `torrents` bucket, which mirrors what
-// WebDAV allows there (upload a .torrent to add it to the library, delete to
-// remove it, copy to rename).
+// Read-only by design except for two buckets, which mirror what WebDAV allows
+// there: `torrents` (upload a .torrent to add it to the library, delete to
+// remove it, copy to rename) and `collections` (a folder marker makes a
+// collection, a copy from the library puts an item in, a delete takes it out).
 package s3
 
 import (
@@ -52,6 +53,15 @@ type Handler struct {
 	// endpoint users configure. It is stripped before a request path is read as
 	// bucket + key.
 	MountPath string
+	// RenameBucket is where a CopyObject onto another key renames (the
+	// filesystem's Move): torrents. Anywhere else a copy is the filesystem's
+	// Copy, into CollectionsBucket only.
+	RenameBucket string
+	// CollectionsBucket is where folders are things, collections and their
+	// items (design library-collections-2026-12-12 §5.3): an empty PUT of
+	// "<folder>/" makes one, a HEAD or GET of it answers a 0-byte marker,
+	// and copies land there.
+	CollectionsBucket string
 	// MaxWalkDirs/MaxWalkKeys bound a recursive listing.
 	MaxWalkDirs int
 	MaxWalkKeys int
@@ -132,24 +142,33 @@ func (h *Handler) serveBucket(w http.ResponseWriter, r *http.Request, bucket str
 	if err := h.checkBucket(r.Context(), bucket); err != nil {
 		return err
 	}
+	if _, ok := query["location"]; ok && r.Method == http.MethodGet {
+		return h.writeXML(w, http.StatusOK, &locationConstraint{XMLNS: s3NS, Value: DefaultRegion})
+	}
+	if _, ok := query["versioning"]; ok && r.Method == http.MethodGet {
+		// Never versioned: S3's answer for such a bucket. rclone asks before
+		// a purge, and logs an ERROR on a 501.
+		return h.writeXML(w, http.StatusOK, &versioningConfiguration{XMLNS: s3NS})
+	}
+	for _, unsupported := range []string{"versioning", "policy", "acl", "cors", "lifecycle", "tagging", "uploads", "versions", "object-lock", "replication", "notification", "encryption", "accelerate", "logging", "website", "requestPayment"} {
+		if _, ok := query[unsupported]; ok {
+			return newError(http.StatusNotImplemented, ErrCodeNotImplemented, "This bucket sub-resource is not supported", nil)
+		}
+	}
 	switch r.Method {
 	case http.MethodHead:
 		w.Header().Set("x-amz-bucket-region", DefaultRegion)
 		w.WriteHeader(http.StatusOK)
 		return nil
 	case http.MethodGet:
-		if _, ok := query["location"]; ok {
-			return h.writeXML(w, http.StatusOK, &locationConstraint{XMLNS: s3NS, Value: DefaultRegion})
-		}
-		for _, unsupported := range []string{"versioning", "policy", "acl", "cors", "lifecycle", "tagging", "uploads", "versions", "object-lock", "replication", "notification", "encryption", "accelerate", "logging", "website", "requestPayment"} {
-			if _, ok := query[unsupported]; ok {
-				return newError(http.StatusNotImplemented, ErrCodeNotImplemented, "This bucket sub-resource is not supported", nil)
-			}
-		}
 		return h.listObjects(w, r, bucket, query)
+	case http.MethodPut:
+		// CreateBucket of a bucket that is there, which rclone sends before
+		// every upload and copy and takes this answer for success.
+		return newError(http.StatusConflict, ErrCodeBucketAlreadyOwned, "The bucket exists and is yours: buckets are fixed, nothing was created", nil)
 	default:
 		// Bucket creation/removal would mean creating library folders, which do
-		// not exist as a concept: the four are fixed.
+		// not exist as a concept: the five are fixed.
 		return newError(http.StatusForbidden, ErrCodeAccessDenied, "Buckets are fixed and cannot be created, modified or deleted", nil)
 	}
 }
@@ -268,13 +287,30 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, bucketName
 	if hasDotSegment(key) {
 		return newError(http.StatusBadRequest, ErrCodeInvalidArgument, "Invalid key", nil)
 	}
+	// Multipart, any request of it: CreateMultipartUpload (POST ?uploads),
+	// UploadPart and UploadPartCopy (PUT ?partNumber&uploadId), Complete,
+	// Abort and ListParts (?uploadId). aws-cli and rclone copy a file above a
+	// threshold that way, so the refusal names the setting that avoids it.
+	// Read as the plain operation, DELETE ?uploadId= (AbortMultipartUpload)
+	// removed the torrent from the library.
+	_, uploads := query["uploads"]
+	_, uploadID := query["uploadId"]
+	_, part := query["partNumber"]
+	if uploads || uploadID || (part && r.Method == http.MethodPut) {
+		return errMultipart
+	}
 	// A sub-resource names a different operation on the same key: DELETE
-	// ?tagging is DeleteObjectTagging and DELETE ?uploadId= AbortMultipartUpload,
-	// and read as the plain DeleteObject either one removes the torrent from the
-	// library. The POST-only ones (uploads, restore, select) need no entry: POST
-	// is refused below.
-	for _, unsupported := range []string{"tagging", "acl", "retention", "legal-hold", "torrent", "attributes", "uploadId"} {
+	// ?tagging is DeleteObjectTagging, and read as the plain DeleteObject it
+	// removes the torrent from the library. restore and select are POST
+	// operations, but a DELETE carrying either would be that DeleteObject.
+	for _, unsupported := range []string{"tagging", "acl", "retention", "legal-hold", "torrent", "attributes", "restore", "select"} {
 		if _, ok := query[unsupported]; ok {
+			if unsupported == "tagging" && r.Method == http.MethodGet {
+				// GetObjectTagging is aws-cli's first request of a multipart
+				// copy (--copy-props default): the multipart refusal would
+				// never be seen.
+				return errTagging
+			}
 			return newError(http.StatusNotImplemented, ErrCodeNotImplemented, "This object sub-resource is not supported", nil)
 		}
 	}
@@ -284,6 +320,16 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, bucketName
 	case http.MethodPut:
 		if src := r.Header.Get("x-amz-copy-source"); src != "" {
 			return h.copyObject(w, r, bucketName, key, src)
+		}
+		// Empty is the decoded length: botocore over TLS sends even an empty
+		// body aws-chunked with a trailing checksum, chunked or (behind a
+		// buffering proxy) with the frame's length.
+		// ponytail: a plain chunked empty PUT (no aws-chunked headers) still
+		// reads as a body and gets 403; no client was seen sending one. If one
+		// does, peek one byte of the body before deciding.
+		empty := r.ContentLength == 0 || r.Header.Get("X-Amz-Decoded-Content-Length") == "0"
+		if bucketName == h.CollectionsBucket && strings.HasSuffix(key, "/") && empty {
+			return h.putMarker(w, r, bucketName, key)
 		}
 		return h.putObject(w, r, bucketName, key)
 	case http.MethodDelete:
@@ -302,8 +348,19 @@ func (h *Handler) getObject(w http.ResponseWriter, r *http.Request, bucketName s
 	}
 	if fi.IsDir {
 		// There are no directories in S3. A client that asks for one is
-		// probing, and expects a miss rather than a folder.
-		return newError(http.StatusNotFound, ErrCodeNoSuchKey, "The specified key does not exist", nil)
+		// probing, and expects a miss rather than a folder -- except where
+		// folders are things: a collection or an item answers as the 0-byte
+		// marker an empty PUT of it would be. Under its key with the slash
+		// only: rclone HEADs "collections/A" to ask whether a remote is a
+		// file.
+		if bucketName != h.CollectionsBucket || !strings.HasSuffix(key, "/") {
+			return newError(http.StatusNotFound, ErrCodeNoSuchKey, "The specified key does not exist", nil)
+		}
+		m := entry{Key: key}
+		h.setObjectHeaders(w, &m)
+		w.Header().Set("Last-Modified", fi.ModTime.UTC().Format(http.TimeFormat))
+		w.WriteHeader(http.StatusOK)
+		return nil
 	}
 
 	e := toEntry(fi, bucketName)
@@ -377,8 +434,30 @@ func (h *Handler) putObject(w http.ResponseWriter, r *http.Request, bucketName s
 	if err != nil {
 		return errorFromVFS(err, false)
 	}
+	h.dropWalks(r.Context())
 	e := toEntry(fi, bucketName)
 	w.Header().Set("ETag", etagFor(&e))
+	w.WriteHeader(http.StatusOK)
+	return nil
+}
+
+// putMarker is an empty PUT of "<folder>/" in collections: a folder marker,
+// which Cyberduck's New Folder and rclone's directory_markers send. "A/"
+// makes the collection A, 200 when it is there already; "A/X/" and
+// "A/X/<sub>/" make nothing (variant R of design §10.2: the CopyObject that
+// follows adds X, and makes A), 200 where the tree would answer that MKCOL
+// with 405 or 409, i.e. where that CopyObject can land. A refused name is
+// 400, the collection limit and anything not in the library 403.
+func (h *Handler) putMarker(w http.ResponseWriter, r *http.Request, bucketName string, key string) *Error {
+	err := h.FileSystem.Mkdir(r.Context(), vfsPath(bucketName, key))
+	switch vfs.StatusCode(err) {
+	case http.StatusOK, http.StatusMethodNotAllowed, http.StatusConflict:
+	default:
+		return errorFromVFS(err, false)
+	}
+	h.dropWalks(r.Context())
+	m := entry{Key: key}
+	w.Header().Set("ETag", etagFor(&m))
 	w.WriteHeader(http.StatusOK)
 	return nil
 }
@@ -389,20 +468,34 @@ func (h *Handler) copyObject(w http.ResponseWriter, r *http.Request, bucketName 
 		return newError(http.StatusBadRequest, ErrCodeInvalidArgument, "Malformed x-amz-copy-source", err)
 	}
 	srcBucket, srcKey, _ := strings.Cut(src, "/")
-	if srcBucket != bucketName {
-		return newError(http.StatusForbidden, ErrCodeAccessDenied, "Copying between buckets is not supported", nil)
+	from, to := vfsPath(srcBucket, srcKey), vfsPath(bucketName, key)
+	switch {
+	case srcBucket == bucketName && srcKey == key:
+		// A copy onto itself (metadata-only copy) is a no-op the client just
+		// wants acknowledged.
+	case srcBucket == h.RenameBucket && bucketName == h.RenameBucket:
+		// S3 has no rename: clients do copy-then-delete. A .torrent is its
+		// library row, which a copy cannot duplicate, so a copy onto another
+		// key renames it.
+		_, err = h.FileSystem.Move(r.Context(), from, to, &vfs.MoveOptions{})
+	case srcBucket == h.RenameBucket || bucketName != h.CollectionsBucket:
+		return errCopy
+	default:
+		// Puts the source's item into the collection whole, making the
+		// collection when there is none: an S3 client makes no folder first.
+		// Inside collections too, so that `aws s3 cp` there adds rather
+		// than moves the membership.
+		_, err = h.FileSystem.Copy(r.Context(), from, to, &vfs.CopyOptions{MakeCollection: true})
 	}
-	// S3 has no rename: clients do copy-then-delete. The filesystem only offers
-	// Move, so a copy onto a different key is a rename and a copy onto itself
-	// (metadata-only copy) is a no-op the client just wants acknowledged.
-	if srcKey != key {
-		if _, err := h.FileSystem.Move(r.Context(), vfsPath(bucketName, srcKey), vfsPath(bucketName, key), &vfs.MoveOptions{}); err != nil {
-			return errorFromVFS(err, false)
-		}
+	if err != nil {
+		return errorFromVFS(err, false)
 	}
-	fi, ferr := h.FileSystem.Stat(r.Context(), vfsPath(bucketName, key))
-	if ferr != nil {
-		return errorFromVFS(ferr, false)
+	if from != to {
+		h.dropWalks(r.Context())
+	}
+	fi, err := h.FileSystem.Stat(r.Context(), to)
+	if err != nil {
+		return errorFromVFS(err, false)
 	}
 	e := toEntry(fi, bucketName)
 	return h.writeXML(w, http.StatusOK, &copyObjectResult{
@@ -412,8 +505,37 @@ func (h *Handler) copyObject(w http.ResponseWriter, r *http.Request, bucketName 
 	})
 }
 
+// deleteObject removes a key. A folder goes only when it is empty: S3 does
+// not delete what is under a prefix, and a client that deletes "A/" means the
+// marker, not the collection's items. A key of an item of a collection takes
+// the item out of it whole (RemoveAllOptions.WholeItem): `aws s3 rm
+// --recursive` of the item's folder deletes its keys one by one, the first
+// takes the item out, the rest find nothing.
 func (h *Handler) deleteObject(w http.ResponseWriter, r *http.Request, bucketName string, key string) *Error {
-	err := h.FileSystem.RemoveAll(r.Context(), vfsPath(bucketName, key), &vfs.RemoveAllOptions{})
+	path := vfsPath(bucketName, key)
+	fi, err := h.FileSystem.Stat(r.Context(), path)
+	if err == nil && fi.IsDir {
+		if !strings.HasSuffix(key, "/") {
+			// A folder is a key only with its slash, as for HEAD and GET:
+			// this key is not there.
+			w.WriteHeader(http.StatusNoContent)
+			return nil
+		}
+		fis, err := h.FileSystem.ReadDir(r.Context(), path, false)
+		if err != nil {
+			return errorFromVFS(err, false)
+		}
+		if len(fis) > 0 && bucketName != h.CollectionsBucket {
+			return newError(http.StatusConflict, ErrCodeConflict, "The folder is not empty, and nothing under it can be deleted: this bucket is read-only", nil)
+		}
+		if len(fis) > 0 {
+			return newError(http.StatusConflict, ErrCodeConflict, "The folder is not empty: delete the keys under it (aws s3 rm --recursive, rclone purge)", nil)
+		}
+	}
+	if err == nil {
+		err = h.FileSystem.RemoveAll(r.Context(), path, &vfs.RemoveAllOptions{WholeItem: true})
+		h.dropWalks(r.Context())
+	}
 	// DeleteObject is idempotent in S3: a missing key is still a 204. Clients
 	// rely on it — a move is copy-then-delete, and our copy already moved the
 	// source away, so the delete that follows must not fail the operation.
@@ -422,6 +544,38 @@ func (h *Handler) deleteObject(w http.ResponseWriter, r *http.Request, bucketNam
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+var (
+	errCopy = newError(http.StatusForbidden, ErrCodeAccessDenied,
+		"CopyObject puts an item of all, movies, series or collections into a collection: "+
+			"copy <bucket>/<item>/<path> to collections/<collection>/<item>/<path>. "+
+			"Inside torrents it renames a .torrent. Nothing else copies", nil)
+	errMultipart = newError(http.StatusNotImplemented, ErrCodeNotImplemented,
+		"Multipart uploads and copies are not supported. Copy one request per file: "+
+			"aws-cli multipart_threshold = 1TB (s3 section of the profile), rclone copy_cutoff = 1T", nil)
+	errTagging = newError(http.StatusNotImplemented, ErrCodeNotImplemented,
+		"Object tags are not supported. aws-cli asks for them before a multipart copy, which is not supported either: "+
+			"set multipart_threshold = 1TB in the s3 section of the profile", nil)
+)
+
+// dropWalks forgets the user's cached recursive listings after a write, so
+// that the next one sees it (a listing used to lag a write by up to the
+// cache's minute).
+//
+// ponytail: this pod's cache only. With more than one replica, a listing
+// another pod serves lags a write by up to the minute (design §9 risk 9); a
+// shared invalidation (NATS) when that bites.
+func (h *Handler) dropWalks(ctx context.Context) {
+	userID, err := userIDFromContext(ctx)
+	if err != nil {
+		return
+	}
+	for _, k := range h.walks.Keys() {
+		if strings.HasPrefix(k, userID+"|") {
+			h.walks.Drop(k)
+		}
+	}
 }
 
 func (h *Handler) setObjectHeaders(w http.ResponseWriter, e *entry) {

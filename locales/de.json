@@ -2083,6 +2083,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Gesamter Inhalt (nur lesen)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – Erkannte Filme (nur lesen)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – Serien und Episoden (nur lesen)",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Deine Sammlungen, je ein Ordner. Um einen Eintrag hinzuzufügen, kopiere seinen Ordner aus all mit <code>rclone copy</code> oder <code>aws s3 cp --recursive</code> in eine Sammlung: Kopiert wird auf dem Server, nichts wird heruntergeladen. Dateien über 8 MB brauchen <code>multipart_threshold = 1TB</code> im s3-Abschnitt des aws-cli-Profils; rclone braucht <code>copy_cutoff = 1T</code> (siehe oben). Lösche dort den Ordner eines Eintrags, um ihn herauszunehmen; in der Bibliothek bleibt er. Auch das Löschen einer einzelnen Datei nimmt den ganzen Eintrag heraus, ein Muster wie <code>--include</code> kann also viele Einträge herausnehmen. Um einen Eintrag zu verschieben, kopiere ihn und lösche ihn dann: <code>aws s3 mv</code> und <code>rclone move</code> melden Fehler (beschreibbar)",
     "instructions.s3.noteReadOnly": "Beim Download folgt der Client einer Weiterleitung zu den Streaming-Servern — das ist normal, alle unterstützten Clients kommen damit klar.",
     "instructions.s3.notePaid": "S3-Zugang gibt es nur für <strong>zahlende Nutzer</strong>.",
     "instructions.vault.title": "Vault",

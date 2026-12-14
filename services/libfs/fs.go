@@ -11,7 +11,6 @@ import (
 	services "github.com/webtor-io/common-services"
 	j "github.com/webtor-io/web-ui/jobs"
 	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/vfs"
 )
 
@@ -28,10 +27,8 @@ const (
 // New builds the library tree. The caller owns any protocol-specific wrapping —
 // handlers/webdav puts a PrefixDirectory on top because its URLs carry an alias
 // prefix, while S3 addresses the tree directly as bucket + key. source is the
-// caller's name ("webdav", "s3") for the log lines and metrics that count what
-// comes in, and it decides one thing: collections/ is WebDAV's alone until S3
-// gets its bucket (design library-collections-2026-12-12, phase 4), so that
-// S3 shows no bucket it cannot write yet.
+// caller's name (metrics.CollectionSurfaces: "webdav", "s3") for the log lines
+// and metrics that count what comes in.
 func New(pg *services.PG, sapi *api.Api, jobs *j.Jobs, source string) vfs.FileSystem {
 	td := &TorrentDirectory{
 		api: sapi,
@@ -60,10 +57,8 @@ func New(pg *services.PG, sapi *api.Api, jobs *j.Jobs, source string) vfs.FileSy
 				TorrentDirectory: td,
 				pg:               pg,
 			},
+			RootCollections: &CollectionsDirectory{pg: pg, all: all, surface: source},
 		},
-	}
-	if source == metrics.CollectionSurfaceWebDAV {
-		root.Children[RootCollections] = &CollectionsDirectory{pg: pg, all: all, surface: source}
 	}
 	return &DebugDirectory{Inner: root}
 }

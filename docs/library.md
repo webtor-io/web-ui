@@ -411,9 +411,9 @@ Free on the site for every signed-in user, 100 collections at most. No
 sharing of any kind: no link to a collection, no public page; someone
 else's collection is a 404 like one that does not exist. Built in Phase 2:
 the data, the site, the export and the metric; in Phase 3 WebDAV's
-`collections/` (docs/webdav.md, "Collections"). S3's bucket (Phase 4) and the
-JSON API (Phase 5) are not, and no route of theirs knows collections yet: S3
-mounts WebDAV's tree, but without `collections/` (`libfs.New`).
+`collections/` (docs/webdav.md, "Collections"); in Phase 4 S3's
+`collections` bucket, the same tree (docs/s3.md, "Collections"). The JSON
+API (Phase 5) is not, and no route of its knows collections yet.
 
 ### The data
 
@@ -598,8 +598,8 @@ them), and the menu is the only way to see, rename or delete them.
   `rename`, `delete`, `add`, `remove`, counted on success only. All six
   series exist at 0 from the start (`TestCollectionOpsExistAtZeroAndAreBounded`). WebDAV counts as
   `surface="webdav"` (docs/webdav.md, "Collections"), with `put_denied` for a
-  PUT it refuses in `collections/`; S3 and the API add their `surface` when
-  they come. Design §5.7 wants it for the Stremio trigger
+  PUT it refuses in `collections/`, and S3 as `surface="s3"` (docs/s3.md,
+  "Collections"); the API adds its `surface` when it comes. Design §5.7 wants it for the Stremio trigger
   and for WebDAV's GET+PUT decision, which `webui_http_requests_total`
   cannot tell apart.
 - Tests: `handlers/library/collections_test.go` (someone else's
