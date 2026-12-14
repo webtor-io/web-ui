@@ -9,6 +9,7 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/services/api"
+	sv "github.com/webtor-io/web-ui/services/common"
 )
 
 // clipPage is a link's page: a clip with desc, or a direct link (kind
@@ -70,12 +71,12 @@ func TestClipHeaderDesc(t *testing.T) {
 // markup, and an address in it stays words, not a link.
 func TestClipHeaderDescEscaped(t *testing.T) {
 	tpl := resourceTemplates(t)
-	gd := clipPage(api.LinkKindClip, "A post.mp4", "<script>x</script> https://example.org/a")
+	gd := clipPage(api.LinkKindClip, "A post.mp4", "<script>x</script> https://example.org/a more")
 	for name, out := range map[string]string{
 		"header": execute(t, tpl, "main", pageContext("en", gd)),
 		"og":     execute(t, tpl, "og", pageContext("en", gd)),
 	} {
-		if !strings.Contains(out, "&lt;script&gt;x&lt;/script&gt; https://example.org/a") {
+		if !strings.Contains(out, "&lt;script&gt;x&lt;/script&gt; https://example.org/a more") {
 			t.Errorf("%s: the description is not escaped text", name)
 		}
 		if strings.Contains(out, "<script>x") || strings.Contains(out, `href="https://example.org/a"`) {
@@ -148,6 +149,75 @@ func TestClipTitleWithoutExt(t *testing.T) {
 	for _, tc := range cases {
 		if got := strings.TrimSpace(execute(t, tpl, "title", pageContext("en", tc.gd))); got != tc.want {
 			t.Errorf("%s: title %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A post's description as it comes: runs of spaces (a no-break one among
+// them showed as a double space on the page, audit m8, 2026-12-11), blank
+// lines, and the post's own short link at the end -- said as text (no links
+// are made), a dead line. Said with each run of spaces one space, no blank
+// lines and no trailing short links; the share card the same. An address
+// inside the text stays, and so does one the author ended with: a word or a
+// longer path after the host is not a short link (cutting every trailing
+// address left "Read more at" with nothing after it, review 2026-12-13).
+func TestClipHeaderDescTidy(t *testing.T) {
+	tpl := resourceTemplates(t)
+	for _, tc := range []struct{ desc, want string }{
+		{"  First line.  Second\u00a0 part \n\n\n\tline two,\r\n see https://example.org/a here https://s.example/AbC1x9Zq \n", "First line. Second part\nline two,\nsee https://example.org/a here"},
+		{"one line\nhttps://s.example/AbC1\n https://s.example/x2yz  ", "one line"},
+		{" https://s.example/AbC1 ", ""},
+		{"Read more at https://example.org/article", "Read more at https://example.org/article"},
+		{"Full video: https://example.org/v/AbC1x9Zq", "Full video: https://example.org/v/AbC1x9Zq"},
+		{"The archive: https://example.org/2024", "The archive: https://example.org/2024"},
+		{"Asked: https://example.org/AbC1x9Zq?x=1", "Asked: https://example.org/AbC1x9Zq?x=1"},
+	} {
+		gd := clipPage(api.LinkKindClip, "A post.mp4", tc.desc)
+		main := execute(t, tpl, "main", pageContext("en", gd))
+		m := descPara.FindAllStringSubmatch(main, -1)
+		if tc.want == "" {
+			if len(m) != 0 {
+				t.Errorf("%q: a paragraph with nothing to say: %q", tc.desc, m)
+			}
+			continue
+		}
+		if len(m) != 1 || html.UnescapeString(m[0][2]) != tc.want {
+			t.Errorf("%q: paragraph %q, want %q", tc.desc, m, tc.want)
+		}
+		if got := ogDescription(t, execute(t, tpl, "og", pageContext("en", gd))); got != tc.want {
+			t.Errorf("%q: og:description %q, want %q", tc.desc, got, tc.want)
+		}
+	}
+}
+
+// A clip's file is the clip: its row in the file card says the page's title
+// -- not the name the platform made of the post's caption, cut mid-word with
+// an ellipsis glued to the extension ("A caption cut mid-wo….mp4", audit m8) -- and a
+// demo item's title where the values give one, as the h1. Any other file
+// says its own name.
+func TestClipFileRowSaysTheTitle(t *testing.T) {
+	tpl := resourceTemplates(t)
+	h2 := regexp.MustCompile(`<h2 [^>]*title="([^"]*)">([^<]*)</h2>`)
+	withItem := func(gd *GetData, name string) *GetData {
+		gd.Item = &ra.ListItem{ID: "item", Name: name, PathStr: "/" + name, Type: ra.ListTypeFile, MediaFormat: ra.Video}
+		return gd
+	}
+	demo := withItem(clipPage(api.LinkKindClip, "A post.mp4", ""), "A post cut mid-wo\u2026.mp4")
+	demo.Demo = &sv.DemoExample{Kind: "post", ID: linkPageID, Title: "The demo's title"}
+	torrent := intentPage("", false)
+	for _, tc := range []struct {
+		name string
+		gd   *GetData
+		want string
+	}{
+		{"clip", withItem(clipPage(api.LinkKindClip, "A post.mp4", ""), "A post cut mid-wo\u2026.mp4"), "A post"},
+		{"demo clip", demo, "The demo's title"},
+		{"direct link", withItem(clipPage("direct", "b.mp4", ""), "b.mp4"), "b.mp4"},
+		{"torrent", torrent, torrent.Item.Name},
+	} {
+		m := h2.FindStringSubmatch(execute(t, tpl, "file", pageContext("en", tc.gd)))
+		if m == nil || html.UnescapeString(m[1]) != tc.want || html.UnescapeString(m[2]) != tc.want {
+			t.Errorf("%s: file row %q, want %q", tc.name, m, tc.want)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { t, tf } from './i18n';
+import { rebindAsync } from '../async';
 
 // The player's buffering label and the cards behind it (docs/player.md
 // "Buffering label"; buffering-label.js says when it is the lock). Design:
@@ -25,8 +26,9 @@ function Spinner() {
     );
 }
 
-// 3.7 of 24 at its 13 px: 2 px (2.2 drew 1.19 px).
-function LockIcon() {
+// 3.7 of 24 at its 13 px: 2 px (2.2 drew 1.19 px); 2.16 px at 14 as the
+// upsell pill's lock (Player.jsx).
+export function LockIcon() {
     return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -152,8 +154,10 @@ function leaveFullscreen(doc) {
 // out, however it was asked for. Focus starts on the box itself (tabindex
 // -1, no ring): no ring on a button the viewer did not reach by keyboard; Tab
 // reaches them all. Without showModal (jsdom; a browser without <dialog>) it
-// is shown by DaisyUI's .modal-open class instead.
-function CardDialog({ title, cls, verdict, onClose, children }) {
+// is shown by DaisyUI's .modal-open class instead. The upsell's card is one
+// too (Player.jsx), mounted in the player's own tree: a modal dialog is in
+// the top layer wherever it sits.
+export function CardDialog({ title, cls, verdict, onClose, children }) {
     const dialogRef = useRef(null);
     const boxRef = useRef(null);
     const onCloseRef = useRef(onClose);
@@ -247,6 +251,18 @@ export function CapCard({ label, onClose }) {
     );
 }
 
+// PageCardHTML: the markup of a page's card (Player.jsx pageCard), its links
+// bound as the page's are. It is drawn after the page's async binding
+// (lib/async.js), so a link with data-async-target is bound here, as a swap
+// binds what it puts in (loadAsyncView): unbound, "Try your own link" reloaded
+// the whole page (owner, 2026-12-13). The link's handler stops the click
+// there: a way on that must hear it listens in the capture phase (SlowCard).
+export function PageCardHTML({ html, ...rest }) {
+    const ref = useRef(null);
+    useEffect(() => { if (ref.current) rebindAsync(ref.current); }, [html]);
+    return <div ref={ref} {...rest} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 // SlowCard: the slow start's card (the slow pill's, Player.jsx), in the same
 // box (owner, 2026-12-12: as the lock). Its words and ways on are the file
 // card's own (partials/file.html <template data-slow-start>, `html`, read by
@@ -256,8 +272,9 @@ export function CapCard({ label, onClose }) {
 // page (the download dialog, the new job's log, the support page): out of
 // fullscreen first, and the card closes -- a task later, after the click has
 // done its work: a <button form=…> taken out of the document has no form
-// and submits nothing. SAFETY: same-origin markup the server's html/template
-// escaped, as the async swaps put into the page.
+// and submits nothing. Heard in the capture phase: the report link's async
+// handler stops its click (PageCardHTML). SAFETY: same-origin markup the
+// server's html/template escaped, as the async swaps put into the page.
 export function SlowCard({ verdict, html, onClose }) {
     const { title, row } = useMemo(() => {
         const tpl = document.createElement('template');
@@ -279,7 +296,7 @@ export function SlowCard({ verdict, html, onClose }) {
                     <div class="tx-pt">{title}</div>
                 </div>
             </div>
-            <div class="tx-pr" onClick={onWay} dangerouslySetInnerHTML={{ __html: row }} />
+            <PageCardHTML class="tx-pr" onClickCapture={onWay} html={row} />
         </CardDialog>
     );
 }

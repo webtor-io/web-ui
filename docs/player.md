@@ -127,8 +127,9 @@ ru, pt and pl, more than the 286 px a 320 px phone's player leaves inside the ov
 overlay is a size container (`.wt-buffering`) and from 310 px of it (a 360 px phone: 326) the whole
 pill fits in every language. Measured in headless Chrome on the production build, 2026-12-12: the
 pill inside the player at 320 px (16:9 and the natural 150 px box) and 360 px in all 12 languages,
-clear of the controls' button row. A start that never got its playlist dies in the 150 px box a
-video has before its metadata, where the 44 px touch pill lay on the seek strip (53-97 px, the
+clear of the controls' button row. A start that never got its playlist dies in the box a video has
+before its metadata -- 150 px then, 16:9 since 2026-12-13 (170 px on a 320 px phone) -- where the
+44 px touch pill lay on the seek strip (53-97 px, the
 controls from 84): while a slow or failed start is up the box is at least 190 px, as under the
 demo card (`.wt-player--video:has(.wt-buffering--slow)`, the overlay's mark of the start), and the
 page under the player moves down by the difference (40 px from the 150 px box, 20 from a 320 px
@@ -798,7 +799,9 @@ Problem melden" at 320 px, and at 8 px a side ru's pair missed a 360 px phone's 
 the pill, `track`; the failed card's own opening is not counted: `player-dead` is its impression) and `download|retry|report` (Umami's own click on the template's attributes).
 Each way on leaves fullscreen first -- each needs the page: the download dialog, the new job's log,
 the support page -- and closes the card a task later, after the click has done its work: a
-`<button form=…>` taken out of the document has no form and submits nothing. The ×, Esc and a click
+`<button form=…>` taken out of the document has no form and submits nothing. Report is an async
+navigation of main, as the page's links are (`data-async-target="main"`); the way on hears it in the
+capture phase, since the link's async handler stops the click. The ×, Esc and a click
 beside it close it as they close the lock's. **It closes by itself when its words stop being true**:
 the player revives (`player-revived`), its first `canplay` comes after it, or the player goes
 (`destroyPlayer`, with `keepStage` too: a new job's render replacing it, the next file's player) --
@@ -830,6 +833,14 @@ between the primary and the ghosts) -- "Try your own
 link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
 for a guest "Sign in" -- and takes it down at `play` or `seeking`; in iPhone fullscreen it takes
 the viewer out of the system player first. `docs/links.md`, "Demo menu".
+
+**The cards' links are async navigations** (owner, 2026-12-13: "Try your own link" reloaded the
+whole page). The markup is drawn after the page's async binding (`lib/async.js` `bindAsync`), so the
+player binds what it draws: `PageCardHTML` (`BufferingLabel.jsx`) renders a card's markup and calls
+`rebindAsync` on it each time it is drawn, and the template's links carry
+`data-async-target="main"` -- Umami counts them without holding the click (`lib/umami.js`). Leaving
+the page takes the player as any async navigation does (main swapped, the stream view's
+`destroyPlayer`, which closes the slow card too).
 
 The demo card owns the picture while it is up: the top bar (title, share) is hidden
 (`.wt-player:has(.wt-page-card--end) .wt-player-top-overlay`), as the resume prompt and the recover
@@ -2041,7 +2052,8 @@ what plays.
 - Autoplay is a remembered setting (`player-prefs` `autoplayNext`, default on) behind a switch
   (the design system's `toggle toggle-soft`, the same as the subtitles switch — a home-made solid-pink
   one was tried and looked like neither). It lives in the **"more" menu** (three dots, always the last control on the right; `SettingsControl.jsx`), with
-  its name next to it and reachable at any time, for video and audio alike, and on the card as well.
+  its name next to it and reachable at any time, for video and audio alike, and on the card as well
+  -- except on a phone, where the card has no such row (owner, 2026-12-13; the card, below).
   A bare switch in the audio bar was tried first: it said nothing about what it switched; then a
   gear, which read as bold beside the outline icons and promised more than a menu of one switch. The
   button is as narrow as its glyph (a square one left the dots stranded in empty space) and shows
@@ -2130,8 +2142,36 @@ what plays.
   eighteen seconds, less than a cold start, and the album would stutter between tracks.
 - **The card is a top-layer popover** docked to the player's bottom-right corner, above the control
   bar (`useDockedPopover`): inside the frame (`overflow: hidden`) a phone-width player cut its top
-  off. It is re-placed on scroll / resize / a change of its height, and re-shown on a fullscreen
-  change (the top layer is ordered by arrival).
+  off. It follows a scroll (only its own position changes: the room it needs does not), is re-placed
+  on resize / a change of its height, and re-shown on a fullscreen change (the top layer is ordered
+  by arrival). **It stays inside the player** (`dockCard`): a card
+  taller than the room between the top bar and the controls takes the top bar's place (the player's
+  `data-docked-tall`: no title or share while it is up), and a player too short even then grows by
+  what is missing (an inline `min-height`, the picture letterboxed) while it is up. On a 320-390 px
+  phone the 165 px card stuck 32-71 px out of the player's top, over the page's Watch and Download
+  (2026-12-12). Kept inside with all its rows, it made the 16:9 player grow to 250 px for the ~10 s
+  it is up: by 80 px at 320, 58 at 360, 41 at 390 (ru, two lines of "autoplay next").
+  **On a phone the card has no autoplay row** (owner, 2026-12-13): the switch is in the "more" menu
+  anyway. The card is 110 px there, and the player grows to 195 px -- by 25 px at 320, 3 at 360,
+  not at all at 390 (the top bar still steps aside) -- and gives them back when the card goes; the
+  card stays 2 px clear of the controls (headless Chrome, production build, 2026-12-13). The card
+  does not fit because a phone's 16:9 player is 170-209 px tall at 320-390 px. "A phone" is the
+  controls' own phone layout (`@media (max-width: 640px) and (pointer: coarse)`, player.css
+  "Mobile: larger controls"), not a breakpoint of its own; a tablet and a desktop keep the row,
+  and a desktop's card fits as it is. The row is
+  `display: none`, so its switch is out of the tab order and the accessibility tree as well.
+  **A card over the player's centre hides the big Play** (`dockCard` `overPlay` → the player's
+  `data-docked-over-play`): paused under the card, the Play showed as a dark rim 3-8 px below it on a
+  320-390 px phone, and a 600 px desktop window's card covered two thirds of it (2026-12-14). The
+  controls' Play and the card's buttons stay. A 1280 px desktop's card is beside the centre: the
+  big Play is drawn there as before. Only the button is hidden (`.wt-player-big-play`, which also
+  takes it out of the tab order): its transparent overlay stays and takes a double click on the
+  paused picture. With the overlay hidden too, a double click beside the card on a 600 px desktop
+  window went to the player and entered fullscreen. A
+  switch to the next file with the card up holds the player's own height on the stage, not the
+  growth (`replacePlayerOnStage` undocks before it measures): held at the growth, the stage stood
+  empty under the new player until `player_ready`. The page under the player moves up by the growth
+  at the switch itself.
 - Look: the player's own vocabulary (the glass buttons of the resume prompt), not the site's —
   a pink button here means a homepage CTA. `NextIcon` is Play's exact triangle plus a bar, in a
   30×24 box; the button is wider by what the bar adds, so the two triangles match.
@@ -2170,7 +2210,8 @@ result. Event `next-item-credits {source: loaded|fetched|none, found, lead_s}`. 
 
 Between two players the new container takes the old picture's `aspect-ratio`
 (`initPlayer({ aspectRatio })`): until `canplay` reports the real one it had a default height, and
-the controls, pinned to its bottom, jumped inside the held stage.
+the controls, pinned to its bottom, jumped inside the held stage. That default is 16:9 since
+2026-12-13 (player.css `.wt-player--video`; the `<video>`'s own 150 px before).
 
 **The stage.** Fullscreen is requested on `.wt-player-stage`, a wrapper that outlives the player it
 holds (`initPlayer(target, { stage })`, `destroyPlayer({ keepStage })`): a fullscreen element stays
@@ -2195,6 +2236,11 @@ alone. The lookup therefore runs for signed-in viewers of any video, not only wh
 file. `watched` is still recomputed on every update (rewinding un-watches, as before).
 
 ## Saved position — `useWatchHistory`
+
+**The prompt owns the picture** (audit B1, 2026-12-11): neither the top bar nor the controls are drawn
+under its scrim, which took their clicks anyway, and the box is 16:9 until `canplay` gives the video's
+own ratio. Before, a stream with no picture (canplay sets no ratio) kept the `<video>`'s 150 px, and on
+a phone the two buttons lay over the title and the seek bar.
 
 A position under `MIN_SAVED_POSITION` (30 s) is neither saved nor offered: it is a viewer who looked
 in and left, and "Continue from 0:12?" is a question about nothing. Exactly 0 still goes through —

@@ -59,6 +59,7 @@ func TestSlowStartCard(t *testing.T) {
 				t.Errorf("%q: the box has no %q:\n%s", c.format, want, box)
 			}
 		}
+		asyncLinks(t, string(c.format), box, 1)
 		if !strings.Contains(out, `<template data-slow-start>`) {
 			t.Errorf("%q: the card is not an inert <template>", c.format)
 		}
@@ -95,16 +96,29 @@ func TestDemoEndCard(t *testing.T) {
 			t.Errorf("guest: no %q in\n%s", want, out)
 		}
 	}
-	// Drawn after the page's async binding (lib/async.js): an async link
-	// would navigate plainly, and Umami would not hold it for its event.
-	if strings.Contains(out, "data-async-target") {
-		t.Errorf("guest: an async link in a card nothing binds:\n%s", out)
-	}
+	// The player binds what it draws (BufferingLabel.jsx PageCardHTML): each
+	// link navigates as the page's do -- a plain one reloaded the page.
+	asyncLinks(t, "guest", out, 2)
 	user := pageContext("ru", gd)
 	user.User = signedIn
 	out = between(execute(t, tpl, "file", user), "<template data-demo-end", "</template>")
 	if !strings.Contains(out, "Попробуйте свою ссылку") || !strings.Contains(out, "data-demo-replay") || strings.Contains(out, "/login") {
 		t.Errorf("signed in: the own link, Watch again and no sign-in, got\n%s", out)
+	}
+}
+
+// asyncLinks: the card's want links, each an async navigation of the page's
+// main (lib/async.js), as every link of the page that leads to another page.
+func asyncLinks(t *testing.T, name, card string, want int) {
+	t.Helper()
+	links := regexp.MustCompile(`<a [^>]*>`).FindAllString(card, -1)
+	if len(links) != want {
+		t.Errorf("%s: %d links, want %d:\n%s", name, len(links), want, card)
+	}
+	for _, a := range links {
+		if !strings.Contains(a, `data-async-target="main"`) {
+			t.Errorf("%s: a link that reloads the page: %s", name, a)
+		}
 	}
 }
 

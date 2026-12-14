@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -642,6 +644,68 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 	if inner := html[moreAt+strings.Index(html[moreAt:], ">")+1 : moreEnd]; inner != `<span class="more-count">+0</span>` {
 		// Task 3 rewrites .more-count wholesale, so the "+" belongs inside it.
 		t.Errorf("the +N button must render its whole label inside .more-count, got %q", inner)
+	}
+
+	// The grace popup too (its ×), and then every stroked icon of the
+	// render is drawn with a 2 px line where it is 16 px or less.
+	data.GraceDurationSec = 4
+	var graced bytes.Buffer
+	if err := tpl.ExecuteTemplate(&graced, "main", map[string]interface{}{"Data": data, "Lang": "en", "User": nil}); err != nil {
+		t.Fatalf("failed to render stream_video.html: %v", err)
+	}
+	assertIconLines(t, graced.String())
+}
+
+var (
+	svgRe   = regexp.MustCompile(`(?s)<svg\b([^>]*)>(.*?)</svg>`)
+	sizeRe  = regexp.MustCompile(`(?:^|\s)(?:w|size)-(\d+(?:\.\d+)?)(?:\s|$)`)
+	strokeR = regexp.MustCompile(`stroke-width="([\d.]+)"`)
+	shapeRe = regexp.MustCompile(`<(\w+)`)
+)
+
+// assertIconLines: owner, 2026-12-12 -- an icon of 16 px or less is drawn
+// with a 2 px line at the size it is drawn at (stroke-width of the 24
+// viewBox x px / 24). At 14 px the chips' check (3) drew 1.75 px and the
+// locked chip's lock (2) 1.17; at 16 px the grace popup's × (2) 1.33. The
+// size is the svg's Tailwind w-N / size-N class (no CSS rule sizes these);
+// a stroked icon without one is an error -- its line cannot be checked.
+// The render must hold the three kinds: the check, the lock, the ×.
+func assertIconLines(t *testing.T, html string) {
+	t.Helper()
+	shapes := map[string]bool{}
+	for _, m := range svgRe.FindAllStringSubmatch(html, -1) {
+		attrs, body := m[1], m[2]
+		widths := strokeR.FindAllStringSubmatch(attrs+body, -1)
+		if len(widths) == 0 {
+			continue
+		}
+		cls := ""
+		if i := strings.Index(attrs, `class="`); i >= 0 {
+			cls = attrs[i+7 : i+7+strings.Index(attrs[i+7:], `"`)]
+		}
+		size := sizeRe.FindStringSubmatch(cls)
+		if size == nil || !strings.Contains(attrs, `viewBox="0 0 24 24"`) {
+			t.Errorf("a stroked icon of no known size or viewBox: <svg%s>", attrs)
+			continue
+		}
+		px, _ := strconv.ParseFloat(size[1], 64)
+		px *= 4
+		shape := shapeRe.FindStringSubmatch(body)[1]
+		shapes[shape] = true
+		if px > 16 {
+			continue
+		}
+		for _, w := range widths {
+			sw, _ := strconv.ParseFloat(w[1], 64)
+			if line := sw * px / 24; line < 2 {
+				t.Errorf("a %s icon of %g px drawn with %.2f px (stroke-width %s): want 2 px", shape, px, line, w[1])
+			}
+		}
+	}
+	for _, want := range []string{"polyline", "rect", "path"} {
+		if !shapes[want] {
+			t.Errorf("no stroked %s icon in the render: the guard covers less than it says (%v)", want, shapes)
+		}
 	}
 }
 

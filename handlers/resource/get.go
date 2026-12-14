@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/handlers/index"
@@ -289,6 +290,55 @@ func (d *GetData) ShownName() string {
 		return d.Demo.Title
 	}
 	return d.Resource.ShownName()
+}
+
+// shortLink: the address a link shortener gives -- a host and one token of
+// 4-16 letters and digits, mixed (letters with a capital or a digit among
+// them). The platform appends one to a post: its own link. A word
+// ("/article"), a number ("/2024"), a query or a longer path is an address
+// the author wrote.
+var shortLink = regexp.MustCompile(`^https?://[^/?#\s]+/([A-Za-z0-9]{4,16})$`)
+
+func isShortLink(w string) bool {
+	m := shortLink.FindStringSubmatch(w)
+	return m != nil &&
+		strings.IndexFunc(m[1], unicode.IsLetter) >= 0 &&
+		strings.IndexFunc(m[1], func(r rune) bool { return unicode.IsUpper(r) || unicode.IsDigit(r) }) >= 0
+}
+
+// ClipDesc is a link's description (a clip's post's text) as the page says
+// it: each run of spaces one space, no blank lines, and without the short
+// links it ends with -- the post's own, which the platform appends and which,
+// said as text (no links are made of it), is a dead line (audit m8,
+// 2026-12-11). An address the author ended with stays: cutting any left
+// "Read more at" with nothing after it (review, 2026-12-13). "" for a
+// torrent and for a link without one.
+func (r *ExtendedResource) ClipDesc() string {
+	if r.Link == nil {
+		return ""
+	}
+	var lines [][]string
+	for _, l := range strings.Split(r.Link.Desc, "\n") {
+		if f := strings.Fields(l); len(f) > 0 {
+			lines = append(lines, f)
+		}
+	}
+	for len(lines) > 0 {
+		last := lines[len(lines)-1]
+		if !isShortLink(last[len(last)-1]) {
+			break
+		}
+		if len(last) == 1 {
+			lines = lines[:len(lines)-1]
+		} else {
+			lines[len(lines)-1] = last[:len(last)-1]
+		}
+	}
+	out := make([]string, len(lines))
+	for i, f := range lines {
+		out[i] = strings.Join(f, " ")
+	}
+	return strings.Join(out, "\n")
 }
 
 // IsClip: a post's video. Its one file is the clip itself.

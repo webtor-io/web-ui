@@ -235,3 +235,23 @@ test('a click on a text-only <summary> is counted with its props', async () => {
     assert.equal(ev.name, 'summary-click');
     assert.equal(ev.data.tier, 'free');
 });
+
+// A link the page navigates async (lib/async.js: data-async-target; its own
+// click handler cancels the browser's navigation, stops the click and
+// fetches) is counted, and its click left to it. Held, as a plain link is,
+// it ended in location.href -- a reload of the page after the event: the
+// player cards' links until 2026-12-13.
+test('a link that navigates async is counted, and not held', async () => {
+    const { sent, window } = setup({ autoTrack: true });
+    await settle();
+    window.document.body.innerHTML = '<main><a href="/x" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="own-link">Go</a></main>';
+    const a = window.document.querySelector('a');
+    let held = null;
+    a.addEventListener('click', (e) => { held = e.defaultPrevented; e.preventDefault(); e.stopPropagation(); });
+    a.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    assert.equal(held, false, 'the async handler gets the click as the browser gave it');
+    await settle();
+    const ev = sent.at(-1).payload;
+    assert.equal(ev.name, 'demo-end');
+    assert.equal(ev.data.action, 'own-link');
+});

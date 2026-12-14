@@ -55,17 +55,68 @@ export function useAnchoredPopover(open, setOpen, rootRef, btnRef, menuRef) {
 }
 
 // useDockedPopover: a card docked to the bottom-right corner of the player,
-// above the control bar -- and allowed to stick out of the player's frame. On
-// a phone-width player the "up next" card is taller than the room above the
-// controls, and inside the frame (overflow:hidden) its top was cut off (owner,
-// 2026-09-20). Same cure as the menus: the top layer, placed by hand.
+// above the control bar. On a phone-width player the "up next" card is taller
+// than the room above the controls, and inside the frame (overflow:hidden)
+// its top was cut off (owner, 2026-09-20). Same cure as the menus: the top
+// layer, placed by hand -- and kept inside the player all the same, which
+// makes room for it (dockCard below).
 //
-// Unlike a menu it stays up while the page moves, so it is re-placed on
-// scroll and resize instead of closed. And it is re-SHOWN when fullscreen
+// Unlike a menu it stays up while the page moves, so it follows a scroll and
+// is re-placed on resize instead of closed. And it is re-SHOWN when fullscreen
 // changes: the top layer is ordered by arrival, so an element that goes
 // fullscreen after the card came up would cover it.
 const CONTROLS_CLEARANCE = 76; // the control bar, .wt-next-card's old `bottom`
 const EDGE = 12;
+const INSET = 8; // the card under the player's top, where the top bar was
+// ponytail: the big Play's half at its largest (player.css: min(5rem, 30cqh));
+// under a 267 px player it is smaller, so a card within 40 px of the centre
+// counts as over it a few px early.
+const PLAY_HALF = 40;
+
+// dockCard: where the card goes over a player of rect `box` (top, right,
+// width, height) whose top bar is `bar` px tall, in a window `vw` wide, and
+// what the player does for it. Docked by its bottom edge above the control
+// bar, its right edge 12 px in, inside the window. Taller than the room
+// between the top bar and the controls, it takes the bar's place (`tall`: the
+// player draws no bar while it is up), and a player too short even then grows
+// by what is missing (`minHeight`; 0 leaves it as it is). On a 320-390 px
+// phone the card stuck 32-71 px out of the player's top, over the page's own
+// Watch and Download (gallery, 2026-12-12).
+//
+// `overPlay`: the card covers the player's centre, where the big Play is
+// drawn on a pause (the player then draws no big Play: the controls' own
+// Play and the card's buttons stay). Under the card's glass it showed as a
+// dark rim 3-8 px below the card on a 320-390 px phone, and on a 600 px
+// desktop window the card covered two thirds of it (review, 2026-12-14).
+// Taken from where the card is docked, not where the window's edge pushes
+// it, so a scroll does not change it.
+export function dockCard(box, card, bar, vw) {
+    const tall = box.height - CONTROLS_CLEARANCE - bar < card.height;
+    const need = Math.ceil(card.height + CONTROLS_CLEARANCE + INSET);
+    const minHeight = tall && box.height < need ? need : 0;
+    const height = Math.max(box.height, minHeight);
+    const bottom = box.top + height;
+    const left = Math.max(EDGE, Math.min(vw - EDGE - card.width, box.right - EDGE - card.width));
+    const x = left - (box.right - box.width / 2); // the card's left edge from the centre
+    const y = height / 2 - CONTROLS_CLEARANCE; // the card's bottom edge below the centre
+    return {
+        tall,
+        minHeight,
+        overPlay: x < PLAY_HALF && x + card.width > -PLAY_HALF && y > -PLAY_HALF && y - card.height < PLAY_HALF,
+        top: Math.max(EDGE, bottom - CONTROLS_CLEARANCE - card.height),
+        left,
+    };
+}
+
+// undock: the player as it is without the card -- no growth, its top bar
+// and its big Play back. Whoever measures a player the card may be docked
+// to undocks it first: the growth is the card's room, not the player's
+// height (useDockedPopover below, replacePlayerOnStage).
+export function undock(player) {
+    player.style.minHeight = '';
+    player.removeAttribute('data-docked-tall');
+    player.removeAttribute('data-docked-over-play');
+}
 
 // `relayoutKey`: anything whose change alters the card's height (a line of
 // text appearing). The card is docked by its BOTTOM edge, so it has to be
@@ -80,14 +131,28 @@ export function useDockedPopover(visible, anchorEl, cardRef, relayoutKey = '') {
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* already closed */ }
             return undefined;
         }
-        const place = () => {
-            const a = anchorEl.getBoundingClientRect();
-            const c = el.getBoundingClientRect();
-            const top = Math.max(EDGE, a.bottom - CONTROLS_CLEARANCE - c.height);
-            const left = Math.max(EDGE, Math.min(window.innerWidth - EDGE - c.width, a.right - EDGE - c.width));
-            el.style.top = `${Math.round(top)}px`;
-            el.style.left = `${Math.round(left)}px`;
+        const put = (d) => {
+            el.style.top = `${Math.round(d.top)}px`;
+            el.style.left = `${Math.round(d.left)}px`;
         };
+        // The player as it is without the card, every time: its own growth
+        // is not room.
+        const place = () => {
+            undock(anchorEl);
+            const bar = anchorEl.querySelector('.wt-player-top-overlay');
+            const d = dockCard(anchorEl.getBoundingClientRect(), el.getBoundingClientRect(), bar ? bar.offsetHeight : 0, window.innerWidth);
+            if (d.tall) anchorEl.setAttribute('data-docked-tall', '');
+            if (d.overPlay) anchorEl.setAttribute('data-docked-over-play', '');
+            if (d.minHeight) anchorEl.style.minHeight = `${d.minHeight}px`;
+            put(d);
+        };
+        // A scroll moves the player, not the room the card needs: the card
+        // follows the player as it is (grown already, so the bar does not
+        // count), and the player is left alone. Undocked and grown again on
+        // every scroll event, it cost two forced layouts each, and near the
+        // page's end a document 41-80 px shorter for a moment could pull the
+        // scroll position up (review, 2026-12-13).
+        const follow = () => put(dockCard(anchorEl.getBoundingClientRect(), el.getBoundingClientRect(), 0, window.innerWidth));
         placeRef.current = place;
         const show = () => {
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* not open */ }
@@ -95,16 +160,17 @@ export function useDockedPopover(visible, anchorEl, cardRef, relayoutKey = '') {
             place();
         };
         show();
-        window.addEventListener('scroll', place, true);
+        window.addEventListener('scroll', follow, true);
         window.addEventListener('resize', place);
         document.addEventListener('fullscreenchange', show);
         document.addEventListener('webkitfullscreenchange', show);
         return () => {
-            window.removeEventListener('scroll', place, true);
+            window.removeEventListener('scroll', follow, true);
             window.removeEventListener('resize', place);
             document.removeEventListener('fullscreenchange', show);
             document.removeEventListener('webkitfullscreenchange', show);
             placeRef.current = null;
+            undock(anchorEl);
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* gone */ }
         };
     }, [visible, anchorEl]);

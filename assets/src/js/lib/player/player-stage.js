@@ -1,3 +1,5 @@
+import { undock } from './useAnchoredPopover.js';
+
 // The stage owns fullscreen and outlives both episode changes and stream recovery.
 // Only the rendered player's wrapper is replaced; scripts are already loaded.
 export async function replacePlayerOnStage(doc, { stage, root, aspectRatio, initPlayer, destroyPlayer, ...opts }) {
@@ -6,6 +8,14 @@ export async function replacePlayerOnStage(doc, { stage, root, aspectRatio, init
     // height it has now until the new player is ready, and say "loading"
     // inside it meanwhile.
     if (stage) {
+        // The player's own height, not its growth for the "up next" card
+        // (useDockedPopover): the new player comes in at its own, and the
+        // rest of a stage held at the growth stood empty under it, 41-80 px
+        // on a phone, until player_ready took it away up to 15 s later --
+        // the jump this hold is for (review, 2026-12-13). The old player
+        // goes in this same turn.
+        const grown = stage.querySelector('[data-docked-tall]');
+        if (grown) undock(grown);
         stage.style.minHeight = `${stage.offsetHeight}px`;
         // --switching holds the height; --empty is the spinner, and only
         // for as long as there is no player in the stage to show its own.

@@ -374,7 +374,9 @@ fixtures say `example.org`.
   controls stay usable over it, the top bar (title, share) is hidden under
   it (`docs/player.md`). Until 2026-12-12 it was a row of buttons
   under the player (`lib/demoEnd.js`, removed). Umami `demo-end` with
-  `action` `own-link` / `replay` / `sign-in`.
+  `action` `own-link` / `replay` / `sign-in`. Its links are async
+  navigations of main, as the page's are: the player binds the card it draws
+  (`docs/player.md`, "The cards' links are async navigations").
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.
