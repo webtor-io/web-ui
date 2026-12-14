@@ -50,6 +50,7 @@ var debugStateQueries = map[string]string{
 	"source_caching":     "debug_status=caching&progress=43&rate=3355443&user_rate=1153434&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
 	"source_cached":      "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=ok&debug_pieces=half",
 	"source_unavailable": "debug_status=caching&progress=43&viewer=zero&link=1&host=files.example.org&source_state=unreachable&debug_pieces=half",
+	"link_cached":        "debug_status=cached&progress=100&viewer=zero&link=1&host=files.example.org&source_state=ok&debug_pieces=full",
 	"link_idle":          "debug_status=idle&viewer=zero&link=1&host=files.example.org&source_state=ok",
 
 	"link_copying":     "debug_status=vaulting&progress=40&viewer=zero&link=1&host=files.example.org&source_state=ok",
@@ -60,15 +61,21 @@ var debugStateQueries = map[string]string{
 // debugHatched are the states whose preview hatches the pieces nobody has.
 var debugHatched = map[string]bool{"missing": true, "missing_idle": true, "vault_missing": true}
 
+// debugWhole are the states whose preview paints pieces the view does not
+// draw: a link's whole file is the divider (owner, 2026-12-13).
+var debugWhole = map[string]bool{"link_cached": true}
+
 // viewKeyOf is the server's key for a design key: the server cannot tell a
-// stream from a download and says "tier" for all three; a link's "Idle" is
-// a torrent's.
+// stream from a download and says "tier" for all three; a link's "Idle" and
+// "In cache" are a torrent's.
 func viewKeyOf(design string) string {
 	switch design {
 	case "tier_dl", "stream_ok", "stream_stall", "stream_over":
 		return "tier"
 	case "link_idle":
 		return "idle_torrent"
+	case "link_cached":
+		return "cached"
 	}
 	return design
 }
@@ -104,7 +111,7 @@ func TestDebugStatus_EveryDesignStateIsReachable(t *testing.T) {
 			// The bar where the design draws one: every preview that paints
 			// pieces is a state with a bar (the view says whether they show;
 			// Vault's wait for seeders draws the cache's, as approved).
-			if bar, want := get(m, "view", "bar", "mode"), strings.Contains(q, "debug_pieces="); (bar == "pieces") != want {
+			if bar, want := get(m, "view", "bar", "mode"), strings.Contains(q, "debug_pieces=") && !debugWhole[design]; (bar == "pieces") != want {
 				t.Errorf("?%s: bar %v", q, bar)
 			}
 		})

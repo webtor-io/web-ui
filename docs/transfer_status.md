@@ -357,8 +357,10 @@ viewer) a bar whose every cell is full is drawn as the divider too
 (`paintBar`, `view.preparing`): a link's whole file in the cache drew a
 finished bar right next to "waiting for data" under a player that never
 started (demo audit, 2026-12). A partial bar stays — the swarm filling the
-cache is what the wait is made of. A link draws its pieces in every state once one of them is complete
-(see "Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
+cache is what the wait is made of. A link draws its pieces once one of them
+is complete, until the whole file is in the cache: then the divider,
+whatever the key (owner 13.12: a whole cache reads as cached, the torrent's
+rule; see "Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
 `sparse`, `half`, `full`, `empty`).
 
 ## Caching: checking → caching / paused / no seeders
@@ -466,15 +468,36 @@ host is cut on the right with an ellipsis. The compact chain keeps its centred
 icon over the caption, no host (spec §11, 2026-12-05: centred and then flush
 right both read as crooked).
 
-**Piece bar** (spec §11, 2026-12-05). link-seeder's frame carries `pieces` in
-the seeder's format (`{position, complete, priority}`): the first frame of a
-stream every piece of the file (4 MiB each), the rest only those that changed;
-an evicted piece comes back `complete: false` and empties its cell
-(`pieceMap.apply`). They go through the same `pieceMap` as a seeder's, and
-`statusview` draws the bar for a link once at least one piece is complete
-(`Torrent.PiecesDone`), in the torrent's colours (`flow`), whatever the key:
-the chain, `source_cached`, `cached` (the whole file), the plan's keys and
-`source_unavailable` alike — where a torrent's whole state draws the divider.
+**Piece bar** (spec §11, 2026-12-05; the whole file, owner 2026-12-13).
+link-seeder's frame carries `pieces` in the seeder's format (`{position,
+complete, priority}`): the first frame of a stream every piece of the file
+(4 MiB each), the rest only those that changed; an evicted piece comes back
+`complete: false` and empties its cell (`pieceMap.apply`). They go through
+the same `pieceMap` as a seeder's, and `statusview` draws the bar for a link
+once at least one piece is complete (`Torrent.PiecesDone`), in the torrent's
+colours (`flow`), while the file is not whole in the cache: the chain,
+`source_cached`, the plan's keys and `source_unavailable` alike.
+
+The whole file in the cache draws the divider, whatever the key —
+`cached`, `cached_flow`, `cached_tier`, `tier` before the source confirmed
+its version, `source_unavailable` (owner 13.12: a whole cache reads as
+cached, the torrent's rule; until then a full cyan bar stood under
+"In cache"; design row `link_cached`). Whole is the state `cached`, the
+predicate that gives the cache's node its check and the badge "In cache"
+(`sourceNode`, `linkKey`), so the bar and the words cannot disagree
+(`TestBuild_LinkBarAgreesWithTheCacheCheck`). That state is the bytes:
+`resolveCachingState`, `completed >= total`. A chunk evicted takes
+`completed` below `total`: the next status is `caching` and draws the bar
+again; the client follows each message's `view.bar` and keeps its cells
+hidden in between. The pieces could say otherwise only on web-ui's side:
+link-seeder's `completed` is the bytes of the chunks its `pieces` call
+complete (the last one at its own length), but `pieceMap` only grows, and a
+source whose file got shorter leaves the old tail in it — the words and the
+bar go by the bytes (`TestStatsWatch_LinkBarFollowsTheBytes`). A copy in
+Vault is not `cached` and keeps its bar as before: the divider without
+link-seeder's frames (a stream opened once the copy is stored), the pieces
+while a stream opened during the copy still carries them.
+
 Pieces known but none complete keep the divider, as a torrent's
 `idle_torrent` does: a fresh link, or link-seeder with its cache off, which
 lists every chunk `complete: false` while it reads (controller's ruling,
@@ -491,11 +514,12 @@ Keys added after the approval (the 25 approved states are unchanged):
 | `source_cached` | badge, muted | a part of the file is ours (what was watched), nothing moves; muted, not "paused": a link has nothing to fetch on its own |
 | `source_unavailable` | badge, red | the source or the store refused (class `X-Link-Error`; thp's bare 403 is `blocked`); outranks the cache; reason after " · ", hint is the pre-check's text; with a viewer on the chain the origin node is red |
 
-Reused keys: `cached` / `cached_flow` (no source); `cached_tier` only at
-`state: "ok"`, otherwise `tier` ("up to N times"); `checking` only before the
-stream; `stalled` with the link's hint; `idle_torrent` (nothing cached, nothing
-moving: muted "Idle", as a torrent; design row `link_idle`); `status_unknown` with no hint (a
-torrent's says "torrent status").
+Reused keys: `cached` / `cached_flow` (no source; design row
+`link_cached`); `cached_tier` only at `state: "ok"`, otherwise `tier` ("up
+to N times"); `checking` only before the stream; `stalled` with the link's
+hint; `idle_torrent` (nothing cached, nothing moving: muted "Idle", as a
+torrent; design row `link_idle`); `status_unknown` with no hint (a torrent's
+says "torrent status").
 
 **A clip that keeps nothing** (ruling R13, 2026-12-06). link-seeder writes no
 chunk of a clip without a strong `ETag` (`link.kind` `clip`, `link.strong`

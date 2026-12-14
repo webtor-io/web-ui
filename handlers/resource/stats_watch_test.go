@@ -2,12 +2,15 @@ package resource
 
 import (
 	"context"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -339,6 +342,53 @@ func TestStatsWatch_LinkSourceRecovers(t *testing.T) {
 	// Nothing known of the cache: "unknown", not a muted «Ожидает».
 	if st := fresh.status(nil, nil, t0); st.sourceState != "blocked" || st.State != "unknown" {
 		t.Errorf("banned at open: %q %s", st.sourceState, st.State)
+	}
+}
+
+// A link's bar follows the bytes, as its words do: «В кэше» and the divider
+// once Completed reaches Total (the state "cached"), the bar back on the next
+// frame after a chunk is evicted (owner, 2026-12-13). At the source the bytes
+// and the pieces agree -- link-seeder's completed is the bytes of the chunks
+// its pieces call complete, the last one at its length -- but web-ui's piece
+// map only grows: a source whose file got shorter leaves its old tail there,
+// a piece the file no longer has. The words, and the bar, go by the bytes.
+func TestStatsWatch_LinkBarFollowsTheBytes(t *testing.T) {
+	loc := i18n.New(os.DirFS("../../locales")).Localizer("ru")
+	w, _, t0 := openLinkWatch(t)
+	var whole []testPiece // 25 chunks of 4 MiB: linkFrame's 100 MiB
+	for i := 0; i < 25; i++ {
+		whole = append(whole, testPiece{Position: i, Complete: true})
+	}
+	for i, c := range []struct {
+		name   string
+		mib    int
+		pieces []testPiece
+		want   string
+	}{
+		{"whole", 100, whole, "cached divider"},
+		{"a chunk evicted", 96, []testPiece{{Position: 3}}, "caching pieces"},
+		{"whole again", 100, []testPiece{{Position: 3, Complete: true}}, "cached divider"},
+		{"whole by the bytes, the map's old tail not complete", 100, []testPiece{{Position: 25}}, "cached divider"},
+	} {
+		at := t0.Add(time.Duration(i) * time.Second)
+		ev := linkFrame(c.mib, "ok", 0)
+		ev.Pieces = append(ev.Pieces, c.pieces...)
+		w.frame(ev, at)
+		st := w.status(nil, nil, at)
+		v := statusview.Build(statusview.Input{Lang: "ru", Loc: loc, Torrent: st.viewTorrent(false)})
+		if got := st.State + " " + v.Bar.Mode; got != c.want {
+			t.Errorf("%s: %s, want %s (pieces %d of %d)", c.name, got, c.want, st.PiecesDone, st.PiecesTotal)
+		}
+	}
+	// The other way round: every piece of the map complete, the bytes short
+	// -- «В кэше 99%», and the bar.
+	ev := linkFrame(100, "ok", 0)
+	ev.Completed--
+	ev.Pieces = append(ev.Pieces, testPiece{Position: 25, Complete: true})
+	w.frame(ev, t0.Add(10*time.Second))
+	st := w.status(nil, nil, t0.Add(10*time.Second))
+	if v := statusview.Build(statusview.Input{Lang: "ru", Loc: loc, Torrent: st.viewTorrent(false)}); st.State != "caching" || st.PiecesDone != st.PiecesTotal || v.Bar.Mode != "pieces" {
+		t.Errorf("every piece, the bytes short: %s, pieces %d of %d, bar %s", st.State, st.PiecesDone, st.PiecesTotal, v.Bar.Mode)
 	}
 }
 

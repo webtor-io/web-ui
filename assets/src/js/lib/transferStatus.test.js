@@ -439,13 +439,19 @@ test('the piece bar: cells made once, filled and pulsing from the message; the d
 });
 
 // A link's frames carry its pieces (spec §11): on its own page the bar in the
-// torrent's colours, under the chain and the badges alike, the refusal too.
-// link_idle keeps none: the divider, as a torrent's idle_torrent.
-test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
-    const idle = page(LINK_PAGE);
-    render(idle.refs, byDesign.link_idle);
-    assert.equal(idle.refs.bar.getAttribute('data-mode'), 'divider', 'link_idle');
-    const links = STATES.filter((s) => s.link && s.design !== 'link_idle');
+// torrent's colours, under the chain and the badges alike, the refusal too --
+// until the whole file is in the cache: then the divider, the refusal's too,
+// as a torrent's (owner, 2026-12-13), with the cells in the message. link_idle
+// keeps none: the divider, as a torrent's idle_torrent.
+test('a link\'s states draw the piece bar in the torrent\'s colours, a whole file the divider', () => {
+    const divider = ['link_idle', 'link_cached', 'source_unavailable_whole'];
+    for (const d of divider) {
+        const { refs } = page(LINK_PAGE);
+        render(refs, byDesign[d]);
+        assert.equal(refs.bar.getAttribute('data-mode'), 'divider', d);
+    }
+    assert.ok(byDesign.link_cached.status.pieces, 'the cells came, the view says divider');
+    const links = STATES.filter((s) => s.link && !divider.includes(s.design));
     assert.ok(links.some((s) => s.status.view.mode === 'badge') && links.some((s) => s.status.view.mode === 'chain'), 'both modes');
     for (const st of links) {
         const { refs } = page(LINK_PAGE);
@@ -454,6 +460,17 @@ test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
         assert.equal(refs.bar.getAttribute('data-tone'), 'flow', st.design);
         assert.equal(refs.cells.length, 256, st.design);
     }
+});
+
+// Whole, a chunk evicted, whole again -- one page, message after message, no
+// reload: the bar follows each message's view, the cells kept hidden between.
+test('a link\'s whole file evicted and whole again: divider, bar, divider', () => {
+    const { refs } = page(LINK_PAGE);
+    for (const [d, mode] of [['link_cached', 'divider'], ['source_cached', 'pieces'], ['link_cached', 'divider'], ['source_cached', 'pieces']]) {
+        render(refs, byDesign[d]);
+        assert.equal(refs.bar.getAttribute('data-mode'), mode, d);
+    }
+    assert.equal(refs.cells.length, 256);
 });
 
 // A player that never started (2026-12 audit): while the page prepares --
@@ -1089,7 +1106,7 @@ test('player cause: the other cause the view names for a wait, none for the cap 
         vaulting_only: '', vaulting_idle: '', vaulted_idle: '', vault_waiting: '', vault_failed: '',
         // A link's source: refusing is the source's wait (a plan would not end it); the rest is flow.
         source_caching: '', source_cached: '', source_unavailable: 'source_unavailable', source_unavailable_chain: 'source_unavailable',
-        source_unavailable_whole: 'source_unavailable', link_idle: '',
+        source_unavailable_whole: 'source_unavailable', link_idle: '', link_cached: '',
         // A link's copy in Vault: no wait of the viewer's.
         link_copying: '', link_copied: '', link_copy_failed: '',
     };

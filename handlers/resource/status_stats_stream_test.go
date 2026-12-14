@@ -540,31 +540,49 @@ func TestStatusStream_ClipWithoutAStrongETagDrawsNoCache(t *testing.T) {
 }
 
 // A link's frames that carry pieces draw them as a torrent's do (design
-// §11): the bar in the torrent's colours on the badge, the whole file and
-// the source's refusal included -- and nothing hatched, whatever a frame
-// says of a swarm: the source has the whole file.
+// §11): the bar in the torrent's colours on the badge while the file is not
+// whole -- and nothing hatched, whatever a frame says of a swarm: the source
+// has the whole file. The whole file is the divider and sends no pieces, its
+// source's refusal too (owner, 2026-12-13); a chunk evicted brings the bar
+// back on the next message, whole again takes it away -- one stream.
 func TestStatusStream_LinkPiecesDrawTheBar(t *testing.T) {
 	with := func(frame, extra string) string { return strings.TrimSuffix(frame, "}") + "," + extra + "}" }
 	half := `"pieces":[{"position":0,"complete":true,"priority":0},{"position":1,"complete":true,"priority":0},` +
 		`{"position":2,"complete":false,"priority":0},{"position":3,"complete":false,"priority":0}],` +
 		`"availability_known":true,"availability":0.5,"missing":[{"start":2,"end":4}],"wanted_missing":2`
 	rest := `"pieces":[{"position":2,"complete":true,"priority":0},{"position":3,"complete":true,"priority":0}]`
+	evicted := `"pieces":[{"position":3,"complete":false,"priority":0}]`
+	back := `"pieces":[{"position":3,"complete":true,"priority":0}]`
 	node := newFakeNode(t, nil, func(n *fakeNode) {
 		n.rid = linkPageID
 		n.stats = []statFrame{
 			{0, with(linkFrameJSON(50, "ok", 0), half)},
 			{2 * time.Second, with(linkFrameJSON(100, "ok", 0), rest)},
-			{4 * time.Second, linkFrameJSON(100, "unreachable", 0)},
+			{4 * time.Second, with(linkFrameJSON(75, "ok", 0), evicted)},
+			{6 * time.Second, with(linkFrameJSON(100, "ok", 0), back)},
+			{8 * time.Second, linkFrameJSON(100, "unreachable", 0)},
 		}
 	})
 	msgs := linkStream(t, node, nil)
-	for _, key := range []string{statusview.KeySourceCached, statusview.KeyCached, statusview.KeySourceUnavailable} {
-		m := until(t, msgs, 5*time.Second, key, func(m map[string]any) bool { return get(m, "view", "key") == key })
-		if get(m, "view", "bar", "mode") != "pieces" || get(m, "view", "bar", "tone") != "flow" || m["pieces"] == nil {
-			t.Errorf("%s: bar %v, pieces %v", key, get(m, "view", "bar"), m["pieces"])
+	for i, c := range []struct {
+		key string
+		bar bool
+	}{
+		{statusview.KeySourceCached, true},
+		{statusview.KeyCached, false},
+		{statusview.KeySourceCached, true}, // a chunk evicted
+		{statusview.KeyCached, false},
+		{statusview.KeySourceUnavailable, false}, // over the whole file
+	} {
+		m := until(t, msgs, 5*time.Second, c.key, func(m map[string]any) bool { return get(m, "view", "key") == c.key })
+		if c.bar && (get(m, "view", "bar", "mode") != "pieces" || get(m, "view", "bar", "tone") != "flow" || m["pieces"] == nil) {
+			t.Errorf("%d %s: bar %v, pieces %v, want the bar", i, c.key, get(m, "view", "bar"), m["pieces"])
+		}
+		if !c.bar && (get(m, "view", "bar", "mode") != "divider" || m["pieces"] != nil) {
+			t.Errorf("%d %s: bar %v, pieces %v, want the divider", i, c.key, get(m, "view", "bar"), m["pieces"])
 		}
 		if m["missing"] != nil {
-			t.Errorf("%s: hatched %v", key, m["missing"])
+			t.Errorf("%d %s: hatched %v", i, c.key, m["missing"])
 		}
 	}
 }
