@@ -165,7 +165,7 @@ test('a server from before `badge` (a rolling deploy, a rollback): the badge sta
     assert.deepEqual(snapshot(el), before, 'no badge made up from the state');
     assert.match(rowOf(RID2).style.backgroundImage, /71%/, 'the fill still moves');
     const icon = rowOf(RID2).querySelector('[data-vault-progress-icon]');
-    sources[1].message({ state: 'vaulted', progress: 100, label: 'В Vault' });
+    sources[1].message({ state: 'vaulted', progress: 100, label: 'Хранится в Vault' });
     assert.deepEqual(snapshot(el), snapshot(savedPill()), 'the finished pledge\'s pill, not dots for good');
     assert.equal(badgeOf(RID2), el, 'still the same element');
     assert.equal(icon.classList.contains('vault-pulse'), false);

@@ -8,6 +8,7 @@ import (
 	"github.com/pkg/errors"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/torrent-store/links"
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/uploads"
 )
 
@@ -34,6 +35,9 @@ type VaultPledgeAddForm struct {
 	// button.
 	UploadEmpty      bool
 	UploadIncomplete bool
+	// StoredByOthers: the modal says, before the click, that the resource is
+	// already stored and what the viewer's own pledge adds (storedByOthers).
+	StoredByOthers bool
 }
 
 // Link: the pledge is a link's, whose modal says what its Vault copy is
@@ -53,6 +57,16 @@ func uploadPledgeState(r *ra.ResourceResponse) (empty, incomplete bool) {
 		return true, false
 	}
 	return false, r.Reserved != nil && *r.Reserved > r.Size
+}
+
+// storedByOthers: r is stored in Vault now, held by other people's pledges,
+// and the viewer has none on it (mine) -- the only state in which
+// vault.storedByOthers is true. Not while it is still being saved (funded,
+// not vaulted: "already stored" would be false), not once no pledge holds it
+// (vaulted, not funded: "even if others remove theirs" would be), not with a
+// pledge of the viewer's, funded or not (it is in their Vault already).
+func storedByOthers(r *vaultModels.Resource, mine *vaultModels.Pledge) bool {
+	return r != nil && r.Vaulted && r.Funded && mine == nil
 }
 
 type VaultButton struct {
@@ -123,6 +137,7 @@ func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, priva
 			if pledge != nil {
 				vaultForm.FrozenFor = s.vault.FrozenFor(pledge)
 			}
+			vaultForm.StoredByOthers = storedByOthers(resource, pledge)
 		}
 	}
 

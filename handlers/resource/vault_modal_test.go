@@ -36,7 +36,8 @@ func vaultModal(t *testing.T) *template.Template {
 func renderModal(t *testing.T, tpl *template.Template, lang string, d *GetData) string {
 	t.Helper()
 	var b bytes.Buffer
-	ctx := &w.Context{Lang: lang, Path: "/" + intentHash}
+	// The page's context, as get.html passes it: its data is the page's.
+	ctx := &w.Context{Lang: lang, Path: "/" + intentHash, Data: d}
 	if err := tpl.ExecuteTemplate(&b, "vault/pledge-modal", &w.CtxData{Ctx: ctx, Data: d}); err != nil {
 		t.Fatalf("execute: %v", err)
 	}

@@ -228,6 +228,53 @@ it is in the document (`started: true`) or by the next render's
 `async:<name>` event. What renders the view again that early is not known:
 the count says how often, and on which script.
 
+## Save to Vault on a stored resource
+
+`vault-clicked` and `vault-clicked-anonymous` (the header's Save to Vault
+button and, `location=status`, the status hint's link) and
+`vault-store-confirmed` (the modal's Store button) carry `stored` since the
+deploy of web-ui PR #177 (start a window after it: earlier events have no
+`stored` and would read as failed reads): whether the page found the resource already in Vault when it was
+rendered (`GetData.VaultStored`, `handlers/resource`).
+
+- `stored=1`: the Vault row is vaulted or funded — the badge next to the
+  button said "Stored in Vault" or "Vaulting N%" (ru «Хранится в Vault»,
+  «Сохраняется N%»). A vaulted row whose pledges are gone (expiring) is `1`
+  too: the badge says stored.
+- `stored=0`: no row, or neither.
+- no `stored`: nothing was read — no Vault on the instance, or the read
+  failed. Not a `0`.
+
+The read is the one the status badge makes for every viewer
+(`prepareInitialStatus`), anonymous ones included: no read of its own.
+"At render": a page left open while someone else pledges keeps its value.
+The status hint's link shows only on states with pieces nobody has, which a
+funded resource never reaches, so its `stored` is `0` but for a page that
+was rendered stored and lost its funding before the click.
+`vault-supporting-clicked` (the viewer's own pledge holds it) has none.
+
+The modal says "Already stored in Vault…" (`vault.storedByOthers`) on a
+narrower set than `stored=1`: vaulted and funded, no pledge of the viewer's
+(`docs/vault.md` "Stored by other people's pledges"). Its share of the
+confirms is not separable from the events alone. `event_data` filtered by
+the same window, as above:
+
+```sql
+WITH ev AS MATERIALIZED (
+  SELECT event_id, event_name, session_id FROM website_event
+  WHERE website_id = '<website>' AND event_type = 2
+    AND created_at >= '<from>' AND created_at < '<to>'
+    AND event_name IN ('vault-clicked', 'vault-clicked-anonymous', 'vault-store-confirmed')),
+d AS MATERIALIZED (
+  SELECT website_event_id, string_value FROM event_data
+  WHERE created_at >= '<from>' AND created_at < '<to>'
+    AND data_key = 'stored' AND website_event_id IN (SELECT event_id FROM ev))
+SELECT ev.event_name, d.string_value AS stored, count(*) AS events,
+       count(DISTINCT ev.session_id) AS sessions
+FROM ev LEFT JOIN d ON d.website_event_id = ev.event_id
+GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and

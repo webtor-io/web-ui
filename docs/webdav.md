@@ -74,9 +74,8 @@ round-trippable paths. Below `PrefixDirectory` (all in `services/libfs`):
 
 - `RootDirectory` — the virtual top-level dirs: `all`, `collections`,
   `movies`, `series`, `torrents`, listed sorted (it was map order).
-  `collections` is WebDAV's alone for now: `libfs.New` adds it only for the
-  `webdav` source, so S3 (which mounts the same tree) shows no bucket it
-  cannot write yet (`TestS3HasNoCollections`). Deeper paths route to a child
+  S3 mounts the same five as buckets (`TestS3HasCollections`; docs/s3.md,
+  "Collections"). Deeper paths route to a child
   by name; COPY and MOVE are routed by the roots of the source and the
   destination (the matrix below), anything else between roots is a 403.
 - `ContentDirectory` — library-backed (`all`/`movies`/`series`); lists the
@@ -100,6 +99,9 @@ round-trippable paths. Below `PrefixDirectory` (all in `services/libfs`):
   `ReadDir`, `Open`, `Create`, `RemoveAll`, `Mkdir`, `Copy`, `Move`;
   `path=…`, `dest=…`, `files=…`). This is how to see what a client actually
   requested in prod: `kubectl logs` and grep `msg="read dir"`, `msg=copy`.
+  A refusal the client asked for (any 4xx: a stat of a name that does not
+  exist yet, rclone's MKCOL of an item already in a collection) is logged at
+  `level=warning`, a server fault at `level=error`.
 
 `PrefixDirectory` strips the alias from a COPY or MOVE's `Destination` with
 the same split: a Destination without the separator is a 400, one under

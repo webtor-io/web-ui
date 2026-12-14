@@ -49,6 +49,7 @@ func TestCopyObjectOntoTakenNameIs412(t *testing.T) {
 		}
 	}
 	h := New(libfs.New(pgtest.CS(t, db), nil, nil, "s3"), testSecret, "/s3")
+	h.RenameBucket = libfs.RootTorrents
 	var copies atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Amz-Copy-Source") != "" {
@@ -76,5 +77,28 @@ func TestCopyObjectOntoTakenNameIs412(t *testing.T) {
 	}
 	if got := strings.Join(names, ","); got != "Solo,Twin" {
 		t.Errorf("library names %s, want Solo,Twin", got)
+	}
+}
+
+// A refusal's reason reaches the client: it says what to do instead (the key
+// a copy wants, the name a collection refused). 409 and 501 keep their
+// status, where they were a 500 the SDKs retry.
+func TestErrorFromVFSStatuses(t *testing.T) {
+	for _, tc := range []struct {
+		err     error
+		status  int
+		code    string
+		message string
+	}{
+		{vfs.HTTPErrorf(http.StatusForbidden, "copy from all/"), http.StatusForbidden, ErrCodeAccessDenied, "copy from all/"},
+		{vfs.NewHTTPError(http.StatusForbidden, nil), http.StatusForbidden, ErrCodeAccessDenied, "Access Denied"},
+		{vfs.HTTPErrorf(http.StatusBadRequest, "the destination is x"), http.StatusBadRequest, ErrCodeInvalidRequest, "the destination is x"},
+		{vfs.HTTPErrorf(http.StatusConflict, "no collection"), http.StatusConflict, ErrCodeConflict, "no collection"},
+		{vfs.NewHTTPError(http.StatusNotImplemented, nil), http.StatusNotImplemented, ErrCodeNotImplemented, "Not Implemented"},
+	} {
+		e := errorFromVFS(tc.err, false)
+		if e.Status != tc.status || e.Code != tc.code || e.Message != tc.message {
+			t.Errorf("%v: %d %s %q, want %d %s %q", tc.err, e.Status, e.Code, e.Message, tc.status, tc.code, tc.message)
+		}
 	}
 }

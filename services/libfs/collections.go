@@ -456,14 +456,18 @@ func (s *CollectionsDirectory) folderOf(ctx context.Context, rows []*models.Libr
 
 // RemoveAll takes an item out of a collection (collections/C/I) or deletes
 // a collection (collections/C); the library rows stay either way. A file of
-// an item cannot leave on its own: an item is the whole row.
-func (s *CollectionsDirectory) RemoveAll(ctx context.Context, path string, _ *vfs.RemoveAllOptions) error {
+// an item cannot leave on its own: an item is the whole row. With
+// opts.WholeItem (S3) a path inside an item names the item.
+func (s *CollectionsDirectory) RemoveAll(ctx context.Context, path string, opts *vfs.RemoveAllOptions) error {
 	segs, err := segments(path)
 	if err != nil {
 		return err
 	}
 	if len(segs) > 2 {
-		return vfs.HTTPErrorf(http.StatusForbidden, "an item leaves a collection whole: delete its folder (rclone purge remote:collections/%s/%s)", segs[0], segs[1])
+		if opts == nil || !opts.WholeItem {
+			return vfs.HTTPErrorf(http.StatusForbidden, "an item leaves a collection whole: delete its folder (rclone purge remote:collections/%s/%s)", segs[0], segs[1])
+		}
+		path = "/" + segs[0] + "/" + segs[1]
 	}
 	p, err := s.locate(ctx, path)
 	if err != nil {
@@ -525,8 +529,9 @@ func (s *CollectionsDirectory) sourceItem(ctx context.Context, path string) (*mo
 // 2026-12-12, against RFC 4918: a drag in Cyberduck and `rclone move` then
 // add without a byte moved). dest must be where the item is or will be:
 // collections/C/<its name in C>/<the same path inside it>. Already in C:
-// 204, or 412 under "Overwrite: F".
-func (s *CollectionsDirectory) add(ctx context.Context, from itemSource, src, dest string, noOverwrite bool) (bool, error) {
+// 204, or 412 under "Overwrite: F". No C: 409, or with makeCollection C is
+// made once dest is right (a new collection is empty: I has its bare name).
+func (s *CollectionsDirectory) add(ctx context.Context, from itemSource, src, dest string, noOverwrite, makeCollection bool) (bool, error) {
 	row, rest, err := from.sourceItem(ctx, src)
 	if err != nil {
 		return false, err
@@ -543,17 +548,21 @@ func (s *CollectionsDirectory) add(ctx context.Context, from itemSource, src, de
 	switch {
 	case len(d.segs) < 2:
 		return false, vfs.HTTPErrorf(http.StatusForbidden, "an item goes into collections/<collection>/<item>")
-	case d.c == nil:
+	case d.c == nil && !makeCollection:
 		return false, vfs.HTTPErrorf(http.StatusConflict, "there is no collection %q: create it first", d.segs[0])
 	}
-	if from == itemSource(s) {
+	cName := d.segs[0]
+	if d.c != nil {
+		cName = d.c.Name
+	}
+	if from == itemSource(s) && d.c != nil {
 		if ss, _ := segments(src); collectionKey(ss[0]) == d.c.NameKey {
 			return false, vfs.HTTPErrorf(http.StatusForbidden, "%q is in %q already", d.segs[1], d.c.Name)
 		}
 	}
 	name, member := nameIn(d.items, row)
 	if itemKey(d.segs[1]) != itemKey(name) || norm.NFC.String(d.rest) != norm.NFC.String(rest) {
-		return false, vfs.HTTPErrorf(http.StatusBadRequest, "an item keeps its name and its paths: the destination is collections/%s/%s%s", d.c.Name, name, rest)
+		return false, vfs.HTTPErrorf(http.StatusBadRequest, "an item keeps its name and its paths: the destination is collections/%s/%s%s", cName, name, rest)
 	}
 	if member {
 		if noOverwrite {
@@ -564,6 +573,16 @@ func (s *CollectionsDirectory) add(ctx context.Context, from itemSource, src, de
 	db, uID, err := s.user(ctx)
 	if err != nil {
 		return false, err
+	}
+	if d.c == nil {
+		c, created, err := models.CreateCollection(ctx, db, uID, d.segs[0])
+		if err != nil {
+			return false, nameError(err)
+		}
+		if created {
+			metrics.CollectionOp(s.surface, "create")
+		}
+		d.c = c
 	}
 	n, err := models.AddCollectionItems(ctx, db, uID, d.c.ID, []string{row.ResourceID})
 	if err != nil {

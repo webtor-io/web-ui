@@ -52,7 +52,11 @@ const (
 	LibraryUploads                     // uploads of any kind
 	LibraryLinks                       // media links
 	LibraryClips                       // links that are clips
-	LibraryOther                       // neither a clip nor a movie nor a series
+	// LibraryOther: neither a clip nor a movie nor a series. The JSON API's
+	// type=other lists it too and promised it never narrows for all of /v1
+	// (docs/api.md): when the site's Other narrows (design §3.8, Audio), the
+	// API gets a kind of its own instead.
+	LibraryOther
 )
 
 // isClip, hasMovie and hasSeries are the Media predicates of the library row
@@ -73,6 +77,32 @@ func hasMovie(a string) string {
 
 func hasSeries(a string) string {
 	return "EXISTS (SELECT 1 FROM series hs WHERE hs.resource_id = " + a + ".resource_id)"
+}
+
+// The Media sections of a row, as mediaExpr names them.
+const (
+	MediaMovie  = "movie"
+	MediaSeries = "series"
+	MediaClip   = "clip"
+	MediaOther  = "other"
+)
+
+// mediaExpr names the one Media section the row aliased a is in, by the same
+// predicates and in the same priority as the tabs select it: the JSON API's
+// item.media can then never disagree with its type=clips|other or with the
+// site (design library-collections-2026-12-12 §3.2).
+//
+// For a select list, wrapped in a scalar subquery fenced with OFFSET 0, as
+// hasPicture is and for the same reason: bare, Postgres turned the EXISTS
+// into hashes of the whole movie, series and torrent_resource tables. On a
+// pgtest database (50k resources, 15k movies, 5k series; one run) labels of
+// 100 rows took 36 ms bare, a full scan of movie among it, and 8 ms
+// wrapped, three index probes a row; of 1,000 rows 59 and 40 ms.
+func mediaExpr(a string) string {
+	return "(SELECT CASE WHEN " + isClip(a) + " THEN '" + MediaClip + "'" +
+		" WHEN " + hasMovie(a) + " THEN '" + MediaMovie + "'" +
+		" WHEN " + hasSeries(a) + " THEN '" + MediaSeries + "'" +
+		" ELSE '" + MediaOther + "' END OFFSET 0)"
 }
 
 // hasPicture: GET /lib/poster/<id>/<w>.jpg finds a picture for the row
@@ -374,6 +404,35 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCo
 		return nil, errors.Wrap(err, "failed to count library sections")
 	}
 	return &c, nil
+}
+
+// LibraryLabels is what the JSON API tells of a library row beside the row:
+// its Media section (mediaExpr) and the ids of the user's collections that
+// hold it, by name key.
+type LibraryLabels struct {
+	ResourceID  string
+	Media       string
+	Collections []string `pg:",array"`
+}
+
+// GetLibraryLabels labels those of rIDs that are rows of the user's library,
+// by resource ID, in one query: a page of the API's list, or one item. An ID
+// outside the library has no labels.
+func GetLibraryLabels(ctx context.Context, db *pg.DB, uID uuid.UUID, rIDs []string) (map[string]*LibraryLabels, error) {
+	var rows []*LibraryLabels
+	_, err := db.QueryContext(ctx, &rows, `SELECT l.resource_id, `+mediaExpr("l")+` AS media,
+		ARRAY(SELECT ci.collection_id::text FROM collection_item ci JOIN collection c ON c.collection_id = ci.collection_id
+			WHERE ci.user_id = l.user_id AND ci.resource_id = l.resource_id ORDER BY c.name_key) AS collections
+		FROM library l
+		WHERE l.user_id = ? AND l.resource_id = ANY(?::text[])`, uID, pg.Array(rIDs))
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to label library rows")
+	}
+	m := make(map[string]*LibraryLabels, len(rows))
+	for _, r := range rows {
+		m[r.ResourceID] = r
+	}
+	return m, nil
 }
 
 // GetLibraryTorrentsList lists the user's rows of a kind for the JSON API,

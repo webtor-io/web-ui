@@ -214,7 +214,7 @@ type Node struct {
 	// "Torrent cache";
 	// Short the number in the phone pill ("31", "61%", "?").
 	Caption string `json:"caption"`
-	Value   string `json:"value,omitempty"` // "31 seeders", "61%", "saved", "?"
+	Value   string `json:"value,omitempty"` // "31 seeders", "61%", "stored", "?"
 	Short   string `json:"short,omitempty"`
 	Tone    string `json:"tone,omitempty"` // "" | cached | vault | err | warn
 	Dim     bool   `json:"dim,omitempty"`
@@ -930,7 +930,7 @@ func availPct(a float64) int {
 // sourceNode is the chain's middle node: the cache (owner, 2026-09-25: "Рой
 // ▸ Кэш ▸ Вы", not the brand) with its share of the torrent, the check once
 // the whole torrent is there; or Vault, with its share while the torrent is
-// saved to it, "saved" once it is.
+// saved to it, "stored" once it is (the badge's verb, owner 2026-12-13).
 func (b *builder) sourceNode() Node {
 	t := b.in.Torrent
 	// A torrent's share is of the whole torrent, not of the file watched
