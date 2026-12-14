@@ -29,6 +29,17 @@ readers, CORS for browser callers and 429 documentation on every endpoint:
 shaped), confirmation page at `/device`, per-device keys with revocation from
 the profile. See [api.md](api.md#device-authorization).
 
+## Built (2026-12-13): library sections and collections
+
+Design library-collections-2026-12-12, phase 5 (§5.4), additive inside `/v1`:
+`type` takes the site's eight sections (`torrents`, `uploads`, `links`,
+`clips`, `other` beside `all`, `movies`, `series`), every library item carries
+`source`, `media` and `collections`, and six endpoints manage collections
+(`/collections`, `/collections/{id}`, `/collections/{id}/items`), with
+`GET /library?collection=`. No new scope or error code. See
+[api.md](api.md#collections). Not deployed yet at the time of writing; then
+api-sdk-go v0.6.0 and webtor-cli v1.14.0 (design §5.5, §5.6).
+
 ## Now (next up)
 
 ### Completion callbacks

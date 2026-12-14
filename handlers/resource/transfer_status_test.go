@@ -161,9 +161,13 @@ func txStates(t *testing.T) []txState {
 		{design: "source_unavailable", torrent: link("caching", 43, 0, "unreachable"), viewer: zero},
 		// Not a row of the design: the same refusal with the viewer waiting (red source on the chain).
 		{design: "source_unavailable_chain", torrent: link("caching", 43, 0, "unreachable"), viewer: stalled},
-		// Nor this: the whole file kept, its source gone -- the bar still
-		// drawn (spec §11), where a torrent's whole one is the divider.
+		// Nor this: the whole file kept, its source gone -- the divider, as
+		// for any whole cache (owner, 2026-12-13).
 		{design: "source_unavailable_whole", torrent: link("cached", 100, 0, "gone"), viewer: zero},
+		// The whole file kept, its pieces known: «В кэше» and the divider.
+		{design: "link_cached", torrent: link("cached", 100, 0, "ok"), viewer: zero},
+		// Nothing moves, nothing kept: the torrent's "Idle" (no pieces, the divider).
+		{design: "link_idle", torrent: statusview.Torrent{Link: true, Host: "files.example.org", State: "idle", SourceState: "ok"}, viewer: zero},
 		// A link's copy in Vault (url-import Э3).
 		{design: "link_copying", torrent: link("vaulting", 40, 0, "ok"), viewer: zero},
 		{design: "link_copied", torrent: func() statusview.Torrent { tr := link("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), viewer: zero},

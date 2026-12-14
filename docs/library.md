@@ -410,9 +410,11 @@ is a whole row: a torrent, an upload or a link, never one file of it
 Free on the site for every signed-in user, 100 collections at most. No
 sharing of any kind: no link to a collection, no public page; someone
 else's collection is a 404 like one that does not exist. Built in Phase 2:
-the data, the site, the export and the metric. WebDAV's `collections/`
-(Phase 3), S3's bucket (Phase 4) and the JSON API (Phase 5) are not, and no
-route of theirs knows collections yet.
+the data, the site, the export and the metric; in Phase 3 WebDAV's
+`collections/` (docs/webdav.md, "Collections"); in Phase 4 S3's
+`collections` bucket, the same tree (docs/s3.md, "Collections"); in Phase 5
+the JSON API's `/collections` and `GET /library?collection=` (docs/api.md,
+"Collections").
 
 ### The data
 
@@ -448,8 +450,12 @@ route of theirs knows collections yet.
   collection; says how many were new), `RemoveCollectionItems`,
   `CollectionsOf` (the ticks of the resource page's menu), `GetCollectionRows`
   (`GetLibraryRows` of one collection, `HasPicture` included; "added" is
-  when the row was put in the collection) and `ListAllCollectionItems`
-  (every item of the user, for the export).
+  when the row was put in the collection), `GetCollectionItems` (the same
+  with `AddedAt` and without pictures, for WebDAV), `MoveCollectionItem`
+  (out of one collection and into another in one transaction, WebDAV's
+  MOVE) and `ListAllCollectionItems` (every item of the user, for the
+  export). `AddCollectionItems` and `RemoveCollectionItems` take a `*pg.DB`
+  or a `*pg.Tx`.
 - Tests: `models/collection_test.go` (`TestCollectionName`: every rule;
   `TestCollections`: create and its limit, rename keeps items, rows and
   sorts, another user's collection never reachable and its items never
@@ -472,7 +478,7 @@ today is this.
 | One's own upload | can be put in, from its resource page (its library button's menu has no removal, but has the collections) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
 | A new version of a link | the item keeps the old ID, as the library does | — |
 | A collection deleted | only its items | `collection_item_collection_fk` |
-| Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows` |
+| Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows`, WebDAV's `TestWebDAVCollections` |
 
 An item needs its library row (the foreign key, and `AddCollectionItems`
 joins the user's library), so a collection reaches nothing its owner could
@@ -493,8 +499,9 @@ them), and the menu is the only way to see, rename or delete them.
   close it (`data-demo-menu`, `lib/demoMenu.js`, wired by `app/layout.js`
   for every page): left open, its panel lay over the next rows' `⋯`.
   Delete says first that the items stay in the library. With none: an empty state saying what collections
-  are. It does not mention WebDAV's `collections/` folder of design §5.1:
-  WebDAV comes in Phase 3, and until then the line would be false.
+  are and, where WebDAV is on (`IndexData.WebDAV`, not `--disable-webdav`),
+  that WebDAV's `collections/` folder stays empty until a collection is made
+  (design §5.1).
 - **One collection**, `/lib/collections?c=<id>`: its rows through
   `library/list` and `torrent_list`, as a row tab lists them, sorted by
   "added" (when the row was put in the collection) or by name. Row 2 of the
@@ -590,8 +597,11 @@ them), and the menu is the only way to see, rename or delete them.
   (`services/metrics`, docs/metrics.md): `list` per view of the list or
   of one collection, `create` (also by a new name in "To collection"),
   `rename`, `delete`, `add`, `remove`, counted on success only. All six
-  series exist at 0 from the start (`TestCollectionOpsExistAtZeroAndAreBounded`). WebDAV, S3 and the API add their
-  `surface` when they come. Design §5.7 wants it for the Stremio trigger
+  series exist at 0 from the start (`TestCollectionOpsExistAtZeroAndAreBounded`). WebDAV counts as
+  `surface="webdav"` (docs/webdav.md, "Collections"), with `put_denied` for a
+  PUT it refuses in `collections/`, S3 as `surface="s3"` (docs/s3.md,
+  "Collections"), the JSON API as `surface="api"` (docs/api.md,
+  "Collections"). Design §5.7 wants it for the Stremio trigger
   and for WebDAV's GET+PUT decision, which `webui_http_requests_total`
   cannot tell apart.
 - Tests: `handlers/library/collections_test.go` (someone else's

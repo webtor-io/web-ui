@@ -12,11 +12,14 @@ import (
 // so an empty body with the right status is not enough.
 const (
 	ErrCodeAccessDenied         = "AccessDenied"
+	ErrCodeBucketAlreadyOwned   = "BucketAlreadyOwnedByYou"
+	ErrCodeConflict             = "Conflict"
 	ErrCodeNoSuchBucket         = "NoSuchBucket"
 	ErrCodeNoSuchKey            = "NoSuchKey"
 	ErrCodeInvalidRequest       = "InvalidRequest"
 	ErrCodeInvalidArgument      = "InvalidArgument"
 	ErrCodeMethodNotAllowed     = "MethodNotAllowed"
+	ErrCodePreconditionFailed   = "PreconditionFailed"
 	ErrCodeNotImplemented       = "NotImplemented"
 	ErrCodeInternalError        = "InternalError"
 	ErrCodeInvalidAccessKey     = "InvalidAccessKeyId"
@@ -103,14 +106,30 @@ func errorFromVFS(err error, bucketOnly bool) *Error {
 		}
 		return newError(http.StatusNotFound, ErrCodeNoSuchKey, "The specified key does not exist", err)
 	case http.StatusForbidden:
-		return newError(http.StatusForbidden, ErrCodeAccessDenied, "Access Denied", err)
+		return newError(http.StatusForbidden, ErrCodeAccessDenied, reason(he, "Access Denied"), err)
 	case http.StatusBadRequest, http.StatusUnprocessableEntity: // S3 has no 422
-		return newError(http.StatusBadRequest, ErrCodeInvalidRequest, "Invalid Request", err)
+		return newError(http.StatusBadRequest, ErrCodeInvalidRequest, reason(he, "Invalid Request"), err)
 	case http.StatusMethodNotAllowed:
 		return newError(http.StatusMethodNotAllowed, ErrCodeMethodNotAllowed, "The specified method is not allowed against this resource", err)
+	case http.StatusConflict:
+		return newError(http.StatusConflict, ErrCodeConflict, reason(he, "Conflict"), err)
+	case http.StatusPreconditionFailed: // CopyObject in torrents/ onto a taken name
+		return newError(http.StatusPreconditionFailed, ErrCodePreconditionFailed, "At least one of the preconditions you specified did not hold", err)
+	case http.StatusNotImplemented:
+		return newError(http.StatusNotImplemented, ErrCodeNotImplemented, reason(he, "Not Implemented"), err)
 	default:
 		return newError(http.StatusInternalServerError, ErrCodeInternalError, "We encountered an internal error", err)
 	}
+}
+
+// reason is the tree's own words for a refusal, which say what to do instead
+// (the name a collection refused, the key a copy wants), else fallback. The
+// tree words its refusals for the client: WebDAV sends them as they are.
+func reason(he *vfs.HTTPError, fallback string) string {
+	if he.Err == nil {
+		return fallback
+	}
+	return he.Err.Error()
 }
 
 // errorResponse is the S3 error document. Amazon sends it for every failed

@@ -409,4 +409,39 @@ func TestCollections(t *testing.T) {
 			t.Errorf("delete twice: %v, want not found", err)
 		}
 	})
+
+	// WebDAV's MOVE between collections: out of one and into the other, or
+	// neither. An item that is not in the first (taken out meanwhile) adds
+	// nothing to the second.
+	t.Run("move between collections", func(t *testing.T) {
+		uid := createTestUser(t, db, "coll-move@example.com")
+		collectionRow(t, db, uid, r1, "Film", now)
+		collectionRow(t, db, uid, r2, "Show", now)
+		a := mustCreateCollection(t, db, uid, "A")
+		b := mustCreateCollection(t, db, uid, "B")
+		mustAdd(t, db, uid, a.ID, r1)
+		mustAdd(t, db, uid, b.ID, r2)
+		if added, err := MoveCollectionItem(ctx, db, uid, a.ID, b.ID, r1); err != nil || !added {
+			t.Fatalf("move: added %v, %v", added, err)
+		}
+		if got := itemCounts(t, db, uid); !reflect.DeepEqual(got, map[string]int{"A": 0, "B": 2}) {
+			t.Errorf("after the move: %v", got)
+		}
+		if added, err := MoveCollectionItem(ctx, db, uid, a.ID, b.ID, r2); !errors.Is(err, ErrCollectionNotFound) || added {
+			t.Errorf("move of an item not in the source: added %v, %v; want not found", added, err)
+		}
+		if _, err := MoveCollectionItem(ctx, db, uid, b.ID, a.ID, r2); err != nil {
+			t.Fatal(err)
+		}
+		mustAdd(t, db, uid, b.ID, r2)
+		if added, err := MoveCollectionItem(ctx, db, uid, a.ID, b.ID, r2); err != nil || added {
+			t.Errorf("move onto a member: added %v, %v; want taken out of A only", added, err)
+		}
+		if got := itemCounts(t, db, uid); !reflect.DeepEqual(got, map[string]int{"A": 0, "B": 2}) {
+			t.Errorf("after the moves: %v", got)
+		}
+		if n := countRows(t, db, `SELECT count(*) FROM library WHERE user_id = ?`, uid); n != 2 {
+			t.Errorf("%d library rows, want 2", n)
+		}
+	})
 }

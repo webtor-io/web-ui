@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"net/url"
-	"path/filepath"
 	"strings"
 
 	"github.com/anacrolix/torrent/metainfo"
@@ -112,7 +111,15 @@ func (s *TorrentLibraryDirectory) RemoveAll(ctx context.Context, name string, op
 	return s.removeFromLibrary(ctx, l)
 }
 
+// Move renames a .torrent inside torrents/: dest is a name there, not a
+// path (a nested one was cut to its base name, and the row renamed whatever
+// the destination), and not the name of another row (two rows of one name,
+// one of them out of reach by it).
 func (s *TorrentLibraryDirectory) Move(ctx context.Context, name, dest string, options *vfs.MoveOptions) (bool, error) {
+	to := torrentToName(dest)
+	if to == "" || strings.Contains(to, "/") {
+		return false, vfs.HTTPErrorf(403, "a .torrent is renamed inside torrents/ only")
+	}
 	ls, err := s.getLibraryByName(ctx, torrentToName(name))
 	if err != nil {
 		return false, err
@@ -120,7 +127,20 @@ func (s *TorrentLibraryDirectory) Move(ctx context.Context, name, dest string, o
 	if ls == nil {
 		return false, vfs.NewHTTPError(404, errors.New("file not found"))
 	}
-	ls.Name = torrentToName(filepath.Base(dest))
+	other, err := s.getLibraryByName(ctx, to)
+	if err != nil {
+		return false, err
+	}
+	// ponytail: check, then update, no lock and no unique (user_id, name):
+	// two renames onto one free name at once both pass. Nothing else keeps
+	// names unique either (an add of a torrent of a taken name, the API's
+	// rename), so a lock here alone buys nothing; a per-user
+	// models.AdvisoryXactLock around every writer of library.name when
+	// names are to be unique.
+	if other != nil && other.ResourceID != ls.ResourceID {
+		return false, vfs.HTTPErrorf(412, "%s.torrent exists", to)
+	}
+	ls.Name = to
 	err = s.updateLibraryName(ctx, ls)
 	if err != nil {
 		return false, err

@@ -165,7 +165,7 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"kind", "hls", "headers", "paid"}),
 		collections: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "collection_ops_total",
-			Help: "Operations on collections that succeeded, by surface (CollectionSurfaces: site) and op (CollectionOps: list = a view of the list or of one collection, create = a new collection, rename, delete, add = items put in one, remove = items taken out of one; other = anything else).",
+			Help: "Operations on collections that succeeded, by surface (CollectionSurfaces: site, webdav, s3, api) and op (CollectionOps: list = a view of the list or of one collection, create = a new collection, rename, delete, add = items put in one, remove = items taken out of one, put_denied = a WebDAV or S3 PUT of bytes refused in collections/ before its body was read; other = anything else).",
 		}, []string{"surface", "op"}),
 	}
 	for _, sf := range CollectionSurfaces {
@@ -601,13 +601,18 @@ func StremioStream(kind string, hls, headers, paid bool) {
 }
 
 // The surfaces and operations of collections (design
-// library-collections-2026-12-12 §5.7), closed sets. Only the site is
-// built; WebDAV, S3 and the API add their surface when they come.
-const CollectionSurfaceSite = "site"
+// library-collections-2026-12-12 §5.7), closed sets. The site, WebDAV,
+// S3 and the JSON API are built.
+const (
+	CollectionSurfaceSite   = "site"
+	CollectionSurfaceWebDAV = "webdav"
+	CollectionSurfaceS3     = "s3"
+	CollectionSurfaceAPI    = "api"
+)
 
 var (
-	CollectionSurfaces = []string{CollectionSurfaceSite}
-	CollectionOps      = []string{"list", "create", "rename", "delete", "add", "remove"}
+	CollectionSurfaces = []string{CollectionSurfaceSite, CollectionSurfaceWebDAV, CollectionSurfaceS3, CollectionSurfaceAPI}
+	CollectionOps      = []string{"list", "create", "rename", "delete", "add", "remove", "put_denied"}
 )
 
 // CollectionOp counts one operation on collections that succeeded; a

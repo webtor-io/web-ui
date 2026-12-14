@@ -32,7 +32,8 @@ endpoint = {{ .Data.S3Endpoint }}
 access_key_id = &lt;access key&gt;
 secret_access_key = &lt;secret key&gt;
 region = us-east-1
-force_path_style = true</code></pre>
+force_path_style = true
+copy_cutoff = 1T</code></pre>
 
     <p class="text-[1.05rem] text-w-sub leading-relaxed mb-4">{{ tHTML $.Lang "instructions.s3.rcloneUsage" }}</p>
 
@@ -51,6 +52,7 @@ force_path_style = true</code></pre>
         <li>{{ tHTML $.Lang "instructions.s3.bucketAll" }}</li>
         <li>{{ tHTML $.Lang "instructions.s3.bucketMovies" }}</li>
         <li>{{ tHTML $.Lang "instructions.s3.bucketSeries" }}</li>
+        <li>{{ tHTML $.Lang "instructions.s3.bucketCollections" }}</li>
     </ul>
 
     <div class="bg-base-300/50 border border-w-line rounded-xl p-4 mt-6 text-sm text-w-sub">

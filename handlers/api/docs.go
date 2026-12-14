@@ -61,6 +61,8 @@ import (
 //	@tag.description	Stream and download URLs for a file. Same contract as rest-api.
 //	@tag.name			library
 //	@tag.description	The torrents saved to your account — the library WebDAV and S3 mount.
+//	@tag.name			collections
+//	@tag.description	Your private sets of library items — the collections/ folder WebDAV mounts.
 //	@tag.name			vault
 //	@tag.description	Vault Points and the pledges that keep content available long-term.
 //	@tag.name			profile

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/platforms"
 )
 
@@ -384,5 +385,34 @@ func TestPlatformPageNoun(t *testing.T) {
 	}
 	if tool := ToolByURL("clip-clip-downloader"); tool == nil || tool.Title != "tool.clipClipDownloader.title" || tool.Platform != "clip" {
 		t.Errorf("clip page %+v", tool)
+	}
+}
+
+// TestPlatformPageChannels: the noun values give a platform whose links open
+// posts of public channels, site.noun: channels, reads the real locales'
+// tool.platformChannels. The page's H1 says videos of one's own channel, its
+// steps no longer offer a choice among a post's several videos, and the keys
+// the noun has not are the shared ones. Without the keys the values' noun
+// would take the page off (reason=keys): a 404.
+func TestPlatformPageChannels(t *testing.T) {
+	saved, savedOn, savedLangs := slices.Clone(Tools), platformOn, i18n.SupportedLangs
+	t.Cleanup(func() { Tools, platformOn, i18n.SupportedLangs = saved, savedOn, savedLangs })
+	svc := i18n.New(os.DirFS(filepath.Join(repoRoot, "locales")))
+	added := AddPlatformPages([]platforms.Site{{Name: "example", Label: "Example", Slug: "example-video-downloader", Noun: "channels"}},
+		func(string) bool { return true }, svc.Derive)
+	tool := ToolByURL("example-video-downloader")
+	if len(added) != 1 || tool == nil {
+		t.Fatalf("added %v: no page for the noun channels", added)
+	}
+	h := i18n.NewHelper(svc)
+	if got, want := h.T("en", tool.Benefit), "Save Videos from Your Own Example Channel"; got != want {
+		t.Errorf("H1 %q, want %q", got, want)
+	}
+	step := func(n string) string { return h.T("en", tool.Sections[0].Prefix+".steps.step"+n+".text") }
+	if s := step("2"); strings.Contains(s, "several") {
+		t.Errorf("step 2 offers a choice among several videos: %q", s)
+	}
+	if s := step("3"); !strings.HasPrefix(s, "The video plays in the browser.") {
+		t.Errorf("step 3 is not the shared one: %q", s)
 	}
 }

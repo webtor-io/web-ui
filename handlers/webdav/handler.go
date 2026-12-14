@@ -17,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	co "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/libfs"
+	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/web"
 	webdav "github.com/webtor-io/web-ui/services/webdav"
 )
@@ -32,14 +33,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, at *at.AccessToke
 	if c.Bool(co.DisableWebDAVFlag) {
 		return
 	}
-	// The tree is shared with S3 (services/libfs); WebDAV only adds the prefix
-	// split, because its URLs reach us as /s/<code>/webdav/… and every href in
-	// the response has to be echoed back with that prefix intact.
-	fs := &PrefixDirectory{
-		Separator: "webdav",
-		Inner:     libfs.New(pg, sapi, jobs, "webdav"),
-	}
-	wh := &webdav.Handler{FileSystem: fs}
+	wh := &webdav.Handler{FileSystem: fileSystem(pg, sapi, jobs)}
 	h := &Handler{
 		pg:   pg,
 		at:   at,
@@ -57,6 +51,17 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, at *at.AccessToke
 	grapi := gr.Group("")
 	grapi.Use(at.HasScope("webdav:read", "webdav:write"))
 	grapi.Match(common.AnyMethods, "/fs/*rest", h.handleWebDAV)
+}
+
+// fileSystem is WebDAV's tree. It is shared with S3 (services/libfs), but
+// for collections/, which is WebDAV's alone for now; WebDAV adds the prefix
+// split, because its URLs reach us as /s/<code>/webdav/… and every href in
+// the response has to be echoed back with that prefix intact.
+func fileSystem(pg *cs.PG, sapi *api.Api, jobs *j.Jobs) *PrefixDirectory {
+	return &PrefixDirectory{
+		Separator: "webdav",
+		Inner:     libfs.New(pg, sapi, jobs, metrics.CollectionSurfaceWebDAV),
+	}
 }
 
 func (s *Handler) generateUrl(c *gin.Context) {

@@ -74,6 +74,7 @@
         </svg>
         <p class="text-base font-semibold text-w-text">{{ t $.Lang "library.collections.empty" }}</p>
         <p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mt-2">{{ t $.Lang "library.collections.emptyHint" }}</p>
+        {{ if $d.WebDAV }}<p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mt-2">{{ t $.Lang "library.collections.emptyWebDAV" }}</p>{{ end }}
     </div>
     {{ end }}
 {{ end }}

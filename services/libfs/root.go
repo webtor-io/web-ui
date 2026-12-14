@@ -3,7 +3,9 @@ package libfs
 import (
 	"context"
 	"io"
+	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -28,9 +30,14 @@ func (s *RootDirectory) Open(ctx context.Context, path string) (io.ReadCloser, *
 
 func (s *RootDirectory) ReadDir(ctx context.Context, path string, recursive bool) ([]vfs.FileInfo, error) {
 	if isRoot(path) {
-		var dirs []vfs.FileInfo
-		for k, _ := range s.Children {
-			dirs = append(dirs, newDirectoryFileInfo(k))
+		names := make([]string, 0, len(s.Children))
+		for k := range s.Children {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		dirs := make([]vfs.FileInfo, len(names))
+		for i, k := range names {
+			dirs[i] = newDirectoryFileInfo(k)
 		}
 		return dirs, nil
 	}
@@ -92,22 +99,76 @@ func (s *RootDirectory) Create(ctx context.Context, path string, body io.ReadClo
 	}
 	return AddPrefix(fi, c.Root), ok, nil
 }
-func (s *RootDirectory) Move(ctx context.Context, path, dest string, options *vfs.MoveOptions) (bool, error) {
+
+func (s *RootDirectory) Mkdir(ctx context.Context, path string) error {
 	c := s.getChild(path)
 	if c == nil {
-		return false, vfs.NewHTTPError(404, errors.New("file not found"))
+		return vfs.NewHTTPError(403, errors.New("operation not permitted"))
 	}
 	if c.Root == path {
-		return false, vfs.NewHTTPError(403, errors.New("operation not permitted"))
+		return vfs.HTTPErrorf(http.StatusMethodNotAllowed, "%s exists", c.Root)
 	}
-	return c.Child.Move(ctx, c.NewPath, s.removePrefix(dest, c.Name), options)
+	return c.Child.Mkdir(ctx, c.NewPath)
+}
+
+// errCopyMove is every COPY and MOVE outside the matrix of design §5.2: a
+// whole root or collection, out of collections/, into all|movies|series, out
+// of torrents/.
+var errCopyMove = vfs.HTTPErrorf(http.StatusForbidden, "COPY and MOVE go from all/, movies/, series/ or a collection into collections/<collection>/<item>, or rename inside torrents/ or collections/")
+
+// pair routes a COPY or MOVE to the roots of its source and of its
+// destination, neither a root itself.
+func (s *RootDirectory) pair(path, dest string) (*ChildResponse, *ChildResponse, error) {
+	src := s.getChild(path)
+	if src == nil {
+		return nil, nil, vfs.NewHTTPError(404, errors.New("file not found"))
+	}
+	dst := s.getChild(dest)
+	if src.Root == path || dst == nil || dst.Root == dest {
+		return nil, nil, errCopyMove
+	}
+	return src, dst, nil
+}
+
+// Copy adds an item to a collection: from all|movies|series or from another
+// collection. Nothing else copies.
+func (s *RootDirectory) Copy(ctx context.Context, path, dest string, options *vfs.CopyOptions) (bool, error) {
+	src, dst, err := s.pair(path, dest)
+	if err != nil {
+		return false, err
+	}
+	if cd, ok := dst.Child.(*CollectionsDirectory); ok {
+		if from, ok := src.Child.(itemSource); ok {
+			return cd.add(ctx, from, src.NewPath, dst.NewPath, options != nil && options.NoOverwrite, options != nil && options.MakeCollection)
+		}
+	}
+	return false, errCopyMove
+}
+
+// Move renames inside torrents/ and inside collections/, and adds to a
+// collection from all|movies|series, the source staying where it is (owner's
+// decision of 2026-12-12, design §10.10).
+func (s *RootDirectory) Move(ctx context.Context, path, dest string, options *vfs.MoveOptions) (bool, error) {
+	src, dst, err := s.pair(path, dest)
+	if err != nil {
+		return false, err
+	}
+	if src.Name == dst.Name && (src.Name == RootTorrents || src.Name == RootCollections) {
+		return src.Child.Move(ctx, src.NewPath, dst.NewPath, options)
+	}
+	if cd, ok := dst.Child.(*CollectionsDirectory); ok {
+		if from, ok := src.Child.(*ContentDirectory); ok {
+			return cd.add(ctx, from, src.NewPath, dst.NewPath, options != nil && options.NoOverwrite, false)
+		}
+	}
+	return false, errCopyMove
 }
 
 type ChildResponse struct {
 	Child   vfs.FileSystem
-	Name    string
-	NewPath string
-	Root    string
+	Name    string // the root's: RootAll, …
+	NewPath string // the path inside the root, from its "/"
+	Root    string // "/<Name>/"
 }
 
 func (s *RootDirectory) getChild(path string) *ChildResponse {
@@ -116,15 +177,11 @@ func (s *RootDirectory) getChild(path string) *ChildResponse {
 		if strings.HasPrefix(path, cr) {
 			return &ChildResponse{
 				Child:   d,
-				Name:    path,
-				NewPath: s.removePrefix(path, name),
+				Name:    name,
+				NewPath: strings.TrimPrefix(path, "/"+name),
 				Root:    cr,
 			}
 		}
 	}
 	return nil
-}
-
-func (s *RootDirectory) removePrefix(path string, name string) string {
-	return strings.TrimPrefix(path, "/"+name)
 }
