@@ -14,8 +14,9 @@ import (
 )
 
 // vaultKeyTimeout bounds the Vault read of the action key; past it the key
-// is VaultKey's "unknown" and the job runs.
-const vaultKeyTimeout = 3 * time.Second
+// is VaultKey's "unknown" and the job runs. Every start waits for it,
+// anonymous ones included, and the read is one primary-key select.
+const vaultKeyTimeout = time.Second
 
 func (s *Jobs) Action(c *web.Context, resourceID string, itemID string, action string, settings *m.StreamSettings, purge bool, vsud *m.VideoStreamUserData, forceSlow bool, debug string, archiveFormat string, selectedPaths []string) (j *job.Job, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -27,12 +28,12 @@ func (s *Jobs) Action(c *web.Context, resourceID string, itemID string, action s
 // vaultKey reads the resource's Vault row, the read the resource page's badge
 // makes (vault.GetResource: one primary-key select, no cache).
 func (s *Jobs) vaultKey(resourceID string) string {
-	if s.vault == nil {
+	if s.vaultRead == nil {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), vaultKeyTimeout)
 	defer cancel()
-	res, err := s.vault.GetResource(ctx, resourceID)
+	res, err := s.vaultRead(ctx, resourceID)
 	if err != nil {
 		log.WithError(err).WithField("resource_id", resourceID).Warn("vault read for the action job key failed")
 	}
