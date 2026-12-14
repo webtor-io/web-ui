@@ -3,6 +3,7 @@ package resource
 import (
 	"context"
 	"html/template"
+	"os"
 	"strings"
 	"testing"
 
@@ -29,9 +30,10 @@ func collectOf(t *testing.T, page string) string {
 // The menu's collections are on the page of a row of the viewer's library
 // alone: not before the resource is added. The owner's own upload has them
 // too (design §4.4: one's own upload can be put in), though its menu has no
-// removal. A refused name comes back to the menu, open, with its reason; a
-// refusal of another form does not. The menu comes back open from its own
-// forms and from "Add to library" when there is a collection to tick.
+// removal: "Delete all" instead. A refused name comes back to the menu,
+// open, with its reason; a refusal of another form does not. The menu comes
+// back open from its own forms and from "Add to library" when there is a
+// collection to tick.
 func TestCollectFormOnlyOnALibraryRow(t *testing.T) {
 	db := pgtest.Start(t)
 	ctx := context.Background()
@@ -88,6 +90,13 @@ func TestCollectFormOnlyOnALibraryRow(t *testing.T) {
 	if got := collectOf(t, getUploadPage(t, r, uploadU)); got != "2/0///false" {
 		t.Errorf("the owner's upload: [collect=%s], want the form, in none of 2", got)
 	}
+	// The GET a collection's press redirects to, whose data renders
+	// #library-button again: the menu open, and the upload's view, which
+	// "Delete all" in it reads (TestLibraryButtonOwnUpload).
+	page := getUploadPage(t, r, uploadU+"?status=success&from=/lib/collections/add&message=Added")
+	if got := collectOf(t, page); got != "2/0///true" || !strings.Contains(page, "[upload=true/true/false]") {
+		t.Errorf("the owner's upload after a press: [collect=%s], want 2/0///true and the upload's view: %q", got, page)
+	}
 }
 
 // Right after "Add to library" the menu opens only when there is a
@@ -133,8 +142,8 @@ func libraryButton(t *testing.T, user *auth.User, res *ExtendedResource) string 
 // ticked (aria-pressed) where the resource is, posting to remove or to add
 // by the collection's id; a field for a new one; and "Remove from library".
 // Every collection form carries the session's token: without JS nothing
-// else would. One's own upload: no removal, the collections all the same,
-// its button saying "To collection".
+// else would. One's own upload with uploads off: "In library" and the
+// collections, no removal and no "Delete all" (TestLibraryButtonOwnUpload).
 func TestLibraryButtonTemplate(t *testing.T) {
 	me := &auth.User{ID: uuid.NewV4(), Email: "me@example.com"}
 	a := &models.Collection{ID: uuid.NewV4(), Name: "Kids"}
@@ -165,6 +174,14 @@ func TestLibraryButtonTemplate(t *testing.T) {
 	}
 
 	out = libraryButton(t, me, res(true, &CollectForm{}))
+	// Byte for byte as before one's own upload got this button (a127be03's
+	// render): its whitespace too, which the {{- and the summary's two
+	// comments keep.
+	if golden, err := os.ReadFile("testdata/library_button_in_library.html"); err != nil {
+		t.Fatal(err)
+	} else if out != string(golden) {
+		t.Errorf("in the library, a torrent: the render changed from testdata/library_button_in_library.html: %q", out)
+	}
 	for _, want := range []string{details + `>`, `action="/lib/collections/add"`, `placeholder="New collection…"`, `action="/lib/remove"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("in the library, no collections: no %q", want)
@@ -220,14 +237,87 @@ func TestLibraryButtonTemplate(t *testing.T) {
 
 	up := &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: uploadU}, InLibrary: true, Collect: &CollectForm{All: []*models.Collection{a}}}
 	out = libraryButton(t, me, up)
-	if !strings.Contains(out, details) || !strings.Contains(out, `name="c" value="`+a.ID.String()+`"`) || !strings.Contains(out, "To collection") {
+	if !strings.Contains(out, details) || !strings.Contains(out, `name="c" value="`+a.ID.String()+`"`) || !strings.Contains(out, "In library") {
 		t.Errorf("one's own upload: want the menu with its collections: %q", out)
 	}
-	if strings.Contains(out, `action="/lib/remove"`) || strings.Contains(out, "In library") || strings.Contains(out, "border-t") {
-		t.Errorf("one's own upload: a removal, its line or In library: %q", out)
+	if strings.Contains(out, `action="/lib/remove"`) || strings.Contains(out, "/upload/delete") || strings.Contains(out, "border-t") {
+		t.Errorf("one's own upload, uploads off: a removal, Delete all or a line: %q", out)
 	}
 	up.Collect = nil
 	if out := libraryButton(t, me, up); strings.TrimSpace(out) != "" {
-		t.Errorf("one's own upload, no collections read: want nothing, got %q", out)
+		t.Errorf("one's own upload, no collections read, uploads off: want nothing, got %q", out)
+	}
+}
+
+// One's own upload gets the button every row of the library has (owner's
+// decision 2026-12-14): "In library" and the collections, and in place of
+// "Remove from library", after the same line, "Delete all", pink as the
+// removal, posting /upload/delete into main and asking first -- the name,
+// and the Vault copy where one may be kept (not writable). Only with
+// uploads on and for the owner; with the collections unreadable the menu
+// holds "Delete all" alone, and with neither there is no button. A torrent
+// and someone else's upload (a kind other than 0) keep "Remove from
+// library" with uploads on, whatever the page's data holds.
+func TestLibraryButtonOwnUpload(t *testing.T) {
+	me := &auth.User{ID: uuid.NewV4(), Email: "me@example.com"}
+	a := &models.Collection{ID: uuid.NewV4(), Name: "Kids"}
+	render := func(t *testing.T, id string, enabled bool, f *CollectForm, up *UploadView) string {
+		t.Helper()
+		tpl, err := template.New("button.html").Funcs(intentFuncs(t)).Funcs(template.FuncMap{"uploadsEnabled": func() bool { return enabled }}).
+			ParseFiles("../../templates/partials/library/button.html")
+		if err != nil {
+			t.Fatalf("parse: %v", err)
+		}
+		ctx := &w.Context{Lang: "en", CSRF: "tok", Path: "/" + id, User: me, Data: &GetData{Upload: up}}
+		res := &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: id}, InLibrary: true, Collect: f}
+		return execute(t, tpl, "library/button", &w.CtxData{Ctx: ctx, Data: res})
+	}
+	coll := func() *CollectForm { return &CollectForm{All: []*models.Collection{a}} }
+	writable := &UploadView{IsOwner: true, CanWrite: true, Name: "Name"}
+	saved := &UploadView{IsOwner: true, Name: "Name"}
+	const (
+		form = `<form method="post" enctype="multipart/form-data" action="/upload/delete" data-async-target="main">
+            <input type="hidden" name="resource_id" value="` + uploadU + `" />`
+		row          = `<button type="submit" class="flex w-full items-center gap-3 min-h-11 sm:min-h-9 px-2.5 rounded-lg text-left text-sm text-w-pinkL hover:bg-w-pink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-w-pinkL cursor-pointer" onclick="return confirm(`
+		confirmFull  = `onclick="return confirm('Delete “Name” and all its files for good?')"`
+		confirmVault = `onclick="return confirm('Delete “Name” and all its files for good? Its Vault copy will be deleted too.')"`
+		line         = `<div class="my-1.5 border-t border-w-line"></div>`
+	)
+
+	out := render(t, uploadU, true, coll(), writable)
+	checkPage(t, out, []string{`data-demo-menu`, "In library", `name="c" value="` + a.ID.String() + `"`, line, form, row, confirmFull, binPath, "Delete all"},
+		[]string{"To collection", `action="/lib/remove"`, "Remove from library", "Its Vault copy"})
+	if i, j := strings.Index(out, line), strings.Index(out, form); i < 0 || j < i {
+		t.Errorf("the line at %d, Delete all at %d: want the line first", i, j)
+	}
+	if i, j := strings.Index(out, "In library"), strings.Index(out, "</summary>"); i < 0 || i > j {
+		t.Errorf("In library at %d, the summary's end at %d", i, j)
+	}
+
+	checkPage(t, render(t, uploadU, true, coll(), saved), []string{form, confirmVault}, nil)
+
+	// The collections could not be read: Delete all alone, with no line.
+	out = render(t, uploadU, true, nil, writable)
+	checkPage(t, out, []string{`data-demo-menu`, "In library", form, confirmFull}, []string{"/lib/collections", line, `action="/lib/remove"`})
+
+	for _, c := range []struct {
+		name    string
+		enabled bool
+		up      *UploadView
+	}{
+		{"uploads off", false, writable},
+		{"not the owner's", true, &UploadView{CanWrite: true, Name: "Name"}},
+		{"no upload view", true, nil},
+	} {
+		checkPage(t, render(t, uploadU, c.enabled, coll(), c.up), []string{"In library", `name="c"`}, []string{"/upload/delete", "Delete all", line, `action="/lib/remove"`})
+		if out := render(t, uploadU, c.enabled, nil, c.up); strings.TrimSpace(out) != "" {
+			t.Errorf("%s, no collections read: want nothing, got %q", c.name, out)
+		}
+	}
+
+	for _, id := range []string{torrentT, kind1} {
+		for _, f := range []*CollectForm{coll(), nil} {
+			checkPage(t, render(t, id, true, f, writable), []string{"In library", `action="/lib/remove"`, "Remove from library"}, []string{"/upload/delete", "Delete all"})
+		}
 	}
 }

@@ -475,7 +475,7 @@ today is this.
 | One's own upload deleted | its items go, everyone's | `/upload/delete` → `PurgeResourceByID` (`RemoveFromLibrary` only for an upload that is not one's own, or with no reserve held for it) |
 | The account deleted | all go: `user → library → collection_item`, `user → collection` | `collection_user_fk` |
 | An upload's files gone | the row stays, muted, in the collection too | `annotateGone` (`rowItems`) |
-| One's own upload | can be put in, from its resource page (its library button's menu has no removal, but has the collections) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
+| One's own upload | can be put in, from its resource page (its library button's menu has the collections, and "Delete all" in place of the removal) or by select mode on any tab that lists it; taking it out of a collection leaves the upload | `RemoveCollectionItems` |
 | A new version of a link | the item keeps the old ID, as the library does | — |
 | A collection deleted | only its items | `collection_item_collection_fk` |
 | Anything done to a collection | never `RemoveFromLibrary`, never `upload_reserve`, never bytes | design test 11 (`TestCollections`), `TestCollectionRemoveKeepsTheLibraryRows`, WebDAV's `TestWebDAVCollections` |
@@ -539,12 +539,20 @@ them), and the menu is the only way to see, rename or delete them.
   "Create" (creates it and puts the resource in; a refused name comes back
   in the field with its reason under it); a line and "Remove from library"
   (pink, `/lib/remove`, no question, as the old button). One's own upload
-  (design §4.4) gets the menu without the removal, its button saying "To
-  collection": an upload leaves the library only as a whole. The
-  collections part is `ExtendedResource.Collect`, set in `prepareGetData`
-  for a row of the viewer's library; a failure to read the collections
-  costs that part, not the page (the menu then has the removal alone, and
-  an upload no button). The server opens the menu (`CollectForm.Open`,
+  (design §4.4; owner's decision 2026-12-14) gets the same "In library ▾"
+  and menu, with "Delete all" (`upload.delete`, pink, a bin) after the line
+  in place of the removal: an upload leaves the library only as a whole.
+  It is the page's only "Delete all": it posts `/upload/delete` into
+  `main` and asks first, naming the upload and, when it is not writable,
+  its Vault copy (docs/uploads.md). Only for the owner and while uploads
+  are on (`uploadsEnabled`: the routes are not mounted otherwise); the
+  button reads it from the page's `GetData.Upload`, which the render after
+  a collection's press has too, that answer being the page's GET again.
+  The collections part is `ExtendedResource.Collect`, set in
+  `prepareGetData` for a row of the viewer's library; a failure to read
+  the collections costs that part, not the page (the menu then has the
+  removal, or "Delete all", alone; one's own upload with uploads off, no
+  button). The server opens the menu (`CollectForm.Open`,
   `collectOpen`): back from its own forms (`from=/lib/collections/…` in the
   redirect, async or not, so a toggle comes back with the menu open), and
   right after "Add to library" (`from=/lib/add`, success) only when the user
@@ -615,7 +623,8 @@ them), and the menu is the only way to see, rename or delete them.
   fixture of `bulkCollect.test.js`), `handlers/resource/collect_test.go`
   (the collections on a library row, one's own upload included, and when
   the menu opens: `TestCollectFormOnlyOnALibraryRow`, `TestCollectOpen`;
-  every state of the button and its menu: `TestLibraryButtonTemplate`),
+  every state of the button and its menu: `TestLibraryButtonTemplate`,
+  one's own upload's: `TestLibraryButtonOwnUpload`),
   `TestLibraryMenuGroupFromSection`,
   `assets/src/js/lib/bulkCollect.test.js` (the select bar's menu: shut at
   zero, ids, a button per collection, closed from outside),

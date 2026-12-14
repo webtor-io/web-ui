@@ -192,30 +192,21 @@
 {{ define "resource/pledge_button" }}
 {{- with .Data.Resource.LinkVaultKey }}<p class="text-sm text-w-sub">{{ t $.Lang . }}</p>{{ else }}{{ template "vault/button" (withContext $ .Data.VaultButton) }}{{ end }}
 {{- end }}
-{{/* The owner's actions on their own upload: add files while it is not in
-     Vault, and delete it. Called with the view context. Nothing while uploads
-     are off: their routes are not mounted then. */}}
+{{/* The owner's action on their own upload: add files while it is not in
+     Vault, last in the row of actions. "Delete all" is the last row of the
+     library button's menu (partials/library/button.html). Called with the
+     view context. Nothing while uploads are off: their routes are not
+     mounted then. The file input stays right after the button: lib/drop.js
+     takes the button's next sibling for it. */}}
 {{ define "resource/upload_actions" }}
 {{- if uploadsEnabled }}{{ with .Data.Upload }}
                     {{- if .CanWrite }}
-                    <button type="button" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content whitespace-nowrap shrink-0" data-upload-add data-upload-id="{{ $.Data.Resource.ID }}" data-upload-name="{{ .Name }}" data-upload-dir="{{ $.Data.Args.PWD }}" data-busy="{{ t $.Lang "upload.deleteBusy" }}"{{ if not ($.Claims | isPaid) }} data-upload-upsell{{ end }}>
+                    <button type="button" class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content whitespace-nowrap shrink-0 max-sm:grow" data-upload-add data-upload-id="{{ $.Data.Resource.ID }}" data-upload-name="{{ .Name }}" data-upload-dir="{{ $.Data.Args.PWD }}" data-busy="{{ t $.Lang "upload.deleteBusy" }}"{{ if not ($.Claims | isPaid) }} data-upload-upsell{{ end }}>
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                         </svg>
                         {{ t $.Lang "upload.addFiles" }}
                     </button><input type="file" multiple hidden>
-                    {{- end }}
-                    {{- if .IsOwner }}
-                    <form method="post" enctype="multipart/form-data" action="{{ langPath $.Lang "/upload/delete" }}" data-async-target="main" class="shrink-0">
-                        <input type="hidden" name="resource_id" value="{{ $.Data.Resource.ID }}" />
-                        {{/* On the submit button, not the form: async.js sends the
-                             form on submit without asking whether it was cancelled.
-                             The dialog names what goes, and says the Vault copy goes
-                             too where one may be kept: the upload is not writable. */}}
-                        <button type="submit" class="btn btn-ghost btn-sm text-w-muted hover:text-error whitespace-nowrap" onclick="return confirm('{{ tp $.Lang "upload.deleteConfirm" "Name" .Name }}{{ if not .CanWrite }} {{ t $.Lang "upload.deleteConfirmVault" }}{{ end }}')">
-                            {{ t $.Lang "upload.delete" }}
-                        </button>
-                    </form>
                     {{- end }}
 {{- end }}{{ end }}
 {{- end }}
@@ -504,11 +495,11 @@
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
-                        {{- template "resource/upload_actions" $ }}
                         <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
+                        {{- template "resource/upload_actions" $ }}
                     </div>
                     {{ template "resource/tool_intent" $ }}
                 </div>
@@ -589,11 +580,11 @@
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
-                        {{- template "resource/upload_actions" $ }}
                         <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
+                        {{- template "resource/upload_actions" $ }}
                     </div>
                     {{ template "resource/tool_intent" $ }}
                 </div>
