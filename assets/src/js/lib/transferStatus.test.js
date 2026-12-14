@@ -16,7 +16,7 @@ global.window = dom.window;
 global.document = dom.window.document;
 
 const {
-    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
+    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, initBadgeInfo, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
     playing, holesMask, playerLabel, playerCause,
     keepBox, newBoxMemory, applyKeptBox, boxDismissed, dismissBox, dismissedAt, BOX_GOES, BOX_QUIET_HINTS, DISMISS_KEY, DISMISS_MS,
 } = await import('./transferStatus.js');
@@ -55,6 +55,9 @@ function snapshot(block) {
         pulse: badge.hasAttribute('data-pulse'),
         use: badge.querySelector('.tx-bi use').getAttribute('href'),
         text: badge.textContent.replace(/\s+/g, ' ').trim(),
+        // Its "i" and the words it opens (a link's copy in Vault).
+        info: badge.querySelector('[data-tx-binfo]').hidden,
+        tip: badge.querySelector('[data-tx-btip]').textContent,
     };
     out.hint = slot(block.querySelector('[data-tx-hint]'));
     const vault = block.querySelector('[data-tx-vault]');
@@ -99,6 +102,9 @@ test('one block through every state and back: no element added or removed, the a
     const labels = Array.from(block.querySelectorAll('.tx-sp'));
     const heads = Array.from(block.querySelectorAll('.tx-hd'));
     const ctas = Array.from(block.querySelectorAll('[data-tx-cta]'));
+    // The badge's "i" and its words: shown and hidden in place.
+    const info = block.querySelector('[data-tx-binfo]');
+    const tip = block.querySelector('[data-tx-btip]');
     const cells = refs.cells.slice();
 
     const added = [];
@@ -126,6 +132,8 @@ test('one block through every state and back: no element added or removed, the a
     assert.ok(Array.from(block.querySelectorAll('.tx-sp')).every((el, i) => el === labels[i]), 'labels kept');
     assert.ok(Array.from(block.querySelectorAll('.tx-hd')).every((el, i) => el === heads[i]), 'arrowheads kept');
     assert.ok(Array.from(block.querySelectorAll('[data-tx-cta]')).every((el, i) => el === ctas[i]), 'buttons kept');
+    assert.ok(block.querySelector('[data-tx-binfo]') === info && block.querySelector('[data-tx-btip]') === tip, 'the "i" kept');
+    assert.ok(order.some((st) => st.status.view.badge.info) && order.some((st) => !st.status.view.badge.info), 'through the "i" and back');
     assert.ok(refs.cells.every((c, i) => c === cells[i]), 'piece cells kept');
 });
 
@@ -222,6 +230,130 @@ test('the badge takes over: the chain\'s details close', () => {
     assert.equal(closes, 1, 'closed with the chain');
     render(refs, byDesign.cached);
     assert.equal(closes, 1, 'once: it is closed already');
+});
+
+// A link's copy in Vault: what the copy means is behind the pill's "i"
+// (owner, 2026-12-14) -- shown on its badge only, its words in the popover
+// and not under the bar; on the chain the badge is out of sight, and the
+// details' copy row says it.
+test('the copy\'s "i": on its badge only, its words in the popover, no line under the bar', () => {
+    const { block, refs } = page(LINK_PAGE);
+    const info = block.querySelector('[data-tx-binfo]');
+    const tip = block.querySelector('[data-tx-btip]');
+    const words = byDesign.link_copied.status.view.badge.info;
+    assert.ok(words);
+    assert.equal(info.tagName, 'BUTTON');
+    assert.equal(info.getAttribute('type'), 'button');
+    assert.equal(info.getAttribute('popovertarget'), tip.id);
+    assert.equal(tip.getAttribute('popover'), '', 'auto: Esc and a press outside close it');
+    assert.equal(info.getAttribute('aria-labelledby'), block.querySelector('.badge-text').id, 'named by the badge\'s words');
+    assert.equal(info.getAttribute('aria-describedby'), tip.id, 'described by its own');
+    for (const st of STATES) {
+        render(refs, st);
+        const shown = st.status.view.mode === 'badge' && !!st.status.view.badge.info;
+        assert.equal(!info.hidden && block.getAttribute('data-mode') === 'badge', shown, st.design);
+        assert.equal(shown, st.design === 'link_copied', `${st.design}: the "i" only on the copy's badge`);
+    }
+    render(refs, byDesign.link_copied);
+    assert.equal(tip.textContent, words);
+    assert.equal(info.title, block.querySelector('.badge-text').title, 'the words\' title on the "i", whose ::after covers them');
+    assert.equal(block.querySelector('[data-tx-hint]').hidden, true, 'no line under the bar');
+    render(refs, byDesign.link_copied_chain);
+    assert.equal(block.getAttribute('data-mode'), 'chain');
+    assert.equal(block.querySelector('[data-tx-hint]').hidden, true, 'nor on the chain');
+    assert.equal(block.querySelectorAll('[data-tx-rsub]')[1].textContent, words, 'the details\' copy row says it');
+});
+
+// Like the details on the chain: an open "i" goes with the badge (the
+// chain takes the row) and with its words (the state moves on).
+test('the copy\'s "i": an open one closes when the chain takes the row or its words go', () => {
+    const { refs } = page(LINK_PAGE);
+    render(refs, byDesign.link_copied);
+    let closes = 0;
+    refs.badge.tip.addEventListener('tx-close', () => { closes++; });
+    render(refs, byDesign.link_copied);
+    assert.equal(closes, 0, 'the same state: kept');
+    render(refs, byDesign.link_copied_chain);
+    assert.equal(closes, 1, 'the chain took the row');
+    render(refs, byDesign.link_copied);
+    render(refs, byDesign.link_copying);
+    assert.equal(closes, 2, 'its words went');
+    render(refs, byDesign.link_cached);
+    render(refs, byDesign.link_copied_chain);
+    assert.equal(closes, 2, 'once: it is closed already');
+});
+
+// initBadgeInfo is the page's own wiring (app/resource/status.js): the
+// anchor it passes is what puts the words under the pill.
+test('the copy\'s "i" with the Popover API: placed under the pill, aria-expanded on the "i"', () => {
+    const { refs } = page(LINK_PAGE);
+    render(refs, byDesign.link_copied);
+    const { el: badge, info, tip } = refs.badge;
+    let open = false;
+    tip.showPopover = () => { open = true; };
+    tip.hidePopover = () => {
+        open = false;
+        tip.dispatchEvent(Object.assign(new window.Event('toggle'), { newState: 'closed' }));
+    };
+    badge.getBoundingClientRect = () => ({ left: 40, top: 300, bottom: 324, width: 210, height: 24 });
+    info.getBoundingClientRect = () => ({ left: 232, top: 306, bottom: 318, width: 12, height: 12 });
+    tip.getBoundingClientRect = () => ({ width: 300, height: 60 });
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    const stop = initBadgeInfo(refs, window);
+    tip.dispatchEvent(Object.assign(new window.Event('beforetoggle'), { newState: 'open' }));
+    tip.dispatchEvent(Object.assign(new window.Event('toggle'), { newState: 'open' }));
+    open = true;
+    assert.equal(info.getAttribute('aria-expanded'), 'true');
+    assert.equal(tip.style.top, '332px', 'under the pill');
+    assert.equal(tip.style.left, '40px', 'from its left edge, not the "i"');
+    render(refs, byDesign.link_copying);
+    assert.equal(open, false, 'the state moved on: closed');
+    assert.equal(info.getAttribute('aria-expanded'), 'false');
+    stop();
+});
+
+test('the copy\'s "i" without the Popover API: the "i" opens its words, a press outside closes them', () => {
+    const { refs } = page(LINK_PAGE);
+    render(refs, byDesign.link_copied);
+    const { info, tip } = refs.badge;
+    const stop = initBadgeInfo(refs, window);
+    info.click();
+    assert.equal(tip.classList.contains('is-open'), true);
+    assert.equal(info.getAttribute('aria-expanded'), 'true');
+    info.click();
+    assert.equal(tip.classList.contains('is-open'), false, 'a second press closes them');
+    info.click();
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+    assert.equal(tip.classList.contains('is-open'), false, 'Esc');
+    assert.equal(document.activeElement, info, 'focus back on the "i"');
+    info.click();
+    document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    assert.equal(tip.classList.contains('is-open'), false, 'a press outside');
+    stop();
+});
+
+// Focus on the "i" is in the block: the chain takes it when it takes the
+// row, the badge when the "i" goes with its words; the chain's goes to the
+// "i" when the copy's badge takes the row.
+test('focus on the copy\'s "i": to the chain when the chain takes the row, to the badge when the "i" goes, from the chain to the "i"', () => {
+    const { refs } = page(LINK_PAGE);
+    const { el: badge, info } = refs.badge;
+    render(refs, byDesign.link_copied);
+    info.focus();
+    assert.equal(document.activeElement, info);
+    render(refs, byDesign.link_copied_chain);
+    assert.equal(document.activeElement, refs.toggle);
+    render(refs, byDesign.link_copied);
+    info.focus();
+    render(refs, byDesign.link_copying);
+    assert.equal(document.activeElement, badge);
+    // The other way: focus on the chain giving way to the copy's badge
+    // lands on the "i", the badge's one control there.
+    render(refs, byDesign.link_copied_chain);
+    refs.toggle.focus();
+    render(refs, byDesign.link_copied);
+    assert.equal(document.activeElement, info, 'from the chain to the "i"');
 });
 
 // Pieces nobody connected has are hatched, whatever the mode: under the
@@ -445,7 +577,7 @@ test('the piece bar: cells made once, filled and pulsing from the message; the d
 // cells in the message. link_idle keeps none: the divider, as a torrent's
 // idle_torrent.
 test('a link\'s states draw the piece bar in the torrent\'s colours, a whole file or a stored copy the divider', () => {
-    const divider = ['link_idle', 'link_cached', 'source_unavailable_whole', 'link_copied'];
+    const divider = ['link_idle', 'link_cached', 'source_unavailable_whole', 'link_copied', 'link_copied_chain'];
     for (const d of divider) {
         const { refs } = page(LINK_PAGE);
         render(refs, byDesign[d]);
@@ -503,11 +635,19 @@ test('the sticky copy: the same markup, ids of its own, its buttons and its desc
     const host = document.querySelector('[data-status-mirror-for]');
     const clone = mirrorBlock(block, host);
     assert.equal(host.firstElementChild, clone);
-    assert.equal(clone.outerHTML.replaceAll('tx-details-sticky', 'tx-details').replaceAll('tx-bdesc-sticky', 'tx-bdesc'), block.outerHTML, 'nothing else differs');
+    assert.equal(clone.outerHTML.replaceAll('tx-details-sticky', 'tx-details').replaceAll('tx-bdesc-sticky', 'tx-bdesc').replaceAll('tx-btip-sticky', 'tx-btip'),
+        block.outerHTML, 'nothing else differs');
     const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
     assert.equal(new Set(ids).size, ids.length, 'no id twice on the page');
     assert.equal(clone.querySelector('[data-tx-toggle]').getAttribute('popovertarget'), 'tx-details-sticky');
     assert.equal(clone.querySelector('[data-tx-close]').getAttribute('popovertarget'), 'tx-details-sticky');
+    // The badge's "i" opens its own block's words, named by its own badge.
+    const info = clone.querySelector('[data-tx-binfo]');
+    assert.equal(info.getAttribute('popovertarget'), 'tx-btip-sticky');
+    assert.equal(info.getAttribute('aria-describedby'), 'tx-btip-sticky');
+    assert.equal(info.getAttribute('aria-labelledby'), 'tx-bdesc-sticky');
+    assert.equal(document.getElementById('tx-btip-sticky'), clone.querySelector('[data-tx-btip]'));
+    assert.equal(document.getElementById('tx-btip'), block.querySelector('[data-tx-btip]'));
     // The chain is described by its own block's badge, not the card's.
     const desc = clone.querySelector('[data-tx-toggle]').getAttribute('aria-describedby');
     assert.equal(desc, 'tx-bdesc-sticky');
@@ -1110,7 +1250,7 @@ test('player cause: the other cause the view names for a wait, none for the cap 
         source_caching: '', source_cached: '', source_unavailable: 'source_unavailable', source_unavailable_chain: 'source_unavailable',
         source_unavailable_whole: 'source_unavailable', link_idle: '', link_cached: '',
         // A link's copy in Vault: no wait of the viewer's.
-        link_copying: '', link_copied: '', link_copy_failed: '',
+        link_copying: '', link_copied: '', link_copied_chain: '', link_copy_failed: '',
     };
     assert.deepEqual(Object.keys(expected).sort(), Object.keys(byDesign).sort(), 'every design classified');
     for (const [design, cause] of Object.entries(expected)) {

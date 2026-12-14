@@ -324,6 +324,79 @@ html {
 .tx-badge[data-tone="pink"] {
   @apply bg-w-pink/10 border-w-pink/30 text-w-pinkL;
 }
+/* The badge's "i" (a link's copy in Vault, statusview Badge.Info; owner,
+   2026-12-14): after the words, the icons' size, and the pill's press --
+   its ::after covers the whole pill, so a press anywhere on it is the
+   button's (popovertarget: partials/status/badge.html). Only while it is
+   shown: every other badge is as it was. The pill takes the pointer, a
+   border in its own colour on hover and the badge's focus ring; the button's
+   own ring is the fallback for a browser without :has(), where only the "i"
+   is pressed (none of those has the Popover API either). */
+.tx-binfo {
+  flex: none;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.tx-binfo svg {
+  width: 12px;
+  height: 12px;
+}
+.tx-binfo:focus-visible {
+  outline: 2px solid #00cec9;
+  outline-offset: 2px;
+}
+.tx-badge:has(> .tx-binfo:not([hidden])) {
+  position: relative;
+  cursor: pointer;
+}
+.tx-badge:has(> .tx-binfo:not([hidden])) > .tx-binfo::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--border, 1px));
+  border-radius: var(--radius-selector);
+}
+/* A tap leaves :hover on a touch screen: the closed pill read as pressed. */
+@media (hover: hover) {
+  .tx-badge:has(> .tx-binfo:not([hidden]):hover) {
+    border-color: currentColor;
+  }
+}
+.tx-badge:has(> .tx-binfo:focus-visible) {
+  outline: 2px solid #00cec9;
+  outline-offset: 2px;
+}
+.tx-badge:has(> .tx-binfo) > .tx-binfo:focus-visible {
+  outline: none;
+}
+/* What the "i" opens: a popover (top layer), placed under the pill by the
+   script; without one the browser centres it, as the details. Its width is
+   its words' (capped), not the room right of where it is measured: the
+   script measures it at the pill's left before moving it left to fit, and
+   a box shrunk there grew back past the screen's edge on a narrow phone.
+   Plain text: not the pill's pointer, which it inherits through the DOM. */
+.tx-btip {
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  cursor: auto;
+  padding: 10px 12px;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  background: #111827;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: left;
+  white-space: normal;
+}
+.tx-btip[popover] {
+  margin: auto;
+}
 
 /* Segments: the arrow towards the viewer, the speed on the line. */
 .tx-seg {
@@ -917,10 +990,13 @@ body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[d
   min-height: 44px;
 }
 /* A browser without the Popover API: in flow under the chain, opened by the
-   script with .is-open (it is cut by the card's edge there, but usable). */
+   script with .is-open (it is cut by the card's edge there, but usable);
+   the badge's "i" words the same way. */
 @supports not selector(:popover-open) {
   .tx-details,
-  .tx-details[popover] {
+  .tx-details[popover],
+  .tx-btip,
+  .tx-btip[popover] {
     display: none;
     position: absolute;
     top: 30px;
@@ -928,7 +1004,8 @@ body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[d
     z-index: 30;
     margin: 0;
   }
-  .tx-details.is-open {
+  .tx-details.is-open,
+  .tx-btip.is-open {
     display: block;
   }
 }

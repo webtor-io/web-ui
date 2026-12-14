@@ -124,11 +124,35 @@ test('one stream, for the view and the viewer, on the file the page is on', () =
 
 test('the sticky bar gets the same block, once, with ids of its own', () => {
     assert.ok(sticky(), 'the copy is in the sticky bar');
-    assert.equal(sticky().outerHTML.replaceAll('tx-details-sticky', 'tx-details').replaceAll('tx-bdesc-sticky', 'tx-bdesc'), card().outerHTML);
+    assert.equal(sticky().outerHTML.replaceAll('tx-details-sticky', 'tx-details').replaceAll('tx-bdesc-sticky', 'tx-bdesc').replaceAll('tx-btip-sticky', 'tx-btip'), card().outerHTML);
+    assert.ok(document.getElementById('tx-btip') && document.getElementById('tx-btip-sticky'), 'the badge\'s "i" words, one each');
     assert.ok(document.getElementById('tx-details') && document.getElementById('tx-details-sticky'));
     // Each chain is described by its own block's badge.
     assert.equal(sticky().querySelector('[data-tx-toggle]').getAttribute('aria-describedby'), 'tx-bdesc-sticky');
     assert.equal(document.getElementById('tx-bdesc-sticky').closest('[data-tx]'), sticky());
+});
+
+// A link's copy in Vault: the pill's "i" in both blocks opens its own
+// block's words (jsdom has no Popover API: initDetails' own fallback), and
+// they close when the state moves on.
+test('the copy\'s "i": wired in both blocks, its words closed when the state moves on', () => {
+    source.message(S.link_copied);
+    for (const block of [card(), sticky()]) {
+        const info = block.querySelector('[data-tx-binfo]');
+        const tip = block.querySelector('[data-tx-btip]');
+        assert.equal(block.getAttribute('data-mode'), 'badge');
+        assert.equal(info.hidden, false);
+        assert.equal(tip.textContent, S.link_copied.view.badge.info);
+        info.click();
+        assert.equal(tip.classList.contains('is-open'), true, 'opened by its own "i"');
+        assert.equal(info.getAttribute('aria-expanded'), 'true');
+        source.message(S.link_copying);
+        assert.equal(info.hidden, true);
+        assert.equal(tip.classList.contains('is-open'), false, 'closed with its words');
+        assert.equal(info.getAttribute('aria-expanded'), 'false');
+        source.message(S.link_copied);
+    }
+    source.message(S.active);
 });
 
 test('a message is drawn into both blocks, and the sticky bar is told whether anything moves', () => {
@@ -1484,6 +1508,26 @@ test('refused for good with the box up: it stays, and its × still closes it', a
     for (const block of [card(), sticky()]) {
         assert.equal(block.getAttribute('data-key'), 'status_unknown', 'and draws no old word over it');
     }
+});
+
+// Given up with focus on a link copy's "i": the "i" goes with its words,
+// and focus stays in the block, on the badge, not on <body>.
+test('refused for good with focus on the copy\'s "i": the badge keeps it', async (t) => {
+    lifecycle(t, 5.75);
+    await restart();
+    source.message(S.link_copied);
+    source.refuse();
+    await land();
+    source.refuse();
+    t.mock.timers.tick(65 * 1000);
+    await land();
+    const info = card().querySelector('[data-tx-binfo]');
+    assert.equal(info.hidden, false, 'fixture: the copy\'s badge, its "i" shown');
+    info.focus();
+    source.refuse();
+    assert.equal(card().getAttribute('data-key'), 'status_unknown', 'fixture: given up');
+    assert.equal(info.hidden, true);
+    assert.equal(document.activeElement, card().querySelector('[data-tx-badge]'));
 });
 
 // Another file picked at the cap, a gap as the new stream's first word, and

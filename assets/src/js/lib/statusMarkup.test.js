@@ -55,6 +55,49 @@ test('the plan box, the hint and the details read at 4.5:1 wherever they are dra
     for (const sel of ['.tx-dt', '.tx-rlabel', '.tx-rsub', '.tx-rv']) {
         readable(`the details' ${sel}`, hex(rule(sel).color), DETAILS);
     }
+    readable('the words behind the badge\'s "i"', hex(rule('.tx-btip').color), hex(rule('.tx-btip').background));
+});
+
+// The badge's "i" (a link's copy in Vault): the whole pill is its press --
+// the button's ::after over the pill, which holds it -- with a pointer, a
+// hover and the badge's own focus ring; only while it is shown, so no other
+// badge changes. Its glyph is the badge icons' family, in the sprite.
+test('the badge\'s "i": the pill is its press, with a pointer and the badge\'s focus ring, only while shown', () => {
+    const on = '.tx-badge:has(> .tx-binfo:not([hidden]))';
+    assert.equal(rule(on).position, 'relative');
+    assert.equal(rule(on).cursor, 'pointer');
+    const cover = rule(`${on} > .tx-binfo::after`);
+    assert.equal(cover.position, 'absolute');
+    assert.match(cover.inset, /var\(--border/, 'over the pill\'s border too');
+    // Only where there is a hover: a tap leaves one behind on a touch screen.
+    assert.ok(rule('.tx-badge:has(> .tx-binfo:not([hidden]):hover)', ['@media (hover: hover)'])['border-color'], 'a hover');
+    const ring = rule('.tx-badge:has(> .tx-binfo:focus-visible)');
+    assert.equal(ring.outline, rule('.tx-badge:focus-visible').outline, 'the badge\'s ring');
+    assert.equal(ring['outline-offset'], rule('.tx-badge:focus-visible')['outline-offset']);
+    assert.equal(rule('.tx-binfo:focus-visible').outline, ring.outline, 'and the "i"\'s own where :has() is not');
+    assert.equal(rule('.tx-binfo svg').width, rule('.tx-bi').width, 'the icons\' size');
+    // One ring: the pill's, not the "i"'s inside it.
+    assert.equal(rule('.tx-badge:has(> .tx-binfo) > .tx-binfo:focus-visible').outline, 'none');
+    // The words: centred without the script (preflight's margin 0 put them
+    // in the corner), as wide as they are (measured, then moved: a box
+    // squeezed by the room right of the pill grew back past the edge), and
+    // not the pill's pointer (inherited through the DOM: nothing to press).
+    assert.equal(rule('.tx-btip[popover]').margin, 'auto');
+    assert.equal(rule('.tx-btip').width, 'max-content');
+    assert.equal(rule('.tx-btip').cursor, 'auto');
+    // A browser without the Popover API opens it in flow, as the details.
+    assert.equal(rule('.tx-btip.is-open', ['@supports not selector(:popover-open)']).display, 'block');
+    const doc = new JSDOM(PAGE).window.document;
+    const glyph = doc.getElementById('tx-b-info');
+    assert.ok(glyph, 'the "i" in the sprite');
+    // The family's circle (r 9, stroke 2 on 24: check, noseed, clock…).
+    const circle = glyph.querySelector('circle');
+    assert.equal(circle.getAttribute('r'), '9');
+    assert.equal(circle.getAttribute('stroke-width'), doc.getElementById('tx-b-check').querySelector('path').getAttribute('stroke-width'));
+    assert.match(doc.getElementById('tx-b-check').querySelector('path').getAttribute('d'), /a9 9 /);
+    const info = doc.querySelector('#torrent-status [data-tx-binfo]');
+    assert.equal(info.hidden, true, 'the page\'s render ("checking"): none');
+    assert.equal(info.querySelector('use').getAttribute('href'), '#tx-b-info');
 });
 
 // A tone's words and ground, from its rule: the w palette's utilities

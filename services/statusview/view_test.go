@@ -213,8 +213,11 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		badge  string // the badge, for a badge row
 		bar    Bar
 		hint   string
-		vault  bool // the hint offers Vault
-		check  func(t *testing.T, v *View)
+		// info: what the pill's "i" opens (Badge.Info); "" -- no "i" -- on
+		// every row but a link's copy in Vault.
+		info  string
+		vault bool // the hint offers Vault
+		check func(t *testing.T, v *View)
 	}{
 		{design: "active", in: anonFree(caching(43.4, 14, 38), flowing(12)), key: KeyActive,
 			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш раздачи 43% [flow+ 12 Мбит/с] Вы",
@@ -399,8 +402,10 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		{design: "link_copying", in: anonFree(linkT("vaulting", 40, 0, "ok"), zero), key: KeyLinkCopying,
 			badge: "vault up+ Сохраняем копию в Vault", bar: Bar{Mode: "divider"}},
 		{design: "link_copied", in: anonFree(func() Torrent { tr := linkT("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), zero), key: KeyLinkCopied,
+			// The words are the pill's "i" now, not a line under the bar
+			// (owner, 2026-12-14).
 			badge: "vault vault Копия в Vault от 2026-12-20", bar: Bar{Mode: "divider"},
-			hint: "Файл открывается из копии, даже если источник его изменит или удалит."},
+			info: "Файл открывается из копии, даже если источник его изменит или удалит."},
 		{design: "link_copy_failed", in: anonFree(linkT("vault_failed", 37, 0, "ok"), zero), key: KeyLinkCopyFailed,
 			badge: "warn warn Перенос не удался, повторяем", bar: Bar{Mode: "divider"},
 			hint: "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
@@ -437,6 +442,9 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			}
 			if nb(v.Hint) != c.hint {
 				t.Errorf("hint %q, want %q", nb(v.Hint), c.hint)
+			}
+			if nb(v.Badge.Info) != c.info {
+				t.Errorf("info %q, want %q", nb(v.Badge.Info), c.info)
 			}
 			if v.Vault != c.vault {
 				t.Errorf("vault %v, want %v", v.Vault, c.vault)
@@ -1833,33 +1841,37 @@ func TestBuild_ClipThatKeepsNothing(t *testing.T) {
 func TestBuild_LinkCopy(t *testing.T) {
 	copied := func(src, on string) Torrent { tr := linkT("vaulted", 0, 0, src); tr.VaultedOn = on; return tr }
 	const kept = "Файл открывается из копии, даже если источник его изменит или удалит."
+	// The copy's words are the pill's "i" (Badge.Info), dated or not, and
+	// no line under the bar (owner, 2026-12-14).
 	for _, c := range []struct {
-		name             string
-		tr               Torrent
-		key, badge, hint string
+		name                   string
+		tr                     Torrent
+		key, badge, hint, info string
 	}{
-		{"Vault saves it", linkT("vaulting", 40, 0, "ok"), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
-		{"queued", linkT("vault_waiting", 0, 0, ""), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", ""},
-		{"kept, the source gone", copied("gone", "2026-12-20"), KeyLinkCopied, "vault vault Копия в Vault от 2026-12-20", kept},
-		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault Хранится в Vault", kept},
+		{"Vault saves it", linkT("vaulting", 40, 0, "ok"), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", "", ""},
+		{"queued", linkT("vault_waiting", 0, 0, ""), KeyLinkCopying, "vault up+ Сохраняем копию в Vault", "", ""},
+		{"kept, the source gone", copied("gone", "2026-12-20"), KeyLinkCopied, "vault vault Копия в Vault от 2026-12-20", "", kept},
+		{"kept, the date not known", copied("ok", ""), KeyLinkCopied, "vault vault Хранится в Vault", "", kept},
 		{"failed, the source refuses", linkT("vault_failed", 37, 0, "unreachable"), KeyLinkCopyFailed,
-			"warn warn Перенос не удался, повторяем", "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку."},
+			"warn warn Перенос не удался, повторяем", "Копию сделать не удалось: источник не отдал файл. Vault повторит попытку.", ""},
 	} {
 		v := Build(anonFree(c.tr, zero))
-		if v.Key != c.key || badge(v) != c.badge || nb(v.Hint) != c.hint {
-			t.Errorf("%s: %s | %s | %q, want %s | %s | %q", c.name, v.Key, badge(v), nb(v.Hint), c.key, c.badge, c.hint)
+		if v.Key != c.key || badge(v) != c.badge || nb(v.Hint) != c.hint || nb(v.Badge.Info) != c.info {
+			t.Errorf("%s: %s | %s | %q | %q, want %s | %s | %q | %q", c.name, v.Key, badge(v), nb(v.Hint), nb(v.Badge.Info), c.key, c.badge, c.hint, c.info)
 		}
 	}
 	// The viewer reading the copy: Vault's node, no source on the chain --
 	// a clip without a strong ETag too (pledged since 2026-12-11), though
-	// link-seeder keeps nothing of it.
+	// link-seeder keeps nothing of it. The words stay in the details' row;
+	// the badge (out of sight on the chain) keeps its "i" for the switch
+	// back, and there is no line under the bar here either.
 	clipCopy := copied("gone", "2026-12-20")
 	clipCopy.Clip = true
 	for name, tr := range map[string]Torrent{"a file": copied("gone", "2026-12-20"), "a clip without a strong ETag": clipCopy} {
 		v := Build(anonFree(tr, flowing(9)))
 		if v.Mode != ModeChain || v.Nodes[0].Show || !v.Nodes[1].Show || v.Nodes[1].Kind != "vault" || v.Nodes[1].Value != "хранится" ||
-			!v.Details.Rows[1].Show || nb(v.Details.Rows[1].Sub) != kept {
-			t.Errorf("reading the copy of %s: %s; details %+v", name, chain(v), v.Details.Rows[1])
+			!v.Details.Rows[1].Show || nb(v.Details.Rows[1].Sub) != kept || v.Hint != "" || nb(v.Badge.Info) != kept {
+			t.Errorf("reading the copy of %s: %s; details %+v; hint %q; info %q", name, chain(v), v.Details.Rows[1], v.Hint, v.Badge.Info)
 		}
 	}
 	// Unchanged: no copy -- the source's word; a torrent's copy -- its own keys.

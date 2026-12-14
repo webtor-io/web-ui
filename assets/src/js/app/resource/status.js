@@ -1,6 +1,6 @@
 import av from '../../lib/av';
 import {
-    applyKeptBox, applyView, bindBlock, boxDismissed, createCtaWatch, dismissBox, initDetails, keepBox, mirrorBlock, newBoxMemory,
+    applyKeptBox, applyView, bindBlock, boxDismissed, createCtaWatch, dismissBox, initBadgeInfo, initDetails, keepBox, mirrorBlock, newBoxMemory,
     paintBar, playerCause, playerLabel, playing, forPhase, present, upsellElsewhere, focusBadgeMode,
 } from '../../lib/transferStatus';
 import { attr, hide, text } from '../../lib/inPlace';
@@ -95,7 +95,12 @@ av(async function() {
         cardVault.click();
     };
     if (cardVault && stickyVault) stickyVault.addEventListener('click', onStickyVault);
-    const detailsStops = blocks.map((b) => initDetails(b.refs, window, { topInset: NAVBAR_H }));
+    // The chain's details, and the badge's "i" with its words: the same
+    // popover wiring, the words placed under the pill.
+    const detailsStops = blocks.flatMap(({ refs }) => [
+        initDetails(refs, window, { topInset: NAVBAR_H }),
+        initBadgeInfo(refs, window, { topInset: NAVBAR_H }),
+    ]);
     const ctaWatch = createCtaWatch({ umami: window.umami });
     for (const b of blocks) for (const box of b.refs.boxes) ctaWatch.watch(box.cta);
 
@@ -399,11 +404,15 @@ av(async function() {
         container._statusTeardown = null;
         container._statusKept = null;
         const label = inner.dataset.statusUnknown || '';
+        // Focus on the badge's "i", which goes with its words: to the badge,
+        // not to <body> (applyView's keepFocus is not run here).
+        const before = document.activeElement;
         for (const b of blocks) {
             attr(b.refs.block, 'data-key', 'status_unknown');
             attr(b.refs.block, 'data-mode', 'badge');
             attr(b.refs.block, 'data-sticky', false);
             applyBadge(b.refs.badge, { tone: 'muted', icon: 'unknown', label });
+            if (b.refs.badge && before === b.refs.badge.info) focusBadgeMode(b.refs);
             attr(b.refs.bar, 'data-mode', 'divider');
             hide(b.refs.hint, true);
         }

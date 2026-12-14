@@ -56,12 +56,19 @@ function vaultBadge() {
 test('the resource page\'s badge and every pill on the Vault page are one element', () => {
     document.body.innerHTML = RESOURCE;
     const resource = document.querySelector('#torrent-status [data-tx-badge]');
+    // The resource page's has its "i" slot at the end (BadgeEl.InfoID): the
+    // button and the popover, and nothing else differs.
+    const slot = Array.from(resource.children).slice(-2);
+    assert.deepEqual(slot.map((el) => el.className), ['tx-binfo', 'tx-btip']);
+    const bare = resource.cloneNode(true);
+    for (const el of bare.querySelectorAll('[data-tx-binfo], [data-tx-btip]')) el.remove();
     document.body.innerHTML = VAULT;
     const pills = Array.from(document.querySelectorAll('.badge-sm'));
     assert.equal(pills.length, 6, 'the four rows and the guide\'s two');
     for (const el of pills) {
         assert.ok(el.hasAttribute('data-tx-badge'), `a pill of another markup: ${el.outerHTML}`);
-        assert.deepEqual(shape(el), shape(resource));
+        assert.deepEqual(shape(el), shape(bare));
+        assert.equal(el.querySelector('[data-tx-binfo], [data-tx-btip], [popover]'), null, 'no "i" on a Vault pill');
     }
     // The resource page's describes its chain; the Vault page's are many, and
     // an id would repeat.
@@ -124,6 +131,50 @@ test('through every state and back: the same nodes, never an element added or re
     applyBadge(refs, STATES[0].status.badge);
     assert.equal(refs.label.firstChild, label, 'the same text node');
     assert.equal(label.data, STATES[0].status.badge.label);
+});
+
+// The "i" (a link's copy in Vault, `info`): on the resource page's badge
+// it comes and goes with the words behind it, in place -- the same button,
+// the same popover, never a node added or removed; a page without the slot
+// (the Vault page) draws the badge as before and nothing else.
+test('the "i": shown with info and its words in the popover, hidden without, the same nodes', async () => {
+    document.body.innerHTML = RESOURCE;
+    const el = document.querySelector('#torrent-status [data-tx-badge]');
+    const refs = bindBadge(el);
+    const info = el.querySelector('[data-tx-binfo]');
+    const tip = el.querySelector('[data-tx-btip]');
+    assert.equal(refs.info, info);
+    assert.equal(refs.tip, tip);
+    assert.equal(info.hidden, true, 'the page\'s render ("checking") has none');
+    assert.equal(info.getAttribute('popovertarget'), tip.id);
+    assert.equal(tip.getAttribute('popover'), '', 'popover="auto": Esc and a press outside close it');
+    const before = [el, ...el.querySelectorAll('*')];
+    const records = [];
+    const mo = new dom.window.MutationObserver((r) => records.push(...r));
+    mo.observe(el, { childList: true, subtree: true });
+    const copied = { tone: 'vault', icon: 'vault', label: 'Копия в Vault от 2026-12-20', info: 'Файл открывается из копии.' };
+    applyBadge(refs, copied);
+    assert.equal(info.hidden, false);
+    assert.equal(tip.textContent, copied.info);
+    assert.equal(refs.words.textContent.replace(/\s+/g, ' ').trim(), copied.label, 'the words are the label alone');
+    assert.equal(info.title, copied.label, 'the words\' title on the "i", whose ::after covers them');
+    applyBadge(refs, { tone: 'vault', icon: 'up', pulse: true, label: 'Сохраняем копию в Vault' });
+    assert.equal(info.hidden, true, 'gone with the words behind it');
+    assert.equal(tip.textContent, '');
+    applyBadge(refs, copied);
+    assert.equal(info.hidden, false, 'and back');
+    await Promise.resolve();
+    mo.disconnect();
+    const now = [el, ...el.querySelectorAll('*')];
+    assert.ok(now.length === before.length && now.every((n, i) => n === before[i]), 'the same elements');
+    assert.deepEqual(records.filter((r) => [...r.addedNodes, ...r.removedNodes].some((n) => n.nodeType === 1)), [], 'none added or removed');
+    // The Vault page has no slot: info draws nothing there.
+    const pill = vaultBadge();
+    const vrefs = bindBadge(pill);
+    applyBadge(vrefs, { tone: 'vault', icon: 'vault', label: 'Сохранён' });
+    const html = pill.outerHTML;
+    applyBadge(vrefs, { tone: 'vault', icon: 'vault', label: 'Сохранён', info: 'x' });
+    assert.equal(pill.outerHTML, html, 'info draws nothing on a pill without the slot');
 });
 
 test('a badge that repeats writes nothing', async () => {
