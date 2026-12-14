@@ -42,10 +42,11 @@
      (lib/transferStatus.js initDetails). It is named by the badge's words
      and described by the popover's, so a screen reader hears the state and
      what it means without opening anything; with Info it is the badge's one
-     tab stop. */}}
+     tab stop. It carries the words' title too: its ::after covers them, and
+     a label the column cuts could no longer be read on hover. */}}
 {{ define "status/badge" }}
 <span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tx-badge tabindex="-1" data-tone="{{ .Tone }}" data-icon="{{ .Icon }}"{{ if .Pulse }} data-pulse{{ end }}><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-{{ .Icon }}"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text"{{ with .DescID }} id="{{ . }}"{{ end }} title="{{ .Label }}{{ with .Extra }} {{ . }}{{ end }}"><span data-tx-blabel>{{ .Label }}</span> <span class="tx-bx" data-tx-bextra>{{ .Extra }}</span></span>
-{{- with .InfoID }}<button type="button" class="tx-binfo" data-tx-binfo popovertarget="{{ . }}"{{ with $.DescID }} aria-labelledby="{{ . }}"{{ end }} aria-describedby="{{ . }}"{{ if not $.Info }} hidden{{ end }}><svg aria-hidden="true"><use href="#tx-b-info"></use></svg></button><span class="tx-btip" id="{{ . }}" data-tx-btip popover>{{ $.Info }}</span>{{ end }}</span>
+{{- with .InfoID }}<button type="button" class="tx-binfo" data-tx-binfo popovertarget="{{ . }}"{{ with $.DescID }} aria-labelledby="{{ . }}"{{ end }} aria-describedby="{{ . }}" title="{{ $.Label }}{{ with $.Extra }} {{ . }}{{ end }}"{{ if not $.Info }} hidden{{ end }}><svg aria-hidden="true"><use href="#tx-b-info"></use></svg></button><span class="tx-btip" id="{{ . }}" data-tx-btip popover>{{ $.Info }}</span>{{ end }}</span>
 {{- end }}
 
 {{/* The badge's icons, as <symbol>s for a sprite the page already has (the

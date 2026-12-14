@@ -1,6 +1,6 @@
 import av from '../../lib/av';
 import {
-    applyKeptBox, applyView, bindBlock, boxDismissed, createCtaWatch, dismissBox, initDetails, keepBox, mirrorBlock, newBoxMemory,
+    applyKeptBox, applyView, bindBlock, boxDismissed, createCtaWatch, dismissBox, initBadgeInfo, initDetails, keepBox, mirrorBlock, newBoxMemory,
     paintBar, playerCause, playerLabel, playing, forPhase, present, upsellElsewhere, focusBadgeMode,
 } from '../../lib/transferStatus';
 import { attr, hide, text } from '../../lib/inPlace';
@@ -99,8 +99,7 @@ av(async function() {
     // popover wiring, the words placed under the pill.
     const detailsStops = blocks.flatMap(({ refs }) => [
         initDetails(refs, window, { topInset: NAVBAR_H }),
-        initDetails({ toggle: refs.badge && refs.badge.info, details: refs.badge && refs.badge.tip, anchor: refs.badge && refs.badge.el },
-            window, { topInset: NAVBAR_H }),
+        initBadgeInfo(refs, window, { topInset: NAVBAR_H }),
     ]);
     const ctaWatch = createCtaWatch({ umami: window.umami });
     for (const b of blocks) for (const box of b.refs.boxes) ctaWatch.watch(box.cta);
@@ -405,11 +404,15 @@ av(async function() {
         container._statusTeardown = null;
         container._statusKept = null;
         const label = inner.dataset.statusUnknown || '';
+        // Focus on the badge's "i", which goes with its words: to the badge,
+        // not to <body> (applyView's keepFocus is not run here).
+        const before = document.activeElement;
         for (const b of blocks) {
             attr(b.refs.block, 'data-key', 'status_unknown');
             attr(b.refs.block, 'data-mode', 'badge');
             attr(b.refs.block, 'data-sticky', false);
             applyBadge(b.refs.badge, { tone: 'muted', icon: 'unknown', label });
+            if (b.refs.badge && before === b.refs.badge.info) focusBadgeMode(b.refs);
             attr(b.refs.bar, 'data-mode', 'divider');
             hide(b.refs.hint, true);
         }

@@ -16,7 +16,7 @@ global.window = dom.window;
 global.document = dom.window.document;
 
 const {
-    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
+    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, initBadgeInfo, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
     playing, holesMask, playerLabel, playerCause,
     keepBox, newBoxMemory, applyKeptBox, boxDismissed, dismissBox, dismissedAt, BOX_GOES, BOX_QUIET_HINTS, DISMISS_KEY, DISMISS_MS,
 } = await import('./transferStatus.js');
@@ -256,6 +256,7 @@ test('the copy\'s "i": on its badge only, its words in the popover, no line unde
     }
     render(refs, byDesign.link_copied);
     assert.equal(tip.textContent, words);
+    assert.equal(info.title, block.querySelector('.badge-text').title, 'the words\' title on the "i", whose ::after covers them');
     assert.equal(block.querySelector('[data-tx-hint]').hidden, true, 'no line under the bar');
     render(refs, byDesign.link_copied_chain);
     assert.equal(block.getAttribute('data-mode'), 'chain');
@@ -282,6 +283,8 @@ test('the copy\'s "i": an open one closes when the chain takes the row or its wo
     assert.equal(closes, 2, 'once: it is closed already');
 });
 
+// initBadgeInfo is the page's own wiring (app/resource/status.js): the
+// anchor it passes is what puts the words under the pill.
 test('the copy\'s "i" with the Popover API: placed under the pill, aria-expanded on the "i"', () => {
     const { refs } = page(LINK_PAGE);
     render(refs, byDesign.link_copied);
@@ -297,7 +300,7 @@ test('the copy\'s "i" with the Popover API: placed under the pill, aria-expanded
     tip.getBoundingClientRect = () => ({ width: 300, height: 60 });
     window.innerWidth = 1280;
     window.innerHeight = 800;
-    const stop = initDetails({ toggle: info, details: tip, anchor: badge }, window);
+    const stop = initBadgeInfo(refs, window);
     tip.dispatchEvent(Object.assign(new window.Event('beforetoggle'), { newState: 'open' }));
     tip.dispatchEvent(Object.assign(new window.Event('toggle'), { newState: 'open' }));
     open = true;
@@ -313,8 +316,8 @@ test('the copy\'s "i" with the Popover API: placed under the pill, aria-expanded
 test('the copy\'s "i" without the Popover API: the "i" opens its words, a press outside closes them', () => {
     const { refs } = page(LINK_PAGE);
     render(refs, byDesign.link_copied);
-    const { el: badge, info, tip } = refs.badge;
-    const stop = initDetails({ toggle: info, details: tip, anchor: badge }, window);
+    const { info, tip } = refs.badge;
+    const stop = initBadgeInfo(refs, window);
     info.click();
     assert.equal(tip.classList.contains('is-open'), true);
     assert.equal(info.getAttribute('aria-expanded'), 'true');
@@ -331,8 +334,9 @@ test('the copy\'s "i" without the Popover API: the "i" opens its words, a press 
 });
 
 // Focus on the "i" is in the block: the chain takes it when it takes the
-// row, the badge when the "i" goes with its words.
-test('focus on the copy\'s "i": to the chain when the chain takes the row, to the badge when the "i" goes', () => {
+// row, the badge when the "i" goes with its words; the chain's goes to the
+// "i" when the copy's badge takes the row.
+test('focus on the copy\'s "i": to the chain when the chain takes the row, to the badge when the "i" goes, from the chain to the "i"', () => {
     const { refs } = page(LINK_PAGE);
     const { el: badge, info } = refs.badge;
     render(refs, byDesign.link_copied);
@@ -344,6 +348,12 @@ test('focus on the copy\'s "i": to the chain when the chain takes the row, to th
     info.focus();
     render(refs, byDesign.link_copying);
     assert.equal(document.activeElement, badge);
+    // The other way: focus on the chain giving way to the copy's badge
+    // lands on the "i", the badge's one control there.
+    render(refs, byDesign.link_copied_chain);
+    refs.toggle.focus();
+    render(refs, byDesign.link_copied);
+    assert.equal(document.activeElement, info, 'from the chain to the "i"');
 });
 
 // Pieces nobody connected has are hatched, whatever the mode: under the

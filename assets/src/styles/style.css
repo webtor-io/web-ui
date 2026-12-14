@@ -359,8 +359,11 @@ html {
   inset: calc(-1 * var(--border, 1px));
   border-radius: var(--radius-selector);
 }
-.tx-badge:has(> .tx-binfo:not([hidden]):hover) {
-  border-color: currentColor;
+/* A tap leaves :hover on a touch screen: the closed pill read as pressed. */
+@media (hover: hover) {
+  .tx-badge:has(> .tx-binfo:not([hidden]):hover) {
+    border-color: currentColor;
+  }
 }
 .tx-badge:has(> .tx-binfo:focus-visible) {
   outline: 2px solid #00cec9;
@@ -370,9 +373,15 @@ html {
   outline: none;
 }
 /* What the "i" opens: a popover (top layer), placed under the pill by the
-   script; without one the browser centres it, as the details. */
+   script; without one the browser centres it, as the details. Its width is
+   its words' (capped), not the room right of where it is measured: the
+   script measures it at the pill's left before moving it left to fit, and
+   a box shrunk there grew back past the screen's edge on a narrow phone.
+   Plain text: not the pill's pointer, which it inherits through the DOM. */
 .tx-btip {
+  width: max-content;
   max-width: min(320px, calc(100vw - 16px));
+  cursor: auto;
   padding: 10px 12px;
   border: 1px solid #334155;
   border-radius: 10px;

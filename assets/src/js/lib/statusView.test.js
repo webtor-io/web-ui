@@ -1510,6 +1510,26 @@ test('refused for good with the box up: it stays, and its × still closes it', a
     }
 });
 
+// Given up with focus on a link copy's "i": the "i" goes with its words,
+// and focus stays in the block, on the badge, not on <body>.
+test('refused for good with focus on the copy\'s "i": the badge keeps it', async (t) => {
+    lifecycle(t, 5.75);
+    await restart();
+    source.message(S.link_copied);
+    source.refuse();
+    await land();
+    source.refuse();
+    t.mock.timers.tick(65 * 1000);
+    await land();
+    const info = card().querySelector('[data-tx-binfo]');
+    assert.equal(info.hidden, false, 'fixture: the copy\'s badge, its "i" shown');
+    info.focus();
+    source.refuse();
+    assert.equal(card().getAttribute('data-key'), 'status_unknown', 'fixture: given up');
+    assert.equal(info.hidden, true);
+    assert.equal(document.activeElement, card().querySelector('[data-tx-badge]'));
+});
+
 // Another file picked at the cap, a gap as the new stream's first word, and
 // the stream refused: the renewal's init found the old file's word kept as
 // the steady one (the swap's mark is the init's own), the sticky bar held

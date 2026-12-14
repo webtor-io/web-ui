@@ -49,6 +49,8 @@ export function applyBadge(refs, b) {
     text(refs.label, b.label || '');
     text(refs.extra, b.extra || '');
     attr(refs.words, 'title', badgeTitle(b));
+    // The "i"'s ::after covers the words: their title on it too.
+    attr(refs.info, 'title', badgeTitle(b));
     hide(refs.info, !b.info);
     text(refs.tip, b.info || '');
 }

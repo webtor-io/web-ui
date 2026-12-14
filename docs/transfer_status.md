@@ -282,9 +282,9 @@ send the badge. Both are in
 the block for good (`.tx-head`, one grid cell; the one not shown is only
 invisible), so the row is as tall either way (24 px) and a switch never
 moves the card; focus on the chain or in its details moves to the badge
-(`tabindex=-1`) and back to the chain when it returns (from the badge's
-"i" too), and the chain's accessible description is the badge's words
-(`aria-describedby`).
+(`tabindex=-1`; to its "i" while that is shown: `focusBadgeMode`) and back
+to the chain when it returns (from the badge's "i" too), and the chain's
+accessible description is the badge's words (`aria-describedby`).
 
 ## Pieces nobody has (seeder availability, 2026-09-25)
 
@@ -647,16 +647,24 @@ so the stream turns the "i" on and off like the rest of the badge);
   the pill — mouse, touch, Enter/Space with focus — is the button's.
   `popover="auto"`: Esc, a press outside and a second press on the pill
   close it, with no script. The script only places it under the pill's
-  left edge (`initDetails` with `anchor`, as the details under the chain)
-  and closes an open one when the chain takes the row or the words go
-  (`applyView`, a `tx-close`). Pointer cursor, a border in the pill's own
-  colour on hover, the badge's focus ring on the pill.
+  left edge (`initBadgeInfo`: `initDetails` with the pill as `anchor`, as
+  the details under the chain) and closes an open one when the chain takes
+  the row or the words go (`applyView`, a `tx-close`). Pointer cursor, a
+  border in the pill's own colour on hover (only where there is a hover:
+  `@media (hover: hover)`, a tap leaves `:hover` behind), the badge's focus
+  ring on the pill (one ring: not the "i"'s inside it). The popover is as
+  wide as its words up to 320 px (`width: max-content`: measured at the
+  pill's left and then moved, a shrink-to-fit box grew back past the edge
+  of a phone under ~357 px) and keeps a plain cursor. The button carries
+  the words' `title` too: its `::after` covers them.
 - **Keyboard and screen readers**: the button is a tab stop only while
   shown (hidden otherwise; on the chain the badge is invisible). Its name is
   the badge's words (`aria-labelledby` the badge text), its description the
   popover's (`aria-describedby`), so the meaning is read out without
   opening anything. Focus on it moves to the chain when the chain takes the
-  row, and to the badge when the "i" goes (`keepFocus`).
+  row, and to the badge when the "i" goes (`keepFocus`; and when the stream
+  gives up, `dead()` in `app/resource/status.js`); focus on the chain moves
+  to the "i" when the copy's badge takes the row.
 - **Sticky bar**: the clone renames `tx-btip` like every id
   (`mirrorBlock`: `popovertarget`, `aria-*` follow), and its "i" is wired the
   same way; the bar is up only with the chain, where the badge is out of

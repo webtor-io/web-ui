@@ -383,7 +383,12 @@ func TestTransferStatusSSR(t *testing.T) {
 			if v.Badge.Info == "" {
 				hidden++
 			}
-			info := `<button type="button" class="tx-binfo" data-tx-binfo popovertarget="tx-btip" aria-labelledby="tx-bdesc" aria-describedby="tx-btip"`
+			// With the words' title: its ::after covers them.
+			title := v.Badge.Label
+			if v.Badge.Extra != "" {
+				title += " " + v.Badge.Extra
+			}
+			info := `<button type="button" class="tx-binfo" data-tx-binfo popovertarget="tx-btip" aria-labelledby="tx-bdesc" aria-describedby="tx-btip" title="` + template.HTMLEscapeString(title) + `"`
 			if v.Badge.Info == "" {
 				info += ` hidden`
 			}
@@ -417,7 +422,8 @@ func TestTransferStatusLinkCopyInfo(t *testing.T) {
 		}
 		html := txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, st.Status.View)))
 		for _, want := range []string{
-			`aria-describedby="tx-btip">`, // the "i", not hidden
+			`aria-describedby="tx-btip" title="`, // the "i"
+			`"><svg aria-hidden="true"><use href="#tx-b-info">`, // not hidden
 			`<span class="tx-btip" id="tx-btip" data-tx-btip popover>` + kept + `</span>`,
 			`<p class="tx-hint" data-tx-hint data-tone="" hidden><span data-tx-htext></span>`,
 			`<div class="tx-rsub" data-tx-rsub>` + kept + `</div>`,

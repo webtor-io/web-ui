@@ -69,12 +69,22 @@ test('the badge\'s "i": the pill is its press, with a pointer and the badge\'s f
     const cover = rule(`${on} > .tx-binfo::after`);
     assert.equal(cover.position, 'absolute');
     assert.match(cover.inset, /var\(--border/, 'over the pill\'s border too');
-    assert.ok(rule('.tx-badge:has(> .tx-binfo:not([hidden]):hover)')['border-color'], 'a hover');
+    // Only where there is a hover: a tap leaves one behind on a touch screen.
+    assert.ok(rule('.tx-badge:has(> .tx-binfo:not([hidden]):hover)', ['@media (hover: hover)'])['border-color'], 'a hover');
     const ring = rule('.tx-badge:has(> .tx-binfo:focus-visible)');
     assert.equal(ring.outline, rule('.tx-badge:focus-visible').outline, 'the badge\'s ring');
     assert.equal(ring['outline-offset'], rule('.tx-badge:focus-visible')['outline-offset']);
     assert.equal(rule('.tx-binfo:focus-visible').outline, ring.outline, 'and the "i"\'s own where :has() is not');
     assert.equal(rule('.tx-binfo svg').width, rule('.tx-bi').width, 'the icons\' size');
+    // One ring: the pill's, not the "i"'s inside it.
+    assert.equal(rule('.tx-badge:has(> .tx-binfo) > .tx-binfo:focus-visible').outline, 'none');
+    // The words: centred without the script (preflight's margin 0 put them
+    // in the corner), as wide as they are (measured, then moved: a box
+    // squeezed by the room right of the pill grew back past the edge), and
+    // not the pill's pointer (inherited through the DOM: nothing to press).
+    assert.equal(rule('.tx-btip[popover]').margin, 'auto');
+    assert.equal(rule('.tx-btip').width, 'max-content');
+    assert.equal(rule('.tx-btip').cursor, 'auto');
     // A browser without the Popover API opens it in flow, as the details.
     assert.equal(rule('.tx-btip.is-open', ['@supports not selector(:popover-open)']).display, 'block');
     const doc = new JSDOM(PAGE).window.document;

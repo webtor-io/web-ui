@@ -631,10 +631,12 @@ function keepFocus(refs, before, mode) {
 
 // focusBadgeMode: where focus that was in a block showing its badge goes --
 // the one answer for keepFocus and for the plan box's × (app/resource/
-// status.js onDismiss): the badge (tabindex -1: no tab stop of its own).
+// status.js onDismiss): the badge's "i" while it is shown (its one control),
+// otherwise the badge (tabindex -1: no tab stop of its own).
 export function focusBadgeMode(refs) {
-    const badge = refs.badge && refs.badge.el;
-    if (badge) badge.focus({ preventScroll: true });
+    const b = refs.badge;
+    const t = b && (b.info && !b.info.hidden ? b.info : b.el);
+    if (t) t.focus({ preventScroll: true });
 }
 
 function decodeBytes(b64) {
@@ -768,8 +770,7 @@ export function mirrorBlock(block, host, suffix = 'sticky') {
 // details: the sticky bar sliding away), and keeps aria-expanded true to
 // what is on screen. Without the API the same button opens it in flow.
 // The badge's "i" and its words are wired the same way, as { toggle,
-// details, anchor }: placed under the pill (anchor), not under the "i" at
-// its end. Returns the teardown.
+// details, anchor } (initBadgeInfo). Returns the teardown.
 export function initDetails(refs, win = window, { topInset = 0 } = {}) {
     const { toggle, details } = refs;
     const anchor = refs.anchor || toggle;
@@ -917,6 +918,14 @@ export function initDetails(refs, win = window, { topInset = 0 } = {}) {
         doc.removeEventListener('keydown', onKey);
         closed();
     };
+}
+
+// initBadgeInfo wires a block's badge "i" and its words (bindBlock's refs):
+// initDetails, the words placed under the pill (anchor), not under the "i"
+// at its end. A no-op on a badge without the slot. Returns the teardown.
+export function initBadgeInfo(refs, win = window, opts) {
+    const b = refs.badge;
+    return initDetails({ toggle: b && b.info, details: b && b.tip, anchor: b && b.el }, win, opts);
 }
 
 // ---- the plan box's impression ----

@@ -157,6 +157,7 @@ test('the "i": shown with info and its words in the popover, hidden without, the
     assert.equal(info.hidden, false);
     assert.equal(tip.textContent, copied.info);
     assert.equal(refs.words.textContent.replace(/\s+/g, ' ').trim(), copied.label, 'the words are the label alone');
+    assert.equal(info.title, copied.label, 'the words\' title on the "i", whose ::after covers them');
     applyBadge(refs, { tone: 'vault', icon: 'up', pulse: true, label: 'Сохраняем копию в Vault' });
     assert.equal(info.hidden, true, 'gone with the words behind it');
     assert.equal(tip.textContent, '');
