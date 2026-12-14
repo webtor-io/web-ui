@@ -172,9 +172,8 @@ type View struct {
 // "In Vault" Vault's purple with its layers.
 type Badge struct {
 	// Tone is its colour: muted | cyan | warn | err | ok | vault (style.css
-	// .tx-badge, the old badge's utility colours), or none: laid out and not
-	// shown (an idle link). The element has one more, pink, for the Vault
-	// page's own "Expiring"; Build never uses it.
+	// .tx-badge, the old badge's utility colours). The element has one more,
+	// pink, for the Vault page's own "Expiring"; Build never uses it.
 	Tone string `json:"tone"`
 	// Icon: idle | dots | noseed | pause | down | check | up | clock | warn
 	// | unknown | vault (#tx-b-*, status/badge_symbols; dots are DaisyUI's
@@ -361,7 +360,8 @@ type Torrent struct {
 	Paused    bool
 	NoSeeders bool
 	// Pieces: there is a piece map to draw; PiecesDone of its pieces are
-	// complete (a link draws the bar only once one is).
+	// complete (a link draws the bar only once one is, and only while its
+	// file is not whole, State "cached", nor Vault's copy, "vaulted").
 	Pieces     bool
 	PiecesDone int
 	// Settling: the status stream has watched the swarm for less than its
@@ -1090,13 +1090,9 @@ func (b *builder) badge() Badge {
 	case b.key == KeyMissing || b.key == KeyMissingIdle:
 		return Badge{Tone: "warn", Icon: "warn", Label: b.t("resource.status.missing") + " · " + ps,
 			Extra: "(" + b.tn("resource.status.peers", t.Peers) + ", " + b.tn("resource.status.seeders", t.Seeders) + ")"}
-	case b.key == KeyIdleTorrent && t.Link:
-		// A link nothing moves for has nothing to report (owner, 2026-12):
-		// "Idle" read as "queued, about to start", after the clip was watched
-		// too. The pill keeps its place, unseen (tone none), so the row does
-		// not move when something starts.
-		return Badge{Tone: "none", Icon: "idle", Label: b.t("resource.status.idle")}
 	case b.key == KeyIdleTorrent:
+		// A link's too, as a torrent's (owner, 2026-12-13); its swarm suffix
+		// is empty: link-seeder's frames carry no peers.
 		return Badge{Tone: "muted", Icon: "idle", Label: b.t("resource.status.idle"), Extra: swarm}
 	case b.key == KeyCached || b.key == KeyCachedFlow || b.key == KeyCachedTier:
 		return Badge{Tone: "ok", Icon: "check", Label: b.t("resource.status.cached")}
@@ -1166,7 +1162,8 @@ func (b *builder) swarmSuffix() string {
 // pieces) -- Vault's wait
 // for seeders too, over what the cache already holds, as approved -- and
 // before anything is cached only where there are pieces nobody has to
-// hatch; a link's wherever one of its pieces is complete; everything else is
+// hatch; a link's wherever one of its pieces is complete, the file is not
+// whole in the cache yet and Vault keeps no copy of it; everything else is
 // the hairline divider.
 func (b *builder) bar() Bar {
 	t := b.in.Torrent
@@ -1174,11 +1171,20 @@ func (b *builder) bar() Bar {
 		return Bar{Mode: "divider"}
 	}
 	// A link's pieces are what the cache keeps of a file its source holds
-	// whole: drawn once one is kept, whatever the state (spec §11). None
-	// kept -- a fresh link, or link-seeder's cache off, every chunk
+	// whole: drawn once one is kept (spec §11), until all of it is. Whole
+	// is the state "cached" -- the bytes, as the cache's check and "In
+	// cache" say it (sourceNode, linkKey) -- and is the divider whatever the
+	// key: a whole cache reads as cached, the torrent's rule (owner,
+	// 2026-12-13). A chunk evicted turns the state back to caching, and the
+	// bar with it.
+	// Vault's copy stored ("vaulted") is the divider too, as a torrent's
+	// vaulted (owner, 2026-12-13): a stream opened while the copy was made
+	// stays open after it, and link-seeder's frames still carry pieces. The
+	// copy queued, being made or failed keeps the bar, as before.
+	// None kept -- a fresh link, or link-seeder's cache off, every chunk
 	// complete: false -- is the divider, as a torrent's idle_torrent.
 	if t.Link {
-		if t.PiecesDone == 0 {
+		if t.PiecesDone == 0 || t.State == "cached" || t.State == "vaulted" {
 			return Bar{Mode: "divider"}
 		}
 		return Bar{Mode: "pieces", Tone: "flow"}

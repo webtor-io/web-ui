@@ -387,6 +387,14 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			badge: "muted down В кэше 43%", bar: Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "source_unavailable", in: anonFree(linkBar(linkT("caching", 43, 0, "unreachable")), zero), key: KeySourceUnavailable,
 			badge: "err warn Источник недоступен · сайт не отвечает", bar: Bar{Mode: "pieces", Tone: "flow"}, hint: "Сайт не ответил."},
+		// The whole file kept, its pieces known: a torrent's «В кэше» and its
+		// divider (owner, 2026-12-13).
+		{design: "link_cached", in: anonFree(linkBar(linkT("cached", 100, 0, "ok")), zero), key: KeyCached,
+			badge: "ok check В кэше", bar: Bar{Mode: "divider"}},
+		// Nothing moves, nothing kept: a torrent's "Idle", seen (owner,
+		// 2026-12-13), with no swarm in brackets.
+		{design: "link_idle", in: anonFree(linkT("idle", 0, 0, "ok"), zero), key: KeyIdleTorrent,
+			badge: "muted idle Ожидает", bar: Bar{Mode: "divider"}},
 		// A link's copy in Vault (url-import Э3), added after the approval.
 		{design: "link_copying", in: anonFree(linkT("vaulting", 40, 0, "ok"), zero), key: KeyLinkCopying,
 			badge: "vault up+ Сохраняем копию в Vault", bar: Bar{Mode: "divider"}},
@@ -1674,7 +1682,7 @@ func TestBuild_Link(t *testing.T) {
 			"err warn Источник недоступен", "Ресурс временно недоступен."},
 		{"old link-seeder", anonFree(linkT("unknown", 0, 0, ""), zero), KeyUnknown, "", "muted unknown Статус недоступен", ""},
 		{"the page before its stream", anonFree(pending, Viewer{}), KeyChecking, "", "cyan dots Проверяем активность…", ""},
-		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "none idle Ожидает", ""},
+		{"nothing in the cache", anonFree(linkT("idle", 0, 0, "ok"), zero), KeyIdleTorrent, "", "muted idle Ожидает", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := Build(c.in)
@@ -1770,7 +1778,7 @@ func TestBuild_ClipThatKeepsNothing(t *testing.T) {
 			"Источник [flow+ 9 Мбит/с] Вы", "", "Источник [off нет передачи] Вы", false},
 		// Another viewer's read: nothing goes to this one, nothing is kept.
 		{"read, nobody watching", anonFree(clip(linkT("caching", 0, 26, "ok")), zero), KeyIdleTorrent,
-			"", "none idle Ожидает", "", false},
+			"", "muted idle Ожидает", "", false},
 		{"waiting for the source", anonFree(clip(linkT("caching", 0, 0, "ok")), stalled), KeyStalled,
 			"Источник [swarm 0 Мбит/с · ждём данные] Вы", "", "", false},
 		{"at the cap", anonFree(clip(linkT("caching", 0, 26, "ok")), atCap), KeyTier,
@@ -1864,36 +1872,82 @@ func TestBuild_LinkCopy(t *testing.T) {
 }
 
 // A link's piece bar (design §11): the torrent's, in its colours, wherever
-// link-seeder's frames carried a complete piece -- on the chain and on every
-// badge, the whole file and the source's refusal included (a torrent's whole
-// one draws the divider). No piece known: the divider.
+// link-seeder's frames carried a complete piece and the file is not whole in
+// the cache -- on the chain and on every badge, the source's refusal
+// included. The whole file is the divider whatever the key, as a torrent's,
+// and so is Vault's copy (owner, 2026-12-13); a chunk evicted brings the bar
+// back. No piece known: the divider.
 func TestBuild_LinkPieceBar(t *testing.T) {
+	pieces, divider := Bar{Mode: "pieces", Tone: "flow"}, Bar{Mode: "divider"}
 	for _, c := range []struct {
 		name string
 		tr   Torrent
 		v    Viewer
 		key  string
+		bar  Bar // with pieces known
 	}{
-		{"read, watched", linkT("caching", 43, 26, "ok"), flowing(9), KeySourceCaching},
-		{"part cached, still", linkT("caching", 43, 0, "ok"), zero, KeySourceCached},
-		{"waiting for the source", linkT("caching", 43, 0, "ok"), stalled, KeyStalled},
-		{"at the cap", linkT("caching", 61, 26, "ok"), atCap, KeyTier},
-		{"refused", linkT("caching", 43, 0, "unreachable"), zero, KeySourceUnavailable},
-		{"refused, the viewer waits", linkT("caching", 43, 0, "unreachable"), stalled, KeySourceUnavailable},
-		{"whole, refused", linkT("cached", 100, 0, "gone"), zero, KeySourceUnavailable},
-		{"whole", linkT("cached", 100, 0, "ok"), zero, KeyCached},
-		{"whole, watched", linkT("cached", 100, 0, "ok"), flowing(9), KeyCachedFlow},
-		{"whole, at the cap", linkT("cached", 100, 0, "ok"), atCap, KeyCachedTier},
+		{"read, watched", linkT("caching", 43, 26, "ok"), flowing(9), KeySourceCaching, pieces},
+		{"part cached, still", linkT("caching", 43, 0, "ok"), zero, KeySourceCached, pieces},
+		{"waiting for the source", linkT("caching", 43, 0, "ok"), stalled, KeyStalled, pieces},
+		{"at the cap", linkT("caching", 61, 26, "ok"), atCap, KeyTier, pieces},
+		{"refused", linkT("caching", 43, 0, "unreachable"), zero, KeySourceUnavailable, pieces},
+		{"refused, the viewer waits", linkT("caching", 43, 0, "unreachable"), stalled, KeySourceUnavailable, pieces},
+		{"whole", linkT("cached", 100, 0, "ok"), zero, KeyCached, divider},
+		{"whole, the source not asked yet", linkT("cached", 100, 0, ""), zero, KeyCached, divider},
+		{"whole, watched", linkT("cached", 100, 0, "ok"), flowing(9), KeyCachedFlow, divider},
+		{"whole, at the cap", linkT("cached", 100, 0, "ok"), atCap, KeyCachedTier, divider},
+		{"whole, at the cap, the source not confirmed", linkT("cached", 100, 0, ""), atCap, KeyTier, divider},
+		{"whole, refused", linkT("cached", 100, 0, "gone"), zero, KeySourceUnavailable, divider},
+		{"whole, refused, the viewer waits", linkT("cached", 100, 0, "gone"), stalled, KeySourceUnavailable, divider},
+		// The next status after an eviction: short of the whole, caching.
+		{"whole, then a chunk evicted", linkT("caching", 96, 0, "ok"), zero, KeySourceCached, pieces},
+		{"whole, then a chunk evicted, watched", linkT("caching", 96, 0, "ok"), flowing(9), KeySourceCaching, pieces},
+		// Vault's copy stored: the divider, as a torrent's vaulted, whatever
+		// link-seeder's frames still carry -- a stream opened while the copy
+		// was made (owner, 2026-12-13).
+		{"Vault's copy", linkT("vaulted", 0, 0, "ok"), zero, KeyLinkCopied, divider},
+		{"Vault's copy, watched", linkT("vaulted", 0, 0, "ok"), flowing(9), KeyLinkCopied, divider},
+		{"Vault's copy, at the cap", linkT("vaulted", 0, 0, "ok"), atCap, KeyLinkCopied, divider},
+		// The copy queued, being made or failed: the bar, as before.
+		{"the copy being made", linkT("vaulting", 40, 0, "ok"), zero, KeyLinkCopying, pieces},
+		{"the copy being made, watched", linkT("vaulting", 40, 0, "ok"), flowing(9), KeyLinkCopying, pieces},
+		{"the copy being made, at the cap", linkT("vaulting", 40, 0, "ok"), atCap, KeyLinkCopying, pieces},
+		{"the copy queued", linkT("vault_waiting", 0, 0, "ok"), zero, KeyLinkCopying, pieces},
+		{"the copy failed", linkT("vault_failed", 37, 0, "ok"), zero, KeyLinkCopyFailed, pieces},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := Build(anonFree(linkBar(c.tr), c.v))
-			if v.Key != c.key || v.Bar != (Bar{Mode: "pieces", Tone: "flow"}) {
-				t.Errorf("pieces known: %s %+v, want %s with the bar", v.Key, v.Bar, c.key)
+			if v.Key != c.key || v.Bar != c.bar {
+				t.Errorf("pieces known: %s %+v, want %s with %+v", v.Key, v.Bar, c.key, c.bar)
 			}
-			if v := Build(anonFree(c.tr, c.v)); v.Key != c.key || v.Bar != (Bar{Mode: "divider"}) {
+			// Every piece complete: the same bar -- the state says whole,
+			// not the piece count.
+			all := linkBar(c.tr)
+			all.PiecesDone = 25
+			if v := Build(anonFree(all, c.v)); v.Key != c.key || v.Bar != c.bar {
+				t.Errorf("every piece complete: %s %+v, want %s with %+v", v.Key, v.Bar, c.key, c.bar)
+			}
+			if v := Build(anonFree(c.tr, c.v)); v.Key != c.key || v.Bar != divider {
 				t.Errorf("no piece known: %s %+v, want %s with the divider", v.Key, v.Bar, c.key)
 			}
 		})
+	}
+}
+
+// The bar and the words never disagree on a link's whole file: the divider
+// exactly where the cache's node has its check, whatever the key, the
+// source's word or the viewer. (A copy in Vault is Vault's node, not the
+// cache's: left out.)
+func TestBuild_LinkBarAgreesWithTheCacheCheck(t *testing.T) {
+	for _, state := range []string{"idle", "caching", "cached", "unknown"} {
+		for _, src := range []string{"", "ok", "unreachable", "gone"} {
+			for _, v := range []Viewer{zero, flowing(9), stalled, atCap, capFact} {
+				vw := Build(anonFree(linkBar(linkT(state, 43, 0, src)), v))
+				if whole := vw.Nodes[1].Icon == "check"; (vw.Bar.Mode == "divider") != whole {
+					t.Errorf("%s source %q viewer %+v: key %s, check %v, bar %+v", state, src, v, vw.Key, whole, vw.Bar)
+				}
+			}
+		}
 	}
 }
 
