@@ -1246,6 +1246,20 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     padding: 6px 12px;
     font-size: 13px;
 }
+/* A link's reason is 5-9 lines in the row at 320-360 px: the card, over the
+   82 px bar, ran out of it by up to 43 px a side, over the file card's
+   buttons and the page under it (de no_range 168 px; 2026-12-14). It shares
+   the controls' cell instead: the bar is the taller of the two while it is
+   up, its own 82 px again after, and a card that fits leaves it be. All
+   under :has(): a browser without it keeps the overlay as it was. */
+.wt-player--audio:has(> .wt-recover) {
+    display: grid;
+}
+.wt-player--audio:has(> .wt-recover) > .wt-recover,
+.wt-player--audio:has(> .wt-recover) > .wt-player-controls {
+    position: relative;
+    grid-area: 1 / 1;
+}
 @media (max-width: 600px) {
     .wt-recover-card {
         gap: 10px;
