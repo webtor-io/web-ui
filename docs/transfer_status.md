@@ -282,8 +282,9 @@ send the badge. Both are in
 the block for good (`.tx-head`, one grid cell; the one not shown is only
 invisible), so the row is as tall either way (24 px) and a switch never
 moves the card; focus on the chain or in its details moves to the badge
-(`tabindex=-1`) and back to the chain when it returns, and the chain's
-accessible description is the badge's words (`aria-describedby`).
+(`tabindex=-1`) and back to the chain when it returns (from the badge's
+"i" too), and the chain's accessible description is the badge's words
+(`aria-describedby`).
 
 ## Pieces nobody has (seeder availability, 2026-09-25)
 
@@ -607,7 +608,7 @@ read until the copy is there.
 | Key | Mode | Meaning |
 |---|---|---|
 | `link_copying` | badge, Vault, pulsing | Vault saves the file (`vaulting`, or queued: `vault_waiting`) — "Сохраняем копию в Vault"; until the copy is there the viewer reads the source |
-| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "Хранится в Vault" / "Stored in Vault" (`resource.status.vaulted`). Hint `link.vaultCopiedHint`. No word of the source's, not even "removed". With a viewer on the chain, Vault's node "stored" stands in the source's slot |
+| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "Хранится в Vault" / "Stored in Vault" (`resource.status.vaulted`). No hint line: what the copy means (`link.vaultCopiedHint`) is behind the pill's "i" (`Badge.Info`, owner 2026-12-14; "The pill's "i"" below). No word of the source's, not even "removed". With a viewer on the chain, Vault's node "stored" stands in the source's slot, and the details' Vault row says `link.vaultCopiedHint` |
 | `link_copy_failed` | badge, warn | Vault's last attempt failed (the source did not give the file), Vault retries; hint `link.vaultFailed` |
 
 The copy is served by Vault's `~v` mod, which rest-api adds to the export
@@ -618,6 +619,48 @@ whatever `LINK_VAULT` says: copies keep playing with new pledges closed.
 Preview: `?debug_status=vaulting|vaulted|vault_failed&link=1&host=files.example.org`,
 `vaulted_on=2026-12-20` dates the copy (queries in
 `handlers/resource/debug_states_test.go`).
+
+### The pill's "i" (owner, 2026-12-14)
+
+"The file opens from the copy even if the source changes or removes it" is
+not a line under the bar any more: the `link_copied` badge ends with an "i"
+in a circle (`#tx-b-info`: heroicons' information-circle at the badge
+icons' size, its circle theirs, its "i" drawn straight and a little heavier
+-- the original's serifed 1 px "i" blurred into a dot at 12 px on a 1x
+screen), and a press on the pill opens those words in a small
+popover under it. The view carries them as `Badge.Info` (JSON `badge.info`,
+so the stream turns the "i" on and off like the rest of the badge);
+`hint()` says nothing for the key. Only this key has `Info`
+(`TestBuild_EveryStateOfTheDesign`).
+
+- **Markup** (`partials/status/badge.html`): on a page that gives the badge
+  a popover id (`statusview.BadgeEl.InfoID` — the resource page's block,
+  `tx-btip`) the badge ends with `<button class="tx-binfo"
+  popovertarget="tx-btip">` and `<span class="tx-btip" popover>`. Both are
+  rendered in every state, the button `hidden` without `Info`: a live
+  change (copying → copied, copied → anything) only shows or hides it and
+  writes the words (`lib/statusBadge.js`), never adds a node. The Vault
+  page gives no id: its pills are what they were (one more unused
+  `<symbol>` in its sprite).
+- **The press**: the button's `::after` covers the whole pill (style.css
+  `.tx-binfo`, only while it is shown: `:has()`), so a press anywhere on
+  the pill — mouse, touch, Enter/Space with focus — is the button's.
+  `popover="auto"`: Esc, a press outside and a second press on the pill
+  close it, with no script. The script only places it under the pill's
+  left edge (`initDetails` with `anchor`, as the details under the chain)
+  and closes an open one when the chain takes the row or the words go
+  (`applyView`, a `tx-close`). Pointer cursor, a border in the pill's own
+  colour on hover, the badge's focus ring on the pill.
+- **Keyboard and screen readers**: the button is a tab stop only while
+  shown (hidden otherwise; on the chain the badge is invisible). Its name is
+  the badge's words (`aria-labelledby` the badge text), its description the
+  popover's (`aria-describedby`), so the meaning is read out without
+  opening anything. Focus on it moves to the chain when the chain takes the
+  row, and to the badge when the "i" goes (`keepFocus`).
+- **Sticky bar**: the clone renames `tx-btip` like every id
+  (`mirrorBlock`: `popovertarget`, `aria-*` follow), and its "i" is wired the
+  same way; the bar is up only with the chain, where the badge is out of
+  sight.
 
 ## Your speed and the plan limit (2026-09)
 
