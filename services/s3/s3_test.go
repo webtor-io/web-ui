@@ -755,6 +755,16 @@ func TestObjectSubresourcesAreNotThePlainOperation(t *testing.T) {
 				ObjectAttributes: []*string{aws.String("ETag")}})
 			return r
 		}, http.StatusNotImplemented, ""},
+		{"DELETE ?restore", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.DeleteObjectRequest(&awss3.DeleteObjectInput{Bucket: b, Key: k})
+			r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.URL.RawQuery = "restore" })
+			return r
+		}, http.StatusNotImplemented, ""},
+		{"DELETE ?select", func(cl *awss3.S3) *request.Request {
+			r, _ := cl.DeleteObjectRequest(&awss3.DeleteObjectInput{Bucket: b, Key: k})
+			r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.URL.RawQuery = "select&select-type=2" })
+			return r
+		}, http.StatusNotImplemented, ""},
 		{"DeleteObject", func(cl *awss3.S3) *request.Request {
 			r, _ := cl.DeleteObjectRequest(&awss3.DeleteObjectInput{Bucket: b, Key: k})
 			return r
@@ -795,7 +805,8 @@ func errorsAs(err error, target *awserr.RequestFailure) bool {
 
 // CreateBucket of a bucket that is there is 409 BucketAlreadyOwnedByYou,
 // which rclone, sending it before every upload and copy, takes for success.
-// A bucket sub-resource is no CreateBucket: 501 whatever the method.
+// A bucket sub-resource is no CreateBucket: 501 whatever the method, but a
+// GET ?versioning.
 func TestBucketWrites(t *testing.T) {
 	fs := newFakeFS()
 	srv := newTestServer(t, fs)
@@ -817,10 +828,19 @@ func TestBucketWrites(t *testing.T) {
 			return r
 		}(), http.StatusNotImplemented},
 		{"DeleteBucket", func() *request.Request { r, _ := cl.DeleteBucketRequest(&awss3.DeleteBucketInput{Bucket: b}); return r }(), http.StatusForbidden},
+		{"PutBucketVersioning", func() *request.Request {
+			r, _ := cl.PutBucketVersioningRequest(&awss3.PutBucketVersioningInput{Bucket: b, VersioningConfiguration: &awss3.VersioningConfiguration{Status: aws.String("Enabled")}})
+			return r
+		}(), http.StatusNotImplemented},
+		// Never versioned, which rclone asks before a purge.
+		{"GetBucketVersioning", func() *request.Request {
+			r, _ := cl.GetBucketVersioningRequest(&awss3.GetBucketVersioningInput{Bucket: b})
+			return r
+		}(), http.StatusOK},
 	} {
 		_ = tc.req.Send()
 		_ = tc.req.HTTPResponse.Body.Close()
-		if tc.req.HTTPResponse.StatusCode != tc.status {
+		if tc.req.HTTPResponse.StatusCode != tc.status || (tc.status < 300) != (tc.req.Error == nil) {
 			t.Errorf("%s: %d (%v), want %d", tc.name, tc.req.HTTPResponse.StatusCode, tc.req.Error, tc.status)
 		}
 	}

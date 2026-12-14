@@ -20,6 +20,7 @@ import (
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/awserr"
 	"github.com/aws/aws-sdk-go/aws/credentials"
+	"github.com/aws/aws-sdk-go/aws/request"
 	"github.com/aws/aws-sdk-go/aws/session"
 	awss3 "github.com/aws/aws-sdk-go/service/s3"
 	"github.com/go-pg/pg/v10"
@@ -194,11 +195,12 @@ func (l *library) rows(t *testing.T) int {
 	return n
 }
 
-// serve is the handler for l's user, as handle hands it the request.
+// serve is the handler for l's user, as handle hands it the request, over
+// TLS as in production: botocore sends an empty PUT differently over it.
 // observe, when set, sees each request after it is answered.
 func (l *library) serve(t *testing.T, st *stub, observe func(r *http.Request, status int)) *httptest.Server {
 	h := protocol(pgtest.CS(t, l.db), st.api(t), nil, testSecret, "")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), web.Context{}, &web.Context{User: &auth.User{ID: l.uid}, ApiClaims: &api.Claims{}})
 		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
 		r.Body = countingBody{r.Body, &l.read}
@@ -221,10 +223,11 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-func client(t *testing.T, endpoint string) *awss3.S3 {
+func client(t *testing.T, srv *httptest.Server) *awss3.S3 {
 	sess, err := session.NewSession(&aws.Config{
 		Credentials:      credentials.NewStaticCredentials(accessKey, s3.DeriveSecretKey(testSecret, accessKey), ""),
-		Endpoint:         aws.String(endpoint),
+		Endpoint:         aws.String(srv.URL),
+		HTTPClient:       srv.Client(),
 		Region:           aws.String("us-east-1"),
 		S3ForcePathStyle: aws.Bool(true),
 		MaxRetries:       aws.Int(0),
@@ -280,7 +283,7 @@ var etag40 = regexp.MustCompile(`^"[0-9a-f]{40}"$`)
 func TestS3Collections(t *testing.T) {
 	lib := newLibrary(t)
 	st := newStub(t)
-	cl := client(t, lib.serve(t, st, nil).URL)
+	cl := client(t, lib.serve(t, st, nil))
 	rows := lib.rows(t)
 	before := s3Ops(t)
 	b := aws.String("collections")
@@ -295,6 +298,27 @@ func TestS3Collections(t *testing.T) {
 	put := func(key string) error {
 		_, err := cl.PutObject(&awss3.PutObjectInput{Bucket: b, Key: aws.String(key)})
 		return err
+	}
+	// putChunked is an empty PUT as botocore sends it over TLS: aws-chunked,
+	// a trailing checksum, decoded length 0, Transfer-Encoding: chunked; or,
+	// buffered, with the frame's Content-Length, as a buffering proxy
+	// forwards it.
+	putChunked := func(key string, buffered bool) error {
+		r, _ := cl.PutObjectRequest(&awss3.PutObjectInput{Bucket: b, Key: aws.String(key),
+			Body: strings.NewReader("0\r\nx-amz-checksum-crc64nvme:AAAAAAAAAAA=\r\n\r\n")})
+		r.Handlers.Build.PushBack(func(r *request.Request) {
+			r.HTTPRequest.Header.Set("X-Amz-Content-Sha256", "STREAMING-UNSIGNED-PAYLOAD-TRAILER")
+			r.HTTPRequest.Header.Set("Content-Encoding", "aws-chunked")
+			r.HTTPRequest.Header.Set("X-Amz-Decoded-Content-Length", "0")
+			r.HTTPRequest.Header.Set("X-Amz-Trailer", "x-amz-checksum-crc64nvme")
+		})
+		if !buffered {
+			// Unsigned and unknown: "0" keeps the SDK from signing a length,
+			// -1 after signing sends the body chunked.
+			r.Handlers.Build.PushBack(func(r *request.Request) { r.HTTPRequest.Header.Set("Content-Length", "0") })
+			r.Handlers.Sign.PushBack(func(r *request.Request) { r.HTTPRequest.ContentLength = -1 })
+		}
+		return r.Send()
 	}
 	copyObject := func(src, bucket, key string) (*awss3.CopyObjectOutput, error) {
 		return cl.CopyObject(&awss3.CopyObjectInput{Bucket: aws.String(bucket), Key: aws.String(key),
@@ -344,9 +368,20 @@ func TestS3Collections(t *testing.T) {
 	_, err = cl.CreateBucket(&awss3.CreateBucketInput{Bucket: b})
 	fails("CreateBucket", err, http.StatusConflict, s3.ErrCodeBucketAlreadyOwned, "")
 
-	// The marker of a collection makes it; again, or in another case, is 200.
+	// The marker of a collection makes it, aws-chunked too, and reads none
+	// of it; again, or in another case, is 200.
 	const kids = "Дети и мульты"
-	for _, k := range []string{kids + "/", kids + "/", "дети и мульты/"} {
+	lib.read.Store(0)
+	if err := putChunked(kids+"/", false); err != nil {
+		t.Errorf("PUT %s aws-chunked: %v", kids, err)
+	}
+	if err := putChunked(kids+"/", true); err != nil {
+		t.Errorf("PUT %s aws-chunked, buffered: %v", kids, err)
+	}
+	if n := lib.read.Load(); n != 0 {
+		t.Errorf("aws-chunked markers: %d bytes read", n)
+	}
+	for _, k := range []string{kids + "/", "дети и мульты/"} {
 		if err := put(k); err != nil {
 			t.Errorf("PUT %s: %v", k, err)
 		}
@@ -522,10 +557,19 @@ func TestS3Collections(t *testing.T) {
 	if got := lib.members(t, kids); got != film {
 		t.Errorf("%s after the deletes of keys not there: %q", kids, got)
 	}
-	// A folder with something in it, any bucket: 409; an empty collection's
-	// marker deletes it.
-	for _, k := range [][2]string{{"collections", kids + "/"}, {"collections", kids + "/" + film + "/"}, {"all", film + "/"}} {
-		fails("DeleteObject "+k[0]+"/"+k[1], del(k[0], k[1]), http.StatusConflict, s3.ErrCodeConflict, "not empty")
+	// A folder with something in it, any bucket: 409, saying what to do
+	// where something can be done; an empty collection's marker deletes it.
+	for _, k := range [][3]string{{"collections", kids + "/", "delete the keys"}, {"collections", kids + "/" + film + "/", "delete the keys"}, {"all", film + "/", "read-only"}} {
+		fails("DeleteObject "+k[0]+"/"+k[1], del(k[0], k[1]), http.StatusConflict, s3.ErrCodeConflict, k[2])
+	}
+	// A folder without its slash is no key, as for HEAD: 204, nothing.
+	for _, k := range [][2]string{{"collections", "Empty"}, {"collections", "B"}, {"collections", kids + "/" + film}, {"collections", kids}, {"all", film}} {
+		if err := del(k[0], k[1]); err != nil {
+			t.Errorf("DeleteObject %s/%s: %v", k[0], k[1], err)
+		}
+	}
+	if c, m := lib.collections(t), lib.members(t, kids); c != "B,Empty,Fresh,"+kids || m != film {
+		t.Errorf("after the deletes without a slash: collections %q, %s %q", c, kids, m)
 	}
 	for _, k := range []string{"Empty/", "B/"} {
 		if err := del("collections", k); err != nil {

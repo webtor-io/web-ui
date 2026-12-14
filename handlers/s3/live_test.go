@@ -1,6 +1,7 @@
 package s3
 
 import (
+	"encoding/pem"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,10 +18,11 @@ import (
 // The live client harness of design library-collections-2026-12-12 §5.3:
 // the real aws-cli and rclone against the S3 handler as handlers/s3 builds it
 // (protocol), over the real tree on a disposable database, rest-api stubbed
-// (collections_test.go). Off by default: S3_LIVE=1, and aws and rclone on
-// PATH. Each scenario's requests (method, path, sub-resources, copy source,
-// status) go to live-<scenario>.log in S3_LIVE_DIR (a temporary directory
-// without it), the client's own output after them. The clients' config and
+// (collections_test.go), over TLS as in production. Off by default:
+// S3_LIVE=1, and aws and rclone on PATH. Each scenario's requests (method,
+// path, sub-resources, copy source, aws-chunked decoded/wire length, status)
+// go to live-<scenario>.log in S3_LIVE_DIR (a temporary directory without
+// it), the client's own output after them. The clients' config and
 // credentials live there too, never in the user's home.
 func TestS3Live(t *testing.T) {
 	if os.Getenv("S3_LIVE") != "1" {
@@ -60,6 +62,9 @@ func TestS3Live(t *testing.T) {
 		if c := r.Header.Get("X-Amz-Copy-Source"); c != "" {
 			line += " <- " + c
 		}
+		if d := r.Header.Get("X-Amz-Decoded-Content-Length"); d != "" {
+			line += fmt.Sprintf(" aws-chunked=%s/%d", d, r.ContentLength)
+		}
 		mu.Lock()
 		reqs = append(reqs, fmt.Sprintf("%s %d", line, status))
 		mu.Unlock()
@@ -73,10 +78,13 @@ func TestS3Live(t *testing.T) {
 		}
 		return p
 	}
+	// Both clients trust the server's certificate, and only it.
+	ca := write("ca.pem", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})))
 	awsEnv := []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + dir,
 		"AWS_EC2_METADATA_DISABLED=true",
+		"AWS_CA_BUNDLE=" + ca,
 		"AWS_PAGER=",
 		"AWS_CONFIG_FILE=" + write("aws-config", "[default]\nregion = us-east-1\ns3 =\n  multipart_threshold = 1TB\n  addressing_style = path\n"+
 			"[profile nothreshold]\nregion = us-east-1\ns3 =\n  addressing_style = path\n"),
@@ -114,7 +122,7 @@ func TestS3Live(t *testing.T) {
 		mu.Lock()
 		got := append([]string(nil), reqs...)
 		mu.Unlock()
-		shown := strings.ReplaceAll(filepath.Base(bin)+" "+strings.Join(args, " "), srv.URL, "http://127.0.0.1:PORT")
+		shown := strings.ReplaceAll(filepath.Base(bin)+" "+strings.Join(args, " "), srv.URL, "https://127.0.0.1:PORT")
 		log := "$ " + shown + "\n\n" + strings.Join(got, "\n") + "\n\n" + string(out)
 		if err := os.WriteFile(filepath.Join(dir, "live-"+name+".log"), []byte(log), 0o644); err != nil {
 			t.Fatal(err)
@@ -151,7 +159,7 @@ func TestS3Live(t *testing.T) {
 	}
 	rclone := func(name string, wantOK bool, args ...string) ([]string, string) {
 		t.Helper()
-		return run(name, wantOK, rcloneEnv, rcloneBin, append([]string{"--config", rcloneConf, "-v", "--retries", "1", "--low-level-retries", "1"}, args...)...)
+		return run(name, wantOK, rcloneEnv, rcloneBin, append([]string{"--config", rcloneConf, "--ca-cert", ca, "-v", "--retries", "1", "--low-level-retries", "1"}, args...)...)
 	}
 
 	t.Run("aws", func(t *testing.T) {
@@ -192,6 +200,11 @@ func TestS3Live(t *testing.T) {
 		}
 		got, _ = aws("aws-cp-big-1TB", true, "s3", "cp", "--recursive", "--no-progress", "s3://all/Big/", "s3://collections/Big one/Big/")
 		t.Logf("aws-cli copies 6 GiB in one CopyObject with multipart_threshold = 1TB: %v", got)
+		// mv from all: the copy adds, the delete of the source is refused.
+		aws("aws-mv-from-all", false, "s3", "mv", "--recursive", "s3://all/"+solo+"/", "s3://collections/Moved/"+solo+"/")
+		if m := lib.members(t, "Moved"); m != solo || lib.rows(t) != rows {
+			t.Errorf("aws s3 mv from all: %q, %d rows", m, lib.rows(t))
+		}
 
 		aws("aws-rm-item", true, "s3", "rm", "--recursive", "s3://collections/"+kids+"/"+film+"/")
 		if m := lib.members(t, kids); m != "" || lib.rows(t) != rows {
@@ -246,24 +259,41 @@ func TestS3Live(t *testing.T) {
 		got, _ = rclone("rclone-copy-big-1T", true, "copy", r1T+"all/Big", r1T+"collections/"+c+"/Big")
 		t.Logf("rclone copies 6 GiB in one CopyObject with copy_cutoff = 1T: %v", got)
 
-		rclone("rclone-purge-item", true, "purge", r1T+"collections/"+b+"/"+film)
-		if m := lib.members(t, b); m != "" || lib.rows(t) != rows {
-			t.Errorf("rclone purge of an item: %q, %d rows", m, lib.rows(t))
+		// purge asks for the bucket's versioning first; a 501 there was an
+		// ERROR line in every purge.
+		_, out = rclone("rclone-purge-item", true, "purge", r1T+"collections/"+b+"/"+film)
+		if m := lib.members(t, b); m != "" || lib.rows(t) != rows || strings.Contains(out, "ERROR") {
+			t.Errorf("rclone purge of an item: %q, %d rows\n%s", m, lib.rows(t), out)
 		}
 		// What rclone cannot do, pinned so that an rclone that does it is
-		// noticed (docs/s3.md). purge and rmdir of a collection empty it
-		// and leave it: rclone deletes a marker only below the remote's
-		// root. rmdirs below the bucket deletes every empty collection.
+		// noticed (docs/s3.md). mkdir of an item with directory markers:
+		// the marker adds nothing (variant R), and rclone finds none there.
+		rclone("rclone-mkdir-markers-item", false, "mkdir", "--s3-directory-markers", r1T+"collections/"+b+"/"+film)
+		if m := lib.members(t, b); m != "" {
+			t.Errorf("rclone mkdir of an item: %q (update docs/s3.md)", m)
+		}
+		// purge of a collection empties it and leaves it: rclone deletes a
+		// marker only below the remote's root. rmdir does nothing, empty
+		// or not.
 		rclone("rclone-purge-collection", true, "purge", r1T+"collections/"+c)
 		if m, got := lib.members(t, c), lib.collections(t); m != "" || !strings.Contains(got, c) {
 			t.Errorf("rclone purge of a collection: %q left, collections %q (update docs/s3.md)", m, got)
 		}
-		got, _ = rclone("rclone-rmdir-markers", true, "rmdir", "--s3-directory-markers", r1T+"collections/"+c)
-		if n := count(got, "DELETE "); n != 0 || !strings.Contains(lib.collections(t), c) {
-			t.Errorf("rclone rmdir of a collection: %d DELETE, collections %q (update docs/s3.md)", n, lib.collections(t))
+		for _, col := range []string{c, "New one"} {
+			members := lib.members(t, col)
+			got, _ = rclone("rclone-rmdir-markers-"+strings.ReplaceAll(col, " ", "-"), true, "rmdir", "--s3-directory-markers", r1T+"collections/"+col)
+			if n := count(got, "DELETE "); n != 0 || !strings.Contains(lib.collections(t), col) || lib.members(t, col) != members {
+				t.Errorf("rclone rmdir of %s: %d DELETE, collections %q (update docs/s3.md)", col, n, lib.collections(t))
+			}
+		}
+		// rmdirs below the bucket deletes the empty collections it is given,
+		// every one without --include.
+		rclone("rclone-rmdirs-include", true, "rmdirs", "--s3-directory-markers", "--leave-root", "--include", "/"+c+"/**", r1T+"collections")
+		if got := lib.collections(t); strings.Contains(got, c) || !strings.Contains(got, b) {
+			t.Errorf("rclone rmdirs --include: collections %q, want %s gone and %s kept", got, c, b)
 		}
 		rclone("rclone-rmdirs-markers", true, "rmdirs", "--s3-directory-markers", "--leave-root", r1T+"collections")
-		if got := lib.collections(t); strings.Contains(got, b) || strings.Contains(got, c) || !strings.Contains(got, "New one") {
+		if got := lib.collections(t); strings.Contains(got, b) || !strings.Contains(got, "New one") {
 			t.Errorf("rclone rmdirs: collections %q, want the empty ones gone", got)
 		}
 		// copy with directory markers on: rclone PUTs the marker of the

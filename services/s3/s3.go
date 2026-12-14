@@ -145,6 +145,11 @@ func (h *Handler) serveBucket(w http.ResponseWriter, r *http.Request, bucket str
 	if _, ok := query["location"]; ok && r.Method == http.MethodGet {
 		return h.writeXML(w, http.StatusOK, &locationConstraint{XMLNS: s3NS, Value: DefaultRegion})
 	}
+	if _, ok := query["versioning"]; ok && r.Method == http.MethodGet {
+		// Never versioned: S3's answer for such a bucket. rclone asks before
+		// a purge, and logs an ERROR on a 501.
+		return h.writeXML(w, http.StatusOK, &versioningConfiguration{XMLNS: s3NS})
+	}
 	for _, unsupported := range []string{"versioning", "policy", "acl", "cors", "lifecycle", "tagging", "uploads", "versions", "object-lock", "replication", "notification", "encryption", "accelerate", "logging", "website", "requestPayment"} {
 		if _, ok := query[unsupported]; ok {
 			return newError(http.StatusNotImplemented, ErrCodeNotImplemented, "This bucket sub-resource is not supported", nil)
@@ -296,9 +301,9 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, bucketName
 	}
 	// A sub-resource names a different operation on the same key: DELETE
 	// ?tagging is DeleteObjectTagging, and read as the plain DeleteObject it
-	// removes the torrent from the library. The POST-only ones (restore,
-	// select) need no entry: POST is refused below.
-	for _, unsupported := range []string{"tagging", "acl", "retention", "legal-hold", "torrent", "attributes"} {
+	// removes the torrent from the library. restore and select are POST
+	// operations, but a DELETE carrying either would be that DeleteObject.
+	for _, unsupported := range []string{"tagging", "acl", "retention", "legal-hold", "torrent", "attributes", "restore", "select"} {
 		if _, ok := query[unsupported]; ok {
 			if unsupported == "tagging" && r.Method == http.MethodGet {
 				// GetObjectTagging is aws-cli's first request of a multipart
@@ -316,7 +321,11 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, bucketName
 		if src := r.Header.Get("x-amz-copy-source"); src != "" {
 			return h.copyObject(w, r, bucketName, key, src)
 		}
-		if bucketName == h.CollectionsBucket && strings.HasSuffix(key, "/") && r.ContentLength == 0 {
+		// Empty is the decoded length: botocore over TLS sends even an empty
+		// body aws-chunked with a trailing checksum, chunked or (behind a
+		// buffering proxy) with the frame's length.
+		empty := r.ContentLength == 0 || r.Header.Get("X-Amz-Decoded-Content-Length") == "0"
+		if bucketName == h.CollectionsBucket && strings.HasSuffix(key, "/") && empty {
 			return h.putMarker(w, r, bucketName, key)
 		}
 		return h.putObject(w, r, bucketName, key)
@@ -503,9 +512,18 @@ func (h *Handler) deleteObject(w http.ResponseWriter, r *http.Request, bucketNam
 	path := vfsPath(bucketName, key)
 	fi, err := h.FileSystem.Stat(r.Context(), path)
 	if err == nil && fi.IsDir {
+		if !strings.HasSuffix(key, "/") {
+			// A folder is a key only with its slash, as for HEAD and GET:
+			// this key is not there.
+			w.WriteHeader(http.StatusNoContent)
+			return nil
+		}
 		fis, err := h.FileSystem.ReadDir(r.Context(), path, false)
 		if err != nil {
 			return errorFromVFS(err, false)
+		}
+		if len(fis) > 0 && bucketName != h.CollectionsBucket {
+			return newError(http.StatusConflict, ErrCodeConflict, "The folder is not empty, and nothing under it can be deleted: this bucket is read-only", nil)
 		}
 		if len(fis) > 0 {
 			return newError(http.StatusConflict, ErrCodeConflict, "The folder is not empty: delete the keys under it (aws s3 rm --recursive, rclone purge)", nil)
