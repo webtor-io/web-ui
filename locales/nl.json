@@ -2083,6 +2083,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Alle inhoud (alleen lezen)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – Herkende films (alleen lezen)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – Series en afleveringen (alleen lezen)",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Je collecties, elk een map. Om een item toe te voegen, kopieer je de map ervan uit all naar een collectie met <code>rclone copy</code> of <code>aws s3 cp --recursive</code>: er wordt op de server gekopieerd, er wordt niets gedownload. Bestanden boven 8 MB hebben <code>multipart_threshold = 1TB</code> nodig in de s3-sectie van het aws-cli-profiel; rclone heeft <code>copy_cutoff = 1T</code> nodig (zie boven). Verwijder daar de map van een item om het eruit te halen; in de bibliotheek blijft het staan. Ook het verwijderen van één bestand van een item haalt het hele item eruit, dus een patroon als <code>--include</code> kan veel items eruit halen. Om een item te verplaatsen, kopieer je het en verwijder je het daarna: <code>aws s3 mv</code> en <code>rclone move</code> melden fouten (schrijfbaar)",
     "instructions.s3.noteReadOnly": "Bij het downloaden volgt de client een redirect naar de streamingservers — dat hoort zo en elke ondersteunde client kan ermee overweg.",
     "instructions.s3.notePaid": "S3-toegang is alleen voor <strong>betalende gebruikers</strong>.",
     "instructions.vault.title": "Vault",

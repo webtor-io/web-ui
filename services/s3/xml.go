@@ -76,6 +76,11 @@ type listBucketResult struct {
 	CommonPrefixes []commonPrefix `xml:"CommonPrefixes"`
 }
 
+type versioningConfiguration struct {
+	XMLName xml.Name `xml:"VersioningConfiguration"`
+	XMLNS   string   `xml:"xmlns,attr"`
+}
+
 type locationConstraint struct {
 	XMLName xml.Name `xml:"LocationConstraint"`
 	XMLNS   string   `xml:"xmlns,attr"`

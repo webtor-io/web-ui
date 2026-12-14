@@ -2067,6 +2067,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> — 浏览全部内容（只读）",
     "instructions.s3.bucketMovies": "<strong>movies</strong> — 已识别的电影（只读）",
     "instructions.s3.bucketSeries": "<strong>series</strong> — 剧集及各集内容（只读）",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> — 你的合集，每个合集一个文件夹。要添加某项，请用 <code>rclone copy</code> 或 <code>aws s3 cp --recursive</code> 把它的文件夹从 all 复制到合集里：复制在服务器上完成，不会下载任何内容。大于 8 MB 的文件需要在 aws-cli 配置文件的 s3 部分设置 <code>multipart_threshold = 1TB</code>；rclone 需要 <code>copy_cutoff = 1T</code>（见上文）。在其中删除某项的文件夹即可移出；它仍留在媒体库里。删除某项中的任意一个文件也会移出整个项，因此像 <code>--include</code> 这样的模式可能移出许多项。要移动某项，请先复制再删除：<code>aws s3 mv</code> 和 <code>rclone move</code> 会报错（可写）",
     "instructions.s3.noteReadOnly": "下载文件时会重定向到播放服务器，这是正常行为，支持的客户端均可处理。",
     "instructions.s3.notePaid": "S3 访问仅向<strong>付费用户</strong>开放。",
     "instructions.vault.title": "Vault",

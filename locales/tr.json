@@ -2083,6 +2083,7 @@
     "instructions.s3.bucketAll": "<strong>all</strong> – Tüm içerik (salt okunur)",
     "instructions.s3.bucketMovies": "<strong>movies</strong> – Tanınan filmler (salt okunur)",
     "instructions.s3.bucketSeries": "<strong>series</strong> – Diziler ve bölümler (salt okunur)",
+    "instructions.s3.bucketCollections": "<strong>collections</strong> – Koleksiyonların, her biri bir klasör. Bir öğe eklemek için klasörünü all içinden bir koleksiyona <code>rclone copy</code> ya da <code>aws s3 cp --recursive</code> ile kopyala: kopyalama sunucuda yapılır, hiçbir şey indirilmez. 8 MB'tan büyük dosyalar için aws-cli profilinin s3 bölümünde <code>multipart_threshold = 1TB</code> gerekir; rclone için <code>copy_cutoff = 1T</code> (yukarıda). Çıkarmak için öğenin klasörünü orada sil; öğe kütüphanede kalır. Bir öğenin tek bir dosyasını silmek de öğenin tamamını çıkarır, bu yüzden <code>--include</code> gibi bir desen birçok öğeyi çıkarabilir. Bir öğeyi taşımak için önce kopyala, sonra sil: <code>aws s3 mv</code> ve <code>rclone move</code> hata bildirir (yazılabilir)",
     "instructions.s3.noteReadOnly": "Dosya indirirken istemci streaming sunucularına yönlendirmeyi takip eder — bu normaldir, desteklenen tüm istemciler bunu yapar.",
     "instructions.s3.notePaid": "S3 erişimi sadece <strong>ücretli kullanıcılar</strong> içindir.",
     "instructions.vault.title": "Vault",
