@@ -324,6 +324,9 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, bucketName
 		// Empty is the decoded length: botocore over TLS sends even an empty
 		// body aws-chunked with a trailing checksum, chunked or (behind a
 		// buffering proxy) with the frame's length.
+		// ponytail: a plain chunked empty PUT (no aws-chunked headers) still
+		// reads as a body and gets 403; no client was seen sending one. If one
+		// does, peek one byte of the body before deciding.
 		empty := r.ContentLength == 0 || r.Header.Get("X-Amz-Decoded-Content-Length") == "0"
 		if bucketName == h.CollectionsBucket && strings.HasSuffix(key, "/") && empty {
 			return h.putMarker(w, r, bucketName, key)
