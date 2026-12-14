@@ -59,6 +59,31 @@ test('on screen whatever the scroll', () => {
     assert.equal(dockCard({ top: 151, right: 300, height: 400 }, { width: 300, height: 100 }, 56, 320).left, 12);
 });
 
+// The big Play is drawn at the player's centre on a pause. Under a card over
+// it, it showed as a dark rim 3-8 px below the card on a 320-390 px phone,
+// and a 600 px desktop window's card covered two thirds of it (headless
+// Chrome, 2026-12-14). A 1280 px desktop's card is beside the centre.
+test('overPlay: the card over the player\'s centre, where the big Play is', () => {
+    for (const [w, h] of [[302, 169.9], [342, 192.4], [372, 209.3]]) {
+        assert.equal(dockCard({ top: 151, right: 9 + w, width: w, height: h }, PHONE_CARD, 56, w + 18).overPlay, true, `phone ${w}`);
+    }
+    assert.equal(dockCard({ top: 151, right: 571, width: 542, height: 304.9 }, CARD, 72, 600).overPlay, true, 'a 600 px desktop window');
+    assert.equal(dockCard({ top: 145, right: 1065, width: 850, height: 478.1 }, CARD, 72, 1280).overPlay, false, 'a 1280 px desktop: beside the centre');
+    assert.equal(dockCard({ top: 100, right: 378, width: 366, height: 650 }, PHONE_CARD, 56, 390).overPlay, false, 'a tall (9:16) player: under the centre');
+    assert.equal(dockCard({ top: -400, right: 309, width: 300, height: 169 }, PHONE_CARD, 56, 320).overPlay, true, 'the window\'s edge does not move it off the centre');
+});
+
+// player.css hides the big Play under data-docked-over-play, and only there:
+// with no card up the Play is drawn.
+test('player.css: no big Play under a card over the centre, and nowhere else', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    assert.equal((findRule(rules, '.wt-player[data-docked-over-play] .wt-player-overlay--play') || {}).visibility, 'hidden');
+    const hiding = rules.filter((r) => /wt-player-overlay--play|wt-player-big-play/.test(r.sel)
+        && (r.decls.visibility === 'hidden' || r.decls.display === 'none' || r.decls.opacity === '0'));
+    assert.deepEqual(hiding.map((r) => r.sel), ['.wt-player[data-docked-over-play] .wt-player-overlay--play']);
+    assert.match(readFileSync(new URL('./useAnchoredPopover.js', import.meta.url), 'utf8'), /setAttribute\('data-docked-over-play'/);
+});
+
 // `tall` is said to the player as data-docked-tall (useDockedPopover), and
 // player.css draws no top bar under it.
 test('player.css: no top bar under a card that took its place', () => {
@@ -131,6 +156,25 @@ test('scrolling moves the card with the player and leaves the growth alone', (t)
     act(() => render(h(NextCard, { visible: false, anchor: player }), root));
     assert.equal(player.style.minHeight, '', 'gone with the card');
     assert.ok(!player.hasAttribute('data-docked-tall'));
+    act(() => render(null, root));
+});
+
+// The big Play: gone while a card is over the centre, back with the card's
+// going; a desktop's card beside the centre leaves it.
+test('the player says when the card is over its big Play, and only while it is', (t) => {
+    withPopover(t);
+    const player = phonePlayer({ top: 151 });
+    const root = document.getElementById('cards');
+    assert.ok(!player.hasAttribute('data-docked-over-play'), 'no card: the Play is drawn');
+    act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+    assert.ok(player.hasAttribute('data-docked-over-play'), 'a phone: the card is over it');
+    act(() => render(h(NextCard, { visible: false, anchor: player }), root));
+    assert.ok(!player.hasAttribute('data-docked-over-play'), 'the card gone: the Play is back');
+    act(() => render(null, root));
+
+    player.getBoundingClientRect = () => ({ top: 145, left: 215, right: 1065, width: 850, height: 478.1, bottom: 623.1 });
+    act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+    assert.ok(!player.hasAttribute('data-docked-over-play'), 'a desktop: the card is beside it');
     act(() => render(null, root));
 });
 

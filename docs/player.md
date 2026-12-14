@@ -2154,11 +2154,17 @@ what plays.
   **On a phone the card has no autoplay row** (owner, 2026-12-13): the switch is in the "more" menu
   anyway. The card is 110 px there, and the player grows to 195 px -- by 25 px at 320, 3 at 360,
   not at all at 390 (the top bar still steps aside) -- and gives them back when the card goes; the
-  card stays 2 px clear of the controls (headless Chrome, production build, 2026-12-13). A phone is
-  the controls' own phone layout (`@media (max-width: 640px) and (pointer: coarse)`, player.css
-  "Mobile: larger controls": the bigger controls are why the card does not fit), not a breakpoint
-  of its own; a tablet and a desktop keep the row, and a desktop's card fits as it is. The row is
-  `display: none`, so its switch is out of the tab order and the accessibility tree as well. A
+  card stays 2 px clear of the controls (headless Chrome, production build, 2026-12-13). The card
+  does not fit because a phone's 16:9 player is 170-209 px tall at 320-390 px. "A phone" is the
+  controls' own phone layout (`@media (max-width: 640px) and (pointer: coarse)`, player.css
+  "Mobile: larger controls"), not a breakpoint of its own; a tablet and a desktop keep the row,
+  and a desktop's card fits as it is. The row is
+  `display: none`, so its switch is out of the tab order and the accessibility tree as well.
+  **A card over the player's centre hides the big Play** (`dockCard` `overPlay` → the player's
+  `data-docked-over-play`): paused under the card, the Play showed as a dark rim 3-8 px below it on a
+  320-390 px phone, and a 600 px desktop window's card covered two thirds of it (2026-12-14). The
+  controls' Play and the card's buttons stay. A 1280 px desktop's card is beside the centre: the
+  big Play is drawn there as before. A
   switch to the next file with the card up holds the player's own height on the stage, not the
   growth (`replacePlayerOnStage` undocks before it measures): held at the growth, the stage stood
   empty under the new player until `player_ready`. The page under the player moves up by the growth

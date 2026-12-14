@@ -7763,10 +7763,10 @@ test('player.css: a video box is 16:9 before its metadata, and the resume prompt
 // The next card's autoplay row (owner, 2026-12-13): a desktop's and a
 // tablet's card has it, a phone's does not -- the switch is in the "more"
 // menu anyway. With the row the card made a phone's 16:9 player grow by
-// 41-80 px for the ~10 s it is up (dockCard). A phone is the controls' own
-// phone layout (player.css "Mobile: larger controls", the reason the card did
-// not fit), not a breakpoint of its own; display: none, so the switch it
-// hides is neither tabbed to nor read out.
+// 41-80 px for the ~10 s it is up (dockCard): a phone's 16:9 player is
+// 170-209 px tall at 320-390 px. A phone is the controls' own phone layout
+// (player.css "Mobile: larger controls"), not a breakpoint of its own;
+// display: none, so the switch it hides is neither tabbed to nor read out.
 test('the next card: its autoplay row on a desktop, none on a phone; the "more" menu keeps the switch', async (t) => {
     window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
     t.after(() => { destroyPlayer(); window.localStorage.removeItem('wt-player-prefs'); });

@@ -1378,6 +1378,14 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 .wt-player[data-docked-tall] .wt-player-top-overlay {
     visibility: hidden;
 }
+/* The next card over the centre (dockCard overPlay: a phone; on a desktop a
+   16:9 player under ~650 px wide): no big Play on a pause -- under the card's
+   glass it showed as a dark rim below the card. The controls' Play and the
+   card's buttons stay; a wider player's card is beside the centre, and the
+   big Play is drawn. */
+.wt-player[data-docked-over-play] .wt-player-overlay--play {
+    visibility: hidden;
+}
 /* A finger's 44 px on every card button. The ghost row's 44 px put 4 px
    over its words, so the demo card's gap gives them back: the resume
    prompt's 18 px from the primary to the ghost's words. Not .wt-resume-btn
@@ -2075,10 +2083,12 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 
 /* No autoplay row on a phone (owner, 2026-12-13): the switch is in the "more"
    menu anyway, and with the row the card made a phone's 16:9 player grow by
-   41-80 px for the ~10 s it is up (useAnchoredPopover.js dockCard). A phone is
-   the controls' own phone layout ("Mobile: larger controls" above), the reason
-   the card does not fit; a tablet and a desktop keep the row. display: none
-   takes the switch out of the tab order and the accessibility tree too. */
+   41-80 px for the ~10 s it is up (useAnchoredPopover.js dockCard). The card
+   does not fit because a phone's 16:9 player is 170-209 px tall at 320-390 px;
+   "a phone" is the controls' own phone layout ("Mobile: larger controls"
+   above), not a breakpoint of its own, and a tablet and a desktop keep the
+   row. display: none takes the switch out of the tab order and the
+   accessibility tree too. */
 @media (max-width: 640px) and (pointer: coarse) {
     .wt-next-card-auto {
         display: none;
