@@ -207,7 +207,10 @@ never take a route the site already has. The noun, optional, is one
 lower-case word naming the copy of the platform's page: `clips` is
 `tool.platformClips.*` over the shared `tool.platform.*` ("Clip Downloader",
 clips of one's own channel, never past broadcasts or live streams), for a
-platform whose links open clips only; a noun with no copy in the locales
+platform whose links open clips only; `channels` is `tool.platformChannels.*`
+(videos of posts of one's own public channel, only those the platform plays
+in a browser without its app), for a platform whose links open posts of
+public channels. A noun with no copy in the locales
 adds no page (`platform page skipped`, `reason=keys`). A rule with a bad name, label,
 slug or noun, or a name or slug taken by a rule before it, is skipped with a warning
 `platform site skipped` that names its number and the field, not the value;
