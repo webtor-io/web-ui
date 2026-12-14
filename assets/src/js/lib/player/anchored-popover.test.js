@@ -6,10 +6,12 @@ import { dockCard } from './useAnchoredPopover.js';
 
 // The "next" card (Player.jsx) is docked above the control bar, its bottom
 // 76 px over the player's, its right edge 12 px in. The sizes are the
-// gallery's (headless Chrome, production build, ru, 2026-12-13): the card
-// 272 x 165 px (two lines of "autoplay next"), a phone's top bar 56 px, a
-// desktop's 72.
+// gallery's (headless Chrome, production build, ru, 2026-12-13): a desktop's
+// card 272 x 165 px (two lines of "autoplay next"), a phone's 272 x 110 (no
+// autoplay row there: owner, 2026-12-13, player.css), a phone's top bar 56 px,
+// a desktop's 72.
 const CARD = { width: 272, height: 165.2 };
+const PHONE_CARD = { width: 272, height: 110.2 };
 const CONTROLS = 76;
 
 test('a card that fits between the top bar and the controls: docked above the controls, the player as it is', () => {
@@ -24,17 +26,20 @@ test('a card that fits between the top bar and the controls: docked above the co
 // On a phone it stuck out of the player's top, 32-71 px over the page's own
 // Watch and Download (320-390 px, 2026-12-12). Now it takes the top bar's
 // place, and a player too short even then grows by what is missing: the
-// card is inside the frame, clear of the controls.
+// card is inside the frame, clear of the controls. Without its autoplay row
+// the 16:9 player grows by 25 px at 320, 3 at 360 and not at all at 390 (the
+// row's card: 80 / 58 / 41).
 test('a phone: the card inside the player, over neither the page above it nor the controls', () => {
-    for (const [w, h] of [[302, 169.9], [342, 192.4], [372, 209.3]]) {
+    for (const [w, h, growth, rowGrowth] of [[302, 169.9, 25.1, 80.1], [342, 192.4, 2.6, 57.6], [372, 209.3, 0, 40.7]]) {
         const box = { top: 151, right: 9 + w, height: h };
-        const d = dockCard(box, CARD, 56, w + 18);
+        const d = dockCard(box, PHONE_CARD, 56, w + 18);
         assert.equal(d.tall, true, `${w}: the top bar steps aside`);
         const bottom = box.top + Math.max(box.height, d.minHeight);
-        assert.ok(d.minHeight > box.height, `${w}: the player grows`);
+        assert.equal(Math.round((Math.max(box.height, d.minHeight) - box.height) * 10) / 10, growth, `${w}: the player grows by ${growth}`);
         assert.ok(d.top >= box.top + 8, `${w}: the card's top ${d.top} inside the player's ${box.top}`);
-        assert.ok(d.top + CARD.height <= bottom - CONTROLS, `${w}: clear of the controls`);
-        assert.ok(d.minHeight - box.height < CARD.height, `${w}: by what is missing, not the card's height`);
+        assert.ok(d.top + PHONE_CARD.height <= bottom - CONTROLS, `${w}: clear of the controls`);
+        const r = dockCard(box, CARD, 56, w + 18);
+        assert.equal(Math.round((r.minHeight - box.height) * 10) / 10, rowGrowth, `${w}: with the row it grew by ${rowGrowth}`);
     }
 });
 
@@ -64,7 +69,7 @@ test('player.css: no top bar under a card that took its place', () => {
 
 // The hook and the stage, in a DOM. jsdom lays nothing out, so the sizes are
 // stubbed: a phone's player 302 x 170 px unless grown (its inline min-height),
-// the card 272 x 165.2 as above.
+// the card a phone's 272 x 110.2 as above.
 const { JSDOM } = await import('jsdom');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://webtor.io/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, CustomEvent: dom.window.CustomEvent });
@@ -75,7 +80,7 @@ const { useDockedPopover } = await import('./useAnchoredPopover.js');
 const { replacePlayerOnStage } = await import('./player-stage.js');
 
 const NATURAL = 170;
-const GROWN = Math.ceil(CARD.height + CONTROLS + 8); // dockCard's `need`
+const GROWN = Math.ceil(PHONE_CARD.height + CONTROLS + 8); // dockCard's `need`
 const playerHeight = (p) => Math.max(NATURAL, parseFloat(p.style.minHeight) || 0);
 
 function phonePlayer(at) {
@@ -97,7 +102,7 @@ function withPopover(t) {
     const saved = { showPopover: proto.showPopover, hidePopover: proto.hidePopover, rect: proto.getBoundingClientRect };
     proto.showPopover = function () {};
     proto.hidePopover = function () {};
-    proto.getBoundingClientRect = function () { return { top: 0, left: 0, right: CARD.width, bottom: CARD.height, ...CARD }; };
+    proto.getBoundingClientRect = function () { return { top: 0, left: 0, right: PHONE_CARD.width, bottom: PHONE_CARD.height, ...PHONE_CARD }; };
     t.after(() => Object.assign(proto, { showPopover: saved.showPopover, hidePopover: saved.hidePopover, getBoundingClientRect: saved.rect }));
 }
 
@@ -114,14 +119,14 @@ test('scrolling moves the card with the player and leaves the growth alone', (t)
     const card = root.querySelector('.wt-next-card');
     assert.equal(player.style.minHeight, `${GROWN}px`, 'the player grows for the card');
     assert.ok(player.hasAttribute('data-docked-tall'));
-    assert.equal(card.style.top, `${Math.round(at.top + GROWN - CONTROLS - CARD.height)}px`);
+    assert.equal(card.style.top, `${Math.round(at.top + GROWN - CONTROLS - PHONE_CARD.height)}px`);
 
     const seen = new dom.window.MutationObserver(() => {});
     seen.observe(player, { attributes: true });
     at.top = 51;
     window.dispatchEvent(new dom.window.Event('scroll'));
     assert.deepEqual(seen.takeRecords().map((r) => r.attributeName), [], 'the player is not released and grown again');
-    assert.equal(card.style.top, `${Math.round(at.top + GROWN - CONTROLS - CARD.height)}px`, 'the card follows');
+    assert.equal(card.style.top, `${Math.round(at.top + GROWN - CONTROLS - PHONE_CARD.height)}px`, 'the card follows');
 
     act(() => render(h(NextCard, { visible: false, anchor: player }), root));
     assert.equal(player.style.minHeight, '', 'gone with the card');

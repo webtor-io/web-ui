@@ -2073,6 +2073,18 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     cursor: pointer;
 }
 
+/* No autoplay row on a phone (owner, 2026-12-13): the switch is in the "more"
+   menu anyway, and with the row the card made a phone's 16:9 player grow by
+   41-80 px for the ~10 s it is up (useAnchoredPopover.js dockCard). A phone is
+   the controls' own phone layout ("Mobile: larger controls" above), the reason
+   the card does not fit; a tablet and a desktop keep the row. display: none
+   takes the switch out of the tab order and the accessibility tree too. */
+@media (max-width: 640px) and (pointer: coarse) {
+    .wt-next-card-auto {
+        display: none;
+    }
+}
+
 /* The autoplay switch is the design system's own `toggle toggle-soft`
    (style.css), the same one the subtitles switch in the track dialog is. The
    first version drew its own, solid pink -- a second component that looked

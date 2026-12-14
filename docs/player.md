@@ -2052,7 +2052,8 @@ what plays.
 - Autoplay is a remembered setting (`player-prefs` `autoplayNext`, default on) behind a switch
   (the design system's `toggle toggle-soft`, the same as the subtitles switch — a home-made solid-pink
   one was tried and looked like neither). It lives in the **"more" menu** (three dots, always the last control on the right; `SettingsControl.jsx`), with
-  its name next to it and reachable at any time, for video and audio alike, and on the card as well.
+  its name next to it and reachable at any time, for video and audio alike, and on the card as well
+  -- except on a phone, where the card has no such row (owner, 2026-12-13; the card, below).
   A bare switch in the audio bar was tried first: it said nothing about what it switched; then a
   gear, which read as bold beside the outline icons and promised more than a menu of one switch. The
   button is as narrow as its glyph (a square one left the dots stranded in empty space) and shows
@@ -2148,12 +2149,20 @@ what plays.
   `data-docked-tall`: no title or share while it is up), and a player too short even then grows by
   what is missing (an inline `min-height`, the picture letterboxed) while it is up. On a 320-390 px
   phone the 165 px card stuck 32-71 px out of the player's top, over the page's Watch and Download
-  (2026-12-12); now the 16:9 player grows to 250 px while it is up -- by 41 px at 390, 58 at 360, 80
-  at 320 (ru, two lines of "autoplay next"; headless Chrome, 2026-12-13) -- and gives them back when
-  the card goes. A desktop's fits as it is. A switch to the next file with the card up holds the
-  player's own height on the stage, not the growth (`replacePlayerOnStage` undocks before it
-  measures): held at 250 px, the stage stood empty under the new player until `player_ready`. The
-  page under the player moves up by the growth at the switch itself.
+  (2026-12-12). Kept inside with all its rows, it made the 16:9 player grow to 250 px for the ~10 s
+  it is up: by 80 px at 320, 58 at 360, 41 at 390 (ru, two lines of "autoplay next").
+  **On a phone the card has no autoplay row** (owner, 2026-12-13): the switch is in the "more" menu
+  anyway. The card is 110 px there, and the player grows to 195 px -- by 25 px at 320, 3 at 360,
+  not at all at 390 (the top bar still steps aside) -- and gives them back when the card goes; the
+  card stays 2 px clear of the controls (headless Chrome, production build, 2026-12-13). A phone is
+  the controls' own phone layout (`@media (max-width: 640px) and (pointer: coarse)`, player.css
+  "Mobile: larger controls": the bigger controls are why the card does not fit), not a breakpoint
+  of its own; a tablet and a desktop keep the row, and a desktop's card fits as it is. The row is
+  `display: none`, so its switch is out of the tab order and the accessibility tree as well. A
+  switch to the next file with the card up holds the player's own height on the stage, not the
+  growth (`replacePlayerOnStage` undocks before it measures): held at the growth, the stage stood
+  empty under the new player until `player_ready`. The page under the player moves up by the growth
+  at the switch itself.
 - Look: the player's own vocabulary (the glass buttons of the resume prompt), not the site's —
   a pink button here means a homepage CTA. `NextIcon` is Play's exact triangle plus a bar, in a
   30×24 box; the button is wider by what the bar adds, so the two triangles match.

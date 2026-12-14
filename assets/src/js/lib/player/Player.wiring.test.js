@@ -7760,6 +7760,57 @@ test('player.css: a video box is 16:9 before its metadata, and the resume prompt
     }
 });
 
+// The next card's autoplay row (owner, 2026-12-13): a desktop's and a
+// tablet's card has it, a phone's does not -- the switch is in the "more"
+// menu anyway. With the row the card made a phone's 16:9 player grow by
+// 41-80 px for the ~10 s it is up (dockCard). A phone is the controls' own
+// phone layout (player.css "Mobile: larger controls", the reason the card did
+// not fit), not a breakpoint of its own; display: none, so the switch it
+// hides is neither tabbed to nor read out.
+test('the next card: its autoplay row on a desktop, none on a phone; the "more" menu keeps the switch', async (t) => {
+    window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
+    t.after(() => { destroyPlayer(); window.localStorage.removeItem('wt-player-prefs'); });
+    const p = await mountPlayer((page) => {
+        page.video.setAttribute('controls', '');
+        Object.assign(page.video.dataset, { nextItemId: 'i2', nextPath: 'S01/e02.mkv', nextKind: 'episode', nextLabel: 'E02' });
+        // What canMoveOn looks for: the start form and #content.
+        const form = document.createElement('form');
+        form.setAttribute('action', 'https://webtor.io/stream-video');
+        page.container.appendChild(form);
+        const content = document.createElement('div');
+        content.id = 'content';
+        page.container.appendChild(content);
+    });
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    const card = p.container.querySelector('.wt-next-card');
+    assert.ok(card, 'autoplay off, the file ended: the card');
+    const cardSwitch = card.querySelector('.wt-next-card-auto input[role="switch"]');
+    assert.ok(cardSwitch, 'the card draws the row: a desktop shows it');
+    const menuSwitch = p.container.querySelector('.wt-player-settings .wt-player-menu-row input[role="switch"]');
+    assert.ok(menuSwitch, 'and the "more" menu has the switch');
+    assert.deepEqual([cardSwitch.checked, menuSwitch.checked], [false, false]);
+    menuSwitch.click();
+    await settle();
+    assert.equal(JSON.parse(window.localStorage.getItem('wt-player-prefs')).autoplayNext, true, 'the menu\'s switch is the setting');
+    assert.equal(card.querySelector('.wt-next-card-auto input').checked, true, 'the card\'s says the same');
+
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const controls = rules.find((r) => r.sel === '.wt-player-btn' && r.decls.width === '2.5rem');
+    assert.ok(controls && controls.at.length === 1, 'the controls\' phone layout');
+    const PHONE = controls.at[0];
+    assert.match(PHONE, /max-width: 640px/);
+    assert.match(PHONE, /pointer: coarse/, 'a finger, not a narrow desktop window');
+    const hides = (r) => r.decls.display === 'none' || r.decls.visibility === 'hidden';
+    const row = rules.filter((r) => r.sel.split(',').some((s) => s.trim().endsWith('.wt-next-card-auto')));
+    assert.ok(row.some((r) => !r.at.length && r.decls.display === 'flex'), 'drawn by default');
+    assert.deepEqual(row.filter(hides).map((r) => [r.at, r.decls.display]), [[[PHONE], 'none']],
+        'hidden on a phone only, out of the layout, the tab order and the accessibility tree');
+    const menu = rules.filter((r) => r.at.includes(PHONE) && /wt-player-settings|wt-player-btn--more|wt-player-menu/.test(r.sel));
+    assert.ok(menu.length, 'the menu\'s phone rules are read');
+    assert.deepEqual(menu.filter(hides), [], 'nothing hides the menu on a phone');
+});
+
 // A demo item's clip that ends: the page's card over the picture -- the
 // visitor's own link, Watch again, and for a guest the sign-in.
 const demoPlayer = (name) => mountPlayer((page) => { page.video.setAttribute('controls', ''); inCard(page, name); });
