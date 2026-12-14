@@ -1040,7 +1040,9 @@ func TestTrackerPrivate(t *testing.T) {
 }
 
 // An upload is in My files from the start and leaves the library only as a
-// whole: its page has no library button.
+// whole: its page never offers "Add to library", so out of the library (its
+// row not written) it has no button. In it, the button every row has
+// (TestLibraryButtonOwnUpload).
 func TestLibraryButtonHiddenForAnUpload(t *testing.T) {
 	tpl, err := template.New("button.html").Funcs(intentFuncs(t)).ParseFiles("../../templates/partials/library/button.html")
 	if err != nil {

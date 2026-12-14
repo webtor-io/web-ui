@@ -7,6 +7,8 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -52,17 +54,24 @@ func element(t *testing.T, html, marker, end string) string {
 	return html[i : i+j+len(end)]
 }
 
-// uploadTemplates are the resource templates with uploads on or off: the
-// zero web.Helper has them off.
+// uploadTemplates are the resource templates with uploads on or off (the
+// zero web.Helper has them off), and the library button: "Delete all" is in
+// its menu.
 func uploadTemplates(t *testing.T, enabled bool) *template.Template {
 	t.Helper()
-	return resourceTemplates(t).Funcs(template.FuncMap{"uploadsEnabled": func() bool { return enabled }})
+	tpl := resourceTemplates(t).Funcs(template.FuncMap{"uploadsEnabled": func() bool { return enabled }})
+	if _, err := tpl.ParseFiles("../../templates/partials/library/button.html"); err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	return tpl
 }
 
-// uploadPageData is the two-file page of intentPage as the owner's upload.
+// uploadPageData is the two-file page of intentPage as the owner's upload,
+// in the library as its page leaves it (keepUpload).
 func uploadPageData(up *UploadView) *GetData {
 	gd := intentPage("", true)
 	gd.Args.ID, gd.Resource.ID = uploadU, uploadU
+	gd.Resource.InLibrary = true
 	gd.Upload = up
 	return gd
 }
@@ -127,6 +136,63 @@ func TestUploadView(t *testing.T) {
 		}
 		if tag := openTag(t, html, confirmPart); !strings.HasPrefix(tag, `<button type="submit"`) {
 			t.Errorf("the dialog is not on the submit button: %s", tag)
+		}
+	})
+
+	// "Delete all" is the last row of the library button's menu, the page's
+	// only one, and "Add files" ends the row of actions: after the library
+	// button and the magnet group, its file input right after it (lib/drop.js
+	// takes the next sibling), in both headers.
+	t.Run("the row of actions", func(t *testing.T) {
+		for _, enriched := range []bool{false, true} {
+			gd := uploadPageData(writable())
+			if enriched {
+				gd.Movie = &models.Movie{
+					VideoContent:  &models.VideoContent{ResourceID: uploadU, Title: "Sample Movie"},
+					MovieMetadata: &models.MovieMetadata{VideoMetadata: &models.VideoMetadata{VideoID: "tt0000001", Title: "Sample Movie"}},
+				}
+			}
+			html := render(t, true, gd, nil)
+			if n := strings.Count(html, deleteForm); n != 1 {
+				t.Errorf("enriched %v: %q %d times, want once", enriched, deleteForm, n)
+			}
+			menu := element(t, html, `data-demo-menu`, "</details>")
+			checkPage(t, menu, []string{deleteForm, `Delete all`, confirmFull}, []string{`action="/lib/remove"`})
+			lib, add := strings.Index(html, `id="library-button"`), strings.Index(html, `data-upload-add`)
+			if lib < 0 || add < strings.Index(html, menu)+len(menu) {
+				t.Errorf("enriched %v: the library button at %d, Add files at %d: want Add files after the button", enriched, lib, add)
+			}
+			if !regexp.MustCompile(`</button><input type="file" multiple hidden>\s*</div>`).MatchString(html) {
+				t.Errorf("enriched %v: Add files and its input do not end the row of actions", enriched)
+			}
+		}
+	})
+
+	// After a collection's press the page's GET renders #library-button
+	// again from its data-async-layout (X-Layout), with the page's data: the
+	// menu comes back open, "Delete all" in it.
+	t.Run("a collection's press", func(t *testing.T) {
+		for _, up := range []*UploadView{writable(), {IsOwner: true, Name: "Name"}} {
+			gd := uploadPageData(up)
+			gd.Resource.Collect = &CollectForm{All: []*models.Collection{{Name: "Kids"}}, Open: true}
+			tpl := uploadTemplates(t, true)
+			raw, err := os.ReadFile("../../templates/views/resource/get.html")
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := regexp.MustCompile("id=\"library-button\" class=\"contents\" data-async-layout=\"\\{\\{`(.*?)`\\}\\}\"").FindAllSubmatch(raw, -1)
+			if len(m) != 2 || string(m[0][1]) != string(m[1][1]) {
+				t.Fatalf("want the same #library-button layout in both headers: %q", m)
+			}
+			if _, err := tpl.New("x-layout").Parse(string(m[0][1])); err != nil {
+				t.Fatal(err)
+			}
+			want := confirmFull
+			if !up.CanWrite {
+				want = confirmVault
+			}
+			out := execute(t, tpl, "x-layout", pageContext("en", gd))
+			checkPage(t, out, []string{`data-menu-fit open>`, "In library", `>Kids</span>`, deleteForm, want, `Delete all`}, []string{`action="/lib/remove"`, `data-upload-add`})
 		}
 	})
 
