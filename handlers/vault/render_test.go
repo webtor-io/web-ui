@@ -286,6 +286,11 @@ func TestVaultRowsDrawTheStatusBadge(t *testing.T) {
 			if regexp.MustCompile(`tx-badge[^>]*\sid=|badge-text" id=`).MatchString(out) {
 				t.Error("a badge with an id")
 			}
+			// No "i" on these pills: the slot is the resource page's
+			// (statusview.BadgeEl.InfoID), and they stay as they were.
+			if strings.Contains(out, "tx-binfo") || strings.Contains(out, "tx-btip") || strings.Contains(out, "popover") {
+				t.Error("a Vault pill with the resource page's \"i\"")
+			}
 		})
 	}
 }

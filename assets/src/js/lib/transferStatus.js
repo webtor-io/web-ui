@@ -549,11 +549,17 @@ export function applyView(refs, view, pres, location) {
     // The details belong to the chain: when it gives way to the badge, an
     // open popover goes with it (in the top layer it would stay, anchored
     // to nothing visible).
+    const Ev = doc.defaultView.CustomEvent;
     if (mode === 'badge' && was !== 'badge' && refs.details) {
-        const Ev = doc.defaultView.CustomEvent;
         refs.details.dispatchEvent(new Ev('tx-close'));
     }
-    applyBadge(refs.badge, view.badge);
+    // The badge's "i" goes with the badge (the chain taking the row) and
+    // with its words (another state): an open popover goes with it, for the
+    // same reason.
+    const badge = refs.badge;
+    const infoWas = was === 'badge' && !!badge && !!badge.info && !badge.info.hidden;
+    applyBadge(badge, view.badge);
+    if (infoWas && (mode !== 'badge' || badge.info.hidden)) badge.tip.dispatchEvent(new Ev('tx-close'));
     (view.nodes || []).forEach((n, i) => {
         const r = refs.nodes[i];
         if (!r || !n) return;
@@ -614,7 +620,8 @@ function keepFocus(refs, before, mode) {
     const chain = refs.toggle;
     if (!badge || !chain) return;
     if (mode === 'chain') {
-        if (doc.activeElement === badge) chain.focus({ preventScroll: true });
+        // The badge or its "i".
+        if (badge.contains(doc.activeElement)) chain.focus({ preventScroll: true });
         return;
     }
     if (!before || before === badge || !refs.block.contains(before)) return;
@@ -760,9 +767,12 @@ export function mirrorBlock(block, host, suffix = 'sticky') {
 // fixed navbar: topInset) or when its block is (a `tx-close` event on the
 // details: the sticky bar sliding away), and keeps aria-expanded true to
 // what is on screen. Without the API the same button opens it in flow.
-// Returns the teardown.
+// The badge's "i" and its words are wired the same way, as { toggle,
+// details, anchor }: placed under the pill (anchor), not under the "i" at
+// its end. Returns the teardown.
 export function initDetails(refs, win = window, { topInset = 0 } = {}) {
     const { toggle, details } = refs;
+    const anchor = refs.anchor || toggle;
     if (!toggle || !details) return () => {};
     const doc = details.ownerDocument;
     const GAP = 8;
@@ -771,7 +781,7 @@ export function initDetails(refs, win = window, { topInset = 0 } = {}) {
     let open = false;
 
     const place = (sized) => {
-        const b = toggle.getBoundingClientRect();
+        const b = anchor.getBoundingClientRect();
         const gone = (b.width === 0 && b.height === 0) || b.bottom <= topInset || b.top >= win.innerHeight;
         if (sized && gone) {
             close();

@@ -105,6 +105,8 @@ func txStates(t *testing.T) []txState {
 	link := func(state string, pct, rate float64, src string) statusview.Torrent {
 		return statusview.Torrent{Link: true, Host: "files.example.org", State: state, Progress: pct, RateBps: txMbps(rate), SourceState: src, Pieces: true, PiecesDone: 40}
 	}
+	copied := link("vaulted", 0, 0, "gone")
+	copied.VaultedOn = "2026-12-20"
 	rows := []row{
 		{design: "active", torrent: caching(43.4, 14, 38), viewer: flowing(12)},
 		{design: "tier_dl", torrent: caching(61, 31, 38), viewer: atCap},
@@ -170,7 +172,10 @@ func txStates(t *testing.T) []txState {
 		{design: "link_idle", torrent: statusview.Torrent{Link: true, Host: "files.example.org", State: "idle", SourceState: "ok"}, viewer: zero},
 		// A link's copy in Vault (url-import Э3).
 		{design: "link_copying", torrent: link("vaulting", 40, 0, "ok"), viewer: zero},
-		{design: "link_copied", torrent: func() statusview.Torrent { tr := link("vaulted", 0, 0, "gone"); tr.VaultedOn = "2026-12-20"; return tr }(), viewer: zero},
+		{design: "link_copied", torrent: copied, viewer: zero},
+		// Not a row of the design: the copy read by the viewer -- Vault's
+		// node on the chain, the badge and its "i" out of sight.
+		{design: "link_copied_chain", torrent: copied, viewer: flowing(9)},
 		{design: "link_copy_failed", torrent: link("vault_failed", 37, 0, "ok"), viewer: zero},
 	}
 	out := make([]txState, 0, len(rows))
@@ -290,6 +295,8 @@ func TestTransferStatusSSR(t *testing.T) {
 				`class="tx-ln"`:  2,
 				`class="tx-hd"`:  2,
 				"data-tx-toggle": 1,
+				"data-tx-binfo":  1,
+				"data-tx-btip":   1,
 			} {
 				if n := count(html, sub); n != want {
 					t.Errorf("%d × %s, want %d", n, sub, want)
@@ -370,6 +377,20 @@ func TestTransferStatusSSR(t *testing.T) {
 			if !v.Vault {
 				hidden++
 			}
+			// The badge's "i": a button for the pill's press, named by the
+			// badge's words and described by the popover it opens -- there
+			// in every state, hidden where the badge has no words behind it.
+			if v.Badge.Info == "" {
+				hidden++
+			}
+			info := `<button type="button" class="tx-binfo" data-tx-binfo popovertarget="tx-btip" aria-labelledby="tx-bdesc" aria-describedby="tx-btip"`
+			if v.Badge.Info == "" {
+				info += ` hidden`
+			}
+			info += `><svg aria-hidden="true"><use href="#tx-b-info"></use></svg></button><span class="tx-btip" id="tx-btip" data-tx-btip popover>` + template.HTMLEscapeString(v.Badge.Info) + `</span></span>`
+			if !strings.Contains(html, info) {
+				t.Errorf("the badge's \"i\" not wired, want %s in:\n%s", info, html)
+			}
 			if n := count(html, " hidden"); n != hidden {
 				t.Errorf("%d hidden slots, want %d", n, hidden)
 			}
@@ -381,6 +402,33 @@ func TestTransferStatusSSR(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A link's copy in Vault: what the copy means is behind the pill's "i"
+// (owner, 2026-12-14), not a line under the bar; the details keep it in the
+// copy's row for a viewer on the chain.
+func TestTransferStatusLinkCopyInfo(t *testing.T) {
+	tpl := txTemplates(t)
+	ctx := txPage()
+	const kept = "Файл открывается из копии, даже если источник его изменит или удалит."
+	for _, st := range txStates(t) {
+		if st.Design != "link_copied" {
+			continue
+		}
+		html := txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(ctx, st.Status.View)))
+		for _, want := range []string{
+			`aria-describedby="tx-btip">`, // the "i", not hidden
+			`<span class="tx-btip" id="tx-btip" data-tx-btip popover>` + kept + `</span>`,
+			`<p class="tx-hint" data-tx-hint data-tone="" hidden><span data-tx-htext></span>`,
+			`<div class="tx-rsub" data-tx-rsub>` + kept + `</div>`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("no %s in:\n%s", want, html)
+			}
+		}
+		return
+	}
+	t.Fatal("no link_copied state")
 }
 
 // The Vault link is the page's Vault button in words: the pledge form for a

@@ -95,7 +95,13 @@ av(async function() {
         cardVault.click();
     };
     if (cardVault && stickyVault) stickyVault.addEventListener('click', onStickyVault);
-    const detailsStops = blocks.map((b) => initDetails(b.refs, window, { topInset: NAVBAR_H }));
+    // The chain's details, and the badge's "i" with its words: the same
+    // popover wiring, the words placed under the pill.
+    const detailsStops = blocks.flatMap(({ refs }) => [
+        initDetails(refs, window, { topInset: NAVBAR_H }),
+        initDetails({ toggle: refs.badge && refs.badge.info, details: refs.badge && refs.badge.tip, anchor: refs.badge && refs.badge.el },
+            window, { topInset: NAVBAR_H }),
+    ]);
     const ctaWatch = createCtaWatch({ umami: window.umami });
     for (const b of blocks) for (const box of b.refs.boxes) ctaWatch.watch(box.cta);
 

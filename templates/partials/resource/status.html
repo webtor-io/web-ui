@@ -10,8 +10,9 @@
      shape as `view` on every /status stream message), .Ctx the request.
 
      STABLE DOM. Every slot is rendered here once -- the chain (three nodes,
-     two segments) and the badge in one row, the bar, the hint and its Vault
-     link, the plan box, four detail rows -- and app/resource/status.js only
+     two segments) and the badge (with its "i" and the words it opens) in
+     one row, the bar, the hint and its Vault link, the plan box, four
+     detail rows -- and app/resource/status.js only
      moves text, attributes and cell fills into them. A slot with nothing to
      show is `hidden`, never removed: re-creating the block on every message
      restarted every animation once a second and dropped clicks on the button
@@ -22,7 +23,8 @@
      switch never moves the card.
 
      Without JS this is the whole status: the view of the page render, and the
-     chain opens its details through the Popover API's own attributes. The
+     chain opens its details, the badge's "i" its words, through the Popover
+     API's own attributes. The
      page cannot know what its player does, so a plan-limited state shows its
      download variant here; the script picks between download, stream and
      "plays fine" (lib/transferStatus.js present). */}}
@@ -83,7 +85,9 @@
         {{- template "resource/status_seg" (index .Segs 1) }}
         {{- template "resource/status_node" (index .Nodes 2) }}
     </button>
-    {{- template "status/badge" (.Badge.El "tx-bdesc") }}
+    {{- /* With its "i" slot (tx-btip): a link's copy in Vault opens what
+         the copy means from the pill (Badge.Info; partials/status/badge.html). */}}
+    {{- template "status/badge" ((.Badge.El "tx-bdesc").WithInfo "tx-btip") }}
     </div>
     {{- /* The piece bar's slot, always 6px: the cells arrive with the stream
          (status `pieces`), the hairline divider stands in until then and

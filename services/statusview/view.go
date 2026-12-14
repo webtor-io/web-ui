@@ -184,6 +184,11 @@ type Badge struct {
 	Label string `json:"label"`
 	// Extra is the swarm after the label, in brackets: "(14 seeders)".
 	Extra string `json:"extra,omitempty"`
+	// Info is what the pill's "i" opens, in a popover: the words behind the
+	// state, on a page whose badge has the slot (BadgeEl.InfoID); "" for
+	// none. Only a link's copy in Vault has them (KeyLinkCopied, owner
+	// 2026-12-14), and its hint line is empty: the words are not said twice.
+	Info string `json:"info,omitempty"`
 }
 
 // BadgeEl is a Badge as a page places it: what partials/status/badge.html
@@ -192,14 +197,24 @@ type Badge struct {
 // in place. DescID is the id its words take when another element is
 // described by them (the resource page's chain, aria-describedby); "" where
 // nothing is, as on the Vault page, whose rows carry a badge each and an id
-// would repeat.
+// would repeat. InfoID is the id of the popover the pill's "i" opens
+// (Badge.Info): with one the badge has the slot in every state, hidden
+// without Info, so a live change only shows or hides it; "" for none (the
+// Vault page: its pills stay as they were).
 type BadgeEl struct {
 	Badge
 	DescID string
+	InfoID string
 }
 
 // El is the badge placed with its words under descID ("" for none).
 func (b Badge) El(descID string) BadgeEl { return BadgeEl{Badge: b, DescID: descID} }
+
+// WithInfo gives the badge its "i" slot, opening the popover infoID.
+func (e BadgeEl) WithInfo(infoID string) BadgeEl {
+	e.InfoID = infoID
+	return e
+}
 
 // Node is one stop on the chain.
 type Node struct {
@@ -1119,9 +1134,9 @@ func (b *builder) badge() Badge {
 	case b.key == KeyLinkCopying:
 		return Badge{Tone: "vault", Icon: "up", Pulse: true, Label: b.t("link.vaultCopying")}
 	case b.key == KeyLinkCopied && t.VaultedOn != "":
-		return Badge{Tone: "vault", Icon: "vault", Label: b.td("link.vaultCopied", map[string]any{"Date": t.VaultedOn})}
+		return Badge{Tone: "vault", Icon: "vault", Label: b.td("link.vaultCopied", map[string]any{"Date": t.VaultedOn}), Info: b.t("link.vaultCopiedHint")}
 	case b.key == KeyLinkCopied:
-		return Badge{Tone: "vault", Icon: "vault", Label: b.t("resource.status.vaulted")}
+		return Badge{Tone: "vault", Icon: "vault", Label: b.t("resource.status.vaulted"), Info: b.t("link.vaultCopiedHint")}
 	case b.key == KeyLinkCopyFailed:
 		return Badge{Tone: "warn", Icon: "warn", Label: b.t("resource.status.vault_failed")}
 	case b.key == KeySourceUnavailable:
@@ -1209,7 +1224,8 @@ func (b *builder) hint() string {
 	missing := map[string]any{"Pct": availPct(t.Availability)}
 	switch {
 	case b.key == KeyLinkCopied:
-		return b.t("link.vaultCopiedHint")
+		// Its words are the pill's "i" (Badge.Info), not a line.
+		return ""
 	case b.key == KeyLinkCopyFailed:
 		return b.t("link.vaultFailed")
 	case b.key == KeySourceUnavailable:

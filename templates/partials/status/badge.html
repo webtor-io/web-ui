@@ -27,9 +27,25 @@
      on a touch screen. The title is on the words, not the badge: the badge
      takes focus, and a title there would be read out after the words it
      repeats; the words are read by their content (the chain's
-     aria-describedby included). */}}
+     aria-describedby included).
+
+     The "i" (owner, 2026-12-14): where the page gives the badge a popover
+     id (statusview.BadgeEl.InfoID -- the resource page's block; the Vault
+     page gives none and its pills stay as they were), the badge ends with a
+     button showing the "i" and the popover holding Badge.Info. Both are
+     there in every state, the button `hidden` without Info, so a live
+     change only shows or hides it (stable DOM, lib/statusBadge.js). The
+     button is the pill's press: its ::after covers the whole pill (style.css
+     .tx-binfo), and popovertarget opens the words with no script at all --
+     Esc, a press outside or a second press on the pill close them
+     (popover="auto"); the script only places them under the pill
+     (lib/transferStatus.js initDetails). It is named by the badge's words
+     and described by the popover's, so a screen reader hears the state and
+     what it means without opening anything; with Info it is the badge's one
+     tab stop. */}}
 {{ define "status/badge" }}
-<span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tx-badge tabindex="-1" data-tone="{{ .Tone }}" data-icon="{{ .Icon }}"{{ if .Pulse }} data-pulse{{ end }}><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-{{ .Icon }}"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text"{{ with .DescID }} id="{{ . }}"{{ end }} title="{{ .Label }}{{ with .Extra }} {{ . }}{{ end }}"><span data-tx-blabel>{{ .Label }}</span> <span class="tx-bx" data-tx-bextra>{{ .Extra }}</span></span></span>
+<span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tx-badge tabindex="-1" data-tone="{{ .Tone }}" data-icon="{{ .Icon }}"{{ if .Pulse }} data-pulse{{ end }}><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-{{ .Icon }}"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text"{{ with .DescID }} id="{{ . }}"{{ end }} title="{{ .Label }}{{ with .Extra }} {{ . }}{{ end }}"><span data-tx-blabel>{{ .Label }}</span> <span class="tx-bx" data-tx-bextra>{{ .Extra }}</span></span>
+{{- with .InfoID }}<button type="button" class="tx-binfo" data-tx-binfo popovertarget="{{ . }}"{{ with $.DescID }} aria-labelledby="{{ . }}"{{ end }} aria-describedby="{{ . }}"{{ if not $.Info }} hidden{{ end }}><svg aria-hidden="true"><use href="#tx-b-info"></use></svg></button><span class="tx-btip" id="{{ . }}" data-tx-btip popover>{{ $.Info }}</span>{{ end }}</span>
 {{- end }}
 
 {{/* The badge's icons, as <symbol>s for a sprite the page already has (the
@@ -49,6 +65,12 @@
     <symbol id="tx-b-warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></symbol>
     <symbol id="tx-b-unknown" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></symbol>
     <symbol id="tx-b-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></g></symbol>
+    {{- /* The "i" of a pill that opens words (Badge.Info): heroicons'
+         information-circle -- its circle, r 9 and stroke 2, as the icons
+         above -- with the "i" drawn straight and a little heavier: theirs,
+         serifed and 1 px, blurred into a dot at 12 px on a 1x screen
+         (checked 2026-12-14, a zoomed DPR 1 render). */}}
+    <symbol id="tx-b-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-width="2"/><path d="M12 11v5" stroke-width="2.5"/><path d="M12 7.5h.01" stroke-width="3"/></g></symbol>
     {{- /* "Checking" still: its three dots without the motion, for a viewer
          who asked for less of it (DaisyUI's loading dots move by SMIL inside
          a mask, which `animation: none` cannot stop). */}}

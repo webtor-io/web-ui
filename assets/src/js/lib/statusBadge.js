@@ -2,16 +2,18 @@
 // renders -- the resource page's transfer status while nothing moves
 // (lib/transferStatus.js applyView) and every live row on the Vault page
 // (app/vault/progress.js) -- updated in place from a statusview.Badge the
-// server sends ({ tone, icon, pulse, label, extra }, already localized: the
+// server sends ({ tone, icon, pulse, label, extra, info }, already localized: the
 // resource page's `view.badge`, the Vault dashboard's `badge`). Tone, icon
 // and pulse are the element's attributes (style.css .tx-badge[data-tone],
 // #tx-b-<icon> in the page's sprite), the words its two spans' text and
 // their whole text the words' title (a badge the column cuts can still be
-// read; the partial says why it is on the words). No node is ever added or
-// removed: re-created with innerHTML every second, the badge restarted its
-// pulse and dropped focus.
+// read; the partial says why it is on the words). Where the page gave the
+// badge its "i" slot (the resource page), `info` shows or hides the "i" and
+// is the words its popover holds. No node is ever added or removed:
+// re-created with innerHTML every second, the badge restarted its pulse and
+// dropped focus.
 
-import { attr, text } from './inPlace';
+import { attr, hide, text } from './inPlace';
 
 // bindBadge finds the badge's slots once; cached on the element. null for
 // no element.
@@ -24,6 +26,9 @@ export function bindBadge(el) {
         words: el.querySelector('.badge-text'),
         label: el.querySelector('[data-tx-blabel]'),
         extra: el.querySelector('[data-tx-bextra]'),
+        // The "i" and its popover: null on a page without the slot.
+        info: el.querySelector('[data-tx-binfo]'),
+        tip: el.querySelector('[data-tx-btip]'),
     };
     return el._badge;
 }
@@ -44,4 +49,6 @@ export function applyBadge(refs, b) {
     text(refs.label, b.label || '');
     text(refs.extra, b.extra || '');
     attr(refs.words, 'title', badgeTitle(b));
+    hide(refs.info, !b.info);
+    text(refs.tip, b.info || '');
 }
