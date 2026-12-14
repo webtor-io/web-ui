@@ -1388,8 +1388,11 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    16:9 player under ~650 px wide): no big Play on a pause -- under the card's
    glass it showed as a dark rim below the card. The controls' Play and the
    card's buttons stay; a wider player's card is beside the centre, and the
-   big Play is drawn. */
-.wt-player[data-docked-over-play] .wt-player-overlay--play {
+   big Play is drawn. The button only: its transparent overlay stays and
+   keeps taking a double click on the paused picture, which otherwise goes
+   to the player and toggles fullscreen. Hidden, the button is out of the
+   tab order. */
+.wt-player[data-docked-over-play] .wt-player-big-play {
     visibility: hidden;
 }
 /* A finger's 44 px on every card button. The ghost row's 44 px put 4 px

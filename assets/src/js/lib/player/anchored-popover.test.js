@@ -74,13 +74,16 @@ test('overPlay: the card over the player\'s centre, where the big Play is', () =
 });
 
 // player.css hides the big Play under data-docked-over-play, and only there:
-// with no card up the Play is drawn.
+// with no card up the Play is drawn. The button, not its overlay: the
+// transparent overlay takes a double click on the paused picture, and with
+// it hidden a 600 px desktop window's double click beside the card went to
+// the player and entered fullscreen (review, 2026-12-14).
 test('player.css: no big Play under a card over the centre, and nowhere else', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
-    assert.equal((findRule(rules, '.wt-player[data-docked-over-play] .wt-player-overlay--play') || {}).visibility, 'hidden');
+    assert.equal((findRule(rules, '.wt-player[data-docked-over-play] .wt-player-big-play') || {}).visibility, 'hidden');
     const hiding = rules.filter((r) => /wt-player-overlay--play|wt-player-big-play/.test(r.sel)
         && (r.decls.visibility === 'hidden' || r.decls.display === 'none' || r.decls.opacity === '0'));
-    assert.deepEqual(hiding.map((r) => r.sel), ['.wt-player[data-docked-over-play] .wt-player-overlay--play']);
+    assert.deepEqual(hiding.map((r) => r.sel), ['.wt-player[data-docked-over-play] .wt-player-big-play']);
     assert.match(readFileSync(new URL('./useAnchoredPopover.js', import.meta.url), 'utf8'), /setAttribute\('data-docked-over-play'/);
 });
 

@@ -2164,7 +2164,10 @@ what plays.
   `data-docked-over-play`): paused under the card, the Play showed as a dark rim 3-8 px below it on a
   320-390 px phone, and a 600 px desktop window's card covered two thirds of it (2026-12-14). The
   controls' Play and the card's buttons stay. A 1280 px desktop's card is beside the centre: the
-  big Play is drawn there as before. A
+  big Play is drawn there as before. Only the button is hidden (`.wt-player-big-play`, which also
+  takes it out of the tab order): its transparent overlay stays and takes a double click on the
+  paused picture. With the overlay hidden too, a double click beside the card on a 600 px desktop
+  window went to the player and entered fullscreen. A
   switch to the next file with the card up holds the player's own height on the stage, not the
   growth (`replacePlayerOnStage` undocks before it measures): held at the growth, the stage stood
   empty under the new player until `player_ready`. The page under the player moves up by the growth
