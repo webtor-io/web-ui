@@ -52,7 +52,11 @@ const (
 	LibraryUploads                     // uploads of any kind
 	LibraryLinks                       // media links
 	LibraryClips                       // links that are clips
-	LibraryOther                       // neither a clip nor a movie nor a series
+	// LibraryOther: neither a clip nor a movie nor a series. The JSON API's
+	// type=other lists it too and promised it never narrows for all of /v1
+	// (docs/api.md): when the site's Other narrows (design §3.8, Audio), the
+	// API gets a kind of its own instead.
+	LibraryOther
 )
 
 // isClip, hasMovie and hasSeries are the Media predicates of the library row

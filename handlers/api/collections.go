@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
@@ -60,9 +61,9 @@ func collection(ctx context.Context, db *pg.DB, uID, id uuid.UUID) (*models.Coll
 	return nil, collectionNotFound()
 }
 
-// collectionMembers is the set of resource ids in the caller's collection
-// id, or a 404.
-func collectionMembers(ctx context.Context, db *pg.DB, uID, id uuid.UUID) (map[string]bool, *libapi.Error) {
+// collectionMembers is the resource ids in the caller's collection id, with
+// when each was put in it, or a 404.
+func collectionMembers(ctx context.Context, db *pg.DB, uID, id uuid.UUID) (map[string]time.Time, *libapi.Error) {
 	c, err := models.GetCollection(ctx, db, uID, id)
 	if err != nil {
 		return nil, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to load the collection", err)
@@ -74,9 +75,9 @@ func collectionMembers(ctx context.Context, db *pg.DB, uID, id uuid.UUID) (map[s
 	if err != nil {
 		return nil, libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to load the collection", err)
 	}
-	in := make(map[string]bool, len(rows))
+	in := make(map[string]time.Time, len(rows))
 	for _, l := range rows {
-		in[l.ResourceID] = true
+		in[l.ResourceID] = l.AddedAt
 	}
 	return in, nil
 }

@@ -1096,7 +1096,8 @@ paths:
         know, is listed under it.
 
         `collection` narrows any of them to the items of one of your collections; it answers `404` for an id
-        that is not one of your collections.
+        that is not one of your collections, an empty one included. With it, `sort=recent` orders by when
+        an item was put in the collection, not by its `added_at`.
       parameters:
       - default: all
         description: Filter

@@ -216,8 +216,15 @@ func TestListLibraryTypesAgreeWithSections(t *testing.T) {
 		fxTorrent: {"torrent", "other"}, fxMovie: {"torrent", "movie"}, fxSeries: {"torrent", "series"},
 		fxUpload: {"upload", "movie"}, fxClip: {"link", "clip"}, fxLink: {"link", "other"},
 	}
-	// The type of each media value lists exactly the items of that value.
-	byMedia := map[string]string{"movie": "movies", "series": "series", "clip": "clips", "other": "other"}
+	// The type of each media value lists exactly the items of that value; a
+	// value this test does not know (a later one, as audio) is listed under
+	// other, for as long as /v1 lasts.
+	byMedia := func(m string) string {
+		if t, ok := map[string]string{"movie": "movies", "series": "series", "clip": "clips"}[m]; ok {
+			return t
+		}
+		return "other"
+	}
 	bySource := map[string]string{"torrent": "torrents", "upload": "uploads", "link": "links"}
 	lists := map[string][]string{}
 	for _, typ := range []string{"torrents", "uploads", "links", "movies", "series", "clips", "other"} {
@@ -236,7 +243,7 @@ func TestListLibraryTypesAgreeWithSections(t *testing.T) {
 			t.Errorf("%s: collections %#v, want []", it.ResourceID, it.Collections)
 		}
 		for typ, got := range lists {
-			if in := typ == byMedia[it.Media] || typ == bySource[it.Source]; slices.Contains(got, it.ResourceID) != in {
+			if in := typ == byMedia(it.Media) || typ == bySource[it.Source]; slices.Contains(got, it.ResourceID) != in {
 				t.Errorf("%s (%s, %s) in type=%s: %v, want %v", it.ResourceID, it.Source, it.Media, typ, !in, in)
 			}
 		}
@@ -326,10 +333,18 @@ func TestCollectionsEndpoints(t *testing.T) {
 				t.Errorf("%q: %d %s", bad, w.Code, w.Body.String())
 			}
 		}
-		// The reason, in the message.
-		var e libapi.ErrorResponse
-		if want(t, f.do(t, owner, http.MethodPost, "/collections", `{"name":"a/b"}`), http.StatusBadRequest, &e); e.Error.Message != models.ErrCollectionNameChar.Error() {
-			t.Errorf("no reason: %+v", e)
+		// The reason, in the message; an empty or missing name too.
+		for body, reason := range map[string]error{
+			`{"name":"a/b"}`: models.ErrCollectionNameChar,
+			`{"name":""}`:    models.ErrCollectionNameEmpty,
+			`{"name":"  "}`:  models.ErrCollectionNameEmpty,
+			`{"name":null}`:  models.ErrCollectionNameEmpty,
+			`{}`:             models.ErrCollectionNameEmpty,
+		} {
+			var e libapi.ErrorResponse
+			if want(t, f.do(t, owner, http.MethodPost, "/collections", body), http.StatusBadRequest, &e); e.Error.Message != reason.Error() {
+				t.Errorf("%s: %+v, want %q", body, e, reason)
+			}
 		}
 		if res := listCols(owner); res.Count != 2 || res.Items[0].ID != b.ID || res.Items[1].ID != kids.ID {
 			t.Errorf("by name key: %+v", res)
@@ -458,8 +473,11 @@ func TestCollectionsEndpoints(t *testing.T) {
 		missing := notFoundBody(f.do(t, owner, http.MethodGet, "/library?collection="+uuid.NewV4().String(), ""))
 		nilID := notFoundBody(f.do(t, owner, http.MethodGet, "/library?collection="+uuid.Nil.String(), ""))
 		notID := notFoundBody(f.do(t, owner, http.MethodGet, "/library?collection=kids", ""))
-		if foreign != missing || missing != nilID || nilID != notID {
-			t.Errorf("404s differ: %s %s %s %s", foreign, missing, nilID, notID)
+		// Present but empty is not the whole library.
+		empty := notFoundBody(f.do(t, owner, http.MethodGet, "/library?collection=&type=all", ""))
+		bare := notFoundBody(f.do(t, owner, http.MethodGet, "/library?collection", ""))
+		if foreign != missing || missing != nilID || nilID != notID || notID != empty || empty != bare {
+			t.Errorf("404s differ: %s %s %s %s %s %s", foreign, missing, nilID, notID, empty, bare)
 		}
 	})
 
@@ -509,6 +527,12 @@ func TestCollectionsEndpoints(t *testing.T) {
 				t.Errorf("%s: %d %s", body, w.Code, w.Body.String())
 			}
 		}
+		for _, body := range []string{`{"name":""}`, `{}`} {
+			var e libapi.ErrorResponse
+			if want(t, patch(owner, kids.ID, body), http.StatusBadRequest, &e); e.Error.Message != models.ErrCollectionNameEmpty.Error() {
+				t.Errorf("%s: %+v", body, e)
+			}
+		}
 		foreign := notFoundBody(patch(stranger, kids.ID, `{"name":"mine"}`))
 		missing := notFoundBody(patch(owner, uuid.NewV4().String(), `{"name":"mine"}`))
 		if foreign != missing {
@@ -544,6 +568,31 @@ func TestCollectionsEndpoints(t *testing.T) {
 			t.Errorf("%v deletes counted, want 1", got)
 		}
 	})
+
+	// Put in one at a time, against the library's order (fxTorrent is its
+	// newest row, fxLink its oldest): recent is the collection's order, as
+	// the site's collection page has it; name and type are as without it.
+	t.Run("order", func(t *testing.T) {
+		c := create(owner, "order", http.StatusCreated)
+		for _, rID := range []string{fxTorrent, fxClip, fxLink} {
+			want(t, add(owner, c.ID, `{"resource_ids":["`+rID+`"]}`), http.StatusOK, nil)
+		}
+		site, err := models.GetCollectionRows(context.Background(), f.db, owner, uuid.FromStringOrNil(c.ID), models.SortTypeRecentlyAdded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, siteIDs := ids(f.list(t, owner, "collection="+c.ID).Items), libraryIDsOf(site); !reflect.DeepEqual(got, []string{fxLink, fxClip, fxTorrent}) || !reflect.DeepEqual(got, siteIDs) {
+			t.Errorf("recent: %v, the site %v, want [link clip torrent]", got, siteIDs)
+		}
+		for q, wantIDs := range map[string][]string{
+			"type=links": {fxLink, fxClip},
+			"sort=name":  {fxClip, fxLink, fxTorrent},
+		} {
+			if got := ids(f.list(t, owner, "collection="+c.ID+"&"+q).Items); !reflect.DeepEqual(got, wantIDs) {
+				t.Errorf("%s: %v, want %v", q, got, wantIDs)
+			}
+		}
+	})
 }
 
 // A collection id that is not a UUID, and a malformed body, are refused
@@ -557,6 +606,8 @@ func TestCollectionsRefuseBeforeTheDatabase(t *testing.T) {
 		status             int
 	}{
 		{http.MethodGet, "/library?collection=kids", "", http.StatusNotFound},
+		{http.MethodGet, "/library?collection=", "", http.StatusNotFound},
+		{http.MethodGet, "/library?collection", "", http.StatusNotFound},
 		{http.MethodPatch, "/collections/kids", `{"name":"x"}`, http.StatusNotFound},
 		{http.MethodDelete, "/collections/kids", "", http.StatusNotFound},
 		{http.MethodPost, "/collections/kids/items", `{"resource_ids":["` + fxMovie + `"]}`, http.StatusNotFound},

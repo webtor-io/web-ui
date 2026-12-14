@@ -180,9 +180,11 @@ type CollectionListResponse struct {
 // CollectionRequest names a collection, new or renamed: 1–64 characters
 // once surrounding spaces are trimmed; no "/", "\" or control characters; no
 // leading dot, no trailing dot or space. Names differing only in case are
-// the same collection.
+// the same collection. The tag on Name is validate, not binding: swag marks
+// it required, gin leaves an empty or missing name to models.CollectionName,
+// whose refusal says why.
 type CollectionRequest struct {
-	Name string `json:"name" binding:"required" example:"Kids"`
+	Name string `json:"name" validate:"required" example:"Kids"`
 }
 
 // CollectionItemsRequest puts library items into a collection.

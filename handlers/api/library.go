@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
@@ -34,7 +35,8 @@ import (
 //	@Description	know, is listed under it.
 //	@Description
 //	@Description	`collection` narrows any of them to the items of one of your collections; it answers `404` for an id
-//	@Description	that is not one of your collections.
+//	@Description	that is not one of your collections, an empty one included. With it, `sort=recent` orders by when
+//	@Description	an item was put in the collection, not by its `added_at`.
 //	@Tags			library
 //	@Produce		json
 //	@Security		BearerAuth
@@ -94,9 +96,11 @@ func (s *Handler) listLibrary(c *gin.Context) {
 		s.abort(c, err)
 		return
 	}
-	colRaw := c.Query("collection")
+	// Present, even empty, is a filter: an empty id is not one of the
+	// caller's collections (404), not the whole library.
+	colRaw, filtered := c.GetQuery("collection")
 	var colID uuid.UUID
-	if colRaw != "" {
+	if filtered {
 		if colID, err = collectionParam(colRaw); err != nil {
 			s.abort(c, err)
 			return
@@ -110,10 +114,10 @@ func (s *Handler) listLibrary(c *gin.Context) {
 	}
 	u := auth.GetUserFromContext(c)
 	ctx := c.Request.Context()
-	// A filter, not an order: the list keeps type's rows and sort, minus
-	// those outside the collection. Nil when not filtering.
-	var in map[string]bool
-	if colRaw != "" {
+	// The collection's items by when each was put in it; nil when not
+	// filtering.
+	var in map[string]time.Time
+	if filtered {
 		if in, err = collectionMembers(ctx, db, u.ID, colID); err != nil {
 			s.abort(c, err)
 			return
@@ -125,7 +129,16 @@ func (s *Handler) listLibrary(c *gin.Context) {
 		return
 	}
 	if in != nil {
-		rows = slices.DeleteFunc(rows, func(l *models.Library) bool { return !in[l.ResourceID] })
+		rows = slices.DeleteFunc(rows, func(l *models.Library) bool {
+			_, ok := in[l.ResourceID]
+			return !ok
+		})
+		// recent in a collection is when an item was put in it, as on the
+		// site's collection page (design §4.1, models.GetCollectionRows);
+		// stable, so a tie keeps the library's order, as there.
+		if sort == libapi.LibrarySortRecent {
+			slices.SortStableFunc(rows, func(a, b *models.Library) int { return in[b.ResourceID].Compare(in[a.ResourceID]) })
+		}
 		metrics.CollectionOp(metrics.CollectionSurfaceAPI, "list")
 	}
 
@@ -143,7 +156,7 @@ func (s *Handler) listLibrary(c *gin.Context) {
 			return watched
 		}(),
 	}
-	if colRaw != "" {
+	if filtered {
 		res.Collection = colID.String()
 	}
 	// Paged in memory: the underlying queries are the library UI's, which read
@@ -438,7 +451,8 @@ func libraryItems(ctx context.Context, db *pg.DB, userID uuid.UUID, rows ...*mod
 
 // libraryKinds are the types that list rows, by the site's own sections
 // (handlers/library getLibraryList): the same models.LibraryKind, so the same
-// predicate. movies and series list rows through their own queries.
+// predicate. movies and series list rows through their own queries. other
+// must never narrow inside /v1 (see models.LibraryOther).
 var libraryKinds = map[string]models.LibraryKind{
 	libapi.LibraryTypeAll:      models.LibraryAll,
 	libapi.LibraryTypeTorrents: models.LibraryTorrents,

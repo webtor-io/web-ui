@@ -291,12 +291,13 @@ it, by name, `[]` when none — never `null`. `media` and `collections` cost one
 query per page (`models.GetLibraryLabels`), not one per item; `GET`, `POST` and
 `PATCH /library/{id}` answer with the same shape.
 
-`collection=<id>` narrows any `type` to one of your collections. It is a
-filter: `sort`, `watched`, `limit` and `offset` work as without it, `sort=recent`
-still orders by when the item was added to the library (its `added_at`), and
-`items_count` counts what is left. The answer echoes `collection`. An id that
-is not one of your collections — someone else's, a deleted one, not a UUID —
-answers `404`.
+`collection=<id>` narrows any `type` to one of your collections. `watched`,
+`limit`, `offset` and the other sorts work as without it; `sort=recent` orders
+by when the item was put in the collection, newest first, as the site's
+collection page does (design §4.1) — so not by `added_at`, which stays when the
+item was added to the library. `items_count` counts what is left. The answer
+echoes `collection`. An id that is not one of your collections — someone
+else's, a deleted one, not a UUID, an empty `collection=` — answers `404`.
 
 Paging is done in memory. Those queries have no `LIMIT` (the UI reads the whole
 list to render counts), and a library large enough for that to matter does not
