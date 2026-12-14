@@ -113,6 +113,7 @@ Rules:
 - Use HTML forms with `method="post"` for mutations.
 - Use `data-async` attributes for progressive enhancement.
 - Use `data-async-target` and `data-async-push-state="false"` for partial page updates.
+- A link's click with Cmd/Ctrl/Shift/Alt, the middle button, a `target` other than `_self`, `download`, or one already cancelled stays the browser's (new tab, download): neither `lib/async.js` nor Umami's hold of a tracked link takes it (`lib/leftToBrowser.js`, one rule for both). Anything else that takes over a link's click checks it too.
 - Handlers use `c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))` for form processing.
 - Templates in `templates/partials/`, registered via TemplateManager before `tm.Init()`.
 - **Good examples**: Stremio (`templates/partials/profile/stremio.html`), WebDAV, Embed domains.

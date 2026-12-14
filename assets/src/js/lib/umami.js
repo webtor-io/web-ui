@@ -1,3 +1,5 @@
+import { leftToBrowser } from './leftToBrowser';
+
 export function init(window, config) {
     const {
         screen: { width, height },
@@ -206,18 +208,14 @@ export function init(window, config) {
                 const parentElement = isSpecialTag(el.tagName) ? el : findParentTag(el, 10);
 
                 if (parentElement) {
-                    const { href, target } = parentElement;
+                    const { href } = parentElement;
                     const eventName = parentElement.getAttribute(eventNameAttribute);
 
                     if (eventName) {
                         if (parentElement.tagName === 'A') {
-                            const external =
-                                target === '_blank' ||
-                                e.ctrlKey ||
-                                e.shiftKey ||
-                                e.metaKey ||
-                                (e.button && e.button === 1) ||
-                                parentElement.hasAttribute('download');
+                            // A new tab, a download, another frame: the
+                            // browser's, as for lib/async.js.
+                            const external = leftToBrowser(e, parentElement);
                             // Links whose navigation is handled elsewhere:
                             // in-page anchors (browser scroll) and async-nav
                             // links (bindAsync fetches on the same click).

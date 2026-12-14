@@ -216,7 +216,7 @@ empty_streams 41, discover_season 26, empty_filters 11, prefs_miss 4;
 `release-sub-login-click` **86 (81 сессия)** — анонимы жмут «подписаться» на
 баннере, уходят в логин, а после возврата должны кликнуть снова: при 30
 подписках с баннера это главная утечка точки входа. Закрыто 02.09: ссылка
-анонима несёт `?release_sub=1` в return-url, а `release_subscribe_banner.js`
+анонима (async-навигация main, без перезагрузки) несёт `?release_sub=1` в return-url, а `release_subscribe_banner.js`
 после возврата сам отправляет форму подписки (POST с CSRF; параметр снимается
 через replaceState до сабмита, чтобы перезагрузка не подписала дважды).
 Umami: `release-sub-created` с `resumed=1`. `release-sub-limit-hit` — 6

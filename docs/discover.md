@@ -591,7 +591,7 @@ This is a per-browser fallback. The server-side snapshot is the cross-browser on
 
 Catalogs built by `buildCatalogs(addonStatuses)` carry `disabled: status !== 'ok'` and `addonStatus`. The same source feeds three UI surfaces:
 
-1. **`AddonHealthChip`** in the Discover sticky header. Hidden when every addon is `ok`. Otherwise renders a yellow warning row ("N of M addons unavailable" or "All addons unavailable") with an inline retry button and an expandable drawer listing every addon with its status, capabilities, and a "Manage addons" link to `/profile`.
+1. **`AddonHealthChip`** in the Discover sticky header. Hidden when every addon is `ok`. Otherwise renders a yellow warning row ("N of M addons unavailable" or "All addons unavailable") with an inline retry button and an expandable drawer listing every addon with its status, capabilities, and a "Manage addons" link to `/profile` (an async navigation of main: the drawer rebinds it on every expand).
 2. **`CatalogSelector`** (`Tabs.jsx`) groups options by addon when multiple addons are present. Disabled catalogs sit in an `<optgroup label="Torrentio · unavailable">` with `<option disabled>` and a `⚠` prefix — the user sees their previously-available catalogs, just greyed out, instead of having them silently vanish.
 3. **`StreamModal` `StreamContent`** (`StreamModal.jsx`) — the modal carries `failedAddons` from `loadStreams`. Two new branches:
     - `streams.length === 0 && failedAddons.length > 0` → dedicated empty-state with explicit attribution ("Torrentio isn't responding") plus the retry button. Different copy from the generic `discover.noStreams`.

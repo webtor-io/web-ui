@@ -2,6 +2,7 @@ import loadAsyncView from "./loadAsyncView";
 import { isActionForm, isBusy, markBusy, clearPress, countBusyPress } from "./actionBusy";
 import { seedInitialEntry } from "./historySeed";
 import { loginLocation } from "./auth/nextLocation";
+import { leftToBrowser } from "./leftToBrowser";
 
 if (!window.__popstateFilters) window.__popstateFilters = [];
 export function addPopstateFilter(fn) {
@@ -179,6 +180,10 @@ async function async(selector, params = {}, scope = null) {
         el._asyncBound = true;
         if (isActionForm(el)) el.addEventListener('click', countBusyPress);
         el.addEventListener(params.event, async function(e) {
+            // A link opened in a new tab, downloaded, or already cancelled is
+            // the browser's: not held, not stopped (lib/leftToBrowser.js).
+            // A form's submit is taken whatever the keys.
+            if (e.type === 'click' && leftToBrowser(e, this)) return;
             e.preventDefault();
             e.stopPropagation();
             // A job-start button that is already working swallows the second

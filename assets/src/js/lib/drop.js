@@ -1,4 +1,5 @@
 import { trackImpressions } from './impression';
+import { rebindAsync } from './async';
 
 // The drop zone of the home page and the tool pages, and the "Add files"
 // button of an upload's page. A drop of .torrent files only opens them, as it
@@ -31,6 +32,8 @@ function showSignIn(doc, tpl) {
     if (!slot.firstElementChild) {
         slot.append(tpl.content.cloneNode(true));
         trackImpressions(slot);
+        // Its "Sign in" is an async link: bound only when announced.
+        rebindAsync(slot);
     }
     slot.firstElementChild.scrollIntoView?.({ block: 'nearest' });
 }

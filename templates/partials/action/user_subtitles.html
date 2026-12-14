@@ -93,7 +93,7 @@
     {{ if not (.Ctx.User | hasAuth) }}
         <div class="py-6 text-center">
             <p class="mb-4 text-w-sub">{{ t $lang "action.stream.mySubtitles.signInPrompt" }}</p>
-            <a class="btn btn-soft" href="{{ langPath $lang "/login" }}?return-url={{ langPath $lang (printf "/%s?file=%s" $data.ResourceID $data.Path) }}">{{ t $lang "action.stream.mySubtitles.signIn" }}</a>
+            <a class="btn btn-soft" href="{{ langPath $lang "/login" }}?return-url={{ langPath $lang (printf "/%s?file=%s" $data.ResourceID $data.Path) }}" data-async-target="main">{{ t $lang "action.stream.mySubtitles.signIn" }}</a>
         </div>
     {{ else }}
         {{ if $data.UserSubtitles }}

@@ -310,6 +310,10 @@ func TestTorrentMagnetSplitCarriesTheTool(t *testing.T) {
 			t.Errorf("a plain visit must not render %q:\n%s", banned, plain)
 		}
 	}
+	// "Report a problem" is an async navigation of main, not a page load.
+	if tag := openTag(t, plain, "/support?cause=2"); !strings.Contains(tag, `data-async-target="main"`) {
+		t.Errorf("the report button is a page load: %s", tag)
+	}
 	if !strings.Contains(plain, "btn btn-sm btn-ghost border border-w-line text-w-sub rounded-none -ml-px") {
 		t.Errorf("the magnet button lost its usual look:\n%s", plain)
 	}

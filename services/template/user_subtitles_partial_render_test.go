@@ -702,3 +702,42 @@ func TestUserSubtitlesPartialRenderChipsSplitsTheTwoRenders(t *testing.T) {
 		t.Errorf("a delete that emptied the list must still say so:\n%s", buf.String())
 	}
 }
+
+// A guest's "Sign in" in the uploads panel is an async navigation of main,
+// not a page load: the dialog it sits in goes with main's old content. It
+// is bound where the markup arrives (lib/loadAsyncView.js for the stream's
+// render and this partial's reload, track-dialog.js swapSubtitlesDialog for
+// a language change), but only with the attribute.
+func TestUserSubtitlesGuestSignInIsAsync(t *testing.T) {
+	tpl, err := template.New("user_subtitles.html").Funcs(template.FuncMap{
+		"t":             func(lang, key string) string { return key },
+		"langPath":      func(lang, p string) string { return p },
+		"hasAuth":       func(any) bool { return false },
+		"bitsForHumans": func(int64) string { return "1 KB" },
+		"langDisplay":   stremio.NewHelper().LangDisplay,
+	}).ParseFiles("../../templates/partials/action/user_subtitles.html")
+	if err != nil {
+		t.Fatalf("failed to parse partial: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := tpl.ExecuteTemplate(&buf, "user_subtitles_view", map[string]any{
+		"Ctx":  map[string]any{"Lang": "en", "User": struct{}{}, "CSRF": "csrf"},
+		"Data": &models.UserSubtitleView{ResourceID: "res", Path: "/m.mkv"},
+	}); err != nil {
+		t.Fatalf("failed to render: %v", err)
+	}
+	if tag := linkTag(t, buf.String(), "/login?return-url="); !strings.Contains(tag, `data-async-target="main"`) {
+		t.Errorf("the guest's sign-in link is a page load: %s", tag)
+	}
+}
+
+// linkTag is the opening tag of the first <a> whose href contains href.
+func linkTag(t *testing.T, html, href string) string {
+	t.Helper()
+	i := strings.Index(html, `href="`+href)
+	if i < 0 {
+		t.Fatalf("no link to %q in:\n%s", href, html)
+	}
+	start := strings.LastIndex(html[:i], "<a ")
+	return html[start : i+strings.Index(html[i:], ">")+1]
+}

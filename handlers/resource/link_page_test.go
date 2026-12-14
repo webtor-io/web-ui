@@ -55,6 +55,10 @@ func TestLinkPageHeader(t *testing.T) {
 			t.Errorf("a link's page lacks %q", want)
 		}
 	}
+	// "Report a problem" is an async navigation of main, not a page load.
+	if tag := openTag(t, l, "/support?cause=2"); !strings.Contains(tag, `data-async-target="main"`) {
+		t.Errorf("a link's report button is a page load: %s", tag)
+	}
 	// One row under the title: the label (only from sm) and the host chip that
 	// opens the info panel ("source: <host>" only as its title). No size: the
 	// file's Download button says it, and on a phone it wrapped under the chip.

@@ -4,6 +4,7 @@ import {
     paintBar, playerCause, playerLabel, playing, forPhase, present, upsellElsewhere, focusBadgeMode,
 } from '../../lib/transferStatus';
 import { attr, hide, text } from '../../lib/inPlace';
+import { leftToBrowser } from '../../lib/leftToBrowser';
 import { createPlayerActivity } from '../../lib/playerActivity';
 import { publishPlayerLabel } from '../../lib/playerLabel';
 import { applyBadge } from '../../lib/statusBadge';
@@ -84,10 +85,12 @@ av(async function() {
     // The copy's Vault link was never bound by the page's async links (it
     // did not exist then): a press on it is a press on the card's, which
     // opens the pledge form (or the login) in place -- not a page load
-    // under a playing video.
+    // under a playing video. A new tab, as on the card's, is the browser's:
+    // the copy has the same href (lib/leftToBrowser.js).
     const cardVault = blocks[0].refs.vault;
     const stickyVault = blocks[1] && blocks[1].refs.vault;
     const onStickyVault = (e) => {
+        if (leftToBrowser(e, stickyVault)) return;
         e.preventDefault();
         cardVault.click();
     };
