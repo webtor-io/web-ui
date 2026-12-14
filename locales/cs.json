@@ -623,7 +623,7 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Keš",
     "resource.status.chain.torrentCache": "Keš torrentu",
-    "resource.status.chain.saved": "uloženo",
+    "resource.status.chain.saved": "uchovává se",
     "resource.status.chain.vaultWaiting": "čeká na seedery",
     "resource.status.chain.vaultRetrying": "zkoušíme znovu",
     "resource.status.chain.noTransfer": "žádný přenos",

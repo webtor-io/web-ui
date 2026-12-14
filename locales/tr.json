@@ -615,7 +615,7 @@
     "resource.status.chain.pct": "%{{.Pct}}",
     "resource.status.chain.cache": "Önbellek",
     "resource.status.chain.torrentCache": "Torrent önbelleği",
-    "resource.status.chain.saved": "kaydedildi",
+    "resource.status.chain.saved": "saklanıyor",
     "resource.status.chain.vaultWaiting": "seeder bekleniyor",
     "resource.status.chain.vaultRetrying": "yeniden deneniyor",
     "resource.status.chain.noTransfer": "aktarım yok",

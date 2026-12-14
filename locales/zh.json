@@ -611,7 +611,7 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "缓存",
     "resource.status.chain.torrentCache": "种子缓存",
-    "resource.status.chain.saved": "已保存",
+    "resource.status.chain.saved": "已存储",
     "resource.status.chain.vaultWaiting": "等待做种者",
     "resource.status.chain.vaultRetrying": "正在重试",
     "resource.status.chain.noTransfer": "无数据传输",

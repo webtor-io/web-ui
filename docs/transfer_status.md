@@ -574,7 +574,7 @@ read until the copy is there.
 | Key | Mode | Meaning |
 |---|---|---|
 | `link_copying` | badge, Vault, pulsing | Vault saves the file (`vaulting`, or queued: `vault_waiting`) — "Сохраняем копию в Vault"; until the copy is there the viewer reads the source |
-| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "Хранится в Vault" / "Stored in Vault" (`resource.status.vaulted`). Hint `link.vaultCopiedHint`. No word of the source's, not even "removed". With a viewer on the chain, Vault's node "saved" stands in the source's slot |
+| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "Хранится в Vault" / "Stored in Vault" (`resource.status.vaulted`). Hint `link.vaultCopiedHint`. No word of the source's, not even "removed". With a viewer on the chain, Vault's node "stored" stands in the source's slot |
 | `link_copy_failed` | badge, warn | Vault's last attempt failed (the source did not give the file), Vault retries; hint `link.vaultFailed` |
 
 The copy is served by Vault's `~v` mod, which rest-api adds to the export

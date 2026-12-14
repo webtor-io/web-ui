@@ -615,7 +615,7 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Cache",
     "resource.status.chain.torrentCache": "Cache do torrent",
-    "resource.status.chain.saved": "salvo",
+    "resource.status.chain.saved": "armazenado",
     "resource.status.chain.vaultWaiting": "aguardando seeders",
     "resource.status.chain.vaultRetrying": "tentando de novo",
     "resource.status.chain.noTransfer": "sem transferência",
