@@ -222,10 +222,13 @@ library row is kept with the upload's size and file count and its gone mark
 cleared (`models.AddUploadToLibrary`); when the files changed since the last
 enrichment (`torrent_resource.updated_at`), the stale enrichment and the
 pictures are dropped and the upload is enriched again (the page waits up to
-3 s). "Add files" while it is not in Vault, "Delete all" for the owner; no
-Share, no folder archive. "Delete all" asks first, naming the upload's root
-folder, and adds that the Vault copy goes too when the upload is not writable
-(saved, or Vault not answering).
+3 s). "Add files" while it is not in Vault, last in the row of actions;
+"Delete all" for the owner, the last row of the library button's menu ("In
+library ▾", where any other row of the library has "Remove from library":
+`docs/library.md`, "Collections"); no Share, no folder archive. Neither
+shows while uploads are off. "Delete all" asks first, naming the upload's
+root folder, and adds that the Vault copy goes too when the upload is not
+writable (saved, or Vault not answering).
 
 Anyone else gets the 403 card (`error.upload_private_sign_in`,
 `error.upload_private_no_record`); the owner of an upload that is gone,
@@ -239,7 +242,8 @@ only the upload deleted (`docs/vault.md`, "An upload's pledge").
 ## Deleting: `POST /upload/delete`
 
 Signed-in only. A form with `resource_id` or `resource_ids` (comma-separated)
-— the page's "Delete all" (it asks first) and the bulk bar of "My files".
+— the page's "Delete all" (in the library button's menu; it asks first) and
+the bulk bar of "My files".
 Each ID (`deleteUpload`):
 
 1. Not an upload ID → error. Kind other than 0 → only the viewer's library row.
