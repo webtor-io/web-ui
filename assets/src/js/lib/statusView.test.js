@@ -737,6 +737,21 @@ test('the sticky bar\'s Vault link presses the card\'s', () => {
     cardLink.removeEventListener('click', onCard);
     assert.equal(pressed, 1, 'the card\'s link was pressed');
     assert.equal(ev.defaultPrevented, true, 'the copy itself does not navigate');
+    // A new tab (Cmd, Ctrl, Shift, the middle button) or a download (Alt) is
+    // the browser's, as on the card's link: the copy has the same href. Read
+    // on the way up, then cancelled: jsdom does not navigate, it complains.
+    let left;
+    const browser = (e) => { left = !e.defaultPrevented; e.preventDefault(); };
+    document.addEventListener('click', browser);
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+        left = undefined;
+        cardLink.addEventListener('click', onCard);
+        stickyLink.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+        cardLink.removeEventListener('click', onCard);
+        assert.equal(pressed, 1, `${JSON.stringify(init)}: the card's link is not pressed`);
+        assert.equal(left, true, `${JSON.stringify(init)}: left to the browser`);
+    }
+    document.removeEventListener('click', browser);
 });
 
 // The stream job marks a file whose estimate is under the cap with room to

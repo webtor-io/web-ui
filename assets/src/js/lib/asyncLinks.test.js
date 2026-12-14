@@ -172,6 +172,55 @@ for (const [name, markup, href, event] of [
     });
 }
 
+// A click the browser carries out itself -- a new tab or window (Cmd, Ctrl,
+// Shift, the middle button), a download (Alt, the attribute), another frame
+// (target), one a listener before already cancelled -- is not taken: nothing
+// fetched, not cancelled, this tab stays; Umami counts it without holding
+// it. Until 2026-12-14 the async link loaded the page in this tab for each.
+// The same for a link Umami holds that is not async (Alt was missing there).
+// jsdom reports the browser's own follow in this window as a document load
+// (it has no tabs: a modifier changes nothing for it) and opens nothing for
+// target=_blank: navs is what it reports, the default action either way.
+test('a new tab, a download, another frame: the browser\'s', async (t) => {
+    const clicks = [
+        ['Cmd', '', { metaKey: true }, 1],
+        ['Ctrl', '', { ctrlKey: true }, 1],
+        ['Shift', '', { shiftKey: true }, 1],
+        ['Alt', '', { altKey: true }, 1],
+        ['the middle button', '', { button: 1 }, 1],
+        ['target=_blank', ' target="_blank"', {}, 0],
+        ['download', ' download', {}, 1],
+        ['cancelled before', '', {}, 0, true],
+    ];
+    for (const [kind, markup] of [['async', RESOURCE.link], ['held by Umami', RESOURCE.link.replace(' data-async-target="main"', '')]]) {
+        for (const [name, attrs, init, navs, cancelled] of clicks) {
+            await t.test(`${kind}: ${name}`, async () => {
+                const p = await page(MAIN(markup.replace('<a ', `<a${attrs} `)));
+                // On the window: before Umami's, which is on the document.
+                if (cancelled) p.w.addEventListener('click', (e) => e.preventDefault(), true);
+                const e = new p.w.MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+                p.doc.querySelector('main a').dispatchEvent(e);
+                await settle();
+                assert.deepEqual(p.asked, [], 'nothing fetched');
+                assert.equal(p.w.location.pathname, '/', 'this tab stays');
+                assert.equal(p.events('report-problem'), 1, 'counted');
+                assert.equal(e.defaultPrevented, !!cancelled, 'not cancelled here, not held');
+                assert.equal(p.nav.count, navs, 'the browser\'s own follow, nothing else');
+            });
+        }
+    }
+    await t.test('a plain click and target=_self are still async', async () => {
+        for (const attrs of ['', ' target="_self"']) {
+            const p = await page(MAIN(RESOURCE.link.replace('<a ', `<a${attrs} `)));
+            const e = new p.w.MouseEvent('click', { bubbles: true, cancelable: true });
+            p.doc.querySelector('main a').dispatchEvent(e);
+            await settle();
+            assert.equal(e.defaultPrevented, true, 'taken');
+            isAsync(p, REPORT);
+        }
+    });
+});
+
 // The harness tells the two apart: without the attribute the same links were
 // full loads -- Umami's held one through location.href, a plain one by the
 // browser itself.
