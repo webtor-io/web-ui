@@ -49,7 +49,7 @@ func TestSlowDownloadWatchAsIsCarriesThePurge(t *testing.T) {
 func TestActionCarriesPurgeToTheModalNotToTheID(t *testing.T) {
 	pinClock(t)
 	start := func(purge bool) (*ErrorWrapperScript, string) {
-		r, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, nil, jobKeyVSUD(), WarmupSettings{}, GraceSettings{}, true, purge, "", "", nil)
+		r, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, nil, jobKeyVSUD(), WarmupSettings{}, GraceSettings{}, true, purge, "", "", nil, "")
 		return r.(*ErrorWrapperScript), id
 	}
 	plain, plainID := start(false)
@@ -83,7 +83,7 @@ func TestResubmitLandsInTheLogTheStartRenderedInto(t *testing.T) {
 		{"download", "zip", "item-1"},
 		{"file-info", "", "item-1-info"},
 	} {
-		r, _ := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", c.action, &models.StreamSettings{}, nil, jobKeyVSUD(), WarmupSettings{}, GraceSettings{}, false, false, "", c.format, nil)
+		r, _ := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", c.action, &models.StreamSettings{}, nil, jobKeyVSUD(), WarmupSettings{}, GraceSettings{}, false, false, "", c.format, nil, "")
 		var d SlowDownloadData
 		r.(*ErrorWrapperScript).resubmitContext(&d)
 		if d.LogTargetID != c.want {

@@ -1287,6 +1287,16 @@ Rules (owner's decisions of 2026-09-27 over the plan's §2.2):
   needed: a render for a declaration with `aac51` holds a session whose audio is 5.1, which must not be
   served to a start without it. Not measured: what the transcoder's own reuse of FFmpeg runs between
   a stereo and a 5.1 session of the same file costs (content-transcoder's side).
+- **Vault in the key** (owner 14.12; before it a click after saving replayed the render without the
+  copy's `~v` URLs until the bucket rolled over). Every action's id carries `scripts.VaultKey`:
+  nothing when Vault does not keep the resource (the id it had), `/vault/` once stored,
+  `/vault-unknown/` when the read (`vault.GetResource`, the badge's, one uncached select a start)
+  fails or takes over 1 s, and a fresh id on every start for 35 s after `vaulted_at`, while
+  rest-api's 30 s answer may still be "no copy". Not covered: the embed job keeps its own hourly key
+  without Vault state; a torrent partly stored under rest-api's `VAULT_TORRENTS` gets `~v` per file
+  before Vault keeps it whole, so a job may replay URLs without `~v` for up to 10 minutes; a copy
+  check that fails in rest-api after the 35 s gives an export without `~v`, cached under `/vault/`
+  until the bucket rolls over (≤ 10 min).
 
 Reading the tokens: the share that matters for 4K is `hevc10-2160` (93% of >1080p HEVC sources are
 Main10), and `hevc10-2160` with `hdr-pq` for PQ (52.5% of them); split by `decode_path` and by

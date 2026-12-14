@@ -9,6 +9,7 @@ import (
 	"github.com/urfave/cli"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
@@ -20,6 +21,7 @@ import (
 	"github.com/webtor-io/web-ui/services/thumbnail"
 	"github.com/webtor-io/web-ui/services/uploads"
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -95,6 +97,9 @@ type Jobs struct {
 	// poster makes a resource's picture (thumbnail.Service.Generate): a
 	// link's load waits for it (waitPoster). nil without the thumbnail service.
 	poster func(context.Context, *api.Claims, string) (*models.Thumbnail, error)
+	// vaultRead is vault.Vault.GetResource, the action key's Vault read
+	// (vaultKey). nil without Vault.
+	vaultRead func(context.Context, string) (*vaultModels.Resource, error)
 	// secret is SESSION_SECRET: a link's redirect carries the own add signed
 	// with it (session.SignOwnAdd).
 	secret string
@@ -129,7 +134,7 @@ func (s *Jobs) errorFormatter(c *web.Context) job.ErrorFormatter {
 	}
 }
 
-func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer) *Jobs {
+func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer, v *vault.Vault) *Jobs {
 	s := &Jobs{
 		q: q,
 		// Jobs render their own cards (load/errors/*): views are registered
@@ -159,6 +164,9 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 	}
 	if thumb.Enabled() {
 		s.poster = thumb.Generate
+	}
+	if v != nil {
+		s.vaultRead = v.GetResource
 	}
 	return s
 }
