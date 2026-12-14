@@ -1169,6 +1169,12 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     font-family: inherit;
     transition: opacity 0.15s, transform 0.15s;
 }
+/* The icon keeps its 16 px while the words wrap: as a flex item it shrank
+   with them, to 9.5 x 16 px in the audio recover card on a 320 px phone
+   (ru; 2026-12-14). */
+.wt-resume-btn svg {
+    flex-shrink: 0;
+}
 .wt-resume-btn:active {
     transform: scale(0.97);
 }

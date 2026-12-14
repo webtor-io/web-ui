@@ -7745,6 +7745,16 @@ test('player.css: no card button keeps its words on one line', () => {
     for (const r of btns) assert.notEqual(r.decls['white-space'], 'nowrap', `${r.at.join(' ')} ${r.sel}`);
 });
 
+// With the words wrapping, the button's Play icon shrank with them as a flex
+// item: 16 -> 9.5 px wide in the audio recover card on a 320 px phone (ru;
+// fr 10.2, 12.3 at 360; gallery, 2026-12-14). Every icon in a card button
+// keeps its size (the two that have one: the resume prompt's and the
+// recover card's Play, 16 px).
+test('player.css: a card button\'s icon does not shrink with its words', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    assert.equal((findRule(rules, '.wt-resume-btn svg') || {})['flex-shrink'], '0');
+});
+
 // Audit B1 (2026-12-11): a video before its first canplay -- or one whose
 // stream has no picture at all, where canplay sets no ratio -- was the
 // <video>'s own 150 px, and on a phone the "Continue from" prompt lay over

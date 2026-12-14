@@ -2816,7 +2816,8 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       log goes &mdash; one message. Texts:
       <code>player.streamLost</code>, <code>player.resumeWatching</code> (&ldquo;Продолжить просмотр&rdquo;). In the audio
       player, which is its control bar, the card is one row; the button's words wrap where the row is narrower than
-      them (on one line they ran out of a 320 px phone in cs, fr, it, nl, pl, pt and ru, 2026-12-13). Events: <code>player-recover-card-shown</code>,
+      them (on one line they ran out of a 320 px phone in cs, fr, it, nl, pl, pt and ru, 2026-12-13), and its
+      16 px Play icon does not shrink with them (<code>.wt-resume-btn svg</code>: as a flex item it went to 9.5 px wide). Events: <code>player-recover-card-shown</code>,
       <code>player-recover-card-click</code> (<code>reason</code>: <code>limit</code> | <code>network</code>; counted
       when the card shows, not when it starts waiting). Stream recovery prepares the replacement
       in the background on the same player stage: no second job log or page progress. The existing
