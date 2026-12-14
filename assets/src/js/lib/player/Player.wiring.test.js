@@ -6454,6 +6454,66 @@ test('a link\'s source refused mid-view: no retry, its reason on the card', asyn
     assert.deepEqual(p.events.find((e) => e.name === 'player-recover-card-shown').data, { reason: 'link', status: 424, cause: 'changed' });
 });
 
+// The audio player is its 82 px control bar, the card a row in it. A link's
+// reason is 5-9 lines there at 320-360 px: the card, 150-168 px, ran out of
+// the bar over the file card's buttons above it and the page under it
+// (headless Chrome, 21 of 96 texts at 320 px, 11 at 360; 2026-12-14). It
+// shares the controls' grid cell now: the bar is the taller of the two while
+// it is up, and 82 px again once it is down. jsdom lays nothing out, so this
+// holds the rules and the markup they select: the card and the controls
+// children of the player. A video's card stays an overlay over its picture:
+// no rule lays one out but the audio player's.
+test('the audio bar holds its recover card in the controls\' cell; a video\'s card stays an overlay', async (t) => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const HAS = '.wt-player--audio:has(> .wt-recover)';
+    const CARD = `${HAS} > .wt-recover`;
+    const CONTROLS = `${HAS} > .wt-player-controls`;
+    assert.equal((findRule(rules, HAS) || {}).display, 'grid');
+    for (const sel of [CARD, CONTROLS]) {
+        const r = findRule(rules, sel) || {};
+        assert.equal(r['grid-area'], '1 / 1', sel);
+        assert.equal(r.position, 'relative', `${sel}: in flow, it sizes the cell`);
+    }
+    const LAYOUT = ['display', 'position', 'grid-area', 'height', 'min-height', 'max-height', 'inset', 'top', 'bottom'];
+    for (const r of rules.filter((x) => /\.wt-recover(?![\w-])/.test(x.sel) && LAYOUT.some((k) => k in x.decls))) {
+        for (const s of r.sel.split(',')) assert.match(s.trim(), /^\.wt-player--audio[ :>]/, `${s.trim()}: the audio player's only`);
+    }
+
+    withHlsJs(t);
+    cleanRestart();
+    const rec = recordSubmits();
+    t.after(() => { rec.stop(); destroyPlayer(); cleanRestart(); });
+    const LINK = 'https://api.test/a71016d624820123456789abcdef0123456789ab/b.mp4~vod/seg-1-v1-a1.ts';
+    const refused = () => window.hlsPlayer.trigger(Hls.Events.ERROR, {
+        ...deadFragment(424, ''), frag: { url: LINK, type: 'main' }, response: { url: LINK, code: 424 },
+        networkDetails: { status: 424, responseType: 'arraybuffer', response: new ArrayBuffer(0), getAllResponseHeaders: () => 'x-link-error: no_range\r\n' },
+    });
+    for (const tag of ['audio', 'video']) {
+        const p = await mountPlayer((page) => sessionPlayer(page), { tag });
+        window.hlsPlayer.startLoad = () => {};
+        p.video.pause = () => { p.video.paused = true; };
+        const player = p.container.querySelector('.wt-player');
+        assert.equal(player.matches(HAS), false, `${tag}: no card, the bar as it was`);
+        refused();
+        await settle();
+        const card = p.container.querySelector('.wt-recover');
+        assert.ok(card, `${tag}: the card`);
+        const controls = player.querySelector('.wt-player-controls');
+        const audio = tag === 'audio';
+        assert.equal(card.parentElement, player, `${tag}: the card is the player's child`);
+        assert.equal(player.matches(HAS), audio, `${tag}: the grid`);
+        assert.equal(card.matches(CARD), audio, `${tag}: the card in the cell`);
+        assert.equal(controls.matches(CONTROLS), audio, `${tag}: the controls in the same cell`);
+        // Down again (a fragment of the film under it): the bar is its own.
+        window.hlsPlayer.trigger(Hls.Events.FRAG_LOADED, filmLoaded());
+        await settle();
+        assert.equal(p.container.querySelector('.wt-recover'), null, `${tag}: the card came down`);
+        assert.equal(player.matches(HAS), false, `${tag}: no grid without it`);
+        destroyPlayer();
+        cleanRestart();
+    }
+});
+
 // The same refusal hls.js keeps asking again (not fatal): on the transcoder's
 // EVENT variants a playlist's is asked again up to levelLoadingMaxRetry, a
 // fragment's skipped as a gap -- the card never came (the stage domain,
