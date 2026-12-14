@@ -645,9 +645,9 @@ bar and the card is one row in it; a link's reason is 5–9 lines there at 320�
 (8 classes × 12 locales) at 320 px, 11 at 360. While the card is up the bar is a one-cell grid of the
 card and the controls (`player.css`, `.wt-player--audio:has(> .wt-recover)`), so it is the taller of
 the two and pushes the page down, and it is its own 82 px again once the card comes down; a card that
-fits (`player.streamLost`, every text on a desktop) leaves it at 82 px. The next card's growth in the
-video player (`dockCard`, below) by CSS alone: nothing is measured, the text is neither shortened nor
-clamped. A video's card stays an overlay over its picture.
+fits (`player.streamLost`, every text on a desktop) leaves it at 82 px. As the video player grows under
+the next card (`dockCard`, below), but by CSS alone: nothing is measured, the text is neither shortened
+nor clamped. A video's card stays an overlay over its picture.
 
 **Seen before the first frame too.** The resource page keeps a rendered player out of sight, under the
 job's log, until `player_ready` (`canplay`; `app/action.js`). A restarted job whose new session is dead

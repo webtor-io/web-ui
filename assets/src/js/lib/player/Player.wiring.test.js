@@ -6500,7 +6500,7 @@ test('the audio bar holds its recover card in the controls\' cell; a video\'s ca
         assert.ok(card, `${tag}: the card`);
         const controls = player.querySelector('.wt-player-controls');
         const audio = tag === 'audio';
-        assert.equal(card.parentElement, player, `${tag}: the card is the player's child`);
+        assert.ok(card.parentElement === player, `${tag}: the card is the player's child`);
         assert.equal(player.matches(HAS), audio, `${tag}: the grid`);
         assert.equal(card.matches(CARD), audio, `${tag}: the card in the cell`);
         assert.equal(controls.matches(CONTROLS), audio, `${tag}: the controls in the same cell`);
