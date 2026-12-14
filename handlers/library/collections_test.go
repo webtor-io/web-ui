@@ -205,8 +205,8 @@ func TestCollectionOfSomeoneElseIsNotFound(t *testing.T) {
 			if w.Code != http.StatusFound {
 				t.Fatalf("POST /lib/collections/remove: status %d, want a redirect back to the page", w.Code)
 			}
-			if path, q := redirect(t, w); path != "/"+testTorrent || q.Get("status") != "success" {
-				t.Errorf("POST /lib/collections/remove: redirect %s?%s, want success back to the resource page", path, q.Encode())
+			if path, q := redirect(t, w); path != "/"+testTorrent || q.Get("status") != "success" || q.Has("message") {
+				t.Errorf("POST /lib/collections/remove: redirect %s?%s, want success back to the resource page, with no toast", path, q.Encode())
 			}
 		})
 	}
@@ -226,8 +226,13 @@ func TestCollectionRemoveKeepsTheLibraryRows(t *testing.T) {
 	mine := e.collection(t, e.me, "Mine", testTorrent, testClip)
 	back := "/lib/collections?c=" + mine.ID.String()
 	path, q := redirect(t, e.post(t, "/lib/collections/remove", url.Values{"c": {mine.ID.String()}, "resource_ids": {testTorrent}}, back))
-	if path != "/lib/collections" || q.Get("c") != mine.ID.String() || q.Get("status") != "success" {
-		t.Errorf("redirect %s?%s, want success back to the collection", path, q.Encode())
+	if path != "/lib/collections" || q.Get("c") != mine.ID.String() || q.Get("status") != "success" || q.Get("message") != "Removed from collection" {
+		t.Errorf("redirect %s?%s, want success back to the collection, with the toast", path, q.Encode())
+	}
+	// The same rows again: nothing is taken out, so no toast.
+	path, q = redirect(t, e.post(t, "/lib/collections/remove", url.Values{"c": {mine.ID.String()}, "resource_ids": {testTorrent}}, back))
+	if q.Get("status") != "success" || q.Has("message") {
+		t.Errorf("again: redirect %s?%s, want success with no toast", path, q.Encode())
 	}
 	if items := e.itemsOf(t, mine.ID); len(items) != 1 || items[0] != testClip {
 		t.Errorf("items %v, want [%s]", items, testClip)

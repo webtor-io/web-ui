@@ -2655,5 +2655,6 @@
     "library.collections.err.edge": "合集名称不能以点开头，也不能以点或空格结尾。",
     "library.collections.err.limit": "你已有 100 个合集，已达上限。删除一个后才能新建。",
     "library.collections.err.taken": "已有其他合集使用此名称。",
-    "toast.addedToCollection": "已加入合集"
+    "toast.addedToCollection": "已加入合集",
+    "toast.removedFromCollection": "已移出合集"
 }

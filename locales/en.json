@@ -2956,5 +2956,7 @@
     "library.collections.err.limit": "You have 100 collections, the most there can be. Delete one to create another.",
     "library.collections.err.taken": "Another collection already has this name.",
     "@toast.addedToCollection": "Success toast after library.collections.toCollection. Short, like toast.addedToLibrary; no full stop at the end",
-    "toast.addedToCollection": "Added to collection"
+    "@toast.removedFromCollection": "Success toast after a collection is unticked in library.inLibrary's menu or after library.collections.removeFromCollection. Short, like toast.addedToCollection; no full stop at the end",
+    "toast.addedToCollection": "Added to collection",
+    "toast.removedFromCollection": "Removed from collection"
 }

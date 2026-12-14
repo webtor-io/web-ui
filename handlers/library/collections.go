@@ -258,10 +258,18 @@ func (s *Handler) collectionRemove(c *gin.Context) {
 		returnTo(c, "/"+rIDs[0])
 	}
 	// Scoped to the user's own collection by the model.
-	if _, err := models.RemoveCollectionItems(c.Request.Context(), db, u.ID, formCollectionID(c), rIDs); err != nil {
+	n, err := models.RemoveCollectionItems(c.Request.Context(), db, u.ID, formCollectionID(c), rIDs)
+	if err != nil {
 		web.RedirectWithError(c, err)
 		return
 	}
 	metrics.CollectionOp(metrics.CollectionSurfaceSite, "remove")
-	web.RedirectWithSuccess(c)
+	// A toast only for a change that happened: nothing of the user's taken
+	// out (someone else's collection, one deleted in another tab, rows
+	// already out) says nothing, as add does for a collection not theirs.
+	if n == 0 {
+		web.RedirectWithSuccess(c)
+		return
+	}
+	web.RedirectWithSuccessAndMessage(c, "toast.removedFromCollection")
 }

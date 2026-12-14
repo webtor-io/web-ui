@@ -2683,5 +2683,6 @@
     "library.collections.err.edge": "De naam van een collectie mag niet met een punt beginnen of op een punt of spatie eindigen.",
     "library.collections.err.limit": "Je hebt 100 collecties, het maximum. Verwijder er een om een nieuwe te maken.",
     "library.collections.err.taken": "Een andere collectie heeft al deze naam.",
-    "toast.addedToCollection": "Aan collectie toegevoegd"
+    "toast.addedToCollection": "Aan collectie toegevoegd",
+    "toast.removedFromCollection": "Uit collectie gehaald"
 }

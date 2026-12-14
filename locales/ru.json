@@ -2739,5 +2739,6 @@
     "library.collections.err.edge": "Название коллекции не может начинаться с точки или заканчиваться точкой или пробелом.",
     "library.collections.err.limit": "У вас уже 100 коллекций — это максимум. Удалите одну, чтобы создать новую.",
     "library.collections.err.taken": "Коллекция с таким названием уже есть.",
-    "toast.addedToCollection": "Добавлено в коллекцию"
+    "toast.addedToCollection": "Добавлено в коллекцию",
+    "toast.removedFromCollection": "Убрано из коллекции"
 }
