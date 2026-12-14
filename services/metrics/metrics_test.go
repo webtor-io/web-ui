@@ -685,7 +685,7 @@ func TestCollectionOpsExistAtZeroAndAreBounded(t *testing.T) {
 	old := std
 	std = s
 	defer func() { std = old }()
-	for _, sf := range []string{"site", "webdav", "s3"} {
+	for _, sf := range []string{"site", "webdav", "s3", "api"} {
 		for _, op := range CollectionOps {
 			if !hasSeries(t, reg, "webui_collection_ops_total", map[string]string{"surface": sf, "op": op}) {
 				t.Errorf("no %s/%s series before the first op", sf, op)

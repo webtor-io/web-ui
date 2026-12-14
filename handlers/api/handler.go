@@ -136,6 +136,13 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessTok
 	gr.PATCH("/library/:resource_id", h.renameLibrary)
 	gr.DELETE("/library/:resource_id", h.deleteLibrary)
 
+	gr.GET("/collections", h.listCollections)
+	gr.POST("/collections", h.createCollection)
+	gr.PATCH("/collections/:id", h.renameCollection)
+	gr.DELETE("/collections/:id", h.deleteCollection)
+	gr.POST("/collections/:id/items", h.addCollectionItems)
+	gr.DELETE("/collections/:id/items/:resource_id", h.removeCollectionItem)
+
 	gr.GET("/vault", h.getVault)
 	gr.POST("/vault/pledges", h.postVaultPledge)
 	gr.GET("/vault/pledges/:resource_id", h.getVaultPledge)
