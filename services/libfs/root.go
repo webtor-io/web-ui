@@ -139,7 +139,7 @@ func (s *RootDirectory) Copy(ctx context.Context, path, dest string, options *vf
 	}
 	if cd, ok := dst.Child.(*CollectionsDirectory); ok {
 		if from, ok := src.Child.(itemSource); ok {
-			return cd.add(ctx, from, src.NewPath, dst.NewPath, options != nil && options.NoOverwrite)
+			return cd.add(ctx, from, src.NewPath, dst.NewPath, options != nil && options.NoOverwrite, options != nil && options.MakeCollection)
 		}
 	}
 	return false, errCopyMove
@@ -158,7 +158,7 @@ func (s *RootDirectory) Move(ctx context.Context, path, dest string, options *vf
 	}
 	if cd, ok := dst.Child.(*CollectionsDirectory); ok {
 		if from, ok := src.Child.(*ContentDirectory); ok {
-			return cd.add(ctx, from, src.NewPath, dst.NewPath, options != nil && options.NoOverwrite)
+			return cd.add(ctx, from, src.NewPath, dst.NewPath, options != nil && options.NoOverwrite, false)
 		}
 	}
 	return false, errCopyMove

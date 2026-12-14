@@ -788,13 +788,21 @@ film can be translated. Owner's request of 2026-09-18.
 - **`start`.** A click on the pill is `el.click()` on the chip: the same delegated handler, PUT,
   marks and poll. The × hides it for this page only — it is an action the viewer can take, so
   nothing is remembered.
-- **`upsell`.** A click opens `.wt-offer-card` without pausing the film: the sentence and the
-  `/donate` link are read from the picker's own `#translate-cta` (`readUpsellCard`; the link
-  opens in a new tab and reports `donate-subtitle-translate` with `source=player`), plus **Not
-  now** and **Don't offer again**. The × and **Not now** store `{until: now + 30 d}`, **Don't
-  offer again** stores `{never: true}`, both under `localStorage['wt-subtitle-offer']` — per
-  browser, across all films. Storage that throws reads as "not suppressed".
-- **Not covered by tests:** the 10 s linger timer against real controls auto-hide, and fullscreen.
+- **`upsell`.** A click opens its card, `.wt-offer-card`, in the buffering lock's dialog
+  (`BufferingLabel.jsx` `CardDialog`: a native `<dialog class="modal">` opened with
+  `showModal()`, the top layer, the page dimmed, over a fullscreen player). The film is not
+  paused. The sentence and the `/donate` link are read from the picker's own `#translate-cta`
+  (`readUpsellCard`; the link opens in a new tab, reports `donate-subtitle-translate` with
+  `source=player` and closes the card), plus **Not now** and **Don't offer again**. The pill's ×
+  and **Not now** store `{until: now + 30 d}`, **Don't offer again** stores `{never: true}`, both
+  under `localStorage['wt-subtitle-offer']` — per browser, across all films. Storage that throws
+  reads as "not suppressed". Esc, a click beside the card and the card's own × only close it:
+  nothing is stored or reported, the pill stays, and a click on it opens the card again. Until
+  2026-12-13 the card was a box inside the player's frame (top 56 px, z 41): on a 360-390 px phone
+  it covered the whole control row, and at 320 px the frame cut **Not now** and **Don't offer
+  again** off — the only ways out.
+- **Not covered by tests:** the 10 s linger timer against real controls auto-hide, and fullscreen
+  (the card over a fullscreen player is checked in the gallery's headless Chrome, not in a test).
 
 ### Starting a run over a playing film holds it
 

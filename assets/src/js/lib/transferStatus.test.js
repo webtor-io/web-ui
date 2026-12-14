@@ -16,7 +16,7 @@ global.window = dom.window;
 global.document = dom.window.document;
 
 const {
-    present, applyView, bindBlock, paintBar, forPhase, focusBadgeMode, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
+    present, applyView, bindBlock, paintBar, forPhase, mirrorBlock, initDetails, upsellElsewhere, createCtaWatch, safeHref, ctaProps,
     playing, holesMask, playerLabel, playerCause,
     keepBox, newBoxMemory, applyKeptBox, boxDismissed, dismissBox, dismissedAt, BOX_GOES, BOX_QUIET_HINTS, DISMISS_KEY, DISMISS_MS,
 } = await import('./transferStatus.js');
@@ -207,56 +207,6 @@ test('focus stays in the block across chain → badge → chain', () => {
     const after = Array.from(block.querySelectorAll('*'));
     assert.equal(after.length, before.length);
     assert.ok(after.every((el, i) => el === before[i]), 'the same nodes');
-});
-
-// A link nothing moves for draws no pill (tone none: laid out, unseen, so it
-// cannot be focused in a browser): the block itself holds the focus the
-// chain had, and gives it back when the chain returns.
-test('focus stays in the block when the badge it gives way to is unseen (tone none)', () => {
-    const { block, refs } = page(LINK_PAGE);
-    const idle = structuredClone(byDesign.source_cached);
-    idle.status.view.badge.tone = 'none';
-    render(refs, byDesign.source_caching);
-    const before = Array.from(block.querySelectorAll('*'));
-    refs.toggle.focus();
-    render(refs, idle);
-    assert.equal(refs.badge.el.getAttribute('data-tone'), 'none');
-    assert.equal(document.activeElement, block, 'the block took it, not the unseen badge');
-    assert.equal(block.getAttribute('tabindex'), '-1', 'focusable for it, no tab stop');
-    render(refs, idle);
-    assert.equal(document.activeElement, block, 'and keeps it');
-    render(refs, byDesign.source_caching);
-    assert.equal(document.activeElement, refs.toggle, 'back on the chain');
-    const after = Array.from(block.querySelectorAll('*'));
-    assert.ok(after.length === before.length && after.every((el, i) => el === before[i]), 'the same nodes');
-    // Focusable only while it holds focus: a click on its text afterwards
-    // does not focus it, and the next chain moves nobody's focus.
-    assert.equal(block.hasAttribute('tabindex'), false, 'the tabindex went with the focus');
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
-    outside.focus();
-    render(refs, idle);
-    block.focus();
-    assert.equal(document.activeElement, outside, 'the block is no click target for focus');
-    render(refs, byDesign.source_caching);
-    assert.equal(document.activeElement, outside, 'focus elsewhere stays there');
-    outside.remove();
-});
-
-// Where focus goes in badge mode (focusBadgeMode, keepFocus's and the ×'s
-// one answer): the badge, or the block when the badge is unseen (tone none).
-test('focusBadgeMode: the badge, or the block for an unseen badge', () => {
-    const { block, refs } = page(LINK_PAGE);
-    render(refs, byDesign.source_cached);
-    assert.equal(focusBadgeMode(refs), refs.badge.el);
-    assert.equal(document.activeElement, refs.badge.el);
-    const idle = structuredClone(byDesign.source_cached);
-    idle.status.view.badge.tone = 'none';
-    render(refs, idle);
-    assert.equal(focusBadgeMode(refs), block);
-    assert.equal(document.activeElement, block);
-    refs.badge.el.focus();
-    assert.equal(block.hasAttribute('tabindex'), false, 'the first blur takes the tabindex');
 });
 
 // The details popover belongs to the chain: when the chain gives way to the
@@ -489,9 +439,21 @@ test('the piece bar: cells made once, filled and pulsing from the message; the d
 });
 
 // A link's frames carry its pieces (spec §11): on its own page the bar in the
-// torrent's colours, under the chain and the badges alike, the refusal too.
-test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
-    const links = STATES.filter((s) => s.link);
+// torrent's colours, under the chain and the badges alike, the refusal too --
+// until the whole file is in the cache or Vault has stored its copy: then the
+// divider, the refusal's too, as a torrent's (owner, 2026-12-13), with the
+// cells in the message. link_idle keeps none: the divider, as a torrent's
+// idle_torrent.
+test('a link\'s states draw the piece bar in the torrent\'s colours, a whole file or a stored copy the divider', () => {
+    const divider = ['link_idle', 'link_cached', 'source_unavailable_whole', 'link_copied'];
+    for (const d of divider) {
+        const { refs } = page(LINK_PAGE);
+        render(refs, byDesign[d]);
+        assert.equal(refs.bar.getAttribute('data-mode'), 'divider', d);
+    }
+    assert.ok(byDesign.link_cached.status.pieces, 'the cells came, the view says divider');
+    assert.ok(byDesign.link_copied.status.pieces, 'the cells came, the view says divider');
+    const links = STATES.filter((s) => s.link && !divider.includes(s.design));
     assert.ok(links.some((s) => s.status.view.mode === 'badge') && links.some((s) => s.status.view.mode === 'chain'), 'both modes');
     for (const st of links) {
         const { refs } = page(LINK_PAGE);
@@ -500,6 +462,17 @@ test('a link\'s states draw the piece bar in the torrent\'s colours', () => {
         assert.equal(refs.bar.getAttribute('data-tone'), 'flow', st.design);
         assert.equal(refs.cells.length, 256, st.design);
     }
+});
+
+// Whole, a chunk evicted, whole again -- one page, message after message, no
+// reload: the bar follows each message's view, the cells kept hidden between.
+test('a link\'s whole file evicted and whole again: divider, bar, divider', () => {
+    const { refs } = page(LINK_PAGE);
+    for (const [d, mode] of [['link_cached', 'divider'], ['source_cached', 'pieces'], ['link_cached', 'divider'], ['source_cached', 'pieces']]) {
+        render(refs, byDesign[d]);
+        assert.equal(refs.bar.getAttribute('data-mode'), mode, d);
+    }
+    assert.equal(refs.cells.length, 256);
 });
 
 // A player that never started (2026-12 audit): while the page prepares --
@@ -1135,7 +1108,7 @@ test('player cause: the other cause the view names for a wait, none for the cap 
         vaulting_only: '', vaulting_idle: '', vaulted_idle: '', vault_waiting: '', vault_failed: '',
         // A link's source: refusing is the source's wait (a plan would not end it); the rest is flow.
         source_caching: '', source_cached: '', source_unavailable: 'source_unavailable', source_unavailable_chain: 'source_unavailable',
-        source_unavailable_whole: 'source_unavailable',
+        source_unavailable_whole: 'source_unavailable', link_idle: '', link_cached: '',
         // A link's copy in Vault: no wait of the viewer's.
         link_copying: '', link_copied: '', link_copy_failed: '',
     };

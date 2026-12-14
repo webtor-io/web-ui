@@ -78,10 +78,10 @@
    "badge": {
     "tone": "vault",
     "icon": "vault",
-    "label": "В Vault"
+    "label": "Хранится в Vault"
    }
   },
-  "ssr": "\u003cspan class=\"tx-badge badge badge-sm gap-1.5 px-3 py-0.5\" data-tx-badge tabindex=\"-1\" data-tone=\"vault\" data-icon=\"vault\"\u003e\u003csvg class=\"tx-bi\" aria-hidden=\"true\"\u003e\u003cuse href=\"#tx-b-vault\"\u003e\u003c/use\u003e\u003c/svg\u003e\u003cspan class=\"tx-bdots loading loading-dots loading-xs\" aria-hidden=\"true\"\u003e\u003c/span\u003e\u003cspan class=\"badge-text\" title=\"В Vault\"\u003e\u003cspan data-tx-blabel\u003eВ Vault\u003c/span\u003e \u003cspan class=\"tx-bx\" data-tx-bextra\u003e\u003c/span\u003e\u003c/span\u003e\u003c/span\u003e"
+  "ssr": "\u003cspan class=\"tx-badge badge badge-sm gap-1.5 px-3 py-0.5\" data-tx-badge tabindex=\"-1\" data-tone=\"vault\" data-icon=\"vault\"\u003e\u003csvg class=\"tx-bi\" aria-hidden=\"true\"\u003e\u003cuse href=\"#tx-b-vault\"\u003e\u003c/use\u003e\u003c/svg\u003e\u003cspan class=\"tx-bdots loading loading-dots loading-xs\" aria-hidden=\"true\"\u003e\u003c/span\u003e\u003cspan class=\"badge-text\" title=\"Хранится в Vault\"\u003e\u003cspan data-tx-blabel\u003eХранится в Vault\u003c/span\u003e \u003cspan class=\"tx-bx\" data-tx-bextra\u003e\u003c/span\u003e\u003c/span\u003e\u003c/span\u003e"
  },
  {
   "design": "caching_only",

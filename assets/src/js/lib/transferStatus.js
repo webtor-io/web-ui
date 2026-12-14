@@ -614,33 +614,20 @@ function keepFocus(refs, before, mode) {
     const chain = refs.toggle;
     if (!badge || !chain) return;
     if (mode === 'chain') {
-        if (doc.activeElement === badge || doc.activeElement === refs.block) chain.focus({ preventScroll: true });
+        if (doc.activeElement === badge) chain.focus({ preventScroll: true });
         return;
     }
-    if (!before || before === badge || before === refs.block || !refs.block.contains(before)) return;
+    if (!before || before === badge || !refs.block.contains(before)) return;
     const gone = before === chain || (refs.details && refs.details.contains(before)) || !!before.closest('[hidden]');
     if (gone) focusBadgeMode(refs);
 }
 
 // focusBadgeMode: where focus that was in a block showing its badge goes --
 // the one answer for keepFocus and for the plan box's × (app/resource/
-// status.js onDismiss). The badge (tabindex -1: no tab stop of its own); or,
-// a badge with nothing to say (tone none, a link nothing moves for) being
-// unseen and unable to take focus, the block itself, focusable only while it
-// holds it: the tabindex goes with its first blur, so a click on the block's
-// text later does not focus it -- and the next chain does not then hand focus
-// to a toggle nobody chose. Returns where focus went.
+// status.js onDismiss): the badge (tabindex -1: no tab stop of its own).
 export function focusBadgeMode(refs) {
     const badge = refs.badge && refs.badge.el;
-    if (badge && badge.getAttribute('data-tone') !== 'none') {
-        badge.focus({ preventScroll: true });
-        return badge;
-    }
-    const block = refs.block;
-    attr(block, 'tabindex', '-1');
-    block.addEventListener('blur', () => attr(block, 'tabindex', null), { once: true });
-    block.focus({ preventScroll: true });
-    return block;
+    if (badge) badge.focus({ preventScroll: true });
 }
 
 function decodeBytes(b64) {

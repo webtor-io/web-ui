@@ -374,7 +374,9 @@ fixtures say `example.org`.
   controls stay usable over it, the top bar (title, share) is hidden under
   it (`docs/player.md`). Until 2026-12-12 it was a row of buttons
   under the player (`lib/demoEnd.js`, removed). Umami `demo-end` with
-  `action` `own-link` / `replay` / `sign-in`.
+  `action` `own-link` / `replay` / `sign-in`. Its links are async
+  navigations of main, as the page's are: the player binds the card it draws
+  (`docs/player.md`, "The cards' links are async navigations").
 - **Umami.** `try-demo` on the item chosen, not on opening the menu, with
   `kind` and, for a post, `platform`. The series goes on from the old
   `try-demo` of the single button, which now also carries `kind`.
@@ -437,7 +439,7 @@ copies play with the flag off (pledges closed, rollback step 1, `web-ui-alt`
 only during rollout step 5). The copy's states outrank the source's
 (`statusview.linkCopyKey`): `link_copying` (badge `link.vaultCopying`),
 `link_copied` ("Копия в Vault от YYYY-MM-DD", the day in UTC; without a date
-"В Vault") and `link_copy_failed` (`link.vaultFailed`). link-seeder's frames come
+"Хранится в Vault") and `link_copy_failed` (`link.vaultFailed`). link-seeder's frames come
 without `~v` (TorrentStat), so for a link that lives only in its copy the source
 says `gone` while the page says the copy.
 

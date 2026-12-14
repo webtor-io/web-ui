@@ -88,17 +88,13 @@ floated poster is 690px: the full chain stays there. Narrower blocks between
 chain now. Notes are not part of the measure: with them whole "missing"
 needs 800–930px in every language, before the rename too.
 
-A link nothing moves for (`idle_torrent` of a link) draws no pill (owner,
-2026-12): "Idle" ("Ожидает") read as "queued, about to start", even after
-the clip was watched. The badge keeps its place in the row, unseen and not
-read out (`Badge.Tone` `none`, `.tx-badge[data-tone="none"]`), so nothing
-moves when something starts. A torrent's "Idle" is unchanged. Unseen, the
-badge cannot take the focus the chain had when the chain gives way to it
-(`keepFocus`), nor the focus of the plan box's × pressed in badge mode
-(`app/resource/status.js` `onDismiss`): both go where `focusBadgeMode`
-puts it, the block itself then (`tabindex="-1"` set on it in place, no
-ring, taken off again at its first blur, so a later click on its text does
-not focus it), and back to the chain when the chain returns.
+A link nothing moves for (`idle_torrent` of a link) shows "Idle"
+("Ожидает") exactly as a torrent does: muted, the idle icon, no swarm in
+brackets (link-seeder's frames carry no peers), so the page goes "Checking
+activity…" → "Idle" (design row `link_idle`). Owner, 2026-12-13, reversing
+2026-12-12, when the pill was laid out but unseen because "Idle" read as
+"queued, about to start" even after the clip was watched — the page then
+flashed "Checking activity…" and was left with no status at all.
 
 `statusview.View.Mode` is `chain` or `badge`, and the key (the cause) is
 separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
@@ -111,7 +107,8 @@ separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
 `vaulting_idle` (caching or saving, nothing measurable moving, no verdict —
 a reconnecting stats stream, pieces asked for and not arriving) were added
 after the approval; link keys `source_caching` (chain), `source_cached`,
-`source_unavailable` (badge) — added after approval, see "Link"; and a link's
+`source_unavailable` (badge) — added after approval, see "Link"; `link_idle`
+(badge): a link's `idle_torrent`, a row of its own (2026-12-13); and a link's
 copy in Vault, `link_copying`, `link_copied`, `link_copy_failed` (badge) —
 added after approval, see "A link's copy in Vault".
 
@@ -326,7 +323,8 @@ copy is incomplete: the swarm has 73% of the torrent…") and, for the first
 two and only where Vault is
 configured, end with the page's own Vault link — the pledge form for a
 signed-in viewer, the login first otherwise (`data-umami-event`
-`vault-clicked` / `vault-clicked-anonymous`, `location=status`).
+`vault-clicked` / `vault-clicked-anonymous`, `location=status`, and
+`stored`: `docs/analytics.md` "Save to Vault on a stored resource").
 
 The first frame of a stream lists every piece: ~405 KB at 8k pieces, ~3.2 MB
 at 64k. `api.Stats` reads lines up to 16 MB (`statsMaxLine`) — at the old
@@ -360,8 +358,11 @@ viewer) a bar whose every cell is full is drawn as the divider too
 (`paintBar`, `view.preparing`): a link's whole file in the cache drew a
 finished bar right next to "waiting for data" under a player that never
 started (demo audit, 2026-12). A partial bar stays — the swarm filling the
-cache is what the wait is made of. A link draws its pieces in every state once one of them is complete
-(see "Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
+cache is what the wait is made of. A link draws its pieces once one of them
+is complete, until the whole file is in the cache or Vault has stored its
+copy (`vaulted`): then the divider, whatever the key (owner 13.12: a whole
+cache reads as cached, a stored copy as a torrent's vaulted; see "Link").
+Review: `?debug_status=caching&debug_pieces=stream` (also
 `sparse`, `half`, `full`, `empty`).
 
 ## Caching: checking → caching / paused / no seeders
@@ -469,15 +470,47 @@ host is cut on the right with an ellipsis. The compact chain keeps its centred
 icon over the caption, no host (spec §11, 2026-12-05: centred and then flush
 right both read as crooked).
 
-**Piece bar** (spec §11, 2026-12-05). link-seeder's frame carries `pieces` in
-the seeder's format (`{position, complete, priority}`): the first frame of a
-stream every piece of the file (4 MiB each), the rest only those that changed;
-an evicted piece comes back `complete: false` and empties its cell
-(`pieceMap.apply`). They go through the same `pieceMap` as a seeder's, and
-`statusview` draws the bar for a link once at least one piece is complete
-(`Torrent.PiecesDone`), in the torrent's colours (`flow`), whatever the key:
-the chain, `source_cached`, `cached` (the whole file), the plan's keys and
-`source_unavailable` alike — where a torrent's whole state draws the divider.
+**Piece bar** (spec §11, 2026-12-05; the whole file and Vault's copy, owner
+2026-12-13).
+link-seeder's frame carries `pieces` in the seeder's format (`{position,
+complete, priority}`): the first frame of a stream every piece of the file
+(4 MiB each), the rest only those that changed; an evicted piece comes back
+`complete: false` and empties its cell (`pieceMap.apply`). They go through
+the same `pieceMap` as a seeder's, and `statusview` draws the bar for a link
+once at least one piece is complete (`Torrent.PiecesDone`), in the torrent's
+colours (`flow`), while the file is not whole in the cache and Vault has not
+stored its copy: the chain, `source_cached`, the plan's keys,
+`source_unavailable` and the copy queued, being made or failed
+(`link_copying`, `link_copy_failed`) alike.
+
+The whole file in the cache draws the divider, whatever the key —
+`cached`, `cached_flow`, `cached_tier`, `tier` before the source confirmed
+its version, `source_unavailable` (owner 13.12: a whole cache reads as
+cached, the torrent's rule; until then a full cyan bar stood under
+"In cache"; design row `link_cached`). Whole is the state `cached`, the
+predicate that gives the cache's node its check and the badge "In cache"
+(`sourceNode`, `linkKey`), so the bar and the words cannot disagree
+(`TestBuild_LinkBarAgreesWithTheCacheCheck`). That state is the bytes:
+`resolveCachingState`, `completed >= total`. A chunk evicted takes
+`completed` below `total`: the next status is `caching` and draws the bar
+again; the client follows each message's `view.bar` and keeps its cells
+hidden in between. The pieces could say otherwise only on web-ui's side:
+link-seeder's `completed` is the bytes of the chunks its `pieces` call
+complete (the last one at its own length), but `pieceMap` only grows, and a
+source whose file got shorter leaves the old tail in it — the words and the
+bar go by the bytes (`TestStatsWatch_LinkBarFollowsTheBytes`).
+
+Vault's copy stored (state `vaulted`, `link_copied`) draws the divider too,
+whatever link-seeder's frames still carry, as a torrent's vaulted does
+(owner 13.12). A stream opened once the copy is stored has no such frames
+(`linkCopyStored`); one opened while the copy was being made stays open when
+Vault finishes, and its frames keep their pieces — until 13.12 the cyan bar
+stood under "Vault copy of …" there until a reload
+(`TestStatusStream_LinkCopyStoredDrawsTheDivider`). The status sends no
+pieces with it: `present` sends them only where `view.bar` is `pieces`. The
+copy queued, being made or failed (`vault_waiting`, `vaulting`,
+`vault_failed`) keeps the bar as before.
+
 Pieces known but none complete keep the divider, as a torrent's
 `idle_torrent` does: a fresh link, or link-seeder with its cache off, which
 lists every chunk `complete: false` while it reads (controller's ruling,
@@ -494,11 +527,12 @@ Keys added after the approval (the 25 approved states are unchanged):
 | `source_cached` | badge, muted | a part of the file is ours (what was watched), nothing moves; muted, not "paused": a link has nothing to fetch on its own |
 | `source_unavailable` | badge, red | the source or the store refused (class `X-Link-Error`; thp's bare 403 is `blocked`); outranks the cache; reason after " · ", hint is the pre-check's text; with a viewer on the chain the origin node is red |
 
-Reused keys: `cached` / `cached_flow` (no source); `cached_tier` only at
-`state: "ok"`, otherwise `tier` ("up to N times"); `checking` only before the
-stream; `stalled` with the link's hint; `idle_torrent` (nothing cached, nothing
-moving: muted "Waiting", as a torrent); `status_unknown` with no hint (a
-torrent's says "torrent status").
+Reused keys: `cached` / `cached_flow` (no source; design row
+`link_cached`); `cached_tier` only at `state: "ok"`, otherwise `tier` ("up
+to N times"); `checking` only before the stream; `stalled` with the link's
+hint; `idle_torrent` (nothing cached, nothing moving: muted "Idle", as a
+torrent; design row `link_idle`); `status_unknown` with no hint (a torrent's
+says "torrent status").
 
 **A clip that keeps nothing** (ruling R13, 2026-12-06). link-seeder writes no
 chunk of a clip without a strong `ETag` (`link.kind` `clip`, `link.strong`
@@ -573,7 +607,7 @@ read until the copy is there.
 | Key | Mode | Meaning |
 |---|---|---|
 | `link_copying` | badge, Vault, pulsing | Vault saves the file (`vaulting`, or queued: `vault_waiting`) — "Сохраняем копию в Vault"; until the copy is there the viewer reads the source |
-| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "В Vault" / "Vaulted" (`resource.status.vaulted`). Hint `link.vaultCopiedHint`. No word of the source's, not even "removed". With a viewer on the chain, Vault's node "saved" stands in the source's slot |
+| `link_copied` | badge, Vault | Vault keeps the file while pledges support it — "Копия в Vault от YYYY-MM-DD", the day `vault.resource.vaulted_at` in UTC, ISO as `chargeDate`; without a date "Хранится в Vault" / "Stored in Vault" (`resource.status.vaulted`). Hint `link.vaultCopiedHint`. No word of the source's, not even "removed". With a viewer on the chain, Vault's node "stored" stands in the source's slot |
 | `link_copy_failed` | badge, warn | Vault's last attempt failed (the source did not give the file), Vault retries; hint `link.vaultFailed` |
 
 The copy is served by Vault's `~v` mod, which rest-api adds to the export
@@ -939,7 +973,8 @@ under the piece bar.
 - **Vault.** `vaulted` no longer ends the resource page's stream (it still
   ends the dashboard's): vaulted content is served through thp too, so
   `vaulted`/`vaulted_tier` show live speed ("Vault ▸ You"), and nobody
-  downloading is the "In Vault" badge (`vaulted_idle`). Once the viewer's link cannot come
+  downloading is the "Stored in Vault" badge (`vaulted_idle`; "В Vault" / "Vaulted" until 2026-12-13, see
+  `docs/vault.md` "Stored by other people's pledges"). Once the viewer's link cannot come
   (the export named no thp, a final answer, the retries spent:
   `sessionWatch.dead`) the server sends one last message with `final: true`
   and ends the stream; the page closes its EventSource on it rather than let

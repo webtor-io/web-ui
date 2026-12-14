@@ -92,11 +92,12 @@
     {{- /* The hint, and where pieces nobody has are the story, the way to
          have them fetched anyway: Vault, which the page offers the way its
          own button does -- the pledge form for a signed-in viewer, the login
-         first for anyone else -- and only where Vault is configured. */}}
+         first for anyone else -- and only where Vault is configured. Umami's
+         `stored` is the button's (GetData.VaultStored). */}}
     <p class="tx-hint" data-tx-hint data-tone="{{ $hintTone }}"{{ if not $hint }} hidden{{ end }}><span data-tx-htext>{{ $hint }}</span>
-        {{- if $.Ctx.Vault }}{{ $page := langPath $lang $.Ctx.Path }}
-        {{- if $.Ctx.User | hasAuth }}<a class="tx-vlink" data-tx-vault href="{{ $page }}?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" data-umami-event="vault-clicked" data-umami-event-location="status"{{ if not .Vault }} hidden{{ end }}>
-        {{- else }}<a class="tx-vlink" data-tx-vault href="{{ langPath $lang "/login" }}?from=vault&return-url={{ $page }}" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status"{{ if not .Vault }} hidden{{ end }}>
+        {{- if $.Ctx.Vault }}{{ $page := langPath $lang $.Ctx.Path }}{{ $stored := $.Ctx.Data.VaultStored }}
+        {{- if $.Ctx.User | hasAuth }}<a class="tx-vlink" data-tx-vault href="{{ $page }}?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" data-umami-event="vault-clicked" data-umami-event-location="status"{{ with $stored }} data-umami-event-stored="{{ . }}"{{ end }}{{ if not .Vault }} hidden{{ end }}>
+        {{- else }}<a class="tx-vlink" data-tx-vault href="{{ langPath $lang "/login" }}?from=vault&return-url={{ $page }}" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status"{{ with $stored }} data-umami-event-stored="{{ . }}"{{ end }}{{ if not .Vault }} hidden{{ end }}>
         {{- end }}<svg aria-hidden="true"><use href="#tx-i-vault"></use></svg><span>{{ t $lang "resource.status.vaultLink" }}</span></a>
         {{- end }}</p>
     {{- template "resource/status_pbox" $ }}

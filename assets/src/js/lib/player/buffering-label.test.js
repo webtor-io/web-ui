@@ -220,9 +220,11 @@ test('on a pure white frame the words and the cap read at 4.5:1 or better, hover
 
 // Owner, 2026-12-12: an icon of 16 px or less is drawn with a 2 px line at
 // the size it is drawn at (at 1.25-1.75 px the chevron and the spinner
-// blurred at 1x). Every stroked icon of the pill and its cards, at every
-// size player.css and style.css give it: stroke-width of the 24 viewBox x
-// px / 24.
+// blurred at 1x). Every stroked icon of the pill and its cards, and of the
+// player's own pills (Player.jsx: the upsell's lock, the offer's ×, "caught
+// up"), at every size player.css and style.css give it: stroke-width of the
+// 24 viewBox x px / 24. A stroked icon in either file that is not listed
+// here is an error: its size is not known to be checked.
 const style = cssRules(new URL('../../../styles/style.css', import.meta.url));
 const FINE = '@media (pointer: fine)';
 const sizeOf = (sheet, sel, at = []) => {
@@ -230,25 +232,36 @@ const sizeOf = (sheet, sel, at = []) => {
     assert.ok(d && d.width, `a width for ${sel}`);
     return parseFloat(d.width);
 };
+const PILL = () => sizeOf(rules, '.wt-catchup svg');
 const ICONS = [
-    ['Spinner', [sizeOf(rules, '.wt-buffering-spin'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-spin', [FINE])]],
-    ['ChevronIcon', [sizeOf(rules, '.wt-buffering-chev'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-chev', [FINE])]],
-    ['LockIcon', [sizeOf(rules, '.wt-buffering-cap svg'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-cap svg', [FINE])]],
-    ['CloseIcon', [sizeOf(rules, '.wt-cap-card-x svg')]],
-    ['ClockIcon', [sizeOf(style, '.tx-bolt')]],
-    ['AlertIcon', [sizeOf(style, '.tx-bolt')]],
+    ['BufferingLabel.jsx', 'Spinner', [sizeOf(rules, '.wt-buffering-spin'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-spin', [FINE])]],
+    ['BufferingLabel.jsx', 'ChevronIcon', [sizeOf(rules, '.wt-buffering-chev'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-chev', [FINE])]],
+    ['BufferingLabel.jsx', 'LockIcon', [sizeOf(rules, '.wt-buffering-cap svg'), sizeOf(rules, '.wt-player--fullscreen .wt-buffering-cap svg', [FINE]), PILL()]],
+    ['BufferingLabel.jsx', 'CloseIcon', [sizeOf(rules, '.wt-cap-card-x svg')]],
+    ['BufferingLabel.jsx', 'ClockIcon', [sizeOf(style, '.tx-bolt')]],
+    ['BufferingLabel.jsx', 'AlertIcon', [sizeOf(style, '.tx-bolt')]],
+    ['Player.jsx', 'CheckIcon', [PILL()]],
+    ['Player.jsx', 'OfferCloseIcon', [sizeOf(rules, '.wt-offer .wt-catchup-close svg')]],
 ];
-test('every stroked icon of the pill and its cards is drawn with a 2 px line', async () => {
+test('every stroked icon of the pills and their cards is drawn with a 2 px line', async () => {
     const { readFile } = await import('node:fs/promises');
-    const src = await readFile(new URL('./BufferingLabel.jsx', import.meta.url), 'utf8');
-    for (const [name, sizes] of ICONS) {
-        const body = src.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?<\\/svg>`));
-        assert.ok(body, `${name} in BufferingLabel.jsx`);
-        assert.match(body[0], /viewBox="0 0 24 24"/, name);
-        const widths = [...body[0].matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
-        assert.ok(widths.length, `${name} is stroked`);
-        for (const px of sizes) {
-            for (const w of widths) assert.ok(w * px / 24 >= 2, `${name}: ${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
+    for (const file of new Set(ICONS.map(([f]) => f))) {
+        const src = await readFile(new URL(`./${file}`, import.meta.url), 'utf8');
+        const bodies = [];
+        for (const [, name, sizes] of ICONS.filter(([f]) => f === file)) {
+            const body = src.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?<\\/svg>`));
+            assert.ok(body, `${name} in ${file}`);
+            bodies.push([body.index, body.index + body[0].length]);
+            assert.match(body[0], /viewBox="0 0 24 24"/, name);
+            const widths = [...body[0].matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+            assert.ok(widths.length, `${name} is stroked`);
+            for (const px of sizes) {
+                for (const w of widths) assert.ok(w * px / 24 >= 2, `${name}: ${w} of 24 at ${px} px is ${(w * px / 24).toFixed(2)} px`);
+            }
+        }
+        for (const m of src.matchAll(/<svg[\s\S]*?<\/svg>/g)) {
+            if (!m[0].includes('stroke-width')) continue;
+            assert.ok(bodies.some(([a, b]) => m.index >= a && m.index < b), `${file}: a stroked icon outside the listed ones: ${m[0].slice(0, 120)}`);
         }
     }
 });

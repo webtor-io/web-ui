@@ -122,14 +122,19 @@ body:not([data-iframe-height]) .wt-preview-mount {
     /* Everything inside stacks against the player, not against the page.
        Without a stacking context here (position:relative with z-index:auto
        makes none) the overlays below -- controls 20, top overlay 20, catch-up
-       pill 40, offer card 41 -- competed with the navbar (z-navbar 30) and the
+       pill 40, then an offer card 41 -- competed with the navbar (z-navbar 30) and the
        sticky torrent status (z-sticky 20) and won: the film's title drew over
        both (owner, 2026-09-20). Native fullscreen is unaffected, the element
        goes to the top layer. */
     isolation: isolate;
 }
 
+/* 16:9 until canplay sets the video's own ratio inline (Player.jsx). Before
+   it the box was the <video>'s 150 px, and stayed so for a stream with no
+   picture (canplay sets no ratio there): on a phone the resume prompt lay
+   over the title and the seek bar (audit B1, 2026-12-11). */
 .wt-player--video {
+    aspect-ratio: 16 / 9;
     cursor: pointer;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
 }
@@ -823,8 +828,8 @@ video::cue {
     box-sizing: border-box;
     container-type: inline-size;
 }
-/* A control now: over the controls (20), under the catch-up pill (40), the
-   offer card (41) and the resume prompt (50). */
+/* A control now: over the controls (20), under the catch-up pill (40) and
+   the resume prompt (50). */
 .wt-buffering--button {
     z-index: 35;
 }
@@ -984,6 +989,9 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    chain's switch moved for "Torrent cache"; style.css). */
 .wt-cap-dialog {
     container-type: inline-size;
+    /* The upsell's, in the player's tree, would inherit its cursor -- none
+       once the controls hide. */
+    cursor: auto;
 }
 /* The stream box as the status draws it, on the card's own ground. Over
    DaisyUI's .modal-box (layered: these win). */
@@ -1093,7 +1101,6 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 }
 .wt-slow-card .wt-resume-btn {
     justify-content: center;
-    white-space: normal;
     text-align: center;
     text-decoration: none;
 }
@@ -1149,7 +1156,9 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     }
 }
 
-/* Resume prompt buttons */
+/* Resume prompt buttons, and every card's. The words wrap where the card is
+   narrower than them: on one line, "Продолжить просмотр" ran out of the
+   audio player's recover card on a 320 px phone (2026-12-13). */
 .wt-resume-btn {
     display: inline-flex;
     align-items: center;
@@ -1158,8 +1167,13 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     border-radius: 8px;
     cursor: pointer;
     font-family: inherit;
-    white-space: nowrap;
     transition: opacity 0.15s, transform 0.15s;
+}
+/* The icon keeps its 16 px while the words wrap: as a flex item it shrank
+   with them, to 9.5 x 16 px in the audio recover card on a 320 px phone
+   (ru; 2026-12-14). */
+.wt-resume-btn svg {
+    flex-shrink: 0;
 }
 .wt-resume-btn:active {
     transform: scale(0.97);
@@ -1276,7 +1290,6 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 .wt-page-card .wt-resume-btn {
     justify-content: center;
     max-width: 100%;
-    white-space: normal;
     text-decoration: none;
 }
 .wt-page-card-text {
@@ -1294,8 +1307,9 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    off the player's top and its ghosts lay under the controls (2026-12-12).
    The last frame is letterboxed (object-fit), under the card's scrim.
    A slow or failed start too: one that never got its playlist dies in the
-   150 px box a video has before its metadata, and the 44 px touch pill lay
-   on the seek strip (53-97 px, the controls from 84; review, 2026-12-12).
+   box a video has before its metadata -- 150 px then, 16:9 since (170 px
+   on a 320 px phone) -- and the 44 px touch pill lay on the seek strip
+   (53-97 px, the controls from 84; review, 2026-12-12).
    Keyed on the start, not the pill: the lock winning the pill of a slow
    start keeps the floor, or the box jumped 20-40 px as the cap's word came
    and went. Not the lock alone: it comes and goes while a 170 px box
@@ -1355,6 +1369,30 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
    button, its title ran across it, at 320 px its share took the button's
    end (2026-12-12). (0,3,0): over .wt-player--controls-visible's visible. */
 .wt-player:has(.wt-page-card--end) .wt-player-top-overlay {
+    visibility: hidden;
+}
+/* The resume prompt too, and the controls under its scrim, which took their
+   clicks anyway: on a phone its two buttons lay over the title and the seek
+   bar (audit B1). */
+.wt-player:has(.wt-resume-prompt) .wt-player-top-overlay,
+.wt-player:has(.wt-resume-prompt) .wt-player-controls {
+    visibility: hidden;
+}
+/* The next card where the room between the top bar and the controls is too
+   small for it (useAnchoredPopover.js dockCard, a phone): it takes the top
+   bar's place. */
+.wt-player[data-docked-tall] .wt-player-top-overlay {
+    visibility: hidden;
+}
+/* The next card over the centre (dockCard overPlay: a phone; on a desktop a
+   16:9 player under ~650 px wide): no big Play on a pause -- under the card's
+   glass it showed as a dark rim below the card. The controls' Play and the
+   card's buttons stay; a wider player's card is beside the centre, and the
+   big Play is drawn. The button only: its transparent overlay stays and
+   keeps taking a double click on the paused picture, which otherwise goes
+   to the player and toggles fullscreen. Hidden, the button is out of the
+   tab order. */
+.wt-player[data-docked-over-play] .wt-player-big-play {
     visibility: hidden;
 }
 /* A finger's 44 px on every card button. The ghost row's 44 px put 4 px
@@ -1559,29 +1597,28 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     }
 }
 
-.wt-offer-card {
-    position: absolute;
-    top: 56px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 41;
-    width: min(320px, calc(100% - 24px));
-    padding: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 14px;
-    background: rgba(15, 15, 25, 0.92);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: #fff;
+/* The upsell's card (Player.jsx): the lock's dialog and box (CardDialog,
+   .wt-cap-card above), a column -- its sentence clear of the ×, the button,
+   the two answers. In the player's frame (top 56 px, z 41) it lay over the
+   whole control row of a 360-390 px phone and a 320 px one cut its answers
+   off (2026-12-13). Over .wt-cap-card.tx-pbox, later in the file. */
+.wt-offer-card.tx-pbox {
+    display: block;
+    width: min(360px, calc(100% - 32px));
+    padding: 16px;
+    color: #f1f5f9;
     font-size: 13px;
     line-height: 1.4;
 }
 .wt-offer-card-text {
-    margin: 0 0 10px;
+    margin: 0 32px 12px 0;
 }
 .wt-offer-card-cta {
-    display: block;
-    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 12px;
     border-radius: 999px;
     background: linear-gradient(90deg, #e84393, #6c5ce7);
     color: #fff;
@@ -1599,6 +1636,7 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     margin-top: 10px;
 }
 .wt-offer-card-link {
+    min-height: 32px;
     padding: 4px 0;
     border: none;
     background: transparent;
@@ -1609,6 +1647,16 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 }
 .wt-offer-card-link:hover {
     color: #fff;
+}
+/* A finger's 44 px; the answers' own height is their air. */
+@media (pointer: coarse) {
+    .wt-offer-card-cta,
+    .wt-offer-card-link {
+        min-height: 44px;
+    }
+    .wt-offer-card-row {
+        margin-top: 0;
+    }
 }
 
 /* Logo/download overlay (ads) */
@@ -2040,6 +2088,20 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
     font-size: 0.75rem;
     color: rgba(255, 255, 255, 0.55);
     cursor: pointer;
+}
+
+/* No autoplay row on a phone (owner, 2026-12-13): the switch is in the "more"
+   menu anyway, and with the row the card made a phone's 16:9 player grow by
+   41-80 px for the ~10 s it is up (useAnchoredPopover.js dockCard). The card
+   does not fit because a phone's 16:9 player is 170-209 px tall at 320-390 px;
+   "a phone" is the controls' own phone layout ("Mobile: larger controls"
+   above), not a breakpoint of its own, and a tablet and a desktop keep the
+   row. display: none takes the switch out of the tab order and the
+   accessibility tree too. */
+@media (max-width: 640px) and (pointer: coarse) {
+    .wt-next-card-auto {
+        display: none;
+    }
 }
 
 /* The autoplay switch is the design system's own `toggle toggle-soft`

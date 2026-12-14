@@ -286,8 +286,7 @@ av(async function() {
     // torrent (lib/transferStatus.js dismissBox). The click itself is
     // Umami's (data-umami-event="donate-status-bar-dismiss" on the ×, the
     // box's props). Focus on the × goes to what stays of its block: the
-    // chain while it is up, otherwise where focusBadgeMode puts it (the
-    // badge, or the block when the badge is unseen).
+    // chain while it is up, otherwise the badge (focusBadgeMode).
     const onDismiss = (e) => {
         e.preventDefault();
         const block = e.currentTarget.closest('[data-tx]');

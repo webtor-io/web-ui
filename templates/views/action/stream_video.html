@@ -149,7 +149,7 @@
                             data-lang="{{ $d.Lang }}" data-lang-name="{{ $d.Name }}" data-lang-flag="{{ $d.Flag }}"
                             {{ if .Default }}data-default="true" {{ end }}
                             class="audio track-chip{{ if .Default }} track-chip-active{{ end }}">
-                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"{{ if not .Default }} hidden{{ end }}><polyline points="20 6 9 17 4 12"/></svg>
+                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"{{ if not .Default }} hidden{{ end }}><polyline points="20 6 9 17 4 12"/></svg>
                         {{ if $d.Name }}<span><span class="chip-flag">{{ $d.Flag }}</span> {{ $d.Name }}</span>{{ else }}<span class="font-mono text-xs text-w-muted">{{ $d.Code }}</span>{{ end }}
                         {{ if $sfx }}<span class="text-w-muted font-normal max-w-[9rem] sm:max-w-[14rem] truncate" title="{{ $sfx }}">{{ if $d.Name }}· {{ end }}{{ $sfx }}</span>{{ end }}
                     </button>
@@ -290,7 +290,7 @@
                                  remembers a within-session choice in
                                  data-last-subtitle instead. */}}
                             class="subtitle track-chip{{ if $marked }} track-chip-active{{ else if .Locked }} chip-locked{{ end }}{{ if .Offered }} chip-offered{{ end }}">
-                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"{{ if not $marked }} hidden{{ end }}><polyline points="20 6 9 17 4 12"/></svg>
+                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"{{ if not $marked }} hidden{{ end }}><polyline points="20 6 9 17 4 12"/></svg>
                         {{/* Two states, two spans, no innerHTML: an OFFERED
                              translation is a verb ("✦ AI Translate to
                              Portuguese"), anything else — playing, or locked
@@ -318,7 +318,7 @@
                         {{ range propertyTags . }}<span class="badge badge-xs border-w-line/50 text-w-muted uppercase tracking-wider" title="{{ t $.Lang (printf "action.stream.badge.%s" .) }}">{{ . }}</span>{{ end }}
                         {{ if .SourceBadge }}<span class="{{ if $ai }}ai-label {{ end }}text-w-muted font-normal"{{ if and $ai .Offered }} hidden{{ end }}>· {{ t $.Lang "action.stream.translate.from" }} {{ originCodeForBadge .SourceBadge }}</span>{{ end }}
                         {{ if eq .Provider "Translated" }}<span class="tr-progress text-w-muted font-normal" hidden></span><span class="tr-spinner loading loading-spinner loading-xs text-w-pinkL" aria-hidden="true" hidden></span>{{ end }}
-                        {{ if .Locked }}<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="sr-only">{{ t $.Lang "action.stream.locked.aria" }}</span>{{ end }}
+                        {{ if .Locked }}<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="sr-only">{{ t $.Lang "action.stream.locked.aria" }}</span>{{ end }}
                     </button>
                     {{ end }}{{ end }}
                 </div>
@@ -479,7 +479,7 @@
     <dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
         <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
             <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="{{ t $.Lang "action.grace.dismiss" }}">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                 </svg>
             </button>

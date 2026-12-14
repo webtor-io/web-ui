@@ -268,7 +268,7 @@
     {{ else }}
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ .ShownName }} | Webtor.io">
-    {{ $desc := "" }}{{ with .Resource.Link }}{{ $desc = .Desc }}{{ end }}
+    {{ $desc := .Resource.ClipDesc }}
     <meta property="og:description" content="{{ or $desc (t $.Lang "resource.ogShareTagline") }}">
     {{ end }}
     <meta property="og:image" content="{{ domain }}{{ . | getOGImageURL }}">
@@ -573,7 +573,7 @@
                     {{ template "resource/link_source" $ }}
                 </div>
                 {{- /* A clip's post description: the author's text, escaped, no links made of its addresses; its own line breaks, clamped as the plot is (resource/get.js). */}}
-                {{ with .Resource.Link }}{{ with .Desc }}<p data-plot-clamp class="col-[1/-1] text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}{{ end }}
+                {{ with .Resource.ClipDesc }}<p data-plot-clamp class="col-[1/-1] text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}
             </div>
             <div class="max-sm:contents sm:flow-root sm:space-y-3">
                 {{ if .TorrentStatus }}

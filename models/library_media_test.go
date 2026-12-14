@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -106,6 +107,26 @@ func TestLibraryMediaPartition(t *testing.T) {
 		if !reflect.DeepEqual(in, []string{tab}) {
 			t.Errorf("%s is in %v, want only %s", id, in, tab)
 		}
+	}
+
+	// The API's item.media names the one tab a row is in; a row in no
+	// collection has an empty list of them, not none; someone else's row is
+	// not labelled for the owner.
+	labels, err := GetLibraryLabels(ctx, db, owner, append(slices.Collect(maps.Keys(want)), "2000000000000000000000000000000000000000"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	media := map[string]string{"movies": MediaMovie, "series": MediaSeries, "clips": MediaClip, "other": MediaOther}
+	for id, tab := range want {
+		if lb := labels[id]; lb == nil || lb.Media != media[tab] || lb.Collections == nil {
+			t.Errorf("%s labelled %+v, want media %s and no collections", id, lb, media[tab])
+		}
+	}
+	if len(labels) != len(want) {
+		t.Errorf("%d rows labelled, want %d", len(labels), len(want))
+	}
+	if lb, err := GetLibraryLabels(ctx, db, other, []string{plain}); err != nil || len(lb) != 0 {
+		t.Errorf("another user's labels of the owner's row: %v, %v", lb, err)
 	}
 
 	// The API's type=movies|series and WebDAV movies/, series/ list rows, not
