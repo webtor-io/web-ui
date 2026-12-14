@@ -7,11 +7,18 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+	uuid "github.com/satori/go.uuid"
+
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/statusview"
+	vault "github.com/webtor-io/web-ui/services/vault"
 )
 
 // The seeder's stats stream through the real status handler and statusLoop:
@@ -583,6 +590,62 @@ func TestStatusStream_LinkPiecesDrawTheBar(t *testing.T) {
 		}
 		if m["missing"] != nil {
 			t.Errorf("%d %s: hatched %v", i, c.key, m["missing"])
+		}
+	}
+}
+
+// rowVault is Vault's row for the status loop, changed by the test under an
+// open stream.
+type rowVault struct {
+	row *atomic.Pointer[vaultModels.Resource]
+}
+
+func (v rowVault) GetResource(context.Context, string) (*vaultModels.Resource, error) {
+	return v.row.Load(), nil
+}
+
+func (v rowVault) GetVaultAPIResource(context.Context, string) (*vault.Resource, error) {
+	return nil, nil
+}
+
+// A stream opened before Vault stored a link's copy stays open after it, and
+// link-seeder's frames still carry the pieces: the stored copy draws the
+// divider and sends no pieces, as a torrent's vaulted and as a page opened
+// after the copy (owner, 2026-12-13). Before it the cache's bar; while the
+// copy is made, the bar as before. Signed in, so Vault is read every two
+// seconds (vaultPollTicks).
+func TestStatusStream_LinkCopyStoredDrawsTheDivider(t *testing.T) {
+	half := `,"pieces":[{"position":0,"complete":true,"priority":0},{"position":1,"complete":false,"priority":0}]}`
+	node := newFakeNode(t, nil, func(n *fakeNode) {
+		n.rid = linkPageID
+		n.stats = []statFrame{{0, strings.TrimSuffix(linkFrameJSON(50, "ok", 0), "}") + half}}
+	})
+	var row atomic.Pointer[vaultModels.Resource]
+	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: rowVault{&row}}
+	srv := statusServer(t, h, "free", "5M", func(c *gin.Context) {
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: uuid.NewV4()}))
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+linkPageID+"/status?_csrf=tok&session=1")
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		row *vaultModels.Resource
+		key string
+		bar bool
+	}{
+		{nil, statusview.KeySourceCached, true},
+		{&vaultModels.Resource{Funded: true}, statusview.KeyLinkCopying, true},
+		{&vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, statusview.KeyLinkCopied, false},
+	} {
+		row.Store(c.row)
+		m := until(t, msgs, 5*time.Second, c.key, func(m map[string]any) bool { return get(m, "view", "key") == c.key })
+		if c.bar && (get(m, "view", "bar", "mode") != "pieces" || m["pieces"] == nil) {
+			t.Errorf("%s: bar %v, pieces %v, want the bar", c.key, get(m, "view", "bar"), m["pieces"])
+		}
+		if !c.bar && (get(m, "view", "bar", "mode") != "divider" || m["pieces"] != nil || m["active"] != nil || m["pieces_label"] != nil) {
+			t.Errorf("%s: bar %v, pieces %v, active %v, label %v, want the divider and nothing of the pieces",
+				c.key, get(m, "view", "bar"), m["pieces"], m["active"], m["pieces_label"])
 		}
 	}
 }

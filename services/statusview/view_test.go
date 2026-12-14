@@ -1868,9 +1868,9 @@ func TestBuild_LinkCopy(t *testing.T) {
 // A link's piece bar (design §11): the torrent's, in its colours, wherever
 // link-seeder's frames carried a complete piece and the file is not whole in
 // the cache -- on the chain and on every badge, the source's refusal
-// included. The whole file is the divider whatever the key, as a torrent's
-// (owner, 2026-12-13); a chunk evicted brings the bar back. No piece known:
-// the divider.
+// included. The whole file is the divider whatever the key, as a torrent's,
+// and so is Vault's copy (owner, 2026-12-13); a chunk evicted brings the bar
+// back. No piece known: the divider.
 func TestBuild_LinkPieceBar(t *testing.T) {
 	pieces, divider := Bar{Mode: "pieces", Tone: "flow"}, Bar{Mode: "divider"}
 	for _, c := range []struct {
@@ -1896,11 +1896,30 @@ func TestBuild_LinkPieceBar(t *testing.T) {
 		// The next status after an eviction: short of the whole, caching.
 		{"whole, then a chunk evicted", linkT("caching", 96, 0, "ok"), zero, KeySourceCached, pieces},
 		{"whole, then a chunk evicted, watched", linkT("caching", 96, 0, "ok"), flowing(9), KeySourceCaching, pieces},
+		// Vault's copy stored: the divider, as a torrent's vaulted, whatever
+		// link-seeder's frames still carry -- a stream opened while the copy
+		// was made (owner, 2026-12-13).
+		{"Vault's copy", linkT("vaulted", 0, 0, "ok"), zero, KeyLinkCopied, divider},
+		{"Vault's copy, watched", linkT("vaulted", 0, 0, "ok"), flowing(9), KeyLinkCopied, divider},
+		{"Vault's copy, at the cap", linkT("vaulted", 0, 0, "ok"), atCap, KeyLinkCopied, divider},
+		// The copy queued, being made or failed: the bar, as before.
+		{"the copy being made", linkT("vaulting", 40, 0, "ok"), zero, KeyLinkCopying, pieces},
+		{"the copy being made, watched", linkT("vaulting", 40, 0, "ok"), flowing(9), KeyLinkCopying, pieces},
+		{"the copy being made, at the cap", linkT("vaulting", 40, 0, "ok"), atCap, KeyLinkCopying, pieces},
+		{"the copy queued", linkT("vault_waiting", 0, 0, "ok"), zero, KeyLinkCopying, pieces},
+		{"the copy failed", linkT("vault_failed", 37, 0, "ok"), zero, KeyLinkCopyFailed, pieces},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := Build(anonFree(linkBar(c.tr), c.v))
 			if v.Key != c.key || v.Bar != c.bar {
 				t.Errorf("pieces known: %s %+v, want %s with %+v", v.Key, v.Bar, c.key, c.bar)
+			}
+			// Every piece complete: the same bar -- the state says whole,
+			// not the piece count.
+			all := linkBar(c.tr)
+			all.PiecesDone = 25
+			if v := Build(anonFree(all, c.v)); v.Key != c.key || v.Bar != c.bar {
+				t.Errorf("every piece complete: %s %+v, want %s with %+v", v.Key, v.Bar, c.key, c.bar)
 			}
 			if v := Build(anonFree(c.tr, c.v)); v.Key != c.key || v.Bar != divider {
 				t.Errorf("no piece known: %s %+v, want %s with the divider", v.Key, v.Bar, c.key)

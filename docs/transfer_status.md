@@ -358,9 +358,10 @@ viewer) a bar whose every cell is full is drawn as the divider too
 finished bar right next to "waiting for data" under a player that never
 started (demo audit, 2026-12). A partial bar stays — the swarm filling the
 cache is what the wait is made of. A link draws its pieces once one of them
-is complete, until the whole file is in the cache: then the divider,
-whatever the key (owner 13.12: a whole cache reads as cached, the torrent's
-rule; see "Link"). Review: `?debug_status=caching&debug_pieces=stream` (also
+is complete, until the whole file is in the cache or Vault has stored its
+copy (`vaulted`): then the divider, whatever the key (owner 13.12: a whole
+cache reads as cached, a stored copy as a torrent's vaulted; see "Link").
+Review: `?debug_status=caching&debug_pieces=stream` (also
 `sparse`, `half`, `full`, `empty`).
 
 ## Caching: checking → caching / paused / no seeders
@@ -468,15 +469,18 @@ host is cut on the right with an ellipsis. The compact chain keeps its centred
 icon over the caption, no host (spec §11, 2026-12-05: centred and then flush
 right both read as crooked).
 
-**Piece bar** (spec §11, 2026-12-05; the whole file, owner 2026-12-13).
+**Piece bar** (spec §11, 2026-12-05; the whole file and Vault's copy, owner
+2026-12-13).
 link-seeder's frame carries `pieces` in the seeder's format (`{position,
 complete, priority}`): the first frame of a stream every piece of the file
 (4 MiB each), the rest only those that changed; an evicted piece comes back
 `complete: false` and empties its cell (`pieceMap.apply`). They go through
 the same `pieceMap` as a seeder's, and `statusview` draws the bar for a link
 once at least one piece is complete (`Torrent.PiecesDone`), in the torrent's
-colours (`flow`), while the file is not whole in the cache: the chain,
-`source_cached`, the plan's keys and `source_unavailable` alike.
+colours (`flow`), while the file is not whole in the cache and Vault has not
+stored its copy: the chain, `source_cached`, the plan's keys,
+`source_unavailable` and the copy queued, being made or failed
+(`link_copying`, `link_copy_failed`) alike.
 
 The whole file in the cache draws the divider, whatever the key —
 `cached`, `cached_flow`, `cached_tier`, `tier` before the source confirmed
@@ -493,10 +497,18 @@ hidden in between. The pieces could say otherwise only on web-ui's side:
 link-seeder's `completed` is the bytes of the chunks its `pieces` call
 complete (the last one at its own length), but `pieceMap` only grows, and a
 source whose file got shorter leaves the old tail in it — the words and the
-bar go by the bytes (`TestStatsWatch_LinkBarFollowsTheBytes`). A copy in
-Vault is not `cached` and keeps its bar as before: the divider without
-link-seeder's frames (a stream opened once the copy is stored), the pieces
-while a stream opened during the copy still carries them.
+bar go by the bytes (`TestStatsWatch_LinkBarFollowsTheBytes`).
+
+Vault's copy stored (state `vaulted`, `link_copied`) draws the divider too,
+whatever link-seeder's frames still carry, as a torrent's vaulted does
+(owner 13.12). A stream opened once the copy is stored has no such frames
+(`linkCopyStored`); one opened while the copy was being made stays open when
+Vault finishes, and its frames keep their pieces — until 13.12 the cyan bar
+stood under "Vault copy of …" there until a reload
+(`TestStatusStream_LinkCopyStoredDrawsTheDivider`). The status sends no
+pieces with it: `present` sends them only where `view.bar` is `pieces`. The
+copy queued, being made or failed (`vault_waiting`, `vaulting`,
+`vault_failed`) keeps the bar as before.
 
 Pieces known but none complete keep the divider, as a torrent's
 `idle_torrent` does: a fresh link, or link-seeder with its cache off, which

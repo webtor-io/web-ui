@@ -361,7 +361,7 @@ type Torrent struct {
 	NoSeeders bool
 	// Pieces: there is a piece map to draw; PiecesDone of its pieces are
 	// complete (a link draws the bar only once one is, and only while its
-	// file is not whole: State "cached").
+	// file is not whole, State "cached", nor Vault's copy, "vaulted").
 	Pieces     bool
 	PiecesDone int
 	// Settling: the status stream has watched the swarm for less than its
@@ -1162,8 +1162,9 @@ func (b *builder) swarmSuffix() string {
 // pieces) -- Vault's wait
 // for seeders too, over what the cache already holds, as approved -- and
 // before anything is cached only where there are pieces nobody has to
-// hatch; a link's wherever one of its pieces is complete and the file is not
-// whole in the cache yet; everything else is the hairline divider.
+// hatch; a link's wherever one of its pieces is complete, the file is not
+// whole in the cache yet and Vault keeps no copy of it; everything else is
+// the hairline divider.
 func (b *builder) bar() Bar {
 	t := b.in.Torrent
 	if !t.Pieces {
@@ -1176,10 +1177,14 @@ func (b *builder) bar() Bar {
 	// key: a whole cache reads as cached, the torrent's rule (owner,
 	// 2026-12-13). A chunk evicted turns the state back to caching, and the
 	// bar with it.
+	// Vault's copy stored ("vaulted") is the divider too, as a torrent's
+	// vaulted (owner, 2026-12-13): a stream opened while the copy was made
+	// stays open after it, and link-seeder's frames still carry pieces. The
+	// copy queued, being made or failed keeps the bar, as before.
 	// None kept -- a fresh link, or link-seeder's cache off, every chunk
 	// complete: false -- is the divider, as a torrent's idle_torrent.
 	if t.Link {
-		if t.PiecesDone == 0 || t.State == "cached" {
+		if t.PiecesDone == 0 || t.State == "cached" || t.State == "vaulted" {
 			return Bar{Mode: "divider"}
 		}
 		return Bar{Mode: "pieces", Tone: "flow"}

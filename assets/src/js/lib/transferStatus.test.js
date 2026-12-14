@@ -440,17 +440,19 @@ test('the piece bar: cells made once, filled and pulsing from the message; the d
 
 // A link's frames carry its pieces (spec §11): on its own page the bar in the
 // torrent's colours, under the chain and the badges alike, the refusal too --
-// until the whole file is in the cache: then the divider, the refusal's too,
-// as a torrent's (owner, 2026-12-13), with the cells in the message. link_idle
-// keeps none: the divider, as a torrent's idle_torrent.
-test('a link\'s states draw the piece bar in the torrent\'s colours, a whole file the divider', () => {
-    const divider = ['link_idle', 'link_cached', 'source_unavailable_whole'];
+// until the whole file is in the cache or Vault has stored its copy: then the
+// divider, the refusal's too, as a torrent's (owner, 2026-12-13), with the
+// cells in the message. link_idle keeps none: the divider, as a torrent's
+// idle_torrent.
+test('a link\'s states draw the piece bar in the torrent\'s colours, a whole file or a stored copy the divider', () => {
+    const divider = ['link_idle', 'link_cached', 'source_unavailable_whole', 'link_copied'];
     for (const d of divider) {
         const { refs } = page(LINK_PAGE);
         render(refs, byDesign[d]);
         assert.equal(refs.bar.getAttribute('data-mode'), 'divider', d);
     }
     assert.ok(byDesign.link_cached.status.pieces, 'the cells came, the view says divider');
+    assert.ok(byDesign.link_copied.status.pieces, 'the cells came, the view says divider');
     const links = STATES.filter((s) => s.link && !divider.includes(s.design));
     assert.ok(links.some((s) => s.status.view.mode === 'badge') && links.some((s) => s.status.view.mode === 'chain'), 'both modes');
     for (const st of links) {
