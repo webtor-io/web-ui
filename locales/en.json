@@ -744,7 +744,7 @@
     "@resource.status.chain.torrentCache": "Transfer chain: the middle node of a torrent -- Webtor's cache of the whole torrent; the share next to it ('23%') is of the whole torrent, not of the file being watched. A noun, capitalised as a label",
     "resource.status.chain.torrentCache": "Torrent cache",
     "resource.status.chain.saved": "stored",
-    "@resource.status.chain.saved": "Transfer chain: the value next to 'Vault' when the torrent is stored in Vault. A state (adjective/participle), not a button.",
+    "@resource.status.chain.saved": "Transfer chain: the value next to 'Vault' once the torrent is stored in Vault. Lowercase; the same verb as the badge resource.status.vaulted ('Stored in Vault'), not the 'Save to Vault' button's word.",
     "resource.status.chain.vaultWaiting": "waiting for seeders",
     "resource.status.chain.vaultRetrying": "retrying",
     "@resource.status.chain.vaultRetrying": "Transfer chain: the value next to 'Vault' after its last transfer attempt failed — Vault is trying again on its own. A state, not a button.",
