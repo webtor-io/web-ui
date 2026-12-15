@@ -231,9 +231,10 @@ the count says how often, and on which script.
 ## The demo and the translation upsell
 
 Three events added 2026-12-15 (owner): the steps before the clicks that were
-already counted, so each click has a denominator. None has properties of its
-own (the common ones go with them: "On every event and identify call"); no
-id, no item, no URL beyond the page's own. None existed before the deploy:
+already counted, so each click has a denominator. The two demo events have
+no properties of their own, `subtitle-offer-closed` has `lang`, `kind`, `how`
+(below); the common ones go with all three ("On every event and identify
+call"); no id, no item, no URL beyond the page's own. None existed before the deploy:
 start a window after it.
 
 - `demo-menu-opened`, no properties: the home page's (and a tool page's) demo

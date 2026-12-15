@@ -3890,9 +3890,6 @@ for (const [how, act, want] of [
         await settle();
         assert.equal(offerCard(p), null, 'closed');
         assert.deepEqual(calls, ['showModal', 'close'], 'out of the top layer');
-        // The browser's own `close` after it (the unmount's) says nothing more.
-        dialog.dispatchEvent(new dom.window.Event('close'));
-        await settle();
         assert.deepEqual(offerClosed(p), want ? [{ lang: 'pt', kind: 'upsell', how: want }] : [], 'counted once, with how');
         assert.ok(offerPill(p), 'the offer stays');
         assert.equal(offerPill(p).querySelector('.wt-offer-main').getAttribute('aria-expanded'), 'false');
@@ -3904,6 +3901,26 @@ for (const [how, act, want] of [
         assert.equal(offerClosed(p).length, want ? 1 : 0, 'opening again is not a close');
     });
 }
+
+// Closed by the browser itself, with no cancel before it (CardDialog's
+// native `close` while the card is up): the card goes, and nothing is
+// counted -- there is no how to name.
+test('the upsell card closed by the browser goes, uncounted', async (t) => {
+    stubDialog(t);
+    t.after(() => destroyPlayer());
+    clearOfferMemory();
+    const p = await mountPlayer((page) => lockChip(page));
+    await startPlayback(p);
+    click(offerPill(p).querySelector('.wt-offer-main'));
+    await settle();
+    const dialog = offerCard(p).closest('dialog');
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent(new dom.window.Event('close'));
+    await settle();
+    assert.equal(offerCard(p), null, 'closed');
+    assert.deepEqual(offerClosed(p), [], 'not counted');
+    assert.ok(offerPill(p), 'the offer stays');
+});
 
 // Not now and Don't offer again are answers (subtitle-offer-dismiss), not
 // closes: the card goes with the offer, and no subtitle-offer-closed.
@@ -7985,6 +8002,17 @@ test('a file that is not a demo has no card and counts none', async (t) => {
     await settle();
     assert.equal(endCard(p), null);
     assert.equal(endShown(p).length, 0);
+});
+
+// A demo with a next file: its end moves on (autoplay), and while the next
+// file loads the card is neither drawn nor counted.
+test('the demo card is neither drawn nor counted while the next file loads', async (t) => {
+    const { p, streams } = await mountWithNext(t, (page) => inCard(page, 'demo-guest'));
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.equal(streams.length, 1, 'fixture: the next file\'s start is under way');
+    assert.equal(endCard(p), null, 'not drawn');
+    assert.equal(endShown(p).length, 0, 'not counted');
 });
 
 test('the demo card\'s Watch again: from the start, playing', async (t) => {
