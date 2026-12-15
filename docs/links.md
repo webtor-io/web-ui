@@ -377,9 +377,12 @@ fixtures say `example.org`.
   `action` `own-link` / `replay` / `sign-in`. Its links are async
   navigations of main, as the page's are: the player binds the card it draws
   (`docs/player.md`, "The cards' links are async navigations").
-- **Umami.** `try-demo` on the item chosen, not on opening the menu, with
-  `kind` and, for a post, `platform`. The series goes on from the old
-  `try-demo` of the single button, which now also carries `kind`.
+- **Umami.** `try-demo` on the item chosen, with `kind` and, for a post,
+  `platform`. The series goes on from the old `try-demo` of the single
+  button, which now also carries `kind`. Since 2026-12-15 also
+  `demo-menu-opened` on each opening of the menu and `demo-end-shown` when
+  the end card comes up (`docs/analytics.md`, "The demo and the translation
+  upsell").
 - **A switch the site does not see** applies here too: with the site's door
   out of `LINK_MEDIA_DOORS` the `file` and `post` items are shown and fail.
   Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when

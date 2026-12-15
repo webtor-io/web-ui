@@ -228,6 +228,72 @@ it is in the document (`started: true`) or by the next render's
 `async:<name>` event. What renders the view again that early is not known:
 the count says how often, and on which script.
 
+## The demo and the translation upsell
+
+Three events added 2026-12-15 (owner): the steps before the clicks that were
+already counted, so each click has a denominator. None has properties of its
+own (the common ones go with them: "On every event and identify call"); no
+id, no item, no URL beyond the page's own. None existed before the deploy:
+start a window after it.
+
+- `demo-menu-opened`, no properties: the home page's (and a tool page's) demo
+  menu opened — the `<details>` of `DEMO_EXAMPLES` with more than one item
+  (`views/index.html`). Declared on the menu (`data-umami-open`) and sent by
+  `lib/demoMenu.js` at its `toggle`, each time it opens; closing (its button,
+  a click outside, Esc) sends nothing. The single demo button has no menu and
+  no such event: its press is `try-demo` straight away. The library's menus
+  carry `data-demo-menu` too and send nothing. *Answers:* of those who open the
+  menu, how many choose an item — `try-demo` sessions against
+  `demo-menu-opened` sessions; after the menu replaced the button, choices fell
+  from ~73 to ~20 a day, and this tells "fewer open it" from "they open it and
+  choose nothing".
+- `demo-end-shown`, no properties: a demo clip ended and its card
+  (`partials/file.html` `<template data-demo-end>`) came up over the picture
+  (`lib/player/Player.jsx`, `pageCard`). Once each time it comes up — a render
+  while it is up is not another, Watch again or a seek takes it down and the
+  next end is one more; not while the next file loads (the card is not drawn
+  then). *Answers:* what share of the shown cards is pressed and how —
+  `demo-end` `{action: own-link | replay | sign-in}` against it — and, against
+  `try-demo`, how many demo clips are watched to the end.
+- `subtitle-offer-closed` `{lang, kind, how}`: the upsell's card
+  (`CardDialog`, `docs/subtitle_translate.md`, "The on-screen offer") was
+  closed without an answer. `how`: `x` (its ×), `esc` (Esc, or the system's
+  back gesture: the browser's close request), `backdrop` (a click beside it);
+  `kind` is always `upsell`, `lang` the offered language, as on the offer's
+  other events. Once per close. Not for Not now / Don't offer again
+  (`subtitle-offer-dismiss` `how=later|never`), not for the CTA
+  (`donate-subtitle-translate`). *Answers:* what the viewers who open the card
+  (`subtitle-offer-click kind=upsell`) do with it — pay, answer, or leave it —
+  and which way out they take.
+
+Ways out of the card per opening, `event_data` filtered by the same window,
+as above:
+
+```sql
+WITH ev AS MATERIALIZED (
+  SELECT event_id, event_name, session_id FROM website_event
+  WHERE website_id = '<website>' AND event_type = 2
+    AND created_at >= '<from>' AND created_at < '<to>'
+    AND event_name IN ('subtitle-offer-click', 'subtitle-offer-closed',
+                       'subtitle-offer-dismiss', 'donate-subtitle-translate')),
+d AS MATERIALIZED (
+  SELECT website_event_id, data_key, string_value FROM event_data
+  WHERE created_at >= '<from>' AND created_at < '<to>'
+    AND data_key IN ('kind', 'how', 'source') AND website_event_id IN (SELECT event_id FROM ev))
+SELECT ev.event_name, h.string_value AS how, count(*) AS events,
+       count(DISTINCT ev.session_id) AS sessions
+FROM ev
+LEFT JOIN d k ON k.website_event_id = ev.event_id AND k.data_key = 'kind'
+LEFT JOIN d h ON h.website_event_id = ev.event_id AND h.data_key = 'how'
+LEFT JOIN d s ON s.website_event_id = ev.event_id AND s.data_key = 'source'
+WHERE (ev.event_name = 'donate-subtitle-translate' AND s.string_value = 'player')
+   OR (ev.event_name <> 'donate-subtitle-translate' AND k.string_value = 'upsell')
+GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
+`subtitle-offer-dismiss how=close` is the pill's ×, outside the card: it
+counts here only as a way the offer ended, not a way out of an open card.
+
 ## Save to Vault on a stored resource
 
 `vault-clicked` and `vault-clicked-anonymous` (the header's Save to Vault

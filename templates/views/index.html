@@ -241,7 +241,9 @@
                  centred and never wider than the row: centred on its button,
                  it ran off a phone's right edge, the button sitting off the
                  middle of a wrapped row (owner, 2026-12-10). Umami counts
-                 the item chosen (try-demo, kind, platform), not the opening.
+                 the item chosen (try-demo, kind, platform) and, from the
+                 menu, each opening (demo-menu-opened, data-umami-open,
+                 lib/demoMenu.js; closing is not counted).
                  A row is the item's poster, its title and its kind when the
                  values give them (the kind alone otherwise); a free
                  licence's credit is on the example's own page
@@ -263,7 +265,7 @@
                 </button>
             </form>
             {{ end }}{{ else }}
-            <details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu>
+            <details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu data-umami-open="demo-menu-opened">
                 <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}

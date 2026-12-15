@@ -151,7 +151,9 @@ function leaveFullscreen(doc) {
 // Mounted open. The viewer closes it: its X, Esc (`cancel`), a click beside
 // it (the backdrop form, as #subtitles has), or a way on in it. Each asks the
 // owner, onClose, to unmount it, and the unmount closes the dialog: one way
-// out, however it was asked for. Focus starts on the box itself (tabindex
+// out, however it was asked for. onClose is told how for the first three:
+// 'x', 'esc' (Esc, or the system's back gesture: a close request, `cancel`),
+// 'backdrop'; the browser's own `close` after it says nothing more. Focus starts on the box itself (tabindex
 // -1, no ring): no ring on a button the viewer did not reach by keyboard; Tab
 // reaches them all. Without showModal (jsdom; a browser without <dialog>) it
 // is shown by DaisyUI's .modal-open class instead. The upsell's card is one
@@ -182,7 +184,7 @@ export function CardDialog({ title, cls, verdict, onClose, children }) {
         // close request), the same.
         const onCancel = (e) => {
             e.preventDefault();
-            onCloseRef.current();
+            onCloseRef.current('esc');
         };
         const onNativeClose = () => onCloseRef.current();
         el.addEventListener('cancel', onCancel);
@@ -199,7 +201,7 @@ export function CardDialog({ title, cls, verdict, onClose, children }) {
         <dialog ref={dialogRef} class="modal wt-cap-dialog" aria-label={title}
             onClick={stop} onDblClick={stop} onKeyDown={stop}>
             <div ref={boxRef} class={`modal-box tx-pbox wt-cap-card${cls ? ` ${cls}` : ''}`} data-verdict={verdict} tabindex="-1" autofocus>
-                <button type="button" class="wt-cap-card-x" aria-label={t('player.close')} onClick={() => onCloseRef.current()}>
+                <button type="button" class="wt-cap-card-x" aria-label={t('player.close')} onClick={() => onCloseRef.current('x')}>
                     <CloseIcon />
                 </button>
                 {children}
@@ -211,7 +213,7 @@ export function CardDialog({ title, cls, verdict, onClose, children }) {
                 after the card's button and read out as "close" in English in
                 every locale -- the × and Esc are the keyboard's. */}
             <form method="dialog" class="modal-backdrop">
-                <button tabindex="-1" aria-hidden="true" onClick={(e) => { e.preventDefault(); onCloseRef.current(); }}>close</button>
+                <button tabindex="-1" aria-hidden="true" onClick={(e) => { e.preventDefault(); onCloseRef.current('backdrop'); }}>close</button>
             </form>
         </dialog>
     );

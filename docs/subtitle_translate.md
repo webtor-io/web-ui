@@ -797,7 +797,9 @@ film can be translated. Owner's request of 2026-09-18.
   and **Not now** store `{until: now + 30 d}`, **Don't offer again** stores `{never: true}`, both
   under `localStorage['wt-subtitle-offer']` — per browser, across all films. Storage that throws
   reads as "not suppressed". Esc, a click beside the card and the card's own × only close it:
-  nothing is stored or reported, the pill stays, and a click on it opens the card again. Until
+  nothing is stored, the pill stays, and a click on it opens the card again. Reported as
+  `subtitle-offer-closed` with `how` (`esc`, `backdrop`, `x`; `CardDialog` tells its owner which),
+  not as a dismissal; the CTA, which closes the card too, is `donate-subtitle-translate` only. Until
   2026-12-13 the card was a box inside the player's frame (top 56 px, z 41): on a 360-390 px phone
   it covered the whole control row, and at 320 px the frame cut **Not now** and **Don't offer
   again** off — the only ways out.
@@ -1084,6 +1086,7 @@ deploys: they are measuring the deploy, not the traffic.
 | `subtitle-offer-shown` | `lang`, `kind` (`start`\|`upsell`) | The on-screen offer was decided and shown, once per page, at first play. `kind` doubles as the tier split: `upsell` is a viewer who cannot run a translation. |
 | `subtitle-offer-click` | `lang`, `kind` | The pill was clicked: a run starts (`start`), or the card opens (`upsell`; fires again if toggled). |
 | `subtitle-offer-dismiss` | `lang`, `kind`, `how` (`close`\|`later`\|`never`) | The viewer closed the offer. For `upsell`, `close`/`later` snooze 30 days and `never` is for good. |
+| `subtitle-offer-closed` | `lang`, `kind` (always `upsell`), `how` (`x`\|`esc`\|`backdrop`) | The upsell's card was closed without an answer: its ×, Esc (or the system's back gesture), a click beside it. Once per close; nothing is stored, the pill stays. Not for Not now / Don't offer again (`subtitle-offer-dismiss`) nor the CTA (`donate-subtitle-translate`). Since 2026-12-15, `docs/analytics.md` "The demo and the translation upsell". |
 | `subtitle-preferred-lang` | `from`, `to` | The viewer changed the preferred language in the subtitles dialog; fires after the PUT succeeded, before the player is re-rendered. |
 
 **Telemetry: not comparable across this release.** Do not read a day-over-day or week-over-week
