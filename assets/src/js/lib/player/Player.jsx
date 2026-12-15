@@ -1908,6 +1908,11 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             videoEl.removeEventListener('seeking', onBack);
         };
     }, []);
+    // Drawn: not while the next file loads. Umami demo-end-shown each time it
+    // comes up, not on a render while it is up: the denominator of its
+    // demo-end clicks.
+    const demoEndUp = !!demoEnd && !nextLoading;
+    useEffect(() => { if (demoEndUp) track('demo-end-shown'); }, [demoEndUp]);
     // Its Watch again (data-demo-replay): from the start, playing.
     const onDemoEndClick = useCallback((e) => {
         if (!e.target.closest('[data-demo-replay]')) return;
@@ -2198,12 +2203,16 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 off, and at 360-390 px it lay over the whole control row
                 (2026-12-13). The film plays on under it. Esc, a click beside
                 it, its × and its button only close it: Not now and Don't
-                offer again are the answers (handleOfferDismiss). */}
+                offer again are the answers (handleOfferDismiss). The first
+                three are counted, subtitle-offer-closed with how (x, esc,
+                backdrop): the card's own close tells it; its button does
+                not, donate-subtitle-translate counts that. */}
             {isVideo && offer && offer.kind === 'upsell' && offerCard && !catchUp && (() => {
                 const card = readUpsellCard(findSubtitlesModal(trackContainer));
                 const close = () => setOfferCard(false);
                 return (
-                    <CardDialog title={offer.label} cls="wt-offer-card" onClose={close}>
+                    <CardDialog title={offer.label} cls="wt-offer-card"
+                        onClose={(how) => { if (how) trackOffer('subtitle-offer-closed', offer, { how }); close(); }}>
                         <p class="wt-offer-card-text">{card.text}</p>
                         {card.href && (
                             <a class="wt-offer-card-cta" href={card.href} target="_blank" rel="noopener"
@@ -2243,7 +2252,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     <PageCardHTML class="wt-page-card-body" html={slowStart.html} />
                 </div>
             )}
-            {demoEnd && !nextLoading && (
+            {demoEndUp && (
                 <div class="wt-player-overlay wt-page-card wt-page-card--end" onDblClick={(e) => e.stopPropagation()}>
                     <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd} />
                 </div>

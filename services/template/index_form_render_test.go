@@ -524,8 +524,9 @@ func TestDemoMenu(t *testing.T) {
 	// button it ran off a phone's right edge (owner, 2026-12-10). Downwards
 	// below sm, upwards from it: upwards, five items ran under the navbar on a
 	// phone even at the top of the page (2026-12-11 audit).
-	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu>`) {
-		t.Errorf("the menu is not static, not downwards below sm, or not marked for lib/demoMenu.js: %.80s", page[i:])
+	// data-umami-open: each opening is counted (demo-menu-opened, lib/demoMenu.js).
+	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu data-umami-open="demo-menu-opened">`) {
+		t.Errorf("the menu is not static, not downwards below sm, not marked for lib/demoMenu.js or not counted when opened: %.120s", page[i:])
 	}
 	if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center`) {
 		t.Error("the row the menu is placed against is not relative")

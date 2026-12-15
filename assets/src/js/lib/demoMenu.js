@@ -29,9 +29,17 @@ export function initDemoMenu(win = window) {
     });
     // 'toggle' comes for a menu rendered open into the page too; one open
     // before this ran (layout.js is async) had it already.
+    // A menu that names an Umami event (data-umami-open, the home page's demo
+    // menu: demo-menu-opened) sends it each time it opens; closing sends
+    // nothing. Only for a menu rendered closed: one rendered open would count
+    // its render.
     const fits = 'details[data-menu-fit]';
     doc.addEventListener('toggle', (e) => {
-        if (e.target.matches && e.target.matches(fits)) fit(e.target);
+        const d = e.target;
+        if (!d.matches) return;
+        if (d.matches(fits)) fit(d);
+        const name = d.open && d.getAttribute('data-umami-open');
+        if (name && win.umami) win.umami.track(name);
     }, true);
     for (const d of doc.querySelectorAll(fits + '[open]')) fit(d);
     // A press inside an open menu whose answer swaps the menu in again, open

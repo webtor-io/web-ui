@@ -3862,16 +3862,19 @@ for (const [how, act] of [
 // Esc, a click beside the card, its own × or its button close it and answer
 // nothing: the offer stays on the pill, nothing is remembered, nothing is
 // reported as a dismissal -- only Not now and Don't offer again are answers.
-for (const [how, act] of [
-    ['Esc', (dialog) => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }))],
-    ['a click beside it', (dialog) => click(dialog.querySelector('.modal-backdrop button'))],
-    ['its ×', (dialog) => click(dialog.querySelector('.wt-cap-card-x'))],
+// The first three are counted as a close, subtitle-offer-closed with how,
+// once; the button is donate-subtitle-translate's (Umami's own click).
+const offerClosed = (p) => p.events.filter((e) => e.name === 'subtitle-offer-closed').map((e) => e.data);
+for (const [how, act, want] of [
+    ['Esc', (dialog) => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true })), 'esc'],
+    ['a click beside it', (dialog) => click(dialog.querySelector('.modal-backdrop button')), 'backdrop'],
+    ['its ×', (dialog) => click(dialog.querySelector('.wt-cap-card-x')), 'x'],
     // The link opens in a new tab: back on the film, no card over it.
     ['its button', (dialog) => {
         const a = dialog.querySelector('a.wt-offer-card-cta');
         a.addEventListener('click', (e) => e.preventDefault()); // jsdom does not open tabs
         click(a);
-    }],
+    }, null],
 ]) {
     test(`the upsell card closes on ${how}, remembering nothing`, async (t) => {
         const calls = stubDialog(t);
@@ -3881,10 +3884,13 @@ for (const [how, act] of [
         await startPlayback(p);
         click(offerPill(p).querySelector('.wt-offer-main'));
         await settle();
-        act(offerCard(p).closest('dialog'));
+        assert.deepEqual(offerClosed(p), [], 'open: nothing closed yet');
+        const dialog = offerCard(p).closest('dialog');
+        act(dialog);
         await settle();
         assert.equal(offerCard(p), null, 'closed');
         assert.deepEqual(calls, ['showModal', 'close'], 'out of the top layer');
+        assert.deepEqual(offerClosed(p), want ? [{ lang: 'pt', kind: 'upsell', how: want }] : [], 'counted once, with how');
         assert.ok(offerPill(p), 'the offer stays');
         assert.equal(offerPill(p).querySelector('.wt-offer-main').getAttribute('aria-expanded'), 'false');
         assert.equal(window.localStorage.getItem('wt-subtitle-offer'), null, 'nothing remembered');
@@ -3892,6 +3898,46 @@ for (const [how, act] of [
         click(offerPill(p).querySelector('.wt-offer-main'));
         await settle();
         assert.ok(offerCard(p), 'and it opens again');
+        assert.equal(offerClosed(p).length, want ? 1 : 0, 'opening again is not a close');
+    });
+}
+
+// Closed by the browser itself, with no cancel before it (CardDialog's
+// native `close` while the card is up): the card goes, and nothing is
+// counted -- there is no how to name.
+test('the upsell card closed by the browser goes, uncounted', async (t) => {
+    stubDialog(t);
+    t.after(() => destroyPlayer());
+    clearOfferMemory();
+    const p = await mountPlayer((page) => lockChip(page));
+    await startPlayback(p);
+    click(offerPill(p).querySelector('.wt-offer-main'));
+    await settle();
+    const dialog = offerCard(p).closest('dialog');
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent(new dom.window.Event('close'));
+    await settle();
+    assert.equal(offerCard(p), null, 'closed');
+    assert.deepEqual(offerClosed(p), [], 'not counted');
+    assert.ok(offerPill(p), 'the offer stays');
+});
+
+// Not now and Don't offer again are answers (subtitle-offer-dismiss), not
+// closes: the card goes with the offer, and no subtitle-offer-closed.
+for (const [answer, key] of [['later', 'player.subtitleOfferLater'], ['never', 'player.subtitleOfferNever']]) {
+    test(`the upsell card's ${answer} is a dismissal, not a close`, async (t) => {
+        stubDialog(t);
+        t.after(() => destroyPlayer());
+        clearOfferMemory();
+        const p = await mountPlayer((page) => lockChip(page));
+        await startPlayback(p);
+        click(offerPill(p).querySelector('.wt-offer-main'));
+        await settle();
+        click(Array.from(offerCard(p).querySelectorAll('.wt-offer-card-link')).find((b) => b.textContent === key));
+        await settle();
+        assert.equal(offerCard(p), null);
+        assert.deepEqual(p.events.filter((e) => e.name === 'subtitle-offer-dismiss').map((e) => e.data.how), [answer]);
+        assert.deepEqual(offerClosed(p), []);
     });
 }
 
@@ -7916,6 +7962,57 @@ test('the demo card goes when it plays or seeks again', async (t) => {
         await settle();
         assert.equal(endCard(p), null, again);
     }
+});
+
+// Umami demo-end-shown, no props: the denominator of the card's demo-end
+// clicks. Once each time the card comes up -- not on a render while it is
+// up, not when it goes, not where there is no card (not a demo).
+const endShown = (p) => p.events.filter((e) => e.name === 'demo-end-shown');
+test('the demo card is counted once each time it comes up', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await demoPlayer('demo-guest');
+    p.video.dispatchEvent(new dom.window.Event('play'));
+    await settle();
+    assert.equal(endShown(p).length, 0, 'not before the end');
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.ok(endCard(p));
+    assert.deepEqual(endShown(p).map((e) => e.data), [undefined], 'shown: one event, no props');
+    // Renders while it is up: the time and the volume move.
+    for (const [prop, v, name] of [['currentTime', 7, 'timeupdate'], ['volume', 0.4, 'volumechange'], ['currentTime', 9, 'timeupdate']]) {
+        p.video[prop] = v;
+        p.video.dispatchEvent(new dom.window.Event(name));
+        await settle();
+    }
+    assert.ok(endCard(p), 'still up');
+    assert.equal(endShown(p).length, 1, 'a render while it is up is not a second show');
+    p.video.dispatchEvent(new dom.window.Event('seeking'));
+    await settle();
+    assert.equal(endCard(p), null);
+    assert.equal(endShown(p).length, 1, 'gone: nothing');
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.equal(endShown(p).length, 2, 'up again: one more');
+});
+
+test('a file that is not a demo has no card and counts none', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer((page) => { page.video.setAttribute('controls', ''); inCard(page, 'plain'); });
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.equal(endCard(p), null);
+    assert.equal(endShown(p).length, 0);
+});
+
+// A demo with a next file: its end moves on (autoplay), and while the next
+// file loads the card is neither drawn nor counted.
+test('the demo card is neither drawn nor counted while the next file loads', async (t) => {
+    const { p, streams } = await mountWithNext(t, (page) => inCard(page, 'demo-guest'));
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+    assert.equal(streams.length, 1, 'fixture: the next file\'s start is under way');
+    assert.equal(endCard(p), null, 'not drawn');
+    assert.equal(endShown(p).length, 0, 'not counted');
 });
 
 test('the demo card\'s Watch again: from the start, playing', async (t) => {

@@ -194,3 +194,35 @@ test('a menu already open when it is wired is fitted too', async () => {
     initDemoMenu(w);
     assert.equal(panel.style.transform, 'translateX(-92px)');
 });
+
+// Umami: the home page's demo menu (views/index.html, data-umami-open) counts
+// each opening, demo-menu-opened, no props; closing it is not one. The
+// library's menus carry data-demo-menu too and count nothing.
+test('the demo menu counts each opening, not its closing; other menus nothing', async () => {
+    const sent = [];
+    window.umami = { track: (name, data) => sent.push([name, data]) };
+    try {
+        document.body.innerHTML = `
+            <p id="outside">elsewhere</p>
+            <details data-demo-menu data-umami-open="demo-menu-opened"><summary>Try the demo</summary><ul><li>Item</li></ul></details>
+            <details data-demo-menu id="lib"><summary>In library</summary></details>`;
+        const d = document.querySelector('details[data-umami-open]');
+        await toggled();
+        assert.deepEqual(sent, [], 'rendered closed: nothing');
+        d.open = true;
+        await toggled();
+        assert.deepEqual(sent, [['demo-menu-opened', undefined]], 'opened: one event');
+        click(document.getElementById('outside'));
+        await toggled();
+        d.open = true;
+        await toggled();
+        key('Escape');
+        await toggled();
+        assert.deepEqual(sent.map(([n]) => n), ['demo-menu-opened', 'demo-menu-opened'], 'closed by a click outside and by Esc: nothing; opened again: one more');
+        document.getElementById('lib').open = true;
+        await toggled();
+        assert.equal(sent.length, 2, 'a library menu: nothing');
+    } finally {
+        delete window.umami;
+    }
+});
