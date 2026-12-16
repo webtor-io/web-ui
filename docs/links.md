@@ -311,9 +311,16 @@ fixtures say `example.org`.
   post off the menu within 30 s, like its mentions. A post's item says the
   kind and the platform's label (`home.demo.post`, "Post with a video on
   {{.Platform}}"), never the account that posted it. One item is the old
-  single button; none is the `DEMO_MAGNET` torrent; more is a native
-  `<details>` menu, each item a form of its own (`docs/uikit.html`, "Demo
-  menu"). It opens downwards on a phone and upwards from `sm`: upwards, five
+  single button; none is the `DEMO_MAGNET` torrent; more is a split button
+  (owner, 2026-12-16; `docs/uikit.html`, "Demo split button and menu"): its
+  main part plays the torrent example at once -- the first item of kind
+  `torrent`, the first item when there is none -- with the same form and
+  `try-demo` as that item in the menu, and the arrow beside it opens a native
+  `<details>` menu of every item, that one included, each a form of its own.
+  The menu alone, from 2026-12-10, lost two thirds of those who wanted a
+  demo: of 60 sessions that opened it (15-16.12), 19 chose an item, and none
+  started a demo another way. The arrow is named "More examples"
+  (`home.demo.more`). The menu opens downwards on a phone and upwards from `sm`: upwards, five
   items ran under the navbar on a phone even at the top of the page
   (2026-12-11 audit). It works without JavaScript; with it a click outside the open
   menu and Esc close it (`lib/demoMenu.js`, wired once per window on the
@@ -381,8 +388,10 @@ fixtures say `example.org`.
   `platform`. The series goes on from the old `try-demo` of the single
   button, which now also carries `kind`. Since 2026-12-15 also
   `demo-menu-opened` on each opening of the menu and `demo-end-shown` when
-  the end card comes up (`docs/analytics.md`, "The demo and the translation
-  upsell").
+  the end card comes up; since 2026-12-16 `try-demo` says where it came
+  from: `via=button` (the split button's main part) or `via=menu`; the
+  single button has none (`docs/analytics.md`, "The demo and the
+  translation upsell").
 - **A switch the site does not see** applies here too: with the site's door
   out of `LINK_MEDIA_DOORS` the `file` and `post` items are shown and fail.
   Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when

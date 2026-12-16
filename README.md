@@ -246,8 +246,10 @@ the list has the platform and 404 otherwise (`docs/tool_pages.md`, "Страни
 
 ### Demo menu (`DEMO_EXAMPLES`)
 
-`DEMO_EXAMPLES` (empty by default) turns "Try the demo" into a menu of public
-examples, a JSON list in the order shown:
+`DEMO_EXAMPLES` (empty by default) turns "Try the demo" into a split button:
+its main part plays the first `torrent` example (the first entry when there is
+none) at once, its arrow opens a menu of all the public examples, a JSON list
+in the order shown:
 
 ```json
 [{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…",

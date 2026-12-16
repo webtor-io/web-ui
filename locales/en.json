@@ -74,6 +74,8 @@
     "home.sizeLimitOwnFilesUpsell": "Your files: up to 10 GB, with a subscription up to 50 GB",
     "@home.sizeLimitOwnFilesUpsell": "The same badge for a guest or a user without a paid plan: own uploaded files up to 10 GB, with a paid subscription up to 50 GB. Keep the no-break space between number and unit.",
     "home.tryDemo": "Try the demo",
+    "@home.demo.more": "Accessible name of the arrow beside Try the demo on the home page: opens the menu of the other demo examples (a web page, a video file link, a post). Not shown, read by screen readers",
+    "home.demo.more": "More examples",
     "@home.demo.torrent": "Demo menu item: a sample torrent",
     "home.demo.torrent": "Torrent (magnet link)",
     "@home.demo.page": "Demo menu item: a web page that links a .torrent",
