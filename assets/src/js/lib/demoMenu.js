@@ -33,10 +33,16 @@ export function initDemoMenu(win = window) {
     // menu: demo-menu-opened) sends it each time it opens; closing sends
     // nothing. Only for a menu rendered closed: one rendered open would count
     // its render.
+    // Its button's aria-expanded follows it: set here only, so it is never
+    // stale (without JS the summary's own state is all there is).
     const fits = 'details[data-menu-fit]';
     doc.addEventListener('toggle', (e) => {
         const d = e.target;
         if (!d.matches) return;
+        if (d.matches('details[data-demo-menu]')) {
+            const s = d.querySelector(':scope > summary');
+            if (s) s.setAttribute('aria-expanded', String(d.open));
+        }
         if (d.matches(fits)) fit(d);
         const name = d.open && d.getAttribute('data-umami-open');
         if (name && win.umami) win.umami.track(name);

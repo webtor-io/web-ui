@@ -60,6 +60,7 @@
     "home.sizeLimitOwnFiles": "Vos fichiers : jusqu'à {{.Cap}}",
     "home.sizeLimitOwnFilesUpsell": "Vos fichiers : jusqu'à 10 Go, avec un abonnement jusqu'à 50 Go",
     "home.tryDemo": "Essayer la démo",
+    "home.demo.more": "Plus d'exemples",
     "home.demo.torrent": "Torrent (lien magnet)",
     "home.demo.page": "Page web avec un torrent",
     "home.demo.file": "Lien vers un fichier vidéo",

@@ -60,6 +60,7 @@
     "home.sizeLimitOwnFiles": "Eigen bestanden: tot {{.Cap}}",
     "home.sizeLimitOwnFilesUpsell": "Eigen bestanden: tot 10 GB, met een abonnement tot 50 GB",
     "home.tryDemo": "Probeer de demo",
+    "home.demo.more": "Meer voorbeelden",
     "home.demo.torrent": "Torrent (magnetlink)",
     "home.demo.page": "Webpagina met een torrent",
     "home.demo.file": "Link naar een videobestand",

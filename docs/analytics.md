@@ -235,19 +235,33 @@ already counted, so each click has a denominator. The two demo events have
 no properties of their own, `subtitle-offer-closed` has `lang`, `kind`, `how`
 (below); the common ones go with all three ("On every event and identify
 call"); no id, no item, no URL beyond the page's own. None existed before the deploy:
-start a window after it.
+start a window after it. A prop of an older event came on 2026-12-16:
+`try-demo`'s `via` (below).
 
 - `demo-menu-opened`, no properties: the home page's (and a tool page's) demo
   menu opened — the `<details>` of `DEMO_EXAMPLES` with more than one item
-  (`views/index.html`). Declared on the menu (`data-umami-open`) and sent by
-  `lib/demoMenu.js` at its `toggle`, each time it opens; closing (its button,
-  a click outside, Esc) sends nothing. The single demo button has no menu and
-  no such event: its press is `try-demo` straight away. The library's menus
+  (`views/index.html`), since 2026-12-16 the arrow of the split button.
+  Declared on the menu (`data-umami-open`) and sent by `lib/demoMenu.js` at
+  its `toggle`, each time it opens; closing (the arrow, a click outside, Esc)
+  sends nothing. The single demo button and the split button's main part
+  open no menu: their press is `try-demo` straight away. The library's menus
   carry `data-demo-menu` too and send nothing. *Answers:* of those who open the
-  menu, how many choose an item — `try-demo` sessions against
+  menu, how many choose an item — `try-demo` `via=menu` sessions against
   `demo-menu-opened` sessions; after the menu replaced the button, choices fell
   from ~73 to ~20 a day, and this tells "fewer open it" from "they open it and
-  choose nothing".
+  choose nothing". 2026-12-15 13:12Z – 12-16 09Z: 60 sessions opened it (~3%
+  of the home page's visitors, the share that had pressed the single button),
+  19 of them (32%) chose an item.
+- `try-demo` `{kind, platform, via}` (`kind` and, for a post, `platform`
+  since the menu came, `docs/links.md` "Demo menu"): a demo started. `via`
+  since 2026-12-16 (owner: the demo is a split button again): `button` — the
+  split button's main part, which plays the torrent example at once;
+  `menu` — an item of the arrow's menu (that example among them). The
+  single button (one example) sends no `via`, and neither did anything
+  before the deploy: there `via` is empty, not `button`. *Answers:* how many
+  demos the main part starts against the menu — `via=button` sessions against
+  `via=menu` and `demo-menu-opened` sessions — and whether the button
+  wins back the ~3% that pressed the single button.
 - `demo-end-shown`, no properties: a demo clip ended and its card
   (`partials/file.html` `<template data-demo-end>`) came up over the picture
   (`lib/player/Player.jsx`, `pageCard`). Once each time it comes up — a render

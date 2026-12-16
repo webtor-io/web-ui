@@ -493,18 +493,26 @@ func TestHomeSaysWhatItOpens(t *testing.T) {
 }
 
 // "Try the demo" is one button while there is one example, as it always was,
-// and a native <details> menu of examples otherwise: each item its own form
-// posting to / like the field (async.js posts FormData without the
-// submitter), with its kind (and platform) for Umami. A free licence's credit
-// is on the example's page (TestDemoPageHasNoAdsAndItsCredit), never in the
-// menu, which says the kind only. No <div> inside: the row under the zone is cut at its
-// first </div> (TestFolderLinkLeadsTheRowUnderTheZone).
+// and a split button otherwise (TestDemoSplitButton): its main part plays one
+// example at once, its arrow is a native <details> menu of all of them, each
+// item its own form posting to / like the field (async.js posts FormData
+// without the submitter), with its kind (and platform) for Umami. A free
+// licence's credit is on the example's page
+// (TestDemoPageHasNoAdsAndItsCredit), never in the menu, which says the kind
+// only. No <div> inside the menu.
 func TestDemoMenu(t *testing.T) {
 	page := renderIndexMain(t, nil)
 	if strings.Contains(page, "<details") || strings.Count(page, `data-umami-event="try-demo"`) != 1 ||
 		!strings.Contains(page, `name="resource" value="magnet:?xt=urn:btih:demo"`) ||
 		strings.Count(page, `name="autoplay" value="1"`) != 1 || strings.Contains(page, `name="play"`) {
 		t.Errorf("one example: want the one demo button, starting to play")
+	}
+	// The single button as it was: no via (nothing to tell it from), no
+	// arrow, no wrapper; the row's links are dressed alike
+	// (TestFolderLinkLeadsTheRowUnderTheZone).
+	if strings.Contains(page, "data-umami-event-via") || strings.Contains(page, "home.demo.more") ||
+		strings.Contains(page, `<div class="flex items-center">`) {
+		t.Error("one example: the single button changed")
 	}
 	three := []common.DemoExample{
 		{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Credit: "Example · CC BY 3.0", License: "https://example.net/by/3.0/",
@@ -525,7 +533,7 @@ func TestDemoMenu(t *testing.T) {
 	// below sm, upwards from it: upwards, five items ran under the navbar on a
 	// phone even at the top of the page (2026-12-11 audit).
 	// data-umami-open: each opening is counted (demo-menu-opened, lib/demoMenu.js).
-	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu data-umami-open="demo-menu-opened">`) {
+	if !strings.HasPrefix(page[i:], `<details class="dropdown dropdown-top max-sm:dropdown-bottom static group" data-demo-menu data-umami-open="demo-menu-opened">`) {
 		t.Errorf("the menu is not static, not downwards below sm, not marked for lib/demoMenu.js or not counted when opened: %.120s", page[i:])
 	}
 	if !strings.Contains(page, `<div class="relative flex flex-wrap justify-center`) {
@@ -545,7 +553,11 @@ func TestDemoMenu(t *testing.T) {
 		"<form": 3, `name="resource" value="`: 3, `name="instruction" value="instr"`: 3,
 		`data-umami-event="try-demo"`: 3, `data-umami-event-kind="file"`: 1, `data-umami-event-platform="example"`: 1,
 		`rel="license noopener"`: 0, `href="https://example.net/by/3.0/"`: 0, "CC BY 3.0": 0,
-		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 1,
+		"home.demo.torrent": 1, "home.demo.file": 1, "home.demo.post[Platform Example]": 1, "home.tryDemo": 0,
+		// The arrow: no text, named for a screen reader.
+		`aria-label="home.demo.more"`: 1,
+		// Umami tells the menu's choices from the main part's.
+		`data-umami-event-via="menu"`: 3, `data-umami-event-via="button"`: 0,
 		"<div": 0, "data-demo-menu": 1, "left-1/2 -translate-x-1/2 w-[26rem] max-w-full": 1, "dropdown-center": 0,
 		// The gap to the button on either side it opens to.
 		"shadow-lg my-2 text-left": 1,
@@ -568,7 +580,113 @@ func TestDemoMenu(t *testing.T) {
 			t.Errorf("no item for %s", e.Kind)
 		}
 	}
-	if strings.Count(page, `data-umami-event="try-demo"`) != 3 {
-		t.Error("try-demo outside the items: the event is the choice, not the opening of the menu")
+	if strings.Count(page, `data-umami-event="try-demo"`) != 4 || strings.Count(page, `data-umami-event-via="button"`) != 1 {
+		t.Error("try-demo outside the items and the main part: the event is the choice, not the opening of the menu")
+	}
+}
+
+// More than one example is a split button (owner, 2026-12-16): the main part
+// plays the torrent example at once -- the first item of kind torrent, else
+// the first item -- and the arrow beside it opens the menu of every example,
+// that one included. The main part posts exactly what its item in the menu
+// posts and sends the same try-demo, via=button against the menu's via=menu.
+// The menu alone lost two thirds of those who opened it (15-16.12).
+func TestDemoSplitButton(t *testing.T) {
+	torrent := common.DemoExample{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Title: "Example film", Play: "/Example/example.mp4"}
+	second := common.DemoExample{Kind: "torrent", URL: "magnet:?xt=urn:btih:other"}
+	file := common.DemoExample{Kind: "file", URL: "https://example.org/f.mp4"}
+	page := common.DemoExample{Kind: "page", URL: "https://example.org/p", Hash: strings.Repeat("a", 40)}
+	post := common.DemoExample{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example"}
+	for _, tc := range []struct {
+		name  string
+		items []common.DemoExample
+		main  common.DemoExample
+	}{
+		{"the torrent first", []common.DemoExample{torrent, file, post}, torrent},
+		{"the first of two torrents, after a link", []common.DemoExample{file, torrent, second}, torrent},
+		{"no torrent: the first item", []common.DemoExample{post, page, file}, post},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := renderIndexMainWith(t, nil, template.FuncMap{
+				"demoExamples": func() []common.DemoExample { return tc.items },
+			}, map[string]interface{}{"Data": &indexData{Instruction: "instr"}})
+			split := elementHTML(out, `<div class="flex items-center">`)
+			d := strings.Index(split, "<details")
+			if d < 0 {
+				t.Fatalf("no arrow in the split button:\n%s", split)
+			}
+			main, menu := split[:d], split[d:]
+			if strings.Count(main, "<form") != 1 || !strings.Contains(main, `<span class="w-px h-4 bg-w-muted/40" aria-hidden="true"></span>`) {
+				t.Fatalf("want the main part's form, then the divider:\n%s", main)
+			}
+			// The arrow: the summary only, named for a screen reader.
+			if !regexp.MustCompile(`<summary [^>]*aria-label="home\.demo\.more">\s*<svg [^>]*aria-hidden="true">.*</svg>\s*</summary>`).MatchString(menu) {
+				t.Errorf("the arrow is not a bare chevron named home.demo.more:\n%.600s", menu)
+			}
+			items := regexp.MustCompile(`(?s)<li>\s*(<form .*?</form>)\s*</li>`).FindAllStringSubmatch(menu, -1)
+			if len(items) != len(tc.items) {
+				t.Fatalf("%d items in the menu, want all %d", len(items), len(tc.items))
+			}
+			var item string
+			for i, e := range tc.items {
+				if !strings.Contains(items[i][1], `name="resource" value="`+e.URL+`"`) {
+					t.Errorf("item %d is not %s", i, e.URL)
+				}
+				if item == "" && e == tc.main {
+					item = items[i][1]
+				}
+			}
+			// The same form fields (address, instruction, autoplay, play) and
+			// the same event, but via.
+			inputs := regexp.MustCompile(`<input [^>]*>`)
+			if got, want := inputs.FindAllString(main, -1), inputs.FindAllString(item, -1); !reflect.DeepEqual(got, want) {
+				t.Errorf("the main part posts %q, its item %q", got, want)
+			}
+			if !strings.Contains(main, `<form action="/" method="post" enctype="multipart/form-data" data-async-target="main">`) {
+				t.Errorf("the main part's form does not post to / as its item does:\n%s", main)
+			}
+			event := regexp.MustCompile(`data-umami-event[-a-z]*="[^"]*"`)
+			got := strings.Join(event.FindAllString(main, -1), " ")
+			want := strings.Join(event.FindAllString(item, -1), " ")
+			if !strings.HasSuffix(got, ` data-umami-event-via="button"`) || !strings.HasSuffix(want, ` data-umami-event-via="menu"`) ||
+				strings.TrimSuffix(got, "button\"") != strings.TrimSuffix(want, "menu\"") {
+				t.Errorf("the main part sends %s, its item %s: want the same but via", got, want)
+			}
+		})
+	}
+}
+
+// The markup assets/src/js/lib/demoSplit.test.js runs against: the row under
+// the drop zone with three examples, generated because a hand-written copy
+// would keep passing after the template changed; committed, because `npm
+// test` must not need a Go toolchain.
+const demoSplitFixture = "../../assets/src/js/lib/__fixtures__/demo-split.html"
+
+const demoSplitRegen = `UPDATE_FIXTURES=1 GOLANG_PROTOBUF_REGISTRATION_CONFLICT=warn go test ./services/template/ -run TestDemoSplitFixtureIsCurrent`
+
+func TestDemoSplitFixtureIsCurrent(t *testing.T) {
+	page := renderIndexMainWith(t, nil, template.FuncMap{
+		"demoExamples": func() []common.DemoExample {
+			return []common.DemoExample{
+				{Kind: "file", URL: "https://example.org/f.mp4", Title: "Example clip"},
+				{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Title: "Example film", Play: "/Example/example.mp4"},
+				{Kind: "post", URL: "https://example.org/x", Platform: "example", Label: "Example"},
+			}
+		},
+	})
+	got := "<!-- Generated by services/template TestDemoSplitFixtureIsCurrent — do not edit.\n     " + demoSplitRegen + " -->\n" +
+		elementHTML(page, `<div class="relative flex flex-wrap justify-center`) + "\n"
+	if os.Getenv("UPDATE_FIXTURES") != "" {
+		if err := os.WriteFile(demoSplitFixture, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(demoSplitFixture)
+	if err != nil {
+		t.Fatalf("%v — generate it with:\n\n    %s", err, demoSplitRegen)
+	}
+	if string(want) != got {
+		t.Errorf("%s is stale. Regenerate it, then run `npm test`:\n\n    %s", demoSplitFixture, demoSplitRegen)
 	}
 }

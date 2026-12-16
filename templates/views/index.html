@@ -228,8 +228,14 @@
             {{ if not $ownFiles }}
             {{/* The demo (demoExamples, DEMO_EXAMPLES; docs/links.md "Demo
                  menu"): one example is the one button it always was; more
-                 are a native <details> menu, each item its own form posting
-                 to / like the field, so a guest adds it to their own session.
+                 are a split button (owner, 2026-12-16): its main part plays
+                 the torrent example at once (the first item of kind torrent,
+                 else the first item), the arrow beside it is a native
+                 <details> menu of every example, that one included. The menu
+                 alone lost two thirds of those who opened it (60 openings,
+                 19 choices, 15-16.12). Every press is its own form posting
+                 to / like the field, so a guest adds it to their own session;
+                 the main part's form is the same as its item's in the menu.
                  The menu opens upwards from sm: the hero clips what overflows
                  it, and under the row a guest's hero has little left. Below sm
                  it opens downwards (max-sm:dropdown-bottom): upwards, five
@@ -241,9 +247,17 @@
                  centred and never wider than the row: centred on its button,
                  it ran off a phone's right edge, the button sitting off the
                  middle of a wrapped row (owner, 2026-12-10). Umami counts
-                 the item chosen (try-demo, kind, platform) and, from the
-                 menu, each opening (demo-menu-opened, data-umami-open,
-                 lib/demoMenu.js; closing is not counted).
+                 the item chosen (try-demo, kind, platform; via: button for
+                 the main part, menu for an item; the single button has no
+                 via) and each opening of the menu (demo-menu-opened,
+                 data-umami-open on the arrow's <details>, lib/demoMenu.js;
+                 closing is not counted).
+                 The arrow is the row's ghost button with a chevron, after a
+                 divider: 42px wide at btn-sm's padding, a target on a phone;
+                 named by home.demo.more (no visible text); lib/demoMenu.js
+                 keeps its aria-expanded with the menu. A <div> holds the two
+                 parts together where the row wraps; it is not positioned, so
+                 the menu is still placed against the row.
                  A row is the item's poster, its title and its kind when the
                  values give them (the kind alone otherwise); a free
                  licence's credit is on the example's own page
@@ -251,24 +265,27 @@
                  once loaded: autoplay=1, and play, the file, when the values
                  name one (the load job's redirect carries both). A click
                  outside and Esc close the menu (lib/demoMenu.js, app/layout.js).
-                 No <div> inside: the row is cut at its first </div>
-                 (TestFolderLinkLeadsTheRowUnderTheZone). */}}
+                 No <div> inside the menu (TestDemoMenu). */}}
             {{ $demos := demoExamples }}
-            {{ if eq (len $demos) 1 }}{{ with index $demos 0 }}
+            {{ $split := gt (len $demos) 1 }}
+            {{ $main := index $demos 0 }}{{ range $demos }}{{ if eq .Kind "torrent" }}{{ $main = . }}{{ break }}{{ end }}{{ end }}
+            {{ if $split }}<div class="flex items-center">{{ end }}
+            {{ with $main }}
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
                 <input type="hidden" name="resource" value="{{ .URL }}" />
                 <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
                 {{ template "demo_autoplay" . }}
-                <button type="submit" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>
+                <button type="submit" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}{{ if $split }} data-umami-event-via="button"{{ end }}>
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     {{ t $.Lang "home.tryDemo" }}
                 </button>
             </form>
-            {{ end }}{{ else }}
-            <details class="dropdown dropdown-top max-sm:dropdown-bottom static" data-demo-menu data-umami-open="demo-menu-opened">
-                <summary class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    {{ t $.Lang "home.tryDemo" }}
+            {{ end }}
+            {{ if $split }}
+            <span class="w-px h-4 bg-w-muted/40" aria-hidden="true"></span>
+            <details class="dropdown dropdown-top max-sm:dropdown-bottom static group" data-demo-menu data-umami-open="demo-menu-opened">
+                <summary class="btn btn-ghost btn-sm text-w-muted hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" aria-label="{{ t $.Lang "home.demo.more" }}">
+                    <svg class="w-4 h-4 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
                 </summary>
                 <ul class="dropdown-content menu bg-base-200 border border-w-line rounded-box z-20 left-1/2 -translate-x-1/2 w-[26rem] max-w-full p-2 shadow-lg my-2 text-left">
                     {{ range $demos }}
@@ -277,7 +294,7 @@
                             <input type="hidden" name="resource" value="{{ .URL }}" />
                             <input name="instruction" value="{{ $.Data.Instruction }}" type="hidden" />
                             {{ template "demo_autoplay" . }}
-                            <button type="submit" class="w-full flex items-center gap-3 text-left px-2 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }}>
+                            <button type="submit" class="w-full flex items-center gap-3 text-left px-2 py-1.5 cursor-pointer" data-umami-event="try-demo" data-umami-event-kind="{{ .Kind }}"{{ if eq .Kind "post" }} data-umami-event-platform="{{ .Platform }}"{{ end }} data-umami-event-via="menu">
                                 {{- if .Poster }}<img src="{{ .Poster }}" alt="" width="40" height="60" loading="lazy" class="w-10 h-[60px] shrink-0 rounded-md object-cover bg-w-card border border-w-line">{{ end -}}
                                 <span class="flex flex-col min-w-0">
                                     {{- with .Title }}<span class="text-sm font-medium text-w-text line-clamp-2">{{ . }}</span>{{ end -}}
@@ -289,6 +306,7 @@
                     {{ end }}
                 </ul>
             </details>
+            </div>
             {{ end }}
             <a href="{{ langPath $.Lang "/speedtest" }}" data-async-target="main" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="speedtest-hero">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
