@@ -511,7 +511,7 @@ func TestDemoMenu(t *testing.T) {
 	// arrow, no wrapper; the row's links are dressed alike
 	// (TestFolderLinkLeadsTheRowUnderTheZone).
 	if strings.Contains(page, "data-umami-event-via") || strings.Contains(page, "home.demo.more") ||
-		strings.Contains(page, `<div class="flex items-center">`) {
+		strings.Contains(page, `<div class="flex items-center`) {
 		t.Error("one example: the single button changed")
 	}
 	three := []common.DemoExample{
@@ -591,7 +591,12 @@ func TestDemoMenu(t *testing.T) {
 // that one included. The main part posts exactly what its item in the menu
 // posts and sends the same try-demo, via=button against the menu's via=menu.
 // The menu alone lost two thirds of those who opened it (15-16.12).
+// The two parts share one outline, the outlined ghost's at btn-sm's height,
+// and neither has a border of its own: without it the arrow hung in the air
+// (owner, 2026-12-16).
 func TestDemoSplitButton(t *testing.T) {
+	const box = `<div class="flex items-center h-8 border border-w-line rounded-field transition-colors hover:border-w-pink">`
+	const parts = `btn btn-ghost btn-sm text-w-sub hover:text-base-content `
 	torrent := common.DemoExample{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo", Title: "Example film", Play: "/Example/example.mp4"}
 	second := common.DemoExample{Kind: "torrent", URL: "magnet:?xt=urn:btih:other"}
 	file := common.DemoExample{Kind: "file", URL: "https://example.org/f.mp4"}
@@ -610,14 +615,19 @@ func TestDemoSplitButton(t *testing.T) {
 			out := renderIndexMainWith(t, nil, template.FuncMap{
 				"demoExamples": func() []common.DemoExample { return tc.items },
 			}, map[string]interface{}{"Data": &indexData{Instruction: "instr"}})
-			split := elementHTML(out, `<div class="flex items-center">`)
+			split := elementHTML(out, box)
 			d := strings.Index(split, "<details")
 			if d < 0 {
-				t.Fatalf("no arrow in the split button:\n%s", split)
+				t.Fatalf("no outlined split button with an arrow:\n%s", out)
 			}
 			main, menu := split[:d], split[d:]
 			if strings.Count(main, "<form") != 1 || !strings.Contains(main, `<span class="w-px h-4 bg-w-muted/40" aria-hidden="true"></span>`) {
 				t.Fatalf("want the main part's form, then the divider:\n%s", main)
+			}
+			summary := menu[:strings.Index(menu, "</summary>")]
+			if strings.Count(main, "border-w-line") != 1 || strings.Contains(summary, "border-w-line") ||
+				!strings.Contains(main, `class="`+parts) || !strings.Contains(summary, `class="`+parts) {
+				t.Errorf("want one outline around both parts, none of their own, the outlined ghost's text:\n%s", main+summary)
 			}
 			// The arrow: the summary only, named for a screen reader.
 			if !regexp.MustCompile(`<summary [^>]*aria-label="home\.demo\.more">\s*<svg [^>]*aria-hidden="true">.*</svg>\s*</summary>`).MatchString(menu) {

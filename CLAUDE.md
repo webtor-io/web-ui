@@ -175,7 +175,7 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 | `btn-soft-cyan` | Secondary actions in cyan (info, tools, content) | Primary actions, profile/auth |
 | `btn-accent` | Vault, library actions | Homepage, profile, auth forms |
 | `btn-ghost border border-w-line` | Outlined ghost (nav, downloads, secondary) | Primary actions |
-| `btn-ghost` (no border) | Tertiary actions (demo, delete, logout) | Primary actions |
+| `btn-ghost` (no border) | Tertiary actions (the single demo button, delete, logout; the demo split button is outlined) | Primary actions |
 
 **Focus color** — context-dependent:
 - `focus:border-w-pink` — profile & auth page inputs
