@@ -176,6 +176,7 @@
     "auth.login.stremioNote": "请先登录，再访问 Stremio 插件。",
     "auth.login.vaultNote": "请先登录，再将种子保存到 Vault。",
     "auth.login.discoverNote": "请先登录，再访问 Discover。",
+    "auth.login.giftNote": "登录以领取朋友送的礼物",
     "auth.login.note": "提示：",
     "auth.login.patreon": "通过 Patreon 登录",
     "auth.login.google": "通过 Google 登录",
@@ -2657,5 +2658,95 @@
     "library.collections.err.limit": "你已有 100 个合集，已达上限。删除一个后才能新建。",
     "library.collections.err.taken": "已有其他合集使用此名称。",
     "toast.addedToCollection": "已加入合集",
-    "toast.removedFromCollection": "已移出合集"
+    "toast.removedFromCollection": "已移出合集",
+    "gift.announce.weeks": {
+        "other": "现在你可以送朋友 {{.Count}} 周的 {{.Tier}} 套餐"
+    },
+    "gift.announce.days": {
+        "other": "现在你可以送朋友 {{.Count}} 天的 {{.Tier}} 套餐"
+    },
+    "gift.announce.cta": "送礼物",
+    "gift.dismiss": "隐藏",
+    "gift.ending.title": "{{.Tier}} 礼物将于 {{.Date}} 到期",
+    "gift.ending.cta": "继续使用 {{.Tier}}",
+    "gift.ended.title": "朋友送的礼物已到期",
+    "gift.ended.cta": "免费试用",
+    "gift.plans": "套餐",
+    "profile.gift.new": "新",
+    "profile.gift.intro.weeks": {
+        "other": "送朋友 {{.Count}} 周的 {{.Tier}} 套餐——无需银行卡，也无需订阅。礼物只对还没用过 webtor 的人有效。一个链接，送一位朋友。"
+    },
+    "profile.gift.intro.days": {
+        "other": "送朋友 {{.Count}} 天的 {{.Tier}} 套餐——无需银行卡，也无需订阅。礼物只对还没用过 webtor 的人有效。一个链接，送一位朋友。"
+    },
+    "profile.gift.left": "本月还剩 {{.Left}} / {{.Limit}} 个",
+    "profile.gift.allSent": "本月的礼物已全部送出。新链接将于 {{.Date}} 起可用",
+    "profile.gift.unlimited": "无限制：测试账号",
+    "profile.gift.create": "创建链接",
+    "profile.gift.links": "你的链接",
+    "profile.gift.link.active": "等待朋友领取 · 有效期至 {{.Date}}",
+    "profile.gift.link.redeemed": "朋友已于 {{.Date}} 领取",
+    "profile.gift.link.expired": "已于 {{.Date}} 过期",
+    "profile.gift.link.revoked": "已失效",
+    "profile.gift.copy": "复制",
+    "profile.gift.copied": "已复制",
+    "profile.gift.sendHint": "用任意聊天应用发给朋友。链接只能使用一次。",
+    "profile.gift.expiryHint": "链接有效期为 30 天。即使未被使用，也会计入创建当月的礼物数量。",
+    "profile.gift.paused.badge": "已暂停",
+    "profile.gift.paused.text": "只有当你的 {{.Tier}} 或更高等级的订阅有效时，礼物才能使用。你现在没有有效订阅：无法创建新链接，已发给朋友的链接也要等订阅恢复后才能使用。",
+    "profile.gift.paused.cta": "Patreon 订阅",
+    "profile.gift.below": "Friends Pass（送给朋友的礼物）适用于 {{.Tier}} 及以上套餐",
+    "profile.gift.below.cta": "在 Patreon 更换套餐",
+    "profile.gift.unavailable": "Friends Pass 暂时不可用，请稍后再试",
+    "profile.gift.refused.limit": "本月的链接已用完",
+    "profile.gift.refused.notPaying": "{{.Tier}} 及以上套餐才能创建链接",
+    "profile.gift.tooOften": "操作太频繁，请一分钟后再试",
+    "profile.gift.badge": "礼物",
+    "profile.gift.until": "朋友送的礼物——有效期至 {{.Date}}",
+    "profile.gift.recipientText": "未绑定银行卡：礼物到期后，你的套餐会自动恢复为免费。想继续使用 {{.Tier}}，请订阅——到期前 3 天我们会在这里提醒你。",
+    "profile.gift.plans": "套餐与价格",
+    "profile.gift.uploadsOver": "礼物已到期，你的文件超出了免费套餐允许的容量：文件会保留，腾出空间后即可再次上传。",
+    "gift.title.weeks": {
+        "other": "你收到了 {{.Count}} 周的 {{.Tier}} 套餐"
+    },
+    "gift.title.days": {
+        "other": "你收到了 {{.Count}} 天的 {{.Tier}} 套餐"
+    },
+    "gift.lead": "一位支持 webtor 的朋友与你分享付费套餐。无需银行卡，也无需订阅：礼物到期后，一切会自动恢复为免费。",
+    "gift.includes": "包含内容",
+    "gift.signIn": "登录并领取礼物",
+    "gift.anonNote": "礼物仅限首次使用 webtor 的人。链接只能使用一次，有效期至 {{.Date}}",
+    "gift.confirm.weeks": {
+        "other": "领取 {{.Count}} 周的 {{.Tier}} 套餐"
+    },
+    "gift.confirm.days": {
+        "other": "领取 {{.Count}} 天的 {{.Tier}} 套餐"
+    },
+    "gift.confirm.text": "礼物将在账号 {{.Email}} 上生效。无需银行卡，也无需续费。",
+    "gift.confirm.submit": "领取礼物",
+    "gift.confirm.cancel": "暂不",
+    "gift.success.title": "{{.Tier}} 归你了，有效期至 {{.Date}}",
+    "gift.success.text": "{{.Tier}} 将在 2 分钟内生效——请刷新页面",
+    "gift.success.reminder": "礼物到期前 3 天，我们会在网站上提醒你",
+    "gift.mine": "这份礼物已经在你的账号上了",
+    "gift.profile": "打开个人资料",
+    "gift.home": "返回首页",
+    "gift.refused.gone.title": "此链接已失效",
+    "gift.refused.gone.text": "它已被使用，或礼物已不再有效。请让朋友再发一个新链接。",
+    "gift.refused.expired.title": "此链接已过期",
+    "gift.refused.expired.text": "礼物链接的有效期为 30 天。请让朋友再发一个新链接。",
+    "gift.refused.notNew.title": "礼物仅限新账号",
+    "gift.refused.notNew.text": "你的账号在朋友发送链接之前就已存在。Friends Pass 仅限首次使用 webtor 的人。",
+    "gift.refused.alreadyReceived.title": "你已经领取过礼物",
+    "gift.refused.alreadyReceived.text": "每个邮箱只能领取一次 Friends Pass。",
+    "gift.refused.history.title": "你现在或曾经有过订阅",
+    "gift.refused.history.text": "礼物仅限在 Patreon 上从未有过订阅或免费试用的人。",
+    "gift.refused.self.title": "这是你自己的链接",
+    "gift.refused.self.text": "把它发给朋友——首次使用 webtor 的人才能领取。",
+    "gift.refused.capacity.title": "目前礼物太多",
+    "gift.refused.capacity.text": "名额已满。链接仍然有效——过几天再打开试试。",
+    "gift.refused.unavailable.title": "礼物暂时不可用",
+    "gift.refused.unavailable.text": "请稍后再试——链接仍然有效。",
+    "gift.og.imageAlt": "Friends Pass——webtor.io 上的礼物",
+    "gift.signInCard.intro": "登录后你会回到礼物页面，一键即可领取。下面任一方式都可以，无需银行卡。"
 }
