@@ -70,6 +70,7 @@ func TestSendTierWelcome_KeyPerTierAndAllLines(t *testing.T) {
 		">Connect Stremio<", ">Open Vault<", ">Open Discover<", ">Pick a series to follow<", ">Manage or cancel on Patreon<",
 		"support.patreon.com", ">How to cancel, step by step<",
 		"/support?utm_source=webtor",
+		"utm_campaign=tier-welcome",
 	} {
 		if !strings.Contains(store.created.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, store.created.Body)
@@ -253,6 +254,7 @@ func TestSendGiftWelcome_GiftHeadingAndNoBilling(t *testing.T) {
 		"A friend gave you Silver until 2027-01-08\u00a001:00\u00a0UTC",
 		"Vault included",
 		"https://webtor.io/vault",
+		"utm_campaign=gift-welcome",
 	} {
 		if !strings.Contains(store.created.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, store.created.Body)
@@ -261,6 +263,7 @@ func TestSendGiftWelcome_GiftHeadingAndNoBilling(t *testing.T) {
 	for _, banned := range []string{
 		"patreon.com", "through Patreon", "/profile/patreon/link", "p@example.com",
 		"Thank you for supporting", "Backer", "email.giftWelcome.",
+		"utm_campaign=tier-welcome",
 	} {
 		if strings.Contains(store.created.Body, banned) {
 			t.Errorf("body must not contain %q:\n%s", banned, store.created.Body)

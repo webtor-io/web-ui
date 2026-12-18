@@ -123,21 +123,25 @@ func (s *Service) tierWelcomeSubject(lang string, w TierWelcome) string {
 
 func (s *Service) tierWelcomeData(lang string, w TierWelcome) map[string]any {
 	tier := s.tierTitle(lang, w.Tier)
+	campaign := "tier-welcome"
 	if w.GiftUntil != nil {
 		// A gift recipient is not a backer: the tier's brand ("Silver", the
 		// same in every language), not the donate page's title.
 		tier = offer.DisplayTierName(w.Tier)
+		// Own campaign: tier-welcome CTR divides by letters keyed
+		// tier-welcome-%, and gift clicks would inflate it.
+		campaign = "gift-welcome"
 	}
 	return map[string]any{
 		"Tier":           tier,
 		"Benefits":       w.Benefits,
-		"SupportURL":     withUTM(s.domain+"/support", "tier-welcome"),
+		"SupportURL":     withUTM(s.domain+"/support", campaign),
 		"ShowStremio":    w.ShowStremio,
-		"StremioURL":     withUTM(s.domain+"/stremio/configure", "tier-welcome"),
+		"StremioURL":     withUTM(s.domain+"/stremio/configure", campaign),
 		"ShowVault":      w.ShowVault,
-		"VaultURL":       withUTM(s.domain+"/vault", "tier-welcome"),
+		"VaultURL":       withUTM(s.domain+"/vault", campaign),
 		"ShowDiscover":   w.ShowDiscover,
-		"DiscoverURL":    withUTM(s.domain+"/discover", "tier-welcome"),
+		"DiscoverURL":    withUTM(s.domain+"/discover", campaign),
 		"Provider":       w.Billing.Provider,
 		"ManageURL":      w.Billing.ManageURL,
 		"CancelGuideURL": w.Billing.CancelGuideURL,
@@ -150,7 +154,7 @@ func (s *Service) tierWelcomeData(lang string, w TierWelcome) map[string]any {
 		"NextChargeDate": chargeDate(w.NextCharge),
 		"Unlinked":       w.Unlinked,
 		"PatreonEmail":   w.PatreonEmail,
-		"LinkURL":        withUTM(s.domain+"/profile/patreon/link", "tier-welcome"),
+		"LinkURL":        withUTM(s.domain+"/profile/patreon/link", campaign),
 		"Domain":         s.domain,
 		"GiftUntil":      giftUntil(w.GiftUntil),
 	}
