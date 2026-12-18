@@ -199,7 +199,7 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
 - **Rows** (`templates/partials/library/torrent_list.html`). Every row of
   every tab has one 40px slot with the row's `kind_icon`
   (`Library.IconKind`, by the sections' own tests: a clip's video camera,
-  the resource page's type chip's, a link's chain, an upload, else a torrent's magnet), so every name starts at the
+  a link's chain, an upload, else a torrent's magnet), so every name starts at the
   same x; in select mode the box sits centred on the slot and the chevron
   goes. The resource's picture covers the slot in every row list, of any
   kind, where one exists (owner, 2026-12-12): exactly what
@@ -245,8 +245,7 @@ shows what it showed), `/lib/torrents`, `/lib/uploads`, `/lib/links`,
   its meta line, since a picture may cover the icon: a clip's and a direct
   link's host (never the address), a torrent's `library.source.torrent`
   ("torrent"), an upload's `library.source.upload` ("my files", the tab's
-  name, as the resource page's badge pairs `resource.torrent` with
-  `resource.upload`); a link whose host is not known yet, nothing. The
+  name); a link whose host is not known yet, nothing. The
   word goes in its own tab (Torrents, My files), where every row would say
   it (owner, 2026-12-13); a host stays in Links, where it differs row to
   row (and on the Clips tab's cards, below). On a
