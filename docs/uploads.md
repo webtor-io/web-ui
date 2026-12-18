@@ -7,8 +7,8 @@ cleaner may evict it when its files have not been opened for a while and the
 space is needed — unless it is saved to Vault.
 
 The interface never calls an upload "an upload": what the user sees is their
-files, under one name, "My files" (the library tab, the badge over the title
-on the page of their files, the profile's line, the Vault row), the way "My
+files, under one name, "My files" (the library tab, the profile's line, the
+Vault row), the way "My
 subtitles" names its content. In Russian "загрузки" reads as downloads, in
 Czech "nahrávky" as recordings. URLs and code keep "upload" (`/lib/uploads`,
 the `upload.*` keys). `services/i18n` `TestOwnFilesGoByOneName` and
