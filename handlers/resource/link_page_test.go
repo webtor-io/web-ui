@@ -24,8 +24,8 @@ import (
 
 const linkPageID = "a71016d624820123456789abcdef0123456789ab"
 
-// A link's page says it is one and where it comes from — the host, never the
-// address — has no magnet, .torrent or ads, and keeps "Report a problem";
+// A link's page says where it comes from — the host, never the address —
+// has no magnet, .torrent or ads, and keeps "Report a problem";
 // a torrent's page is as it was.
 func TestLinkPageHeader(t *testing.T) {
 	tpl := resourceTemplates(t)
@@ -49,7 +49,7 @@ func TestLinkPageHeader(t *testing.T) {
 		return execute(t, tpl, "main", ctx)
 	}
 	l := page(true, false)
-	for _, want := range []string{tr("en", "link.badge"), tr("en", "link.reportProblem"),
+	for _, want := range []string{tr("en", "link.reportProblem"),
 		"/support?cause=2&infohash=" + linkPageID, `data-umami-event="report-problem"`} {
 		if !strings.Contains(l, want) {
 			t.Errorf("a link's page lacks %q", want)
@@ -109,10 +109,6 @@ func TestLinkPageHeader(t *testing.T) {
 		if !strings.Contains(p, `title="source: files.example.org"`) {
 			t.Errorf("%s header lacks the source chip", name)
 		}
-	}
-	// "Link" is a word the page says elsewhere: the badge is what follows its icon.
-	if !regexp.MustCompile(`(?s)data-resource-kind="link">\s*<span[^>]*><svg[^>]*>.*?</svg></span>\s*` + tr("en", "link.badge") + `\s*</div>`).MatchString(l) {
-		t.Error("a link's page lacks the badge")
 	}
 	for _, banned := range []string{"[ads]", "download-torrent", "data-magnet-hash", tr("en", "resource.reportProblem")} {
 		if strings.Contains(l, banned) {
@@ -277,16 +273,12 @@ func TestClipPageIsALinkPage(t *testing.T) {
 	ctx := pageContext("en", gd)
 	ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
 	p := execute(t, tpl, "main", ctx)
-	// Its own words where a post is not "a file": the short report label
-	// and the chip's "Post" (2026-12; demo_audit_rest_test.go).
+	// Its own words where a post is not "a file": the short report label (2026-12).
 	for _, want := range []string{`title="source: video.example.org"`, `<span class="truncate">video.example.org</span>`,
 		"/support?cause=2&infohash=" + linkPageID, tr("en", "resource.reportShort")} {
 		if !strings.Contains(p, want) {
 			t.Errorf("a clip's page lacks %q", want)
 		}
-	}
-	if !regexp.MustCompile(`(?s)data-resource-kind="post">\s*<span[^>]*><svg[^>]*>.*?</svg></span>\s*` + tr("en", "link.badgePost") + `\s*</div>`).MatchString(p) {
-		t.Error("a clip's page lacks the post badge")
 	}
 	for _, banned := range []string{"[ads]", "[vault]", `id="pledge-button"`, "download-torrent", "data-magnet-hash"} {
 		if strings.Contains(p, banned) {

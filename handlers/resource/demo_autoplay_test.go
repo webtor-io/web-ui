@@ -44,14 +44,14 @@ func bindPost(t *testing.T, fields map[string]string) *PostArgs {
 }
 
 func TestBindArgsReadsAutoplay(t *testing.T) {
-	if a := bindPost(t, map[string]string{"autoplay": "1", "play": "/Sintel/Sintel.mp4"}); !a.Autoplay || a.Play != "/Sintel/Sintel.mp4" {
+	if a := bindPost(t, map[string]string{"autoplay": "1", "play": "/Sample/Sample.mp4"}); !a.Autoplay || a.Play != "/Sample/Sample.mp4" {
 		t.Errorf("a demo item's submit: Autoplay %v Play %q", a.Autoplay, a.Play)
 	}
 	if a := bindPost(t, map[string]string{"autoplay": "1"}); !a.Autoplay || a.Play != "" {
 		t.Errorf("autoplay without a file: Autoplay %v Play %q", a.Autoplay, a.Play)
 	}
 	for _, f := range []map[string]string{
-		{}, {"autoplay": "true"}, {"autoplay": "0"}, {"play": "/Sintel/Sintel.mp4"},
+		{}, {"autoplay": "true"}, {"autoplay": "0"}, {"play": "/Sample/Sample.mp4"},
 	} {
 		if a := bindPost(t, f); a.Autoplay || a.Play != "" {
 			t.Errorf("%v: Autoplay %v Play %q, want neither", f, a.Autoplay, a.Play)
@@ -59,7 +59,7 @@ func TestBindArgsReadsAutoplay(t *testing.T) {
 	}
 	// A file that is not a path from the root is dropped, autoplay stays:
 	// the page then plays its own choice of file.
-	for _, p := range []string{"Sintel.mp4", "/a\nb.mp4", "/" + strings.Repeat("a", 512)} {
+	for _, p := range []string{"Sample.mp4", "/a\nb.mp4", "/" + strings.Repeat("a", 512)} {
 		if a := bindPost(t, map[string]string{"autoplay": "1", "play": p}); !a.Autoplay || a.Play != "" {
 			t.Errorf("play %q: Autoplay %v Play %q", p, a.Autoplay, a.Play)
 		}
@@ -87,8 +87,8 @@ func TestProgressHostCarriesAutoplay(t *testing.T) {
 		return main[i : i+strings.Index(main[i:], `<div class="pt-3`)]
 	}
 	const auto = ` data-redirect-hash="action=stream">`
-	if h := host(&PostArgs{Autoplay: true, Play: "/Sintel/Sintel.mp4"}); strings.Count(h, auto) != 1 ||
-		!strings.Contains(h, `<input type="hidden" name="file" value="/Sintel/Sintel.mp4" />`) {
+	if h := host(&PostArgs{Autoplay: true, Play: "/Sample/Sample.mp4"}); strings.Count(h, auto) != 1 ||
+		!strings.Contains(h, `<input type="hidden" name="file" value="/Sample/Sample.mp4" />`) {
 		t.Errorf("autoplay with a file: the host does not carry both\n%s", h)
 	}
 	if h := host(&PostArgs{Autoplay: true}); strings.Count(h, auto) != 1 || strings.Contains(h, `name="file"`) {

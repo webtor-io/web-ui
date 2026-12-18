@@ -653,7 +653,7 @@ test('the sticky copy: the same markup, ids of its own, its buttons and its desc
     assert.equal(desc, 'tx-bdesc-sticky');
     assert.equal(document.getElementById(desc).closest('[data-tx]'), clone);
     assert.equal(document.getElementById(block.querySelector('[data-tx-toggle]').getAttribute('aria-describedby')).closest('[data-tx]'), block);
-    assert.equal(document.querySelector('#torrent-status-sticky').textContent.includes('Sintel.2010'), false, 'no torrent name');
+    assert.equal(document.querySelector('#torrent-status-sticky').textContent.includes('Sample.2010'), false, 'no torrent name');
     // Bound and updated on its own, with its own location.
     const refs = bindBlock(clone);
     const st = byDesign.tier_dl;

@@ -135,7 +135,7 @@ func TestMeter_RecordedCappedStreams(t *testing.T) {
 	}
 }
 
-// A file under the cap (Sintel, Vault, 2026-09-26): its buffer fills in
+// A file under the cap (an mp4, Vault, 2026-09-26): its buffer fills in
 // bursts at the cap -- the limiter binds for a second or two, the window
 // reads up to 1.02 of the cap. The pink link may come for an event; the box
 // never. With planUseOn at 0.8 the fact came on 4 events, with no use gate at

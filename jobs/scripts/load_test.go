@@ -220,8 +220,8 @@ func TestLoad_RefusedQueryKeepsNoTracker(t *testing.T) {
 	if got := web.ClassifyError(err); got != "error.magnet_invalid" {
 		t.Errorf("ClassifyError = %s, want error.magnet_invalid", got)
 	}
-	_, _, err = Load(nil, nil, &web.Context{Lang: "en"}, &LoadArgs{Query: "Big Buck Bunny 2008"})
-	if err == nil || !strings.Contains(err.Error(), `query="Big Buck Bunny 2008"`) {
+	_, _, err = Load(nil, nil, &web.Context{Lang: "en"}, &LoadArgs{Query: "Sample Movie 2008"})
+	if err == nil || !strings.Contains(err.Error(), `query="Sample Movie 2008"`) {
 		t.Errorf("a refused title must be readable: %v", err)
 	}
 }

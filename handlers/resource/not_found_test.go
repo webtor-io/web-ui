@@ -372,10 +372,10 @@ func TestPostHashOfTheWrongLengthSaysSo(t *testing.T) {
 	restAPI, seen := fakeRestAPI(t)
 	r := newResourceRouter(t, restAPI)
 
-	const sintel = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	for _, tc := range []struct{ query, count, full string }{
-		{sintel[:39], "39", "40"},
-		{sintel + "f", "41", "40"},
+		{hash[:39], "39", "40"},
+		{hash + "f", "41", "40"},
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("resource="+tc.query))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

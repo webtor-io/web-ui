@@ -14,7 +14,7 @@
 
 
 <form class="stream max-sm:flex-auto max-sm:min-w-0" id="form-stream-item-mp4" action="/stream-video" method="post" enctype="multipart/form-data" data-async-target="#log-item-mp4" data-async-push-state="false">
-    <input type="hidden" name="resource-id" value="08ada5a7a6183aae1e09d831df6748d566095a10" />
+    <input type="hidden" name="resource-id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
     <input type="hidden" name="item-id" value="item-mp4" />
     <button type="submit" class="btn btn-soft max-sm:w-full max-sm:px-2 whitespace-nowrap" data-umami-event="stream">
         <span class="inline-flex shrink-0">
@@ -44,7 +44,7 @@
         
 
 <form class="download max-sm:flex-auto max-sm:min-w-0" id="form-download-item-mp4" action="/download-file" method="post" enctype="multipart/form-data" data-async-target="#log-item-mp4-download" data-async-push-state="false" onsubmit="var d=document.getElementById('download-modal-item-mp4');if(d&&!d.open)d.showModal()" onclick="var d=document.getElementById('download-modal-item-mp4');if(d&&!d.open&&this.dataset.busy)d.showModal()">
-    <input type="hidden" name="resource-id" value="08ada5a7a6183aae1e09d831df6748d566095a10" />
+    <input type="hidden" name="resource-id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
     <input type="hidden" name="item-id" value="item-mp4" />
     <button type="submit" class="btn btn-soft max-sm:w-full max-sm:px-2 whitespace-nowrap" data-umami-event="download">
         <span class="inline-flex max-sm:group-data-crowded/actions:hidden">
@@ -66,7 +66,7 @@
         
 
 <form class="file-info shrink-0" id="form-file-info-item-mp4" action="/file-info" method="post" enctype="multipart/form-data" data-async-target="#log-item-mp4-info" data-async-push-state="false" onsubmit="var d=document.getElementById('info-modal-item-mp4');if(d&&!d.open)d.showModal()" onclick="var d=document.getElementById('info-modal-item-mp4');if(d&&!d.open&&this.dataset.busy)d.showModal()">
-    <input type="hidden" name="resource-id" value="08ada5a7a6183aae1e09d831df6748d566095a10" />
+    <input type="hidden" name="resource-id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
     <input type="hidden" name="item-id" value="item-mp4" />
     <button type="submit" class="btn btn-ghost border border-w-line max-sm:w-11 max-sm:px-0 whitespace-nowrap" data-umami-event="file-info" title="File info">
         
@@ -90,14 +90,14 @@
         <div class="wt-page-card-row">
             <button type="submit" form="form-download-item-mp4" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="player-slow-action" data-umami-event-action="download">Download [123 MB]</button>
             <button type="submit" form="form-stream-item-mp4" class="wt-resume-btn wt-resume-btn--ghost" data-umami-event="player-slow-action" data-umami-event-action="retry">Try again</button>
-            <a href="/support?cause=2&infohash=08ada5a7a6183aae1e09d831df6748d566095a10&filename=Clip" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="player-slow-action" data-umami-event-action="report">Report a problem</a>
+            <a href="/support?cause=2&infohash=13579bdf02468ace13579bdf02468ace13579bdf&filename=Clip" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="player-slow-action" data-umami-event-action="report">Report a problem</a>
         </div>
     </template>
     <template data-demo-end>
         <a href="/" class="wt-resume-btn wt-resume-btn--primary" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="own-link">Try your own link</a>
         <div class="wt-page-card-row">
             <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-action="replay">Watch again</button>
-            <a href="/login?return-url=%2f08ada5a7a6183aae1e09d831df6748d566095a10" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">Sign in</a>
+            <a href="/login?return-url=%2f13579bdf02468ace13579bdf02468ace13579bdf" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">Sign in</a>
         </div>
     </template>
     

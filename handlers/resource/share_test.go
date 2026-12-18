@@ -10,7 +10,7 @@ import (
 )
 
 func TestResolveSharePath(t *testing.T) {
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	tests := []struct {
 		name     string
 		title    string
@@ -21,13 +21,13 @@ func TestResolveSharePath(t *testing.T) {
 	}{
 		{
 			name:     "magnet in text",
-			text:     "magnet:?xt=urn:btih:" + hash + "&dn=Sintel",
+			text:     "magnet:?xt=urn:btih:" + hash + "&dn=Sample",
 			ok:       true,
 			contains: []string{hash},
 		},
 		{
 			name:     "magnet surrounded by text",
-			text:     "check this out magnet:?xt=urn:btih:" + hash + "&dn=Sintel and enjoy",
+			text:     "check this out magnet:?xt=urn:btih:" + hash + "&dn=Sample and enjoy",
 			ok:       true,
 			contains: []string{hash},
 		},
@@ -45,7 +45,7 @@ func TestResolveSharePath(t *testing.T) {
 		},
 		{
 			name:     "bare infohash in text",
-			text:     "Sintel " + hash + " torrent",
+			text:     "Sample " + hash + " torrent",
 			ok:       true,
 			contains: []string{hash},
 		},
@@ -71,7 +71,7 @@ func TestResolveSharePath(t *testing.T) {
 		},
 		{
 			name: "torrent site url with numeric id",
-			url:  "https://1337x.to/torrent/1234567/Sintel/",
+			url:  "https://1337x.to/torrent/1234567/Sample/",
 			ok:   false,
 		},
 		{

@@ -16,7 +16,7 @@ import (
 // tracker's passkey is part of a tracker URL. Lines that name the page carry
 // it without them.
 const (
-	logHash    = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	logHash    = "13579bdf02468ace13579bdf02468ace13579bdf"
 	logPasskey = "0123456789abcdef0123456789abcdef"
 )
 

@@ -108,7 +108,7 @@ func TestStreamVideoRenders(t *testing.T) {
 
 	data := &scripts.StreamContent{
 		ExportTag:            &ra.ExportTag{},
-		Resource:             &ra.ResourceResponse{MagnetURI: "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10"}, // a torrent's: an upload has no magnet and no #embed
+		Resource:             &ra.ResourceResponse{MagnetURI: "magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf"}, // a torrent's: an upload has no magnet and no #embed
 		Item:                 &ra.ListItem{PathStr: "movie.mkv"},
 		Title:                "Movie",
 		MediaProbe:           nil,

@@ -46,7 +46,7 @@ func TestBindArgs_RefusedQueryKeepsNoTracker(t *testing.T) {
 		{"the form", form(magnet), []string{"query_len=" + strconv.Itoa(len(magnet)), "xt=urn:btih:5e4bd524&tr=<redacted>&as=<redacted>"}},
 		// The magnet route's query is path + RawQuery, without the "?".
 		{"the magnet route", httptest.NewRequest(http.MethodGet, "/"+magnet, nil), []string{"xt=urn:btih:5e4bd524&tr=<redacted>&as=<redacted>"}},
-		{"free text", form("Big Buck Bunny 2008"), []string{`query_len=19 query="Big Buck Bunny 2008"`}},
+		{"free text", form("Sample Movie 2008"), []string{`query_len=17 query="Sample Movie 2008"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())

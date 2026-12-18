@@ -28,7 +28,7 @@ import (
 // test can prove that updating the page's block in place ends where a fresh
 // render would, without ever adding or removing a node.
 
-const txTorrentName = "Sintel.2010.1080p.WEB-DL"
+const txTorrentName = "Sample.2010.1080p.WEB-DL"
 
 // txOffers is the storefront of 2026-09-24 (as in services/statusview's
 // tests): silver, 50 Mbps with a 7-day trial, is the promo plan; something
@@ -244,7 +244,7 @@ func txPage() *w.Context {
 		Resource: &ExtendedResource{ResourceResponse: &ra.ResourceResponse{
 			ID: intentHash, Name: txTorrentName, MagnetURI: "magnet:?xt=urn:btih:" + intentHash,
 		}},
-		Item:          &ra.ListItem{ID: "item-mkv", Name: "Sintel.mkv", PathStr: "/Sintel/Sintel.mkv", Type: ra.ListTypeFile},
+		Item:          &ra.ListItem{ID: "item-mkv", Name: "Sample.mkv", PathStr: "/Sample/Sample.mkv", Type: ra.ListTypeFile},
 		TorrentStatus: st,
 		StatusView:    env.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0),
 	}

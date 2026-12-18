@@ -82,7 +82,7 @@ func clipsIn(t *testing.T, langs ...string) *paywallClips {
 func playbackToken(t *testing.T) string {
 	t.Helper()
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"hash": "08ada5a7a6183aae1e09d831df6748d566095a10",
+		"hash": "13579bdf02468ace13579bdf02468ace13579bdf",
 		"idx":  3,
 		"exp":  time.Now().Add(time.Hour).Unix(),
 	})

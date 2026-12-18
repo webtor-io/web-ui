@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	embedMagnet = "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10"
+	embedMagnet = "magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf"
 	upload0     = "9c5db5752b7c0123456789abcdef0123456789ab" // an account's own upload
 	torrentT    = "0123456789abcdef0123456789abcdef01234567"
 )

@@ -38,7 +38,7 @@ func itoa(i int) string {
 	return s
 }
 
-const h40 = "08ada5a7a6183aae1e09d831df6748d566095a10"
+const h40 = "13579bdf02468ace13579bdf02468ace13579bdf"
 
 func TestResourceCached(t *testing.T) {
 	w := "seeder"
@@ -52,7 +52,7 @@ func TestResourceCached(t *testing.T) {
 		{"no index", `{"resource_id":"` + h40 + `"}`, nil},
 		{"negative", `{"resource_id":"` + h40 + `","file_idx":-1}`, nil},
 		{"not a hash", `{"resource_id":"../../etc","file_idx":1}`, nil},
-		{"uppercase hash", `{"resource_id":"08ADA5A7A6183AAE1E09D831DF6748D566095A10","file_idx":1}`, nil},
+		{"uppercase hash", `{"resource_id":"13579BDF02468ACE13579BDF02468ACE13579BDF","file_idx":1}`, nil},
 		{"garbage", `{`, nil},
 	} {
 		f := &fakeIndex{}

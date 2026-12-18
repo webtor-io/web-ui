@@ -19,11 +19,11 @@ func jobKeyContext() *web.Context {
 }
 
 func jobKeyVSUD() *models.VideoStreamUserData {
-	v := models.NewVideoStreamUserData("08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", &models.StreamSettings{})
+	v := models.NewVideoStreamUserData("13579bdf02468ace13579bdf02468ace13579bdf", "item-1", &models.StreamSettings{})
 	v.AcceptLangTags = []language.Tag{language.English, language.Russian}
 	return v
 }
 
 func jobKeyEmbedSettings() *models.EmbedSettings {
-	return &models.EmbedSettings{Magnet: "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10", Path: "Sintel/Sintel.mp4", Referer: "https://example.com/page"}
+	return &models.EmbedSettings{Magnet: "magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf", Path: "Sample/Sample.mp4", Referer: "https://example.com/page"}
 }

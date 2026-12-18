@@ -11,7 +11,7 @@ import (
 
 func TestTorrentFileToken(t *testing.T) {
 	const secret = "s3cret"
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	now := time.Date(2026, 9, 6, 12, 0, 0, 0, time.UTC)
 	tok, err := SignTorrentFileToken(secret, hash, now)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestTorrentFileToken(t *testing.T) {
 // .torrent — the unsubscribe links in release emails share the secret.
 func TestTorrentFileTokenRejectsOtherAudience(t *testing.T) {
 	const secret = "s3cret"
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	now := time.Now()
 	tok, err := SignTorrentFileToken(secret, hash, now)
 	if err != nil {
@@ -69,7 +69,7 @@ func TestTorrentFileTokenRejectsOtherAudience(t *testing.T) {
 // checked when present.
 func TestResourceTokensNeedAnExpiry(t *testing.T) {
 	const secret = "s3cret"
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	now := time.Now()
 	for aud, check := range map[string]func(secret, raw, infohash string, now time.Time) error{
 		torrentFileAudience: CheckTorrentFileToken,
@@ -88,7 +88,7 @@ func TestResourceTokensNeedAnExpiry(t *testing.T) {
 }
 
 func TestTorrentFileURLFallsBackWithoutSecret(t *testing.T) {
-	gd := &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: "08ada5a7a6183aae1e09d831df6748d566095a10"}}
+	gd := &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: "13579bdf02468ace13579bdf02468ace13579bdf"}}
 	if got := NewHelper("").TorrentFileURL(gd); got != "/"+gd.ID+".torrent" {
 		t.Fatalf("no secret: %s", got)
 	}
@@ -105,7 +105,7 @@ func TestTorrentFileURLFallsBackWithoutSecret(t *testing.T) {
 // hour; the .torrent token of the same resource does not open the stream.
 func TestStatusToken(t *testing.T) {
 	const secret = "s3cret"
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	now := time.Date(2026, 9, 7, 19, 0, 0, 0, time.UTC)
 	tok, err := SignStatusToken(secret, hash, now)
 	if err != nil {

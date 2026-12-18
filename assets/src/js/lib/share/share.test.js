@@ -4,8 +4,8 @@ import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM(`<!doctype html><body>
     <dialog id="share-dialog"><input id="share-url"></dialog>
-    <button id="magnet" data-magnet-hash="08ada5a7a6183aae1e09d831df6748d566095a10" data-magnet-name="Sintel"></button>
-</body>`, { url: 'https://webtor.io/08ada5a7a6183aae1e09d831df6748d566095a10?tool=magnet-to-torrent&file=%2FSintel%2FSintel.mp4' });
+    <button id="magnet" data-magnet-hash="13579bdf02468ace13579bdf02468ace13579bdf" data-magnet-name="Sample"></button>
+</body>`, { url: 'https://webtor.io/13579bdf02468ace13579bdf02468ace13579bdf?tool=magnet-to-torrent&file=%2FSample%2FSample.mp4' });
 global.window = dom.window;
 global.document = dom.window.document;
 // jsdom has no showModal; the share dialog only needs to receive the URL.
@@ -18,8 +18,8 @@ test('a shared link does not carry the sharer\'s tool page', () => {
     const u = new URL(document.getElementById('share-url').value);
     assert.equal(u.searchParams.has('tool'), false, '?tool= is the sharer\'s arrival, not the recipient\'s');
     // Everything else about the page survives, UTM included.
-    assert.equal(u.pathname, '/08ada5a7a6183aae1e09d831df6748d566095a10');
-    assert.equal(u.searchParams.get('file'), '/Sintel/Sintel.mp4');
+    assert.equal(u.pathname, '/13579bdf02468ace13579bdf02468ace13579bdf');
+    assert.equal(u.searchParams.get('file'), '/Sample/Sample.mp4');
     assert.equal(u.searchParams.get('utm_campaign'), 'resource_share');
 });
 
@@ -40,5 +40,5 @@ test('copy-magnet carries the tool prop only when the button has one', async () 
     copyMagnet(btn);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(tracked.pop(), ['copy-magnet', { tool: 'torrent-to-magnet' }]);
-    assert.equal(writes[1], 'magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&dn=Sintel');
+    assert.equal(writes[1], 'magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf&dn=Sample');
 });

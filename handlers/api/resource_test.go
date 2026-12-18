@@ -45,11 +45,11 @@ func TestUpstreamErrorMapsToUpstreamStatus(t *testing.T) {
 // store, in the library and in the Vault — otherwise a delete issued in the
 // other case silently misses.
 func TestNormalizeResourceID(t *testing.T) {
-	const want = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const want = "13579bdf02468ace13579bdf02468ace13579bdf"
 	for _, in := range []string{
-		"08ADA5A7A6183AAE1E09D831DF6748D566095A10",
-		"  08ada5a7a6183aae1e09d831df6748d566095a10 ",
-		"08Ada5a7A6183aae1e09d831df6748d566095a10",
+		"13579BDF02468ACE13579BDF02468ACE13579BDF",
+		"  13579bdf02468ace13579bdf02468ace13579bdf ",
+		"13579Bdf02468Ace13579bdf02468ace13579bdf",
 	} {
 		if got := normalizeResourceID(in); got != want {
 			t.Errorf("normalizeResourceID(%q) = %q, want %q", in, got, want)

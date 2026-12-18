@@ -30,7 +30,6 @@ record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
 
 `/<ID>` (the route is the same as for a torrent) shows, for a link:
 
-- a "Link" badge instead of "Torrent";
 - the source row under the title (`resource/link_source`): "Source" (from
   `sm` only), the host in a chip (never the address; "source: `<host>`" only
   as its `title`), no size: the link is one file, and its Download button

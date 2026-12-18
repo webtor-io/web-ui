@@ -43,7 +43,7 @@ func TestAccessLogKeepsNoCredentials(t *testing.T) {
 // and the extension's /ext/magnet?url=<magnet>.
 func TestAccessLogKeepsNoMagnetTrackers(t *testing.T) {
 	const (
-		hash    = "08ada5a7a6183aae1e09d831df6748d566095a10"
+		hash    = "13579bdf02468ace13579bdf02468ace13579bdf"
 		passkey = "0123456789abcdef0123456789abcdef"
 	)
 	gin.SetMode(gin.TestMode)

@@ -14,12 +14,12 @@ import { JSDOM } from 'jsdom';
 const PAGE = readFileSync(new URL('./__fixtures__/transfer-status-page.html', import.meta.url), 'utf8');
 const STATES = JSON.parse(readFileSync(new URL('./__fixtures__/transfer-status-states.json', import.meta.url), 'utf8'));
 const S = Object.fromEntries(STATES.map((s) => [s.design, s.status]));
-const RID = '08ada5a7a6183aae1e09d831df6748d566095a10';
+const RID = '13579bdf02468ace13579bdf02468ace13579bdf';
 
 const dom = new JSDOM(`<!doctype html><html lang="ru"><body>${PAGE}
-<div id="content"><div id="file" data-status-file="/Sintel/Sintel.mkv"><video></video></div></div>
+<div id="content"><div id="file" data-status-file="/Sample/Sample.mkv"><video></video></div></div>
 <div id="grace-cta" data-upsell-surface="grace" class="hidden"></div>
-</body></html>`, { url: `https://webtor.io/ru/${RID}?file=%2FSintel%2FSintel.mkv&debug_status=caching&viewer=zero&vaulted_on=2026-12-20` });
+</body></html>`, { url: `https://webtor.io/ru/${RID}?file=%2FSample%2FSample.mkv&debug_status=caching&viewer=zero&vaulted_on=2026-12-20` });
 global.window = dom.window;
 global.document = dom.window.document;
 global.CustomEvent = dom.window.CustomEvent;
@@ -115,7 +115,7 @@ test('one stream, for the view and the viewer, on the file the page is on', () =
     assert.equal(u.searchParams.get('_csrf'), 'csrf-token');
     assert.equal(u.searchParams.get('session'), '1', 'the view and the viewer\'s own link');
     assert.equal(u.searchParams.get('token'), 'status-token');
-    assert.equal(u.searchParams.get('file'), '/Sintel/Sintel.mkv', 'the ETA prices this file');
+    assert.equal(u.searchParams.get('file'), '/Sample/Sample.mkv', 'the ETA prices this file');
     assert.equal(u.searchParams.get('debug_status'), 'caching', 'dev preview params ride along');
     assert.equal(u.searchParams.get('viewer'), 'zero');
     assert.equal(u.searchParams.get('vaulted_on'), '2026-12-20', 'a link copy\'s date too');
@@ -1116,13 +1116,13 @@ test('picking another file reopens the stream on it, once', (t) => {
     const swap = () => window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));
     swap();
     assert.equal(sources.length, 1, 'the same file: nothing to do');
-    file.dataset.statusFile = '/Sintel/Extras/Making-of.mkv';
+    file.dataset.statusFile = '/Sample/Extras/Making-of.mkv';
     swap();
     assert.equal(sources.length, 2);
     assert.equal(first.closed, true);
     source = sources[1];
     const u = new URL(source.url, 'https://webtor.io');
-    assert.equal(u.searchParams.get('file'), '/Sintel/Extras/Making-of.mkv');
+    assert.equal(u.searchParams.get('file'), '/Sample/Extras/Making-of.mkv');
     assert.equal(u.searchParams.get('token'), 'status-token');
     assert.equal(u.searchParams.get('session'), '1');
     swap();
@@ -1159,7 +1159,7 @@ test('another file picked at the cap: the old box goes with the swap, and nothin
     window.scrollBy = (o) => { assert.equal(o.behavior, 'instant', 'no slide: the film must not drift'); scrolls.push(o.top); };
     try {
         const n = sources.length;
-        document.getElementById('file').dataset.statusFile = '/Sintel/Extras/Trailer.mkv';
+        document.getElementById('file').dataset.statusFile = '/Sample/Extras/Trailer.mkv';
         window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));
         assert.equal(sources.length, n + 1, 'fixture: the stream reopened on the new file');
         source = sources[n];
@@ -1196,7 +1196,7 @@ test('another file picked: the player\'s label keeps following the page\'s playe
     source.message(S.stream_stall);
     assert.ok(window._txPlayerLabel, 'fixture: the lock');
     const n = sources.length;
-    document.getElementById('file').dataset.statusFile = '/Sintel/Extras/Deleted-scenes.mkv';
+    document.getElementById('file').dataset.statusFile = '/Sample/Extras/Deleted-scenes.mkv';
     window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));
     assert.equal(sources.length, n + 1, 'fixture: the stream reopened on the new file');
     source = sources[n];
@@ -1292,7 +1292,7 @@ test('a stopped download keeps You with no transfer until a different file is pi
     }
     source.message(S.active);
     assert.equal(card().querySelectorAll('[data-tx-seg]')[1].hasAttribute('data-moving'), true, 'resumed download');
-    document.getElementById('file').dataset.statusFile = '/Sintel/other.mkv';
+    document.getElementById('file').dataset.statusFile = '/Sample/other.mkv';
     window.dispatchEvent(new CustomEvent('async', { detail: { target: document.getElementById('content') } }));
     source = sources.at(-1);
     source.message(S.cached);
@@ -1545,7 +1545,7 @@ test('another file picked, a gap first and a renewal: the old box does not come 
     const file = document.getElementById('file');
     const was = file.dataset.statusFile;
     t.after(() => { file.dataset.statusFile = was; });
-    file.dataset.statusFile = '/Sintel/Extras/Deleted-scenes.mkv';
+    file.dataset.statusFile = '/Sample/Extras/Deleted-scenes.mkv';
     window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));
     source = sources.at(-1);
     downloading(t);
@@ -1623,7 +1623,7 @@ test('a final message closes the stream for good', () => {
     assert.equal(source.closed, true);
     assert.equal(card().getAttribute('data-key'), 'vaulted', 'drawn first');
     const n = sources.length;
-    document.getElementById('file').dataset.statusFile = '/Sintel/Sintel.mkv';
+    document.getElementById('file').dataset.statusFile = '/Sample/Sample.mkv';
     window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));
     assert.equal(sources.length, n, 'nothing reopens after the final word');
 });

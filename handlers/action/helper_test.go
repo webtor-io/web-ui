@@ -343,7 +343,7 @@ func TestLadderTranslatedIsOfferedWhenNoHumanTrackInPreferredLang(t *testing.T) 
 	// hash-matched OpenSubtitles track -- the hash match fits the timing
 	// to this file but says nothing about the text, and community uploads
 	// routinely carry injected ads (translationSourceRank, owner ruling
-	// 2026-09-17, reversing 2026-09-16 after Sintel's hash match turned
+	// 2026-09-17, reversing 2026-09-16 after the demo torrent's hash match turned
 	// out to be mostly ads).
 	if !strings.HasPrefix(tr.Src, "https://x/sc-en.vtt~tr:pt/") {
 		t.Fatalf("expected the English sidecar as source, got %q", tr.Src)
@@ -1466,7 +1466,7 @@ func TestPickTranslationSourcePrefersAFileOverTheLivePlaylist(t *testing.T) {
 // hash-matched OpenSubtitles track, then an imdb-matched one. The hash
 // match fits the timing to this very file but says nothing about the text,
 // and community uploads routinely carry injected ad cues (owner ruling
-// 2026-09-17, after Sintel's hash match turned out to be mostly ads);
+// 2026-09-17, after the demo torrent's hash match turned out to be mostly ads);
 // still not ladderRank, which ranks both OpenSubtitles rungs below the
 // sidecar for reading.
 func TestPickTranslationSourceOrdersEqualFileSources(t *testing.T) {

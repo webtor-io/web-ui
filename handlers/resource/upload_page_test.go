@@ -928,12 +928,7 @@ func TestUploadPageTemplate(t *testing.T) {
 	}
 
 	t.Run("an upload", func(t *testing.T) {
-		page := render(t, upload(false, owner()))
-		badge := between(page, "badge badge-lg", "</div>")
-		if !strings.Contains(badge, "My files") || strings.Contains(badge, "Torrent") {
-			t.Errorf("badge %q, want My files", badge)
-		}
-		checkPage(t, page, nil, []string{`data-magnet-hash`, `download-torrent`, "Webtor uses your tracker account"})
+		checkPage(t, render(t, upload(false, owner())), nil, []string{`data-magnet-hash`, `download-torrent`, "Webtor uses your tracker account"})
 		checkPage(t, render(t, upload(true, owner())), nil, []string{`js-archive-form`, `data-magnet-hash`})
 		checkPage(t, render(t, torrent(true, false)), []string{`js-archive-form`, `data-magnet-hash`}, nil)
 	})

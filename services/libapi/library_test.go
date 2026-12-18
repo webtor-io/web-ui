@@ -14,7 +14,7 @@ import (
 // in no collection — an empty list on the wire, never null.
 func TestNewLibraryItemSourceAndFallback(t *testing.T) {
 	for id, want := range map[string]string{
-		"08ada5a7a6183aae1e09d831df6748d566095a10":           SourceTorrent,
+		"13579bdf02468ace13579bdf02468ace13579bdf":           SourceTorrent,
 		models.UploadPrefix + "0123456789abcdef0123456789ab": SourceUpload,
 		links.Prefix + "0123456789abcdef0123456789ab":        SourceLink,
 	} {

@@ -39,7 +39,7 @@ func bindArgs(t *testing.T, form url.Values) *PostArgs {
 // The declaration and the fallback fields come from the request, through
 // the allowlist, onto the stream's user data.
 func TestBindPostArgsReadsTheDeclaration(t *testing.T) {
-	base := url.Values{"resource-id": {"08ada5a7a6183aae1e09d831df6748d566095a10"}, "item-id": {"item-1"}}
+	base := url.Values{"resource-id": {"13579bdf02468ace13579bdf02468ace13579bdf"}, "item-id": {"item-1"}}
 	if d := bindArgs(t, base).VideoStreamUserData.DecodeRequest; d != (models.DecodeRequest{}) {
 		t.Errorf("no fields: %+v", d)
 	}
