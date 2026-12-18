@@ -1,6 +1,6 @@
 # Friends Pass
 
-A paying member gives a friend a link; the friend opens `/gift/<code>`, signs
+A paying member (or a holder of Silver or higher through `manual.member`) gives a friend a link; the friend opens `/gift/<code>`, signs
 in and activates a time-limited membership on the gift's tier. When it ends,
 the account is back to what it really pays for. Design: the Friends Pass
 spec, §6.4 «web-ui». The webhook owns the passes (README «Friends Pass API»),
@@ -108,10 +108,12 @@ the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 |---|---|---|
 | no block | no `Giving`; the catalog without `friends_pass`; `none` and not paying, with no tier or a tier from a gift | — |
 | `unavailable` | the catalog not loaded (the webhook is not asked); `/pass/giver` failed or answered a state web-ui cannot read | "temporarily unavailable" |
-| `active` | `active` | links left this UTC month (`limit − used`, never below 0; "no limit" for a test giver), the create form while any is left, else when the next UTC month starts; the links |
+| `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold) | links left this UTC month (`limit − used`, never below 0; "no limit" only for `.invalid` test givers), the create form while any is left, else when the next UTC month starts; the links |
 | `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider); under it the links, as in `active` but without an address to copy |
-| `below` | `none`, paying for a tier below the gift's (Bronze) | "available on <tier> and higher", the manage button |
-| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial, or a manual tier | the same line, no button |
+| `below` | `none`, a tier below the gift's (Bronze), paid or manual | "available on <tier> and higher", the manage button |
+| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | the same line, no button |
+
+The `below` and `paused` copy points at Patreon ("Change tier on Patreon", "Membership on Patreon"); for a manual holder that is still the way to a paid tier. Accepted (owner decision 18.12 to let manual givers give); copy unchanged.
 
 The links: an active one with its address (`DOMAIN` + `/gift/<code>`) in a
 readonly field, a copy button and its deadline; then redeemed (when), expired
