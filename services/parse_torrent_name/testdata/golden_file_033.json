@@ -1,7 +1,7 @@
 {
-  "input": "Dinosaur 13 2014 WEBrip XviD AC3 MiLLENiUM",
+  "input": "Glacier 13 2014 WEBrip XviD AC3 MiLLENiUM",
   "want": {
-    "title": "Dinosaur 13",
+    "title": "Glacier 13",
     "year": 2014,
     "quality": "WEBRip",
     "codec": "xvid",

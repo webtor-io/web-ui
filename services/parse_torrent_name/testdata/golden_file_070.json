@@ -1,7 +1,7 @@
 {
-  "input": "The Hateful Eight (2015) 720p BluRay - x265 HEVC - 999MB - ShAaN",
+  "input": "The Restless Eight (2015) 720p BluRay - x265 HEVC - 999MB - ShAaN",
   "want": {
-    "title": "The Hateful Eight",
+    "title": "The Restless Eight",
     "year": 2015,
     "resolution": "720p",
     "quality": "BluRay",

@@ -1,9 +1,9 @@
 {
-  "input": "Zeta Gundam - ep46 - Scirocco Rises.mkv",
+  "input": "Zeta Orbiter - ep46 - Harbor Rises.mkv",
   "want": {
-    "title": "Zeta Gundam",
+    "title": "Zeta Orbiter",
     "episode": 46,
     "container": "mkv",
-    "extra": "Scirocco Rises"
+    "extra": "Harbor Rises"
   }
 }

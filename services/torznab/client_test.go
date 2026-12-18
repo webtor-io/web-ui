@@ -27,19 +27,19 @@ func TestQueryFetchRequest(t *testing.T) {
 	}{
 		{
 			name:  "movie search by imdb id drops the tt prefix",
-			query: Query{Type: SearchTypeMovie, IMDBID: "tt0133093"},
+			query: Query{Type: SearchTypeMovie, IMDBID: "tt9000009"},
 			wantVals: map[string]string{
 				"t":      "movie",
-				"imdbid": "0133093",
+				"imdbid": "9000009",
 			},
 			wantGone: []string{"q"},
 		},
 		{
 			name:  "tv search carries season, episode and category",
-			query: Query{Type: SearchTypeTV, IMDBID: "tt0898266", Season: intPtr(5), Episode: intPtr(14), Cats: []int{5000}},
+			query: Query{Type: SearchTypeTV, IMDBID: "tt9000006", Season: intPtr(5), Episode: intPtr(14), Cats: []int{5000}},
 			wantVals: map[string]string{
 				"t":      "tvsearch",
-				"imdbid": "0898266",
+				"imdbid": "9000006",
 				"season": "5",
 				"ep":     "14",
 				"cat":    "5000",
@@ -47,10 +47,10 @@ func TestQueryFetchRequest(t *testing.T) {
 		},
 		{
 			name:  "plain search carries only the query",
-			query: Query{Type: SearchTypeSearch, Q: "the matrix 1999"},
+			query: Query{Type: SearchTypeSearch, Q: "the lattice 1999"},
 			wantVals: map[string]string{
 				"t": "search",
-				"q": "the matrix 1999",
+				"q": "the lattice 1999",
 			},
 			wantGone: []string{"imdbid", "season", "ep"},
 		},
@@ -97,7 +97,7 @@ const jackettFeed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
 <channel>
   <item>
-    <title>The.Matrix.1999.1080p.BluRay.x264</title>
+    <title>The.Lattice.1999.1080p.BluRay.x264</title>
     <guid>https://jackett.example.com/api/v2.0/indexers/rutracker/results/torznab/123</guid>
     <link>https://jackett.example.com/dl/rutracker/?jackett_apikey=k&amp;path=abc</link>
     <pubDate>Mon, 02 Jan 2006 15:04:05 -0700</pubDate>
@@ -108,7 +108,7 @@ const jackettFeed = `<?xml version="1.0" encoding="UTF-8"?>
     <torznab:attr name="category" value="2040"/>
   </item>
   <item>
-    <title>The.Matrix.1999.720p.WEB</title>
+    <title>The.Lattice.1999.720p.WEB</title>
     <link>magnet:?xt=urn:btih:aaaabbbbccccddddeeeeffff0000111122223333&amp;dn=x</link>
     <enclosure url="magnet:?xt=urn:btih:aaaabbbbccccddddeeeeffff0000111122223333" type="application/x-bittorrent" length="734003200"/>
     <newznab:attr xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/" name="seeders" value="7"/>
@@ -124,7 +124,7 @@ func TestSearchParsesFeed(t *testing.T) {
 	defer srv.Close()
 
 	c := testClient()
-	results, err := c.Search(context.Background(), Endpoint{URL: srv.URL}, Query{Type: SearchTypeSearch, Q: "matrix"})
+	results, err := c.Search(context.Background(), Endpoint{URL: srv.URL}, Query{Type: SearchTypeSearch, Q: "lattice"})
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}

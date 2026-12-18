@@ -1,9 +1,9 @@
 {
-  "input": "Game of Thrones - 4x03 - Breaker of Chains",
+  "input": "Game of Lanterns - 4x03 - Keeper of Kites",
   "want": {
-    "title": "Game of Thrones",
+    "title": "Game of Lanterns",
     "season": 4,
     "episode": 3,
-    "extra": "Breaker of Chains"
+    "extra": "Keeper of Kites"
   }
 }

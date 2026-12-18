@@ -1,7 +1,7 @@
 {
-  "input": "[Cleo]Dies_Irae_-_ONA_01_(Dual Audio_10bit_BD1080p_x265).mkv",
+  "input": "[Cleo]Ignis_Fatuus_-_ONA_01_(Dual Audio_10bit_BD1080p_x265).mkv",
   "want": {
-    "title": "Dies Irae",
+    "title": "Ignis Fatuus",
     "episode": 1,
     "resolution": "1080p",
     "quality": "BluRay",

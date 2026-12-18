@@ -55,7 +55,7 @@ func TestSubscriptionsPartialRenders(t *testing.T) {
 	}
 
 	season := int16(3)
-	title := "The Boys"
+	title := "The Kettles"
 	poster := "https://example.com/poster.jpg"
 	checked := time.Now().Add(-time.Hour)
 
@@ -69,7 +69,7 @@ func TestSubscriptionsPartialRenders(t *testing.T) {
 			data: []models.ReleaseSubscription{{
 				ID:      uuid.NewV4(),
 				Kind:    models.ReleaseSubscriptionKindSeason,
-				VideoID: "tt1190634",
+				VideoID: "tt9000001",
 				Season:  &season,
 				Title:   &title,
 				State:   models.ReleaseSubscriptionStatePendingBaseline,
@@ -81,7 +81,7 @@ func TestSubscriptionsPartialRenders(t *testing.T) {
 			data: []models.ReleaseSubscription{{
 				ID:            uuid.NewV4(),
 				Kind:          models.ReleaseSubscriptionKindSeason,
-				VideoID:       "tt1190634",
+				VideoID:       "tt9000001",
 				Season:        &season,
 				Title:         &title,
 				PosterURL:     &poster,
@@ -97,7 +97,7 @@ func TestSubscriptionsPartialRenders(t *testing.T) {
 			data: []models.ReleaseSubscription{{
 				ID:      uuid.NewV4(),
 				Kind:    models.ReleaseSubscriptionKindMovie,
-				VideoID: "tt0111161",
+				VideoID: "tt9000002",
 				State:   models.ReleaseSubscriptionStateActive,
 				Enabled: false,
 			}},
@@ -107,7 +107,7 @@ func TestSubscriptionsPartialRenders(t *testing.T) {
 			data: []models.ReleaseSubscription{{
 				ID:      uuid.NewV4(),
 				Kind:    models.ReleaseSubscriptionKindSeason,
-				VideoID: "tt1190634",
+				VideoID: "tt9000001",
 				Season:  &season,
 				Title:   &title,
 				State:   models.ReleaseSubscriptionStateCompleted,
@@ -143,7 +143,7 @@ func TestSubscriptionsPartialRenders(t *testing.T) {
 			if len(tt.data) > 0 {
 				// The poster goes through our endpoint, not the upstream URL
 				// the metadata snapshot carries.
-				if !strings.Contains(out, "/lib/series/poster/tt1190634/160.jpg") && !strings.Contains(out, "/lib/movie/poster/") {
+				if !strings.Contains(out, "/lib/series/poster/tt9000001/160.jpg") && !strings.Contains(out, "/lib/movie/poster/") {
 					t.Errorf("poster is not served through our endpoint:\n%s", out)
 				}
 				if strings.Contains(out, "https://img/poster.jpg") {

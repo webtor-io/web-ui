@@ -1,7 +1,7 @@
 {
-  "input": "thomas.and.friends.s19e09_s20e14.convert.hdtv.x264-w4f[eztv].mkv",
+  "input": "harold.and.friends.s19e09_s20e14.convert.hdtv.x264-w4f[eztv].mkv",
   "want": {
-    "title": "thomas and friends",
+    "title": "harold and friends",
     "season": 19,
     "episode": 9,
     "quality": "HDTV",

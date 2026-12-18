@@ -1,7 +1,7 @@
 {
-  "input": "01 серия_Дельфин-3_rip by_Aleksan55.mkv",
+  "input": "01 серия_Тюлень-3_rip by_Aleksan55.mkv",
   "want": {
-    "title": "Дельфин-3",
+    "title": "Тюлень-3",
     "episode": 1,
     "container": "mkv",
     "rip_by": "Aleksan55"

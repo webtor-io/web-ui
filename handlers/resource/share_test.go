@@ -71,7 +71,7 @@ func TestResolveSharePath(t *testing.T) {
 		},
 		{
 			name: "torrent site url with numeric id",
-			url:  "https://1337x.to/torrent/1234567/Sample/",
+			url:  "https://tracker.example/torrent/1234567/Sample/",
 			ok:   false,
 		},
 		{

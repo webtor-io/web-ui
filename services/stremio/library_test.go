@@ -44,9 +44,9 @@ func TestLanguageFlags(t *testing.T) {
 		name string
 		want string
 	}{
-		{"The.Big.Bang.Theory.S05E14.1080p.BluRay.Rus.Eng.TeamHD.mkv", "🇷🇺 / 🇬🇧"}, // first-seen order
-		{"Project.Hail.Mary.2026.1080p.WEB-DL.mkv", ""},                           // no lang token
-		{"Some.Movie.RUS.RUS.mkv", "🇷🇺"},                                          // de-duplicated
+		{"The.Tin.Lamp.Society.S05E14.1080p.BluRay.Rus.Eng.TeamHD.mkv", "🇷🇺 / 🇬🇧"}, // first-seen order
+		{"Project.Tin.Lantern.2026.1080p.WEB-DL.mkv", ""},                          // no lang token
+		{"Some.Movie.RUS.RUS.mkv", "🇷🇺"},                                           // de-duplicated
 		{"Film.Eng.Ita.Fre.mkv", "🇬🇧 / 🇮🇹 / 🇫🇷"},
 	}
 	for _, c := range cases {
@@ -73,24 +73,24 @@ func TestMakeStreamTitle(t *testing.T) {
 	}{
 		{
 			name:       "series full attributes",
-			displayTtl: "The Big Bang Theory",
+			displayTtl: "The Tin Lamp Society",
 			ct:         "series",
 			args:       &Args{Season: 5, Episode: 14},
 			md:         map[string]any{"year": float64(2012), "quality": "BluRay", "resolution": "1080p"},
 			size:       i64(1503238553),
-			filename:   "The.Big.Bang.Theory.S05E14.1080p.BluRay.Rus.Eng.TeamHD.mkv",
-			want:       "The Big Bang Theory · S05E14 [2012 BluRay 1080p]\n💾 1.40 GB  ⚙️ Library\n🇷🇺 / 🇬🇧",
+			filename:   "The.Tin.Lamp.Society.S05E14.1080p.BluRay.Rus.Eng.TeamHD.mkv",
+			want:       "The Tin Lamp Society · S05E14 [2012 BluRay 1080p]\n💾 1.40 GB  ⚙️ Library\n🇷🇺 / 🇬🇧",
 		},
 		{
 			name:       "movie full attributes",
-			displayTtl: "Project Hail Mary",
+			displayTtl: "Project Tin Lantern",
 			ct:         "movie",
 			args:       &Args{},
 			md:         map[string]any{"quality": "WEB-DL", "resolution": "1080p"},
 			size:       i64(int64(13_217_000_000)),
-			filename:   "Project.Hail.Mary.2026.1080p.WEB-DL.Rus.Eng.Ger.mkv",
+			filename:   "Project.Tin.Lantern.2026.1080p.WEB-DL.Rus.Eng.Ger.mkv",
 			year:       i16(2026),
-			want:       "Project Hail Mary [2026 WEB-DL 1080p]\n💾 12.31 GB  ⚙️ Library\n🇷🇺 / 🇬🇧 / 🇩🇪",
+			want:       "Project Tin Lantern [2026 WEB-DL 1080p]\n💾 12.31 GB  ⚙️ Library\n🇷🇺 / 🇬🇧 / 🇩🇪",
 		},
 		{
 			name:       "no metadata at all",
@@ -142,7 +142,7 @@ func TestLibrary_resolveFileItem_PersistedIdxSkipsRestAPI(t *testing.T) {
 	l := NewLibrary("https://webtor.io", nil, nil, nil, nil)
 
 	idx := 100
-	p := "/The.Big.Bang.Theory/S05/The.Big.Bang.Theory.S05E14.1080p.mkv"
+	p := "/The.Tin.Lamp.Society/S05/The.Tin.Lamp.Society.S05E14.1080p.mkv"
 
 	gotIdx, gotName, err := l.resolveFileItem(context.Background(), "deadbeef", p, &idx)
 	if err != nil {
@@ -151,7 +151,7 @@ func TestLibrary_resolveFileItem_PersistedIdxSkipsRestAPI(t *testing.T) {
 	if gotIdx != 100 {
 		t.Errorf("idx = %d, want 100", gotIdx)
 	}
-	if gotName != "The.Big.Bang.Theory.S05E14.1080p.mkv" {
+	if gotName != "The.Tin.Lamp.Society.S05E14.1080p.mkv" {
 		t.Errorf("name = %q, want basename of path", gotName)
 	}
 }
@@ -183,8 +183,8 @@ func TestParseLibraryID(t *testing.T) {
 		ct, id string
 		want   Args
 	}{
-		{"movie", "tt0133093", Args{ID: "tt0133093"}},
-		{"movie", "tt0133093:1:2", Args{ID: "tt0133093:1:2"}},
+		{"movie", "tt9000009", Args{ID: "tt9000009"}},
+		{"movie", "tt9000009:1:2", Args{ID: "tt9000009:1:2"}},
 		{"series", "tt0944947", Args{ID: "tt0944947"}},
 		{"series", "tt0944947:1:2", Args{ID: "tt0944947", Season: 1, Episode: 2}},
 		{"series", "kp306084:3:10", Args{ID: "kp306084", Season: 3, Episode: 10}},
@@ -192,7 +192,7 @@ func TestParseLibraryID(t *testing.T) {
 		{"series", "wt-5b0c1c7e-2a4f-4bd3-9e7a-6f1b2c3d4e5f:1:1", Args{ID: "wt-5b0c1c7e-2a4f-4bd3-9e7a-6f1b2c3d4e5f", Season: 1, Episode: 1}},
 		// Foreign IDs: whole series IDs, never an error.
 		{"series", "tmdb:series:76747", Args{ID: "tmdb:series:76747"}},
-		{"series", "mx:2226969025052033872:batman-caped-crusader-Sxx7RwAxvE2", Args{ID: "mx:2226969025052033872:batman-caped-crusader-Sxx7RwAxvE2"}},
+		{"series", "mx:2226969025052033872:lantern-keeper-tales-Sxx7RwAxvE2", Args{ID: "mx:2226969025052033872:lantern-keeper-tales-Sxx7RwAxvE2"}},
 		// A foreign episode ID keeps its own colons in the series part.
 		{"series", "tmdb:series:76747:1:3", Args{ID: "tmdb:series:76747", Season: 1, Episode: 3}},
 		// Kitsu episodes are "kitsu:<id>:<episode>" with no season; the

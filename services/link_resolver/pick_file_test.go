@@ -107,8 +107,8 @@ func TestPickFileIdxPrimary(t *testing.T) {
 // largest file, and a pack that names no episode still plays something.
 func TestPickFileIdxEpisode(t *testing.T) {
 	pack := []ra.ListItem{
-		{Index: 0, Size: 4 << 30, PathStr: "Breaking.Bad.S01E01.mkv", MediaFormat: ra.Video},
-		{Index: 1, Size: 3 << 30, PathStr: "Breaking.Bad.S01E05.mkv", MediaFormat: ra.Video},
+		{Index: 0, Size: 4 << 30, PathStr: "Glass.Orchard.S01E01.mkv", MediaFormat: ra.Video},
+		{Index: 1, Size: 3 << 30, PathStr: "Glass.Orchard.S01E05.mkv", MediaFormat: ra.Video},
 		{Index: 2, Size: 8 << 30, PathStr: "extras/behind.the.scenes.mkv", MediaFormat: ra.Video},
 	}
 	// The requested episode beats both the first file and the biggest one.
@@ -121,14 +121,14 @@ func TestPickFileIdxEpisode(t *testing.T) {
 	}
 	// Two files name it (a pack plus a re-encode) — the bigger one wins.
 	dup := append([]ra.ListItem{}, pack...)
-	dup = append(dup, ra.ListItem{Index: 3, Size: 6 << 30, PathStr: "Breaking Bad 1x05 REMUX.mkv", MediaFormat: ra.Video})
+	dup = append(dup, ra.ListItem{Index: 3, Size: 6 << 30, PathStr: "Glass Orchard 1x05 REMUX.mkv", MediaFormat: ra.Video})
 	if idx, err := idxOrFail(t, dup, newEpisodeMatcher(1, 5)); err != nil || idx != 3 {
 		t.Errorf("largest matching pick = %d (%v), want 3", idx, err)
 	}
 	// A subtitle file naming the episode must not be played instead of it.
 	subs := []ra.ListItem{
-		{Index: 0, Size: 30 << 10, PathStr: "Breaking.Bad.S01E05.srt", MediaFormat: ra.Subtitle},
-		{Index: 1, Size: 3 << 30, PathStr: "Breaking.Bad.S01E05.mkv", MediaFormat: ra.Video},
+		{Index: 0, Size: 30 << 10, PathStr: "Glass.Orchard.S01E05.srt", MediaFormat: ra.Subtitle},
+		{Index: 1, Size: 3 << 30, PathStr: "Glass.Orchard.S01E05.mkv", MediaFormat: ra.Video},
 	}
 	if idx, err := idxOrFail(t, subs, newEpisodeMatcher(1, 5)); err != nil || idx != 1 {
 		t.Errorf("subtitle pick = %d (%v), want 1", idx, err)
@@ -167,27 +167,27 @@ func TestEpisodeMatcher(t *testing.T) {
 		season, episode int
 		want            bool
 	}{
-		{"Breaking.Bad.S01E05.1080p.mkv", 1, 5, true},
-		{"Breaking Bad - S01E05 - Gray Matter.mkv", 1, 5, true},
-		{"breaking.bad.s1e5.mkv", 1, 5, true},
-		{"Season 1/Breaking Bad 1x05.mkv", 1, 5, true},
-		{"Breaking.Bad.S01E05.1080p.mkv", 1, 6, false},
+		{"Glass.Orchard.S01E05.1080p.mkv", 1, 5, true},
+		{"Glass Orchard - S01E05 - Paper Comets.mkv", 1, 5, true},
+		{"glass.orchard.s1e5.mkv", 1, 5, true},
+		{"Season 1/Glass Orchard 1x05.mkv", 1, 5, true},
+		{"Glass.Orchard.S01E05.1080p.mkv", 1, 6, false},
 		// The neighbouring episode must not match, which is what the
 		// non-digit anchor is for.
-		{"Breaking.Bad.S01E050.mkv", 1, 5, false},
-		{"Breaking.Bad.S02E05.mkv", 1, 5, false},
+		{"Glass.Orchard.S01E050.mkv", 1, 5, false},
+		{"Glass.Orchard.S02E05.mkv", 1, 5, false},
 		// RU packs name files by episode alone, with the season only in the
 		// directory above. Without this the whole shape fell through to
 		// "largest video" — i.e. a random episode.
-		{"Во все тяжкие/05 серия.mkv", 1, 5, true},
-		{"Во все тяжкие/5-я серия.mkv", 1, 5, true},
-		{"Во все тяжкие/1 сезон 5 серия.mkv", 1, 5, true},
-		{"Во все тяжкие/06 серия.mkv", 1, 5, false},
-		{"Во все тяжкие/01-10 серии.mkv", 1, 5, false},
+		{"Стеклянный сад/05 серия.mkv", 1, 5, true},
+		{"Стеклянный сад/5-я серия.mkv", 1, 5, true},
+		{"Стеклянный сад/1 сезон 5 серия.mkv", 1, 5, true},
+		{"Стеклянный сад/06 серия.mkv", 1, 5, false},
+		{"Стеклянный сад/01-10 серии.mkv", 1, 5, false},
 		{"Эпизод 5.mkv", 1, 5, true},
 		// A pack that names no episode at all falls through to the
 		// largest-file fallback rather than matching by accident.
-		{"Breaking Bad Season 1 Complete/disc1.mkv", 1, 5, false},
+		{"Glass Orchard Season 1 Complete/disc1.mkv", 1, 5, false},
 		{"sample.mkv", 1, 5, false},
 	} {
 		match := newEpisodeMatcher(tt.season, tt.episode)

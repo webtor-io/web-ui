@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/webtor-io/web-ui/models"
 	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/web-ui/models"
 )
 
 // titleAwareMapper returns metadata keyed on the VideoContent.Title
@@ -31,10 +31,10 @@ var _ DirectMapper = (*titleAwareMapper)(nil)
 
 // TestMapMetadata_PathTitleFallback locks in the "try the path-segment
 // titles before falling through to Claude" branch in mapMetadata. The
-// Freaks and Geeks case (real torrent 08b450441e) is the canonical
-// example: the canonical Title ("Discos and Dragons" — the episode
+// Nerds and Knaves case (the shape of a real torrent) is the canonical
+// example: the canonical Title ("Kites and Kettles" — the episode
 // subtitle, before parseItem's series-shape fix) misses TMDB, but
-// "Freaks and Geeks" — extracted from the root folder and stored in
+// "Nerds and Knaves" — extracted from the root folder and stored in
 // Metadata["path_titles"] — hits it. With the fallback the resource
 // is enriched WITHOUT a Claude call.
 //
@@ -44,9 +44,9 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 	mapper := &titleAwareMapper{
 		name: "TMDB",
 		byT: map[string]*models.VideoMetadata{
-			"Freaks and Geeks": {
-				VideoID:   "tt0193676",
-				Title:     "Freaks and Geeks",
+			"Nerds and Knaves": {
+				VideoID:   "tt9000008",
+				Title:     "Nerds and Knaves",
 				PosterURL: "https://image.tmdb.org/p.jpg",
 			},
 		},
@@ -57,12 +57,12 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 	// list holds the series name as the root candidate. mapMetadata
 	// must walk to that.
 	vc := &models.VideoContent{
-		Title: "Discos and Dragons",
+		Title: "Kites and Kettles",
 		Metadata: map[string]any{
 			"path_titles": []interface{}{
-				"Freaks and Geeks",
+				"Nerds and Knaves",
 				"Season 1",
-				"Discos and Dragons",
+				"Kites and Kettles",
 			},
 		},
 	}
@@ -73,8 +73,8 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 	if md == nil {
 		t.Fatal("expected metadata resolved via path-title candidate; got nil")
 	}
-	if md.Title != "Freaks and Geeks" {
-		t.Errorf("Title = %q, want %q", md.Title, "Freaks and Geeks")
+	if md.Title != "Nerds and Knaves" {
+		t.Errorf("Title = %q, want %q", md.Title, "Nerds and Knaves")
 	}
 }
 
@@ -119,8 +119,8 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 	mapper := &titleAwareMapper{
 		name: "TMDB",
 		byT: map[string]*models.VideoMetadata{
-			"D":      {VideoID: "tt0223152", Title: "D"},
-			"Drama":  {VideoID: "tt9999999", Title: "Drama"},
+			"D":     {VideoID: "tt0223152", Title: "D"},
+			"Drama": {VideoID: "tt9999999", Title: "Drama"},
 		},
 	}
 	en := &Enricher{mappers: []MetadataMapper{mapper}}
@@ -147,24 +147,24 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 	mapper := &titleAwareMapper{
 		name: "TMDB",
 		byT: map[string]*models.VideoMetadata{
-			"Apollo 13":  {VideoID: "tt0112384", Title: "Apollo 13"},
-			"Some Other": {VideoID: "tt9999999", Title: "Some Other"},
+			"Meridian 13": {VideoID: "tt9000007", Title: "Meridian 13"},
+			"Some Other":  {VideoID: "tt9999999", Title: "Some Other"},
 		},
 	}
 	en := &Enricher{mappers: []MetadataMapper{mapper}}
 
 	vc := &models.VideoContent{
-		Title: "Apollo 13",
+		Title: "Meridian 13",
 		Metadata: map[string]any{
-			"path_titles": []interface{}{"Some Other", "Apollo 13"},
+			"path_titles": []interface{}{"Some Other", "Meridian 13"},
 		},
 	}
 	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil)
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
-	if md == nil || md.Title != "Apollo 13" {
-		t.Fatalf("expected Apollo 13 from primary search; got %+v", md)
+	if md == nil || md.Title != "Meridian 13" {
+		t.Fatalf("expected Meridian 13 from primary search; got %+v", md)
 	}
 }
 
@@ -194,22 +194,22 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 		wantPathTitles []string // titles from each segment, root-first
 	}{
 		{
-			// Real torrent 08b450441e — Freaks and Geeks. Root folder
+			// The shape of a real torrent. Root folder
 			// holds the SERIES name, the file holds the EPISODE title.
 			// Pre-fix the file's title overwrote the root one, so the
-			// final Title was "Discos and Dragons" (an episode title)
+			// final Title was "Kites and Kettles" (an episode title)
 			// — useless as a TMDB key. Fix preserves the root title
 			// and exposes ALL parsed segment titles via PathTitles so
 			// the enricher can try each as a metadata candidate.
-			name:           "series episode under series root folder",
-			path:           "/Freaks and Geeks/Season 1/Episode 18 - Discos and Dragons.mkv",
-			wantTitle:      "Freaks and Geeks",
-			wantEpisode:    18,
-			wantContainer:  "mkv",
+			name:          "series episode under series root folder",
+			path:          "/Nerds and Knaves/Season 1/Episode 18 - Kites and Kettles.mkv",
+			wantTitle:     "Nerds and Knaves",
+			wantEpisode:   18,
+			wantContainer: "mkv",
 			// "Season 1" used to survive here as a garbage search
 			// candidate; since the parser learned the word form it is a
 			// season (1), not a title.
-			wantPathTitles: []string{"Freaks and Geeks", "Discos and Dragons"},
+			wantPathTitles: []string{"Nerds and Knaves", "Kites and Kettles"},
 		},
 		{
 			// Movie at filesystem root — no parent folder. Title comes
@@ -217,30 +217,30 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// Quality value "BRRip" is the MapTransformer canonical
 			// form for raw "BrRip" (see qualityTransformer).
 			name:           "single-segment movie",
-			path:           "/Hercules (2014) 1080p BrRip H264 - YIFY.mkv",
-			wantTitle:      "Hercules",
+			path:           "/Halvard (2014) 1080p BrRip H264 - YIFY.mkv",
+			wantTitle:      "Halvard",
 			wantYear:       2014,
 			wantResolution: "1080p",
 			wantQuality:    "BRRip",
 			wantContainer:  "mkv",
-			wantPathTitles: []string{"Hercules"},
+			wantPathTitles: []string{"Halvard"},
 		},
 		{
 			// Two-segment series with explicit SxxExx in filename.
 			// Title from root, Season/Episode from file. Earlier code
 			// would set Title="Pilot" (the episode name leaking).
 			name:           "S01E01 series episode under series root",
-			path:           "/Breaking Bad/Breaking.Bad.S01E01.Pilot.720p.BluRay.x264.mkv",
-			wantTitle:      "Breaking Bad",
+			path:           "/Glass Orchard/Glass.Orchard.S01E01.Pilot.720p.BluRay.x264.mkv",
+			wantTitle:      "Glass Orchard",
 			wantSeason:     1,
 			wantEpisode:    1,
 			wantResolution: "720p",
 			wantQuality:    "BluRay",
 			wantContainer:  "mkv",
-			// Both segments parse to Title="Breaking Bad" (the "Pilot"
+			// Both segments parse to Title="Glass Orchard" (the "Pilot"
 			// token leaks into Extra, not Title), and the dedup in
 			// parseItem collapses the duplicate. Single entry expected.
-			wantPathTitles: []string{"Breaking Bad"},
+			wantPathTitles: []string{"Glass Orchard"},
 		},
 		{
 			// Movie in a GENERIC parent folder ("Movies" / "Downloads"
@@ -248,13 +248,13 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// here — the file segment has no Episode marker, so the
 			// file-level Title is the canonical movie title.
 			name:           "movie in generic parent folder",
-			path:           "/Movies/Hercules (2014) 1080p BluRay x264.mkv",
-			wantTitle:      "Hercules",
+			path:           "/Movies/Halvard (2014) 1080p BluRay x264.mkv",
+			wantTitle:      "Halvard",
 			wantYear:       2014,
 			wantResolution: "1080p",
 			wantQuality:    "BluRay",
 			wantContainer:  "mkv",
-			wantPathTitles: []string{"Movies", "Hercules"},
+			wantPathTitles: []string{"Movies", "Halvard"},
 		},
 		{
 			// Series with SxxExx in filename inside a generic parent.
@@ -263,27 +263,27 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// root-title-wins rule must NOT fire (the file's Title
 			// is already the series name, not just an episode name).
 			name:           "S01E01 series under generic parent folder",
-			path:           "/TV Shows/Breaking.Bad.S01E01.Pilot.720p.BluRay.x264.mkv",
-			wantTitle:      "Breaking Bad",
+			path:           "/TV Shows/Glass.Orchard.S01E01.Pilot.720p.BluRay.x264.mkv",
+			wantTitle:      "Glass Orchard",
 			wantSeason:     1,
 			wantEpisode:    1,
 			wantResolution: "720p",
 			wantQuality:    "BluRay",
 			wantContainer:  "mkv",
-			wantPathTitles: []string{"TV Shows", "Breaking Bad"},
+			wantPathTitles: []string{"TV Shows", "Glass Orchard"},
 		},
 		{
 			// Anime fansub structure: group tag in root, episode in file.
-			// PathTitles should expose both "Dies Irae" (file Title)
+			// PathTitles should expose both "Ignis Fatuus" (file Title)
 			// and the fansub root if it parses to anything.
 			name:           "anime fansub series",
-			path:           "/[Cleo] Dies Irae [BD1080p_x265]/[Cleo]Dies_Irae_-_ONA_01_(Dual Audio_10bit_BD1080p_x265).mkv",
-			wantTitle:      "Dies Irae",
+			path:           "/[Cleo] Ignis Fatuus [BD1080p_x265]/[Cleo]Ignis_Fatuus_-_ONA_01_(Dual Audio_10bit_BD1080p_x265).mkv",
+			wantTitle:      "Ignis Fatuus",
 			wantEpisode:    1,
 			wantContainer:  "mkv",
 			wantResolution: "1080p",
 			wantQuality:    "BluRay",
-			wantPathTitles: []string{"Dies Irae"},
+			wantPathTitles: []string{"Ignis Fatuus"},
 		},
 	}
 

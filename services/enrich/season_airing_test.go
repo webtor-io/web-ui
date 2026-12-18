@@ -4,7 +4,7 @@ import "testing"
 
 func ep(season int) map[string]any { return map[string]any{"season_number": float64(season)} }
 
-// Silo, 2026-09: status Returning Series, last aired episode in S02, no
+// A returning series, 2026-09: status Returning Series, last aired episode in S02, no
 // next episode scheduled. S01 and S02 are finished; S03 is announced.
 func TestSeasonAiring(t *testing.T) {
 	returning := map[string]any{"status": "Returning Series", "in_production": true, "last_episode_to_air": ep(2)}

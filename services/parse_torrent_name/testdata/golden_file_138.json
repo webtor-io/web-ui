@@ -1,7 +1,7 @@
 {
-  "input": "[Judas] Shingeki no Kyojin S3 - 01.mkv",
+  "input": "[Judas] Kawaraita no Hoshi S3 - 01.mkv",
   "want": {
-    "title": "Shingeki no Kyojin",
+    "title": "Kawaraita no Hoshi",
     "season": 3,
     "episode": 1,
     "container": "mkv",

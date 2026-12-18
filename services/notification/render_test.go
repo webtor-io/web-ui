@@ -25,12 +25,12 @@ func TestSubscriptionTemplatesRender(t *testing.T) {
 
 	sub := SubscriptionView{
 		ID:             uuid.NewV4(),
-		Title:          "The Boys",
+		Title:          "The Kettles",
 		Season:         3,
 		Lang:           "ru",
 		UnsubscribeURL: "https://webtor.io/subscription/unsubscribe/token",
 	}
-	movie := SubscriptionView{ID: uuid.NewV4(), Title: "The Shawshank Redemption"}
+	movie := SubscriptionView{ID: uuid.NewV4(), Title: "The Harborview Redemption"}
 
 	for _, tt := range []struct {
 		name     string
@@ -72,14 +72,14 @@ func TestSubscriptionTemplatesRender(t *testing.T) {
 			data: func() subscriptionMailData {
 				d := s.subscriptionData(sub)
 				d.Releases = []ReleaseView{
-					{Name: "The.Boys.S03E05.1080p", InfoHash: "aa", URL: "https://webtor.io/magnet:?xt=urn:btih:aa", Source: "RuTracker.org"},
+					{Name: "The.Kettles.S03E05.1080p", InfoHash: "aa", URL: "https://webtor.io/magnet:?xt=urn:btih:aa", Source: "RuTracker.org"},
 					// A release whose source is unknown: the row still has
 					// to render, without an empty "via" line.
-					{Name: "The.Boys.S03E05.2160p", InfoHash: "bb", URL: "https://webtor.io/magnet:?xt=urn:btih:bb"},
+					{Name: "The.Kettles.S03E05.2160p", InfoHash: "bb", URL: "https://webtor.io/magnet:?xt=urn:btih:bb"},
 				}
 				return d
 			}(),
-			want: "The.Boys.S03E05.1080p",
+			want: "The.Kettles.S03E05.1080p",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -101,8 +101,8 @@ func TestSubscriptionTemplatesRender(t *testing.T) {
 // not produce a dangling "via" line.
 func TestSubscriptionUpdateOmitsEmptySource(t *testing.T) {
 	s := &Service{templateDir: "../../templates/notification", domain: "https://webtor.io"}
-	d := s.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})
-	d.Releases = []ReleaseView{{Name: "Dune.2021.1080p", InfoHash: "aa", URL: "https://webtor.io/x"}}
+	d := s.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Mesa"})
+	d.Releases = []ReleaseView{{Name: "Mesa.2021.1080p", InfoHash: "aa", URL: "https://webtor.io/x"}}
 
 	body, err := s.render("subscription-update.html", "en", d)
 	if err != nil {

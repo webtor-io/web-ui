@@ -1,7 +1,7 @@
 {
-  "input": "Sicario.2015.1080p.HQ.10bit.BluRay.8CH.x265.HEVC-PSA.mkv",
+  "input": "Coyotero.2015.1080p.HQ.10bit.BluRay.8CH.x265.HEVC-PSA.mkv",
   "want": {
-    "title": "Sicario",
+    "title": "Coyotero",
     "year": 2015,
     "resolution": "1080p",
     "quality": "BluRay",

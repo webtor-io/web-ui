@@ -6,8 +6,8 @@ import { releaseVideo, releaseText } from './release-video.js';
 // addon's own "4k DV | HDR10+" line, sometimes a pack's file under it.
 const cases = [
     // [what it is, text, codec, hdr, dv5]
-    ['x265 with a dot-separated name', 'Oppenheimer.2023.1080p.BluRay.x265.10bit.AAC.5.1-GRP', 'hevc', null, false],
-    ['H.265 with a dot inside the word', 'Dune.Part.Two.2024.1080p.WEB-DL.DDP5.1.Atmos.H.265-GRP', 'hevc', null, false],
+    ['x265 with a dot-separated name', 'Halvorsen.2023.1080p.BluRay.x265.10bit.AAC.5.1-GRP', 'hevc', null, false],
+    ['H.265 with a dot inside the word', 'Mesa.Part.Two.2024.1080p.WEB-DL.DDP5.1.Atmos.H.265-GRP', 'hevc', null, false],
     ['h265 lower case', 'Show.S02E03.1080p.WEB.h265-GRP', 'hevc', null, false],
     ['HEVC in brackets', '[Group] Some Anime - 12 (1080p) [HEVC] [Multi Subs]', 'hevc', null, false],
     ['HEVC_x265 with underscores', '[Fansub]_Show_1178_[FHD_1080p][HEVC_x265][10Bit].mkv', 'hevc', null, false],
@@ -27,7 +27,7 @@ const cases = [
     ['a group named HEVC after x264', 'Movie.2019.1080p.WEB-DL.H264-HEVC', 'unknown', null, false],
 
     // HDR words.
-    ['HDR10', 'The.Brutalist.2024.2160p.UHD.BluRay.REMUX.HDR10.HEVC.TrueHD.Atmos-GRP', 'hevc', 'pq', false],
+    ['HDR10', 'The.Stonemason.2024.2160p.UHD.BluRay.REMUX.HDR10.HEVC.TrueHD.Atmos-GRP', 'hevc', 'pq', false],
     ['HDR10+', 'Movie.2024.2160p.WEB-DL.DDP5.1.HDR10+.H.265-GRP', 'hevc', 'pq', false],
     ['HDR10Plus', 'Movie.2024.2160p.WEB-DL.HDR10Plus.x265-GRP', 'hevc', 'pq', false],
     ['bare HDR', 'Movie (2021) [2160p] [4K] [WEB] [HDR] [5.1]', 'unknown', 'pq', false],

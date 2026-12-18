@@ -49,7 +49,7 @@ func TestUnsubscribeConfirmRenders(t *testing.T) {
 		data *confirmData
 		want string
 	}{
-		{"with a title", &confirmData{Title: "The Boys", Token: "tok-123"}, "The Boys"},
+		{"with a title", &confirmData{Title: "The Kettles", Token: "tok-123"}, "The Kettles"},
 		{"without a title", &confirmData{Token: "tok-123"}, "subscription"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

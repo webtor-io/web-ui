@@ -3,9 +3,9 @@ package enrich
 import (
 	"testing"
 
+	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/models"
 	ptn "github.com/webtor-io/web-ui/services/parse_torrent_name"
-	ra "github.com/webtor-io/rest-api/services"
 )
 
 func mkInfo(title string, season, episode, scene int) *TorrentInfo {
@@ -41,7 +41,7 @@ func TestGetMediaType(t *testing.T) {
 	}{
 		{
 			"single-file movie, no markers",
-			[]*TorrentInfo{mkInfo("Interstellar", 0, 0, 0)},
+			[]*TorrentInfo{mkInfo("Starwake", 0, 0, 0)},
 			models.MediaInfoMediaTypeMovieSingle,
 		},
 		{
@@ -54,36 +54,36 @@ func TestGetMediaType(t *testing.T) {
 		},
 		{
 			"single-file movie with parser-leaked episode (e.g. - 1046 from filename)",
-			[]*TorrentInfo{mkInfo("Interestelar", 0, 1046, 0)},
+			[]*TorrentInfo{mkInfo("Velaestrela", 0, 1046, 0)},
 			models.MediaInfoMediaTypeMovieSingle,
 		},
 		{
-			"multi-movie pack, sameTitle=false with leaked episode part numbers (Le Hobbit + LOTR)",
+			"multi-movie pack, sameTitle=false with leaked episode part numbers (two interleaved French titles)",
 			[]*TorrentInfo{
-				mkInfo("Le Hobbit", 0, 1, 0),
-				mkInfo("Le Seigneur des Anneaux", 0, 1, 0),
-				mkInfo("Le Hobbit", 0, 2, 0),
-				mkInfo("Le Seigneur des Anneaux", 0, 2, 0),
-				mkInfo("Le Hobbit", 0, 3, 0),
-				mkInfo("Le Seigneur des Anneaux", 0, 3, 0),
+				mkInfo("Le Lanternier", 0, 1, 0),
+				mkInfo("Le Gardien des Phares", 0, 1, 0),
+				mkInfo("Le Lanternier", 0, 2, 0),
+				mkInfo("Le Gardien des Phares", 0, 2, 0),
+				mkInfo("Le Lanternier", 0, 3, 0),
+				mkInfo("Le Gardien des Phares", 0, 3, 0),
 			},
 			models.MediaInfoMediaTypeMovieMultiple,
 		},
 		{
-			"trilogy of distinct movies, no episode tags (Home Alone)",
+			"trilogy of distinct movies, no episode tags (Porch Light)",
 			[]*TorrentInfo{
-				mkInfo("Home Alone", 0, 0, 0),
-				mkInfo("Home Alone 2 Lost in New York", 0, 0, 0),
-				mkInfo("Home Alone 3", 0, 0, 0),
+				mkInfo("Porch Light", 0, 0, 0),
+				mkInfo("Porch Light 2 Lost in Lisbon", 0, 0, 0),
+				mkInfo("Porch Light 3", 0, 0, 0),
 			},
 			models.MediaInfoMediaTypeMovieMultiple,
 		},
 		{
 			"single-season series with explicit S01EXX",
 			[]*TorrentInfo{
-				mkInfo("Granica Mirov", 2, 1, 0),
-				mkInfo("Granica Mirov", 2, 2, 0),
-				mkInfo("Granica Mirov", 2, 3, 0),
+				mkInfo("Mednaya Pristan", 2, 1, 0),
+				mkInfo("Mednaya Pristan", 2, 2, 0),
+				mkInfo("Mednaya Pristan", 2, 3, 0),
 			},
 			models.MediaInfoMediaTypeSeriesSingleSeason,
 		},
@@ -100,10 +100,10 @@ func TestGetMediaType(t *testing.T) {
 		{
 			"season-less anime fansub, sameTitle + sequential episodes (>=3 files)",
 			[]*TorrentInfo{
-				mkInfo("Naruto", 0, 1, 0),
-				mkInfo("Naruto", 0, 2, 0),
-				mkInfo("Naruto", 0, 3, 0),
-				mkInfo("Naruto", 0, 4, 0),
+				mkInfo("Kazemaru", 0, 1, 0),
+				mkInfo("Kazemaru", 0, 2, 0),
+				mkInfo("Kazemaru", 0, 3, 0),
+				mkInfo("Kazemaru", 0, 4, 0),
 			},
 			models.MediaInfoMediaTypeSeriesSingleSeason,
 		},
@@ -129,7 +129,7 @@ func TestGetMediaType(t *testing.T) {
 	}
 }
 
-// Home Alone Trilogy is the canonical multi-movie pack: a single torrent
+// Porch Light Trilogy is the canonical multi-movie pack: a single torrent
 // hash carries three distinct films with different titles and years. The
 // enricher must produce three Movie rows so each can resolve to its own
 // TMDB id (tt0099785, tt0104431, tt0120402) — historically the whole
@@ -138,9 +138,9 @@ func TestMakeMovies_HomeAloneTrilogy(t *testing.T) {
 	hash := "deadbeef"
 	en := &Enricher{}
 	infos := []*TorrentInfo{
-		mkMovieInfo("Home Alone", 1990, "/Trilogy/Home Alone (1990).mkv"),
-		mkMovieInfo("Home Alone 2 Lost in New York", 1992, "/Trilogy/Home Alone 2 Lost in New York (1992).mkv"),
-		mkMovieInfo("Home Alone 3", 1997, "/Trilogy/Home Alone 3 (1997).mkv"),
+		mkMovieInfo("Porch Light", 1990, "/Trilogy/Porch Light (1990).mkv"),
+		mkMovieInfo("Porch Light 2 Lost in Lisbon", 1992, "/Trilogy/Porch Light 2 Lost in Lisbon (1992).mkv"),
+		mkMovieInfo("Porch Light 3", 1997, "/Trilogy/Porch Light 3 (1997).mkv"),
 	}
 
 	movies, err := en.makeMovies(infos, hash)
@@ -155,9 +155,9 @@ func TestMakeMovies_HomeAloneTrilogy(t *testing.T) {
 		title string
 		year  int16
 	}{
-		{"Home Alone", 1990},
-		{"Home Alone 2 Lost in New York", 1992},
-		{"Home Alone 3", 1997},
+		{"Porch Light", 1990},
+		{"Porch Light 2 Lost in Lisbon", 1992},
+		{"Porch Light 3", 1997},
 	}
 	for i, m := range movies {
 		if m.Title != expect[i].title {

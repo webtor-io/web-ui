@@ -1,7 +1,7 @@
 {
-  "input": "South Park S18E05 HDTV x264-KILLERS [eztv]",
+  "input": "North Yard S18E05 HDTV x264-KILLERS [eztv]",
   "want": {
-    "title": "South Park",
+    "title": "North Yard",
     "season": 18,
     "episode": 5,
     "quality": "HDTV",

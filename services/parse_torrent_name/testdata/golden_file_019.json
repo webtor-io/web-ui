@@ -1,7 +1,7 @@
 {
-  "input": "These.Final.Hours.2013.WBBRip XViD",
+  "input": "These.Quiet.Hours.2013.WBBRip XViD",
   "want": {
-    "title": "These Final Hours",
+    "title": "These Quiet Hours",
     "year": 2013,
     "quality": "WEBRip",
     "codec": "xvid"

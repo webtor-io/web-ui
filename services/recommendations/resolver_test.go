@@ -36,39 +36,39 @@ func yearPtr(y int16) *int16       { return &y }
 func TestResolver_DropsNonImdbAndUnresolved(t *testing.T) {
 	f := &fakeLookup{
 		data: map[string]*models.VideoMetadata{
-			"Interstellar": {VideoID: "tt0816692", Title: "Interstellar", Year: yearPtr(2014), PosterURL: "p1", Rating: ratingPtr(8.6)},
-			"Arrival":      {VideoID: "tt2543164", Title: "Arrival", Year: yearPtr(2016), Rating: ratingPtr(7.9)},
-			"Weird Thing":  {VideoID: "tmdb99999", Title: "Weird Thing"}, // non-IMDB, must be dropped
+			"Starwake":    {VideoID: "tt9000004", Title: "Starwake", Year: yearPtr(2014), PosterURL: "p1", Rating: ratingPtr(8.6)},
+			"Glasswing":   {VideoID: "tt9000005", Title: "Glasswing", Year: yearPtr(2016), Rating: ratingPtr(7.9)},
+			"Weird Thing": {VideoID: "tmdb99999", Title: "Weird Thing"}, // non-IMDB, must be dropped
 			// "Made Up Movie" intentionally missing → nil lookup → drop
 		},
 		errs: map[string]error{
 			"Boom": errors.New("tmdb unavailable"),
 		},
 	}
-	r := NewResolver(f, nil,3)
+	r := NewResolver(f, nil, 3)
 
 	items := []recommendationItem{
-		{Title: "Interstellar", Year: 2014, Reason: "you loved Tenet"},
+		{Title: "Starwake", Year: 2014, Reason: "you loved Mirrorline"},
 		{Title: "Made Up Movie", Year: 2099, Reason: "invented"},
-		{Title: "Arrival", Year: 2016, Reason: "more cerebral sci-fi"},
+		{Title: "Glasswing", Year: 2016, Reason: "more cerebral sci-fi"},
 		{Title: "Weird Thing", Reason: "tmdb fallback"},
 		{Title: "Boom", Reason: "upstream error"},
 	}
 
-	got := r.Resolve(context.Background(),items, models.ContentTypeMovie, "")
+	got := r.Resolve(context.Background(), items, models.ContentTypeMovie, "")
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 resolved, got %d: %+v", len(got), got)
 	}
-	// Order must match input order: Interstellar first, Arrival second.
-	if got[0].VideoID != "tt0816692" {
-		t.Errorf("want Interstellar first, got %s", got[0].VideoID)
+	// Order must match input order: Starwake first, Glasswing second.
+	if got[0].VideoID != "tt9000004" {
+		t.Errorf("want Starwake first, got %s", got[0].VideoID)
 	}
-	if got[1].VideoID != "tt2543164" {
-		t.Errorf("want Arrival second, got %s", got[1].VideoID)
+	if got[1].VideoID != "tt9000005" {
+		t.Errorf("want Glasswing second, got %s", got[1].VideoID)
 	}
 	// Reasons must be copied across unchanged.
-	if got[0].Reason != "you loved Tenet" {
+	if got[0].Reason != "you loved Mirrorline" {
 		t.Errorf("reason dropped: %q", got[0].Reason)
 	}
 	if got[0].Rating != 8.6 {
@@ -82,12 +82,12 @@ func TestResolver_DropsNonImdbAndUnresolved(t *testing.T) {
 func TestResolver_SeriesType(t *testing.T) {
 	f := &fakeLookup{
 		data: map[string]*models.VideoMetadata{
-			"Breaking Bad": {VideoID: "tt0903747", Title: "Breaking Bad", Year: yearPtr(2008)},
+			"Glass Orchard": {VideoID: "tt9000003", Title: "Glass Orchard", Year: yearPtr(2008)},
 		},
 	}
-	r := NewResolver(f, nil,1)
+	r := NewResolver(f, nil, 1)
 
-	got := r.Resolve(context.Background(),[]recommendationItem{{Title: "Breaking Bad", Year: 2008, Reason: "obvious"}}, models.ContentTypeSeries, "")
+	got := r.Resolve(context.Background(), []recommendationItem{{Title: "Glass Orchard", Year: 2008, Reason: "obvious"}}, models.ContentTypeSeries, "")
 	if len(got) != 1 || got[0].Type != "series" {
 		t.Fatalf("expected series type, got %+v", got)
 	}
@@ -95,7 +95,7 @@ func TestResolver_SeriesType(t *testing.T) {
 
 func TestResolver_EmptyInput(t *testing.T) {
 	r := NewResolver(&fakeLookup{}, nil, 2)
-	if got := r.Resolve(context.Background(),nil, models.ContentTypeMovie, ""); len(got) != 0 {
+	if got := r.Resolve(context.Background(), nil, models.ContentTypeMovie, ""); len(got) != 0 {
 		t.Fatalf("want empty, got %+v", got)
 	}
 }
@@ -118,7 +118,7 @@ func TestResolver_ConcurrencyLimit(t *testing.T) {
 			atomic.AddInt64(&inflight, -1)
 		},
 	}
-	r := NewResolver(f, nil,3)
+	r := NewResolver(f, nil, 3)
 
 	items := make([]recommendationItem, 10)
 	for i := range items {
@@ -128,7 +128,7 @@ func TestResolver_ConcurrencyLimit(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = r.Resolve(context.Background(),items, models.ContentTypeMovie, "")
+		_ = r.Resolve(context.Background(), items, models.ContentTypeMovie, "")
 	}()
 
 	// Let things run briefly to saturate the semaphore, then release.

@@ -1,7 +1,7 @@
 {
-  "input": "22 Jump Street (2014) 720p BrRip x264 - YIFY",
+  "input": "22 Kite Street (2014) 720p BrRip x264 - YIFY",
   "want": {
-    "title": "22 Jump Street",
+    "title": "22 Kite Street",
     "year": 2014,
     "resolution": "720p",
     "quality": "BRRip",

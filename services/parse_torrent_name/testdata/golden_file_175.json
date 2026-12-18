@@ -1,7 +1,7 @@
 {
-  "input": "[AT] Dragon Ball Clássico 001 [480p] (Legendado).mkv",
+  "input": "[AT] Thunder Kite Clássico 001 [480p] (Legendado).mkv",
   "want": {
-    "title": "Dragon Ball Clássico",
+    "title": "Thunder Kite Clássico",
     "episode": 1,
     "resolution": "480p",
     "container": "mkv",

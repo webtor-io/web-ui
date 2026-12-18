@@ -1,9 +1,9 @@
 {
-  "input": "Zeta Gundam - ep 07 - Escape from Side 1.mkv",
+  "input": "Zeta Orbiter - ep 07 - Escape from Dock 1.mkv",
   "want": {
-    "title": "Zeta Gundam",
+    "title": "Zeta Orbiter",
     "episode": 7,
     "container": "mkv",
-    "extra": "Escape from Side 1"
+    "extra": "Escape from Dock 1"
   }
 }

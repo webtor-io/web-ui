@@ -1,7 +1,7 @@
 {
-  "input": "[ www.Speed.cd ] -Sons.of.Anarchy.S07E07.720p.HDTV.X264-DIMENSION",
+  "input": "[ www.Speed.cd ] -Sons.of.Copper.S07E07.720p.HDTV.X264-DIMENSION",
   "want": {
-    "title": "Sons of Anarchy",
+    "title": "Sons of Copper",
     "season": 7,
     "episode": 7,
     "resolution": "720p",

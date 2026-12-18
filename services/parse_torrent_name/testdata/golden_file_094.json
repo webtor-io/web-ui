@@ -1,10 +1,10 @@
 {
-  "input": "Le Hobbit - 1 - Un Voyage Inattendu - 1080p.mkv",
+  "input": "Le Lanternier - 1 - Un Voyage Imprévu - 1080p.mkv",
   "want": {
-    "title": "Le Hobbit",
+    "title": "Le Lanternier",
     "episode": 1,
     "resolution": "1080p",
     "container": "mkv",
-    "extra": "Un Voyage Inattendu"
+    "extra": "Un Voyage Imprévu"
   }
 }

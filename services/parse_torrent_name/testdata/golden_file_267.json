@@ -1,7 +1,7 @@
 {
-  "input": "Zootopia (2016) 1080p BluRay x264-RARBG.mkv",
+  "input": "Lanternia (2016) 1080p BluRay x264-RARBG.mkv",
   "want": {
-    "title": "Zootopia",
+    "title": "Lanternia",
     "year": 2016,
     "resolution": "1080p",
     "quality": "BluRay",

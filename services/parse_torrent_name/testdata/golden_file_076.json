@@ -1,7 +1,7 @@
 {
-  "input": "[HorribleSubs] Clockwork Planet - 10 [480p].mkv",
+  "input": "[HorribleSubs] Copperwork Harbor - 10 [480p].mkv",
   "want": {
-    "title": "Clockwork Planet",
+    "title": "Copperwork Harbor",
     "episode": 10,
     "resolution": "480p",
     "container": "mkv",
