@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/webtor-io/web-ui/handlers/action"
+	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/handlers/library/helpers"
 	"github.com/webtor-io/web-ui/handlers/resource"
 	"github.com/webtor-io/web-ui/services/i18n"
@@ -61,7 +62,8 @@ func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
 		WithHelper(helpers.NewSortHelper()).
 		WithHelper(helpers.NewVideoContentHelper()).
 		WithHelper(action.NewHelper()).
-		WithHelper(resource.NewHelper("secret"))
+		WithHelper(resource.NewHelper("secret")).
+		WithHelper(&gift.Helper{})
 	for _, p := range []string{"*", "ext/*", "auth/*", "discover/*"} {
 		tm.MustRegisterViews(p)
 	}

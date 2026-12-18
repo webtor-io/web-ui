@@ -3,9 +3,11 @@ import { trackImpressions } from './impression';
 const STORAGE_KEY = 'promo-dismissed';
 const RESHOW_DAYS = 14;
 
-export function initPromoBanner(banner) {
-    const dismissed = localStorage.getItem(STORAGE_KEY);
-    if (dismissed && (Date.now() - Number(dismissed)) < RESHOW_DAYS * 24 * 60 * 60 * 1000) {
+// key and reshowDays: the promo's by default; a Friends Pass strip passes its
+// own key and Infinity (app/gift/strip.js) — hidden for good, the promo untouched.
+export function initPromoBanner(banner, key = STORAGE_KEY, reshowDays = RESHOW_DAYS) {
+    const dismissed = localStorage.getItem(key);
+    if (dismissed && (Date.now() - Number(dismissed)) < reshowDays * 24 * 60 * 60 * 1000) {
         banner.style.display = 'none';
     } else {
         // promo-shown (data-umami-impression on the banner): the banner's
@@ -17,7 +19,7 @@ export function initPromoBanner(banner) {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
             banner.style.display = 'none';
-            localStorage.setItem(STORAGE_KEY, String(Date.now()));
+            localStorage.setItem(key, String(Date.now()));
         });
     }
 }

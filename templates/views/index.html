@@ -333,6 +333,7 @@
     {{ template "discover" (withContext $ .Tool) }}
 
     <div class="mt-6 w-full max-w-[680px]">
+    {{ template "gift/strips" $ }}
     {{/* Shown to whoever does not have a paid plan yet: a sales banner
          follows the sale, not the ads claim. */}}
     {{ if and (not ($.Claims | isPaid)) promoOffer }}

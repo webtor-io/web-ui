@@ -1,0 +1,38 @@
+{{/* Friends Pass strips on the home page and the profile (docs/friends_pass.md,
+     «The strips»): at most one — the gift's end first, else the announce. Each
+     is hidden for good under its own key (app/gift/strip.js), never under the
+     promo banner's. The offer is the promo plan's, not the gift's tier: only
+     the promo plan has a trial. */}}
+{{ define "gift/strips" }}
+{{- with giftStrip $.Claims }}{{ $n := . }}{{ $o := promoOffer }}
+<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left"
+     {{ if $n.Ended }}data-dismiss-key="gift-ended-dismissed" data-umami-impression="gift-ended-shown"{{ else }}data-dismiss-key="gift-ending-dismissed" data-umami-impression="gift-ending-shown"{{ end }}>
+    {{ if $n.Ended }}{{ template "gift/strip-icon" }}{{ else }}<svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>{{ end }}
+    <p class="flex-[1_1_20rem] text-sm leading-relaxed">
+        <strong class="font-semibold">{{ if $n.Ended }}{{ t $.Lang "gift.ended.title" }}{{ else }}{{ tpHTML $.Lang "gift.ending.title" "Tier" $n.Tier "Date" $n.AtHTML }}{{ end }}</strong>
+        {{- with $o }}{{ if .TrialDays }} <span class="text-w-sub">{{ tn $.Lang "donate.patreon.trial" .TrialDays "Tier" (displayTierName .Tier) }}</span>{{ end }}{{ end }}
+    </p>
+    {{ with $o }}
+    <a class="btn btn-soft btn-sm" href="{{ or (trialURL $.Lang "friends-pass-end" $o) $o.URL (langPath $.Lang "/donate") }}"
+       data-umami-event="{{ if $n.Ended }}gift-ended-click{{ else }}gift-ending-click{{ end }}"
+       data-umami-event-target="{{ if .TrialDays }}trial{{ else if .URL }}checkout{{ else }}donate{{ end }}">
+        {{- if not .TrialDays }}{{ t $.Lang "gift.plans" }}{{ else if $n.Ended }}{{ t $.Lang "gift.ended.cta" }}{{ else }}{{ tp $.Lang "gift.ending.cta" "Tier" (displayTierName .Tier) }}{{ end -}}
+    </a>
+    {{ end }}
+    {{ template "gift/strip-dismiss" $ }}
+    {{ "gift/strip.js" | asset }}
+</div>
+{{- else }}{{ with giftAnnounce $.Claims }}
+<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-dismiss-key="gift-announce-dismissed">
+    {{ template "gift/strip-icon" }}
+    <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">{{ tn $.Lang (print "gift.announce." .Unit) .N "Tier" .Tier }}</p>
+    <a class="btn btn-soft btn-sm" href="{{ langPath $.Lang "/profile" }}#gift">{{ t $.Lang "gift.announce.cta" }}</a>
+    {{ template "gift/strip-dismiss" $ }}
+    {{ "gift/strip.js" | asset }}
+</div>
+{{- end }}{{ end }}
+{{- end }}
+
+{{ define "gift/strip-icon" }}<svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>{{ end }}
+
+{{ define "gift/strip-dismiss" }}<button type="button" data-promo-dismiss class="btn btn-ghost btn-sm" aria-label="{{ t $.Lang "gift.dismiss" }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>{{ end }}

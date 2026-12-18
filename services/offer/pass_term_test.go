@@ -21,3 +21,10 @@ func TestPassTerm(t *testing.T) {
 		}
 	}
 }
+
+func TestFriendsPassEndIsATrialSurface(t *testing.T) {
+	got, err := TrialURL("ru", FromFriendsPassEnd, &Offer{TrialDays: 7})
+	if err != nil || got != "/ru/trial?from=friends-pass-end" {
+		t.Fatalf("%q, %v", got, err)
+	}
+}

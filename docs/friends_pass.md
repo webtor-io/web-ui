@@ -193,6 +193,37 @@ uploads over the quota (`giftUploadsOver`, `handlers/profile`) — adds
 `profile.gift.uploadsOver` under the upload quota: the files stay, new
 uploads open once there is room.
 
+### The strips
+
+`partials/gift/strips.html` (`gift/strips`), on the home page (in the hero
+column, above the promo banner) and in the profile (above the tier card) —
+not on every page: the navbar is fixed and each page has its own top padding,
+and a layer above `<main>` is not redrawn by async navigation. At most one
+strip, the gift's end first, else the announce:
+
+- **Ending** (`giftStrip`, not `Ended`): "Your Silver gift ends <date and
+  time>" (`gift.ending.title`, the date through `LocalTimeHTML`);
+- **Ended**: "Your friend's gift has ended" (`gift.ended.title`), no tier;
+- both carry the promo plan's offer (`promoOffer`), not the gift's tier — only
+  the promo plan has a trial. With a trial: its line
+  (`donate.patreon.trial`) and a button to `/trial?from=friends-pass-end`
+  ("Keep Silver" / "Try it free"); without one, "Plans" to the plan's checkout
+  or `/donate`; nothing on sale, no button. Umami `gift-ending-shown` /
+  `gift-ended-shown` (the strip, once it is not dismissed) and
+  `gift-ending-click` / `gift-ended-click` (its button, with `target` as every
+  offer CTA, `docs/offers.md`);
+- **Announce** (`giftAnnounce`): "You can now give friends 2 weeks of Silver"
+  (`gift.announce.<unit>`, the term and tier from the catalog) and "Give a
+  gift" to `/profile#gift`; no event.
+
+The × hides a strip for good under its own key — `gift-announce-dismissed`,
+`gift-ending-dismissed`, `gift-ended-dismissed` in `localStorage` — never
+under the promo banner's `promo-dismissed`, which comes back after 14 days
+(`lib/promoBanner.js` `initPromoBanner(banner, key, reshowDays)`;
+`app/gift/strip.js` passes `data-dismiss-key` and `Infinity`, then puts the
+date into the browser's zone). The price is not in the strip: `offer.Offer`
+has none.
+
 ## Where things are
 
 | File | What |
@@ -204,6 +235,7 @@ uploads open once there is room.
 | `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |
 | `templates/partials/profile/gift.html`, `app/profile/gift.js` | the giver block; local dates, impressions, copy |
 | `templates/partials/profile/tier.html`, `app/profile/tier.js` | the recipient's branch of the tier card; local dates |
+| `templates/partials/gift/strips.html`, `app/gift/strip.js` | the end strips and the announce (home, profile); dismissed for good, local dates |
 | `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
 | `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |
