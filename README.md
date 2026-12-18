@@ -244,6 +244,24 @@ Each platform on the site also gets a tool page at `/<slug>`, served while
 the list has the platform and 404 otherwise (`docs/tool_pages.md`, "Страницы
 площадок").
 
+### The demo torrent (`DEMO_MAGNET`)
+
+The code names no demo: what it plays comes from the deployment values.
+
+| Variable | Default | What it gives |
+|---|---|---|
+| `DEMO_MAGNET` | empty | the demo torrent: the "Try the demo" button (the menu's default), its sign-in exemption, the torrent of the `/embed/example` pages and of the webtor-cli card on the home page |
+| `DEMO_TORRENT` | empty | the address of that torrent's `.torrent` file, for the `torrent_url` embed example |
+| `DEMO_FILE` | empty | a file in that torrent as the embed SDK's `path` takes it (`/<name>.mp4`), for the `path` and `pwd_with_file` embed examples and the card's "launched vlc" line |
+| `DEMO_IMDB_ID` | empty | the IMDb id of that torrent's film, for the `imdb` embed example |
+
+Without `DEMO_MAGNET` (and without `DEMO_EXAMPLES`) there is no demo button,
+`/embed/example` answers 404 and the card shows the command with a placeholder;
+an embed example whose own value is empty is not listed and answers 404. At
+start web-ui logs which examples are off and why: `embed examples: off,
+DEMO_MAGNET is empty`, `embed examples: on, but path (DEMO_FILE is empty), …
+off` or `embed examples: on`.
+
 ### Demo menu (`DEMO_EXAMPLES`)
 
 `DEMO_EXAMPLES` (empty by default) turns "Try the demo" into a split button:
@@ -279,7 +297,8 @@ What is shown follows the dependencies: a `torrent` always; a `page` or a
 `file` only with `LINKS`; a `post` only with `LINKS` and while the site names
 its platform (`LINK_PLATFORMS_FILE`, live: a platform turned off takes its
 post with it), labelled from the list. One item left is the one button it
-always was; none is the `DEMO_MAGNET` torrent, as without the variable. Each
+always was; none is the `DEMO_MAGNET` torrent, as without the variable, and
+with no `DEMO_MAGNET` either there is no demo at all. Each
 item is a form posting to `/` like the field, so a guest adds it to their own
 session and opens it under `RESOURCE_LINKS_REQUIRE_SIGN_IN`; only
 `DEMO_MAGNET` is exempt from the sign-in by hash. No demo item's page shows
