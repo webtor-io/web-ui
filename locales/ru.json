@@ -728,7 +728,6 @@
     "vault.storeInVault": "Сохранить в Vault",
     "vault.cancel": "Отмена",
     "vault.alreadyStored": "Это уже в Vault и останется доступным.",
-    "vault.storedByOthers": "Уже хранится в Vault. Ваш вклад добавит его в «Мой Vault» и сохранит, даже если другие уберут свои.",
     "vault.pledgeSuccess": "Файлы отправлены в Vault и скоро будут сохранены.",
     "vault.gotIt": "Понятно!",
     "vault.removePledge": "Убрать из Vault",

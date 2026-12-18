@@ -318,27 +318,37 @@ deploy of web-ui PR #177 (start a window after it: earlier events have no
 `stored` and would read as failed reads): whether the page found the resource already in Vault when it was
 rendered (`GetData.VaultStored`, `handlers/resource`).
 
-- `stored=1`: the Vault row is vaulted or funded — the badge next to the
-  button said "Stored in Vault" or "Vaulting N%" (ru «Хранится в Vault»,
-  «Сохраняется N%»). A vaulted row whose pledges are gone (expiring) is `1`
-  too: the badge says stored.
+- `stored=1`: the Vault row is vaulted or funded. A vaulted row whose
+  pledges are gone (expiring) is `1` too.
 - `stored=0`: no row, or neither.
 - no `stored`: nothing was read — no Vault on the instance, or the read
   failed. Not a `0`.
 
-The read is the one the status badge makes for every viewer
-(`prepareInitialStatus`), anonymous ones included: no read of its own.
-"At render": a page left open while someone else pledges keeps its value.
-The status hint's link shows only on states with pieces nobody has, which a
-funded resource never reaches, so its `stored` is `0` but for a page that
-was rendered stored and lost its funding before the click.
-`vault-supporting-clicked` (the viewer's own pledge holds it) has none.
+`stored` is the resource's fact at render, whoever the viewer: the row as
+the page's status read it (`prepareInitialStatus`, anonymous viewers
+included), not what the viewer was shown. Until 2026-12-18 the two were the
+same: the badge next to the button said "Stored in Vault" or "Vaulting N%"
+(ru «Хранится в Vault», «Сохраняется N%») to every viewer, and the modal
+said "Already stored in Vault…" (`vault.storedByOthers`) to a signed-in one
+without a pledge on a vaulted, funded row. Since the deploy of the owner's
+2026-12-18 decision (`docs/vault.md` "Vault's word only to the resource's
+pledgers") a viewer without a pledge of their own is shown a stored resource
+as "Cached" / «В кэше», one being saved as the seeder's own status, and no
+line in the modal. That is nearly everyone who sends these three events;
+the exception is a viewer whose own pledge lost its funding, who sees
+Vault's states as before. So from that deploy `stored=1` no longer means
+"the badge said Stored in Vault": read the UX audit M2 numbers (C+D,
+2026-12-13) in two windows, before and after it, never across it.
 
-The modal says "Already stored in Vault…" (`vault.storedByOthers`) on a
-narrower set than `stored=1`: vaulted and funded, no pledge of the viewer's
-(`docs/vault.md` "Stored by other people's pledges"). Its share of the
-confirms is not separable from the events alone. `event_data` filtered by
-the same window, as above:
+"At render": a page left open while someone else pledges keeps its value.
+The status hint's link shows only on states with pieces nobody has. Until
+2026-12-18 a funded resource never reached them, so its `stored` was `0` but
+for a page rendered stored that lost its funding before the click. Since
+then a viewer without a pledge of their own is shown a resource being saved
+as the seeder's status, pieces nobody has included, so the link's `stored`
+can be `1` there too: someone else's pledge is saving it.
+`vault-supporting-clicked` (the viewer's own pledge holds it) has none.
+`event_data` filtered by the same window, as above:
 
 ```sql
 WITH ev AS MATERIALIZED (

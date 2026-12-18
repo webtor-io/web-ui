@@ -126,16 +126,23 @@ func TestPrivateRefusalPage(t *testing.T) {
 		}
 	})
 
+	// The kept copy is said only to a viewer with a pledge of their own on
+	// it (owner, 2026-12-18): to anyone else it would say that someone else
+	// stored the torrent.
 	t.Run("signed in without a record, kept in Vault", func(t *testing.T) {
 		db := pgtest.Start(t)
+		viewer, other := newUploadPageUser(t, db), newUploadPageUser(t, db)
 		// Pledged, not stored yet: nothing is kept.
-		res := &vaultModels.Resource{ResourceID: privHash, RequiredVP: 1, Name: "probe"}
+		res := &vaultModels.Resource{ResourceID: privHash, RequiredVP: 1, FundedVP: 1, Funded: true, Name: "probe"}
 		if _, err := db.Model(res).Insert(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount) VALUES (?, ?, 1)`, privHash, other); err != nil {
 			t.Fatal(err)
 		}
 		answer(http.StatusForbidden, `{"error":"x","code":"private_torrent","reason":"no_record"}`)
 		v := vault.New(cli.NewContext(cli.NewApp(), flag.NewFlagSet("v", flag.ContinueOnError), nil), &vault.Api{}, nil, nil, pgtest.CS(t, db), nil)
-		r := newResourceRouterAs(t, restAPI, v, user)
+		r := newResourceRouterAs(t, restAPI, v, &models.User{UserID: viewer})
 		if body := refused(t, getPage(r, "")); !strings.Contains(body, "[upload=true][vault=false]") {
 			t.Errorf("not vaulted yet: body %q", body)
 		}
@@ -143,8 +150,22 @@ func TestPrivateRefusalPage(t *testing.T) {
 		if _, err := db.Model(res).WherePK().Column("vaulted").Update(); err != nil {
 			t.Fatal(err)
 		}
+		if body := refused(t, getPage(r, "")); !strings.Contains(body, "[upload=true][vault=false]") {
+			t.Errorf("vaulted by someone else's pledge: body %q, want no kept copy", body)
+		}
+		// The viewer's own, funded or not.
+		if _, err := db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 1, false)`, privHash, viewer); err != nil {
+			t.Fatal(err)
+		}
 		if body := refused(t, getPage(r, "")); !strings.Contains(body, "[upload=true][vault=true]") {
-			t.Errorf("vaulted: body %q, want the kept copy", body)
+			t.Errorf("vaulted, a pledge of the viewer's: body %q, want the kept copy", body)
+		}
+		// A pledge of the viewer's on a copy not kept (yet, or any more).
+		if _, err := db.Exec(`UPDATE vault.resource SET vaulted = false WHERE resource_id = ?`, privHash); err != nil {
+			t.Fatal(err)
+		}
+		if body := refused(t, getPage(r, "")); !strings.Contains(body, "[upload=true][vault=false]") {
+			t.Errorf("not vaulted, a pledge of the viewer's: body %q, want no kept copy", body)
 		}
 	})
 
@@ -153,7 +174,7 @@ func TestPrivateRefusalPage(t *testing.T) {
 		// here because this router has no database for a signed-in page.
 		answer(http.StatusOK, `{"id":"`+privHash+`","name":"probe","private":true}`)
 		rec := getPage(anon, "")
-		if rec.Code != http.StatusOK || rec.Body.String() != "[resource][name=probe][movie=][upload=][uname=][unknown=][unpaid=][incomplete=][required=][pledgeEmpty=][pledgeIncomplete=][storedByOthers=][stored=][demo=][collect=]" {
+		if rec.Code != http.StatusOK || rec.Body.String() != "[resource][name=probe][movie=][upload=][uname=][unknown=][unpaid=][incomplete=][required=][pledgeEmpty=][pledgeIncomplete=][pledgeStatus=][stored=][demo=][collect=]" {
 			t.Fatalf("status %d body %q, want the resource page", rec.Code, rec.Body.String())
 		}
 		if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {

@@ -16,8 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	uuid "github.com/satori/go.uuid"
 	"github.com/urfave/cli"
+	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
@@ -33,67 +35,72 @@ import (
 // UX audit M2 (owner, 2026-12-13): on a resource other people's pledges
 // already keep in Vault, "In Vault" stood next to "Save to Vault", and the
 // click -- the viewer's own pledge, the full RequiredVP, frozen for a day --
-// read as a no-op or as the way to watch it. The badge now says the
-// resource's state ("Stored in Vault"), the modal says what the pledge adds
-// before the click, and the three Save to Vault events say whether the
-// resource was already stored when the page was rendered.
+// read as a no-op or as the way to watch it. The badge says the resource's
+// state ("Stored in Vault"), and the three Save to Vault events say whether
+// the resource was already stored when the page was rendered. On 2026-12-18
+// the owner took back what of that a viewer without a pledge of their own is
+// told: the badge says Vault only to the resource's pledgers (vaultShown),
+// and the modal's "Already stored in Vault... even if others remove theirs"
+// is gone -- it said that someone else stored it.
 
-const storedLineEn = "Already stored in Vault. Your pledge adds it to My Vault and keeps it there even if others remove theirs."
-
-var storedLineRu = template.HTMLEscapeString("Уже хранится в Vault. Ваш вклад добавит его в «Мой Vault» и сохранит, даже если другие уберут свои.")
-
-// The line is true only of a resource stored now, by others' pledges, none
-// of them the viewer's: not while it is still being saved (funded, not
-// vaulted: "already stored" would be false), not once no pledge holds it
-// (vaulted, not funded: "even if others remove theirs" would be), not with
-// a pledge of the viewer's (it is in their Vault already).
-func TestStoredByOthers(t *testing.T) {
-	mine := &vaultModels.Pledge{Funded: false}
-	for _, c := range []struct {
-		name string
-		r    *vaultModels.Resource
-		mine *vaultModels.Pledge
-		want bool
+// The modal says nothing of the resource in Vault to a viewer without a
+// pledge of their own on it: the plain form, whoever else keeps it, and the
+// form too on the success URL, which anyone can type. Over a pledge of the
+// viewer's, funded or not, the saved view as before.
+func TestPledgeModalSaysNothingOfOthers(t *testing.T) {
+	db := pgtest.Start(t)
+	pgCS := pgtest.CS(t, db)
+	o, other := newUploadPageUser(t, db), newUploadPageUser(t, db)
+	if _, err := db.Exec(`INSERT INTO vault.user_vp (user_id, total) VALUES (?, NULL)`, o); err != nil {
+		t.Fatal(err)
+	}
+	_, v := pledgeVault(t, pgCS)
+	h := &Handler{vault: v}
+	tr := intentFuncs(t)["t"].(func(string, string) string)
+	stored, saved := tr("en", "vault.alreadyStored"), tr("en", "vault.pledgeSuccess")
+	const form, success = "?pledge-form=true", "?from=/vault/add&status=success"
+	for n, c := range []struct {
+		name                 string
+		funded, vaulted, row bool
+		// mine: the viewer's own pledge, "" none, else "funded" or
+		// "unfunded"; someone else's holds every funded row.
+		mine, query string
+		has, hasNot []string
 	}{
-		{"stored by others", &vaultModels.Resource{Funded: true, Vaulted: true}, nil, true},
-		{"stored, a pledge of mine", &vaultModels.Resource{Funded: true, Vaulted: true}, mine, false},
-		{"being saved", &vaultModels.Resource{Funded: true}, nil, false},
-		{"stored, no pledge holds it", &vaultModels.Resource{Vaulted: true, Expired: true}, nil, false},
-		{"not funded", &vaultModels.Resource{}, nil, false},
-		{"no row", nil, nil, false},
+		{"stored by others", true, true, true, "", form, []string{storeForm}, []string{stored, saved, "Already stored"}},
+		{"stored by others, the success URL", true, true, true, "", success, []string{storeForm}, []string{stored, saved, "Already stored"}},
+		{"being saved by others, the success URL", true, false, true, "", success, []string{storeForm}, []string{stored, saved}},
+		{"no row, the success URL", false, false, false, "", success, []string{storeForm}, []string{stored, saved}},
+		{"stored, my pledge", true, true, true, "funded", form, []string{stored}, []string{storeForm}},
+		{"just saved, the success URL", true, false, true, "funded", success, []string{saved}, []string{storeForm}},
+		{"my unfunded pledge, the success URL", false, false, true, "unfunded", success, []string{saved}, []string{storeForm}},
 	} {
-		if got := storedByOthers(c.r, c.mine); got != c.want {
-			t.Errorf("%s: %v, want %v", c.name, got, c.want)
-		}
-	}
-}
-
-// Before the click: the line, above the Store button, wherever that button
-// is, and without it, next to "not enough points" (an upgrade is not needed
-// to keep what is already kept); not after the viewer's own pledge, not for a
-// resource not stored.
-func TestVaultModalSaysStoredByOthers(t *testing.T) {
-	stored := func(available *float64) *VaultPledgeAddForm {
-		f := addForm(available)
-		f.StoredByOthers = true
-		return f
-	}
-	checkModal(t, vaultModal(t), []modalCase{
-		{"stored by others", &GetData{VaultPledgeAddForm: stored(f64(250))}, []string{storedLineEn, storeForm}, nil, [2]string{storedLineEn, storeForm}},
-		{"stored by others, unlimited points", &GetData{VaultPledgeAddForm: stored(nil)}, []string{storedLineEn, storeForm}, nil, [2]string{storedLineEn, storeForm}},
-		{"stored by others, not enough points", &GetData{VaultPledgeAddForm: stored(f64(50))}, []string{storedLineEn}, []string{storeForm}, [2]string{}},
-		{"my pledge", &GetData{VaultPledgeAddForm: &VaultPledgeAddForm{Funded: true, Vaulted: true, FreezePeriod: freezePeriod, ResourceID: intentHash}},
-			[]string{removeAsk}, []string{storedLineEn}, [2]string{}},
-		{"not stored", &GetData{VaultPledgeAddForm: addForm(f64(250))}, []string{storeForm}, []string{storedLineEn, "Already stored"}, [2]string{}},
-	})
-	if out := renderModal(t, vaultModal(t), "ru", &GetData{VaultPledgeAddForm: stored(f64(250))}); !strings.Contains(out, storedLineRu) {
-		t.Errorf("ru: no %q:\n%s", storedLineRu, out)
-	}
-	for _, lang := range allLangs {
-		out := renderModal(t, vaultModal(t), lang, &GetData{VaultPledgeAddForm: stored(f64(250))})
-		if strings.Contains(out, "vault.storedByOthers") || !strings.Contains(out, "Vault") {
-			t.Errorf("%s: the line is not translated:\n%s", lang, out)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			id := fmt.Sprintf("%040x", 0x5800+n)
+			if c.row {
+				if _, err := db.Exec(`INSERT INTO vault.resource (resource_id, required_vp, funded_vp, funded, vaulted, name) VALUES (?, 2, ?, ?, ?, 'n')`,
+					id, map[bool]int{true: 2}[c.funded], c.funded, c.vaulted); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.funded {
+				if _, err := db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount) VALUES (?, ?, 2)`, id, other); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.mine != "" {
+				if _, err := db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, ?)`, id, o, c.mine == "funded"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gc, _ := gin.CreateTestContext(httptest.NewRecorder())
+			gc.Request = httptest.NewRequest(http.MethodGet, "/"+id+c.query, nil)
+			f, err := h.prepareVaultPledgeAddForm(gc, &GetArgs{ID: id, User: &auth.User{ID: o}}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkModal(t, vaultModal(t), []modalCase{{c.name, &GetData{VaultPledgeAddForm: f}, c.has, c.hasNot, [2]string{}}})
+		})
 	}
 }
 
@@ -234,27 +241,26 @@ func TestVaultEventsSayStored(t *testing.T) {
 	}
 }
 
-// Through the page with a real database: the pledge form a signed-in viewer
-// opens says the resource is stored by others only for a stored, funded row
-// with no pledge of theirs, and the page's `stored` is its Vault read.
-func TestPledgeFormSaysStoredByOthers(t *testing.T) {
+// Through the page with a real database: the page's `stored` is its Vault
+// read, the resource's fact whoever the viewer, and the success URL opens the
+// saved view only over a pledge of the viewer's own.
+func TestPledgeFormPageSaysStored(t *testing.T) {
 	db := pgtest.Start(t)
 	pgCS := pgtest.CS(t, db)
 	o := newUploadPageUser(t, db)
 	if _, err := db.Exec(`INSERT INTO vault.user_vp (user_id, total) VALUES (?, NULL)`, o); err != nil {
 		t.Fatal(err)
 	}
-	const gib = 1 << 30
 	for n, c := range []struct {
-		name                   string
-		funded, vaulted, row   bool
-		mine                   bool
-		storedByOthers, stored string
+		name                 string
+		funded, vaulted, row bool
+		mine                 bool
+		status, stored       string
 	}{
-		{"stored by others", true, true, true, false, "true", "1"},
-		{"stored, a pledge of mine", true, true, true, true, "false", "1"},
-		{"being saved", true, false, true, false, "false", "1"},
-		{"no row", false, false, false, false, "false", "0"},
+		{"stored by others", true, true, true, false, "", "1"},
+		{"stored, a pledge of mine", true, true, true, true, "success", "1"},
+		{"being saved", true, false, true, false, "", "1"},
+		{"no row", false, false, false, false, "", "0"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			id := fmt.Sprintf("%040x", 0x5700+n)
@@ -265,33 +271,40 @@ func TestPledgeFormSaysStoredByOthers(t *testing.T) {
 				}
 			}
 			if c.mine {
-				// The viewer's own pledge, unfunded: the Store form is still
-				// offered, and the resource is in their Vault already.
+				// The viewer's own pledge, unfunded: a pledge row all the
+				// same.
 				if _, err := db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, false)`, id, o); err != nil {
 					t.Fatal(err)
 				}
 			}
-			rest := viewAPI(t, map[string]any{"size": 2 * gib, "files_count": 1, "private": false, "reserved": nil})
-			ru, _ := url.Parse(rest.URL)
-			fs := flag.NewFlagSet("test", flag.ContinueOnError)
-			for _, f := range api.RegisterFlags(nil) {
-				f.Apply(fs)
-			}
-			if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
-				"--rapidapi-host=", "--rapidapi-key="}); err != nil {
-				t.Fatal(err)
-			}
-			cc := cli.NewContext(cli.NewApp(), fs, nil)
-			v := vault.New(cc, &vault.Api{}, claims.New(nil, nil, nil), http.DefaultClient, pgCS, api.New(cc, http.DefaultClient))
+			rest, v := pledgeVault(t, pgCS)
 			r := newResourceRouterPG(t, rest, v, &models.User{UserID: o}, pgCS)
 			w := httptest.NewRecorder()
-			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/"+id+"?pledge-form=true", nil))
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/"+id+"?from=/vault/add&status=success", nil))
 			if w.Code != http.StatusOK {
 				t.Fatalf("status %d, body %q", w.Code, w.Body.String())
 			}
-			if want := "[storedByOthers=" + c.storedByOthers + "][stored=" + c.stored + "]"; !strings.Contains(w.Body.String(), want) {
+			if want := "[pledgeStatus=" + c.status + "][stored=" + c.stored + "]"; !strings.Contains(w.Body.String(), want) {
 				t.Errorf("body %q, want %s", w.Body.String(), want)
 			}
 		})
 	}
+}
+
+// pledgeVault is a Vault on pg whose rest-api (rest) has every resource at
+// 2 GiB, one file: a pledge's 2 VP.
+func pledgeVault(t *testing.T, pg *cs.PG) (*httptest.Server, *vault.Vault) {
+	t.Helper()
+	rest := viewAPI(t, map[string]any{"size": 2 << 30, "files_count": 1, "private": false, "reserved": nil})
+	ru, _ := url.Parse(rest.URL)
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	for _, f := range api.RegisterFlags(nil) {
+		f.Apply(fs)
+	}
+	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
+		"--rapidapi-host=", "--rapidapi-key="}); err != nil {
+		t.Fatal(err)
+	}
+	cc := cli.NewContext(cli.NewApp(), fs, nil)
+	return rest, vault.New(cc, &vault.Api{}, claims.New(nil, nil, nil), http.DefaultClient, pg, api.New(cc, http.DefaultClient))
 }

@@ -728,7 +728,6 @@
     "vault.storeInVault": "Zapisz w Vault",
     "vault.cancel": "Anuluj",
     "vault.alreadyStored": "To już jest w Vault i pozostanie dostępne.",
-    "vault.storedByOthers": "Już przechowywane w Vault. Twoje zobowiązanie doda je do „Mój Vault” i utrzyma je tam, nawet jeśli inni wycofają swoje.",
     "vault.pledgeSuccess": "Twoje zobowiązanie zostało zarejestrowane i pliki zostaną wkrótce zapisane w Vault.",
     "vault.gotIt": "Rozumiem!",
     "vault.removePledge": "Wycofaj zobowiązanie",

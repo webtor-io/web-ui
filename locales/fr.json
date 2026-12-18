@@ -706,7 +706,6 @@
     "vault.storeInVault": "Stocker dans Vault",
     "vault.cancel": "Annuler",
     "vault.alreadyStored": "C'est déjà dans Vault et restera disponible.",
-    "vault.storedByOthers": "Déjà conservé dans Vault. Votre engagement l'ajoute à « Mon Vault » et l'y garde même si d'autres retirent les leurs.",
     "vault.pledgeSuccess": "Votre engagement a été enregistré avec succès et les fichiers seront bientôt sauvegardés dans Vault.",
     "vault.gotIt": "Compris !",
     "vault.removePledge": "Retirer l'engagement",

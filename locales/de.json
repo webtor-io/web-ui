@@ -706,7 +706,6 @@
     "vault.storeInVault": "Im Vault speichern",
     "vault.cancel": "Abbrechen",
     "vault.alreadyStored": "Das ist bereits im Vault und bleibt verfügbar.",
-    "vault.storedByOthers": "Wird bereits im Vault aufbewahrt. Mit deiner Zusage kommt es in „Mein Vault“ und bleibt dort, auch wenn andere ihre entfernen.",
     "vault.pledgeSuccess": "Deine Zusage wurde erfolgreich registriert und die Dateien werden bald im Vault gespeichert.",
     "vault.gotIt": "Verstanden!",
     "vault.removePledge": "Zusage entfernen",

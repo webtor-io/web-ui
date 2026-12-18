@@ -35,9 +35,6 @@ type VaultPledgeAddForm struct {
 	// button.
 	UploadEmpty      bool
 	UploadIncomplete bool
-	// StoredByOthers: the modal says, before the click, that the resource is
-	// already stored and what the viewer's own pledge adds (storedByOthers).
-	StoredByOthers bool
 }
 
 // Link: the pledge is a link's, whose modal says what its Vault copy is
@@ -57,16 +54,6 @@ func uploadPledgeState(r *ra.ResourceResponse) (empty, incomplete bool) {
 		return true, false
 	}
 	return false, r.Reserved != nil && *r.Reserved > r.Size
-}
-
-// storedByOthers: r is stored in Vault now, held by other people's pledges,
-// and the viewer has none on it (mine) -- the only state in which
-// vault.storedByOthers is true. Not while it is still being saved (funded,
-// not vaulted: "already stored" would be false), not once no pledge holds it
-// (vaulted, not funded: "even if others remove theirs" would be), not with a
-// pledge of the viewer's, funded or not (it is in their Vault already).
-func storedByOthers(r *vaultModels.Resource, mine *vaultModels.Pledge) bool {
-	return r != nil && r.Vaulted && r.Funded && mine == nil
 }
 
 type VaultButton struct {
@@ -114,40 +101,35 @@ func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, priva
 		return nil, errors.Wrap(err, "failed to get vault resource")
 	}
 
+	// The viewer's own pledge, read whenever there is a row: only over one,
+	// funded or not, does the modal say anything of the resource in Vault
+	// (the saved view). Anyone else gets the plain form, whoever else keeps
+	// it (owner, 2026-12-18; vaultShown).
+	var pledge *vaultModels.Pledge
 	if resource != nil {
 		// What the pledge compares the points with (CreatePledge), so the
 		// modal says the same. An upload's row has it from after its seal.
 		vaultForm.Required = resource.RequiredVP
+		vaultForm.Vaulted = resource.Vaulted
 
-		// Check if resource is vaulted
-		if resource.Vaulted {
-			vaultForm.Vaulted = true
+		pledge, err = s.vault.GetPledge(ctx, args.User, resource)
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to get user pledge")
 		}
-
-		// Check if user is funding this torrent
-		if resource.Funded {
-			pledge, err := s.vault.GetPledge(ctx, args.User, resource)
-			if err != nil {
-				return nil, errors.Wrap(err, "failed to get user pledge")
-			}
-
-			if pledge != nil && pledge.Funded {
-				vaultForm.Funded = true
-			}
-			if pledge != nil {
-				vaultForm.FrozenFor = s.vault.FrozenFor(pledge)
-			}
-			vaultForm.StoredByOthers = storedByOthers(resource, pledge)
+		if pledge != nil {
+			vaultForm.Funded = resource.Funded && pledge.Funded
+			vaultForm.FrozenFor = s.vault.FrozenFor(pledge)
 		}
 	}
 
-	// Handle redirect from vault handler
+	// Handle redirect from vault handler. Success only over a pledge of the
+	// viewer's: the query alone is anyone's to type.
 	if c.Query("from") == "/vault/add" {
 		status := c.Query("status")
 		if status == "error" {
 			vaultForm.Status = "error"
 			vaultForm.ErrKey = c.Query("err")
-		} else if status == "success" {
+		} else if status == "success" && pledge != nil {
 			vaultForm.Status = "success"
 		}
 	}

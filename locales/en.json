@@ -837,7 +837,7 @@
         "one": "{{.Done}} of {{.Total}} piece on the server",
         "other": "{{.Done}} of {{.Total}} pieces on the server"
     },
-    "@resource.status.vaulted": "Status badge on the resource page (and on a link's Vault copy whose date is not known): the torrent is stored in Vault, by anyone's pledges, not necessarily this user's. It stands next to the Save to Vault button (vault.keepAvailable), so it names the torrent's state, 'Stored in Vault' (kept there), and must not read as the user's action or its result: not 'Saved' (vault.supporting, the button once the user's own pledge holds it) and not a bare 'In Vault'. The Vault dashboard's rows say vault.pledges.saved instead. Keep Vault untranslated.",
+    "@resource.status.vaulted": "Status badge on the resource page (and on a link's Vault copy whose date is not known): the torrent is stored in Vault. Shown only to a user with a pledge of their own on it, funded or not (anyone else sees resource.status.cached, the cache). It stands next to the Save to Vault button (vault.keepAvailable), so it names the torrent's state, 'Stored in Vault' (kept there), and must not read as the user's action or its result: not 'Saved' (vault.supporting, the button once the user's own pledge holds it) and not a bare 'In Vault'. The Vault dashboard's rows say vault.pledges.saved instead. Keep Vault untranslated.",
     "vault.supporting": "Saved to Vault",
     "vault.keepAvailable": "Save to Vault",
     "vault.error": "Unfortunately, your pledge could not be saved due to an error:",
@@ -855,8 +855,6 @@
     "vault.storeInVault": "Store in Vault",
     "vault.cancel": "Cancel",
     "vault.alreadyStored": "It is already in the Vault and will be kept available.",
-    "vault.storedByOthers": "Already stored in Vault. Your pledge adds it to My Vault and keeps it there even if others remove theirs.",
-    "@vault.storedByOthers": "Save to Vault modal, above the Store button, when the resource is already stored in Vault by other people's pledges and the user has none on it. The click is the user's own pledge (the full VP, frozen): it adds the resource to My Vault (vault.dashboard.title, quoted the way your language quotes a section name) and keeps it stored even if the others remove their pledges (theirs = their pledges). 'Already stored' is the resource's state, as resource.status.vaulted says it, not the user's action. Say 'it', never 'torrent': the same modal saves the user's own files. Vault is a brand name.",
     "vault.pledgeSuccess": "Your pledge has been successfully registered and the files will be saved in the Vault soon.",
     "vault.gotIt": "Got it!",
     "vault.removePledge": "Remove Pledge",

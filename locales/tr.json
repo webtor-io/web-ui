@@ -706,7 +706,6 @@
     "vault.storeInVault": "Vault'ta sakla",
     "vault.cancel": "İptal",
     "vault.alreadyStored": "Zaten Vault'ta ve kullanılabilir tutulacak.",
-    "vault.storedByOthers": "Zaten Vault'ta saklanıyor. Taahhüdün onu “Vault'um” bölümüne ekler ve başkaları kendi taahhütlerini kaldırsa bile orada tutar.",
     "vault.pledgeSuccess": "Taahhüdün başarıyla kaydedildi ve dosyalar yakında Vault'a kaydedilecek.",
     "vault.gotIt": "Anladım!",
     "vault.removePledge": "Taahhüdü kaldır",
