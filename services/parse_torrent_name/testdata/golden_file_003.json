@@ -1,11 +1,11 @@
 {
-  "input": "The Tin Lamp Society S08E06 HDTV XviD-LOL [eztv]",
+  "input": "The Tin Lamp Society S08E06 HDTV XviD-LOL [grpzv]",
   "want": {
     "title": "The Tin Lamp Society",
     "season": 8,
     "episode": 6,
     "quality": "HDTV",
     "codec": "xvid",
-    "group": "LOL [eztv]"
+    "group": "LOL [grpzv]"
   }
 }

@@ -142,8 +142,8 @@ func TestDefaultChips_PerLocaleCoverage(t *testing.T) {
 }
 
 func TestShortHash_StableAndHex(t *testing.T) {
-	a := shortHash("Интерстеллар")
-	b := shortHash("Интерстеллар")
+	a := shortHash("Звёздный причал")
+	b := shortHash("Звёздный причал")
 	if a != b {
 		t.Fatalf("hash not stable: %q vs %q", a, b)
 	}

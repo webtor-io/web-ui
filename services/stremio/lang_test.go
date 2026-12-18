@@ -94,7 +94,7 @@ func TestSortVaultFirstByResolution(t *testing.T) {
 
 // TestExtractLanguagesOnTrackerTitles uses titles as they actually arrive
 // from a Russian tracker. Found in production: a user whose preferred
-// language is Russian got a rutracker release filtered out of their Stremio
+// language is Russian got a Russian tracker release filtered out of their Stremio
 // list, because the title was transliterated English and carried no "rus"
 // token — only "AVO".
 func TestExtractLanguagesOnTrackerTitles(t *testing.T) {
@@ -114,7 +114,7 @@ func TestExtractLanguagesOnTrackerTitles(t *testing.T) {
 	}{
 		// The exact title from the production check.
 		{title: "Glass Orchard / S1E1-62 of 62 [2008-2013, BDRip 720p] AVO ( «Goblin» )", want: "Russian"},
-		{title: "Cistern / S3E1-6 of 10 [2026, WEB-DL] MVO (LostFilm) + Original", want: "Russian"},
+		{title: "Cistern / S3E1-6 of 10 [2026, WEB-DL] MVO (DubHouse) + Original", want: "Russian"},
 		{title: "Some.Release.2024.1080p.DVO", want: "Russian"},
 		// Cyrillic anywhere is the tag by itself.
 		{title: "Стеклянный сад / Glass Orchard [S01-05] BDRemux 1080p", want: "Russian"},

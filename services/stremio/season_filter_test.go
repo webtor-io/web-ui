@@ -31,7 +31,7 @@ func TestMatchesRequestedSeason(t *testing.T) {
 		// Two-digit seasons must not be truncated.
 		{"Long Show S10E02", 10, true},
 		{"Long Show S10E02", 1, false},
-		// Number-first word order — what RuTor, Kinozal and NNM-Club use.
+		// Number-first word order — what several Russian trackers use.
 		// Every one of these passed the filter before the pattern existed.
 		{"Жестянщик / The Tinsmith [3 сезон: 1-8 серии из 8] (2023)", 3, true},
 		{"Жестянщик / The Tinsmith [3 сезон: 1-8 серии из 8] (2023)", 1, false},
@@ -70,12 +70,12 @@ func TestMatchesRequestedSeasonOnRealTitles(t *testing.T) {
 		title string
 		want  bool
 	}{
-		{"Cistern / S1E1-10 of 10 [2023, HDR10+, Dolby Vision, WEB-DL 2160p] [Hybrid] Dub + 3 x MVO (LostFilm, HDRezka, TVShows) + Original + Sub (Rus, Ukr, Eng)", false},
+		{"Cistern / S1E1-10 of 10 [2023, HDR10+, Dolby Vision, WEB-DL 2160p] [Hybrid] Dub + 3 x MVO (DubHouse, VoiceLab, TVShows) + Original + Sub (Rus, Ukr, Eng)", false},
 		{"Cistern / S1E1-10 of 10 [2023, WEB-DL 1080p] Dub + Original + Sub (Rus, Eng, Heb, Ukr)", false},
-		{"Cistern / S2E1-10 of 10 [2024, Dolby Vision, HDR10+, WEB-DL 2160p] 7 x MVO (HDRezka, NewComers, LostFilm) + 2 x Ukr + Original", false},
+		{"Cistern / S2E1-10 of 10 [2024, Dolby Vision, HDR10+, WEB-DL 2160p] 7 x MVO (VoiceLab, NewComers, DubHouse) + 2 x Ukr + Original", false},
 		{"Cistern / S2E1-10 of 10 [2024, WEB-DL 720p] 7 x MVO + VO + Original + Sub (Rus, Eng)", false},
-		{"Cistern / S3E1-6 of 10 [2026, HDR10, HDR10+, Dolby Vision, WEB-DL 2160p] MVO (HDRezka Studio) + Original + Sub (Rus, Ukr, Eng, Heb)", true},
-		{"Cistern / S3E1-6 of 10 [2026, WEB-DL 1080p] MVO (HDRezka Studio) + Original + Sub (Rus, Ukr, Eng, Heb)", true},
+		{"Cistern / S3E1-6 of 10 [2026, HDR10, HDR10+, Dolby Vision, WEB-DL 2160p] MVO (VoiceLab Studio) + Original + Sub (Rus, Ukr, Eng, Heb)", true},
+		{"Cistern / S3E1-6 of 10 [2026, WEB-DL 1080p] MVO (VoiceLab Studio) + Original + Sub (Rus, Ukr, Eng, Heb)", true},
 		{"Цистерна / Резервуар / Cistern [S03E01-06 of 10] (2026) WEB-DL 1080p | HDrezka Studio", true},
 		{"Цистерна / Резервуар / Cistern [S01] (2023) WEB-DL 1080p-Невафильм", false},
 		{"Цистерна / Резервуар / Cistern [S02] (2024) UHD WEB-DL 2160p | 4K | HDR10+ | Dolby Vision Profile 8 | P, L", false},

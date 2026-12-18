@@ -1,11 +1,11 @@
 {
-  "input": "North Yard S18E05 HDTV x264-KILLERS [eztv]",
+  "input": "North Yard S18E05 HDTV x264-KILLERS [grpzv]",
   "want": {
     "title": "North Yard",
     "season": 18,
     "episode": 5,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "KILLERS [eztv]"
+    "group": "KILLERS [grpzv]"
   }
 }

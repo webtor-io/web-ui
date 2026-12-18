@@ -48,8 +48,8 @@ func TestIsGarbageTitle(t *testing.T) {
 		// flagged — H2 was dropped because it false-positived "M",
 		// "Up", "Ali", "Saw" etc. Tail-loss accepted; these strings
 		// appear in <1% of corpus and the Group field in the parser
-		// strips most ETRG/RARBG/YIFY suffixes upstream anyway.)
-		{"etrg", false, "release-group salt (intentional FN, H2 dropped)"},
+		// strips most site release-group suffixes upstream anyway.)
+		{"grpe", false, "release-group salt (intentional FN, H2 dropped)"},
 		{"frgo", false, "release-group salt (intentional FN, H2 dropped)"},
 		{"btq", false, "3-char ID (intentional FN, H2 dropped)"},
 	}

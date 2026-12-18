@@ -1,5 +1,5 @@
 {
-  "input": "12.Years.A.Sailor.2013.1080p.BluRay.x264.AC3-ETRG.Sample.mp4",
+  "input": "12.Years.A.Sailor.2013.1080p.BluRay.x264.AC3-GRPE.Sample.mp4",
   "want": {
     "title": "12 Years A Sailor",
     "year": 2013,
@@ -7,7 +7,7 @@
     "quality": "BluRay",
     "codec": "x264",
     "audio": "AC3",
-    "group": "ETRG",
+    "group": "GRPE",
     "container": "mp4",
     "sample": true
   }

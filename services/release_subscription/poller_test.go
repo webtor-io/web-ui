@@ -537,7 +537,7 @@ func TestCollectReadsNamesFromTheRightLines(t *testing.T) {
 		"tt9000001:3:5": {{
 			InfoHash: "AbCdEf",
 			Title:    "The.Kettles.S03E05.1080p.WEB-DL\n👤 42 💾 3.1 GB",
-			Name:     "RuTracker.org\n1080p",
+			Name:     "Tracker.example\n1080p",
 		}},
 	}}
 	p := NewPoller(&fakeStore{}, search, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
@@ -556,7 +556,7 @@ func TestCollectReadsNamesFromTheRightLines(t *testing.T) {
 	if h.Name == nil || *h.Name != "The.Kettles.S03E05.1080p.WEB-DL" {
 		t.Errorf("release name: got %v", h.Name)
 	}
-	if h.SourceName == nil || *h.SourceName != "RuTracker.org" {
+	if h.SourceName == nil || *h.SourceName != "Tracker.example" {
 		t.Errorf("source name: got %v", h.SourceName)
 	}
 	if h.Episode == nil || *h.Episode != 5 {
@@ -978,7 +978,7 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name:        "other",
 			resolutions: []string{"other"},
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "RuTracker.org", Title: "Чайники / The Kettles"},
+				{InfoHash: "aa", Name: "Tracker.example", Title: "Чайники / The Kettles"},
 				{InfoHash: "bb", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p"},
 			},
 			wantHashes: []string{"aa"},
@@ -987,7 +987,7 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name: "language",
 			lang: "ru",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "RuTracker.org", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "aa", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
 				{InfoHash: "bb", Name: "Torrentio", Title: "The.Kettles.S03E05\n🇬🇧 English"},
 			},
 			wantHashes: []string{"aa"},
@@ -999,7 +999,7 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			lang: "en",
 			streams: []stremio.StreamItem{
 				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p.WEB-DL"},
-				{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "bb", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
 				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p\n🇵🇹"},
 			},
 			wantHashes: []string{"aa"},
@@ -1009,8 +1009,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			resolutions: []string{"1080p"},
 			lang:        "ru",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "RuTracker.org\n1080p", Title: "The.Kettles.S03E05.1080p\n🇷🇺 Русский"},
-				{InfoHash: "bb", Name: "RuTracker.org\n720p", Title: "The.Kettles.S03E05.720p\n🇷🇺 Русский"},
+				{InfoHash: "aa", Name: "Tracker.example\n1080p", Title: "The.Kettles.S03E05.1080p\n🇷🇺 Русский"},
+				{InfoHash: "bb", Name: "Tracker.example\n720p", Title: "The.Kettles.S03E05.720p\n🇷🇺 Русский"},
 				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p\n🇬🇧 English"},
 			},
 			wantHashes: []string{"aa"},
@@ -1045,7 +1045,7 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			lang: "ca",
 			streams: []stremio.StreamItem{
 				{InfoHash: "aa", Name: "Torrentio", Title: "The.Kettles.S03E05.1080p"},
-				{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "bb", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
 			},
 			wantHashes: []string{"aa", "bb"},
 		},
@@ -1150,7 +1150,7 @@ func TestWidenedLanguageRuleBaselinesOnce(t *testing.T) {
 			search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
 				"tt9000001:3:5": {
 					{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p.WEB-DL"},
-					{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
+					{InfoHash: "bb", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
 				},
 			}}
 			mail := &fakeMailer{}

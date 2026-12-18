@@ -495,7 +495,7 @@ var fieldParsers = FieldParsers{
 	// "rip by <Name>" Russian release attribution. Aleksan55 SATRip and
 	// similar fan-encoded packs trail every filename with "rip by X",
 	// which otherwise leaks into Title and confuses TMDB/AI matching
-	// ("Партизаны rip by Aleksan55" vs the real show "Партизаны").
+	// ("Лодочники rip by Aleksan55" vs the show title "Лодочники").
 	// Captures the attribution + ripper handle and stores it on RipBy.
 	// Must run AFTER Container so the regex's `\S+` tail doesn't steal
 	// "Aleksan55.mkv" — Container's span trims us back via getAvailable.

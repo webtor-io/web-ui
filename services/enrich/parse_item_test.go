@@ -217,7 +217,7 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// Quality value "BRRip" is the MapTransformer canonical
 			// form for raw "BrRip" (see qualityTransformer).
 			name:           "single-segment movie",
-			path:           "/Halvard (2014) 1080p BrRip H264 - YIFY.mkv",
+			path:           "/Halvard (2014) 1080p BrRip H264 - GRPX.mkv",
 			wantTitle:      "Halvard",
 			wantYear:       2014,
 			wantResolution: "1080p",

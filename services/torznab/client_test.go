@@ -98,8 +98,8 @@ const jackettFeed = `<?xml version="1.0" encoding="UTF-8"?>
 <channel>
   <item>
     <title>The.Lattice.1999.1080p.BluRay.x264</title>
-    <guid>https://jackett.example.com/api/v2.0/indexers/rutracker/results/torznab/123</guid>
-    <link>https://jackett.example.com/dl/rutracker/?jackett_apikey=k&amp;path=abc</link>
+    <guid>https://jackett.example.com/api/v2.0/indexers/tracker/results/torznab/123</guid>
+    <link>https://jackett.example.com/dl/tracker/?jackett_apikey=k&amp;path=abc</link>
     <pubDate>Mon, 02 Jan 2006 15:04:05 -0700</pubDate>
     <size>2147483648</size>
     <torznab:attr name="seeders" value="120"/>

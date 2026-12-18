@@ -29,7 +29,7 @@ func TestAddonValidator_ValidateAddonURL(t *testing.T) {
 		"id": "com.stremio.torrentio.addon",
 		"version": "0.0.15",
 		"name": "Torrentio",
-		"description": "Provides torrent streams from scraped torrent providers. Currently supports YTS(+), EZTV(+), RARBG(+), 1337x(+), ThePirateBay(+), KickassTorrents(+), TorrentGalaxy(+), MagnetDL(+), HorribleSubs(+), NyaaSi(+), TokyoTosho(+), AniDex(+), Rutor(+), Rutracker(+), Comando(+), BluDV(+), Torrent9(+), ilCorSaRoNeRo(+), MejorTorrent(+), Wolfmax4k(+), Cinecalidad(+), BestTorrents(+). To configure providers, RealDebrid/Premiumize/AllDebrid/DebridLink/EasyDebrid/Offcloud/TorBox/Put.io support and other settings visit https://torrentio.strem.fun",
+		"description": "Provides torrent streams from configured sources.",
 		"catalogs": [],
 		"resources": [
 			{
@@ -485,7 +485,7 @@ func TestAddonValidator_RealWorldExample(t *testing.T) {
 		"id": "com.stremio.torrentio.addon",
 		"version": "0.0.15",
 		"name": "Torrentio",
-		"description": "Provides torrent streams from scraped torrent providers. Currently supports YTS(+), EZTV(+), RARBG(+), 1337x(+), ThePirateBay(+), KickassTorrents(+), TorrentGalaxy(+), MagnetDL(+), HorribleSubs(+), NyaaSi(+), TokyoTosho(+), AniDex(+), Rutor(+), Rutracker(+), Comando(+), BluDV(+), Torrent9(+), ilCorSaRoNeRo(+), MejorTorrent(+), Wolfmax4k(+), Cinecalidad(+), BestTorrents(+). To configure providers, RealDebrid/Premiumize/AllDebrid/DebridLink/EasyDebrid/Offcloud/TorBox/Put.io support and other settings visit https://torrentio.strem.fun",
+		"description": "Provides torrent streams from configured sources.",
 		"catalogs": [],
 		"resources": [
 			{

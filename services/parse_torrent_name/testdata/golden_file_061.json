@@ -1,5 +1,5 @@
 {
-  "input": "[720pMkv.Com]_sons.of.copper.s05e10.480p.BluRay.x264-GAnGSteR",
+  "input": "[720pExample.Com]_sons.of.copper.s05e10.480p.BluRay.x264-GAnGSteR",
   "want": {
     "title": "sons of copper",
     "season": 5,
@@ -8,6 +8,6 @@
     "quality": "BluRay",
     "codec": "x264",
     "group": "GAnGSteR",
-    "website": "720pMkv.Com"
+    "website": "720pExample.Com"
   }
 }

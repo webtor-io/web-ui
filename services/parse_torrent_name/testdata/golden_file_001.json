@@ -1,11 +1,11 @@
 {
-  "input": "Halvard (2014) 1080p BrRip H264 - YIFY",
+  "input": "Halvard (2014) 1080p BrRip H264 - GRPX",
   "want": {
     "title": "Halvard",
     "year": 2014,
     "resolution": "1080p",
     "quality": "BRRip",
     "codec": "x264",
-    "group": "YIFY"
+    "group": "GRPX"
   }
 }

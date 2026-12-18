@@ -70,7 +70,7 @@ const torznabFeed = `<?xml version="1.0" encoding="UTF-8"?>
 <channel>
   <item>
     <title>Keeper.of.Lanterns.S05E14.1080p.WEB.rus.eng</title>
-    <guid>https://jackett.example.com/api/v2.0/indexers/rutracker/results/torznab/1</guid>
+    <guid>https://jackett.example.com/api/v2.0/indexers/tracker/results/torznab/1</guid>
     <size>2147483648</size>
     <torznab:attr name="seeders" value="42"/>
     <torznab:attr name="infohash" value="8C4ADBF9EBDC2C31E4B3D01A9E9C5C0F2A1B3C4D"/>
@@ -281,7 +281,7 @@ func TestTorznabStreamBuildQueries(t *testing.T) {
 			wantStructured: true,
 		},
 		{
-			// The real-world shape that started this: rutracker advertises
+			// The real-world shape that started this: a tracker advertises
 			// tv-search with q,season,ep and no imdbid, so everything runs
 			// through the title query — which must still carry the episode.
 			name:           "no imdbid but season/ep: title query carries the episode",
@@ -410,7 +410,7 @@ func TestTorznabStreamNameSurvivesResolutionFilter(t *testing.T) {
 		{"Some.Release.Without.A.Resolution.Token", "other"},
 	} {
 		item := StreamItem{
-			Name:  s.makeStreamName(tn.Result{Title: tt.release, Tracker: "rutracker"}),
+			Name:  s.makeStreamName(tn.Result{Title: tt.release, Tracker: "tracker"}),
 			Title: s.makeStreamTitle(tn.Result{Title: tt.release, Seeders: 10}),
 		}
 		ps := NewPreferredStream(nil, nil, nil, nil)
@@ -561,13 +561,13 @@ func TestTorznabStreamBoundsTorrentDownloads(t *testing.T) {
 // TestStreamNameIsTheTrackersOwnName pins the label a stream row carries.
 // It used to be built out of three sources at once — the caps server title,
 // the slug in the feed URL and the name the result gives itself — which on a
-// single-tracker feed printed "Jackett · rutracker · RuTracker.org".
+// single-tracker feed printed "Jackett · tracker · Tracker.example".
 func TestStreamNameIsTheTrackersOwnName(t *testing.T) {
 	perTracker := NewTorznabStream(nil, models.TorznabIndexer{
 		Name: strp("Jackett"),
-		Url:  "https://jackett.example.com/api/v2.0/indexers/rutracker-ru/results/torznab",
+		Url:  "https://jackett.example.com/api/v2.0/indexers/tracker-ru/results/torznab",
 	}, nil, nil, nil)
-	if got := perTracker.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "RuTracker.org"}); got != "RuTracker.org\n1080p" {
+	if got := perTracker.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "Tracker.example"}); got != "Tracker.example\n1080p" {
 		t.Errorf("name = %q, want the tracker named once, the way it names itself", got)
 	}
 
@@ -576,7 +576,7 @@ func TestStreamNameIsTheTrackersOwnName(t *testing.T) {
 		Name: strp("Jackett"),
 		Url:  "https://jackett.example.com/api/v2.0/indexers/all/results/torznab",
 	}, nil, nil, nil)
-	if got := aggregate.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "NNM-Club"}); got != "NNM-Club\n1080p" {
+	if got := aggregate.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "Other-Tracker"}); got != "Other-Tracker\n1080p" {
 		t.Errorf("name = %q, want the per-result tracker", got)
 	}
 
@@ -602,19 +602,19 @@ func TestLearnTrackerName(t *testing.T) {
 	}{
 		{
 			name:    "one tracker, one name",
-			results: []tn.Result{{Tracker: "RuTracker.org"}, {Tracker: "RuTracker.org"}},
-			want:    "RuTracker.org",
+			results: []tn.Result{{Tracker: "Tracker.example"}, {Tracker: "Tracker.example"}},
+			want:    "Tracker.example",
 		},
 		{
 			// A Jackett "all" endpoint. Naming the indexer after whichever
 			// tracker answered first would relabel the whole row wrongly.
 			name:    "aggregate feed is not named after one of its trackers",
-			results: []tn.Result{{Tracker: "RuTracker.org"}, {Tracker: "NNM-Club"}},
+			results: []tn.Result{{Tracker: "Tracker.example"}, {Tracker: "Other-Tracker"}},
 			want:    "",
 		},
 		{
 			name:    "a feed that tags nothing teaches nothing",
-			results: []tn.Result{{Tracker: "RuTracker.org"}, {Tracker: ""}},
+			results: []tn.Result{{Tracker: "Tracker.example"}, {Tracker: ""}},
 			want:    "",
 		},
 		{
@@ -625,15 +625,15 @@ func TestLearnTrackerName(t *testing.T) {
 		{
 			// Written once: the second search must not touch the database.
 			name:    "already known",
-			stored:  strp("RuTracker.org"),
-			results: []tn.Result{{Tracker: "RuTracker.org"}},
+			stored:  strp("Tracker.example"),
+			results: []tn.Result{{Tracker: "Tracker.example"}},
 			want:    "",
 		},
 		{
 			name:    "renamed upstream",
-			stored:  strp("rutracker"),
-			results: []tn.Result{{Tracker: "RuTracker.org"}},
-			want:    "RuTracker.org",
+			stored:  strp("tracker"),
+			results: []tn.Result{{Tracker: "Tracker.example"}},
+			want:    "Tracker.example",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -776,21 +776,21 @@ func TestIndexerStreamsAreLabelledWT(t *testing.T) {
 	}{
 		{
 			name:     "indexer stream asks about the torrent and is served by webtor",
-			stream:   StreamItem{InfoHash: hash, Name: "Jackett · rutracker\n1080p", FileIdxUnknown: true},
+			stream:   StreamItem{InfoHash: hash, Name: "Jackett · tracker\n1080p", FileIdxUnknown: true},
 			fake:     &fakeAvailability{torrent: &common.CheckAvailabilityResult{ServiceType: models.StreamingBackendTypeWebtor}},
 			wantCall: "torrent",
 			wantMark: "[WT]",
 		},
 		{
 			name:     "a vaulted torrent still gets the cache marker",
-			stream:   StreamItem{InfoHash: hash, Name: "Jackett · rutracker\n1080p", FileIdxUnknown: true},
+			stream:   StreamItem{InfoHash: hash, Name: "Jackett · tracker\n1080p", FileIdxUnknown: true},
 			fake:     &fakeAvailability{torrent: &common.CheckAvailabilityResult{Cached: true, ServiceType: models.StreamingBackendTypeWebtor}},
 			wantCall: "torrent",
 			wantMark: "[⚡WT]",
 		},
 		{
 			name:     "paywalled free user is the case P2P is for",
-			stream:   StreamItem{InfoHash: hash, Name: "Jackett · rutracker\n1080p", FileIdxUnknown: true},
+			stream:   StreamItem{InfoHash: hash, Name: "Jackett · tracker\n1080p", FileIdxUnknown: true},
 			fake:     &fakeAvailability{torrent: nil},
 			wantCall: "torrent",
 			wantMark: "[P2P]",

@@ -68,7 +68,7 @@ func TestFilterStreamsByLanguageFiltersOnADetectableLanguage(t *testing.T) {
 // reads, Cyrillic, or a flag it cannot read -- is not untagged.
 func TestEnglishKeepsUntaggedReleases(t *testing.T) {
 	streams := []StreamItem{
-		stream("aa", "The.Kettles.S03E05.1080p.WEB\n👤 330 💾 1.2 GB ⚙️ ThePirateBay"),
+		stream("aa", "The.Kettles.S03E05.1080p.WEB\n👤 330 💾 1.2 GB ⚙️ SourceA"),
 		stream("bb", "The.Kettles.S03E05\n🇬🇧 / 🇮🇹"),
 		stream("cc", "The.Kettles.S03E05\n🇷🇺 Русский"),
 		stream("dd", "Чайники S03E05 1080p"),

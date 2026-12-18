@@ -1,5 +1,5 @@
 {
-  "input": "Into.The.Drift.2014.1080p.WEB-DL.AAC2.0.H264-RARBG",
+  "input": "Into.The.Drift.2014.1080p.WEB-DL.AAC2.0.H264-GRP",
   "want": {
     "title": "Into The Drift",
     "year": 2014,
@@ -7,6 +7,6 @@
     "quality": "WEB-DL",
     "codec": "x264",
     "audio": "AAC2.0",
-    "group": "RARBG"
+    "group": "GRP"
   }
 }

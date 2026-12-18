@@ -1,12 +1,12 @@
 {
-  "input": "Marigold.2014.HC.HDRip.XViD.AC3-juggs[ETRG]",
+  "input": "Marigold.2014.HC.HDRip.XViD.AC3-juggs[GRPE]",
   "want": {
     "title": "Marigold",
     "year": 2014,
     "quality": "HDRip",
     "codec": "xvid",
     "audio": "AC3",
-    "group": "juggs[ETRG]",
+    "group": "juggs[GRPE]",
     "hardcoded": true
   }
 }

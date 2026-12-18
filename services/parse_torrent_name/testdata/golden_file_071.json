@@ -1,5 +1,5 @@
 {
-  "input": "The.Foreman.2016.UNRATED.720p.BRRip.x264.AAC-ETRG",
+  "input": "The.Foreman.2016.UNRATED.720p.BRRip.x264.AAC-GRPE",
   "want": {
     "title": "The Foreman",
     "year": 2016,
@@ -7,7 +7,7 @@
     "quality": "BRRip",
     "codec": "x264",
     "audio": "AAC",
-    "group": "ETRG",
+    "group": "GRPE",
     "unrated": true
   }
 }

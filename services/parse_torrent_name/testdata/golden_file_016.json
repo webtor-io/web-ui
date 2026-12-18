@@ -1,5 +1,5 @@
 {
-  "input": "The.Quiet.Orchard.S05E03.1080p.WEB-DL.DD5.1.H.264-Cyphanix[rartv]",
+  "input": "The.Quiet.Orchard.S05E03.1080p.WEB-DL.DD5.1.H.264-Cyphanix[grprv]",
   "want": {
     "title": "The Quiet Orchard",
     "season": 5,
@@ -8,6 +8,6 @@
     "quality": "WEB-DL",
     "codec": "x264",
     "audio": "DD5.1",
-    "group": "Cyphanix[rartv]"
+    "group": "Cyphanix[grprv]"
   }
 }

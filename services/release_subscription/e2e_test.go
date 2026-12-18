@@ -606,7 +606,7 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 	//    turns up again, as sources routinely re-report.
 	search.publish(
 		stream("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "The.Kettles.S03E01.1080p.WEB-DL", "Torrentio\n1080p"),
-		stream("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "The.Kettles.S03E03.2160p.WEB-DL", "RuTracker.org\n2160p"),
+		stream("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "The.Kettles.S03E03.2160p.WEB-DL", "Tracker.example\n2160p"),
 	)
 	store.due(sub.ID)
 	if _, err := poller.Run(context.Background()); err != nil {
@@ -631,7 +631,7 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 	if !strings.Contains(update.body, "magnet:?xt=urn:btih:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") {
 		t.Errorf("update carries no playable link:\n%s", update.body)
 	}
-	if !strings.Contains(update.body, "RuTracker.org") {
+	if !strings.Contains(update.body, "Tracker.example") {
 		t.Errorf("update does not say where it came from:\n%s", update.body)
 	}
 

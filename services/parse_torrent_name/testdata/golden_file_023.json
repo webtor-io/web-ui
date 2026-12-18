@@ -1,5 +1,5 @@
 {
-  "input": "The Spark 2014 S01E04 HDTV x264-FUM[ettv]",
+  "input": "The Spark 2014 S01E04 HDTV x264-FUM[grptv]",
   "want": {
     "title": "The Spark",
     "season": 1,
@@ -7,6 +7,6 @@
     "year": 2014,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "FUM[ettv]"
+    "group": "FUM[grptv]"
   }
 }

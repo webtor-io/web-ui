@@ -72,7 +72,7 @@ func TestSubscriptionTemplatesRender(t *testing.T) {
 			data: func() subscriptionMailData {
 				d := s.subscriptionData(sub)
 				d.Releases = []ReleaseView{
-					{Name: "The.Kettles.S03E05.1080p", InfoHash: "aa", URL: "https://webtor.io/magnet:?xt=urn:btih:aa", Source: "RuTracker.org"},
+					{Name: "The.Kettles.S03E05.1080p", InfoHash: "aa", URL: "https://webtor.io/magnet:?xt=urn:btih:aa", Source: "Tracker.example"},
 					// A release whose source is unknown: the row still has
 					// to render, without an empty "via" line.
 					{Name: "The.Kettles.S03E05.2160p", InfoHash: "bb", URL: "https://webtor.io/magnet:?xt=urn:btih:bb"},

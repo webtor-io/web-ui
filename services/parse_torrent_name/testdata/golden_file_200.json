@@ -1,12 +1,12 @@
 {
-  "input": "[AnimeRG] Kazemon - 0001 - Kazemon, I Pick You [480p] [x265].mkv",
+  "input": "[AnimeGRP] Kazemon - 0001 - Kazemon, I Pick You [480p] [x265].mkv",
   "want": {
     "title": "Kazemon",
     "episode": 1,
     "resolution": "480p",
     "codec": "x265",
     "container": "mkv",
-    "website": "AnimeRG",
+    "website": "AnimeGRP",
     "extra": "Kazemon, I Pick You"
   }
 }

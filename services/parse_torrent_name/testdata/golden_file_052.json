@@ -1,5 +1,5 @@
 {
-  "input": "Marigold.2014.1080p.PROPER.HC.WEBRip.x264.AAC.2.0-RARBG",
+  "input": "Marigold.2014.1080p.PROPER.HC.WEBRip.x264.AAC.2.0-GRP",
   "want": {
     "title": "Marigold",
     "year": 2014,
@@ -7,7 +7,7 @@
     "quality": "WEBRip",
     "codec": "x264",
     "audio": "AAC.2.0",
-    "group": "RARBG",
+    "group": "GRP",
     "hardcoded": true,
     "proper": true
   }

@@ -1,11 +1,11 @@
 {
-  "input": "Coppers Agents of B.R.I.E.L.D. S02E06 HDTV x264-KILLERS[ettv]",
+  "input": "Coppers Agents of B.R.I.E.L.D. S02E06 HDTV x264-KILLERS[grptv]",
   "want": {
     "title": "Coppers Agents of B R I E L D",
     "season": 2,
     "episode": 6,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "KILLERS[ettv]"
+    "group": "KILLERS[grptv]"
   }
 }

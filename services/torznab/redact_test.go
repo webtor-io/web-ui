@@ -16,8 +16,8 @@ func TestRedact(t *testing.T) {
 			want: `Get "https://jackett.example.com/torznab?apikey=***&t=caps": dial tcp`,
 		},
 		{
-			in:   "https://jackett.example.com/dl/rutracker/?jackett_apikey=abc123&path=x",
-			want: "https://jackett.example.com/dl/rutracker/?jackett_apikey=***&path=x",
+			in:   "https://jackett.example.com/dl/tracker/?jackett_apikey=abc123&path=x",
+			want: "https://jackett.example.com/dl/tracker/?jackett_apikey=***&path=x",
 		},
 		{
 			in:   "https://tracker.example.com/rss?passkey=deadbeef",

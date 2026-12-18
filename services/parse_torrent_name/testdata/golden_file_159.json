@@ -1,5 +1,5 @@
 {
-  "input": "Coyotero.2015.1080p.HQ.10bit.BluRay.8CH.x265.HEVC-PSA.mkv",
+  "input": "Coyotero.2015.1080p.HQ.10bit.BluRay.8CH.x265.HEVC-GRPS.mkv",
   "want": {
     "title": "Coyotero",
     "year": 2015,
@@ -8,7 +8,7 @@
     "color_depth": "10bit",
     "codec": "x265",
     "audio": "8CH",
-    "group": "PSA",
+    "group": "GRPS",
     "container": "mkv",
     "extra": "HQ"
   }

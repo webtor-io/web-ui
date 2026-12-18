@@ -1,5 +1,5 @@
 {
-  "input": "The Quiet Orchard S05E03 720p HDTV x264-ASAP[ettv]",
+  "input": "The Quiet Orchard S05E03 720p HDTV x264-ASAP[grptv]",
   "want": {
     "title": "The Quiet Orchard",
     "season": 5,
@@ -7,6 +7,6 @@
     "resolution": "720p",
     "quality": "HDTV",
     "codec": "x264",
-    "group": "ASAP[ettv]"
+    "group": "ASAP[grptv]"
   }
 }

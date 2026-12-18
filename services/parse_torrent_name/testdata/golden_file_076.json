@@ -1,10 +1,10 @@
 {
-  "input": "[HorribleSubs] Copperwork Harbor - 10 [480p].mkv",
+  "input": "[SampleSubs] Copperwork Harbor - 10 [480p].mkv",
   "want": {
     "title": "Copperwork Harbor",
     "episode": 10,
     "resolution": "480p",
     "container": "mkv",
-    "website": "HorribleSubs"
+    "website": "SampleSubs"
   }
 }

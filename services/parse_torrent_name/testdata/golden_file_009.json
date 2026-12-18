@@ -1,10 +1,10 @@
 {
-  "input": "UFC.179.PPV.HDTV.x264-Ebi[rartv]",
+  "input": "UFC.179.PPV.HDTV.x264-Ebi[grprv]",
   "want": {
     "title": "UFC 179",
     "quality": "HDTV",
     "codec": "x264",
-    "group": "Ebi[rartv]",
+    "group": "Ebi[grprv]",
     "sport": true,
     "ppv": true
   }

@@ -1,11 +1,11 @@
 {
-  "input": "Mabel.2014.HC.HDRip.XViD-juggs[ETRG]",
+  "input": "Mabel.2014.HC.HDRip.XViD-juggs[GRPE]",
   "want": {
     "title": "Mabel",
     "year": 2014,
     "quality": "HDRip",
     "codec": "xvid",
-    "group": "juggs[ETRG]",
+    "group": "juggs[GRPE]",
     "hardcoded": true
   }
 }

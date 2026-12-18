@@ -132,9 +132,9 @@ func TestGetMediaType(t *testing.T) {
 // Porch Light Trilogy is the canonical multi-movie pack: a single torrent
 // hash carries three distinct films with different titles and years. The
 // enricher must produce three Movie rows so each can resolve to its own
-// TMDB id (tt0099785, tt0104431, tt0120402) — historically the whole
+// TMDB id (tt9000101, tt9000102, tt9000103) — historically the whole
 // torrent fell into SeriesCompilation and got no metadata at all.
-func TestMakeMovies_HomeAloneTrilogy(t *testing.T) {
+func TestMakeMovies_PorchLightTrilogy(t *testing.T) {
 	hash := "deadbeef"
 	en := &Enricher{}
 	infos := []*TorrentInfo{

@@ -1,5 +1,5 @@
 {
-  "input": "Halvard.2014.EXTENDED.1080p.WEB-DL.DD5.1.H264-RARBG",
+  "input": "Halvard.2014.EXTENDED.1080p.WEB-DL.DD5.1.H264-GRP",
   "want": {
     "title": "Halvard",
     "year": 2014,
@@ -7,7 +7,7 @@
     "quality": "WEB-DL",
     "codec": "x264",
     "audio": "DD5.1",
-    "group": "RARBG",
+    "group": "GRP",
     "extended": true
   }
 }

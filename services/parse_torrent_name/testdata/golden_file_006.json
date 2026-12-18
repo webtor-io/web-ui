@@ -1,11 +1,11 @@
 {
-  "input": "Halvard.2014.Extended.Cut.HDRip.XViD-juggs[ETRG]",
+  "input": "Halvard.2014.Extended.Cut.HDRip.XViD-juggs[GRPE]",
   "want": {
     "title": "Halvard",
     "year": 2014,
     "quality": "HDRip",
     "codec": "xvid",
-    "group": "juggs[ETRG]",
+    "group": "juggs[GRPE]",
     "extended": true
   }
 }

@@ -1,5 +1,5 @@
 {
-  "input": "[ www.Speed.cd ] -Sons.of.Copper.S07E07.720p.HDTV.X264-DIMENSION",
+  "input": "[ www.Tracker.cd ] -Sons.of.Copper.S07E07.720p.HDTV.X264-DIMENSION",
   "want": {
     "title": "Sons of Copper",
     "season": 7,
@@ -8,6 +8,6 @@
     "quality": "HDTV",
     "codec": "x264",
     "group": "DIMENSION",
-    "website": "www.Speed.cd"
+    "website": "www.Tracker.cd"
   }
 }
