@@ -84,10 +84,14 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 	if _, err := tpl.ParseFiles("../../templates/partials/about/heading.html"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"hero_backdrop", "hero_wave", "load/progress", "promo", "onboarding_checklist", "continue_watching", "discover", "about", "private/refusal", "upload/log", "gift/strips"} {
+	for _, name := range []string{"hero_backdrop", "hero_wave", "load/progress", "promo", "onboarding_checklist", "continue_watching", "discover", "about", "private/refusal", "upload/log"} {
 		if _, err := tpl.Parse(`{{ define "` + name + `" }}{{ end }}`); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// The strips leave a mark: where they render is TestGiftStripsOnlyOnTheHomePage's subject.
+	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}`); err != nil {
+		t.Fatal(err)
 	}
 	ctx := map[string]interface{}{
 		"Lang": "en",
@@ -698,5 +702,27 @@ func TestDemoSplitFixtureIsCurrent(t *testing.T) {
 	}
 	if string(want) != got {
 		t.Errorf("%s is stale. Regenerate it, then run `npm test`:\n\n    %s", demoSplitFixture, demoSplitRegen)
+	}
+}
+
+const giftStripsMark = "[gift/strips]"
+
+// The Friends Pass strips are the home page's own: not a tool page's (an SEO
+// landing with its own CTA) and not the load progress, which POST / renders
+// with this same view (`has . "Job"`).
+func TestGiftStripsOnlyOnTheHomePage(t *testing.T) {
+	if page := renderIndexMain(t, nil); !strings.Contains(page, giftStripsMark) {
+		t.Error("home: no strips")
+	}
+	for i := range hc.Tools {
+		if page := renderIndexMain(t, &hc.Tools[i]); strings.Contains(page, giftStripsMark) {
+			t.Errorf("tool page %s: the strips", hc.Tools[i].Url)
+		}
+	}
+	for name, tool := range map[string]*hc.Tool{"home": nil, "a tool": &hc.Tools[0]} {
+		job := map[string]interface{}{"Data": &indexData{Tool: tool, Job: &struct{}{}}}
+		if page := renderIndexMain(t, nil, job); strings.Contains(page, giftStripsMark) {
+			t.Errorf("load progress from %s: the strips", name)
+		}
 	}
 }

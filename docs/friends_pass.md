@@ -214,8 +214,10 @@ uploads open once there is room.
 `partials/gift/strips.html` (`gift/strips`), on the home page (in the hero
 column, above the promo banner) and in the profile (above the tier card) —
 not on every page: the navbar is fixed and each page has its own top padding,
-and a layer above `<main>` is not redrawn by async navigation. At most one
-strip, the gift's end first, else the announce:
+and a layer above `<main>` is not redrawn by async navigation. The home page
+is the plain one only: `views/index.html` also renders the tool pages
+(`.Tool`) and the load progress of `POST /` (`has . "Job"`), and neither gets
+a strip. At most one strip, the gift's end first, else the announce:
 
 - **Ending** (`giftStrip`, not `Ended`): "Your Silver gift ends <date and
   time>" (`gift.ending.title`, the date through `LocalTimeHTML`);
