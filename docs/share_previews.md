@@ -65,8 +65,9 @@ about 84 KB, served, exempted from `noindex` and checked like the brand card.
 
 It names no tier and no term: one static image serves every link, and each
 link carries its own. The link's tier and term are in `og:title`;
-`og:description` starts with what that tier includes (when the catalog is
-loaded).
+`og:description` is the reassurance first (no card, no subscription, back to
+free by itself: a messenger shows two lines), then what that tier includes
+(when the catalog is loaded).
 
 Drawn the same way as the brand card (Pillow 13 with raqm); the background,
 the glow, the logo and the wordmark are those of the brand card, so only the

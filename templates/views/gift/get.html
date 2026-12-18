@@ -15,11 +15,12 @@
 {{- end }}{{ end }}
 
 {{/* One lead for the meta description and og:description. For the link's
-     gift it starts with what the link's tier includes (when the catalog is
-     loaded), so a shared link's preview names more than the title does. */}}
+     gift: the lead first — a messenger's preview shows two lines, and they
+     must carry "no card, no subscription" —, then what the link's tier
+     includes (when the catalog is loaded). */}}
 {{ define "gift/lead" }}{{ with .Data }}
     {{- if eq .View "refused" }}{{ t $.Lang (print "gift.refused." .Group ".text") }}
-    {{- else }}{{ range .Benefits }}{{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }} · {{ end }}{{ t $.Lang "gift.lead" }}{{ end }}
+    {{- else }}{{ t $.Lang "gift.lead" }}{{ range .Benefits }} · {{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}{{ end }}{{ end }}
 {{- end }}{{ end }}
 
 {{/* <title> is RCDATA, where the success heading's <time> tag would print

@@ -84,9 +84,11 @@ A gift's tier and term on `/gift` and on success come from the link
 keeps what it was made with. What the tier includes is
 `donate.TierBenefits` over the catalog's tier row; without a catalog there is
 no list. A shared link's preview carries the same: `og:title` is the page's
-heading ("You've been given 1 week of Gold"), `og:description` starts with
-what the tier includes; the image is one static card
-(`docs/share_previews.md`).
+heading ("You've been given 1 week of Gold"), `og:description` (and the
+meta description) is the lead — "no card, no subscription, back to free by
+itself", first because a messenger's preview shows two lines — then what the
+tier includes, joined by " · "; a refusal's is its text alone. The image is
+one static card (`docs/share_previews.md`).
 
 Refusals by the rules get a text per group (`refusedText`): `not_found`,
 `used` and `giver_not_paying` read the same, "this link no longer works";

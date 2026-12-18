@@ -126,9 +126,19 @@ func TestGiftViewRendersInEveryLocale(t *testing.T) {
 		t.Fatal(err)
 	}
 	// og:description quotes what the link's tier includes (spec: og:title and
-	// og:description from the link's gift).
-	m := regexp.MustCompile(`og:description" content="([^"]*)"`).FindStringSubmatch(buf.String())
-	if m == nil || !strings.Contains(m[1], "Download speed up to 50\u00a0Mbps") {
-		t.Errorf("en og:description does not carry the tier: %q", m)
+	// og:description from the link's gift), after the lead: a messenger shows
+	// two lines, and "no card, no subscription" is what they must carry.
+	ogDesc := regexp.MustCompile(`og:description" content="([^"]*)"`)
+	m := ogDesc.FindStringSubmatch(buf.String())
+	if lead := template.HTMLEscapeString(h.T("en", "gift.lead")) + " \u00b7 "; m == nil || !strings.HasPrefix(m[1], lead) || !strings.Contains(m[1][len(lead):], "Download speed up to 50\u00a0Mbps") {
+		t.Errorf("en og:description: %q, want the lead, then the tier", m)
+	}
+	// A refusal's is its text alone.
+	buf.Reset()
+	if err := tpl.ExecuteTemplate(&buf, "page", &web.Context{Lang: "en", Data: views["refused expired"], User: &auth.User{}}); err != nil {
+		t.Fatal(err)
+	}
+	if m := ogDesc.FindStringSubmatch(buf.String()); m == nil || m[1] != template.HTMLEscapeString(h.T("en", "gift.refused.expired.text")) {
+		t.Errorf("en refused og:description: %q", m)
 	}
 }
