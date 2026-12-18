@@ -234,6 +234,10 @@ a strip. At most one strip, the gift's end first, else the announce:
   (`gift.announce.<unit>`, the term and tier from the catalog) and "Give a
   gift" to `/profile#gift`; no event.
 
+The strips' buttons are `btn btn-soft btn-sm` on the home page too, although
+the web-ui CLAUDE.md gives `btn-pink` to homepage CTAs: the owner's decision of
+2026-12-18.
+
 The × hides a strip for good under its own key — `gift-announce-dismissed`,
 `gift-ending-dismissed`, `gift-ended-dismissed` in `localStorage` — never
 under the promo banner's `promo-dismissed`, which comes back after 14 days
