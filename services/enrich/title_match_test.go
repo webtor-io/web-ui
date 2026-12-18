@@ -51,7 +51,7 @@ func TestAcceptableTMDBMatch(t *testing.T) {
 		{"00005", "Is There a Spare Lamp Here? huh?", false, "numeric query, no shared token"},
 		{"0", "NOUGHT AND NOUGHT", false, "numeric query, no shared token"},
 		{"00", "Paper Songs That Shaped the 00s", false, "numeric query, no shared token"},
-		{"R", "Kaalbhairav: The Return", false, "single short query, no shared token"},
+		{"R", "Rookwood Vale: The Return", false, "single short query, no shared token"},
 		{"v34", "Drift", false, "single short query, no shared token"},
 
 		// === Accept: confident (multi-token) query — localized / aka
@@ -59,7 +59,7 @@ func TestAcceptableTMDBMatch(t *testing.T) {
 		{"A Pescadora", "The Fisherwoman", true, "PT->EN localized title"},
 		{"La guerre des cerfs-volants", "War of the Kites", true, "FR->EN localized title"},
 		{"Mayak Kapitana", "The Captain's Lighthouse", true, "RU translit -> EN"},
-		{"Vecinos Ruidosos", "Beyond the Fence", true, "ES->EN localized title"},
+		{"Vecinos Ruidosos", "Lantern Yard", true, "ES->EN localized title"},
 		{"Coyotero Day of the Courier", "Coyotero", true, "multi-token query trusted (confident)"},
 
 		// === Accept: real title matches, regardless of popularity ===

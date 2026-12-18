@@ -29,7 +29,7 @@ func TestIsGarbageTitle(t *testing.T) {
 		{"Losch", false, "5-letter single-word show"},
 		{"Night Choir", false, "real movie"},
 		{"The Lattice", false, "real movie"},
-		{"Lodgers", false, "TV show, single token"},
+		{"Tinholt", false, "TV show, single token"},
 		{"Glimmerstone", false, "real movie, single token"},
 		{"Kazemaru", false, "anime title, single token"},
 		{"Kawaraita Hoshi wa Tookunatta", false, "romanized JP anime title"},
@@ -43,7 +43,7 @@ func TestIsGarbageTitle(t *testing.T) {
 		{"Paladins Afterward 2019", false, "real title with year"},
 		{"Argentinacasting Melisa 2024", false, "adult studio + year (flagged by other rules, not garbage)"},
 		{"S01E07", false, "season-episode shape — short but parseable"},
-		{"Lodgers S01 1994", false, "TV show shape"},
+		{"Tin Harbour S01 1994", false, "TV show shape"},
 		// Short single-token release-group salt (intentionally NOT
 		// flagged — H2 was dropped because it false-positived "M",
 		// "Up", "Ali", "Saw" etc. Tail-loss accepted; these strings
