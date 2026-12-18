@@ -23,6 +23,11 @@
         {{ template "profile/vault" (withContext $ .Data.VaultStats) }}
     </div>
     {{ end }}
+    {{ if .Data.GiftGiver }}
+    <div id="gift" data-async-layout="{{`{{ template "profile/gift" $ }}`}}">
+        {{ template "profile/gift" $ }}
+    </div>
+    {{ end }}
     {{ template "profile/uploads_quota" (withContext $ .Data.UploadQuota) }}
 
     {{/* Stremio sits above preferences: connecting the addon is the strongest

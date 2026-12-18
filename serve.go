@@ -599,7 +599,7 @@ func serve(c *cli.Context) error {
 	notifications.RegisterHandler(r, tm, ns, donate.Billing(c), offers)
 
 	// Setting ProfileHandler
-	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, payClient, releaseSubSvc, ns, redis.Get(), sapi, up)
+	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, payClient, releaseSubSvc, ns, redis.Get(), sapi, up, gifts)
 
 	// Setting PatreonLinkHandler ("Link Patreon" in the profile; same http.Client
 	// as auth.New, which runs the Patreon sign-in)

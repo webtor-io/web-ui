@@ -74,9 +74,10 @@ type page struct {
 func (p *page) Group() string { return refusedText(p.Reason) }
 
 // RegisterHandler mounts /gift whatever the gate says: a closed gate answers
-// "unavailable", never 404.
+// "unavailable", never 404. POST /profile/gift/link, the giver block's form,
+// is 404 without Giving.
 func RegisterHandler(r *gin.Engine, tm *tpl.Manager[*web.Context], g *Gifts, cl *claims.Claims, v *vault.Vault, a *auth.Auth, rdb redis.UniversalClient) {
-	h := &Handler{g: g, claims: cl, seen: a, tb: tm.MustRegisterViews("gift/*").WithLayout("main")}
+	h := &Handler{g: g, claims: cl, seen: a, limit: linkLimiter(rdb), tb: tm.MustRegisterViews("gift/*").WithLayout("main")}
 	// Only a non-nil Vault goes into the interface: a nil *vault.Vault there
 	// is not == nil.
 	if v != nil {
@@ -88,6 +89,9 @@ func RegisterHandler(r *gin.Engine, tm *tpl.Manager[*web.Context], g *Gifts, cl 
 func (h *Handler) routes(r *gin.Engine) {
 	r.GET("/gift/:code", h.get)
 	r.POST("/gift/:code", h.post)
+	gr := r.Group("/profile/gift")
+	gr.Use(auth.HasAuth)
+	gr.POST("/link", h.createLink)
 }
 
 // get shows the link and activates nothing: messenger previews and mail

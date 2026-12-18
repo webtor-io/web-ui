@@ -68,7 +68,8 @@ never 404.
   body is the account's email verbatim — the string claims-provider is asked
   with — and `account_first_seen_at` is `auth.AccountFirstSeen`. Anonymous:
   the same way to sign in as the button.
-- `POST /profile/gift/link` — the giver creates a link; 404 without `Giving`.
+- `POST /profile/gift/link` (signed in, CSRF) — the giver block's form
+  creates a link; 404 without `Giving` (below, «The giver block»).
 
 Both `/gift` answers are `Cache-Control: private, no-store` and
 `X-Robots-Tag: noindex`. Every page `/gift` renders is a 200, refusals and
@@ -91,6 +92,40 @@ gets `gift-page-shown {auth, state}` on every page (`state`: peek's state, or
 the one a redeem answer implies, or `not_found`/`unavailable`) and
 `gift-refused-shown {reason}` with the refusal code.
 
+## The giver block
+
+`Gifts.Giver` (`handlers/gift/giver.go`), in the profile right after `#vault`:
+`partials/profile/gift.html`, an async island `#gift`. The gift on offer is
+the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
+
+| State | When | The block |
+|---|---|---|
+| no block | no `Giving`; the catalog without `friends_pass`; `none` and not paying, with no tier or a tier from a gift | — |
+| `unavailable` | the catalog not loaded (the webhook is not asked); `/pass/giver` failed or answered a state web-ui cannot read | "temporarily unavailable" |
+| `active` | `active` | links left this UTC month (`limit − used`, never below 0; "no limit" for a test giver), the create form while any is left, else when the next UTC month starts; the links |
+| `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider) |
+| `below` | `none`, paying for a tier below the gift's (Bronze) | "available on <tier> and higher", the manage button |
+| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial, or a manual tier | the same line, no button |
+
+The links: an active one with its address (`DOMAIN` + `/gift/<code>`) in a
+readonly field, a copy button and its deadline; then redeemed (when), expired
+(when), revoked. Dates are `web.LocalTimeHTML`; `app/profile/gift.js` puts
+them into the browser's zone and copies. Without `navigator.clipboard` the
+address stays in its field.
+
+The create form carries `link_id`, a UUID minted at every render; `PUT
+/pass/link/<link_id>` (10 s) is idempotent on it, so a double click spends one
+slot. Per account, limiter `rl:gift-link` on Redis: 5 in a row, then one per
+10 s → `profile.gift.tooOften`. Refusals `limit` → `profile.gift.refused.limit`,
+`not_paying` → `profile.gift.refused.notPaying`; any other refusal and any
+failure → `profile.gift.unavailable`. The answer redirects back
+(`X-Return-Url`) and the block renders again, with the error when its key is
+a `profile.gift.*` one. The email in `/pass/giver` and `/pass/link` is the
+account's verbatim, as for `/pass/redeem`.
+
+Umami: `gift-block-shown {state}` (every state), `gift-link-create` (the
+button), `gift-link-copy` (a copy that went through).
+
 ## Failure reads as "unavailable"
 
 `/pass/*` has no auth, like `/invoice`: web-ui calls the webhook at its
@@ -106,7 +141,9 @@ the logs. The log lines carry `user_id` and the error: `gift: failed to peek
 the link`, `gift: failed to read when the account was first seen`, `gift:
 failed to redeem` (Error); `gift: redeemed, tier not refreshed`, `gift:
 redeemed, vault balance not updated` (Warn; the gift is in, the next page
-catches up); `gift: redeemed` (Info).
+catches up); `gift: redeemed` (Info). The giver block: `gift: failed to read
+the giver`, `gift: unknown giver state`, `gift: a link refusal without a text,
+shown as unavailable` (Warn), `gift: failed to create a link` (Error).
 
 ## What the flag does not gate
 
@@ -141,6 +178,8 @@ accessor reads "no passes" and the tier card is as before.
 | `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper |
 | `handlers/gift/handler.go` | `/gift/<code>`: GET peek, POST redeem, refusal groups |
 | `templates/views/gift/get.html`, `app/gift/page.js` | the gift page and its preview tags; local dates and impressions |
+| `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |
+| `templates/partials/profile/gift.html`, `app/profile/gift.js` | the giver block; local dates, impressions, copy |
 | `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
 | `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |

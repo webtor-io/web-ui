@@ -163,7 +163,7 @@ func newEngine(t *testing.T, g *Gifts, f *fakes) *gin.Engine {
 	re := multitemplate.NewRenderer()
 	r.HTMLRender = re
 	tm := template.NewManager[*web.Context](re)
-	h := &Handler{g: g, claims: f, vault: f, seen: f, tb: tm.MustRegisterViews("gift/*").WithLayout("main")}
+	h := &Handler{g: g, claims: f, vault: f, seen: f, limit: linkLimiter(nil), tb: tm.MustRegisterViews("gift/*").WithLayout("main")}
 	h.routes(r)
 	return r
 }
@@ -196,16 +196,24 @@ func do(t *testing.T, r *gin.Engine, u *models.User, path string, form url.Value
 
 var csrfInPage = regexp.MustCompile(`csrf=(\S+)\]`)
 
-// press opens /gift/<code> as u and presses the page's button: a POST with
-// the CSRF token the page was rendered with.
-func press(t *testing.T, r *gin.Engine, u *models.User) *httptest.ResponseRecorder {
+// pageToken opens path as u and returns the CSRF token the page was rendered
+// with and the session cookie it belongs to.
+func pageToken(t *testing.T, r *gin.Engine, u *models.User, path string) (token, cookie string) {
 	t.Helper()
-	page, ck := do(t, r, u, "/gift/"+giftCode, nil, "")
+	page, ck := do(t, r, u, path, nil, "")
 	m := csrfInPage.FindStringSubmatch(page.Body.String())
 	if m == nil {
 		t.Fatalf("page without a CSRF token: %d %q", page.Code, page.Body.String())
 	}
-	w, _ := do(t, r, u, "/gift/"+giftCode, url.Values{"_csrf": {m[1]}}, ck)
+	return m[1], ck
+}
+
+// press opens /gift/<code> as u and presses the page's button: a POST with
+// the CSRF token the page was rendered with.
+func press(t *testing.T, r *gin.Engine, u *models.User) *httptest.ResponseRecorder {
+	t.Helper()
+	token, ck := pageToken(t, r, u, "/gift/"+giftCode)
+	w, _ := do(t, r, u, "/gift/"+giftCode, url.Values{"_csrf": {token}}, ck)
 	return w
 }
 
