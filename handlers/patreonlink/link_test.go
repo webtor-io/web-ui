@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	proto "github.com/webtor-io/claims-provider/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
@@ -20,8 +22,11 @@ import (
 
 const testRedirectURI = "https://webtor.example/profile/patreon/callback"
 
+// fakeTiers answers tier; with real set, a gift pass gave that tier and the
+// account really has real.
 type fakeTiers struct {
 	tier string
+	real string
 	err  error
 	got  *claims.Request
 }
@@ -31,7 +36,14 @@ func (f *fakeTiers) Refresh(r *claims.Request) (*claims.Data, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Name: f.tier}}}, nil
+	d := &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Name: f.tier}}}
+	if f.real != "" {
+		d.Context.Pass = &proto.Pass{
+			ExpiresAt: timestamppb.New(time.Now().Add(14 * 24 * time.Hour)),
+			RealTier:  &proto.Tier{Name: f.real},
+		}
+	}
+	return d, nil
 }
 
 // patreon stands in for both Patreon endpoints: a token server that checks
@@ -222,6 +234,38 @@ func TestCompleteReportsFreeWhenPatreonHasNoMembership(t *testing.T) {
 	}
 	if mu := reload(t, db, u); mu.PatreonUserID == nil || *mu.PatreonUserID != "777" {
 		t.Fatalf("link not saved: %v", mu.PatreonUserID)
+	}
+}
+
+// A gift pass is not a membership: with only a gift active, the link
+// reports the free tier, and "user".tier stays free.
+func TestCompleteReportsFreeWhenOnlyAGiftIsActive(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	u := newTestUser(t, db, "viewer@example.com")
+
+	key, err := newTestLinker(db, &fakeTiers{tier: "silver", real: "free"}).complete(context.Background(), u, "c1")
+	if err != nil || key != "profile.patreon.linkedFree" {
+		t.Fatalf("complete = (%q, %v), want linkedFree", key, err)
+	}
+	if got := reload(t, db, u).Tier; got != "free" {
+		t.Fatalf("tier %q, want free", got)
+	}
+}
+
+// Patreon pays for a tier below the gift's: the link reports paid, and
+// "user".tier holds the tier paid for, not the gift's.
+func TestCompleteReportsPaidForPatreonBelowTheGift(t *testing.T) {
+	db := pgtest.Start(t)
+	startPatreon(t, &patreon{})
+	u := newTestUser(t, db, "viewer@example.com")
+
+	key, err := newTestLinker(db, &fakeTiers{tier: "silver", real: "bronze"}).complete(context.Background(), u, "c1")
+	if err != nil || key != "profile.patreon.linkedPaid" {
+		t.Fatalf("complete = (%q, %v), want linkedPaid", key, err)
+	}
+	if got := reload(t, db, u).Tier; got != "bronze" {
+		t.Fatalf("tier %q, want bronze", got)
 	}
 }
 

@@ -71,8 +71,8 @@ func (h *Handler) userUpdated(msg []byte) error {
 
 	// 2. UpdateUserTier
 	prevTier := user.Tier
-	if user.Tier != cl.Context.Tier.Name {
-		user.Tier = cl.Context.Tier.Name
+	if tier := claims.RealTierName(cl); user.Tier != tier {
+		user.Tier = tier
 		if err := models.UpdateUserTier(ctx, db, user); err != nil {
 			return err
 		}
