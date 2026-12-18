@@ -27,7 +27,7 @@ mapMetadata(title, year, ct, pathHint)
         → all missed → nil
 ```
 
-For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Stand.Up.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Stand.Up.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
+For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Show.Name.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Show.Name.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
 
 ## Weak-title and fuzzy-match guards
 

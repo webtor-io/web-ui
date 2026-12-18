@@ -82,7 +82,7 @@ func IsRejectableMatch(parsedTitle, resultTitle string) bool {
 //	"A Pescadora"                 -> "The Fisherwoman"          (PT -> EN)
 //	"La guerre des cerfs-volants" -> "War of the Kites"         (FR -> EN)
 //	"Mayak Kapitana"              -> "The Captain's Lighthouse" (RU translit -> EN)
-//	"Vecinos Ruidosos"            -> "Beyond the Fence"         (ES -> EN)
+//	"Vecinos Ruidosos"            -> "Lantern Yard"             (ES -> EN)
 //
 // Gating these on title similarity would detach ~50% of all foreign /
 // aka matches in the catalogue — the exact "don't hurt rare legit
@@ -151,7 +151,7 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 // real, unusual word ("Labyrinthine", "Kaleidoscope"), is a confident query and trusted.
 // Note a low-signal query that genuinely matches still passes the
 // alignment check ("9" -> "9", "Up" -> "Up"); only fuzzy collisions
-// ("01" -> "0187 Comet", "R" -> "Kaalbhairav") are rejected.
+// ("01" -> "0187 Comet", "R" -> "Rookwood Vale") are rejected.
 func isLowSignalQuery(query string) bool {
 	toks := titleTokens(query)
 	if len(toks) == 0 {

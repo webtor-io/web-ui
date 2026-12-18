@@ -669,7 +669,7 @@ func mergeKeepFirstNonZero(dst, src *ptn.TorrentInfo) {
 // path — typically the torrent's root folder name. Used when feeding
 // a series path to the AI enrichment fallback: a per-episode filename
 // like "01 - first joke.mkv" carries no series title, whereas the
-// parent folder ("Stand.Up.S13.Complete") usually does. Returns the
+// parent folder ("Show.Name.S13.Complete") usually does. Returns the
 // path unchanged when there is no separator.
 // seriesAIPathHint picks the pathHint handed to mapMetadata for a
 // series: the torrent root (see the call site for why Claude gets the
@@ -1095,9 +1095,9 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			}
 			// Feed AI fallback the torrent ROOT folder, not the first
 			// episode filename. A series packaged as
-			// "Stand.Up.S13.Complete/01 - haunt in inn.mkv" gives Claude
+			// "Show.Name.S13.Complete/01 - haunt in inn.mkv" gives Claude
 			// nothing usable from "01 - haunt in inn" but everything it
-			// needs from "Stand.Up.S13.Complete". Top-level torrents
+			// needs from "Show.Name.S13.Complete". Top-level torrents
 			// (single-file series, unusual) keep the full path as-is.
 			seriesPath = seriesAIPathHint(seriesPath)
 			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath, budget)

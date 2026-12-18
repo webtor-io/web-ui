@@ -418,7 +418,7 @@ var fieldParsers = FieldParsers{
 		// the `\p{L}` letter requirement stays in the overall regex
 		// to anchor "NN - <Letter>" form but does NOT get consumed
 		// into the match span. Otherwise the first letter of the
-		// following word (e.g. "K" of "Kazemon, I Pick You") got
+		// following word (e.g. "K" of "Kazeko, Go Ahead") got
 		// pulled into Episode's consumed range and corrupted Title/
 		// Extra downstream.
 		`(\b([0-9]{2,4})[\s.]+-)[\s.]+\p{L}`,
@@ -495,7 +495,7 @@ var fieldParsers = FieldParsers{
 	// "rip by <Name>" Russian release attribution. Aleksan55 SATRip and
 	// similar fan-encoded packs trail every filename with "rip by X",
 	// which otherwise leaks into Title and confuses TMDB/AI matching
-	// ("Лодочники rip by Aleksan55" vs the show title "Лодочники").
+	// ("<Сериал> rip by Aleksan55" vs the show title "<Сериал>").
 	// Captures the attribution + ripper handle and stores it on RipBy.
 	// Must run AFTER Container so the regex's `\S+` tail doesn't steal
 	// "Aleksan55.mkv" — Container's span trims us back via getAvailable.

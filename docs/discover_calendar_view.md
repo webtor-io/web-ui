@@ -93,7 +93,7 @@ Mobile-first, вертикальная timeline. Сгруппирована **п
 Today, Wednesday May 20
 ─────────────────────────────────────────
 [poster] The Lattice — S02E07 "Paper Lanterns"
-[poster] Lodgers     — S03E04 "Under the..."
+[poster] Tin Harbour — S03E04 "Under the..."
 
 ─────────────────────────────────────────
 Tomorrow, Thursday May 21
