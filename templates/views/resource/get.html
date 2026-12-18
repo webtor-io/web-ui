@@ -314,9 +314,14 @@
     <!-- Torrent header card -->
     {{ if . | hasEnrichment }}
     {{- /* Clipped across only, the glow in its own layer: the link source's info
-         panel (resource/link_source) opens past the card's bottom edge. */}}
-    <div class="relative overflow-x-clip rounded-2xl p-4 sm:p-6 mb-4 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
+         panel (resource/link_source) and the library menu open past the
+         card's bottom edge. The clip is on a box inside, with the padding
+         and no radius: where either axis clips, WebKit cuts both to the
+         rounded border (iOS Safari, 2026-12-18: the library menu ended at
+         the card). */}}
+    <div class="relative rounded-2xl mb-4 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
         <div class="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none"><div class="absolute top-0 right-0 w-40 h-40 bg-w-pink/5 rounded-full -translate-y-1/2 translate-x-1/2"></div></div>
+        <div class="overflow-x-clip p-4 sm:p-6">
         <dialog id="share-dialog" class="modal" data-link-copied-text="{{ t $.Lang "resource.linkCopied" }}">
             <div class="modal-box max-w-sm bg-w-card border border-w-line">
                 <h3 class="font-bold text-lg mb-4">{{ t $.Lang "resource.share" }}</h3>
@@ -488,13 +493,19 @@
                 </div>
             </div>
         </div>
+        </div>
     </div>
     {{ else }}
     <!-- Fallback: plain torrent header card -->
     {{- /* Clipped across only, the glow in its own layer: the link source's info
-         panel (resource/link_source) opens past the card's bottom edge. */}}
-    <div class="relative overflow-x-clip rounded-2xl p-4 sm:p-6 mb-4 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
+         panel (resource/link_source) and the library menu open past the
+         card's bottom edge. The clip is on a box inside, with the padding
+         and no radius: where either axis clips, WebKit cuts both to the
+         rounded border (iOS Safari, 2026-12-18: the library menu ended at
+         the card). */}}
+    <div class="relative rounded-2xl mb-4 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
         <div class="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none"><div class="absolute top-0 right-0 w-40 h-40 bg-w-pink/5 rounded-full -translate-y-1/2 translate-x-1/2"></div></div>
+        <div class="overflow-x-clip p-4 sm:p-6">
         <dialog id="share-dialog" class="modal" data-link-copied-text="{{ t $.Lang "resource.linkCopied" }}">
             <div class="modal-box max-w-sm bg-w-card border border-w-line">
                 <h3 class="font-bold text-lg mb-4">{{ t $.Lang "resource.share" }}</h3>
@@ -572,6 +583,7 @@
                     {{ template "resource/tool_intent" $ }}
                 </div>
             </div>
+        </div>
         </div>
     </div>
     {{ end }}

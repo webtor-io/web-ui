@@ -78,7 +78,8 @@ export function initDemoMenu(win = window) {
 // ancestor that clips it across, and inside the window: one that would run
 // past their right edge moves left by as much. The library button's panel is
 // aligned to the button's start; last in the header card's row of actions at
-// 640-710px it ran past the card, which is overflow-x-clip, and was cut.
+// 640-710px it ran past the card, which clips across (a box inside it), and
+// was cut.
 // Aligned to its end instead, it would run past the card's left edge where
 // the button comes first (no Vault): where the button lands in the wrapping
 // row is known only here. The panel's layout box, not its client rect: it
