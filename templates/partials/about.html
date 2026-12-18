@@ -253,8 +253,9 @@
                 </div>
                 <div class="px-5 py-4 font-mono text-[0.85rem] leading-[1.9] overflow-x-auto whitespace-nowrap">
                     <div><span class="text-w-cyan select-none">$ </span><span class="select-all">brew install webtor-io/tap/webtor</span></div>
-                    <div><span class="text-w-cyan select-none">$ </span><span class="select-all">echo "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10" | webtor play</span></div>
-                    <div class="text-w-sub select-none">launched vlc: Sintel/Sintel.mp4</div>
+                    <div><span class="text-w-cyan select-none">$ </span><span class="select-all">echo "magnet:?xt=urn:btih:{{ with demoHash }}{{ . }}{{ else }}…{{ end }}" | webtor play</span></div>
+                    {{- /* DEMO_MAGNET's torrent and DEMO_FILE when the values give them, a placeholder otherwise. */}}
+                    {{ if demoHash }}{{ with demoFile }}<div class="text-w-sub select-none">launched vlc: {{ slice . 1 }}</div>{{ end }}{{ end }}
                 </div>
             </div>
 

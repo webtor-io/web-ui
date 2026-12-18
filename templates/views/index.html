@@ -271,8 +271,10 @@
                  once loaded: autoplay=1, and play, the file, when the values
                  name one (the load job's redirect carries both). A click
                  outside and Esc close the menu (lib/demoMenu.js, app/layout.js).
-                 No <div> inside the menu (TestDemoMenu). */}}
+                 No <div> inside the menu (TestDemoMenu). No example (no
+                 DEMO_EXAMPLES, no DEMO_MAGNET), no demo at all. */}}
             {{ $demos := demoExamples }}
+            {{ if $demos }}
             {{ $split := gt (len $demos) 1 }}
             {{ $main := index $demos 0 }}{{ range $demos }}{{ if eq .Kind "torrent" }}{{ $main = . }}{{ break }}{{ end }}{{ end }}
             {{ if $split }}<div class="flex items-center h-8 border border-w-line rounded-field transition-colors hover:border-w-pink">{{ end }}
@@ -313,6 +315,7 @@
                 </ul>
             </details>
             </div>
+            {{ end }}
             {{ end }}
             <a href="{{ langPath $.Lang "/speedtest" }}" data-async-target="main" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium hover:bg-transparent hover:border-transparent focus-visible:bg-transparent focus-visible:border-transparent" data-umami-event="speedtest-hero">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>

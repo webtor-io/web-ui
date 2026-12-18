@@ -16,6 +16,14 @@ import (
 // addresses live in the deployment values, never in the code.
 const DemoExamplesFlag = "demo-examples"
 
+// DemoFileFlag (DEMO_FILE) and DemoIMDBIDFlag (DEMO_IMDB_ID) are the file in
+// DEMO_MAGNET's torrent and its film's IMDb id, for the embed examples that
+// need them (handlers/embed/example). Empty, those examples are off.
+const (
+	DemoFileFlag   = "demo-file"
+	DemoIMDBIDFlag = "demo-imdb-id"
+)
+
 // DemoExample is one item of the "Try the demo" menu, as DEMO_EXAMPLES lists it.
 type DemoExample struct {
 	Kind     string `json:"kind"`     // torrent | page | file | post
