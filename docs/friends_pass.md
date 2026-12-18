@@ -221,7 +221,7 @@ strip, the gift's end first, else the announce:
   time>" (`gift.ending.title`, the date through `LocalTimeHTML`);
 - **Ended**: "Your friend's gift has ended" (`gift.ended.title`), no tier;
 - both carry the promo plan's offer (`promoOffer`), not the gift's tier — only
-  the promo plan has a trial. With a trial: its line
+  the promo plan has a trial. With a trial: its line under the title
   (`donate.patreon.trial`) and a button to `/trial?from=friends-pass-end`
   ("Keep Silver" / "Try it free"); without one, "Plans" to the plan's checkout
   or `/donate`; nothing on sale, no button. Umami `gift-ending-shown` /

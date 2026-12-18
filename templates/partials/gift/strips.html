@@ -10,7 +10,7 @@
     {{ if $n.Ended }}{{ template "gift/strip-icon" }}{{ else }}<svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>{{ end }}
     <p class="flex-[1_1_20rem] text-sm leading-relaxed">
         <strong class="font-semibold">{{ if $n.Ended }}{{ t $.Lang "gift.ended.title" }}{{ else }}{{ tpHTML $.Lang "gift.ending.title" "Tier" $n.Tier "Date" $n.AtHTML }}{{ end }}</strong>
-        {{- with $o }}{{ if .TrialDays }} <span class="text-w-sub">{{ tn $.Lang "donate.patreon.trial" .TrialDays "Tier" (displayTierName .Tier) }}</span>{{ end }}{{ end }}
+        {{- with $o }}{{ if .TrialDays }} <span class="block text-w-sub">{{ tn $.Lang "donate.patreon.trial" .TrialDays "Tier" (displayTierName .Tier) }}</span>{{ end }}{{ end }}
     </p>
     {{ with $o }}
     <a class="btn btn-soft btn-sm" href="{{ or (trialURL $.Lang "friends-pass-end" $o) $o.URL (langPath $.Lang "/donate") }}"

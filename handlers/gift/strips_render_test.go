@@ -110,7 +110,9 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 					if kind == "ending" {
 						label = h.Tp(lang, "gift.ending.cta", "Tier", "Silver")
 					}
-					for _, want := range []string{trialHref, click, `data-umami-event-target="trial"`, esc(label), esc(h.Tn(lang, "donate.patreon.trial", 7, "Tier", "Silver"))} {
+					// The trial line under the title, not run on after its date.
+					trialLine := `<span class="block text-w-sub">` + esc(h.Tn(lang, "donate.patreon.trial", 7, "Tier", "Silver")) + "</span>"
+					for _, want := range []string{trialHref, click, `data-umami-event-target="trial"`, esc(label), trialLine} {
 						if !strings.Contains(out, want) {
 							t.Errorf("%s with a trial: no %s:\n%s", name, want, out)
 						}
