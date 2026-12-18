@@ -2,14 +2,19 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
 
 	uuid "github.com/satori/go.uuid"
+	logtest "github.com/sirupsen/logrus/hooks/test"
+	proto "github.com/webtor-io/claims-provider/proto"
+	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
-	"github.com/webtor-io/web-ui/services/auth"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/notification"
 )
 
@@ -1163,5 +1168,72 @@ func TestRun_ResyncBeforeReap(t *testing.T) {
 
 	if len(v.updateUserVPIDs) != 1 {
 		t.Fatalf("expected run to resync balances, got %d updates", len(v.updateUserVPIDs))
+	}
+}
+
+// claimsAnswer makes f grant points to a silver account, the pass unread or
+// not.
+func claimsAnswer(f *claimstest.Fake, points uint64, unknown bool) {
+	f.Set(func(*proto.GetRequest) *proto.GetResponse {
+		return &proto.GetResponse{
+			Context: &proto.Context{Tier: &proto.Tier{Name: "silver"}, Pass: &proto.Pass{Unknown: unknown}},
+			Claims:  &proto.Claims{Vault: &proto.Vault{Points: &points}},
+		}
+	})
+}
+
+// An answer whose pass could not be read is no answer for the resync: its
+// points may be the gift's absence, not the user's.
+func TestClaimsPointsRefusesAnUnreadPass(t *testing.T) {
+	f := &claimstest.Fake{}
+	cp := &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}
+
+	claimsAnswer(f, 0, true)
+	if p, err := cp.Points(&auth.User{Email: "a@example.com"}); !errors.Is(err, errPassUnknown) {
+		t.Errorf("unread pass: Points %v, %v; want errPassUnknown", p, err)
+	}
+
+	claimsAnswer(f, 250, false)
+	if p, err := cp.Points(&auth.User{Email: "b@example.com"}); err != nil || p == nil || *p != 250 {
+		t.Errorf("read pass: Points %v, %v; want 250", p, err)
+	}
+}
+
+// Every user Points fails for is counted in skipped. An unread pass hits
+// every pledger at once, so it gets no line per user: skipped says it.
+func TestResyncUserVP_CountsSkipped(t *testing.T) {
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	unread, unreadVP := makeUserVP(vpPtr(250))
+	failing, failingVP := makeUserVP(vpPtr(250))
+	lapsed, lapsedVP := makeUserVP(vpPtr(250))
+	cl := &mockReaperClaims{
+		points: map[uuid.UUID]*float64{lapsed: vpPtr(0)},
+		errs:   map[uuid.UUID]error{unread: errPassUnknown, failing: fmt.Errorf("claims unavailable")},
+	}
+	r, _ := newResyncReaper([]vaultModels.UserVP{unreadVP, failingVP, lapsedVP}, cl, 10)
+
+	r.resyncUserVP(context.Background())
+
+	done, warns := 0, 0
+	for _, e := range hook.AllEntries() {
+		switch e.Message {
+		case "balance resync done":
+			done++
+			if e.Data["skipped"] != 2 || e.Data["changed"] != 1 {
+				t.Errorf("balance resync done: %v; want skipped 2, changed 1", e.Data)
+			}
+		case "failed to get claims for balance resync, skipping user":
+			warns++
+			if e.Data["user_id"] != failing {
+				t.Errorf("skip warning for %v; want only %v", e.Data["user_id"], failing)
+			}
+		}
+		if e.Data["user_id"] == unread {
+			t.Errorf("a line for the unread pass's user: %q", e.Message)
+		}
+	}
+	if done != 1 || warns != 1 {
+		t.Errorf("%d balance resync done, %d skip warnings; want 1 and 1", done, warns)
 	}
 }

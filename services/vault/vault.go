@@ -186,6 +186,15 @@ func (s *Vault) UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels
 			return nil
 		}
 
+		// Claims that could not read the gift pass may lack the gift's
+		// points: they may raise the balance, never lower it. Lowering would
+		// defund a live gift's pledges on a minute's failure.
+		if claims.PassUnknown(claimsData) && PointsLowered(existingVP.Total, claimsPoints) {
+			log.WithField("user_id", user.ID).Info("vault balance kept: claims could not read the gift pass")
+			result = existingVP
+			return nil
+		}
+
 		// Case 4: Points differ - update and log the change
 		// Calculate the difference (treat NULL as 0 for logging)
 		oldValue := float64(0)
@@ -258,6 +267,15 @@ func PointsFromClaims(d *claims.Data) *float64 {
 	}
 	points := float64(*d.Claims.Vault.Points)
 	return &points
+}
+
+// PointsLowered says whether a balance going from one total to another is
+// lowered. nil is unlimited, so any number is lower than it.
+func PointsLowered(from, to *float64) bool {
+	if to == nil {
+		return false
+	}
+	return from == nil || *to < *from
 }
 
 // UpdateUserVPIfExists updates user vault points only if user already has a record in Vault

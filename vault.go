@@ -36,10 +36,17 @@ type claimsPoints struct {
 	cl *claims.Claims
 }
 
+// errPassUnknown: the claims could not read the gift pass, so their points
+// may lack the gift's. The resync takes it as a failed lookup.
+var errPassUnknown = errors.New("claims could not read the gift pass")
+
 func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 	d, err := c.cl.Get(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID})
 	if err != nil {
 		return nil, err
+	}
+	if claims.PassUnknown(d) {
+		return nil, errPassUnknown
 	}
 	return vault.PointsFromClaims(d), nil
 }
@@ -252,7 +259,8 @@ func (r *reaper) run(ctx context.Context) {
 // before it is applied: if claims would lower more than maxVPDrops balances
 // at once, that is a broken claims source (an emptied matview, a dropped
 // view) and not a wave of cancellations, and nothing is changed. A user whose
-// claims cannot be fetched is skipped, never read as free.
+// claims cannot be fetched, or whose gift pass the claims could not read, is
+// skipped, never read as free; the final line counts them in skipped.
 func (r *reaper) resyncUserVP(ctx context.Context) {
 	if r.claims == nil {
 		return
@@ -263,7 +271,7 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 		return
 	}
 	var stale []*auth.User
-	drops := 0
+	drops, skipped := 0, 0
 	for i := range vps {
 		vp := &vps[i]
 		if vp.User == nil {
@@ -276,13 +284,18 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 		}
 		points, err := r.claims.Points(u)
 		if err != nil {
-			log.WithError(err).WithField("user_id", u.ID).Warn("failed to get claims for balance resync, skipping user")
+			skipped++
+			// An unread pass is a claims-provider failure that hits every
+			// pledger at once: skipped says it, not a line per user.
+			if !errors.Is(err, errPassUnknown) {
+				log.WithError(err).WithField("user_id", u.ID).Warn("failed to get claims for balance resync, skipping user")
+			}
 			continue
 		}
 		if pointsEqual(vp.Total, points) {
 			continue
 		}
-		if pointsLowered(vp.Total, points) {
+		if vault.PointsLowered(vp.Total, points) {
 			drops++
 		}
 		stale = append(stale, u)
@@ -309,6 +322,7 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 	log.WithField("checked", len(vps)).
 		WithField("changed", len(stale)).
 		WithField("lowered", drops).
+		WithField("skipped", skipped).
 		Info("balance resync done")
 }
 
@@ -317,14 +331,6 @@ func pointsEqual(a, b *float64) bool {
 		return a == nil && b == nil
 	}
 	return *a == *b
-}
-
-// pointsLowered: nil is unlimited, so any number is lower than it.
-func pointsLowered(from, to *float64) bool {
-	if to == nil {
-		return false
-	}
-	return from == nil || *to < *from
 }
 
 func (r *reaper) reapGhostResources(ctx context.Context) {
