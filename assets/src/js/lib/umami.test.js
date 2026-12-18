@@ -94,7 +94,7 @@ test('the first automatic pageview carries the id', async () => {
 // tracker's passkey is part of a tracker URL. Umami gets such a page -- as the
 // page and as the next page's referrer -- as its bare path; every other page
 // keeps its query.
-const HASH = '08ada5a7a6183aae1e09d831df6748d566095a10';
+const HASH = '13579bdf02468ace13579bdf02468ace13579bdf';
 const PASSKEY = '0123456789abcdef0123456789abcdef';
 const MAGNET = `magnet:?xt=urn:btih:${HASH}&tr=http%3A%2F%2Ftracker.invalid%2Fannounce%3Fpasskey%3D${PASSKEY}`;
 
@@ -217,9 +217,9 @@ test('every other page keeps its query', async () => {
         await umami.track('x');
         assert.equal(sent.at(-1).payload.url, want, page);
     }
-    const { umami, sent } = setup({ url: `https://webtor.io/${HASH}`, referrer: 'https://search.example/?q=sintel' });
+    const { umami, sent } = setup({ url: `https://webtor.io/${HASH}`, referrer: 'https://search.example/?q=sample' });
     await umami.track('x');
-    assert.equal(sent.at(-1).payload.referrer, 'https://search.example/?q=sintel');
+    assert.equal(sent.at(-1).payload.referrer, 'https://search.example/?q=sample');
 });
 
 // A <summary> used as a button is neither a button nor a link, and Umami

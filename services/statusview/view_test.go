@@ -1305,7 +1305,7 @@ func TestFitsCapAndOverCap(t *testing.T) {
 		fits, over bool
 	}{
 		{"well under", 5, 3, true, false},
-		{"Sintel from nginx-vod (1.11)", 5, 1.105, true, false},
+		{"an mp4 from nginx-vod (1.11)", 5, 1.105, true, false},
 		{"just in the margin (4.1 x 1.2 = 4.92)", 5, 4.1, true, false},
 		{"in the margin (4.2 x 1.2 = 5.04)", 5, 4.2, false, false},
 		{"the recorded series, at 1.16x its estimate", 5, 4.344, false, false},

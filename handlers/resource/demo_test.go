@@ -223,7 +223,7 @@ func TestDemoPageTitleAndPoster(t *testing.T) {
 		"another page":         nil,
 	} {
 		title, main := render(demo)
-		if title != "Sintel" || !strings.Contains(main, `<img src="/lib/poster/`+intentHash+`/480.jpg" alt="Sintel"`) {
+		if title != "Sample" || !strings.Contains(main, `<img src="/lib/poster/`+intentHash+`/480.jpg" alt="Sample"`) {
 			t.Errorf("%s: title %q, or not the resource's poster and name", name, title)
 		}
 	}

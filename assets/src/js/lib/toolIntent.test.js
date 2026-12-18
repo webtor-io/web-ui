@@ -11,7 +11,7 @@ import { directDownload, initToolIntent } from './toolIntent.js';
 function page(name) {
     const html = readFileSync(new URL(`./__fixtures__/tool-intent-${name}.html`, import.meta.url), 'utf8');
     // runScripts: the forms' own inline handlers open their dialogs.
-    const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url: 'https://webtor.io/08ada5a7a6183aae1e09d831df6748d566095a10?tool=magnet-to-torrent', runScripts: 'dangerously' });
+    const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url: 'https://webtor.io/13579bdf02468ace13579bdf02468ace13579bdf?tool=magnet-to-torrent', runScripts: 'dangerously' });
     const doc = dom.window.document;
     // jsdom does not navigate; a submit it cannot perform only logs noise.
     doc.addEventListener('submit', (e) => e.preventDefault());
@@ -61,7 +61,7 @@ test('a multi-file torrent: the line presses the TAR archive of the directory', 
     assert.equal(ev.defaultPrevented, true, 'the #content jump is replaced by the press');
     assert.deepEqual(pressed, ['download-dir:tar'], 'the directory archive, TAR (the default), and nothing else');
     assert.deepEqual(scrolled, [], 'the archive reports into its modal, the page stays put');
-    assert.deepEqual(opened, ['progress-modal-dir-sintel']);
+    assert.deepEqual(opened, ['progress-modal-dir-sample']);
 });
 
 test('a single-file torrent: the line presses the file download, which reports into its dialog', () => {
@@ -82,7 +82,7 @@ test('the button is looked up at click time: a swapped #list is the one pressed'
     // Picking a file or a subdirectory re-renders #list; the buttons that
     // were there on load are gone.
     const list = doc.getElementById('list');
-    list.innerHTML = list.innerHTML.replaceAll('dir-sintel', 'dir-extras');
+    list.innerHTML = list.innerHTML.replaceAll('dir-sample', 'dir-extras');
     let hit = null;
     doc.addEventListener('click', (e) => {
         const b = e.target.closest('button[type=submit]');

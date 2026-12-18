@@ -248,7 +248,7 @@ func TestLinksRequireSignIn_OffOpensForAnyone(t *testing.T) {
 // page's demo is for visitors who have no account yet. Only that torrent.
 func TestLinksRequireSignIn_DemoOpensForAnyone(t *testing.T) {
 	r := linksRouter(t, true)
-	w := do(r, http.MethodGet, "/"+demoHash+"?file=%2FSintel.mp4", "", page)
+	w := do(r, http.MethodGet, "/"+demoHash+"?file=%2FSample.mp4", "", page)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "[name="+demoName+"]") {
 		t.Fatalf("demo: status %d, body %q (Location %q): want the demo page", w.Code, w.Body.String(), w.Header().Get("Location"))
 	}

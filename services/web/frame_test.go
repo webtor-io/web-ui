@@ -25,7 +25,7 @@ func TestFrameAncestors(t *testing.T) {
 	}{
 		{"/", "frame-ancestors 'self'"},
 		// What a site that lost /embed would frame instead.
-		{"/ext/magnet?url=magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10", "frame-ancestors 'self'"},
+		{"/ext/magnet?url=magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf", "frame-ancestors 'self'"},
 		{"/0123456789abcdef0123456789abcdef01234567", "frame-ancestors 'self'"},
 		{"/a/b/c", "frame-ancestors 'self'"}, // no route: still covered
 		{"/embed/example", "frame-ancestors 'self'"},

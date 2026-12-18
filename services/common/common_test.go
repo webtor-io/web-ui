@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	v1Hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	v1Hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	v2Mh   = "1220f2f69383b0695cb0942962a287b42b6fd262e2485f8572f4a4724e8c63ecefcf"
 )
 
@@ -28,9 +28,9 @@ func TestResolveQueryHash(t *testing.T) {
 	}{
 		{
 			name:      "plain v1 magnet",
-			query:     "magnet:?xt=urn:btih:" + v1Hash + "&dn=Sintel&tr=udp%3A%2F%2Ftracker.example%3A1337",
+			query:     "magnet:?xt=urn:btih:" + v1Hash + "&dn=Sample&tr=udp%3A%2F%2Ftracker.example%3A1337",
 			hash:      v1Hash,
-			magnetHas: []string{"urn:btih:" + v1Hash, "dn=Sintel", "tracker.example"},
+			magnetHas: []string{"urn:btih:" + v1Hash, "dn=Sample", "tracker.example"},
 		},
 		{
 			// btmh listed first: the old SHA1R first-match extraction grabbed
@@ -88,20 +88,20 @@ func TestResolveQueryHash(t *testing.T) {
 			// encoded: the route makes the query "magnet2torrent" + RawQuery.
 			// Decoded once it parses, and keeps its name and trackers.
 			name:      "magnet inside text with encoded = and &",
-			query:     "magnet2torrentmagnet=magnet:?xt%3Durn:btih:" + strings.ToUpper(v1Hash) + "%26dn%3DSintel%26tr%3Dudp%253A%252F%252Ftracker.example%253A1337",
+			query:     "magnet2torrentmagnet=magnet:?xt%3Durn:btih:" + strings.ToUpper(v1Hash) + "%26dn%3DSample%26tr%3Dudp%253A%252F%252Ftracker.example%253A1337",
 			hash:      v1Hash,
-			magnetHas: []string{"urn:btih:" + v1Hash, "dn=Sintel", "tracker.example"},
+			magnetHas: []string{"urn:btih:" + v1Hash, "dn=Sample", "tracker.example"},
 		},
 		{
 			name:      "magnet with encoded = and &",
-			query:     "magnet:?xt%3Durn:btih:" + v1Hash + "%26dn%3DSintel",
+			query:     "magnet:?xt%3Durn:btih:" + v1Hash + "%26dn%3DSample",
 			hash:      v1Hash,
-			magnetHas: []string{"dn=Sintel"},
+			magnetHas: []string{"dn=Sample"},
 		},
 		{
 			// Does not parse even decoded; the hash in it is still readable.
 			name:      "magnet with a slashed scheme",
-			query:     "magnet://?xt=urn:btih:" + v1Hash + "&dn=Sintel",
+			query:     "magnet://?xt=urn:btih:" + v1Hash + "&dn=Sample",
 			hash:      v1Hash,
 			magnetHas: []string{"magnet:?xt=urn:btih:" + v1Hash},
 		},
@@ -144,7 +144,7 @@ func TestResolveQueryHash(t *testing.T) {
 // (5 to 35 hex long) and sent to the load job. Every row is one input and the
 // one outcome it must have.
 func TestResolveQueryHash_FormInputs(t *testing.T) {
-	const b32 = "BCW2LJ5GDA5K4HQJ3AY56Z2I2VTASWQQ" // v1Hash in base32
+	const b32 = "CNLZXXYCI2FM4E2XTPPQERUKZYJVPG67" // v1Hash in base32
 	v2 := "caf1e1c30e81cb361b9ee167c4aa64228a7fa4fa9f6105232b28ad099f3a302e"
 	for _, tc := range []struct {
 		name  string
@@ -160,16 +160,16 @@ func TestResolveQueryHash_FormInputs(t *testing.T) {
 		{name: "32 base32", query: b32, hash: v1Hash},
 		{name: "32 base32 lower case", query: strings.ToLower(b32), hash: v1Hash},
 		{name: "bare urn:btih value", query: "urn:btih:" + v1Hash, hash: v1Hash},
-		{name: "full magnet", query: "magnet:?xt=urn:btih:" + v1Hash + "&dn=Sintel&tr=udp%3A%2F%2Ftracker.example%3A1337", hash: v1Hash},
+		{name: "full magnet", query: "magnet:?xt=urn:btih:" + v1Hash + "&dn=Sample&tr=udp%3A%2F%2Ftracker.example%3A1337", hash: v1Hash},
 		{name: "magnet with upper-case scheme", query: "MAGNET:?xt=urn:btih:" + v1Hash, hash: v1Hash},
-		{name: "magnet with lower-case base32 btih", query: "magnet:?xt=urn:btih:" + strings.ToLower(b32) + "&dn=Sintel", hash: v1Hash},
-		{name: "magnet inside other text", query: "url=magnet:?xt=urn:btih:" + strings.ToLower(b32) + "&dn=Sintel", hash: v1Hash},
+		{name: "magnet with lower-case base32 btih", query: "magnet:?xt=urn:btih:" + strings.ToLower(b32) + "&dn=Sample", hash: v1Hash},
+		{name: "magnet inside other text", query: "url=magnet:?xt=urn:btih:" + strings.ToLower(b32) + "&dn=Sample", hash: v1Hash},
 		{name: "truncated magnet", query: "magnet:?xt=urn:btih:5e4bd524", err: ErrMagnetInvalid},
 		{name: "magnet with only a name", query: "magnet:?dn=only+a+name", err: ErrMagnetNoHash},
 		// A magnet that does not parse still names its hash: that is taken.
 		{name: "magnet with an encoded newline before xt", query: "magnet:?%0Axt=urn:btih:" + v1Hash, hash: v1Hash},
 		{name: "magnet with a word joiner after the hash", query: "magnet:?xt=urn:btih:" + v1Hash + "\u2060", hash: v1Hash},
-		{name: "magnet inside text with encoded = and &", query: "magnet2torrentmagnet=magnet:?xt%3Durn:btih:" + v1Hash + "%26dn%3DSintel", hash: v1Hash},
+		{name: "magnet inside text with encoded = and &", query: "magnet2torrentmagnet=magnet:?xt%3Durn:btih:" + v1Hash + "%26dn%3DSample", hash: v1Hash},
 		// but a hash split by a line break is not a hash
 		{name: "magnet with a line break inside the hash", query: "magnet:?%0Axt=urn:btih:" + v1Hash[:20] + "%0A" + v1Hash[20:], err: ErrMagnetNoHash},
 		{name: "v2-only magnet", query: "magnet:?xt=urn:btmh:1220" + v2, err: ErrV2Only},
@@ -180,15 +180,15 @@ func TestResolveQueryHash_FormInputs(t *testing.T) {
 		{name: "title with an episode code", query: "Some Show S01E02", err: ErrQueryFreeText},
 		{name: "title with year and resolution", query: "Some Movie 1999 1080p", err: ErrQueryFreeText},
 		// A standalone 40-hex token is the hash, wherever it stands.
-		{name: "title next to an infohash", query: "Sintel " + v1Hash, hash: v1Hash},
-		{name: "infohash next to a title", query: v1Hash + " Sintel", hash: v1Hash},
+		{name: "title next to an infohash", query: "Sample " + v1Hash, hash: v1Hash},
+		{name: "infohash next to a title", query: v1Hash + " Sample", hash: v1Hash},
 		{name: "labelled infohash", query: "Info Hash: " + strings.ToUpper(v1Hash), hash: v1Hash},
 		{name: "resource page link without a scheme", query: "webtor.io/" + v1Hash, hash: v1Hash},
 		// ...and nothing shorter or longer is cut out of a longer string.
-		{name: "title next to 39 hex", query: "Sintel " + v1Hash[:39], err: ErrQueryFreeText},
-		{name: "title next to 41 hex", query: "Sintel " + v1Hash + "a", err: ErrQueryFreeText},
-		{name: "title next to a v2 digest", query: "Sintel " + v2, err: ErrQueryFreeText},
-		{name: "hex glued to a word", query: "Sintel_" + v1Hash, err: ErrQueryFreeText},
+		{name: "title next to 39 hex", query: "Sample " + v1Hash[:39], err: ErrQueryFreeText},
+		{name: "title next to 41 hex", query: "Sample " + v1Hash + "a", err: ErrQueryFreeText},
+		{name: "title next to a v2 digest", query: "Sample " + v2, err: ErrQueryFreeText},
+		{name: "hex glued to a word", query: "Sample_" + v1Hash, err: ErrQueryFreeText},
 		{name: "page without a scheme with a numeric id", query: "torrents.example/torrent/1234567/some-movie", err: ErrQueryFreeText},
 		// The whole input is hash characters, but not as many as a hash has.
 		{name: "39 hex", query: v1Hash[:39], err: ErrHashLength, len: 39, full: 40},
@@ -279,9 +279,9 @@ func TestRefusedQuery(t *testing.T) {
 		has, miss   []string
 	}{
 		{"a broken magnet",
-			" magnet:?xt=urn:btih:5e4bd524&dn=Sintel&tr=http%3A%2F%2Ftracker.invalid%2F" + key + "%2Fannounce&as=https://tracker.invalid/1." + key + "\n",
-			ErrMagnetInvalid, []string{`query="magnet:?xt=urn:btih:5e4bd524&dn=Sintel&tr=<redacted>&as=<redacted>"`}, []string{key, "tracker.invalid"}},
-		{"free text", "Big Buck Bunny 2008", ErrQueryFreeText, []string{`query="Big Buck Bunny 2008"`}, nil},
+			" magnet:?xt=urn:btih:5e4bd524&dn=Sample&tr=http%3A%2F%2Ftracker.invalid%2F" + key + "%2Fannounce&as=https://tracker.invalid/1." + key + "\n",
+			ErrMagnetInvalid, []string{`query="magnet:?xt=urn:btih:5e4bd524&dn=Sample&tr=<redacted>&as=<redacted>"`}, []string{key, "tracker.invalid"}},
+		{"free text", "Sample Movie 2008", ErrQueryFreeText, []string{`query="Sample Movie 2008"`}, nil},
 		{"a web page", " https://tracker.invalid/download.php?id=1&torrent_pass=" + key + "\n", ErrQueryWebPage, []string{`query="https://tracker.invalid"`}, []string{key, "download.php"}},
 		{"a .torrent link", "www.tracker.invalid/rss/" + key + "/x.torrent", ErrQueryTorrentURL, []string{`query="http://www.tracker.invalid"`}, []string{key}},
 		{"a link that does not parse", "https://tracker.invalid/dl/" + key + "/%zz", ErrQueryWebPage, nil, []string{key, "query="}},
@@ -290,12 +290,12 @@ func TestRefusedQuery(t *testing.T) {
 		{"a wss tracker", "wss://tracker.invalid/" + key, ErrQueryFreeText, []string{`query="wss://tracker.invalid"`}, []string{key}},
 		{"a key in a path without a scheme", "tracker.invalid/" + key + "/announce", ErrQueryFreeText, nil, []string{key, "tracker.invalid", "query="}},
 		{"a key in a query without a scheme", "tracker.invalid/announce.php?torrent_pass=" + key, ErrQueryFreeText, nil, []string{key, "tracker.invalid", "query="}},
-		{"a link inside text", "Sintel https://tracker.invalid/dl/" + key, ErrQueryFreeText, nil, []string{key, "Sintel", "query="}},
-		{"a link inside text without a scheme", "Sintel tracker.invalid/dl/" + key, ErrQueryFreeText, nil, []string{key, "Sintel", "query="}},
+		{"a link inside text", "Sample https://tracker.invalid/dl/" + key, ErrQueryFreeText, nil, []string{key, "Sample", "query="}},
+		{"a link inside text without a scheme", "Sample tracker.invalid/dl/" + key, ErrQueryFreeText, nil, []string{key, "Sample", "query="}},
 		// The magnet runs on to the end (a pasted space does not end it), so
 		// the link is part of dn=, which RedactURL keeps.
 		{"a magnet whose name ran into a link",
-			"magnet:?xt=urn:btih:5e4bd524&dn=Sintel https://tracker.invalid/dl/" + key,
+			"magnet:?xt=urn:btih:5e4bd524&dn=Sample https://tracker.invalid/dl/" + key,
 			ErrMagnetInvalid, nil, []string{key, "tracker.invalid", "query="}},
 		// Not a magnet, so no allowlist: RedactURL's tr= rule takes every
 		// "/" out, and the key the tracker URL spilled stays.
@@ -306,7 +306,7 @@ func TestRefusedQuery(t *testing.T) {
 		{"a link encoded whole", "https%3A%2F%2Ftracker.invalid%2F" + key + "%2Fannounce", ErrQueryFreeText, nil, []string{key, "query="}},
 		{"a link encoded twice", "https%253A%252F%252Ftracker.invalid%252F" + key, ErrQueryFreeText, nil, []string{key, "query="}},
 		{"a magnet whose name ran into an encoded link",
-			"magnet:?xt=urn:btih:5e4bd524&dn=Sintel%20https%3A%2F%2Ftracker.invalid%2Fdl%2F" + key,
+			"magnet:?xt=urn:btih:5e4bd524&dn=Sample%20https%3A%2F%2Ftracker.invalid%2Fdl%2F" + key,
 			ErrMagnetInvalid, nil, []string{key, "query="}},
 		{"a magnet RedactURL does not see", "magnet://?xt=urn:btih:5e4bd524&as=https://tracker.invalid/1." + key, ErrMagnetNoHash, nil, []string{key, "tracker.invalid", "query="}},
 	} {
@@ -356,7 +356,7 @@ func TestQueryHasTrackers(t *testing.T) {
 		{h, false},
 		{"magnet:?xt=urn:btih:" + h + "&tr=", false},
 		{"magnet:?xt=urn:btih:" + h + "&tr=%20", false},
-		{"Big Buck Bunny 2008", false},
+		{"Sample Movie 2008", false},
 	} {
 		if got := QueryHasTrackers(tc.query); got != tc.want {
 			t.Errorf("QueryHasTrackers(%q)=%v, want %v", tc.query, got, tc.want)
@@ -372,7 +372,7 @@ func TestIsLinkQuery(t *testing.T) {
 		"  http://example.org/dl/a.torrent\n":      true,
 		"www.example.org/t/1-name":                 false,
 		"example.org/t/1-name":                     false,
-		"Sintel https://example.org/t/1":           false,
+		"Sample https://example.org/t/1":           false,
 		"https://example.org/dl/" + h + ".torrent": false,
 		"magnet:?xt=urn:btih:" + h:                 false,
 		"udp://tracker.invalid:6969/announce":      false,

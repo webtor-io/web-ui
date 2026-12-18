@@ -98,7 +98,7 @@ func TestClipHeaderNameWithoutExt(t *testing.T) {
 	}{
 		{"clip", clipPage(api.LinkKindClip, "A post.mp4", ""), "A post"},
 		{"direct link", clipPage("direct", "b.mp4", ""), "b.mp4"},
-		{"torrent", func() *GetData { gd := intentPage("", false); gd.Resource.Name = "Sintel.2010"; return gd }(), "Sintel.2010"},
+		{"torrent", func() *GetData { gd := intentPage("", false); gd.Resource.Name = "Sample.2010"; return gd }(), "Sample.2010"},
 	}
 	for _, tc := range cases {
 		main := execute(t, tpl, "main", pageContext("en", tc.gd))
@@ -136,15 +136,15 @@ func TestClipTitleWithoutExt(t *testing.T) {
 		{"clip", withItem(clipPage(api.LinkKindClip, "A post.mp4", "")), "A post"},
 		{"clip without item", func() *GetData { gd := clipPage(api.LinkKindClip, "A post.mp4", ""); gd.Item = nil; return gd }(), "A post"},
 		{"direct link", withItem(clipPage("direct", "b.mp4", "")), "b.mp4"},
-		{"single-file torrent", intentPage("", false), "Sintel"},
-		{"multi-file torrent", intentPage("", true), "/Sintel/Sintel.mp4 | Sintel"},
-		{"multi-file torrent, no file picked", func() *GetData { gd := intentPage("", true); gd.Item = nil; return gd }(), "Sintel"},
+		{"single-file torrent", intentPage("", false), "Sample"},
+		{"multi-file torrent", intentPage("", true), "/Sample/Sample.mp4 | Sample"},
+		{"multi-file torrent, no file picked", func() *GetData { gd := intentPage("", true); gd.Item = nil; return gd }(), "Sample"},
 		{"one file in a folder", func() *GetData {
 			gd := intentPage("", true)
 			gd.Resource.FilesCount, gd.List.Items, gd.List.Count = 1, gd.List.Items[:1], 1
 			gd.Item = &gd.List.Items[0]
 			return gd
-		}(), "Sintel"},
+		}(), "Sample"},
 	}
 	for _, tc := range cases {
 		if got := strings.TrimSpace(execute(t, tpl, "title", pageContext("en", tc.gd))); got != tc.want {

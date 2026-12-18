@@ -138,9 +138,9 @@ const (
 		{"codec_type":"video","codec_name":"h264","height":720},
 		{"codec_type":"audio","codec_name":"ac3","bit_rate":"384000","channels":6,"sample_rate":"48000"},
 		{"codec_type":"audio","codec_name":"ac3","bit_rate":"384000","channels":6,"sample_rate":"48000"}]}`
-	// Sintel (08ada5a7…), an mp4 nginx-vod repackages: 1.2 Mbps; played at
+	// The demo mp4, which nginx-vod repackages: 1.2 Mbps; played at
 	// 5M without a stall (2026-09-26).
-	probeSintel = `{"format":{"bit_rate":"1164256"},"streams":[
+	probeVodMP4 = `{"format":{"bit_rate":"1164256"},"streams":[
 		{"codec_type":"video","codec_name":"h264","bit_rate":"718146"},
 		{"codec_type":"audio","codec_name":"aac","bit_rate":"440754","channels":6,"sample_rate":"48000"}]}`
 )
@@ -160,7 +160,7 @@ func TestPlayedBitrate(t *testing.T) {
 		{"no tags: the file less its audio", probeDerived, true, 8260633 - 3*640000 - 2*768000 + aac48},
 		{"stale tags: not known", probeStale, true, 0},
 		{"the recorded series: the file less its two dubs, one re-encoded", probeSeries, true, 5183646 - 2*384000 + aac48},
-		{"Sintel through nginx-vod: its tracks as they are", probeSintel, false, 718146 + 440754},
+		{"an mp4 through nginx-vod: its tracks as they are", probeVodMP4, false, 718146 + 440754},
 		{"re-encoded video: the encoder's choice, not known",
 			`{"format":{"bit_rate":"5650625"},"streams":[{"codec_type":"video","codec_name":"hevc","tags":{"BPS":"4999862"}},
 			{"codec_type":"audio","codec_name":"eac3","bit_rate":"640000","channels":6,"sample_rate":"48000"}]}`, true, 0},
@@ -216,7 +216,7 @@ func TestSetStatusMarks(t *testing.T) {
 		sub        string
 	}{
 		{"over: the owner's file", probeOwner, true, false, true, "Без подписки — до 5\u00a0Мбит/с, а файлу нужно 8,7\u00a0Мбит/с"},
-		{"fits with room: Sintel, 1.1", probeSintel, false, true, false, "Без подписки — до 5\u00a0Мбит/с"},
+		{"fits with room: the mp4, 1.1", probeVodMP4, false, true, false, "Без подписки — до 5\u00a0Мбит/с"},
 		{"within the margin: the recorded series, 4.34", probeSeries, true, false, false, "Без подписки — до 5\u00a0Мбит/с"},
 		{"heavy with dubs, the stream within the margin: 4.76", probeSevenDubs, true, false, false, "Без подписки — до 5\u00a0Мбит/с"},
 		{"no tags, the stream within the margin: 4.72", probeDerived, true, false, false, "Без подписки — до 5\u00a0Мбит/с"},

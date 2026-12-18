@@ -32,13 +32,13 @@ import (
 )
 
 const (
-	hashA = "c9e15763f722f23e98a29decdfae341b98d53056"
+	hashA = "2468ace013579bdf2468ace013579bdf2468ace0"
 	hashB = "0123456789abcdef0123456789abcdef01234567"
 	hashC = "fedcba9876543210fedcba9876543210fedcba98"
 	// Every digit is also a base32 letter: still a hex hash after "btih:".
 	hashBase32Letters = "abcdef234567abcdef234567abcdef234567abcd"
 	// hashA in base32, as some magnet links carry it.
-	hashABase32 = "ZHQVOY7XELZD5GFCTXWN7LRUDOMNKMCW"
+	hashABase32 = "ERUKZYATK6N56JDIVTQBGV4334SGRLHA"
 )
 
 // A notice is enforced for every v1 infohash it names and for nothing else.
