@@ -8,7 +8,7 @@
     {{- else }}
     window._userId = null;
     {{- end }}
-    window._tierUpdated = {{ .TierUpdated }};
+    window._subscriptionStarted = {{ if and .TierUpdated .User.Tier (ne .User.Tier "free") }}"{{ .User.Tier }}"{{ else }}null{{ end }};
     window._sessionID = "{{ .SessionID }}";
 </script>
 <div class="navbar navbar-redesign fixed top-0 inset-x-0 z-navbar backdrop-blur-xl border-b border-w-line px-2 min-[400px]:px-3 sm:px-6 h-[72px]">

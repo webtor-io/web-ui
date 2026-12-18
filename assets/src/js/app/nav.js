@@ -5,9 +5,10 @@ av(async function() {
         if (window._isNewUser) {
             window.umami.track('signup');
         }
-        if (window._tierUpdated && window._tier !== 'free') {
+        // The tier the account pays for ("user".tier), never a friend's gift.
+        if (window._subscriptionStarted) {
             window.umami.track('subscription-started', {
-                tier: window._tier,
+                tier: window._subscriptionStarted,
             });
         }
     }
