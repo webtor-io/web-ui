@@ -871,21 +871,18 @@ func TestStatusStream_VaultPollFollowsTheTransfer(t *testing.T) {
 	}
 	// A signed-in viewer can pledge at any moment, and the page does not
 	// reopen the stream after it: "vaulting" has to show up in seconds.
-	if vaultPollTicks(&vaultModels.Resource{}, true, false) != vaultPollEvery || vaultPollTicks(nil, true, false) != vaultPollEvery {
+	if vaultPollTicks(&vaultModels.Resource{}, true) != vaultPollEvery || vaultPollTicks(nil, true) != vaultPollEvery {
 		t.Error("signed in, unfunded: polled often")
 	}
-	if vaultPollTicks(nil, false, false) != vaultIdlePollEvery || vaultPollTicks(&vaultModels.Resource{}, false, false) != vaultIdlePollEvery {
+	if vaultPollTicks(nil, false) != vaultIdlePollEvery || vaultPollTicks(&vaultModels.Resource{}, false) != vaultIdlePollEvery {
 		t.Error("anonymous, unfunded: polled rarely")
 	}
+	// Vaulted: least, signed in or not, with a pledge or without -- a
+	// viewer without one, shown the copy as the cache (vaultShown), sees
+	// their own pledge at the next of these reads.
 	stored := &vaultModels.Resource{Funded: true, Vaulted: true}
-	if vaultPollTicks(stored, true, true) != vaultedPollEvery || vaultPollTicks(stored, false, false) != vaultedPollEvery {
-		t.Error("vaulted, the viewer's own or anonymous: polled least")
-	}
-	// A signed-in viewer without a pledge is shown the copy as the cache
-	// (vaultShown): their pledge turns it into "Stored in Vault", a click
-	// away as on any resource.
-	if vaultPollTicks(stored, true, false) != vaultPollEvery {
-		t.Error("vaulted, signed in without a pledge: polled often")
+	if vaultPollTicks(stored, true) != vaultedPollEvery || vaultPollTicks(stored, false) != vaultedPollEvery {
+		t.Error("vaulted: polled least")
 	}
 }
 

@@ -1174,13 +1174,14 @@ const (
 // read. Otherwise the torrent changes only when someone else pledges, and a
 // tab stays open for hours (p99 4.3 h, 2026-10-02): every 2 s that was most
 // of the database's reads. Vaulted is final on this page (the stream stays
-// open only for the viewer's link): far less often still -- but for a
-// signed-in viewer without a pledge of their own (mine), who is shown the
-// copy as the cache (vaultShown) and whose pledge turns it into "Stored in
-// Vault": a click away, as on any other resource.
-func vaultPollTicks(db *vaultModels.Resource, signedIn, mine bool) int {
+// open only for the viewer's link): far less often still. A signed-in viewer
+// without a pledge of their own is shown the copy as the cache (vaultShown);
+// their pledge turns it into "Stored in Vault" at the next of these reads,
+// up to 30 s later -- the modal says it at once, and a stream every 2 s for
+// each such tab, for hours, is the load this cadence exists to avoid.
+func vaultPollTicks(db *vaultModels.Resource, signedIn bool) int {
 	switch {
-	case db != nil && db.Vaulted && (mine || !signedIn):
+	case db != nil && db.Vaulted:
 		return vaultedPollEvery
 	case db != nil && db.Funded, signedIn:
 		return vaultPollEvery
@@ -1347,7 +1348,7 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		case <-ticker.C:
 
 			vaultTick++
-			if vaultOn && vaultTick%vaultPollTicks(lastDBResource, env.signedIn, own.mine) == 0 {
+			if vaultOn && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
 				lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, lastDBResource, lastAPIResource)
 				own.read(ctx, s.statusVault, env.user, lastDBResource)
 			}

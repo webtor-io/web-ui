@@ -534,8 +534,9 @@ func TestStatusStream_VaultShownToItsPledgersOnly(t *testing.T) {
 
 // A signed-in viewer without a pledge on a stored torrent is shown the
 // cache; their pledge -- it writes the row -- turns it into Vault's "vaulted"
-// on the stream they have open, at the next Vault read (every 2 s for them,
-// vaultPollTicks). The pledge is read again only then, not on every read.
+// on the stream they have open, at the next Vault read (every 30 s on a
+// vaulted row, vaultPollTicks). The pledge is read again only then, not on
+// every read.
 func TestStatusStream_PledgeReadWhenTheRowIsWritten(t *testing.T) {
 	node := newFakeNode(t, nil)
 	v := &liveVault{}
@@ -544,17 +545,18 @@ func TestStatusStream_PledgeReadWhenTheRowIsWritten(t *testing.T) {
 	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
 	srv := statusServer(t, h, "free", "5M", asViewer)
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*vaultedPollEvery*time.Second+15*time.Second)
 	defer cancel()
 	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
 	until(t, msgs, 5*time.Second, "the cache", func(m map[string]any) bool { return m["state"] == "cached" })
-	time.Sleep(2*vaultPollEvery*time.Second + 500*time.Millisecond)
+	// Past one Vault read with the row as it was: no pledge read on it.
+	time.Sleep(vaultedPollEvery*time.Second + 2*time.Second)
 	if n := v.pledges.Load(); n != 1 {
 		t.Errorf("%d pledge reads with the row unchanged, want the one at the open", n)
 	}
 	v.pledge.Store(&vaultModels.Pledge{})
 	v.row.Store(&vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 20, UpdatedAt: t0.Add(time.Second)})
-	until(t, msgs, 2*vaultPollEvery*time.Second+time.Second, "vaulted", func(m map[string]any) bool { return m["state"] == "vaulted" })
+	until(t, msgs, vaultedPollEvery*time.Second+3*time.Second, "vaulted", func(m map[string]any) bool { return m["state"] == "vaulted" })
 	if n := v.pledges.Load(); n != 2 {
 		t.Errorf("%d pledge reads, want 2: the open and the write", n)
 	}
@@ -572,12 +574,12 @@ func TestStatusStream_PledgeReadFailsShowsNoVault(t *testing.T) {
 	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
 	srv := statusServer(t, h, "free", "5M", asViewer)
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), vaultedPollEvery*time.Second+15*time.Second)
 	defer cancel()
 	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
 	first := until(t, msgs, 5*time.Second, "the first status", func(map[string]any) bool { return true })
 	if first["state"] != "cached" {
 		t.Errorf("the pledge read failed: %v, want cached", first["state"])
 	}
-	until(t, msgs, 2*vaultPollEvery*time.Second+time.Second, "vaulted", func(m map[string]any) bool { return m["state"] == "vaulted" })
+	until(t, msgs, vaultedPollEvery*time.Second+3*time.Second, "vaulted", func(m map[string]any) bool { return m["state"] == "vaulted" })
 }

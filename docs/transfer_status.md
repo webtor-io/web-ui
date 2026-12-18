@@ -1102,10 +1102,13 @@ under the piece bar.
   and ends the stream; the page closes its EventSource on it rather than let
   it reconnect to the same answer. While the stream stays open on a vaulted
   torrent, the Vault database is asked every 30 s instead of every 2 s —
-  but every 2 s for a signed-in viewer without a pledge of their own, who is
-  shown the copy as the cache and whose pledge turns it into "Stored in
-  Vault" ("Who is shown Vault's states"; their pledge itself is read again
-  only when the row is written).
+  for everyone, a signed-in viewer without a pledge of their own included:
+  shown the copy as the cache ("Who is shown Vault's states"), they see
+  their own pledge turn it into "Stored in Vault" at the next of these
+  reads, up to 30 s later (the modal says it at once). Every 2 s for each
+  such tab, for hours, is the load this cadence exists to avoid (owner's
+  DB-cost condition, 2026-12-18). Their pledge itself is read again only
+  when the row is written.
   Every 2 s is kept for a transfer under way (funded, not vaulted) and for a
   signed-in viewer — a pledge is a click away, and the page does not reopen
   its stream after one, so "Saving" appears on the stream's next read; an
