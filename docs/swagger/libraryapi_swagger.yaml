@@ -34,7 +34,7 @@ definitions:
       resource_ids:
         description: ResourceIDs are 1 to 1000 ids of your library items.
         example:
-        - 08ada5a7a6183aae1e09d831df6748d566095a10
+        - 13579bdf02468ace13579bdf02468ace13579bdf
         items:
           type: string
         type: array
@@ -154,7 +154,7 @@ definitions:
   libapi.LibraryAddRequest:
     properties:
       resource_id:
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         type: string
     required:
     - resource_id
@@ -188,12 +188,12 @@ definitions:
         description: |-
           Name is the library name, which the user may have renamed; it starts as
           the torrent name.
-        example: Sintel
+        example: Sample
         type: string
       resource_id:
         description: ResourceID is the infohash, and the id every /resource endpoint
           takes.
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         type: string
       size:
         example: 734003200
@@ -243,7 +243,7 @@ definitions:
   libapi.LibraryRenameRequest:
     properties:
       name:
-        example: Sintel (2010)
+        example: Sample (2010)
         type: string
     required:
     - name
@@ -272,7 +272,7 @@ definitions:
         example: 2
         type: number
       name:
-        example: Sintel
+        example: Sample
         type: string
       pledge_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -281,7 +281,7 @@ definitions:
         example: 2
         type: number
       resource_id:
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         type: string
       vaulted:
         example: false
@@ -290,7 +290,7 @@ definitions:
   libapi.PledgeRequest:
     properties:
       resource_id:
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         type: string
     required:
     - resource_id
@@ -319,7 +319,7 @@ definitions:
         example: 2
         type: number
       name:
-        example: Sintel
+        example: Sample
         type: string
       pledge_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -332,7 +332,7 @@ definitions:
         example: 2
         type: number
       resource_id:
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         type: string
       status:
         enum:
@@ -978,7 +978,7 @@ paths:
         required: true
         type: string
       - description: Resource id
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -1264,7 +1264,7 @@ paths:
         on its page on the site, and this answers `409`.
       parameters:
       - description: Infohash
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -1306,7 +1306,7 @@ paths:
         before offering to add or remove it.
       parameters:
       - description: Infohash
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -1348,7 +1348,7 @@ paths:
         row. It does not touch the torrent itself.
       parameters:
       - description: Infohash
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -1499,7 +1499,7 @@ paths:
       parameters:
       - description: Raw .torrent bytes, a magnet URI, or the http(s) address of a
           page or a .torrent
-        example: magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10
+        example: magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf
         in: body
         name: resource
         required: true
@@ -1589,7 +1589,7 @@ paths:
         (`GET /resource/{resource_id}.torrent`, `application/x-bittorrent`) — same convention as rest-api.
       parameters:
       - description: Infohash, optionally suffixed with .torrent
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -1658,7 +1658,7 @@ paths:
         use them; do not store them.
       parameters:
       - description: Infohash
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -1769,7 +1769,7 @@ paths:
         `items_count` envelope.
       parameters:
       - description: Infohash
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true
@@ -2027,7 +2027,7 @@ paths:
         order of tens of seconds, so once per 10–30 seconds is as fresh as it gets.
       parameters:
       - description: Resource (infohash) the pledge is held against
-        example: 08ada5a7a6183aae1e09d831df6748d566095a10
+        example: 13579bdf02468ace13579bdf02468ace13579bdf
         in: path
         name: resource_id
         required: true

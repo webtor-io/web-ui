@@ -48,7 +48,7 @@ const maxResourceBody = 8 << 20
 //	@Accept			*/*
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource	body		string	true	"Raw .torrent bytes, a magnet URI, or the http(s) address of a page or a .torrent"	example(magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource	body		string	true	"Raw .torrent bytes, a magnet URI, or the http(s) address of a page or a .torrent"	example(magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Param			pick		query		string	false	"`pick` of one of the candidates of a 422 link_several: a torrent's infohash or a clip's number 0–19; send the same body"
 //	@Success		200			{object}	services.ResourceResponse
 //	@Failure		400			{object}	libapi.ErrorResponse	"Bad request; `pick` that is neither a 40-hex infohash nor a clip's number 0–19"
@@ -128,7 +128,7 @@ func (s *Handler) postResource(c *gin.Context) {
 //	@Tags			resource
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id	path		string	true	"Infohash, optionally suffixed with .torrent"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path		string	true	"Infohash, optionally suffixed with .torrent"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Success		200			{object}	services.ResourceResponse
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse
@@ -182,7 +182,7 @@ func (s *Handler) getResourceTorrent(c *gin.Context, id string) {
 //	@Tags			list
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id	path		string	true	"Infohash"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path		string	true	"Infohash"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Param			path		query		string	false	"Directory to list (with output=tree)"	default(/)
 //	@Param			limit		query		int		false	"Page size"								default(10)
 //	@Param			offset		query		int		false	"Page offset"
@@ -271,7 +271,7 @@ func (s *Handler) listResource(c *gin.Context) {
 //	@Tags			export
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id		path		string		true	"Infohash"		example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id		path		string		true	"Infohash"		example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Param			content_id		path		string		true	"File id from /list, or its index"	example(ca2453df3e7691c28934eebed5a253ee0aabd29f)
 //	@Param			types			query		string		false	"Comma-separated list of exports to return; omitted means all. rest-api's parameter, same semantics: an export that does not apply is silently absent."	example(download,stream)
 //	@Param			output			query		string		false	"Return exactly this one export; 404 when the file does not have it. Mutually exclusive with types."	Enums(download, stream, torrent_client_stat, subtitles, media_probe)

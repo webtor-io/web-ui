@@ -367,7 +367,7 @@ func (s *Handler) addCollectionItems(c *gin.Context) {
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Param			id			path	string	true	"Collection id"	format(uuid)
-//	@Param			resource_id	path	string	true	"Resource id"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path	string	true	"Resource id"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Success		204			"Taken out"
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse
