@@ -99,15 +99,10 @@
 		     back before the freeze ends either. No freeze configured, no line.
 		     An upload's line is its own, freeze or not: saving closes it for
 		     good, its pledge is never removed, deleting it gives the VP back.
-		     An unfinished part is lost to the save: said first. Before all of
-		     them, a resource other people's pledges already keep: what the
-		     viewer's own pledge adds (storedByOthers) -- also without the
-		     button, next to "not enough points": an upgrade is not needed to
-		     keep what is already kept. */}}
+		     An unfinished part is lost to the save: said first. Nothing of
+		     the resource in Vault: whoever else keeps it is not this viewer's
+		     to learn (owner, 2026-12-18; docs/vault.md). */}}
 		{{ $canStore := or (not .Data.Available) (ge (derefFloat64 .Data.Available) .Data.Required) }}
-		{{ if .Data.StoredByOthers }}
-			<p class="pb-2 text-sm text-w-sub">{{ t .Ctx.Lang "vault.storedByOthers" }}</p>
-		{{ end }}
 		{{ if and $canStore .Data.UploadIncomplete }}
 			<p class="pb-2 text-sm text-w-sub">{{ t .Ctx.Lang "vault.uploadIncomplete" }}</p>
 		{{ end }}

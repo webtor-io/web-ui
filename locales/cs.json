@@ -724,7 +724,6 @@
     "vault.storeInVault": "Uložit do Vaultu",
     "vault.cancel": "Zrušit",
     "vault.alreadyStored": "Už je ve Vaultu a zůstane dostupné.",
-    "vault.storedByOthers": "Už se uchovává ve Vaultu. Tvůj závazek ho přidá do „Můj Vault“ a udrží ho tam, i když ostatní odeberou ty své.",
     "vault.pledgeSuccess": "Tvůj závazek byl úspěšně zaregistrován a soubory budou brzy uloženy ve Vaultu.",
     "vault.gotIt": "Rozumím!",
     "vault.removePledge": "Odebrat závazek",

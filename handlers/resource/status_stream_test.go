@@ -28,6 +28,7 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/auth"
 	uclaims "github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics/metricstest"
@@ -413,10 +414,22 @@ func atCapEvents(n int) []string {
 }
 
 // fakeStatusVault is Vault's word on the torrent for the status loop; calls
-// counts the database reads.
+// counts the database reads; api is the Vault API's transfer. pledge is the
+// viewer's own (nil: none), or pledgeErr; pledges counts its reads.
 type fakeStatusVault struct {
-	res   *vaultModels.Resource
-	calls *atomic.Int32
+	res       *vaultModels.Resource
+	api       *vault.Resource
+	calls     *atomic.Int32
+	pledge    *vaultModels.Pledge
+	pledgeErr error
+	pledges   *atomic.Int32
+}
+
+func (v fakeStatusVault) GetPledge(context.Context, *auth.User, *vaultModels.Resource) (*vaultModels.Pledge, error) {
+	if v.pledges != nil {
+		v.pledges.Add(1)
+	}
+	return v.pledge, v.pledgeErr
 }
 
 func (v fakeStatusVault) GetResource(context.Context, string) (*vaultModels.Resource, error) {
@@ -427,7 +440,7 @@ func (v fakeStatusVault) GetResource(context.Context, string) (*vaultModels.Reso
 }
 
 func (v fakeStatusVault) GetVaultAPIResource(context.Context, string) (*vault.Resource, error) {
-	return nil, nil
+	return v.api, nil
 }
 
 func TestStatusStream_ViewEndToEnd(t *testing.T) {
@@ -649,7 +662,9 @@ func TestStatusStream_TokenRotationKeepsThePlan(t *testing.T) {
 }
 
 // A vaulted torrent's page stream stays open for the viewer's own link --
-// and ends, with a message the page closes on, once that link cannot come:
+// and ends, with a message the page closes on, once that link cannot come
+// (its pledger's: anyone else is shown the cache, whose stream never ends --
+// TestStatusStream_VaultShownToItsPledgersOnly):
 // otherwise it polled the Vault database every two seconds for as long as
 // the tab stayed open, saying nothing new.
 func TestStatusStream_VaultedEndsWhenTheViewerCannotBeFollowed(t *testing.T) {
@@ -663,9 +678,9 @@ func TestStatusStream_VaultedEndsWhenTheViewerCannotBeFollowed(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			node := newFakeNode(t, atCapEvents(3), c.opt)
-			vaulted := fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true}, calls: &atomic.Int32{}}
+			vaulted := fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true}, calls: &atomic.Int32{}, pledge: &vaultModels.Pledge{}}
 			h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: vaulted}
-			srv := statusServer(t, h, "free", "5M")
+			srv := statusServer(t, h, "free", "5M", asViewer)
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
@@ -711,8 +726,8 @@ func TestStatusStream_VaultedEndsWhenTheViewerCannotBeFollowed(t *testing.T) {
 	}
 }
 
-// A queued pledge on a torrent nobody streams gets cold frames: no "waiting
-// for seeders" then, nor in the first noSeedersAfter after the frames turn
+// A queued pledge on a torrent nobody streams gets cold frames: its pledger
+// is shown no "waiting for seeders" then, nor in the first noSeedersAfter after the frames turn
 // live (Vault's first read loaded the torrent, the swarm is still being
 // found); an empty live swarm reads it after that, until the frames go cold
 // again (the seeder unloaded the torrent).
@@ -724,8 +739,8 @@ func TestStatusStream_VaultWaitingNeedsLiveSwarm(t *testing.T) {
 	node := newFakeNode(t, nil, func(n *fakeNode) {
 		n.stats = []statFrame{{0, cold}, {liveAt, statsFrameJSON(8, 0, 0, 0, "")}, {coldAt, cold}}
 	})
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: fakeStatusVault{res: &vaultModels.Resource{Funded: true}}}
-	srv := statusServer(t, h, "free", "5M")
+	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: fakeStatusVault{res: &vaultModels.Resource{Funded: true}, pledge: &vaultModels.Pledge{}}}
+	srv := statusServer(t, h, "free", "5M", asViewer)
 	ctx, cancel := context.WithTimeout(context.Background(), coldAt+5*time.Second)
 	defer cancel()
 	start := time.Now()
@@ -765,6 +780,11 @@ func (v blockingVault) GetVaultAPIResource(ctx context.Context, _ string) (*vaul
 	return nil, ctx.Err()
 }
 
+func (v blockingVault) GetPledge(ctx context.Context, _ *auth.User, _ *vaultModels.Resource) (*vaultModels.Pledge, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
 // A slow database does not stop the status: a Vault read is bounded, and
 // the stream says what it knows without it. Unbounded, the loop waited on
 // it before its first message and in every tick, its selects unread.
@@ -798,6 +818,11 @@ func (v slowDBVault) GetVaultAPIResource(ctx context.Context, _ string) (*vault.
 		return nil, err
 	}
 	return v.api, nil
+}
+
+func (v slowDBVault) GetPledge(ctx context.Context, _ *auth.User, _ *vaultModels.Resource) (*vaultModels.Pledge, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
 }
 
 // The database spends the read's whole budget, and the API's call after it
@@ -852,7 +877,11 @@ func TestStatusStream_VaultPollFollowsTheTransfer(t *testing.T) {
 	if vaultPollTicks(nil, false) != vaultIdlePollEvery || vaultPollTicks(&vaultModels.Resource{}, false) != vaultIdlePollEvery {
 		t.Error("anonymous, unfunded: polled rarely")
 	}
-	if vaultPollTicks(&vaultModels.Resource{Funded: true, Vaulted: true}, true) != vaultedPollEvery {
+	// Vaulted: least, signed in or not, with a pledge or without -- a
+	// viewer without one, shown the copy as the cache (vaultShown), sees
+	// their own pledge at the next of these reads.
+	stored := &vaultModels.Resource{Funded: true, Vaulted: true}
+	if vaultPollTicks(stored, true) != vaultedPollEvery || vaultPollTicks(stored, false) != vaultedPollEvery {
 		t.Error("vaulted: polled least")
 	}
 }

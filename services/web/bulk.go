@@ -28,7 +28,7 @@ func FormBulkIDs(c *gin.Context) ([]string, error) {
 
 // BulkIDs returns the distinct non-empty values, in the order sent. Distinct,
 // because Vault removes pledge by pledge and the second removal of the same
-// one would fail as "pledge not found".
+// one would fail as "no pledge for this resource".
 func BulkIDs(vals []string) ([]string, error) {
 	seen := map[string]struct{}{}
 	var out []string

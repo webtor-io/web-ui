@@ -588,7 +588,6 @@ func TestUploadPageErasesStalePictures(t *testing.T) {
 // no .torrent of theirs opens it, and no Vault copy plays for them. A private
 // torrent's refusal is as before.
 func TestUploadRefusalPage(t *testing.T) {
-	user := &models.User{UserID: uuid.NewV4()}
 	refused := func(t *testing.T, rec *httptest.ResponseRecorder) string {
 		t.Helper()
 		if rec.Code != http.StatusForbidden {
@@ -620,6 +619,9 @@ func TestUploadRefusalPage(t *testing.T) {
 	t.Run("signed in, kept in Vault", func(t *testing.T) {
 		db := pgtest.Start(t)
 		v := vault.New(cli.NewContext(cli.NewApp(), flag.NewFlagSet("v", flag.ContinueOnError), nil), &vault.Api{}, nil, nil, pgtest.CS(t, db), nil)
+		// A pledge of the viewer's on both: the kept copy is said only
+		// over one (vaultKept), and an upload's never.
+		viewer := newUploadPageUser(t, db)
 		for _, c := range []struct{ id, want string }{
 			{uploadU, "[key=error.upload_private_no_record][signin=false][upload=false][vault=false]"},
 			{torrentT, "[key=error.private_no_record][signin=false][upload=true][vault=true]"},
@@ -627,9 +629,12 @@ func TestUploadRefusalPage(t *testing.T) {
 			if _, err := db.Model(&vaultModels.Resource{ResourceID: c.id, RequiredVP: 1, Name: "probe", Vaulted: true}).Insert(); err != nil {
 				t.Fatal(err)
 			}
+			if _, err := db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount) VALUES (?, ?, 1)`, c.id, viewer); err != nil {
+				t.Fatal(err)
+			}
 			srv, answer := privateRestAPI(t, c.id)
 			answer(http.StatusForbidden, `{"error":"x","code":"private_torrent","reason":"no_record"}`)
-			if body := refused(t, get(newResourceRouterAs(t, srv, v, user), c.id)); !strings.Contains(body, c.want) {
+			if body := refused(t, get(newResourceRouterAs(t, srv, v, &models.User{UserID: viewer}), c.id)); !strings.Contains(body, c.want) {
 				t.Errorf("%s: body %q, want %s", c.id, body, c.want)
 			}
 		}
