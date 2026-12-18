@@ -170,6 +170,29 @@ Templates read them through `gift.Helper`: `giftAnnounce $.Claims`,
 A claims answer from a provider older than Friends Pass has no `pass`: every
 accessor reads "no passes" and the tier card is as before.
 
+### The recipient's tier card
+
+`Data.Gift` (`RecipientFor`) in `partials/profile/tier.html`:
+
+- the heading gets the "Gift" badge, and right under it, before anything
+  else in the card, "A gift from a friend — until <date and time>";
+- not paying for a tier (`Paying` false): what happens at the end
+  (`profile.gift.recipientText`) and "Plans and prices" (`/donate`); the
+  "billed through Patreon, manage or cancel" block is hidden — there is
+  nothing to manage;
+- paying for a lower tier under the gift (Bronze under a Silver gift): no
+  text and no button; the billing block stays under the branch, so the way to
+  cancel is not lost;
+- the "Link Patreon" block counts the gift as free when the account is free
+  without it (`RealFree`);
+- `app/profile/tier.js` is included once, as the card root's first child (av
+  binds the script's parent), and puts the date into the browser's zone.
+
+After the gift, `Data.GiftUploadsOver` — the end strip's `Ended` and
+uploads over the quota (`giftUploadsOver`, `handlers/profile`) — adds
+`profile.gift.uploadsOver` under the upload quota: the files stay, new
+uploads open once there is room.
+
 ## Where things are
 
 | File | What |
@@ -180,6 +203,7 @@ accessor reads "no passes" and the tier card is as before.
 | `templates/views/gift/get.html`, `app/gift/page.js` | the gift page and its preview tags; local dates and impressions |
 | `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |
 | `templates/partials/profile/gift.html`, `app/profile/gift.js` | the giver block; local dates, impressions, copy |
+| `templates/partials/profile/tier.html`, `app/profile/tier.js` | the recipient's branch of the tier card; local dates |
 | `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
 | `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |

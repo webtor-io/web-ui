@@ -91,9 +91,14 @@ type Data struct {
 	MinBitrateFor4KMbps   int64
 	VaultStats            *vault.UserStats
 	GiftGiver             *gift.GiftGiver // Friends Pass giver block, nil for none
-	UploadQuota           *uploads.Usage
-	UserSettings          *models.UserSettings
-	ErrKey                string
+	// Gift: the gift branch of the tier card, nil when no pass gave the tier.
+	Gift *gift.GiftRecipient
+	// GiftUploadsOver: the gift has ended and the files take more than the
+	// quota now allows (giftUploadsOver).
+	GiftUploadsOver bool
+	UploadQuota     *uploads.Usage
+	UserSettings    *models.UserSettings
+	ErrKey          string
 	// PatreonResult: the profile.patreon.* result key of the link flow.
 	PatreonResult string
 	// PatreonLinkEnabled: patreonlink.Enabled, i.e. the link routes exist.
@@ -707,6 +712,8 @@ func (s *Handler) get(c *gin.Context) {
 		AvailableBackendTypes: getAvailableBackendTypes(),
 		VaultStats:            vaultStats,
 		GiftGiver:             s.gifts.Giver(c.Request.Context(), u, cl),
+		Gift:                  gift.RecipientFor(cl),
+		GiftUploadsOver:       giftUploadsOver(cl, uploadQuota, time.Now()),
 		UploadQuota:           uploadQuota,
 		UserSettings:          userSettings,
 		ErrKey:                errKey,
@@ -725,6 +732,17 @@ func (s *Handler) get(c *gin.Context) {
 		NotificationEmail:     notificationEmail,
 		PendingEmail:          pendingEmail,
 	}))
+}
+
+// giftUploadsOver: the gift has ended (its end strip says so, from the
+// claims alone) and the uploads take more than the quota now allows. They
+// stay; the profile says so under the quota.
+func giftUploadsOver(cl *claims.Data, q *uploads.Usage, now time.Time) bool {
+	if q == nil || q.Used <= q.Cap {
+		return false
+	}
+	n := gift.EndNoticeFor(cl, now)
+	return n != nil && n.Ended
 }
 
 // setPassword sets or changes the single administrator password. Changing an

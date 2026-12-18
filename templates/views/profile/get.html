@@ -29,6 +29,7 @@
     </div>
     {{ end }}
     {{ template "profile/uploads_quota" (withContext $ .Data.UploadQuota) }}
+    {{ if .Data.GiftUploadsOver }}<p class="text-xs text-w-muted">{{ t $.Lang "profile.gift.uploadsOver" }}</p>{{ end }}
 
     {{/* Stremio sits above preferences: connecting the addon is the strongest
          retention action we have (see docs/onboarding_empty_states.md), and it
