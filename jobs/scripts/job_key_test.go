@@ -90,7 +90,8 @@ func TestJobKeysFollowTheDeclaration(t *testing.T) {
 // A click after saving to Vault is not served the render from before the
 // save (owner 14.12): rest-api exports the copy's ~v URLs from then on. Not
 // in Vault keeps the id it had; a failed read is an id of its own, neither
-// stored nor not; the first seconds after the save are never replayed.
+// stored nor not; the first hour and 5 s after the save (rest-api's "no copy"
+// answer lives an hour, vaultCopiesNegTTL) is never replayed.
 func TestActionIDFollowsVault(t *testing.T) {
 	pinClock(t)
 	v := jobKeyVSUD()
@@ -104,7 +105,7 @@ func TestActionIDFollowsVault(t *testing.T) {
 	if got := key(&vaultModels.Resource{Funded: true}, nil); got != none {
 		t.Errorf("funded, not stored yet: id %s, want the one without Vault", got)
 	}
-	stored := key(&vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: at(time.Hour)}, nil)
+	stored := key(&vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: at(24 * time.Hour)}, nil)
 	if stored == none {
 		t.Error("stored and not stored share an id")
 	}
@@ -115,12 +116,16 @@ func TestActionIDFollowsVault(t *testing.T) {
 	if failed == "" || failed == stored || failed == none {
 		t.Errorf("failed read: id %q, want one of its own (stored %s, none %s)", failed, stored, none)
 	}
-	fresh := &vaultModels.Resource{Vaulted: true, VaultedAt: at(vaultSettle - time.Second)}
-	a, b := key(fresh, nil), key(fresh, nil)
-	if a == b || a == stored || a == none {
-		t.Errorf("just stored: ids %s, %s, want two of their own (stored %s)", a, b, stored)
+	// Literal terms, not vaultSettle: the window is rest-api's, and a change to
+	// the constant must fail here. 36 s is past the 30 s answer's window.
+	for _, d := range []time.Duration{time.Second, 36 * time.Second, 3604 * time.Second} {
+		fresh := &vaultModels.Resource{Vaulted: true, VaultedAt: at(d)}
+		a, b := key(fresh, nil), key(fresh, nil)
+		if a == b || a == stored || a == none {
+			t.Errorf("stored %s ago: ids %s, %s, want two of their own (stored %s)", d, a, b, stored)
+		}
 	}
-	if got := key(&vaultModels.Resource{Vaulted: true, VaultedAt: at(vaultSettle)}, nil); got != stored {
-		t.Errorf("stored %s ago: id %s, want the stored one", vaultSettle, got)
+	if got := key(&vaultModels.Resource{Vaulted: true, VaultedAt: at(3605 * time.Second)}, nil); got != stored {
+		t.Errorf("stored 3605s ago: id %s, want the stored one", got)
 	}
 }

@@ -1959,11 +1959,13 @@ func ownKeyRefused(reason string, cl *api.Claims) bool {
 // test pins it to compare keys with the ones recorded before a change.
 var actionClock = time.Now
 
-// vaultSettle: rest-api keeps its answer to "does Vault keep a copy" for 30 s
-// from a check of up to 1 s (rest-api VaultCopies: vaultCopiesTTL,
-// vaultCopyCheckTimeout), so a start this soon after Vault took the resource
-// may still get the source's URLs; 4 s over for the pods' clocks.
-const vaultSettle = 35 * time.Second
+// vaultSettle: rest-api keeps a torrent's "no copy" answer to "does Vault keep
+// a copy" for an hour (rest-api VaultCopies: vaultCopiesNegTTL; its other
+// answers 30 s, vaultCopiesTTL) from a check of up to 1 s
+// (vaultCopyCheckTimeout), so a start this soon after Vault took the resource
+// may still get the source's URLs; 4 s over for the pods' clocks. Must follow
+// vaultCopiesNegTTL + 5 s.
+const vaultSettle = time.Hour + 5*time.Second
 
 // VaultKey is the Vault part of an action job's id. Once Vault keeps the
 // resource, rest-api's export carries the copy's ~v URLs (a link's always, a
