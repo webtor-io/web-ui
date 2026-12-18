@@ -1301,11 +1301,14 @@ Rules (owner's decisions of 2026-09-27 over the plan's §2.2):
   copy's `~v` URLs until the bucket rolled over). Every action's id carries `scripts.VaultKey`:
   nothing when Vault does not keep the resource (the id it had), `/vault/` once stored,
   `/vault-unknown/` when the read (`vault.GetResource`, the badge's, one uncached select a start)
-  fails or takes over 1 s, and a fresh id on every start for 35 s after `vaulted_at`, while
-  rest-api's 30 s answer may still be "no copy". Not covered: the embed job keeps its own hourly key
+  fails or takes over 1 s, and a fresh id on every start for 3605 s after `vaulted_at`
+  (`vaultSettle`), while rest-api may still answer "no copy": it keeps a torrent's "no copy" for an
+  hour (`vaultCopiesNegTTL`, rest-api#26), its other answers 30 s, after a check of up to 1 s, plus
+  4 s for the pods' clocks. The window is the same for a link, whose "no copy" rest-api keeps 30 s:
+  a saved link only loses the job cache for the hour. Not covered: the embed job keeps its own hourly key
   without Vault state; a torrent partly stored under rest-api's `VAULT_TORRENTS` gets `~v` per file
   before Vault keeps it whole, so a job may replay URLs without `~v` for up to 10 minutes; a copy
-  check that fails in rest-api after the 35 s gives an export without `~v`, cached under `/vault/`
+  check that fails in rest-api after the 3605 s gives an export without `~v`, cached under `/vault/`
   until the bucket rolls over (≤ 10 min).
 
 Reading the tokens: the share that matters for 4K is `hevc10-2160` (93% of >1080p HEVC sources are
