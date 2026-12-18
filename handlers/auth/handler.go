@@ -112,6 +112,13 @@ func loginCardFor(from string) *LoginCard {
 				"resource.signInCard.feature3",
 			},
 		}
+	case "gift":
+		// The gift page (handlers/gift). Without the gift's tier and term:
+		// /login has no link code to ask about.
+		return &LoginCard{
+			NoteKey:  "auth.login.giftNote",
+			IntroKey: "gift.signInCard.intro",
+		}
 	}
 	return nil
 }

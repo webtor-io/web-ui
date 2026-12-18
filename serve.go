@@ -554,6 +554,10 @@ func serve(c *cli.Context) error {
 	// Before ResourceHandler: its /:resource_id would take "trial" as an id.
 	trial.RegisterHandler(r, offers)
 
+	// Setting the Friends Pass gift page (/gift/<code>).
+	// Before ResourceHandler: its /:resource_id would take "gift" as an id.
+	gift.RegisterHandler(r, tm, gifts, uc, v, a, redis.Get())
+
 	// Who may open a resource page and act on it, and follow a magnet link:
 	// RESOURCE_LINKS_REQUIRE_SIGN_IN and MAGNET_LINKS_REQUIRE_SIGN_IN, read
 	// once for the resource, action and ext handlers below.

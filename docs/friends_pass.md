@@ -53,17 +53,21 @@ The current gift (tier and term) comes only from the catalog in memory,
 `/gift` is mounted always, gate or not: a closed gate answers "unavailable",
 never 404.
 
-- `GET /gift/:code` — `/pass/peek`; activates nothing (messenger previews and
-  mail scanners open links). Anonymous: the link's gift and a sign-in button
-  (`?sign-in=1` → `/login?from=gift`, back to the same link); signed in: the
-  confirmation. A code not shaped like one (`[A-Za-z2-7]{26}`) is "not found"
-  without asking the webhook.
-- `POST /gift/:code` (CSRF) — `/pass/redeem`, then `claims.Refresh` and,
-  when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
+- `GET /gift/:code` — `/pass/peek` (3 s); activates nothing (messenger
+  previews and mail scanners open links). Anonymous: the link's gift and a
+  sign-in button, a GET (`?sign-in=1` → `/login?from=gift`, back to the same
+  link: a messenger's browser may have no session for a CSRF token); signed
+  in: the confirmation. A code not shaped like one (`[A-Za-z2-7]{26}`) is
+  "not found" without asking the webhook. Peek's states: `redeemed` by the
+  asking user is the success screen again ("already yours"), by someone else
+  `used`; `expired` is `expired`; `revoked` is `not_found`.
+- `POST /gift/:code` (CSRF) — `/pass/redeem` (10 s), then `claims.Refresh`
+  and, when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
   success screen and the next request already see the tier and its Vault
   balance. The email in the redeem
   body is the account's email verbatim — the string claims-provider is asked
-  with — and `account_first_seen_at` is `auth.AccountFirstSeen`.
+  with — and `account_first_seen_at` is `auth.AccountFirstSeen`. Anonymous:
+  the same way to sign in as the button.
 - `POST /profile/gift/link` — the giver creates a link; 404 without `Giving`.
 
 Both `/gift` answers are `Cache-Control: private, no-store` and
@@ -74,7 +78,18 @@ A gift's tier and term on `/gift` and on success come from the link
 (`/pass/peek`, the `/pass/redeem` answer), never from the catalog: a link
 keeps what it was made with. What the tier includes is
 `donate.TierBenefits` over the catalog's tier row; without a catalog there is
-no list.
+no list. A shared link's preview carries the same: `og:title` is the page's
+heading ("You've been given 1 week of Gold"), `og:description` starts with
+what the tier includes; the image is one static card
+(`docs/share_previews.md`).
+
+Refusals by the rules get a text per group (`refusedText`): `not_found`,
+`used` and `giver_not_paying` read the same, "this link no longer works";
+`has_tier` and `patreon_history` share one; the others have their own. A code
+web-ui has no text for is logged (Warn) and reads as "unavailable". Umami
+gets `gift-page-shown {auth, state}` on every page (`state`: peek's state, or
+the one a redeem answer implies, or `not_found`/`unavailable`) and
+`gift-refused-shown {reason}` with the refusal code.
 
 ## Failure reads as "unavailable"
 
@@ -87,7 +102,11 @@ A SuperTokens error while reading `account_first_seen_at` is the same
 "unavailable", and nothing is redeemed after it.
 
 The link code never reaches web-ui's logs or Umami; the email never reaches
-the logs.
+the logs. The log lines carry `user_id` and the error: `gift: failed to peek
+the link`, `gift: failed to read when the account was first seen`, `gift:
+failed to redeem` (Error); `gift: redeemed, tier not refreshed`, `gift:
+redeemed, vault balance not updated` (Warn; the gift is in, the next page
+catches up); `gift: redeemed` (Info).
 
 ## What the flag does not gate
 
@@ -120,6 +139,8 @@ accessor reads "no passes" and the tier card is as before.
 |---|---|
 | `handlers/gift/gifts.go` | the flag, the gate, the start log, the catalog read |
 | `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper |
+| `handlers/gift/handler.go` | `/gift/<code>`: GET peek, POST redeem, refusal groups |
+| `templates/views/gift/get.html`, `app/gift/page.js` | the gift page and its preview tags; local dates and impressions |
 | `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
 | `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |
