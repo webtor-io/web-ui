@@ -44,7 +44,7 @@ const (
 	MediaInfoMediaTypeSeriesMultipleSeasons
 	MediaInfoMediaTypeSeriesCompilation
 	// MovieMultiple is a torrent that bundles several distinct films
-	// (e.g. a "Home Alone Trilogy" pack). Each file is its own movie
+	// (e.g. a "Porch Light Trilogy" pack). Each file is its own movie
 	// with its own title and year — the enricher splits them into
 	// separate movie rows so each can be matched against TMDB.
 	MediaInfoMediaTypeMovieMultiple

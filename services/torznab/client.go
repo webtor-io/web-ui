@@ -57,7 +57,7 @@ type Options struct {
 	// home ISP may drop inbound connections from datacenter ranges: the
 	// user's indexer answers their browser and their phone, and times out
 	// from every cluster node. Measured on one such setup: reachable from
-	// two providers, filtered from OVH.
+	// two providers, filtered from the cluster's provider.
 	Proxy string
 }
 
@@ -241,8 +241,8 @@ func (c *Client) Search(ctx context.Context, ep Endpoint, q Query) ([]Result, er
 	for i := range results {
 		// Tracker is deliberately left as the feed set it. It used to be
 		// backfilled from the item's URLs, which put an id we invented
-		// ("rutracker", Prowlarr's "#3") in the same field as a name the
-		// feed gave itself ("RuTracker.org") — and the label layer, which
+		// ("tracker-ru", Prowlarr's "#3") in the same field as a name the
+		// feed gave itself ("Tracker.example") — and the label layer, which
 		// now stores that name, cannot tell the two apart. Untagged feeds
 		// are labelled by their indexer instead; see
 		// stremio.TorznabStream.makeStreamName.

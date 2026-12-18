@@ -432,7 +432,7 @@ JS-тесты запускаются `npm test` — это `node --test` без 
 6. **Один длинный infohash валил весь батч INSERT навсегда.** Стремио-путь не ограничивал длину (`varchar(40)`), а v2-хэш (64 hex) от стороннего аддона ронял мультирядную вставку целиком; `rescheduleAfter` гонял тот же поиск по кругу без единого хита. Дроп >40 симв. в `collect` (с debug-логом) и страховкой в `InsertReleaseSubscriptionHits`. Для наших писем такой хэш бесполезен в любом случае: ссылки — btih-магниты.
 7. **Инвариант «без источников подписки нет» жил только в JS, и то дыряво.** Колокольчик в `EpisodePicker` не получал `hasSources` (теперь получает и гейтится), SSR-баннер и `Subscribe` не проверяли вовсе. В сервисе — бэкстоп: `store.HasStreamSources` (аддоны или включённые индексеры), отказ `ErrNoStreamSources` → JSON 409 `no_sources` / форма `error.subscriptionNoSources` (ключи во всех 11 локалях). Проверка fail-open: ошибка счётчика не отклоняет подписку. Баннер для анонимов остаётся видимым сознательно — это довод завести аккаунт; залогиненный без источников получит честное «сначала добавьте аддон или индексер».
 8. **Четвёртая копия маппинга разрешений разъехалась с клиентом.** Go-копии пропускали `480p`/`576p`/`1440p` как есть (мимо всех бакетов), JS сворачивал их в `other` — поллер молча ронял релиз, который UI обещал. Единый `stremio.ResolutionBucket(name)` (`services/stremio/resolution.go`): всё вне словаря профиля `{4k,1080p,720p,other}` → `other`. Используется поллером, `PreferredStream` (там был тот же баг — 480p при включённом `other` выпадал) и сортировкой в `enrich_stream`. Меняешь словарь — меняй и `streamPrefs.js`.
-9. **`VideoID` валидировался по обрезанной копии, а сохранялся сырым.** `normalize` теперь возвращает и trimmed id; `Subscribe`/`Unsubscribe` используют только его. `" tt0111161"` больше не создаёт вечно-пустой дубль.
+9. **`VideoID` валидировался по обрезанной копии, а сохранялся сырым.** `normalize` теперь возвращает и trimmed id; `Subscribe`/`Unsubscribe` используют только его. `" tt9000002"` больше не создаёт вечно-пустой дубль.
 10. **Гонка двойного клика по колокольчику.** DELETE, обгоняющий свой же POST, «успешно» удалял ничего (идемпотентность), откат не срабатывал — сервер подписан, UI нет, письма идут. В `handleToggleSubscription` — in-flight-гард по ключу (`useRef(Set)`); `unsubscribe`-клиент прокидывает `removed` как сигнал рассинхрона.
 
 Вне этой ветки, но тем же дифом: `user_settings` (с новой колонкой `lang`) добавлена в GDPR-экспорт (`services/data_export/export.go`, блок `user_settings`) — см. `docs/data_export.md`.
@@ -441,7 +441,7 @@ JS-тесты запускаются `npm test` — это `node --test` без 
 
 ## SEO-поверхность (2026-08-16)
 
-Спрос на фичу (DataForSEO, US) говорит языком «tracker / RSS / sonarr alternative», а не «notification»: `torrent rss feed` 260/мес KD 0, `sonarr alternative` 90/мес KD 3 — оба с форумно-скриптовой выдачей; все «notification»-формулировки — нулевые, а «tracker»-головы забиты сериалом CBS «Tracker». Поэтому:
+Спрос на фичу (DataForSEO, US) говорит языком «tracker / RSS / sonarr alternative», а не «notification»: `torrent rss feed` 260/мес KD 0, `sonarr alternative` 90/мес KD 3 — оба с форумно-скриптовой выдачей; все «notification»-формулировки — нулевые, а «tracker»-головы забиты одноимённым сериалом. Поэтому:
 
 - **Лендинг `/torrent-rss-alternative`** в data-driven фреймворке tool-страниц (`handlers/common/tools.go`, ключи `tool.torrentRssAlternative.*` во всех 11 локалях). Секция-сравнение «Webtor subscriptions vs Sonarr + RSS stack» несёт вторую половину кластера; кросс-ссылка на `/stremio-addons-online`. Требование источников здесь достоинство: у аудитории Jackett уже есть.
 - **FAQ на главной** — `about.faq.releaseSubs.*`, добавлен в оба варианта `faqSchema` в `templates/partials/about.html`.
@@ -455,8 +455,8 @@ JS-тесты запускаются `npm test` — это `node --test` без 
 `SeasonAiringChecker`. TMDB отвечает из локального кэша `metadata`: сезон «ещё
 выходит», если `next_episode_to_air.season_number == season`, либо сериал в
 производстве (`status = Returning Series` / `in_production`) и сезон больше
-`last_episode_to_air.season_number` (анонсированный сезон). Причина: Silo S01
-показывал «сезон ещё выходит», потому что серийная проверка видела Returning
+`last_episode_to_air.season_number` (анонсированный сезон). Причина: S01 одного
+сериала показывал «сезон ещё выходит», потому что серийная проверка видела Returning
 Series из-за S03 в производстве. Серийная `IsAiringSeriesChecked` остаётся у
 поллера для закрытия подписок на завершённые сериалы — после финала сезона
 новые рипы ещё появляются, и закрывать подписку по сезону рано. Правило

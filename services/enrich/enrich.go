@@ -134,8 +134,9 @@ type AiringChecker interface {
 // this particular season still producing episodes". A returning series has
 // finished seasons behind it, and a banner or a subscription that names one
 // of those has nothing to wait for — the series-level answer cannot tell
-// them apart (Silo S01 read as "still airing" because S03 is in production,
-// 2026-09-03). Today only TMDB implements it, off its cached metadata.
+// them apart (a returning series' S01 read as "still airing" because its S03
+// was in production, 2026-09-03). Today only TMDB implements it, off its
+// cached metadata.
 type SeasonAiringChecker interface {
 	IsSeasonAiring(ctx context.Context, videoID string, season int) (bool, error)
 }
@@ -600,7 +601,7 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 //     gets the first non-zero value seen from root → file-1.
 //  3. Series-shape override: when the file has an Episode but NO
 //     Season, the file's Title is almost certainly an episode
-//     subtitle ("Episode 18 - Discos and Dragons"), not the series
+//     subtitle ("Episode 18 - Kites and Kettles"), not the series
 //     name. In that case adopt the ROOT segment's Title instead so
 //     metadata lookup keys on the series. The S01E01-style file
 //     form, where Season is set, leaves Title alone — the parser
@@ -668,7 +669,7 @@ func mergeKeepFirstNonZero(dst, src *ptn.TorrentInfo) {
 // path — typically the torrent's root folder name. Used when feeding
 // a series path to the AI enrichment fallback: a per-episode filename
 // like "01 - first joke.mkv" carries no series title, whereas the
-// parent folder ("Stand.Up.S13.Complete") usually does. Returns the
+// parent folder ("Show.Name.S13.Complete") usually does. Returns the
 // path unchanged when there is no separator.
 // seriesAIPathHint picks the pathHint handed to mapMetadata for a
 // series: the torrent root (see the call site for why Claude gets the
@@ -699,8 +700,8 @@ func torrentRoot(path string) string {
 
 // maxUniqueAICalls is the hard upper bound on fresh Claude calls per
 // enrichMediaInfo run. Above 5, the cost of N misclassified-as-distinct
-// episodes (Dragon Ball pack: 153 movie rows → 153 Claude calls, all
-// returning "Dragon Ball") exceeds any plausible benefit on a single
+// episodes (Thunder Kite pack: 153 movie rows → 153 Claude calls, all
+// returning "Thunder Kite") exceeds any plausible benefit on a single
 // torrent. Legit multi-work packs (trilogy / box set) where every file
 // is a genuinely-distinct title needing AI normalization rarely exceed
 // 3–4 entries in practice.
@@ -711,7 +712,7 @@ const maxUniqueAICalls = 5
 // titles, or a mis-classified episode pack) used to fire one Claude
 // call per file — burning N tokens on a torrent that is, in practice,
 // uniformly unenrichable OR uniformly enrichable to the same answer
-// (Dragon Ball Clássico 001…153 → 153× "Dragon Ball"). Three signals
+// (Thunder Kite Clássico 001…153 → 153× "Thunder Kite"). Three signals
 // shut AI down for the remainder of the run:
 //
 //  1. failed — any single AI fallback returned no resolvable metadata.
@@ -1094,9 +1095,9 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			}
 			// Feed AI fallback the torrent ROOT folder, not the first
 			// episode filename. A series packaged as
-			// "Stand.Up.S13.Complete/01 - haunt in inn.mkv" gives Claude
+			// "Show.Name.S13.Complete/01 - haunt in inn.mkv" gives Claude
 			// nothing usable from "01 - haunt in inn" but everything it
-			// needs from "Stand.Up.S13.Complete". Top-level torrents
+			// needs from "Show.Name.S13.Complete". Top-level torrents
 			// (single-file series, unusual) keep the full path as-is.
 			seriesPath = seriesAIPathHint(seriesPath)
 			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath, budget)
@@ -1698,7 +1699,7 @@ func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t
 		return nil
 	}
 	// Shape-based garbage filter — pure IDs, hashes, release-group salt
-	// ("etrg", "frgo"), random alphanumerics. See garbage.go for the
+	// ("grpe", "frgo"), random alphanumerics. See garbage.go for the
 	// signals. Calibrated over 4578-row corpus.
 	//
 	// Skip ONLY when both the parsed title AND every path-segment
@@ -1722,8 +1723,8 @@ func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t
 	}
 	// Locked candidates — two consecutive Claude calls returned the
 	// SAME set, so the parser is almost certainly seeing N "different"
-	// titles for one logical work (Dragon Ball Clássico 001…153 → all
-	// resolve to "Dragon Ball"). Reuse without re-calling Claude. If
+	// titles for one logical work (Thunder Kite Clássico 001…153 → all
+	// resolve to "Thunder Kite"). Reuse without re-calling Claude. If
 	// the locked set fails to resolve for THIS file, fall through to a
 	// fresh Claude call below (the file may be a legit-different work
 	// in a multi-movie pack that only happened to overlap on two files).
@@ -1891,7 +1892,7 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 	// SeriesSingleSeason fires when EITHER an explicit season tag is
 	// present, OR the pack looks like a season-less anime/fansub release
 	// (consistent title across >=3 files, all parsed as episodes). This
-	// blocks Le-Hobbit-style multi-movie compilations (sameTitle=false
+	// blocks Le-Lanternier-style multi-movie compilations (sameTitle=false
 	// because each movie has a different title) from being mislabelled as
 	// a series and falling through to KPU.
 	hasSequentialEpisodes := sameTitle && len(infos) >= 3 && hasEpisodes && !hasDifferentSeasones
@@ -1903,7 +1904,7 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 	}
 	// MovieMultiple — distinct titles across files with no season/scene
 	// markers. Typical case: a movie-trilogy or franchise pack (e.g.
-	// "Home Alone 1/2/3", "Le Hobbit + LOTR"). Each file is its own
+	// "Porch Light 1/2/3", "Le Lanternier + its sequels"). Each file is its own
 	// movie; downstream we group by parsed title so a duplicated title
 	// (multi-disc / multi-audio of the same film) collapses to one row.
 	if !sameTitle && !hasSeasones && !hasScenes {

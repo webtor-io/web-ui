@@ -48,7 +48,7 @@ const LANGUAGES = [
     // Appended 2026-09-16, mirroring services/stremio/lang.go. They carry
     // NO titleAliases, exactly as the Go rows do: they exist to be named
     // and chosen, never found in a title (see the note there -- 'KAT' is
-    // KickassTorrents, not Georgian). A Go test compares this list with
+    // a tracker's tag, not Georgian). A Go test compares this list with
     // the Go one field by field, so the two cannot drift.
     { code: 'sk', name: 'Slovak',      flag: '🇸🇰', titleAliases: [] },
     { code: 'lt', name: 'Lithuanian',  flag: '🇱🇹', titleAliases: [] },

@@ -159,8 +159,8 @@ func (s *TorznabStream) fetchStreams(ctx context.Context, contentType, contentID
 }
 
 // learnTrackerName records the name a feed gives itself, so the profile row,
-// the Discover chip and the stream label all read "RuTracker.org" rather than
-// the "rutracker" slug the feed URL happens to carry.
+// the Discover chip and the stream label all read "Tracker.example" rather than
+// the "tracker-ru" slug the feed URL happens to carry.
 //
 // It has to be learned here because there is nowhere earlier to learn it: a
 // caps probe answers <server title="Jackett"/> for every feed Jackett serves,
@@ -365,10 +365,10 @@ func (s *TorznabStream) toStreamItems(ctx context.Context, results []tn.Result) 
 // field, and Discover renders the extra lines as chips.
 //
 // The result's own tracker name is the label, not the indexer's: it is the
-// name the user recognises ("RuTracker.org"), it is what learnTrackerName
+// name the user recognises ("Tracker.example"), it is what learnTrackerName
 // stores for the profile row so both agree, and on an aggregate feed it names
 // the tracker that actually has this torrent. Appending it to the indexer
-// label instead produced "Jackett · rutracker · RuTracker.org" — the same
+// label instead produced "Jackett · tracker-ru · Tracker.example" — the same
 // tracker spelled three ways.
 func (s *TorznabStream) makeStreamName(r tn.Result) string {
 	name := s.indexer.GetName()
@@ -423,8 +423,8 @@ func (s *TorznabStream) makeStreamTitle(r tn.Result) string {
 	return r.Title + "\n" + strings.Join(parts, " ")
 }
 
-// parseContentID splits Stremio's content id into its parts: "tt0898266" for
-// a movie, "tt0898266:5:14" for an episode.
+// parseContentID splits Stremio's content id into its parts: "tt9000002" for
+// a movie, "tt9000001:5:14" for an episode.
 func parseContentID(contentID string) (string, *int, *int) {
 	parts := strings.Split(strings.TrimSpace(contentID), ":")
 	id := strings.TrimSpace(parts[0])

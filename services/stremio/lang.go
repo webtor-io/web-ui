@@ -30,7 +30,7 @@ type Language struct {
 	// detected wrongly *pre-empts* the right answer (ExtractLanguages
 	// runs its Cyrillic fallback only when nothing else matched) and
 	// LangFilterStream then drops the release from the viewer's list
-	// entirely. "KAT" is KickassTorrents, not Georgian; "EST" is
+	// entirely. "KAT" is a tracker's tag, not Georgian; "EST" is
 	// Electronic Sell-Through, not Estonian.
 	TitleAliases []string
 }
@@ -88,7 +88,7 @@ var Languages = []Language{
 	// None of them carries TitleAliases, deliberately (review C1, fixed
 	// 2026-09-16 before merge). The first version gave them the obvious
 	// ISO 639-2/B codes and two-letter tags, and measurement said no: KAT
-	// is KickassTorrents branding, EST is the Electronic-Sell-Through
+	// is a tracker's branding, EST is the Electronic-Sell-Through
 	// release tag, and "Фильм 2019 [KAT] 1080p" came back Georgian
 	// instead of Russian -- a false positive pre-empts the Cyrillic
 	// fallback, and LangFilterStream is exclusive, so that release
@@ -179,7 +179,7 @@ func ExtractLanguages(title string) []*Language {
 			out = append(out, l)
 		}
 		// Voice-over abbreviations that only the Russian scene uses. A
-		// rutracker release is routinely titled in transliterated English
+		// Russian tracker release is routinely titled in transliterated English
 		// with nothing but "AVO"/"MVO"/"DVO" to say what language it is in,
 		// and a user who asked for Russian would otherwise have exactly
 		// those releases filtered out.

@@ -22,7 +22,7 @@ import (
 // composite OR of five signals (post-H2/H5 drop) catches 154 / 4578
 // = 3.36% of queries with zero recoverable false positives. All
 // "FP-looking" cases (real movie path with garbage filename, e.g.
-// /Fargo (1996)/Frgo.mkv) had already been tried via path-title
+// /Copper Kites (1996)/Cpprkts.mkv) had already been tried via path-title
 // fallback and would have produced the same Claude null-result.
 //
 // Non-ASCII scripts (CJK, Arabic, Hebrew, Cyrillic) are exempt from

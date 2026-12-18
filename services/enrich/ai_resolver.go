@@ -78,8 +78,8 @@ type TitleCandidate struct {
 // candidate (title, year) tuples that the regular TMDB/OMDB/KPU mappers
 // can search again. It does NOT try to identify an IMDB id directly:
 // Claude has a knowledge cutoff and 2026+ releases would force it to
-// guess. Pattern-recognising "Vot eto drama" as Russian transliteration
-// of "Вот это драма" is on-the-other-hand cutoff-free.
+// guess. Pattern-recognising "Mednyy kit" as Russian transliteration
+// of "Медный кит" is on-the-other-hand cutoff-free.
 //
 // The actual film identity is resolved by re-running the existing
 // metadata mappers against each candidate. Whatever the mappers return

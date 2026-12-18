@@ -18,7 +18,7 @@ const (
 // enough that a link copied onto a torrent index is dead by the time its
 // crawlers come back: in September 2026 four .torrent files carrying
 // single-file malware payloads were fetched 1.4 million times a week through
-// links planted on itorrents/limetorrents, with webtor.io as the host.
+// links planted on two torrent indexes, with webtor.io as the host.
 const torrentFileTokenTTL = 6 * time.Hour
 
 // statusTokenTTL is how long the status stream stays openable from one

@@ -88,7 +88,7 @@ func okEmpty(w http.ResponseWriter, _ *http.Request) {
 }
 
 func TestNormalizeImdbID(t *testing.T) {
-	cases := map[string]string{"tt0109424": "109424", "TT0000123": "123", "109424": "109424", "": ""}
+	cases := map[string]string{"tt9000003": "9000003", "TT0000123": "123", "9000003": "9000003", "": ""}
 	for in, want := range cases {
 		if got := NormalizeImdbID(in); got != want {
 			t.Errorf("NormalizeImdbID(%q)=%q want %q", in, got, want)
@@ -98,20 +98,20 @@ func TestNormalizeImdbID(t *testing.T) {
 
 func TestSearchSubtitlesByIMDBNormalizes(t *testing.T) {
 	c, seen := newTestClient(t, okEmpty)
-	if _, err := c.SearchSubtitlesByIMDB(context.Background(), "tt0109424"); err != nil {
+	if _, err := c.SearchSubtitlesByIMDB(context.Background(), "tt9000003"); err != nil {
 		t.Fatal(err)
 	}
-	if got := (*seen)[0]; got != "/subtitles?imdb_id=109424" {
+	if got := (*seen)[0]; got != "/subtitles?imdb_id=9000003" {
 		t.Errorf("got %q", got)
 	}
 }
 
 func TestSearchSubtitlesByEpisode(t *testing.T) {
 	c, seen := newTestClient(t, okEmpty)
-	if _, err := c.SearchSubtitlesByEpisode(context.Background(), "tt0903747", 1, 3); err != nil {
+	if _, err := c.SearchSubtitlesByEpisode(context.Background(), "tt9000004", 1, 3); err != nil {
 		t.Fatal(err)
 	}
-	if got := (*seen)[0]; got != "/subtitles?episode_number=3&parent_imdb_id=903747&season_number=1" {
+	if got := (*seen)[0]; got != "/subtitles?episode_number=3&parent_imdb_id=9000004&season_number=1" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -589,8 +589,8 @@ Expected: PASS, сборка чистая.
 
 ```bash
 cd /Users/vintikzzzz/Projects/webtor/video-info && OSDB_API_KEY=… OSDB_API_USER_AGENT=… go run . serve --web-port 18080 &
-curl -s 'http://localhost:18080/subtitles.json?imdb-id=tt0903747&season=1&episode=3' | python3 -m json.tool | head -40
-curl -s 'http://localhost:18080/subtitles.json?imdb-id=tt0109424' | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d), sorted({x["srclang"] for x in d})[:20], d[0])'
+curl -s 'http://localhost:18080/subtitles.json?imdb-id=tt9000004&season=1&episode=3' | python3 -m json.tool | head -40
+curl -s 'http://localhost:18080/subtitles.json?imdb-id=tt9000003' | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d), sorted({x["srclang"] for x in d})[:20], d[0])'
 ```
 
 Expected: сериал отдаёт дорожки именно S01E03 (в `release` виден `S01E03`), фильм отдаёт ≤ 3 на язык, `source: "imdb"`. Если Redis не настроен локально и сервис падает на старте — поднять `docker run -p 6379:6379 redis:7` и указать `REDIS_HOST=localhost`. Точные имена флагов — в `configure.go` и `common-services`.
@@ -629,8 +629,8 @@ func TestWithSubtitleHints(t *testing.T) {
 		want string
 	}{
 		{"empty", SubtitleHints{}, base},
-		{"imdb only", SubtitleHints{ImdbID: "tt0109424"}, "https://x.test/abc/Movie.mkv~vi/subtitles.json?api-key=K&imdb-id=tt0109424&token=T"},
-		{"episode", SubtitleHints{ImdbID: "tt0903747", Season: 1, Episode: 3}, "https://x.test/abc/Movie.mkv~vi/subtitles.json?api-key=K&episode=3&imdb-id=tt0903747&season=1&token=T"},
+		{"imdb only", SubtitleHints{ImdbID: "tt9000003"}, "https://x.test/abc/Movie.mkv~vi/subtitles.json?api-key=K&imdb-id=tt9000003&token=T"},
+		{"episode", SubtitleHints{ImdbID: "tt9000004", Season: 1, Episode: 3}, "https://x.test/abc/Movie.mkv~vi/subtitles.json?api-key=K&episode=3&imdb-id=tt9000004&season=1&token=T"},
 		{"season without episode ignored", SubtitleHints{ImdbID: "tt1", Season: 2}, "https://x.test/abc/Movie.mkv~vi/subtitles.json?api-key=K&imdb-id=tt1&token=T"},
 	}
 	for _, c := range cases {
@@ -747,8 +747,8 @@ func TestSubtitleHintsPrefersEmbedSetting(t *testing.T) {
 }
 
 func TestSubtitleHintsFromEnrichment(t *testing.T) {
-	h := subtitleHints("", &models.VideoMetadata{VideoID: "tt0109424"}, &ra.ListItem{PathStr: "/Movie.2020.1080p.mkv"})
-	if h.ImdbID != "tt0109424" || h.Season != 0 || h.Episode != 0 {
+	h := subtitleHints("", &models.VideoMetadata{VideoID: "tt9000003"}, &ra.ListItem{PathStr: "/Movie.2020.1080p.mkv"})
+	if h.ImdbID != "tt9000003" || h.Season != 0 || h.Episode != 0 {
 		t.Fatalf("got %+v", h)
 	}
 }
@@ -761,8 +761,8 @@ func TestSubtitleHintsIgnoresTmdbOnlyID(t *testing.T) {
 }
 
 func TestSubtitleHintsEpisodeFromPath(t *testing.T) {
-	h := subtitleHints("", &models.VideoMetadata{VideoID: "tt0903747"}, &ra.ListItem{PathStr: "/Show.S01/Show.S01E03.1080p.mkv"})
-	if h.ImdbID != "tt0903747" || h.Season != 1 || h.Episode != 3 {
+	h := subtitleHints("", &models.VideoMetadata{VideoID: "tt9000004"}, &ra.ListItem{PathStr: "/Show.S01/Show.S01E03.1080p.mkv"})
+	if h.ImdbID != "tt9000004" || h.Season != 1 || h.Episode != 3 {
 		t.Fatalf("got %+v", h)
 	}
 }
@@ -1242,10 +1242,10 @@ cd /Users/vintikzzzz/Projects/webtor/web-ui && git status -sb && git add assets/
 
 - [ ] **Step 1: Проверить прохождение query-параметров через THP до деплоя web-ui**
 
-video-info уже читает `imdb-id` из query проксированного запроса, значит `season`/`episode` пройдут тем же путём. Убедиться на проде после деплоя video-info (Task 3) одним запросом: взять любой рабочий `~vi/subtitles.json?...token=...` URL из логов web-ui или собрать через rest-api, добавить `&imdb-id=tt0903747&season=1&episode=3`:
+video-info уже читает `imdb-id` из query проксированного запроса, значит `season`/`episode` пройдут тем же путём. Убедиться на проде после деплоя video-info (Task 3) одним запросом: взять любой рабочий `~vi/subtitles.json?...token=...` URL из логов web-ui или собрать через rest-api, добавить `&imdb-id=tt9000004&season=1&episode=3`:
 
 ```bash
-curl -s '<url>&imdb-id=tt0903747&season=1&episode=3' | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d), d[0] if d else None)'
+curl -s '<url>&imdb-id=tt9000004&season=1&episode=3' | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d), d[0] if d else None)'
 ```
 
 Expected: JSON с `"source": "imdb"` и `release` вида `S01E03`. Если параметры не доходят (пустой ответ при живом imdb) — это блокер, тогда rest-api должен пробрасывать `season`/`episode` в `BuildSubtitlesURL` (`rest-api/services/url_builder.go:607-617`) по образцу `imdb-id`, и web-ui передаёт их через `ExportResourceContent`. Это запасной путь, не делать заранее.

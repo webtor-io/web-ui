@@ -239,7 +239,7 @@ func (w *statsWatch) closed(ctx context.Context, now time.Time) {
 		// The seeder closes the stream once the torrent is complete:
 		// nothing is left to reconnect for, and nothing to forget either
 		// -- the torrent is in the cache. Forgotten, it read "idle"
-		// ("Webtor ожидает" on 5461f58a…, 2026-09-25). Nothing moves on
+		// ("Webtor ожидает" on a complete torrent, 2026-09-25). Nothing moves on
 		// it any more. Not a link's: link-seeder never ends at 100%, and
 		// only its stream notices a whole file's source changed or gone.
 		l.Info("status: stats stream ended, torrent complete")
