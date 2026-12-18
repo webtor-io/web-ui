@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -91,8 +90,10 @@ func TestLinkPageHeader(t *testing.T) {
 			t.Errorf("%s is on the page outside the info panel", k)
 		}
 	}
-	// The panel opens past the card's bottom edge: the card clips across only,
-	// in both headers. overflow-hidden, every other card's class, cuts it.
+	// The panel opens past the card's bottom edge: the rounded card clips
+	// nothing, a box inside it clips across only, in both headers.
+	// overflow-hidden, every other card's class, cuts the panel everywhere;
+	// overflow-x-clip on the rounded card cut it in WebKit (iOS Safari).
 	card := regexp.MustCompile(`<div class="([^"]*rounded-2xl[^"]*border-w-pink/20)">`)
 	for name, p := range map[string]string{"plain": l, "enriched": page(true, true)} {
 		if name == "enriched" && !strings.Contains(p, `id="watched-button"`) {
@@ -103,8 +104,11 @@ func TestLinkPageHeader(t *testing.T) {
 			t.Errorf("%s header: %d header cards, want 1", name, len(m))
 			continue
 		}
-		if cls := strings.Fields(m[0][1]); !slices.Contains(cls, "overflow-x-clip") || slices.Contains(cls, "overflow-hidden") {
-			t.Errorf("%s header card %q: want overflow-x-clip, not overflow-hidden", name, m[0][1])
+		if strings.Contains(m[0][1], "overflow-") {
+			t.Errorf("%s header card %q: want no overflow on the rounded card", name, m[0][1])
+		}
+		if n := strings.Count(p, `<div class="overflow-x-clip p-4 sm:p-6">`); n != 1 {
+			t.Errorf("%s header: %d boxes clipping across inside the card, want 1", name, n)
 		}
 		if !strings.Contains(p, `title="source: files.example.org"`) {
 			t.Errorf("%s header lacks the source chip", name)
