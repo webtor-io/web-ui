@@ -1883,6 +1883,66 @@ func TestBuild_LinkCopy(t *testing.T) {
 	}
 }
 
+// A link's copy shown as the cache, to a viewer without a pledge of their
+// own (Torrent.Kept, owner 2026-12-18): the whole file in the cache, whatever
+// the source says or keeps -- the cache drawn for a clip that keeps nothing,
+// no refusal over it, the plan box's "whole", the torrent cache's words in
+// the details. A whole file without Kept keeps its link rules (controls).
+func TestBuild_LinkKept(t *testing.T) {
+	kept := func(src string, clip bool) Torrent {
+		tr := linkT("cached", 100, 0, src)
+		tr.Kept, tr.Clip = true, clip
+		return tr
+	}
+	for _, c := range []struct {
+		name  string
+		in    Input
+		key   string
+		chain string
+	}{
+		{"nobody watching", anonFree(kept("", false), zero), KeyCached, ""},
+		{"the viewer reading", anonFree(kept("", false), flowing(9)), KeyCachedFlow, "Кэш (cached) [flow+ 9 Мбит/с] Вы"},
+		{"a clip without a strong ETag", anonFree(kept("", true), flowing(9)), KeyCachedFlow, "Кэш (cached) [flow+ 9 Мбит/с] Вы"},
+		{"the source gone", anonFree(kept("gone", false), zero), KeyCached, ""},
+		{"the source gone, the viewer waiting", anonFree(kept("gone", false), stalled), KeyCachedFlow, "Кэш (cached) [off 0 Мбит/с · ждём данные] Вы"},
+		{"at the cap, the source not checked", anonFree(kept("", false), atCap), KeyCachedTier, "Кэш (cached) [plan+ 5 Мбит/с · потолок] Вы"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := Build(c.in)
+			if v.Key != c.key || (c.chain != "" && chain(v) != c.chain) {
+				t.Fatalf("%s %s, want %s %s", v.Key, chain(v), c.key, c.chain)
+			}
+			for name, w := range map[string]*View{"view": v, "resting": v.Resting} {
+				r := w.Details.Rows[1]
+				if !w.Nodes[1].Show || w.Nodes[1].Kind != "cache" || w.Nodes[1].Icon != "check" || !r.Show || r.Sub != "что уже скачано к нам" {
+					t.Errorf("%s: cache %+v, row %+v", name, w.Nodes[1], r)
+				}
+			}
+			if badge(v) != "ok check В кэше" || v.Hint != "" || v.Badge.Info != "" || v.Bar.Mode != "divider" {
+				t.Errorf("badge %s, hint %q, info %q, bar %v", badge(v), v.Hint, v.Badge.Info, v.Bar)
+			}
+			if c.key == KeyCachedTier && !strings.HasPrefix(nb(v.Plan.Download.Box.Sub), "Файл уже у нас целиком.") {
+				t.Errorf("plan box %+v", v.Plan.Download.Box)
+			}
+		})
+	}
+	// Controls: the same whole files without Kept.
+	clip := linkT("cached", 100, 0, "")
+	clip.Clip = true
+	if v := Build(anonFree(clip, flowing(9))); v.Nodes[1].Show {
+		t.Errorf("a clip that keeps nothing: the cache drawn, %s", chain(v))
+	}
+	if k := Build(anonFree(linkT("cached", 100, 0, "gone"), zero)).Key; k != KeySourceUnavailable {
+		t.Errorf("the source gone: %s", k)
+	}
+	if k := Build(anonFree(linkT("cached", 100, 0, ""), atCap)).Key; k != KeyTier {
+		t.Errorf("at the cap, the source not checked: %s", k)
+	}
+	if s := Build(anonFree(linkT("cached", 100, 0, "ok"), zero)).Details.Rows[1].Sub; s != "на наших серверах, храним не дольше суток" {
+		t.Errorf("the link cache's row: %q", s)
+	}
+}
+
 // A link's piece bar (design §11): the torrent's, in its colours, wherever
 // link-seeder's frames carried a complete piece and the file is not whole in
 // the cache -- on the chain and on every badge, the source's refusal
