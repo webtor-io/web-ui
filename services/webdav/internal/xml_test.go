@@ -16,7 +16,7 @@ const rawXML = `<?xml version="1.0" encoding="UTF-8"?>
   </book>
 
   <book category="CHILDREN">
-    <title lang="en">Harry Potter</title>
+    <title lang="en">Glass Orchard</title>
     <author>J K. Rowling</author>
     <year>2005</year>
   </book>

@@ -1,7 +1,7 @@
 {
-  "input": "Lucy 2014 Dual-Audio WEBRip 1400Mb",
+  "input": "Mabel 2014 Dual-Audio WEBRip 1400Mb",
   "want": {
-    "title": "Lucy",
+    "title": "Mabel",
     "year": 2014,
     "quality": "WEBRip",
     "audio": "Dual-Audio",

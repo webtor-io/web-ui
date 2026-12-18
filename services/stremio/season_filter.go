@@ -20,7 +20,7 @@ func (r seasonRange) covers(season int) bool {
 // "S01-S03" pack is a legitimate answer for season 3.
 var seasonPatterns = []*regexp.Regexp{
 	// S03, S3, S01E01, S01-S03, S01-03. The optional episode part matters:
-	// without it "Silo.S01E01" parses as no season at all, and a wrong
+	// without it "Cistern.S01E01" parses as no season at all, and a wrong
 	// season sails through as "unnamed".
 	regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s(\d{1,2})(?:\s*-\s*s?(\d{1,2}))?(?:e\d{1,3})?(?:[^0-9a-z]|$)`),
 }
@@ -28,9 +28,9 @@ var seasonPatterns = []*regexp.Regexp{
 // wordySeason reads a spelling where the number can sit on either side of the
 // word "season", and the side decides what the numbers on the other side mean.
 //
-//	Сезон: 1 / Серии: 1-10   → season 1   (rutracker's canonical title)
+//	Сезон: 1 / Серии: 1-10   → season 1   (a large tracker's canonical title)
 //	Сезоны: 1-3              → seasons 1-3
-//	3 сезон: 1-8 серии       → season 3   (RuTor/Kinozal/NNM word order)
+//	3 сезон: 1-8 серии       → season 3   (the number-first trackers' word order)
 //	1-7 сезоны               → seasons 1-7
 //	10 сезонов               → seasons 1-10, a count, not season 10
 //	Season 3 / 9 seasons     → season 3 / seasons 1-9
@@ -50,7 +50,7 @@ type wordySeason struct {
 }
 
 // wordySeasons are the two alphabets' spellings. The leading (?:^|[^0-9])
-// keeps a year from being read as a season in "Silo 2023 сезон".
+// keeps a year from being read as a season in "Cistern 2023 сезон".
 var wordySeasons = []wordySeason{
 	{
 		re: regexp.MustCompile(
@@ -114,7 +114,7 @@ func atoiPositive(s string) int {
 // answer for the requested season.
 //
 // It is deliberately permissive: a title that names no season at all — a
-// bare "Silo.S03E01.1080p" is caught by the first pattern, but plenty of
+// bare "Cistern.S03E01.1080p" is caught by the first pattern, but plenty of
 // releases name nothing — is kept, because the alternative is dropping good
 // results on a parsing miss. Only a title that names a season, and names a
 // different one, is rejected.

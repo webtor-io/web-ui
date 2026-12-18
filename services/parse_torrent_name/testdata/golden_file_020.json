@@ -1,11 +1,11 @@
 {
-  "input": "Downton Abbey 5x06 HDTV x264-FoV [eztv]",
+  "input": "Harlow Priory 5x06 HDTV x264-FoV [grpzv]",
   "want": {
-    "title": "Downton Abbey",
+    "title": "Harlow Priory",
     "season": 5,
     "episode": 6,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "FoV [eztv]"
+    "group": "FoV [grpzv]"
   }
 }

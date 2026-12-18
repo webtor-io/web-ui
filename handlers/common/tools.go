@@ -299,7 +299,7 @@ var Tools = []Tool{
 	// not "notification" — "torrent rss feed" (260/mo, KD 0) and
 	// "sonarr alternative" (90/mo, KD 3) both have forum-and-scripts SERPs,
 	// while every notification-phrased query has zero volume and the big
-	// "tracker" heads are drowned by the CBS series of that name. One page
+	// "tracker" heads are drowned by a TV series of that name. One page
 	// targets the whole cluster; the comparison section is what carries the
 	// "sonarr alternative" half.
 	{Url: "torrent-rss-alternative", Title: "tool.torrentRssAlternative.title", Benefit: "tool.torrentRssAlternative.benefit", Description: "tool.torrentRssAlternative.description", Sections: []AboutSection{

@@ -1,7 +1,7 @@
 {
-  "input": "Friday Night Lights (2004) 1080p BluRay x264.mkv",
+  "input": "Friday Night Lanterns (2004) 1080p BluRay x264.mkv",
   "want": {
-    "title": "Friday Night Lights",
+    "title": "Friday Night Lanterns",
     "year": 2004,
     "resolution": "1080p",
     "quality": "BluRay",

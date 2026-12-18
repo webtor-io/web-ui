@@ -16,6 +16,7 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/auth"
+	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
 	w "github.com/webtor-io/web-ui/services/web"
@@ -161,6 +162,10 @@ func TestNewPostDataResolvesTheTool(t *testing.T) {
 // push it).
 func TestProgressPageKeepsTheToolPage(t *testing.T) {
 	funcs := intentFuncs(t)
+	// A demo button, whose form is one of those that carry the instruction.
+	funcs["demoExamples"] = func() []sv.DemoExample {
+		return []sv.DemoExample{{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo"}}
+	}
 	tr := funcs["t"].(func(string, string) string)
 	tpl, err := template.New("index.html").Funcs(funcs).ParseFiles(
 		"../../templates/views/index.html",

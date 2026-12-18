@@ -1,7 +1,7 @@
 {
-  "input": "Грозовые ворота.04.DVDRip-SVAT.avi",
+  "input": "Медные ворота.04.DVDRip-SVAT.avi",
   "want": {
-    "title": "Грозовые ворота",
+    "title": "Медные ворота",
     "episode": 4,
     "quality": "DVDRip",
     "group": "SVAT",

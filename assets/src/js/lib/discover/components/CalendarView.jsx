@@ -326,7 +326,7 @@ export function CalendarView({ items, client, watchlistIds, onEpisodeClick, onSe
             // Collapse season-drops: multiple episodes of the same series
             // and season landing on the same calendar day become one entry.
             // Netflix/Amazon "all at once" releases produce 8-13 identical
-            // rows otherwise — see Off Campus (2026-05-13 audit).
+            // rows otherwise — see the 2026-05-13 audit.
             const bucketMap = new Map();
             for (const f of flat) {
                 const key = `${f.item.id}|${f.video.season}|${f.dateKey}`;

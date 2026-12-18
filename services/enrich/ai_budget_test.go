@@ -8,22 +8,22 @@ func i16p(v int16) *int16 { return &v }
 
 func TestCandidatesEqual(t *testing.T) {
 	t.Run("same title same year — equal", func(t *testing.T) {
-		a := []TitleCandidate{{Title: "Dragon Ball", Year: i16p(1986)}}
-		b := []TitleCandidate{{Title: "Dragon Ball", Year: i16p(1986)}}
+		a := []TitleCandidate{{Title: "Thunder Kite", Year: i16p(1986)}}
+		b := []TitleCandidate{{Title: "Thunder Kite", Year: i16p(1986)}}
 		if !candidatesEqual(a, b) {
 			t.Fatal("expected equal")
 		}
 	})
 	t.Run("title differs — not equal", func(t *testing.T) {
-		a := []TitleCandidate{{Title: "Dragon Ball", Year: i16p(1986)}}
-		b := []TitleCandidate{{Title: "Dragon Ball Z", Year: i16p(1986)}}
+		a := []TitleCandidate{{Title: "Thunder Kite", Year: i16p(1986)}}
+		b := []TitleCandidate{{Title: "Thunder Kite Z", Year: i16p(1986)}}
 		if candidatesEqual(a, b) {
 			t.Fatal("expected NOT equal")
 		}
 	})
 	t.Run("year differs — not equal", func(t *testing.T) {
-		a := []TitleCandidate{{Title: "Dragon Ball", Year: i16p(1986)}}
-		b := []TitleCandidate{{Title: "Dragon Ball", Year: i16p(2009)}}
+		a := []TitleCandidate{{Title: "Thunder Kite", Year: i16p(1986)}}
+		b := []TitleCandidate{{Title: "Thunder Kite", Year: i16p(2009)}}
 		if candidatesEqual(a, b) {
 			t.Fatal("expected NOT equal")
 		}
@@ -65,14 +65,14 @@ func TestCandidatesEqual(t *testing.T) {
 	})
 }
 
-// TestBudgetLocksOnDuplicate exercises the central Dragon-Ball case: the
+// TestBudgetLocksOnDuplicate exercises the central Thunder-Kite case: the
 // parser hands the enricher N "different" titles for one logical work,
 // Claude returns the same set each time. After the SECOND identical
 // answer the budget locks and remaining files reuse the cache without
 // calling Claude.
 func TestBudgetLocksOnDuplicate(t *testing.T) {
 	b := &resourceAIBudget{}
-	cands := []TitleCandidate{{Title: "Dragon Ball", Year: i16p(1986)}}
+	cands := []TitleCandidate{{Title: "Thunder Kite", Year: i16p(1986)}}
 
 	// File 1 — first call seeds lastCandidates, doesn't lock.
 	b.recordCall(cands)
@@ -88,7 +88,7 @@ func TestBudgetLocksOnDuplicate(t *testing.T) {
 	if b.locked == nil {
 		t.Fatalf("expected lock after 2 identical answers")
 	}
-	if got := b.locked[0].Title; got != "Dragon Ball" {
+	if got := b.locked[0].Title; got != "Thunder Kite" {
 		t.Fatalf("locked candidates wrong: %v", b.locked)
 	}
 
@@ -97,7 +97,7 @@ func TestBudgetLocksOnDuplicate(t *testing.T) {
 	if b.uniqueCalls != 3 {
 		t.Fatalf("uniqueCalls = %d, want 3", b.uniqueCalls)
 	}
-	if b.locked[0].Title != "Dragon Ball" {
+	if b.locked[0].Title != "Thunder Kite" {
 		t.Fatalf("lock got clobbered after 3rd recordCall")
 	}
 }
@@ -123,12 +123,12 @@ func TestBudgetDoesNotLockOnDifferentAnswers(t *testing.T) {
 // lock is "sticky" because it's strong evidence the parser is wrong.
 func TestBudgetLockIsSticky(t *testing.T) {
 	b := &resourceAIBudget{}
-	cands := []TitleCandidate{{Title: "Дуплет", Year: i16p(2025)}}
+	cands := []TitleCandidate{{Title: "Тройной узел", Year: i16p(2025)}}
 	b.recordCall(cands)
 	b.recordCall(cands) // lock here
 	other := []TitleCandidate{{Title: "Что-то другое"}}
 	b.recordCall(other)
-	if b.locked == nil || b.locked[0].Title != "Дуплет" {
+	if b.locked == nil || b.locked[0].Title != "Тройной узел" {
 		t.Fatalf("lock should remain after non-matching follow-up, got %+v", b.locked)
 	}
 }

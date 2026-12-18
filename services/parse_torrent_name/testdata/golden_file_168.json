@@ -1,7 +1,7 @@
 {
-  "input": "Bakemonogatari - NCOP",
+  "input": "Kawaramonogatari - NCOP",
   "want": {
-    "title": "Bakemonogatari",
+    "title": "Kawaramonogatari",
     "kind": "NCOP"
   }
 }

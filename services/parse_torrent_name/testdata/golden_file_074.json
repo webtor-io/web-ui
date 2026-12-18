@@ -1,7 +1,7 @@
 {
-  "input": "Ben Hur 2016 TELESYNC x264 AC3 MAXPRO",
+  "input": "Ben Holt 2016 TELESYNC x264 AC3 MAXPRO",
   "want": {
-    "title": "Ben Hur",
+    "title": "Ben Holt",
     "year": 2016,
     "quality": "TS",
     "codec": "x264",

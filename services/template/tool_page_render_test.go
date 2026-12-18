@@ -139,7 +139,49 @@ func aboutPageFuncs() template.FuncMap {
 	funcs["apiDocsURL"] = func() string { return "" }
 	// web.Helper.HasAuth; a context without a user is a guest's here.
 	funcs["hasAuth"] = func(u *auth.User) bool { return u != nil && u.HasAuth() }
+	// web.Helper.DemoHash, DemoFile: no DEMO_MAGNET, no DEMO_FILE.
+	funcs["demoHash"] = func() string { return "" }
+	funcs["demoFile"] = func() string { return "" }
 	return funcs
+}
+
+// The webtor-cli card plays DEMO_MAGNET's torrent and says it launched
+// DEMO_FILE; without them it shows the command with a placeholder and no
+// "launched" line, and never another torrent's hash.
+func TestAboutCLIFollowsDemoValues(t *testing.T) {
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
+	for _, tc := range []struct {
+		name, hash, file string
+		echo, launched   string
+	}{
+		{"no demo", "", "/Sample/sample.mp4", `echo "magnet:?xt=urn:btih:…" | webtor play`, ""},
+		{"demo, no file", hash, "", `echo "magnet:?xt=urn:btih:` + hash + `" | webtor play`, ""},
+		{"demo and file", hash, "/Sample/sample.mp4", `echo "magnet:?xt=urn:btih:` + hash + `" | webtor play`, "launched vlc: Sample/sample.mp4"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			funcs := aboutPageFuncs()
+			funcs["demoHash"] = func() string { return tc.hash }
+			funcs["demoFile"] = func() string { return tc.file }
+			tpl := parseAboutTemplates(t, funcs, "../../templates/partials/about.html", "../../templates/partials/about/*.html")
+			var buf bytes.Buffer
+			ctx := map[string]interface{}{"Lang": "en", "Data": map[string]interface{}{"Tool": (*hc.Tool)(nil), "Instruction": ""}}
+			if err := tpl.ExecuteTemplate(&buf, "about", ctx); err != nil {
+				t.Fatal(err)
+			}
+			out := buf.String()
+			for _, want := range []string{"brew install webtor-io/tap/webtor", tc.echo} {
+				if !strings.Contains(out, want) {
+					t.Errorf("no %q", want)
+				}
+			}
+			if n := strings.Count(out, "btih:"); n != 1 {
+				t.Errorf("%d magnets, want the one command", n)
+			}
+			if got := strings.Contains(out, "launched vlc"); got != (tc.launched != "") || (got && !strings.Contains(out, tc.launched)) {
+				t.Errorf("launched line rendered %v, want %q", got, tc.launched)
+			}
+		})
+	}
 }
 
 var faqSectionRe = regexp.MustCompile(`(?s)<section id="faq".*?</section>`)

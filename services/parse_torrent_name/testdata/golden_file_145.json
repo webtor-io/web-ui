@@ -1,11 +1,11 @@
 {
-  "input": "Saw.7.2010.BRRip.x264-YIFY.mkv",
+  "input": "Hinge.7.2010.BRRip.x264-GRPX.mkv",
   "want": {
-    "title": "Saw 7",
+    "title": "Hinge 7",
     "year": 2010,
     "quality": "BRRip",
     "codec": "x264",
-    "group": "YIFY",
+    "group": "GRPX",
     "container": "mkv"
   }
 }

@@ -2219,7 +2219,7 @@ aws:
   enabled: "true"
   accessKeyId: "<из values/video-info.yaml.gotmpl aws.accessKeyId>"
   secretAccessKey: "<из values/video-info.yaml.gotmpl aws.secretAccessKey>"
-  endpoint: "https://s3.de.io.cloud.ovh.net"
+  endpoint: "<s3-endpoint>"
   region: "de"
   bucket: "subtitle-translate"
   prefix: ""
@@ -2250,10 +2250,10 @@ tr:
 ```bash
 V=/Users/vintikzzzz/Projects/webtor/infra/helmfile/values/video-info.yaml.gotmpl
 AWS_ACCESS_KEY_ID=$(awk '$1=="accessKeyId:"{gsub(/"/,"",$2);print $2}' $V) AWS_SECRET_ACCESS_KEY=$(awk '$1=="secretAccessKey:"{gsub(/"/,"",$2);print $2}' $V) \
-  aws --endpoint-url https://s3.de.io.cloud.ovh.net --region de s3 mb s3://subtitle-translate
-aws --endpoint-url https://s3.de.io.cloud.ovh.net --region de s3 ls | grep subtitle-translate
+  aws --endpoint-url <s3-endpoint> --region de s3 mb s3://subtitle-translate
+aws --endpoint-url <s3-endpoint> --region de s3 ls | grep subtitle-translate
 ```
-Если ключи video-info не имеют права создавать бакеты, бакет создаёт владелец в панели OVH (регион `de`, приватный), а в values подставляются ключи с доступом к нему.
+Если ключи video-info не имеют права создавать бакеты, бакет создаёт владелец в панели S3-провайдера (регион `de`, приватный), а в values подставляются ключи с доступом к нему.
 
 - [ ] **Step 4: Деплой сервиса, затем THP**
 

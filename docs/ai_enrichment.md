@@ -4,11 +4,11 @@ When a torrent is added, `enrich.Enricher.Enrich` runs the parsed `(title, year)
 
 For some releases every mapper misses. The most common causes:
 
-- Foreign-language films whose original title is transliterated to Latin in the filename (Russian `Vot.eto.drama.2026.iT.WEB-DLRip.AVC.mkv` → TMDB only indexes the Cyrillic `Вот это драма`, KPU only indexes the Cyrillic).
+- Foreign-language films whose original title is transliterated to Latin in the filename (Russian `Mednyy.kit.2026.iT.WEB-DLRip.AVC.mkv` → TMDB only indexes the Cyrillic `Медный кит`, KPU only indexes the Cyrillic).
 - Release-group quirks that confuse the title parser (extra dot/underscore patterns, codec/audio tags glued to the title).
 - Films that exist in TMDB only under an obscure alternate title.
 
-The AI enrichment fallback asks the configured AI provider (Anthropic or OpenAI) to **normalize** the parsed title — translate Latin transliterations back to the native script, suggest the canonical English title, expand abbreviations — and re-runs the same TMDB/OMDB/KPU mappers against each candidate. The model does **not** identify the IMDB id directly: that would force it to recall facts past its training cutoff (newer films wouldn't be known). Pattern-recognising "Vot eto drama" as Russian transliteration of "Вот это драма" is on-the-other-hand cutoff-free.
+The AI enrichment fallback asks the configured AI provider (Anthropic or OpenAI) to **normalize** the parsed title — translate Latin transliterations back to the native script, suggest the canonical English title, expand abbreviations — and re-runs the same TMDB/OMDB/KPU mappers against each candidate. The model does **not** identify the IMDB id directly: that would force it to recall facts past its training cutoff (newer films wouldn't be known). Pattern-recognising "Mednyy kit" as Russian transliteration of "Медный кит" is on-the-other-hand cutoff-free.
 
 ## Pipeline
 
@@ -27,18 +27,18 @@ mapMetadata(title, year, ct, pathHint)
         → all missed → nil
 ```
 
-For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Stand.Up.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Stand.Up.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
+For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Show.Name.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Show.Name.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
 
 ## Weak-title and fuzzy-match guards
 
-`TMDB /search` returns substring / prefix fuzzy matches and the mapper takes `results[0]` with no validation. A weak parsed title therefore resolves to an arbitrary obscure entry: the adult torrent `/BWA34___720_2026/01.mp4` parsed to title `01` and matched the 2026 film **"0187 UFO"** (`vote_count=0`). The same `01` matches a *different* junk film for every year, polluting `tmdb.query` (audit 2026-06-20: 1814 pure-numeric titles resolved to `vote_count=0` TMDB entries; 10225 / 57494 = 17.8 % of all `movie_metadata` pointed at `vote_count=0` rows). Two layers in `services/enrich/title_match.go` guard this — **note neither consults popularity / `vote_count`**, so a genuinely rare or brand-new film still resolves as long as its title matches:
+`TMDB /search` returns substring / prefix fuzzy matches and the mapper takes `results[0]` with no validation. A weak parsed title therefore resolves to an arbitrary obscure entry: the adult torrent `/BWA34___720_2026/01.mp4` parsed to title `01` and matched an obscure 2026 film (**"0187 Comet"** here, `vote_count=0`). The same `01` matches a *different* junk film for every year, polluting `tmdb.query` (audit 2026-06-20: 1814 pure-numeric titles resolved to `vote_count=0` TMDB entries; 10225 / 57494 = 17.8 % of all `movie_metadata` pointed at `vote_count=0` rows). Two layers in `services/enrich/title_match.go` guard this — **note neither consults popularity / `vote_count`**, so a genuinely rare or brand-new film still resolves as long as its title matches:
 
-- **`isWeakSearchTitle` (pre-filter, in `searchAllMappers`)** — skips the mapper chain entirely for pure-numeric titles with a leading zero (`01`, `0006`, `007`). Those are part / episode / disc numbers harvested from filenames, never real titles. Real numeric titles (`1917`, `300`, `9`, `21`) carry no leading zero and pass.
-- **`acceptableTMDBMatch` (post-filter, in `TMDB.Map` — both the fresh-search and the cache-hit paths)** — rejects a result whose title doesn't resemble the query. **The alignment check fires ONLY for low-signal queries** (`isLowSignalQuery`): a single token that is pure-numeric (`01`, `9`), very short (`R`, `v34`, `Up`), or `isGarbageTitle`-shaped. A **confident** query — two or more tokens, or a single real word — is trusted *regardless* of how differently the match is titled, because that is how legitimate localized / alternate-title matches resolve: `A Freira → The Nun`, `La guerre des boutons → War of the Buttons`, `Shou Trumana → The Truman Show`. Gating those on title similarity would detach ~50 % of all foreign / aka matches (104 949 of 294 301 movie matches share zero tokens with their result title — most are correct translations). For the narrow low-signal set the rule is: ≥ half of the query's *significant* tokens (articles + bare year dropped) appear verbatim in the result, OR the squashed forms match (`Webmaster` ↔ `Web-Master`); diacritics folded (`Rene` ↔ `René`). Non-Latin queries/results skip the gate untouched.
+- **`isWeakSearchTitle` (pre-filter, in `searchAllMappers`)** — skips the mapper chain entirely for pure-numeric titles with a leading zero (`01`, `0006`, `007`). Those are part / episode / disc numbers harvested from filenames, never real titles. Numeric titles (`1936`, `417`) carry no leading zero and pass.
+- **`acceptableTMDBMatch` (post-filter, in `TMDB.Map` — both the fresh-search and the cache-hit paths)** — rejects a result whose title doesn't resemble the query. **The alignment check fires ONLY for low-signal queries** (`isLowSignalQuery`): a single token that is pure-numeric (`01`, `9`), very short (`R`, `v34`, `Up`), or `isGarbageTitle`-shaped. A **confident** query — two or more tokens, or a single real word — is trusted *regardless* of how differently the match is titled, because that is how legitimate localized / alternate-title matches resolve: `A Pescadora → The Fisherwoman`, `La guerre des cerfs-volants → War of the Kites`, `Mayak Kapitana → The Captain's Lighthouse`. Gating those on title similarity would detach ~50 % of all foreign / aka matches (104 949 of 294 301 movie matches share zero tokens with their result title — most are correct translations). For the narrow low-signal set the rule is: ≥ half of the query's *significant* tokens (articles + bare year dropped) appear verbatim in the result, OR the squashed forms match (`Webmaster` ↔ `Web-Master`); diacritics folded (`Rene` ↔ `René`). Non-Latin queries/results skip the gate untouched.
 
 The cache-hit path re-validates too, so `tmdb.query` rows cached before the guard existed stop resolving on a plain re-enrich (not only under `--force`).
 
-The same rule (`IsRejectableMatch`) also runs in `searchAllMappers` on **every** mapper's result, OMDB and Kinopoisk included: their searches take the first result too, so a weak title TMDB refused could otherwise come back from them unchecked. A wider "weak" (a token mixing letters and digits counted as a code, not a word) shipped on 2026-12-11 and was reverted the same day: it also turned season marks (`Dandadan S2`) and leet spellings (`R1ck 4nd M0rty`) weak, and `cleanup-matches` flagged 148 752 stored matches instead of 52 685, about a third of the new ones right. A refused result logs `rejected a match unrelated to a weak title` with the mapper and moves on to the next mapper. `enrich cleanup-matches` applies the same function to stored matches, whichever mapper made them.
+The same rule (`IsRejectableMatch`) also runs in `searchAllMappers` on **every** mapper's result, OMDB and Kinopoisk included: their searches take the first result too, so a weak title TMDB refused could otherwise come back from them unchecked. A wider "weak" (a token mixing letters and digits counted as a code, not a word) shipped on 2026-12-11 and was reverted the same day: it also turned season marks (`Kazemaru S2`) and leet spellings (`N1ght Ch01r`) weak, and `cleanup-matches` flagged 148 752 stored matches instead of 52 685, about a third of the new ones right. A refused result logs `rejected a match unrelated to a weak title` with the mapper and moves on to the next mapper. `enrich cleanup-matches` applies the same function to stored matches, whichever mapper made them.
 
 Regression coverage: `services/enrich/title_match_test.go`; every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`).
 
@@ -82,7 +82,7 @@ The `Porn` flag is set by patterns in `services/parse_torrent_name/main.go`:
 - Russian explicit verbs (трах-, еб-, инцест, шлюх-, минет, дрочи, кримпай, пизд-, сперм-) with a non-Cyrillic prefix guard so `страх` (fear) doesn't false-match `трах`
 - Chinese uncensored / leaked markers (`无码`, `無碼`, `流出`, `内射`, `中出`, `探花`, etc.)
 
-Regression coverage: see `services/parse_torrent_name/main_test.go` adult-content section — 35 cases, half positives (one per pattern class), half negatives (Sex and the City, BBC News, Naughty Dog, Analyze This, Bates Motel, Страхование жизни) that must NOT trip.
+Regression coverage: see `services/parse_torrent_name/main_test.go` adult-content section — 35 cases, half positives (one per pattern class), half negatives (mainstream titles that merely contain a trigger word, e.g. BBC News, Naughty Dog, Страхование жизни) that must NOT trip.
 
 The system prompt carries a duplicate "adult is out of scope" rule (`services/enrich/ai_resolver.go`) as second-line defense for paths that slip past the parser. Even if the parser misses, Claude returns `candidates: []` and the negative result is cached cheaply.
 
@@ -117,7 +117,7 @@ Earlier iterations stored every AI outcome in `public.ai_enrich_resolution`. We 
 
 - **`TryInsertOrLockMediaInfo` already gates re-runs.** A `Status=Done/NoMedia/Error/Forbidden` resource is filtered out before `mapMetadata` is even called, so without `--force` Claude is never re-asked.
 - **`--force` should re-ask Claude.** The whole point of force is "ignore caches and re-fetch". A negative-cache row that says "Claude said no last time" defeats this — a film that wasn't on TMDB last week might be there today, and the user invoking `--force` expects a fresh round-trip.
-- **TMDB.query and KPU.query already cache the per-(title, year) miss/hit.** Once Claude's `"Вот это драма"` candidate hits TMDB and resolves to `tt33071426`, that result lands in `tmdb.query` automatically. The next torrent with the same parsed title pays one Haiku call (memoised in `ai_enrich.query`) and zero TMDB API calls, because the candidate-search piggy-backs on the existing cache.
+- **TMDB.query and KPU.query already cache the per-(title, year) miss/hit.** Once Claude's `"Медный кит"` candidate hits TMDB and resolves to `tt9000005`, that result lands in `tmdb.query` automatically. The next torrent with the same parsed title pays one Haiku call (memoised in `ai_enrich.query`) and zero TMDB API calls, because the candidate-search piggy-backs on the existing cache.
 - **Race protection lives in `media_info`'s `FOR UPDATE SKIP LOCKED`.** Two parallel enrichers on the same hash never both reach AI.
 
 What we'd lose in audit (which model resolved which torrent) is recoverable from logs.
@@ -161,18 +161,18 @@ Latency is paid only on the miss path: ~95% of releases resolve via TMDB/OMDB/KP
 
 Token cost per call is dominated by the system prompt (~1.6k tokens, identical across calls — caches well) plus the filename (~30 tokens) and ~100 tokens of output.
 
-## Worked example: `Vot.eto.drama.2026.iT.WEB-DLRip.AVC.mkv`
+## Worked example: `Mednyy.kit.2026.iT.WEB-DLRip.AVC.mkv`
 
 ```
-TMDB.Map("Vot eto drama", 2026)               → nil (no result for transliteration)
+TMDB.Map("Mednyy kit", 2026)                  → nil (no result for transliteration)
 OMDB.Map(...)                                 → error "Request limit reached!"  (skipped)
-KPU.Map("Vot eto drama", 2026)                → nil
+KPU.Map("Mednyy kit", 2026)                   → nil
 AIResolver.SuggestCandidates(...)             → [
-                                                  {title: "Вот это драма", year: 2026, lang: "ru"},
-                                                  {title: "The Drama",     year: 2026, lang: "en"}
+                                                  {title: "Медный кит",       year: 2026, lang: "ru"},
+                                                  {title: "The Copper Whale", year: 2026, lang: "en"}
                                                 ]
-TMDB.Map("Вот это драма", 2026)               → tt33071426  ✓
-movie_metadata: "The Drama" / 2026 / poster / plot / rating 7.0
+TMDB.Map("Медный кит", 2026)                  → tt9000005  ✓
+movie_metadata: "The Copper Whale" / 2026 / poster / plot / rating 7.0
 ```
 
 ## Abuse cleanup

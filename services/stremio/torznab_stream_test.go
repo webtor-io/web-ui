@@ -69,19 +69,19 @@ const torznabFeed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
 <channel>
   <item>
-    <title>Person.of.Interest.S05E14.1080p.WEB.rus.eng</title>
-    <guid>https://jackett.example.com/api/v2.0/indexers/rutracker/results/torznab/1</guid>
+    <title>Keeper.of.Lanterns.S05E14.1080p.WEB.rus.eng</title>
+    <guid>https://jackett.example.com/api/v2.0/indexers/tracker/results/torznab/1</guid>
     <size>2147483648</size>
     <torznab:attr name="seeders" value="42"/>
     <torznab:attr name="infohash" value="8C4ADBF9EBDC2C31E4B3D01A9E9C5C0F2A1B3C4D"/>
   </item>
   <item>
-    <title>Person.of.Interest.S05E14.720p.WEB</title>
+    <title>Keeper.of.Lanterns.S05E14.720p.WEB</title>
     <link>magnet:?xt=urn:btih:aaaabbbbccccddddeeeeffff0000111122223333</link>
     <torznab:attr name="seeders" value="9"/>
   </item>
   <item>
-    <title>Person.of.Interest.S05E14.CAM.no-hash</title>
+    <title>Keeper.of.Lanterns.S05E14.CAM.no-hash</title>
     <torznab:attr name="seeders" value="3"/>
   </item>
 </channel>
@@ -102,10 +102,10 @@ func TestTorznabStreamGetStreams(t *testing.T) {
 		TVParams:   []string{"q", "season", "ep", "imdbid"},
 		Categories: []int{5000},
 	}
-	titles := &fakeTitles{title: &tn.Title{Name: "Person of Interest", Year: "2011"}}
+	titles := &fakeTitles{title: &tn.Title{Name: "Keeper of Lanterns", Year: "2011"}}
 	s := newTestStream(t, srv.URL, caps, titles)
 
-	resp, err := s.GetStreams(context.Background(), "series", "tt1839578:5:14")
+	resp, err := s.GetStreams(context.Background(), "series", "tt9000011:5:14")
 	if err != nil {
 		t.Fatalf("GetStreams() error = %v", err)
 	}
@@ -134,7 +134,7 @@ func TestTorznabStreamGetStreams(t *testing.T) {
 	}
 	// LangFilterStream reads languages out of Title, so the raw release
 	// name has to survive into it.
-	if !strings.HasPrefix(first.Title, "Person.of.Interest.S05E14.1080p.WEB.rus.eng") {
+	if !strings.HasPrefix(first.Title, "Keeper.of.Lanterns.S05E14.1080p.WEB.rus.eng") {
 		t.Errorf("title = %q, want the release name first", first.Title)
 	}
 	if !strings.Contains(first.Title, "42") {
@@ -147,7 +147,7 @@ func TestTorznabStreamGetStreams(t *testing.T) {
 		t.Fatalf("made %d requests, want 1 — the id query answered", len(queries))
 	}
 	q := queries[0]
-	if q.Get("t") != "tvsearch" || q.Get("imdbid") != "1839578" || q.Get("season") != "5" || q.Get("ep") != "14" {
+	if q.Get("t") != "tvsearch" || q.Get("imdbid") != "9000011" || q.Get("season") != "5" || q.Get("ep") != "14" {
 		t.Errorf("query = %v, want a tvsearch by imdbid+season+ep", q)
 	}
 	if q.Get("cat") != "5000" {
@@ -178,10 +178,10 @@ func TestTorznabStreamFallsBackToTitleQuery(t *testing.T) {
 	defer srv.Close()
 
 	caps := &models.TorznabCaps{TVParams: []string{"q", "season", "ep", "imdbid"}}
-	titles := &fakeTitles{title: &tn.Title{Name: "Person of Interest", Year: "2011"}}
+	titles := &fakeTitles{title: &tn.Title{Name: "Keeper of Lanterns", Year: "2011"}}
 	s := newTestStream(t, srv.URL, caps, titles)
 
-	resp, err := s.GetStreams(context.Background(), "series", "tt1839578:5:14")
+	resp, err := s.GetStreams(context.Background(), "series", "tt9000011:5:14")
 	if err != nil {
 		t.Fatalf("GetStreams() error = %v", err)
 	}
@@ -198,7 +198,7 @@ func TestTorznabStreamFallsBackToTitleQuery(t *testing.T) {
 	// results where title + structured season/ep returned eight. The
 	// episode markers belong in the parameters whenever the indexer takes
 	// them.
-	if got := queries[1].Get("q"); got != "Person of Interest" {
+	if got := queries[1].Get("q"); got != "Keeper of Lanterns" {
 		t.Errorf("fallback q = %q, want the bare title", got)
 	}
 	if got, want := queries[1].Get("season"), "5"; got != want {
@@ -210,7 +210,7 @@ func TestTorznabStreamFallsBackToTitleQuery(t *testing.T) {
 }
 
 func TestTorznabStreamBuildQueries(t *testing.T) {
-	titles := &fakeTitles{title: &tn.Title{Name: "The Matrix", Year: "1999"}}
+	titles := &fakeTitles{title: &tn.Title{Name: "The Lattice", Year: "1999"}}
 
 	for _, tt := range []struct {
 		name           string
@@ -227,37 +227,37 @@ func TestTorznabStreamBuildQueries(t *testing.T) {
 			name:        "movie with imdbid support queries by id first",
 			caps:        &models.TorznabCaps{MovieParams: []string{"q", "imdbid"}},
 			contentType: "movie",
-			contentID:   "tt0133093",
+			contentID:   "tt9000009",
 			wantIDQuery: true,
 			wantIDType:  tn.SearchTypeMovie,
 			wantTitleT:  tn.SearchTypeMovie,
-			wantTitleQ:  "The Matrix 1999",
+			wantTitleQ:  "The Lattice 1999",
 		},
 		{
 			name:        "movie without imdbid support has no id query",
 			caps:        &models.TorznabCaps{MovieParams: []string{"q"}},
 			contentType: "movie",
-			contentID:   "tt0133093",
+			contentID:   "tt9000009",
 			wantTitleT:  tn.SearchTypeMovie,
-			wantTitleQ:  "The Matrix 1999",
+			wantTitleQ:  "The Lattice 1999",
 		},
 		{
 			name:        "indexer with only a plain search mode uses t=search",
 			caps:        &models.TorznabCaps{SearchParams: []string{"q"}},
 			contentType: "movie",
-			contentID:   "tt0133093",
+			contentID:   "tt9000009",
 			wantTitleT:  tn.SearchTypeSearch,
-			wantTitleQ:  "The Matrix 1999",
+			wantTitleQ:  "The Lattice 1999",
 		},
 		{
 			name:        "unknown caps tries the id query anyway",
 			caps:        nil,
 			contentType: "movie",
-			contentID:   "tt0133093",
+			contentID:   "tt9000009",
 			wantIDQuery: true,
 			wantIDType:  tn.SearchTypeMovie,
 			wantTitleT:  tn.SearchTypeMovie,
-			wantTitleQ:  "The Matrix 1999",
+			wantTitleQ:  "The Lattice 1999",
 		},
 		{
 			// No structured season/ep: the episode marker has to ride in
@@ -265,31 +265,31 @@ func TestTorznabStreamBuildQueries(t *testing.T) {
 			name:        "series without season/ep support falls back to SxxEyy in the text",
 			caps:        &models.TorznabCaps{TVParams: []string{"q", "imdbid"}},
 			contentType: "series",
-			contentID:   "tt1839578:5:14",
+			contentID:   "tt9000011:5:14",
 			wantTitleT:  tn.SearchTypeTV,
-			wantTitleQ:  "The Matrix S05E14",
+			wantTitleQ:  "The Lattice S05E14",
 		},
 		{
 			name:           "series with season/ep support sends them as parameters",
 			caps:           &models.TorznabCaps{TVParams: []string{"q", "imdbid", "season", "ep"}},
 			contentType:    "series",
-			contentID:      "tt1839578:5:14",
+			contentID:      "tt9000011:5:14",
 			wantIDQuery:    true,
 			wantIDType:     tn.SearchTypeTV,
 			wantTitleT:     tn.SearchTypeTV,
-			wantTitleQ:     "The Matrix",
+			wantTitleQ:     "The Lattice",
 			wantStructured: true,
 		},
 		{
-			// The real-world shape that started this: rutracker advertises
+			// The real-world shape that started this: a tracker advertises
 			// tv-search with q,season,ep and no imdbid, so everything runs
 			// through the title query — which must still carry the episode.
 			name:           "no imdbid but season/ep: title query carries the episode",
 			caps:           &models.TorznabCaps{TVParams: []string{"q", "season", "ep"}},
 			contentType:    "series",
-			contentID:      "tt1839578:5:14",
+			contentID:      "tt9000011:5:14",
 			wantTitleT:     tn.SearchTypeTV,
-			wantTitleQ:     "The Matrix",
+			wantTitleQ:     "The Lattice",
 			wantStructured: true,
 		},
 	} {
@@ -337,10 +337,10 @@ func TestTorznabStreamBuildQueriesWithoutTitle(t *testing.T) {
 	titles := &fakeTitles{err: context.DeadlineExceeded}
 	s := newTestStream(t, "https://example.com/torznab", &models.TorznabCaps{MovieParams: []string{"q", "imdbid"}}, titles)
 
-	if q := s.buildIDQuery("movie", "tt0133093", nil, nil); q == nil || q.IMDBID != "tt0133093" {
+	if q := s.buildIDQuery("movie", "tt9000009", nil, nil); q == nil || q.IMDBID != "tt9000009" {
 		t.Errorf("buildIDQuery() = %+v, want the id query", q)
 	}
-	if q := s.buildTitleQuery(context.Background(), "movie", "tt0133093", nil, nil); q != nil {
+	if q := s.buildTitleQuery(context.Background(), "movie", "tt9000009", nil, nil); q != nil {
 		t.Errorf("buildTitleQuery() = %+v, want nil when the title cannot be resolved", q)
 	}
 }
@@ -352,12 +352,12 @@ func TestParseContentID(t *testing.T) {
 		wantSeason *int
 		wantEp     *int
 	}{
-		{in: "tt0133093", wantID: "tt0133093"},
-		{in: "tt1839578:5:14", wantID: "tt1839578", wantSeason: intp(5), wantEp: intp(14)},
+		{in: "tt9000009", wantID: "tt9000009"},
+		{in: "tt9000011:5:14", wantID: "tt9000011", wantSeason: intp(5), wantEp: intp(14)},
 		// Library items carry internal ids no external indexer can resolve.
 		{in: "wt-6f1b0f3c-0000-0000-0000-000000000000", wantID: ""},
 		{in: "", wantID: ""},
-		{in: "tt1839578:x:14", wantID: "tt1839578"},
+		{in: "tt9000011:x:14", wantID: "tt9000011"},
 	} {
 		id, season, ep := parseContentID(tt.in)
 		if id != tt.wantID {
@@ -404,13 +404,13 @@ func TestTorznabStreamNameSurvivesResolutionFilter(t *testing.T) {
 		release string
 		want    string
 	}{
-		{"Person.of.Interest.S05E14.1080p.WEB.rus.eng", "1080p"},
-		{"The.Matrix.1999.2160p.UHD.BluRay", "4k"},
-		{"The.Matrix.1999.720p.BluRay.x264", "720p"},
+		{"Keeper.of.Lanterns.S05E14.1080p.WEB.rus.eng", "1080p"},
+		{"The.Lattice.1999.2160p.UHD.BluRay", "4k"},
+		{"The.Lattice.1999.720p.BluRay.x264", "720p"},
 		{"Some.Release.Without.A.Resolution.Token", "other"},
 	} {
 		item := StreamItem{
-			Name:  s.makeStreamName(tn.Result{Title: tt.release, Tracker: "rutracker"}),
+			Name:  s.makeStreamName(tn.Result{Title: tt.release, Tracker: "tracker"}),
 			Title: s.makeStreamTitle(tn.Result{Title: tt.release, Seeders: 10}),
 		}
 		ps := NewPreferredStream(nil, nil, nil, nil)
@@ -450,7 +450,7 @@ func TestTorznabStreamsCarryNoFileIndex(t *testing.T) {
 	defer srv.Close()
 
 	s := newTestStream(t, srv.URL, nil, &fakeTitles{title: &tn.Title{Name: "x"}})
-	resp, err := s.GetStreams(context.Background(), "movie", "tt0133093")
+	resp, err := s.GetStreams(context.Background(), "movie", "tt9000009")
 	if err != nil {
 		t.Fatalf("GetStreams() error = %v", err)
 	}
@@ -497,7 +497,7 @@ func TestEnrichOmitsUnknownFileIndexFromToken(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			url := es.generateRedirectURL(&tt.stream, "tt0133093")
+			url := es.generateRedirectURL(&tt.stream, "tt9000009")
 			parts := strings.Split(url, "/")
 			tokenStr := parts[len(parts)-1]
 			token, _, err := jwt.NewParser().ParseUnverified(tokenStr, jwt.MapClaims{})
@@ -544,7 +544,7 @@ func TestTorznabStreamBoundsTorrentDownloads(t *testing.T) {
 	defer srv.Close()
 
 	s := newTestStream(t, srv.URL, nil, &fakeTitles{title: &tn.Title{Name: "x"}})
-	if _, err := s.GetStreams(context.Background(), "movie", "tt0133093"); err != nil {
+	if _, err := s.GetStreams(context.Background(), "movie", "tt9000009"); err != nil {
 		t.Fatalf("GetStreams() error = %v", err)
 	}
 
@@ -561,13 +561,13 @@ func TestTorznabStreamBoundsTorrentDownloads(t *testing.T) {
 // TestStreamNameIsTheTrackersOwnName pins the label a stream row carries.
 // It used to be built out of three sources at once — the caps server title,
 // the slug in the feed URL and the name the result gives itself — which on a
-// single-tracker feed printed "Jackett · rutracker · RuTracker.org".
+// single-tracker feed printed "Jackett · tracker · Tracker.example".
 func TestStreamNameIsTheTrackersOwnName(t *testing.T) {
 	perTracker := NewTorznabStream(nil, models.TorznabIndexer{
 		Name: strp("Jackett"),
-		Url:  "https://jackett.example.com/api/v2.0/indexers/rutracker-ru/results/torznab",
+		Url:  "https://jackett.example.com/api/v2.0/indexers/tracker-ru/results/torznab",
 	}, nil, nil, nil)
-	if got := perTracker.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "RuTracker.org"}); got != "RuTracker.org\n1080p" {
+	if got := perTracker.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "Tracker.example"}); got != "Tracker.example\n1080p" {
 		t.Errorf("name = %q, want the tracker named once, the way it names itself", got)
 	}
 
@@ -576,7 +576,7 @@ func TestStreamNameIsTheTrackersOwnName(t *testing.T) {
 		Name: strp("Jackett"),
 		Url:  "https://jackett.example.com/api/v2.0/indexers/all/results/torznab",
 	}, nil, nil, nil)
-	if got := aggregate.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "NNM-Club"}); got != "NNM-Club\n1080p" {
+	if got := aggregate.makeStreamName(tn.Result{Title: "Release.1080p", Tracker: "Other-Tracker"}); got != "Other-Tracker\n1080p" {
 		t.Errorf("name = %q, want the per-result tracker", got)
 	}
 
@@ -602,19 +602,19 @@ func TestLearnTrackerName(t *testing.T) {
 	}{
 		{
 			name:    "one tracker, one name",
-			results: []tn.Result{{Tracker: "RuTracker.org"}, {Tracker: "RuTracker.org"}},
-			want:    "RuTracker.org",
+			results: []tn.Result{{Tracker: "Tracker.example"}, {Tracker: "Tracker.example"}},
+			want:    "Tracker.example",
 		},
 		{
 			// A Jackett "all" endpoint. Naming the indexer after whichever
 			// tracker answered first would relabel the whole row wrongly.
 			name:    "aggregate feed is not named after one of its trackers",
-			results: []tn.Result{{Tracker: "RuTracker.org"}, {Tracker: "NNM-Club"}},
+			results: []tn.Result{{Tracker: "Tracker.example"}, {Tracker: "Other-Tracker"}},
 			want:    "",
 		},
 		{
 			name:    "a feed that tags nothing teaches nothing",
-			results: []tn.Result{{Tracker: "RuTracker.org"}, {Tracker: ""}},
+			results: []tn.Result{{Tracker: "Tracker.example"}, {Tracker: ""}},
 			want:    "",
 		},
 		{
@@ -625,15 +625,15 @@ func TestLearnTrackerName(t *testing.T) {
 		{
 			// Written once: the second search must not touch the database.
 			name:    "already known",
-			stored:  strp("RuTracker.org"),
-			results: []tn.Result{{Tracker: "RuTracker.org"}},
+			stored:  strp("Tracker.example"),
+			results: []tn.Result{{Tracker: "Tracker.example"}},
 			want:    "",
 		},
 		{
 			name:    "renamed upstream",
-			stored:  strp("rutracker"),
-			results: []tn.Result{{Tracker: "RuTracker.org"}},
-			want:    "RuTracker.org",
+			stored:  strp("tracker"),
+			results: []tn.Result{{Tracker: "Tracker.example"}},
+			want:    "Tracker.example",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -678,19 +678,19 @@ func TestEnrichCarriesTheEpisodeForIndexerStreams(t *testing.T) {
 		return token.Claims.(jwt.MapClaims)
 	}
 
-	c := claimsFor(StreamItem{InfoHash: hash, FileIdxUnknown: true}, "tt0903747:1:5")
+	c := claimsFor(StreamItem{InfoHash: hash, FileIdxUnknown: true}, "tt9000003:1:5")
 	if c["s"] != float64(1) || c["e"] != float64(5) {
 		t.Errorf("claims = %v, want season 1 episode 5", c)
 	}
 
 	// A movie has no episode to carry.
-	c = claimsFor(StreamItem{InfoHash: hash, FileIdxUnknown: true}, "tt0133093")
+	c = claimsFor(StreamItem{InfoHash: hash, FileIdxUnknown: true}, "tt9000009")
 	if _, ok := c["s"]; ok {
 		t.Errorf("claims = %v, want no episode for a movie", c)
 	}
 
 	// A source that named its file needs neither: idx alone is exact.
-	c = claimsFor(StreamItem{InfoHash: hash, FileIdx: 3}, "tt0903747:1:5")
+	c = claimsFor(StreamItem{InfoHash: hash, FileIdx: 3}, "tt9000003:1:5")
 	if _, ok := c["s"]; ok {
 		t.Errorf("claims = %v, want no episode when the file index is known", c)
 	}
@@ -704,13 +704,13 @@ func TestEnrichCarriesTheEpisodeForIndexerStreams(t *testing.T) {
 // matched — which is how a request for season 3 comes back as season 1.
 func TestTorznabStreamDropsOtherSeasons(t *testing.T) {
 	feed := `<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>
-	  <item><title>Укрытие / Silo / Сезон: 1 / Серии: 1-10 из 10 [2023 WEB-DL 1080p]</title>
+	  <item><title>Цистерна / Cistern / Сезон: 1 / Серии: 1-10 из 10 [2023 WEB-DL 1080p]</title>
 	    <link>magnet:?xt=urn:btih:aaaabbbbccccddddeeeeffff0000111122223333</link>
 	    <torznab:attr name="seeders" value="100"/></item>
-	  <item><title>Укрытие / Silo / Сезон: 3 / Серии: 1-4 из 10 [2026 WEB-DL 1080p]</title>
+	  <item><title>Цистерна / Cistern / Сезон: 3 / Серии: 1-4 из 10 [2026 WEB-DL 1080p]</title>
 	    <link>magnet:?xt=urn:btih:bbbbccccddddeeeeffff00001111222233334444</link>
 	    <torznab:attr name="seeders" value="10"/></item>
-	  <item><title>Silo 1080p WEB-DL</title>
+	  <item><title>Cistern 1080p WEB-DL</title>
 	    <link>magnet:?xt=urn:btih:ccccddddeeeeffff000011112222333344445555</link>
 	    <torznab:attr name="seeders" value="5"/></item>
 	</channel></rss>`
@@ -720,9 +720,9 @@ func TestTorznabStreamDropsOtherSeasons(t *testing.T) {
 	defer srv.Close()
 
 	caps := &models.TorznabCaps{TVParams: []string{"q", "season", "ep"}}
-	s := newTestStream(t, srv.URL, caps, &fakeTitles{title: &tn.Title{Name: "Silo"}})
+	s := newTestStream(t, srv.URL, caps, &fakeTitles{title: &tn.Title{Name: "Cistern"}})
 
-	resp, err := s.GetStreams(context.Background(), "series", "tt14688458:3:1")
+	resp, err := s.GetStreams(context.Background(), "series", "tt90000010:3:1")
 	if err != nil {
 		t.Fatalf("GetStreams() error = %v", err)
 	}
@@ -776,21 +776,21 @@ func TestIndexerStreamsAreLabelledWT(t *testing.T) {
 	}{
 		{
 			name:     "indexer stream asks about the torrent and is served by webtor",
-			stream:   StreamItem{InfoHash: hash, Name: "Jackett · rutracker\n1080p", FileIdxUnknown: true},
+			stream:   StreamItem{InfoHash: hash, Name: "Jackett · tracker\n1080p", FileIdxUnknown: true},
 			fake:     &fakeAvailability{torrent: &common.CheckAvailabilityResult{ServiceType: models.StreamingBackendTypeWebtor}},
 			wantCall: "torrent",
 			wantMark: "[WT]",
 		},
 		{
 			name:     "a vaulted torrent still gets the cache marker",
-			stream:   StreamItem{InfoHash: hash, Name: "Jackett · rutracker\n1080p", FileIdxUnknown: true},
+			stream:   StreamItem{InfoHash: hash, Name: "Jackett · tracker\n1080p", FileIdxUnknown: true},
 			fake:     &fakeAvailability{torrent: &common.CheckAvailabilityResult{Cached: true, ServiceType: models.StreamingBackendTypeWebtor}},
 			wantCall: "torrent",
 			wantMark: "[⚡WT]",
 		},
 		{
 			name:     "paywalled free user is the case P2P is for",
-			stream:   StreamItem{InfoHash: hash, Name: "Jackett · rutracker\n1080p", FileIdxUnknown: true},
+			stream:   StreamItem{InfoHash: hash, Name: "Jackett · tracker\n1080p", FileIdxUnknown: true},
 			fake:     &fakeAvailability{torrent: nil},
 			wantCall: "torrent",
 			wantMark: "[P2P]",
@@ -805,7 +805,7 @@ func TestIndexerStreamsAreLabelledWT(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			es := NewEnrichStream(nil, tt.fake, u, nil, "https://webtor.io", "tok", "secret")
-			got, err := es.enrichStream(context.Background(), &tt.stream, "tt0133093")
+			got, err := es.enrichStream(context.Background(), &tt.stream, "tt9000009")
 			if err != nil {
 				t.Fatalf("enrichStream() error = %v", err)
 			}

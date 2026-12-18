@@ -30,7 +30,7 @@ func TestOpenAIEnrichment(t *testing.T) {
 			t.Errorf("request = %+v", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"status":"completed","model":"gpt-4.1-mini","output":[{"type":"function_call","name":"return_candidates","arguments":"{\"candidates\":[{\"title\":\"Вот это драма\",\"year\":2026,\"language\":\"ru\"},{\"title\":\"The Drama\",\"year\":null}]}"}],"usage":{"input_tokens":100,"output_tokens":30}}`)
+		fmt.Fprint(w, `{"status":"completed","model":"gpt-4.1-mini","output":[{"type":"function_call","name":"return_candidates","arguments":"{\"candidates\":[{\"title\":\"Медный кит\",\"year\":2026,\"language\":\"ru\"},{\"title\":\"The Copper Whale\",\"year\":null}]}"}],"usage":{"input_tokens":100,"output_tokens":30}}`)
 	}))
 	defer server.Close()
 	set := flag.NewFlagSet("enrich", flag.ContinueOnError)
@@ -54,11 +54,11 @@ func TestOpenAIEnrichment(t *testing.T) {
 		t.Fatalf("resolver = %+v", resolver)
 	}
 	year := int16(2026)
-	candidates, err := resolver.callAI(context.Background(), "Vot.eto.drama.2026.mkv", "Vot eto drama", &year, models.ContentTypeMovie)
+	candidates, err := resolver.callAI(context.Background(), "Mednyy.kit.2026.mkv", "Mednyy kit", &year, models.ContentTypeMovie)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(candidates) != 2 || candidates[0].Title != "Вот это драма" || candidates[0].Year == nil || *candidates[0].Year != 2026 || candidates[1].Year != nil {
+	if len(candidates) != 2 || candidates[0].Title != "Медный кит" || candidates[0].Year == nil || *candidates[0].Year != 2026 || candidates[1].Year != nil {
 		t.Fatalf("candidates = %+v", candidates)
 	}
 	if err := set.Set(aiResolveModelFlag, "custom-openai-model"); err != nil {

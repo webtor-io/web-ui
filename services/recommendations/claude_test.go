@@ -142,8 +142,8 @@ func TestDefaultChips_PerLocaleCoverage(t *testing.T) {
 }
 
 func TestShortHash_StableAndHex(t *testing.T) {
-	a := shortHash("Интерстеллар")
-	b := shortHash("Интерстеллар")
+	a := shortHash("Звёздный причал")
+	b := shortHash("Звёздный причал")
 	if a != b {
 		t.Fatalf("hash not stable: %q vs %q", a, b)
 	}
@@ -239,7 +239,7 @@ func TestUserPromptForRecommend_ContainsContextAndQuery(t *testing.T) {
 		DayOfWeek:   "Monday",
 		TimeOfDay:   "evening",
 		LocalHour:   20,
-		HistoryText: "- Interstellar (2014) [liked]",
+		HistoryText: "- Starwake (2014) [liked]",
 		HistorySize: 1,
 	}
 	p := userPromptForRecommend(uc, "тупые фильмы про космонавтов", 8, 15)
@@ -247,7 +247,7 @@ func TestUserPromptForRecommend_ContainsContextAndQuery(t *testing.T) {
 	// "NDJSON" replaces the old `return_recommendations` tool reference —
 	// the streaming pipeline asks Claude for plain-text NDJSON output, not
 	// a tool_use call.
-	for _, needle := range []string{"Monday", "evening", "ru", "Interstellar", "тупые фильмы про космонавтов", "NDJSON"} {
+	for _, needle := range []string{"Monday", "evening", "ru", "Starwake", "тупые фильмы про космонавтов", "NDJSON"} {
 		if !strings.Contains(p, needle) {
 			t.Errorf("prompt missing %q:\n%s", needle, p)
 		}
@@ -341,14 +341,14 @@ func TestRenderWatchlist_TitlesYearAndType(t *testing.T) {
 	y2022 := int16(2022)
 	y2023 := int16(2023)
 	rows := []WatchlistTitle{
-		{VideoID: "tt1", Title: "Severance", Year: &y2022, Type: "series"},
-		{VideoID: "tt2", Title: "Past Lives", Year: &y2023, Type: "movie"},
+		{VideoID: "tt1", Title: "Partition", Year: &y2022, Type: "series"},
+		{VideoID: "tt2", Title: "Second Summers", Year: &y2023, Type: "movie"},
 		// Missing type defaults to "movie" — older rows might not carry the
 		// tag but Claude still needs *something* in brackets.
 		{VideoID: "tt3", Title: "Untyped", Year: &y2023},
 	}
 	out := renderWatchlist(rows)
-	for _, needle := range []string{"Severance", "(2022)", "[series]", "Past Lives", "[movie]", "Untyped"} {
+	for _, needle := range []string{"Partition", "(2022)", "[series]", "Second Summers", "[movie]", "Untyped"} {
 		if !strings.Contains(out, needle) {
 			t.Errorf("missing %q:\n%s", needle, out)
 		}
@@ -364,11 +364,11 @@ func TestRenderWatchlist_EmptyReturnsEmpty(t *testing.T) {
 func TestUserPromptForRecommend_IncludesWatchlistBlock(t *testing.T) {
 	uc := &UserContext{
 		Locale: "en", DayOfWeek: "Friday", TimeOfDay: "evening", LocalHour: 20,
-		WatchlistText: "- Severance (2022) [series]\n- Past Lives (2023) [movie]",
+		WatchlistText: "- Partition (2022) [series]\n- Second Summers (2023) [movie]",
 		WatchlistSize: 2,
 	}
 	p := userPromptForRecommend(uc, "something to chew on", 6, 8)
-	for _, needle := range []string{"Watchlist", "Severance", "Past Lives"} {
+	for _, needle := range []string{"Watchlist", "Partition", "Second Summers"} {
 		if !strings.Contains(p, needle) {
 			t.Errorf("prompt missing %q:\n%s", needle, p)
 		}
@@ -418,8 +418,8 @@ func TestUserContextBuilder_Build_PopulatesWatchlist(t *testing.T) {
 	y := int16(2022)
 	stub := &stubHistory{
 		wl: []WatchlistTitle{
-			{VideoID: "tt1", Title: "Severance", Year: &y, Type: "series"},
-			{VideoID: "tt2", Title: "Past Lives", Year: &y, Type: "movie"},
+			{VideoID: "tt1", Title: "Partition", Year: &y, Type: "series"},
+			{VideoID: "tt2", Title: "Second Summers", Year: &y, Type: "movie"},
 		},
 	}
 	b := NewUserContextBuilder(stub, 40)
@@ -430,7 +430,7 @@ func TestUserContextBuilder_Build_PopulatesWatchlist(t *testing.T) {
 	if uc.WatchlistSize != 2 {
 		t.Fatalf("WatchlistSize: want 2, got %d", uc.WatchlistSize)
 	}
-	if !strings.Contains(uc.WatchlistText, "Severance") || !strings.Contains(uc.WatchlistText, "[series]") {
+	if !strings.Contains(uc.WatchlistText, "Partition") || !strings.Contains(uc.WatchlistText, "[series]") {
 		t.Errorf("WatchlistText missing entries:\n%s", uc.WatchlistText)
 	}
 }
@@ -438,11 +438,11 @@ func TestUserContextBuilder_Build_PopulatesWatchlist(t *testing.T) {
 func TestUserPromptForChips_IncludesWatchlistBlock(t *testing.T) {
 	uc := &UserContext{
 		Locale: "en", DayOfWeek: "Saturday", TimeOfDay: "afternoon", LocalHour: 14,
-		WatchlistText: "- Severance (2022) [series]",
+		WatchlistText: "- Partition (2022) [series]",
 		WatchlistSize: 1,
 	}
 	p := userPromptForChips(uc, 6)
-	if !strings.Contains(p, "Severance") {
+	if !strings.Contains(p, "Partition") {
 		t.Errorf("chips prompt missing watchlist title:\n%s", p)
 	}
 }

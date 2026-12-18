@@ -164,12 +164,12 @@ func testConfig() PollConfig {
 
 func seasonSub() *models.ReleaseSubscription {
 	season := int16(3)
-	title := "The Boys"
+	title := "The Kettles"
 	return &models.ReleaseSubscription{
 		ID:        uuid.NewV4(),
 		UserID:    uuid.NewV4(),
 		Kind:      models.ReleaseSubscriptionKindSeason,
-		VideoID:   "tt1190634",
+		VideoID:   "tt9000001",
 		Season:    &season,
 		Title:     &title,
 		Lang:      "en",
@@ -182,12 +182,12 @@ func seasonSub() *models.ReleaseSubscription {
 
 func episode(n int16, airedAgo time.Duration) models.EpisodeMetadata {
 	at := time.Now().Add(-airedAgo)
-	return models.EpisodeMetadata{VideoID: "tt1190634", Season: 3, Episode: n, AirDate: &at}
+	return models.EpisodeMetadata{VideoID: "tt9000001", Season: 3, Episode: n, AirDate: &at}
 }
 
 func futureEpisode(n int16, in time.Duration) models.EpisodeMetadata {
 	at := time.Now().Add(in)
-	return models.EpisodeMetadata{VideoID: "tt1190634", Season: 3, Episode: n, AirDate: &at}
+	return models.EpisodeMetadata{VideoID: "tt9000001", Season: 3, Episode: n, AirDate: &at}
 }
 
 // --- tests ---
@@ -212,7 +212,7 @@ func TestQueriesSeason(t *testing.T) {
 	if len(qs) != 3 {
 		t.Fatalf("queries: got %d, want 3 (MaxEpisodes)", len(qs))
 	}
-	want := []string{"tt1190634:3:4", "tt1190634:3:3", "tt1190634:3:2"}
+	want := []string{"tt9000001:3:4", "tt9000001:3:3", "tt9000001:3:2"}
 	for i, q := range qs {
 		if q.contentID != want[i] {
 			t.Errorf("query %d: got %q, want %q", i, q.contentID, want[i])
@@ -230,16 +230,16 @@ func TestQueriesSeason(t *testing.T) {
 func TestQueriesSeasonWithoutAirDates(t *testing.T) {
 	p := NewPoller(&fakeStore{}, &fakeSearch{}, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
 	qs := p.queries(seasonSub(), nil)
-	if len(qs) != 1 || qs[0].contentID != "tt1190634:3:1" {
-		t.Fatalf("queries: got %+v, want a single tt1190634:3:1", qs)
+	if len(qs) != 1 || qs[0].contentID != "tt9000001:3:1" {
+		t.Fatalf("queries: got %+v, want a single tt9000001:3:1", qs)
 	}
 }
 
 func TestQueriesMovie(t *testing.T) {
 	p := NewPoller(&fakeStore{}, &fakeSearch{}, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
-	sub := &models.ReleaseSubscription{Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt0111161"}
+	sub := &models.ReleaseSubscription{Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt9000002"}
 	qs := p.queries(sub, nil)
-	if len(qs) != 1 || qs[0].contentType != "movie" || qs[0].contentID != "tt0111161" {
+	if len(qs) != 1 || qs[0].contentType != "movie" || qs[0].contentID != "tt9000002" {
 		t.Fatalf("queries: got %+v, want a single movie query", qs)
 	}
 }
@@ -257,7 +257,7 @@ func TestBaselineDoesNotMail(t *testing.T) {
 		pending:  []models.ReleaseSubscriptionHit{{InfoHash: "aa", SubscriptionID: sub.ID}},
 	}
 	search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-		"tt1190634:3:1": {{InfoHash: "AA", Title: "The.Boys.S03E01\n👤 20", Name: "Torrentio\n1080p"}},
+		"tt9000001:3:1": {{InfoHash: "AA", Title: "The.Kettles.S03E01\n👤 20", Name: "Torrentio\n1080p"}},
 	}}
 	mail := &fakeMailer{}
 	p := NewPoller(store, search, mail, fakeTier{}, fakeAiring{airing: true}, testConfig())
@@ -284,7 +284,7 @@ func TestBaselineDoesNotMail(t *testing.T) {
 // out in one letter, and only then is it marked as delivered.
 func TestActivePollMailsPending(t *testing.T) {
 	sub := seasonSub()
-	name := "The.Boys.S03E05.1080p"
+	name := "The.Kettles.S03E05.1080p"
 	store := &fakeStore{
 		due:      []models.ReleaseSubscription{*sub},
 		episodes: []models.EpisodeMetadata{episode(5, 2*24*time.Hour)},
@@ -395,7 +395,7 @@ func TestSeasonIsOver(t *testing.T) {
 		},
 		{
 			name:     "an episode has no air date at all",
-			episodes: []models.EpisodeMetadata{episode(1, 7*24*time.Hour), {VideoID: "tt1190634", Season: 3, Episode: 2}},
+			episodes: []models.EpisodeMetadata{episode(1, 7*24*time.Hour), {VideoID: "tt9000001", Season: 3, Episode: 2}},
 			airing:   false,
 			want:     false,
 		},
@@ -442,9 +442,9 @@ func TestSeasonSurvivesAiringCheckFailure(t *testing.T) {
 func TestCollectDropsOverlongInfohash(t *testing.T) {
 	v2 := strings.Repeat("ab", 32) // 64 hex chars
 	search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-		"tt1190634:3:5": {
-			{InfoHash: v2, Title: "The.Boys.S03E05.v2-only"},
-			{InfoHash: "aa", Title: "The.Boys.S03E05.1080p"},
+		"tt9000001:3:5": {
+			{InfoHash: v2, Title: "The.Kettles.S03E05.v2-only"},
+			{InfoHash: "aa", Title: "The.Kettles.S03E05.1080p"},
 		},
 	}}
 	p := NewPoller(&fakeStore{}, search, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
@@ -465,7 +465,7 @@ func TestCollectDropsOverlongInfohash(t *testing.T) {
 // were waiting for. Nothing the poller can see says it for them.
 func TestMovieNeverCompletes(t *testing.T) {
 	p := NewPoller(&fakeStore{}, &fakeSearch{}, &fakeMailer{}, fakeTier{}, fakeAiring{airing: false}, testConfig())
-	sub := &models.ReleaseSubscription{Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt0111161"}
+	sub := &models.ReleaseSubscription{Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt9000002"}
 	if p.seasonIsOver(context.Background(), sub, nil) {
 		t.Error("a movie subscription must never complete on its own")
 	}
@@ -534,10 +534,10 @@ func TestNextCheckAt(t *testing.T) {
 func TestCollectReadsNamesFromTheRightLines(t *testing.T) {
 	sub := seasonSub()
 	search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-		"tt1190634:3:5": {{
+		"tt9000001:3:5": {{
 			InfoHash: "AbCdEf",
-			Title:    "The.Boys.S03E05.1080p.WEB-DL\n👤 42 💾 3.1 GB",
-			Name:     "RuTracker.org\n1080p",
+			Title:    "The.Kettles.S03E05.1080p.WEB-DL\n👤 42 💾 3.1 GB",
+			Name:     "Tracker.example\n1080p",
 		}},
 	}}
 	p := NewPoller(&fakeStore{}, search, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
@@ -553,10 +553,10 @@ func TestCollectReadsNamesFromTheRightLines(t *testing.T) {
 	if h.InfoHash != "abcdef" {
 		t.Errorf("infohash: got %q, want it lower-cased", h.InfoHash)
 	}
-	if h.Name == nil || *h.Name != "The.Boys.S03E05.1080p.WEB-DL" {
+	if h.Name == nil || *h.Name != "The.Kettles.S03E05.1080p.WEB-DL" {
 		t.Errorf("release name: got %v", h.Name)
 	}
-	if h.SourceName == nil || *h.SourceName != "RuTracker.org" {
+	if h.SourceName == nil || *h.SourceName != "Tracker.example" {
 		t.Errorf("source name: got %v", h.SourceName)
 	}
 	if h.Episode == nil || *h.Episode != 5 {
@@ -568,11 +568,11 @@ func TestCollectReadsNamesFromTheRightLines(t *testing.T) {
 // for every episode in the season, so the same infohash comes back from
 // each. One row, not three.
 func TestCollectDedupesAcrossEpisodeQueries(t *testing.T) {
-	pack := stremio.StreamItem{InfoHash: "pack", Title: "The.Boys.S03.COMPLETE", Name: "Torrentio"}
+	pack := stremio.StreamItem{InfoHash: "pack", Title: "The.Kettles.S03.COMPLETE", Name: "Torrentio"}
 	search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-		"tt1190634:3:3": {pack},
-		"tt1190634:3:2": {pack},
-		"tt1190634:3:1": {pack},
+		"tt9000001:3:3": {pack},
+		"tt9000001:3:2": {pack},
+		"tt9000001:3:1": {pack},
 	}}
 	p := NewPoller(&fakeStore{}, search, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
 
@@ -728,11 +728,11 @@ func TestBaselineStaysPendingOnPartialFailure(t *testing.T) {
 	}
 	search := &fakeSearch{
 		byContentID: map[string][]stremio.StreamItem{
-			"tt1190634:3:3": {{InfoHash: "aa", Title: "The.Boys.S03E03"}},
-			"tt1190634:3:1": {{InfoHash: "bb", Title: "The.Boys.S03E01"}},
+			"tt9000001:3:3": {{InfoHash: "aa", Title: "The.Kettles.S03E03"}},
+			"tt9000001:3:1": {{InfoHash: "bb", Title: "The.Kettles.S03E01"}},
 		},
 		errByContent: map[string]error{
-			"tt1190634:3:2": errors.New("indexer timed out"),
+			"tt9000001:3:2": errors.New("indexer timed out"),
 		},
 	}
 	p := NewPoller(store, search, &fakeMailer{}, fakeTier{}, fakeAiring{airing: true}, testConfig())
@@ -796,7 +796,7 @@ func TestFailedPollIsStillRescheduled(t *testing.T) {
 			sub := seasonSub()
 			store := tt.store(sub)
 			search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-				"tt1190634:3:1": {{InfoHash: "aa", Title: "The.Boys.S03E01"}},
+				"tt9000001:3:1": {{InfoHash: "aa", Title: "The.Kettles.S03E01"}},
 			}}
 			p := NewPoller(store, search, &fakeMailer{}, fakeTier{}, fakeAiring{airing: true}, testConfig())
 
@@ -831,7 +831,7 @@ func TestPollOneReachesTheFeedForAnUndeliverableAddress(t *testing.T) {
 	sub := seasonSub()
 	sub.User = &models.User{UserID: sub.UserID, Email: "admin"}
 
-	name := "The.Boys.S03E01.1080p"
+	name := "The.Kettles.S03E01.1080p"
 	store := &fakeStore{
 		due:      []models.ReleaseSubscription{*sub},
 		episodes: []models.EpisodeMetadata{episode(1, 7*24*time.Hour)},
@@ -840,7 +840,7 @@ func TestPollOneReachesTheFeedForAnUndeliverableAddress(t *testing.T) {
 		},
 	}
 	search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-		"tt1190634:3:1": {{InfoHash: "aa", Title: "The.Boys.S03E01"}},
+		"tt9000001:3:1": {{InfoHash: "aa", Title: "The.Kettles.S03E01"}},
 	}}
 	p := NewPoller(store, search, ns, fakeTier{}, fakeAiring{airing: true}, testConfig())
 
@@ -956,8 +956,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name:        "resolution",
 			resolutions: []string{"1080p", "720p"},
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p.WEB-DL"},
-				{InfoHash: "bb", Name: "Torrentio\n2160p", Title: "The.Boys.S03E05.2160p.WEB-DL"},
+				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p.WEB-DL"},
+				{InfoHash: "bb", Name: "Torrentio\n2160p", Title: "The.Kettles.S03E05.2160p.WEB-DL"},
 			},
 			wantHashes: []string{"aa"},
 		},
@@ -967,8 +967,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name:        "4k spelled the way the profile spells it",
 			resolutions: []string{"4k"},
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p"},
-				{InfoHash: "bb", Name: "Torrentio\n2160p", Title: "The.Boys.S03E05.2160p"},
+				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p"},
+				{InfoHash: "bb", Name: "Torrentio\n2160p", Title: "The.Kettles.S03E05.2160p"},
 			},
 			wantHashes: []string{"bb"},
 		},
@@ -978,8 +978,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name:        "other",
 			resolutions: []string{"other"},
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "RuTracker.org", Title: "Пацаны / The Boys"},
-				{InfoHash: "bb", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p"},
+				{InfoHash: "aa", Name: "Tracker.example", Title: "Чайники / The Kettles"},
+				{InfoHash: "bb", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p"},
 			},
 			wantHashes: []string{"aa"},
 		},
@@ -987,8 +987,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name: "language",
 			lang: "ru",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "RuTracker.org", Title: "The.Boys.S03E05\n🇷🇺 Русский"},
-				{InfoHash: "bb", Name: "Torrentio", Title: "The.Boys.S03E05\n🇬🇧 English"},
+				{InfoHash: "aa", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "bb", Name: "Torrentio", Title: "The.Kettles.S03E05\n🇬🇧 English"},
 			},
 			wantHashes: []string{"aa"},
 		},
@@ -998,9 +998,9 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name: "english keeps untagged releases",
 			lang: "en",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p.WEB-DL"},
-				{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Boys.S03E05\n🇷🇺 Русский"},
-				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p\n🇵🇹"},
+				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p.WEB-DL"},
+				{InfoHash: "bb", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p\n🇵🇹"},
 			},
 			wantHashes: []string{"aa"},
 		},
@@ -1009,9 +1009,9 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			resolutions: []string{"1080p"},
 			lang:        "ru",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "RuTracker.org\n1080p", Title: "The.Boys.S03E05.1080p\n🇷🇺 Русский"},
-				{InfoHash: "bb", Name: "RuTracker.org\n720p", Title: "The.Boys.S03E05.720p\n🇷🇺 Русский"},
-				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p\n🇬🇧 English"},
+				{InfoHash: "aa", Name: "Tracker.example\n1080p", Title: "The.Kettles.S03E05.1080p\n🇷🇺 Русский"},
+				{InfoHash: "bb", Name: "Tracker.example\n720p", Title: "The.Kettles.S03E05.720p\n🇷🇺 Русский"},
+				{InfoHash: "cc", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p\n🇬🇧 English"},
 			},
 			wantHashes: []string{"aa"},
 		},
@@ -1020,8 +1020,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			// preferences and still reports everything.
 			name: "no preferences at all",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p"},
-				{InfoHash: "bb", Name: "Torrentio\n2160p", Title: "The.Boys.S03E05.2160p"},
+				{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p"},
+				{InfoHash: "bb", Name: "Torrentio\n2160p", Title: "The.Kettles.S03E05.2160p"},
 			},
 			wantHashes: []string{"aa", "bb"},
 		},
@@ -1030,7 +1030,7 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name: "unresolvable language",
 			lang: "zz",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "Torrentio", Title: "The.Boys.S03E05"},
+				{InfoHash: "aa", Name: "Torrentio", Title: "The.Kettles.S03E05"},
 			},
 			wantHashes: []string{"aa"},
 		},
@@ -1044,8 +1044,8 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 			name: "resolvable but undetectable language",
 			lang: "ca",
 			streams: []stremio.StreamItem{
-				{InfoHash: "aa", Name: "Torrentio", Title: "The.Boys.S03E05.1080p"},
-				{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Boys.S03E05\n🇷🇺 Русский"},
+				{InfoHash: "aa", Name: "Torrentio", Title: "The.Kettles.S03E05.1080p"},
+				{InfoHash: "bb", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
 			},
 			wantHashes: []string{"aa", "bb"},
 		},
@@ -1053,7 +1053,7 @@ func TestPreferencesFilterWhatIsRecorded(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			sub := withPrefs(seasonSub(), tt.resolutions, tt.lang)
 			search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-				"tt1190634:3:5": tt.streams,
+				"tt9000001:3:5": tt.streams,
 			}}
 			p := NewPoller(&fakeStore{}, search, &fakeMailer{}, fakeTier{}, fakeAiring{}, testConfig())
 
@@ -1148,9 +1148,9 @@ func TestWidenedLanguageRuleBaselinesOnce(t *testing.T) {
 				episodes: []models.EpisodeMetadata{episode(5, 2*24*time.Hour)},
 			}
 			search := &fakeSearch{byContentID: map[string][]stremio.StreamItem{
-				"tt1190634:3:5": {
-					{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Boys.S03E05.1080p.WEB-DL"},
-					{InfoHash: "bb", Name: "RuTracker.org", Title: "The.Boys.S03E05\n🇷🇺 Русский"},
+				"tt9000001:3:5": {
+					{InfoHash: "aa", Name: "Torrentio\n1080p", Title: "The.Kettles.S03E05.1080p.WEB-DL"},
+					{InfoHash: "bb", Name: "Tracker.example", Title: "The.Kettles.S03E05\n🇷🇺 Русский"},
 				},
 			}}
 			mail := &fakeMailer{}

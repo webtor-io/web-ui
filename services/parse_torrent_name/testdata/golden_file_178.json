@@ -1,7 +1,7 @@
 {
-  "input": "300 (2006).BluRay.1080p.x264.mkv",
+  "input": "417 (2006).BluRay.1080p.x264.mkv",
   "want": {
-    "title": "300",
+    "title": "417",
     "year": 2006,
     "resolution": "1080p",
     "quality": "BluRay",

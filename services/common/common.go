@@ -304,7 +304,7 @@ func PickHash(s string) (string, bool) {
 //     not a hash; a real hash one character short lacks a letter about
 //     once in 10^8.
 //   - base32: one case throughout, 24 to 40 characters, at least two of
-//     the digits 2–7 and a letter. Titles run together ("SPIDERMAN2…")
+//     the digits 2–7 and a letter. Titles run together ("LANTERNMAN2…")
 //     have spaces, mixed case, a 0, 1, 8 or 9, or fewer digits.
 //
 // A 40-hex or 32-base32 string never gets here (bareV1Hash took it), nor a
@@ -491,8 +491,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		},
 		cli.StringFlag{
 			Name:   DemoMagnetFlag,
-			Usage:  "demo magnet",
-			Value:  "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10",
+			Usage:  "the demo torrent's magnet: the demo button and the embed examples; empty, neither is shown",
 			EnvVar: "DEMO_MAGNET",
 		},
 		cli.StringFlag{
@@ -502,9 +501,18 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		},
 		cli.StringFlag{
 			Name:   DemoTorrentFlag,
-			Usage:  "demo torrent",
-			Value:  "https://webtorrent.io/torrents/sintel.torrent",
+			Usage:  "the address of DEMO_MAGNET's .torrent file, for the torrent_url embed example; empty, that example is off",
 			EnvVar: "DEMO_TORRENT",
+		},
+		cli.StringFlag{
+			Name:   DemoFileFlag,
+			Usage:  `a file in DEMO_MAGNET's torrent, as the embed SDK's "path" takes it ("/<name>.mp4"), for the embed examples that pick a file; empty, they are off`,
+			EnvVar: "DEMO_FILE",
+		},
+		cli.StringFlag{
+			Name:   DemoIMDBIDFlag,
+			Usage:  "the IMDb id of DEMO_MAGNET's film, for the imdb embed example; empty, that example is off",
+			EnvVar: "DEMO_IMDB_ID",
 		},
 		cli.StringFlag{
 			Name:   SMTPHostFlag,

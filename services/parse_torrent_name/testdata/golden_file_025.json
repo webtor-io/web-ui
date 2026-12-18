@@ -1,12 +1,12 @@
 {
-  "input": "The Flash 2014 S01E03 HDTV x264-LOL[ettv]",
+  "input": "The Spark 2014 S01E03 HDTV x264-LOL[grptv]",
   "want": {
-    "title": "The Flash",
+    "title": "The Spark",
     "season": 1,
     "episode": 3,
     "year": 2014,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "LOL[ettv]"
+    "group": "LOL[grptv]"
   }
 }

@@ -177,8 +177,8 @@ func (s *OMDB) MapByID(ctx context.Context, videoID string, ct models.ContentTyp
 	}
 
 	// Reject cross-type matches before persisting. OMDB does have records
-	// (e.g. tt1147717 = a 2007 short film called "The Big Bang Theory")
-	// that share an imdb_id with a totally different sitcom in upstream
+	// (e.g. a 2007 short film that shares its title with a sitcom)
+	// that share an imdb_id with that totally different series in upstream
 	// indexes — without this filter the orchestrator's KPU→OMDB upgrade
 	// path would happily overwrite a series enrichment with a movie's
 	// metadata. Type comes back as a string ("movie"/"series"/"episode").

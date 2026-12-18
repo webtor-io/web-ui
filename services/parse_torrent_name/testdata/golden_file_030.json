@@ -1,12 +1,12 @@
 {
-  "input": "The Simpsons S26E05 HDTV x264 PROPER-LOL [eztv]",
+  "input": "The Pembertons S26E05 HDTV x264 PROPER-LOL [grpzv]",
   "want": {
-    "title": "The Simpsons",
+    "title": "The Pembertons",
     "season": 26,
     "episode": 5,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "LOL [eztv]",
+    "group": "LOL [grpzv]",
     "proper": true
   }
 }

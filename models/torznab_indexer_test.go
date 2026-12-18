@@ -17,17 +17,17 @@ func TestGetNameDistinguishesIndexers(t *testing.T) {
 			name: "jackett feed names its tracker",
 			indexer: TorznabIndexer{
 				Name: strPtrT("Jackett"),
-				Url:  "https://jackett.example.com/api/v2.0/indexers/rutracker-ru/results/torznab",
+				Url:  "https://jackett.example.com/api/v2.0/indexers/tracker-ru/results/torznab",
 			},
-			want: "Jackett · rutracker-ru",
+			want: "Jackett · tracker-ru",
 		},
 		{
 			name: "a second tracker on the same Jackett is a different label",
 			indexer: TorznabIndexer{
 				Name: strPtrT("Jackett"),
-				Url:  "https://jackett.example.com/api/v2.0/indexers/nnmclub/results/torznab",
+				Url:  "https://jackett.example.com/api/v2.0/indexers/othertracker/results/torznab",
 			},
-			want: "Jackett · nnmclub",
+			want: "Jackett · othertracker",
 		},
 		{
 			name: "the all-indexers aggregate names no tracker",
@@ -55,9 +55,9 @@ func TestGetNameDistinguishesIndexers(t *testing.T) {
 		{
 			name: "no caps probe, but the path still names the tracker",
 			indexer: TorznabIndexer{
-				Url: "https://jackett.example.com/api/v2.0/indexers/rutracker-ru/results/torznab",
+				Url: "https://jackett.example.com/api/v2.0/indexers/tracker-ru/results/torznab",
 			},
-			want: "rutracker-ru",
+			want: "tracker-ru",
 		},
 		{
 			// Once a search has run, the tracker's own name replaces both
@@ -66,19 +66,19 @@ func TestGetNameDistinguishesIndexers(t *testing.T) {
 			name: "the name the feed gives itself wins",
 			indexer: TorznabIndexer{
 				Name:        strPtrT("Jackett"),
-				TrackerName: strPtrT("RuTracker.org"),
-				Url:         "https://jackett.example.com/api/v2.0/indexers/rutracker-ru/results/torznab",
+				TrackerName: strPtrT("Tracker.example"),
+				Url:         "https://jackett.example.com/api/v2.0/indexers/tracker-ru/results/torznab",
 			},
-			want: "RuTracker.org",
+			want: "Tracker.example",
 		},
 		{
 			name: "a blank stored name does not blank the label",
 			indexer: TorznabIndexer{
 				Name:        strPtrT("Jackett"),
 				TrackerName: strPtrT("  "),
-				Url:         "https://jackett.example.com/api/v2.0/indexers/rutracker-ru/results/torznab",
+				Url:         "https://jackett.example.com/api/v2.0/indexers/tracker-ru/results/torznab",
 			},
-			want: "Jackett · rutracker-ru",
+			want: "Jackett · tracker-ru",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -91,7 +91,7 @@ func TestGetNameDistinguishesIndexers(t *testing.T) {
 
 func TestTrackerFromFeedURL(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
-		{"https://j.example.com/api/v2.0/indexers/rutracker-ru/results/torznab", "rutracker-ru"},
+		{"https://j.example.com/api/v2.0/indexers/tracker-ru/results/torznab", "tracker-ru"},
 		{"https://j.example.com/api/v2.0/indexers/all/results/torznab", ""},
 		{"https://p.example.com/api/v1/indexer/12/newznab", "#12"},
 		{"https://t.example.com/torznab/api", ""},

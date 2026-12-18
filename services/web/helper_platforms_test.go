@@ -100,8 +100,13 @@ func TestDemoItemsFollowLinksAndPlatforms(t *testing.T) {
 			t.Errorf("%s: %+v, want the DEMO_MAGNET torrent alone", name, got)
 		}
 	}
-	if got := (&Helper{}).DemoExamples(); len(got) != 1 || got[0].Kind != "torrent" {
-		t.Errorf("zero Helper: %+v", got)
+	// No DEMO_EXAMPLES and no DEMO_MAGNET (a self-hosted instance that sets
+	// neither): no demo, not a button posting an empty address.
+	if got := (&Helper{}).DemoExamples(); len(got) != 0 {
+		t.Errorf("zero Helper: %+v, want none", got)
+	}
+	if got := (&Helper{demo: demo[1:], sites: sites}).DemoExamples(); len(got) != 0 {
+		t.Errorf("links off, no torrent listed, no DEMO_MAGNET: %+v, want none", got)
 	}
 }
 

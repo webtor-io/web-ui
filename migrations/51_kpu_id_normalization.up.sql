@@ -3,9 +3,9 @@
 -- KPU advertises in their response.
 --
 -- Why: KPU's imdbId field is unreliable. It can point to an unrelated film
--- with the same English title — e.g. their kp=306084 ("Теория большого
--- взрыва") returns imdbId=tt1147717, which is actually a 2007 short film,
--- not the CBS sitcom (tt0898266). When we save such an imdbId as our
+-- with the same English title — e.g. their record of a sitcom returns the
+-- imdbId of a 2007 short film with the same English title, not the
+-- series itself. When we save such an imdbId as our
 -- video_id, the poster handler later cannot resolve it through TMDB and
 -- the card 500s. Keeping the identifier and the poster from the same
 -- source is an invariant.

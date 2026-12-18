@@ -34,7 +34,7 @@ func (m *mockEnricher) LocalizeByID(_ context.Context, videoID string, _ models.
 
 func TestLocalizeItems_FiltersAndMaps(t *testing.T) {
 	en := &mockEnricher{byID: map[string][2]string{
-		"tt1": {"Матрица", "Сюжет"},
+		"tt1": {"Решётка", "Сюжет"},
 	}}
 	got := localizeItems(context.Background(), en, "ru", []localizeRequestItem{
 		{ID: "tt1", Type: "movie"},
@@ -47,7 +47,7 @@ func TestLocalizeItems_FiltersAndMaps(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected 1 localized item, got %d: %v", len(got), got)
 	}
-	if got["tt1"].Title != "Матрица" || got["tt1"].Plot != "Сюжет" {
+	if got["tt1"].Title != "Решётка" || got["tt1"].Plot != "Сюжет" {
 		t.Errorf("tt1 mismatch: %+v", got["tt1"])
 	}
 	if len(en.calls) != 1 {
@@ -57,7 +57,7 @@ func TestLocalizeItems_FiltersAndMaps(t *testing.T) {
 
 func TestLocalizeItems_NoneVsError(t *testing.T) {
 	en := &mockEnricher{
-		byID:  map[string][2]string{"tt1": {"Матрица", ""}},
+		byID:  map[string][2]string{"tt1": {"Решётка", ""}},
 		errID: map[string]bool{"tt-flaky": true},
 	}
 	got := localizeItems(context.Background(), en, "ru", []localizeRequestItem{
@@ -75,7 +75,7 @@ func TestLocalizeItems_NoneVsError(t *testing.T) {
 	if _, ok := got["tt-flaky"]; ok {
 		t.Errorf("errored id must be omitted so the client retries, got %+v", got["tt-flaky"])
 	}
-	if got["tt1"].Title != "Матрица" {
+	if got["tt1"].Title != "Решётка" {
 		t.Errorf("tt1 mismatch: %+v", got["tt1"])
 	}
 }

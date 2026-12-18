@@ -510,10 +510,10 @@ func (p *Poller) notify(ctx context.Context, sub *models.ReleaseSubscription, fo
 
 // SweepFinishedSeasons closes every open season subscription whose season
 // is no longer airing, with the same final letter a completing poll sends.
-// It exists because the subscribe rule used to ask at series grain (Silo S01
-// was accepted while S03 was in production, 2026-09-03), so rows were
-// written that no poll can ever fulfil. A checked answer only: an airing
-// check that could not answer leaves the row alone.
+// It exists because the subscribe rule used to ask at series grain (a
+// series' S01 was accepted while its S03 was in production, 2026-09-03),
+// so rows were written that no poll can ever fulfil. A checked answer
+// only: an airing check that could not answer leaves the row alone.
 func (p *Poller) SweepFinishedSeasons(ctx context.Context) (closed, kept int, err error) {
 	if p.airing == nil {
 		return 0, 0, errors.New("sweep: no airing checker")

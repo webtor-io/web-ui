@@ -241,7 +241,7 @@ func (s *EnrichStream) generateRedirectURL(stream *StreamItem, contentID string)
 }
 
 // episodeFromContentID reads the season and episode out of Stremio's
-// "tt0903747:1:5". Movies carry no episode and yield ok=false.
+// "tt9000001:1:5". Movies carry no episode and yield ok=false.
 func episodeFromContentID(contentID string) (int, int, bool) {
 	_, season, episode := parseContentID(contentID)
 	if season == nil || episode == nil {

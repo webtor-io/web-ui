@@ -43,8 +43,8 @@ func TestScanSidecarFlags(t *testing.T) {
 		{
 			name: "clean release — no sidecar marker",
 			items: []ra.ListItem{
-				{PathStr: "/Sicario.2015.1080p/readme.txt", MediaFormat: ra.Unknown},
-				{PathStr: "/Sicario.2015.1080p/sicario.mkv", MediaFormat: ra.Video},
+				{PathStr: "/Coyotero.2015.1080p/readme.txt", MediaFormat: ra.Unknown},
+				{PathStr: "/Coyotero.2015.1080p/coyotero.mkv", MediaFormat: ra.Video},
 			},
 			wantAdult: false,
 		},

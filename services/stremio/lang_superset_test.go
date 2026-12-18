@@ -91,7 +91,7 @@ func TestLanguagesAreWellFormed(t *testing.T) {
 // LangFilterStream keeps only matching streams, so a Russian viewer lost
 // that release from their Stremio list without a word.
 //
-// "KAT" is KickassTorrents branding and "[" / "]" are splitter characters;
+// "KAT" is a tracker's branding and "[" / "]" are splitter characters;
 // "EST" is the Electronic-Sell-Through release tag. Neither is a language,
 // and neither was measured before being made one.
 func TestAppendedLanguagesAreNotDetectedFromTitles(t *testing.T) {

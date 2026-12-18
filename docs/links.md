@@ -312,7 +312,8 @@ fixtures say `example.org`.
   post off the menu within 30 s, like its mentions. A post's item says the
   kind and the platform's label (`home.demo.post`, "Post with a video on
   {{.Platform}}"), never the account that posted it. One item is the old
-  single button; none is the `DEMO_MAGNET` torrent; more is a split button
+  single button; none is the `DEMO_MAGNET` torrent, and without
+  `DEMO_MAGNET` no demo at all (README "The demo torrent"); more is a split button
   (owner, 2026-12-16; `docs/uikit.html`, "Demo split button and menu"): its
   main part plays the torrent example at once -- the first item of kind
   `torrent`, the first item when there is none -- with the same form and

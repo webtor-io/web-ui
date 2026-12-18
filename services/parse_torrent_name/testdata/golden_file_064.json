@@ -1,13 +1,13 @@
 {
-  "input": "The.Jungle.Book.2016.3D.1080p.BRRip.SBS.x264.AAC-ETRG",
+  "input": "The.Copper.Book.2016.3D.1080p.BRRip.SBS.x264.AAC-GRPE",
   "want": {
-    "title": "The Jungle Book",
+    "title": "The Copper Book",
     "year": 2016,
     "resolution": "1080p",
     "quality": "BRRip",
     "codec": "x264",
     "audio": "AAC",
-    "group": "ETRG",
+    "group": "GRPE",
     "sbs": "SBS",
     "3d": true
   }

@@ -154,7 +154,7 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 			return nil, nil
 		}
 		// Re-validate cached matches against the current title guard.
-		// Rows cached before the guard existed ("01" → "0187 UFO") must
+		// Rows cached before the guard existed ("01" → "0187 Comet") must
 		// stop resolving on a plain re-enrich, not only under --force.
 		if !acceptableTMDBMatch(m.Title, &tmdb.SearchResult{Title: mi.Title}) {
 			log.WithFields(log.Fields{
@@ -198,7 +198,7 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 	// TMDB /search returns substring / prefix fuzzy matches and we take
 	// results[0]. Reject a result whose title doesn't actually resemble
 	// the query — a weak query ("01") otherwise resolves to an arbitrary
-	// obscure entry ("0187 UFO"). Cache the rejection as a miss (nil id)
+	// obscure entry ("0187 Comet"). Cache the rejection as a miss (nil id)
 	// so future torrents with the same title short-circuit here.
 	// See services/enrich/title_match.go for the title-similarity rule.
 	if !acceptableTMDBMatch(m.Title, sr) {

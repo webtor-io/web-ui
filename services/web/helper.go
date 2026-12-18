@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"path"
 	"reflect"
 	"strconv"
 	"strings"
@@ -209,6 +210,9 @@ type Helper struct {
 	domain         string
 	demoMagnet     string
 	demoTorrent    string
+	demoHash       string // DEMO_MAGNET's infohash, "" without one
+	demoFile       string
+	demoIMDBID     string
 	ah             *static.AssetHashes
 	useAbuseStore  bool
 	useSuperTokens bool
@@ -225,9 +229,13 @@ type Helper struct {
 // NewHelper reads its flags; demo is DEMO_EXAMPLES as common.DemoExamples
 // read it at start, once for the helper and the resource handler.
 func NewHelper(c *cli.Context, sites *platforms.List, demo []common.DemoExample) *Helper {
+	demoHash, _, _ := common.ResolveQueryHash(c.String(common.DemoMagnetFlag))
 	return &Helper{
 		demoMagnet:       c.String(common.DemoMagnetFlag),
 		demoTorrent:      c.String(common.DemoTorrentFlag),
+		demoHash:         demoHash,
+		demoFile:         c.String(common.DemoFileFlag),
+		demoIMDBID:       c.String(common.DemoIMDBIDFlag),
 		assetsHost:       c.String(static.AssetsHostFlag),
 		assetsPath:       c.String(static.AssetsPathFlag),
 		useAbuseStore:    c.Bool(abuse_store.UseFlag),
@@ -284,7 +292,8 @@ func (s *Helper) PlatformNames(sep string) string {
 // DemoExamples: the items of the "Try the demo" menu, in DEMO_EXAMPLES order,
 // those this instance opens: a torrent always, a page or a file with LINKS, a
 // post with LINKS while the site names its platform (the list, live), its
-// Label taken from the list. Nothing to show, the DEMO_MAGNET torrent alone.
+// Label taken from the list. Nothing to show, the DEMO_MAGNET torrent alone;
+// without DEMO_MAGNET either, none: no demo at all.
 // Template usage: {{ $demos := demoExamples }}
 func (s *Helper) DemoExamples() []common.DemoExample {
 	var out []common.DemoExample
@@ -302,7 +311,7 @@ func (s *Helper) DemoExamples() []common.DemoExample {
 		}
 		out = append(out, e)
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && s.demoMagnet != "" {
 		return []common.DemoExample{{Kind: "torrent", URL: s.demoMagnet}}
 	}
 	return out
@@ -420,6 +429,34 @@ func (s *Helper) DemoMagnet() template.URL {
 
 func (s *Helper) DemoTorrent() template.URL {
 	return template.URL(s.demoTorrent)
+}
+
+// DemoHash: DEMO_MAGNET's infohash, "" without one.
+// Template usage: {{ with demoHash }}
+func (s *Helper) DemoHash() string {
+	return s.demoHash
+}
+
+// DemoFile: DEMO_FILE, a file in DEMO_MAGNET's torrent from its root
+// ("/<name>"), "" unset.
+// Template usage: {{ with demoFile }}
+func (s *Helper) DemoFile() string {
+	if s.demoFile == "" {
+		return ""
+	}
+	return "/" + strings.TrimPrefix(s.demoFile, "/")
+}
+
+// DemoFileName: DEMO_FILE's last element, the name in its directory.
+// Template usage: {{ demoFileName }}
+func (s *Helper) DemoFileName() string {
+	return path.Base(s.DemoFile())
+}
+
+// DemoIMDBID: DEMO_IMDB_ID, the IMDb id of DEMO_MAGNET's film.
+// Template usage: {{ demoIMDBID }}
+func (s *Helper) DemoIMDBID() string {
+	return s.demoIMDBID
 }
 
 func (s *Helper) Obfuscate(in string) string {

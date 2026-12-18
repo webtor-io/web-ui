@@ -464,7 +464,7 @@ func (s *Service) fillMetadata(ctx context.Context, sub *models.ReleaseSubscript
 // normalize validates the request and returns the storage shape of its
 // content key: kind, the video id as it must be persisted and compared, and
 // the season. The video id comes back trimmed — validating a cleaned copy
-// while storing the raw field is how " tt0111161" once passed validation,
+// while storing the raw field is how " tt9000002" once passed validation,
 // got persisted verbatim, and could sit next to a clean duplicate that the
 // unique index and the Discover bell both read as a different subscription.
 func normalize(req Request) (string, string, *int16, error) {

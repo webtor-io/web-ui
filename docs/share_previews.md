@@ -82,7 +82,7 @@ language, the ingress affinity cookie), static files included, and the CDN
 does not cache such a response. Files under `pub/` are therefore cached only
 when the first request after expiry came from a browser that already had the
 cookies: on 2026-09-23 `/pub/webtor.jpg` and the favicons were edge hits,
-while `/webtor.jpg`, `/llms.txt` and `/pub/Sintel.jpg` bypassed the edge on
+while `/webtor.jpg`, `/llms.txt` and the demo poster under `/pub/` bypassed the edge on
 every request — and `/og-card.png`, fetched mostly by crawlers without
 cookies, will too. Harmless at their volume (one static file per preview
 fetch), but a changed image can still be served from an edge copy until it

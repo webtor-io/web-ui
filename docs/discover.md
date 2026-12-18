@@ -2,7 +2,7 @@
 
 The Discover page (`/discover`) lets users browse and search movies and series from Cinemeta and their configured Stremio addons. It also hosts the AI-powered recommendation section at the top — see [ai_recommendations.md](./ai_recommendations.md) for the full spec of that feature (Claude-backed chips + free-form query + per-card reasons, opt-in via `AI_RECOMMENDATIONS_ENABLED`).
 
-Auth model: `/discover` requires auth. Anonymous visitors are redirected to `/login?from=discover&return-url=/discover?<RawQuery>` (both lang-prefixed via `i18n.LangPath`) — the handler preserves the original query string so a deep link like `/ru/discover?id=tt12042730&type=movie` round-trips intact through sign-in. The login page renders a contextual info card built from `discover.signInCard.intro` + `discover.signInCard.feature1..4` keys; library and vault use the same pattern. The card descriptor is selected server-side in `handlers/auth/handler.go::loginCardFor`. Client-side, popstate inside the Discover SPA also strips the lang prefix (see `assets/src/js/lib/discover/components/useDiscoverUrl.js`) so back/forward navigation works on /ru/discover.
+Auth model: `/discover` requires auth. Anonymous visitors are redirected to `/login?from=discover&return-url=/discover?<RawQuery>` (both lang-prefixed via `i18n.LangPath`) — the handler preserves the original query string so a deep link like `/ru/discover?id=tt9000006&type=movie` round-trips intact through sign-in. The login page renders a contextual info card built from `discover.signInCard.intro` + `discover.signInCard.feature1..4` keys; library and vault use the same pattern. The card descriptor is selected server-side in `handlers/auth/handler.go::loginCardFor`. Client-side, popstate inside the Discover SPA also strips the lang prefix (see `assets/src/js/lib/discover/components/useDiscoverUrl.js`) so back/forward navigation works on /ru/discover.
 
 ## Architecture
 
@@ -123,7 +123,7 @@ A select after the catalog select filters the catalog by its `genre` extra. It w
   - The catalog's default is never written: no `genre` for all genres, none for the newest year. A missing `genre` reads as the default, so a saved `?catalog-id=year` link keeps meaning the newest year after the manifest adds one; `genre=2026` would stay on 2026.
   - The push of a type, catalog or genre switch, of entering or leaving search and of entering the watchlist already writes the URL the sync is about to write, `genre` and `page` included. `lib/umami.js` counts a pageview for each changed URL through both `pushState` and `replaceState`, so a push that differed from the sync's replace counted two. Leaving the watchlist still pushes a bare `/discover` before the sync adds the catalog.
   - It is not saved in `discover-prefs`, so a visit without the parameter starts from all genres.
-- **Search ignores it.** Cinemeta ignores `genre` combined with `search`: `search=matrix&genre=Action` returned the same 21 ids as `search=matrix` (2026-10-30). So search mode has no genre select.
+- **Search ignores it.** Cinemeta ignores `genre` combined with `search`: `search=<word>&genre=Action` returned the same 21 ids as `search=<word>` (2026-10-30). So search mode has no genre select.
 - **Analytics.** `discover-genre-selected` fires on a user's change in the select (see «Analytics»).
 - **What it can offer.** Only the addon's own options. Cinemeta has no option for kids, soap, politics or tv_movie, which come only from TMDB.
 

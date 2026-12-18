@@ -1,7 +1,7 @@
 {
-  "input": "breaking.bad.s01e01.720p.bluray.x264-reward",
+  "input": "glass.orchard.s01e01.720p.bluray.x264-reward",
   "want": {
-    "title": "breaking bad",
+    "title": "glass orchard",
     "season": 1,
     "episode": 1,
     "resolution": "720p",

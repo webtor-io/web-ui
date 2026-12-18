@@ -1,10 +1,10 @@
 {
-  "input": "[1009-1010] Onigashima 26 - Conqueror's Haki.mp4",
+  "input": "[1009-1010] Kazeshima 26 - Wanderer's Lantern.mp4",
   "want": {
-    "title": "Onigashima",
+    "title": "Kazeshima",
     "episode": 26,
     "container": "mp4",
     "website": "1009-1010",
-    "extra": "Conqueror's Haki"
+    "extra": "Wanderer's Lantern"
   }
 }

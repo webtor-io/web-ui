@@ -1,12 +1,12 @@
 {
-  "input": "The Missing 1x01 Pilot HDTV x264-FoV [eztv]",
+  "input": "The Absent 1x01 Pilot HDTV x264-FoV [grpzv]",
   "want": {
-    "title": "The Missing",
+    "title": "The Absent",
     "season": 1,
     "episode": 1,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "FoV [eztv]",
+    "group": "FoV [grpzv]",
     "extra": "Pilot"
   }
 }

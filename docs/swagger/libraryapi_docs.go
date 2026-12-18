@@ -371,7 +371,7 @@ const docTemplatelibraryapi = `{
                     },
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Resource id",
                         "name": "resource_id",
                         "in": "path",
@@ -727,7 +727,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Infohash",
                         "name": "resource_id",
                         "in": "path",
@@ -784,7 +784,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Infohash",
                         "name": "resource_id",
                         "in": "path",
@@ -847,7 +847,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Infohash",
                         "name": "resource_id",
                         "in": "path",
@@ -1033,7 +1033,7 @@ const docTemplatelibraryapi = `{
                 "summary": "Store a resource",
                 "parameters": [
                     {
-                        "example": "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Raw .torrent bytes, a magnet URI, or the http(s) address of a page or a .torrent",
                         "name": "resource",
                         "in": "body",
@@ -1131,7 +1131,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Infohash, optionally suffixed with .torrent",
                         "name": "resource_id",
                         "in": "path",
@@ -1208,7 +1208,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Infohash",
                         "name": "resource_id",
                         "in": "path",
@@ -1216,7 +1216,7 @@ const docTemplatelibraryapi = `{
                     },
                     {
                         "type": "string",
-                        "example": "ca2453df3e7691c28934eebed5a253ee0aabd29f",
+                        "example": "04f256d5a87f209af46745d32535fe6e7ee11bda",
                         "description": "File id from /list, or its index",
                         "name": "content_id",
                         "in": "path",
@@ -1346,7 +1346,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Infohash",
                         "name": "resource_id",
                         "in": "path",
@@ -1613,7 +1613,7 @@ const docTemplatelibraryapi = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "08ada5a7a6183aae1e09d831df6748d566095a10",
+                        "example": "13579bdf02468ace13579bdf02468ace13579bdf",
                         "description": "Resource (infohash) the pledge is held against",
                         "name": "resource_id",
                         "in": "path",
@@ -1789,7 +1789,7 @@ const docTemplatelibraryapi = `{
                         "type": "string"
                     },
                     "example": [
-                        "08ada5a7a6183aae1e09d831df6748d566095a10"
+                        "13579bdf02468ace13579bdf02468ace13579bdf"
                     ]
                 }
             }
@@ -1945,7 +1945,7 @@ const docTemplatelibraryapi = `{
             "properties": {
                 "resource_id": {
                     "type": "string",
-                    "example": "08ada5a7a6183aae1e09d831df6748d566095a10"
+                    "example": "13579bdf02468ace13579bdf02468ace13579bdf"
                 }
             }
         },
@@ -1978,12 +1978,12 @@ const docTemplatelibraryapi = `{
                 "name": {
                     "description": "Name is the library name, which the user may have renamed; it starts as\nthe torrent name.",
                     "type": "string",
-                    "example": "Sintel"
+                    "example": "Sample"
                 },
                 "resource_id": {
                     "description": "ResourceID is the infohash, and the id every /resource endpoint takes.",
                     "type": "string",
-                    "example": "08ada5a7a6183aae1e09d831df6748d566095a10"
+                    "example": "13579bdf02468ace13579bdf02468ace13579bdf"
                 },
                 "size": {
                     "type": "integer",
@@ -2046,7 +2046,7 @@ const docTemplatelibraryapi = `{
             "properties": {
                 "name": {
                     "type": "string",
-                    "example": "Sintel (2010)"
+                    "example": "Sample (2010)"
                 }
             }
         },
@@ -2080,7 +2080,7 @@ const docTemplatelibraryapi = `{
                 },
                 "name": {
                     "type": "string",
-                    "example": "Sintel"
+                    "example": "Sample"
                 },
                 "pledge_id": {
                     "type": "string",
@@ -2092,7 +2092,7 @@ const docTemplatelibraryapi = `{
                 },
                 "resource_id": {
                     "type": "string",
-                    "example": "08ada5a7a6183aae1e09d831df6748d566095a10"
+                    "example": "13579bdf02468ace13579bdf02468ace13579bdf"
                 },
                 "vaulted": {
                     "type": "boolean",
@@ -2108,7 +2108,7 @@ const docTemplatelibraryapi = `{
             "properties": {
                 "resource_id": {
                     "type": "string",
-                    "example": "08ada5a7a6183aae1e09d831df6748d566095a10"
+                    "example": "13579bdf02468ace13579bdf02468ace13579bdf"
                 }
             }
         },
@@ -2142,7 +2142,7 @@ const docTemplatelibraryapi = `{
                 },
                 "name": {
                     "type": "string",
-                    "example": "Sintel"
+                    "example": "Sample"
                 },
                 "pledge_id": {
                     "type": "string",
@@ -2159,7 +2159,7 @@ const docTemplatelibraryapi = `{
                 },
                 "resource_id": {
                     "type": "string",
-                    "example": "08ada5a7a6183aae1e09d831df6748d566095a10"
+                    "example": "13579bdf02468ace13579bdf02468ace13579bdf"
                 },
                 "status": {
                     "type": "string",

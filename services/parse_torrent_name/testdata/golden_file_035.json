@@ -1,12 +1,12 @@
 {
-  "input": "Dawn.Of.The.Planet.of.The.Apes.2014.1080p.WEB-DL.DD51.H264-RARBG",
+  "input": "Dusk.Of.The.Harbor.of.The.Kites.2014.1080p.WEB-DL.DD51.H264-GRP",
   "want": {
-    "title": "Dawn Of The Planet of The Apes",
+    "title": "Dusk Of The Harbor of The Kites",
     "year": 2014,
     "resolution": "1080p",
     "quality": "WEB-DL",
     "codec": "x264",
     "audio": "DD51",
-    "group": "RARBG"
+    "group": "GRP"
   }
 }

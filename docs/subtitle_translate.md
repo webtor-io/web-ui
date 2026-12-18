@@ -33,7 +33,7 @@ side): the show owning an episode at that path, else the lone show, else nothing
 pack must not name the wrong show. Since 2026-09-18 the name parser also reads the word-form
 season folder (`Season 1/`, `Сезон 1/`), the layout that used to lose the season and with it the
 whole hint. The word forms are anchored to the start of the path segment — mid-name "Season 2"
-is as often a title (`Open Season 2 (2008)`).
+is as often a title (`Quiet Season 2 (2008)`).
 An **adult resource sends no derived hint at all** — the same `resource_metadata.is_adult` bit
 that hides the AI track and blurs the poster also stops the stream page from naming the title to
 OpenSubtitles (the ref lookup is skipped and the md/path fallbacks return empty); only an
@@ -176,7 +176,7 @@ knowing before the list grows again.
 **The table answers four questions and only two of them wanted the new rows.** *What is this
 language called* (display) and *will the translate service accept it* (the ladder gate) do.
 *What tokens in a title mean it* (detection) does not, and that is where the first version did
-damage: `KAT` is KickassTorrents branding, `EST` is the Electronic-Sell-Through tag, and
+damage: `KAT` is a tracker's branding, `EST` is the Electronic-Sell-Through tag, and
 `Фильм 2019 [KAT] 1080p` came back **Georgian** instead of Russian — `ExtractLanguages` runs its
 Cyrillic fallback only when nothing else matched, so a false positive *pre-empts* the right
 answer, and `LangFilterStream` is exclusive, so that release left a Russian viewer's Stremio list
@@ -909,7 +909,7 @@ session seek, which is why it showed up right after resuming.
 
 ### What a cold seek looks like on the wire (measured 2026-09-18)
 
-Silo S01E09, seek to 433 s on a position nobody had used: the transcoder answered in 837 ms with
+A series episode (S01E09), seek to 433 s on a position nobody had used: the transcoder answered in 837 ms with
 the run's real start, 418.002 s (the keyframe, 15 s before the request), and the subtitle playlist
 of the new run covered the film up to 425 s at 0.8 s of wall time, 452 s at 2.5 s, 505 s at 5 s,
 666 s at 12 s and 1067 s at 25 s — **20–25 s of film per second**. A seek onto a position that

@@ -57,8 +57,9 @@ func (s *KinopoiskUnofficial) makeVideoMetadata(mi *km.Info) *models.VideoMetada
 	// videoID prefers KPU's claimed imdbId so the orchestrator can attempt
 	// a higher-priority upgrade (TMDB find by imdb_id) before persisting.
 	// KPU's imdbId is unreliable on its own — they sometimes attach the id
-	// of a same-titled short film (e.g. kp=306084 BBT → tt1147717 which is
-	// a 2007 short, not the CBS sitcom). The upgrade chain absorbs this:
+	// of a same-titled short film (e.g. a sitcom's kp record → the tt id
+	// of a 2007 short with the same title, not the series). The upgrade
+	// chain absorbs this:
 	// TMDB find returns nothing for the bad id, OMDB type-filter rejects
 	// the cross-type record, and we fall through to kp{kp_id} OR keep the
 	// imdbId-flagged record with KPU metadata as a graceful fallback.
