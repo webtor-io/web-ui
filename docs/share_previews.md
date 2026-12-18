@@ -9,6 +9,7 @@ network, and what the site says about itself to crawlers that read `llms.txt`.
 |---|---|---|---|
 | Homepage, the 20 tool pages | `/og-card.png` (brand card) | `summary_large_image` | `templates/views/index.html` block `og` → partial `og_card` |
 | Every other page on the main layout (`/about`, `/donate`, legal, profile…) | `/og-card.png` | `summary_large_image` | `templates/layouts/main.html` block `og` (default) → partial `og_card` |
+| Friends Pass link (`/gift/<code>`) | `/gift-card.png` (gift card, one for every link) | `summary_large_image` | `templates/views/gift/get.html` block `og` |
 | Resource page (`/<hash>`) | `/lib/poster/<resource_id>/og.jpg` (1200×630, `services/poster_resolver`); the brand banner for a private resource | `summary_large_image` | `templates/views/resource/get.html` block `og` |
 
 **The `twitter:card` tag belongs inside the `og` block, next to the image it
@@ -56,6 +57,27 @@ and saved as TTF with fontTools. The Inter subset covers ASCII plus `·`, `–`,
 of them until the page is re-scraped by hand. A redrawn card should get a new
 file name, with the partial and the test pointing at it; overwriting
 `og-card.png` in place leaves old previews in circulation.
+
+## The gift card: `pub/gift-card.png`
+
+The `og:image` of a Friends Pass link (`docs/friends_pass.md`). 1200×630 PNG,
+about 84 KB, served, exempted from `noindex` and checked like the brand card.
+
+It names no tier and no term: one static image serves every link, and each
+link carries its own. The link's tier and term are in `og:title` and
+`og:description`.
+
+Drawn the same way as the brand card (Pillow 13 with raqm); the background,
+the glow, the logo and the wordmark are those of the brand card, so only the
+middle differs. "Top" is the font's ascender line, for both cards. A redrawn
+gift card gets a new file name too, for the reason above.
+
+| Element | Font | Size | Colour | Position (1× px) |
+|---|---|---|---|---|
+| Background, logo, wordmark | as in the brand card | | | |
+| Gift icon: the site's stroke icon (viewBox 24, stroke width 2, the one on `/donate`), drawn with librsvg (`sharp` from `node_modules`), as Pillow draws no SVG arcs | — | 120×120 | stroke `#f670b3` | top 232, centred |
+| "Friends Pass" | Inter, `wght` 800 | 70 | `#f1f5f9` | top 384, centred |
+| "webtor.io" | Inter, `wght` 500 | 28 | `#94a3b8` (`w-sub`) | top 480, centred |
 
 ## The embed creative: `pub/webtor.jpg`
 

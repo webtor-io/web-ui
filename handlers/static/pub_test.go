@@ -38,10 +38,11 @@ func servePub(t *testing.T) *gin.Engine {
 }
 
 // TestShareImagesAreServedAsDeclared: the templates promise og:image:width
-// 1200 and height 630 for the brand card (templates/partials/og_card.html),
-// and the embed creative is drawn at 1280x720 for the player slot. A redrawn
-// file of another size, or one served with noindex, breaks the preview
-// without breaking anything else.
+// 1200 and height 630 for the brand card (templates/partials/og_card.html)
+// and the gift card (templates/views/gift/get.html), and the embed creative
+// is drawn at 1280x720 for the player slot. A redrawn file of another size,
+// or one served with noindex, breaks the preview without breaking anything
+// else.
 func TestShareImagesAreServedAsDeclared(t *testing.T) {
 	r := servePub(t)
 	cases := []struct {
@@ -51,6 +52,7 @@ func TestShareImagesAreServedAsDeclared(t *testing.T) {
 	}{
 		{"/og-card.png", "image/png", 1200, 630, 300 << 10},
 		{"/webtor.jpg", "image/jpeg", 1280, 720, 300 << 10},
+		{"/gift-card.png", "image/png", 1200, 630, 300 << 10},
 	}
 	for _, tc := range cases {
 		t.Run(tc.path, func(t *testing.T) {

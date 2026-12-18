@@ -19,8 +19,9 @@ const stagingCtxKey = "webStaging"
 // share images are also exempted: Google's favicon crawler honors
 // X-Robots-Tag on image responses and will drop the site icon from
 // search results otherwise. /og-card.png is the og:image of every page
-// without a card of its own; /webtor.jpg is the embed creative and the
-// artwork of last resort behind a resource page's card.
+// without a card of its own; /gift-card.png is the card of a Friends Pass
+// link; /webtor.jpg is the embed creative and the artwork of last resort
+// behind a resource page's card.
 //
 // With staging=true every response gets noindex — no IndexFollow
 // opt-ins, no asset exemptions — so a staging host can never enter the
@@ -48,7 +49,7 @@ func isIndexableAsset(path string) bool {
 	case "/sitemap.xml", "/robots.txt",
 		"/favicon.ico", "/favicon.svg",
 		"/manifest.webmanifest",
-		"/og-card.png", "/webtor.jpg":
+		"/og-card.png", "/gift-card.png", "/webtor.jpg":
 		return true
 	}
 	if strings.HasPrefix(path, "/favicon-") ||
