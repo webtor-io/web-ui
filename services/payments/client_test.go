@@ -52,3 +52,15 @@ func TestCatalogDecodesDiscounts(t *testing.T) {
 		t.Errorf("a webhook without discounts must yield none, got %+v", old.Discounts)
 	}
 }
+
+// friends_pass is the current gift (tier and term). A catalog without the
+// key — an older webhook, or gifts off — reads as "no offer", not as an error.
+func TestCatalogDecodesFriendsPass(t *testing.T) {
+	cat := catalogFrom(t, `{"prices":[],"tiers":[],"discounts":[],"friends_pass":{"tier_id":2,"tier_name":"silver","days":14}}`)
+	if fp := cat.FriendsPass; fp == nil || *fp != (FriendsPass{TierID: 2, TierName: "silver", Days: 14}) {
+		t.Fatalf("%+v", cat.FriendsPass)
+	}
+	if cat := catalogFrom(t, `{"prices":[],"tiers":[],"discounts":[]}`); cat.FriendsPass != nil {
+		t.Fatal("a catalog without the key must read as no offer")
+	}
+}

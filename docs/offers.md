@@ -6,7 +6,7 @@ push) lives in a template, a locale file or a Go constant.
 
 ## The catalog
 
-`webhook GET /prices` is the storefront catalog. It has three lists:
+`webhook GET /prices` is the storefront catalog. It has three lists and one object:
 
 - **`prices`** — the plans on sale, one per (tier, period): `amount_usd`, `available`,
   and the offer terms `trial_days` (> 0 = the plan starts with a free trial that long)
@@ -24,6 +24,10 @@ push) lives in a template, a locale file or a Go constant.
   provider's checkout — Patreon gives no link that carries it. Only live codes are
   listed; an expired row stays in the webhook table as history. A missing key
   (older webhook) means no code.
+- **`friends_pass`** — the Friends Pass gift a member gives right now: `tier_id`,
+  `tier_name` (same as `tiers[].name`) and `days`. A missing key (older webhook, or
+  gifts off) means no gift on offer — not the same as no catalog at all. A link keeps
+  the tier and term it was made with; those come from `/pass/*`, not from here.
 
 Where a fact lives follows one line: **`tier` is what you get, `price` is how you buy
 it.** A trial is a property of a plan, not of a tier — Patreon fronts Silver *monthly*
@@ -35,7 +39,12 @@ membership provider. Change both together.
 ## Services
 
 - `services/payments` — the HTTP client: `Catalog(ctx)` decodes `/prices` (short shared
-  cache). A missing `tiers` key (older webhook) decodes as nil = "unknown", not empty.
+  cache). A missing `tiers` key (older webhook) decodes as nil = "unknown", not empty;
+  a missing `friends_pass` as `Catalog.FriendsPass == nil`. `PassClient` (`pass.go`)
+  calls the webhook's `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem`:
+  it needs only `WEBHOOK_SERVICE_HOST`, not `USE_PAYMENTS`; a refusal by the rules is
+  a result (`OK == false`, `Reason`), an error only transport or a non-200; the link
+  code travels in request bodies only.
 - `services/offer` — turns the catalog into offers:
   - `Promo()` — the promo plan as an `Offer` (`RateMbps`, `VaultPoints`/`HasVault`,
     `TrialDays`, `URL`), or nil.
