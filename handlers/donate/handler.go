@@ -382,17 +382,8 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool) *donateData {
 		FreeMonths:     int(math.Round(12 * float64(savePct) / 100)),
 		PatreonGiftURL: patreonGiftURL,
 		TrialDays:      trialDays,
-		TrialTier:      displayTierName(trialTier),
+		TrialTier:      offer.DisplayTierName(trialTier),
 	}
-}
-
-// displayTierName is a tier id as a name in copy: "silver" → "Silver" (the
-// brand the Patreon tiers carry in every language).
-func displayTierName(name string) string {
-	if name == "" {
-		return ""
-	}
-	return strings.ToUpper(name[:1]) + name[1:]
 }
 
 // pickPeriod resolves the billing period to what the card actually displayed:
