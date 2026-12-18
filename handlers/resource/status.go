@@ -616,7 +616,11 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 // SSE connection), as user is shown it (vaultShown: their pledge is read
 // only when there is a row and they are signed in). A link's carries its
 // source's host (link, rest-api's; nil: none) and its copy's state, Vault's
-// word as a torrent's (url-import Э3).
+// word as a torrent's (url-import Э3). To a viewer without a pledge the row
+// is not there at all, a stored copy included: the first render knows no
+// stats, so the cache's "cached" comes only with the stream, as for any
+// torrent -- "Cached" at once, where every other torrent says "checking",
+// would tell the copy from the cache (owner, 2026-12-18).
 func (s *Handler) prepareInitialStatus(ctx context.Context, user *auth.User, resourceID string, link *api.ResourceLink) *TorrentStatus {
 	st := &TorrentStatus{State: "idle"}
 	if s.statusVault != nil {
@@ -625,11 +629,8 @@ func (s *Handler) prepareInitialStatus(ctx context.Context, user *auth.User, res
 		} else {
 			var own ownPledge
 			own.read(ctx, s.statusVault, user, db)
-			row, _, kept := vaultShown(db, nil, own.mine)
+			row, _, _ := vaultShown(db, nil, own.mine)
 			st = resolveStatus(row, nil, nil)
-			if kept {
-				st = st.keptWhole()
-			}
 			st.vaultRow = resolveVaultState(db, nil).State
 		}
 	}

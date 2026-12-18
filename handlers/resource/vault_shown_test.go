@@ -387,11 +387,11 @@ func TestPrepareInitialStatus_ShownToPledgersOnly(t *testing.T) {
 		row          *vaultModels.Resource
 		mine, others string
 	}{
-		{"vaulted torrent", ssHash, nil, stored, statusview.KeyVaultedIdle, statusview.KeyCached},
+		{"vaulted torrent", ssHash, nil, stored, statusview.KeyVaultedIdle, statusview.KeyChecking},
 		{"vaulting torrent", ssHash, nil, funded, statusview.KeyVaultingIdle, statusview.KeyChecking},
-		{"link, copy stored", linkPageID, file, stored, statusview.KeyLinkCopied, statusview.KeyCached},
-		{"clip without a strong ETag, copy stored", linkPageID, clip, stored, statusview.KeyLinkCopied, statusview.KeyCached},
-		{"link, copy being made", linkPageID, file, funded, statusview.KeyLinkCopying, statusview.KeyChecking},
+		{"link, copy stored", linkPageID, file, stored, statusview.KeyLinkCopied, ""},
+		{"clip without a strong ETag, copy stored", linkPageID, clip, stored, statusview.KeyLinkCopied, ""},
+		{"link, copy being made", linkPageID, file, funded, statusview.KeyLinkCopying, ""},
 	} {
 		for _, v := range []struct {
 			name   string
@@ -414,7 +414,7 @@ func TestPrepareInitialStatus_ShownToPledgersOnly(t *testing.T) {
 			if v.mine {
 				want = c.mine
 			}
-			if view.Key != want || pledges.Load() != v.reads {
+			if (want != "" && view.Key != want) || pledges.Load() != v.reads {
 				t.Errorf("%s, %s: %s, %d pledge reads; want %s, %d", c.name, v.name, view.Key, pledges.Load(), want, v.reads)
 			}
 			if got := (&GetData{TorrentStatus: st}).VaultStored(); got != "1" {
@@ -427,9 +427,13 @@ func TestPrepareInitialStatus_ShownToPledgersOnly(t *testing.T) {
 			if saysVault(b) || st.vaultedAt != nil || st.viewTorrent(true).VaultedOn != "" {
 				t.Errorf("%s, %s: Vault shown to a viewer without a pledge: %s", c.name, v.name, b)
 			}
-			// The copy, not the source: the cache drawn for a clip too.
-			if want == statusview.KeyCached && (!view.Nodes[1].Show || view.Nodes[1].Icon != "check" || view.Badge.Label != "Cached") {
-				t.Errorf("%s, %s: %+v %+v", c.name, v.name, view.Nodes[1], view.Badge)
+			// The first render of a page with no Vault row at all, byte for
+			// byte: a stored copy is not "Cached" before the stream says it,
+			// as no cached torrent is.
+			bare := (&Handler{statusVault: fakeStatusVault{}}).prepareInitialStatus(ctx, v.user, c.rid, c.link)
+			nb, _ := json.Marshal(env.build(bare, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0))
+			if string(b) != string(nb) {
+				t.Errorf("%s, %s: the first render is not a page's with no row:\n%s\nwant\n%s", c.name, v.name, b, nb)
 			}
 		}
 	}
@@ -442,8 +446,8 @@ func TestPrepareInitialStatus_ShownToPledgersOnly(t *testing.T) {
 	// A pledge read that fails shows no Vault; the row is still read.
 	h = &Handler{statusVault: fakeStatusVault{res: stored, pledge: &vaultModels.Pledge{}, pledgeErr: errors.New("pool exhausted")}}
 	st := h.prepareInitialStatus(ctx, pledger, ssHash, nil)
-	if st.State != "cached" || (&GetData{TorrentStatus: st}).VaultStored() != "1" {
-		t.Errorf("the pledge read failed: %s, stored %q; want cached, 1", st.State, (&GetData{TorrentStatus: st}).VaultStored())
+	if st.State != "idle" || (&GetData{TorrentStatus: st}).VaultStored() != "1" {
+		t.Errorf("the pledge read failed: %s, stored %q; want idle (no row shown), 1", st.State, (&GetData{TorrentStatus: st}).VaultStored())
 	}
 }
 

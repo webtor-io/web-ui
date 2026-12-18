@@ -73,9 +73,11 @@ cannot come, as before. The pledger's status does not change at all. What
 stays the resource's fact whoever looks: Umami's `stored`
 (`GetData.VaultStored`, the row as read, `TorrentStatus.vaultRow`;
 `docs/analytics.md`), and the dev-only `?debug_status=` preview, which draws
-the state it is asked for. The first render of a stored resource reads
-"Cached" at once rather than the "checking" of a torrent nobody stored: the
-row says it is whole, and the stream's first message says the same.
+the state it is asked for. The first render (`prepareInitialStatus`) shows
+this viewer no row at all, a stored copy included: it knows no stats, so it
+reads "checking" as for any torrent, and "Cached" comes with the stream's
+first message. Drawing "Cached" at once, as the branch first did, told a
+copy from the cache at a glance: no other torrent's first render can say it.
 
 **The pledge read** (`ownPledge`). Anonymous viewers never have a pledge: no
 query. Neither is there one without a Vault row (most resources). Otherwise

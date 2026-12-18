@@ -264,7 +264,7 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 		// (prepareInitialStatus with the page's user).
 		state string
 	}{
-		{"stored by others", true, true, true, false, "", "1", "cached"},
+		{"stored by others", true, true, true, false, "", "1", "idle"},
 		{"stored, a pledge of mine", true, true, true, true, "success", "1", "vaulted"},
 		{"being saved", true, false, true, false, "", "1", "idle"},
 		{"no row", false, false, false, false, "", "0", "idle"},
