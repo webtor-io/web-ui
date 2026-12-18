@@ -45,11 +45,8 @@ const Reload = 30 * time.Second
 // most, is what its posts are when the shared copy's "videos from posts"
 // would promise more than the platform gives ("clips": its page's copy is
 // tool.platformClips over tool.platform, handlers/common AddPlatformPages).
-// Hosts are the rule's hosts, as the resolver matches a post's address
-// against them (ByHost).
 type Site struct {
 	Name, Label, Slug, Noun string
-	Hosts                   []string
 }
 
 // List is the platform list file as the site sees it, read again every
@@ -115,20 +112,6 @@ func (l *List) Site(name string) (Site, bool) {
 	for _, s := range l.current() {
 		if s.Name == name {
 			return s, true
-		}
-	}
-	return Site{}, false
-}
-
-// ByHost is the platform whose hosts take host (one of them, or a subdomain
-// of one: www.example.org is example.org's), while the site names it.
-func (l *List) ByHost(host string) (Site, bool) {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	for _, s := range l.current() {
-		for _, h := range s.Hosts {
-			if h = strings.ToLower(h); host == h || strings.HasSuffix(host, "."+h) {
-				return s, true
-			}
 		}
 	}
 	return Site{}, false
@@ -200,7 +183,6 @@ type rule struct {
 	Name    string   `json:"name"`
 	Enabled bool     `json:"enabled"`
 	Doors   []string `json:"doors"`
-	Hosts   []string `json:"hosts"`
 	Site    *struct {
 		Label string `json:"label"`
 		Slug  string `json:"slug"`
@@ -243,7 +225,7 @@ func sites(raws []json.RawMessage, door string) []Site {
 			continue
 		}
 		slugs[r.Site.Slug] = true
-		out = append(out, Site{Name: r.Name, Label: r.Site.Label, Slug: r.Site.Slug, Noun: r.Site.Noun, Hosts: r.Hosts})
+		out = append(out, Site{Name: r.Name, Label: r.Site.Label, Slug: r.Site.Slug, Noun: r.Site.Noun})
 	}
 	return out
 }

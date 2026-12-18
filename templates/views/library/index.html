@@ -9,14 +9,6 @@
   {{ $coll := eq .Data.Args.Section "collections" }}
   <div class="max-w-[900px] mx-auto group/bulk" data-bulk-confirm="{{ if $uploads }}{{ t $.Lang "library.uploads.deleteConfirm" }}{{ else if $coll }}{{ t $.Lang "library.collections.removeConfirm" }}{{ else if $links }}{{ t $.Lang "library.links.removeConfirm" }}{{ else }}{{ t $.Lang "library.bulkRemoveConfirm" }}{{ end }}">
 
-    <!-- Badge (hidden on mobile to save vertical space) -->
-    <div class="hidden sm:inline-flex badge badge-lg bg-w-purple/10 border-w-purple/30 text-w-purpleL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase">
-      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/>
-      </svg>
-      {{ t $.Lang "library.badge" }}
-    </div>
-
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-2 sm:mb-4">{{ t $.Lang "library.title" }}</h1>
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-8">{{ t $.Lang "library.subtitle" }}</p>
 

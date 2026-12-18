@@ -12,7 +12,7 @@ var linkKeys = []string{"home.placeholder_links", "link.title", "link.titleWait"
 	"link.listing", "link.protected", "link.refused", "link.timeout", "link.local", "link.file", "link.cloud",
 	"link.ownFile", "link.platform", "link.own", "link.signed", "link.rate", "link.busy", "link.door",
 	"link.norange", "link.type", "link.changed", "link.blocked", "link.gone", "link.denied", "link.unreachable",
-	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.badge", "link.source", "link.sourceLabel",
+	"link.sourceBusy", "link.unavailable", "link.newVersion", "link.source", "link.sourceLabel",
 	"link.infoTitle", "link.note", "link.noteShare", "link.reportProblem", "link.vaultOff",
 	"link.vaultPledge", "link.vaultInsecure", "link.vaultCopying", "link.vaultCopied",
 	"link.vaultCopiedHint", "link.vaultFailed",
@@ -43,8 +43,8 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 				t.Errorf("%s: %s says Webtor searches or the copy is permanent: %q", lang, k, v)
 			}
 		}
-		if !strings.Contains(msgs["link.ownFile"], msgs["resource.upload"]) {
-			t.Errorf("%s: link.ownFile does not name %q: %q", lang, msgs["resource.upload"], msgs["link.ownFile"])
+		if !strings.Contains(msgs["link.ownFile"], msgs["library.uploads"]) {
+			t.Errorf("%s: link.ownFile does not name %q: %q", lang, msgs["library.uploads"], msgs["link.ownFile"])
 		}
 	}
 	// localeFiles drops @-keys (locales_parity_test.go): read en.json as is.
@@ -57,7 +57,7 @@ func TestLinkTextsInEveryLocale(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"home.placeholder_links", "link.title", "link.titleWait", "link.cloud", "link.ownFile",
-		"link.badge", "link.source", "link.newVersion", "link.clip_unavailable", "link.clip_noformat", "link.clip_broken",
+		"link.source", "link.newVersion", "link.clip_unavailable", "link.clip_noformat", "link.clip_broken",
 		"link.clip_none", "link.clip_private", "link.severalClips", "library.links", "link.vaultPledge", "link.vaultCopying", "link.vaultCopied"} {
 		if s, _ := en["@"+k].(string); s == "" {
 			t.Errorf("en: no @%s for translators", k)

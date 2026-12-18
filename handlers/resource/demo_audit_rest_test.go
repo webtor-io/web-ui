@@ -1,7 +1,6 @@
 package resource
 
 import (
-	"html/template"
 	"os"
 	"regexp"
 	"strings"
@@ -171,69 +170,6 @@ func TestPlayerCardFixturesAreCurrent(t *testing.T) {
 	}
 }
 
-// The chip over the header says what the resource is with an icon of its
-// own -- never the download arrow, which made it read as a button. A post's
-// video names its platform by the link's host, the label from the platform
-// list (platformLabel); a host the list does not name leaves "Post".
-func TestTypeChip(t *testing.T) {
-	funcs := intentFuncs(t)
-	funcs["platformLabel"] = func(host string) string {
-		if host == "video.example.org" {
-			return "Example"
-		}
-		return ""
-	}
-	tpl, err := template.New("get.html").Funcs(funcs).ParseFiles(
-		"../../templates/views/resource/get.html",
-		"../../templates/partials/resource/tool_intent.html",
-		"../../templates/partials/file.html",
-		"../../templates/partials/list.html",
-		"../../templates/partials/button.html",
-		"../../templates/partials/stream_button.html",
-		"../../templates/partials/icons.html",
-		"../../templates/partials/upload/log.html",
-		"../../templates/partials/job_log.html",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stubTemplates(t, tpl, "resource/status", "promo", "vault/button", "library/button",
-		"user_video_status/movie_button", "user_video_status/series_button", "user_video_status/rate_button",
-		"resource/release_subscribe_banner", "get_ads", "vault/pledge-modal", "user_video_status/rate-modal", "get_extra")
-	chip := regexp.MustCompile(`(?s)<div class="hidden sm:inline-flex badge[^"]*" data-resource-kind="([a-z]+)">\s*<span class="size-4 shrink-0 \*:stroke-2">(.*?)</span>\s*(.*?)\s*</div>`)
-	post := func(host string) *GetData {
-		gd := clipPage(api.LinkKindClip, "A post.mp4", "")
-		gd.Resource.Link.Host = host
-		return gd
-	}
-	for _, c := range []struct {
-		name        string
-		gd          *GetData
-		kind, label string
-	}{
-		{"torrent", intentPage("", false), "torrent", "Торрент"},
-		{"movie", func() *GetData { gd := intentPage("", false); gd.Movie = creditsMovie("tt1"); return gd }(), "movie", "Фильм"},
-		{"link", clipPage("direct", "a.mp4", ""), "link", "Ссылка"},
-		{"post", post("video.example.org"), "post", "Пост · Example"},
-		{"post, a subdomain is the list's to match", post("unknown.example.net"), "post", "Пост"},
-	} {
-		m := chip.FindStringSubmatch(execute(t, tpl, "main", pageContext("ru", c.gd)))
-		if m == nil {
-			t.Errorf("%s: no chip", c.name)
-			continue
-		}
-		if m[1] != c.kind || m[3] != c.label {
-			t.Errorf("%s: %s %q, want %s %q", c.name, m[1], m[3], c.kind, c.label)
-		}
-		if strings.Contains(m[2], "M16.5 12L12 16.5") || strings.Contains(m[2], "16.5 12 12 16.5") {
-			t.Errorf("%s: the chip wears the download arrow", c.name)
-		}
-		if !strings.Contains(m[2], kindIcons[c.kind]) {
-			t.Errorf("%s: the chip's icon is not the %s one:\n%s", c.name, c.kind, m[2])
-		}
-	}
-}
-
 // A demo page item (kind page: a torrent its page opened) says the page it
 // came from, by host, under the title; any other page says nothing of it.
 func TestDemoPageLine(t *testing.T) {
@@ -330,7 +266,7 @@ func TestFileKind(t *testing.T) {
 // kindIcons: a piece of each kind's own path in partials/icons.html
 // kind_icon (heroicons outline; the torrent's is the magnet button's).
 var kindIcons = map[string]string{
-	"video": "M3.375 19.5h17.25", "movie": "M3.375 19.5h17.25", "series": "M6 20.25h12m-7.5-3v3",
+	"video": "M3.375 19.5h17.25",
 	"audio": "m9 9 10.5-3", "subtitle": "M7.5 8.25h9m-9 3H12", "image": "m2.25 15.75 5.159-5.159",
 	"archive": "m20.25 7.5-.625 10.632", "link": "M13.19 8.688", "post": "m15.75 10.5 4.72-4.72",
 	"upload": "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3",
@@ -338,7 +274,7 @@ var kindIcons = map[string]string{
 }
 
 // kind_icon draws each kind's own icon, and no other kind's: one template
-// for the file list and the type chip.
+// for the file list and the library rows.
 func TestKindIcon(t *testing.T) {
 	tpl := resourceTemplates(t)
 	for kind, path := range kindIcons {

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/go-pg/migrations/v8"
-	"github.com/go-pg/pg/v10"
 	"github.com/webtor-io/web-ui/models/pgtest"
 )
 
@@ -17,13 +16,7 @@ import (
 // columns, so a field whose column a later migration adds breaks every fresh
 // install. With no rows the migrations never call their clients.
 func TestUpOnEmptyDatabase(t *testing.T) {
-	server := pgtest.Start(t)
-	if _, err := server.Exec("CREATE DATABASE fresh"); err != nil {
-		t.Fatal(err)
-	}
-	o := server.Options()
-	db := pg.Connect(&pg.Options{Addr: o.Addr, User: o.User, Password: o.Password, Database: "fresh"})
-	t.Cleanup(func() { _ = db.Close() })
+	db := pgtest.Empty(t)
 
 	col := migrations.NewCollection()
 	PopulateTorrentSizeBytes(col, nil)
@@ -59,13 +52,7 @@ func TestCollectionsGiveUpOnALock(t *testing.T) {
 // takes in an open transaction, and wants up to version to fail on
 // lock_timeout, leave version-1, and pass once the blocker is gone.
 func giveUpOnALock(t *testing.T, version int64, blocker string) {
-	server := pgtest.Start(t)
-	if _, err := server.Exec("CREATE DATABASE locked"); err != nil {
-		t.Fatal(err)
-	}
-	o := server.Options()
-	db := pg.Connect(&pg.Options{Addr: o.Addr, User: o.User, Password: o.Password, Database: "locked"})
-	t.Cleanup(func() { _ = db.Close() })
+	db := pgtest.Empty(t)
 
 	col := migrations.NewCollection()
 	PopulateTorrentSizeBytes(col, nil)
