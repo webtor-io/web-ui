@@ -45,9 +45,9 @@ func TestMatchesRequestedSeason(t *testing.T) {
 		// A count is a pack of 1..N, not season N. Reading "10 сезонов" as
 		// season 10 would drop a complete-series pack from every request but
 		// the tenth.
-		{"Жильцы / Lodgers [10 сезонов] (1994-2004)", 3, true},
-		{"Жильцы / Lodgers [10 сезонов] (1994-2004)", 10, true},
-		{"Жильцы / Lodgers [10 сезонов] (1994-2004)", 11, false},
+		{"Жестяная гавань / Tin Harbour [10 сезонов] (1994-2004)", 3, true},
+		{"Жестяная гавань / Tin Harbour [10 сезонов] (1994-2004)", 10, true},
+		{"Жестяная гавань / Tin Harbour [10 сезонов] (1994-2004)", 11, false},
 		{"The Depot (US) 9 seasons complete", 4, true},
 		{"The Depot (US) 9 seasons complete", 10, false},
 		// Episode counts must not be read as seasons.

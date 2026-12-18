@@ -1,5 +1,5 @@
 {
-  "input": "[AnimeGRP] Kazemon - 0001 - Kazemon, I Pick You [480p] [x265].mkv",
+  "input": "[AnimeGRP] Kazemon - 0001 - Kazeko, Go Ahead [480p] [x265].mkv",
   "want": {
     "title": "Kazemon",
     "episode": 1,
@@ -7,6 +7,6 @@
     "codec": "x265",
     "container": "mkv",
     "website": "AnimeGRP",
-    "extra": "Kazemon, I Pick You"
+    "extra": "Kazeko, Go Ahead"
   }
 }

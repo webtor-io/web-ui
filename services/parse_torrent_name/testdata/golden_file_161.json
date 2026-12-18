@@ -1,7 +1,7 @@
 {
-  "input": "10 серия Лодочники rip by Aleksan55.avi",
+  "input": "10 серия Сундучники rip by Aleksan55.avi",
   "want": {
-    "title": "Лодочники",
+    "title": "Сундучники",
     "episode": 10,
     "container": "avi",
     "rip_by": "Aleksan55"
