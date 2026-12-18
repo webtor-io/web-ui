@@ -20,18 +20,19 @@ type UserVP struct {
 	User *models.User `pg:"rel:has-one,fk:user_id"`
 }
 
-// GetUserVPsWithFundedPledges returns the balances, with their users, of
-// everyone who holds at least one funded pledge -- the accounts whose balance
-// keeps content in the Vault.
-func GetUserVPsWithFundedPledges(ctx context.Context, db *pg.DB) ([]UserVP, error) {
+// GetUserVPsWithPledges returns the balances, with their users, of everyone
+// who holds at least one pledge, funded or not -- the accounts whose balance
+// keeps content in the Vault, and those whose pledges a higher balance would
+// fund again.
+func GetUserVPsWithPledges(ctx context.Context, db *pg.DB) ([]UserVP, error) {
 	var vps []UserVP
 	err := db.Model(&vps).
 		Context(ctx).
 		Relation("User").
-		Where("EXISTS (SELECT 1 FROM vault.pledge p WHERE p.user_id = user_vp.user_id AND p.funded)").
+		Where("EXISTS (SELECT 1 FROM vault.pledge p WHERE p.user_id = user_vp.user_id)").
 		Select()
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to get user vault points with funded pledges")
+		return nil, errors.Wrap(err, "failed to get user vault points with pledges")
 	}
 	return vps, nil
 }

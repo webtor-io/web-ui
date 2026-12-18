@@ -31,7 +31,7 @@ type mockReaperStore struct {
 	userVPsErr          error
 }
 
-func (m *mockReaperStore) GetUserVPsWithFundedPledges(_ context.Context) ([]vaultModels.UserVP, error) {
+func (m *mockReaperStore) GetUserVPsWithPledges(_ context.Context) ([]vaultModels.UserVP, error) {
 	return m.userVPs, m.userVPsErr
 }
 
