@@ -272,7 +272,7 @@ func (s *Handler) listResource(c *gin.Context) {
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Param			resource_id		path		string		true	"Infohash"		example(13579bdf02468ace13579bdf02468ace13579bdf)
-//	@Param			content_id		path		string		true	"File id from /list, or its index"	example(ca2453df3e7691c28934eebed5a253ee0aabd29f)
+//	@Param			content_id		path		string		true	"File id from /list, or its index"	example(04f256d5a87f209af46745d32535fe6e7ee11bda)
 //	@Param			types			query		string		false	"Comma-separated list of exports to return; omitted means all. rest-api's parameter, same semantics: an export that does not apply is silently absent."	example(download,stream)
 //	@Param			output			query		string		false	"Return exactly this one export; 404 when the file does not have it. Mutually exclusive with types."	Enums(download, stream, torrent_client_stat, subtitles, media_probe)
 //	@Param			imdb-id			query		string		false	"IMDb id, used to match subtitles"

@@ -569,6 +569,6 @@ curl -H "Authorization: Bearer $KEY" -d 'magnet:?xt=urn:btih:13579bdf02468ace135
 curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
      -d '{"resource_id":"13579bdf02468ace13579bdf02468ace13579bdf"}' localhost:8080/api/v1/library
 curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/library?type=movies'
-curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/08ada…a10/list?output=tree'
-curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/08ada…a10/export/0?output=download'
+curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/13579bdf02468ace13579bdf02468ace13579bdf/list?output=tree'
+curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/13579bdf02468ace13579bdf02468ace13579bdf/export/0?output=download'
 ```

@@ -1664,7 +1664,7 @@ paths:
         required: true
         type: string
       - description: File id from /list, or its index
-        example: ca2453df3e7691c28934eebed5a253ee0aabd29f
+        example: 04f256d5a87f209af46745d32535fe6e7ee11bda
         in: path
         name: content_id
         required: true
