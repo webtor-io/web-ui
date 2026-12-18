@@ -270,6 +270,10 @@ known 0):
   `Declined`. About a quarter of such ends carry no charge status and are missed
   rather than confused with a cancelled trial.
 
+Not while a Friends Pass gift wins in the refreshed claims (`claims.PassExpiresAt`
+set): the letter says the speed is capped again, while the account has the gift's
+tier.
+
 Only the end counts: the codes are for people without a paid membership, and a
 declined card keeps the membership in Patreon's retry state for a median 31 days.
 It also keeps the discount away from the ~21% of declined members who had never

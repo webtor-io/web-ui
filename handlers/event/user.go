@@ -35,12 +35,33 @@ type userUpdatedMsg struct {
 	// LifetimeSupportCents is what the member has ever paid; nil when the
 	// publisher did not say, which is never read as "paid nothing".
 	LifetimeSupportCents *int `json:"lifetime_support_cents"`
+	// Friends Pass (source "pass"): UserID names the account, and pass.ended
+	// carries no email at all. PassExpiresAt and TierName come only with
+	// pass.redeemed: the gift's end and its tier.
+	UserID        string     `json:"user_id"`
+	PassExpiresAt *time.Time `json:"pass_expires_at"`
+	TierName      string     `json:"tier_name"`
 }
 
+// userUpdated brings an account in line with its claims after a membership
+// changed. Three paths:
+//   - with user_id (Friends Pass: pass.redeemed, pass.ended) the account is
+//     the one with that id, userUpdatedByID;
+//   - otherwise by email: pickAccount finds the account, or makes one for a
+//     payer who has none;
+//   - pass.ended and billing.expired (endsMembership) without user_id go by
+//     email too, but only find the account: a deleted one must not come back.
+//
+// An account that is not there is acknowledged with an Info line, not an
+// error: settle (handler.go) answers an error with an immediate Nak, and with
+// no maxDeliver the message would come back for as long as the stream keeps it.
 func (h *Handler) userUpdated(msg []byte) error {
 	var m userUpdatedMsg
 	if err := json.Unmarshal(msg, &m); err != nil {
 		return err
+	}
+	if m.UserID != "" {
+		return h.userUpdatedByID(context.Background(), m)
 	}
 	if m.Email == "" {
 		return nil
@@ -61,6 +82,10 @@ func (h *Handler) userUpdated(msg []byte) error {
 	if err != nil {
 		return err
 	}
+	if user == nil {
+		log.WithField("email", m.Email).WithField("event", m.Event).Info("user.updated: no account with this email")
+		return nil
+	}
 	// The linked account's tier is its own answer (its email and Patreon
 	// id), not the one for Patreon's email, read past both caches as above.
 	if linked {
@@ -70,12 +95,9 @@ func (h *Handler) userUpdated(msg []byte) error {
 	}
 
 	// 2. UpdateUserTier
-	prevTier := user.Tier
-	if tier := claims.RealTierName(cl); user.Tier != tier {
-		user.Tier = tier
-		if err := models.UpdateUserTier(ctx, db, user); err != nil {
-			return err
-		}
+	prevTier, err := writeRealTier(ctx, db, user, cl)
+	if err != nil {
+		return err
 	}
 
 	// 2b. Welcome a freshly paid account. Done here, off the event, and not
@@ -103,8 +125,9 @@ func (h *Handler) userUpdated(msg []byte) error {
 
 	// 2c. A membership that ended without a single payment: offer the way
 	// back. Same rule as the welcome — failing to write must not fail the
-	// tier sync.
-	if h.ns != nil {
+	// tier sync. Not while a gift pass wins in the claims: the letter says
+	// the speed is capped again, and the gift's tier is what the account has.
+	if h.ns != nil && claims.PassExpiresAt(cl) == nil {
 		if reason := winbackReason(m, time.Now(), h.winbackTrialEndedFrom); reason != 0 {
 			if err := h.sendWinBack(user, prevTier, reason); err != nil {
 				log.WithError(err).WithField("email", m.Email).Warn("failed to send winback letter")
@@ -112,27 +135,108 @@ func (h *Handler) userUpdated(msg []byte) error {
 		}
 	}
 
-	// 3. UpdateUserVPIfExists if Vault exists
-	if h.vault != nil {
-		authUser := &auth.User{
-			ID:            user.UserID,
-			Email:         user.Email,
-			PatreonUserID: user.PatreonUserID,
-		}
-		if _, err := h.vault.UpdateUserVPIfExists(ctx, authUser); err != nil {
-			return err
-		}
+	// 3. The Vault balance, if Vault exists
+	if err := h.updateVault(ctx, user, m.Event); err != nil {
+		return err
 	}
 
 	log.WithField("email", m.Email).WithField("linked", linked).Info("user updated successfully")
 	return nil
 }
 
+// userUpdatedByID handles an event that names the account by id (Friends
+// Pass). pickAccount is not asked: its first step is the account linked to
+// the Patreon id in the claims, and the event already says which account it
+// is. The claims are refreshed with the account's email and Patreon id, the
+// key Vault reads them by: with the email alone a linked recipient's balance
+// would be recounted from a cached answer where the gift is still alive.
+// The log carries the id and the event, never the email.
+func (h *Handler) userUpdatedByID(ctx context.Context, m userUpdatedMsg) error {
+	l := log.WithField("user_id", m.UserID).WithField("event", m.Event)
+	id, err := uuid.FromString(m.UserID)
+	if err != nil {
+		l.Info("user.updated: user_id does not parse, dropped")
+		return nil
+	}
+	db := h.pg.Get()
+	user, err := models.GetUserByID(ctx, db, id)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		l.Info("user.updated: no account with this id")
+		return nil
+	}
+	cl, err := h.claims.Refresh(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID})
+	if err != nil {
+		return err
+	}
+	if _, err := writeRealTier(ctx, db, user, cl); err != nil {
+		return err
+	}
+	// Greeting must not fail the sync, as with the tier welcome.
+	if m.Event == "pass.redeemed" && h.ns != nil && m.PassExpiresAt != nil && m.TierName != "" {
+		if err := h.sendGiftWelcome(ctx, db, user, m); err != nil {
+			l.WithError(err).Warn("failed to send gift welcome")
+		}
+	}
+	if err := h.updateVault(ctx, user, m.Event); err != nil {
+		return err
+	}
+	l.Info("user updated successfully")
+	return nil
+}
+
+// endsMembership: the event says a gift pass or a crypto period is over.
+// Such an event finds the account and never makes one: GetOrCreateUser would
+// bring a deleted account back.
+func endsMembership(m userUpdatedMsg) bool {
+	return m.Event == "pass.ended" || m.Event == "billing.expired"
+}
+
+// writeRealTier writes the claims' tier without a gift pass
+// (claims.RealTierName) to "user".tier and returns the tier it replaced.
+func writeRealTier(ctx context.Context, db *pg.DB, user *models.User, cl *claims.Data) (prev string, err error) {
+	prev = user.Tier
+	if tier := claims.RealTierName(cl); user.Tier != tier {
+		user.Tier = tier
+		if err := models.UpdateUserTier(ctx, db, user); err != nil {
+			return prev, err
+		}
+	}
+	return prev, nil
+}
+
+// updateVault recounts the account's Vault balance from the claims just
+// refreshed. pass.redeemed creates the balance row, as the synchronous call
+// after /pass/redeem does (handlers/gift): should that one have failed, the
+// event is the only one left to do it. Every other event updates only a
+// balance that exists.
+func (h *Handler) updateVault(ctx context.Context, user *models.User, event string) error {
+	if h.vault == nil {
+		return nil
+	}
+	u := &auth.User{
+		ID:            user.UserID,
+		Email:         user.Email,
+		PatreonUserID: user.PatreonUserID,
+	}
+	var err error
+	if event == "pass.redeemed" {
+		_, err = h.vault.UpdateUserVP(ctx, u)
+	} else {
+		_, err = h.vault.UpdateUserVPIfExists(ctx, u)
+	}
+	return err
+}
+
 // pickAccount chooses the account an event updates. The account that
 // pressed "Link Patreon" for the patron in the claims (Context.PatreonUserId)
 // comes first: Patreon's email may name another account or none, and must
 // then neither touch the other one nor create a ghost. Without a link, the
-// account is found or created by email, as before.
+// account is found by email and made when there is none — except on
+// pass.ended and billing.expired (endsMembership), which only find it and
+// return a nil account when there is none.
 //
 // claims-provider returns PatreonUserId only for an active member. An event
 // that ends a membership (declined, former, members:delete) carries none and
@@ -150,6 +254,10 @@ func pickAccount(ctx context.Context, db *pg.DB, m userUpdatedMsg, cl *claims.Da
 		if u != nil {
 			return u, true, false, nil
 		}
+	}
+	if endsMembership(m) {
+		u, err = models.GetUserByEmail(ctx, db, m.Email)
+		return u, false, false, err
 	}
 	u, isNew, err = models.GetOrCreateUser(ctx, db, m.Email, nil)
 	return u, false, isNew, err
@@ -261,29 +369,40 @@ func winbackHeldOut(userID uuid.UUID, percent int) bool {
 	return int(v%100) < percent
 }
 
-func (h *Handler) sendTierWelcome(ctx context.Context, db *pg.DB, user *models.User, m userUpdatedMsg, unlinked bool) error {
+// welcomeBase is what the tier welcome and the gift welcome share: the
+// tier's benefit lines from the catalog and the "where to start" lines for
+// what the account has not done yet.
+func (h *Handler) welcomeBase(ctx context.Context, db *pg.DB, user *models.User, tier string) (notification.TierWelcome, error) {
 	w := notification.TierWelcome{
-		Tier:         user.Tier,
-		Benefits:     donate.TierBenefits(user.Tier, h.offers.Catalog().TierNamed(user.Tier)),
+		Tier:         tier,
+		Benefits:     donate.TierBenefits(tier, h.offers.Catalog().TierNamed(tier)),
 		ShowStremio:  true,
 		ShowVault:    h.vault != nil,
 		ShowDiscover: true,
-		Billing:      h.billing,
-		IsFreeTrial:  m.IsFreeTrial,
-		NextCharge:   parseChargeDate(m.NextChargeDate),
-	}
-	if w.Billing.Provider != "" {
-		w.Billing.TrialDays = h.offers.TrialDays(user.Tier)
 	}
 	// Skip the lines about things the account has already done. The
 	// onboarding progress query answers exactly these questions; a nil
 	// result (unknown account) keeps the defaults above.
 	if p, err := models.GetOnboardingProgress(ctx, db, user.UserID, h.vault != nil); err != nil {
-		return err
+		return w, err
 	} else if p != nil {
 		w.ShowStremio = !p.HasStremio
 		w.ShowVault = h.vault != nil && !p.HasVault
 		w.ShowDiscover = !p.HasWatchlist
+	}
+	return w, nil
+}
+
+func (h *Handler) sendTierWelcome(ctx context.Context, db *pg.DB, user *models.User, m userUpdatedMsg, unlinked bool) error {
+	w, err := h.welcomeBase(ctx, db, user, user.Tier)
+	if err != nil {
+		return err
+	}
+	w.Billing = h.billing
+	w.IsFreeTrial = m.IsFreeTrial
+	w.NextCharge = parseChargeDate(m.NextChargeDate)
+	if w.Billing.Provider != "" {
+		w.Billing.TrialDays = h.offers.TrialDays(user.Tier)
 	}
 	if unlinked {
 		w.Unlinked = true
@@ -291,6 +410,20 @@ func (h *Handler) sendTierWelcome(ctx context.Context, db *pg.DB, user *models.U
 	}
 	to := notification.RecipientEmail(user.Email, user.NotificationEmail)
 	return h.ns.SendTierWelcome(to, user.UserID, w)
+}
+
+// sendGiftWelcome greets a Friends Pass recipient. The tier is the event's
+// (the gift's), not user.Tier: that is the real tier, free for most
+// recipients. The letter ends at the gift's end; SendGiftWelcome drops the
+// billing block and the Patreon hint.
+func (h *Handler) sendGiftWelcome(ctx context.Context, db *pg.DB, user *models.User, m userUpdatedMsg) error {
+	w, err := h.welcomeBase(ctx, db, user, m.TierName)
+	if err != nil {
+		return err
+	}
+	w.GiftUntil = m.PassExpiresAt
+	to := notification.RecipientEmail(user.Email, user.NotificationEmail)
+	return h.ns.SendGiftWelcome(to, user.UserID, w)
 }
 
 // parseChargeDate reads Patreon's next_charge_date. Patreon sends RFC 3339
