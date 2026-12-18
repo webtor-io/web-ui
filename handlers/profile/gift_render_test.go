@@ -76,6 +76,11 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 		return &gift.GiftGiver{State: state, Tier: "Silver", Unit: "weeks", N: 2}
 	}
 	refused := giftGiver(0, 3)
+	// Paused with the links sent: what the webhook answers is listed, but a
+	// waiting link has no address (handlers/gift Giver).
+	pausedLinks := other("paused")
+	pausedLinks.Links = giftGiver(0, 3).Links[:3]
+	pausedLinks.Links[0].URL = ""
 	cases := []struct {
 		name   string
 		d      *Data
@@ -111,7 +116,14 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 			"Подарки работают, пока у вас активна подписка Silver или выше",
 			`href="` + patreonBilling.ManageURL + `"`,
 			`data-umami-impression-state="paused"`,
-		}, []string{`name="link_id"`}},
+		}, []string{`name="link_id"`, "Ваши ссылки"}},
+		{"paused with links", &Data{Billing: patreonBilling, GiftGiver: pausedLinks}, []string{
+			"Подарки работают",
+			"Ваши ссылки",
+			"Ждёт друга · до",
+			"Друг получил",
+			"Истекла",
+		}, []string{`name="link_id"`, "data-gift-copy", "/gift/", "Больше не действует"}},
 		{"paused without a provider", &Data{GiftGiver: other("paused")}, []string{
 			"Подарки работают",
 		}, []string{"patreon.com"}},
@@ -145,6 +157,10 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 			if strings.Contains(out, s) {
 				t.Errorf("%s: has %q:\n%s", c.name, s, out)
 			}
+		}
+		// Paused: the list comes under the box that says why.
+		if c.name == "paused with links" && strings.Index(out, "Подарки работают") > strings.Index(out, "Ваши ссылки") {
+			t.Errorf("paused: the links above the paused box:\n%s", out)
 		}
 		// "unavailable" is said once, by the state, not again by the error.
 		if c.name == "unavailable" && strings.Count(out, "временно недоступен") != 1 {

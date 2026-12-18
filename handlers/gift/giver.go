@@ -36,7 +36,7 @@ type GiftGiver struct {
 // GiftLink is one of the giver's links.
 type GiftLink struct {
 	State  string        // active | redeemed | expired | revoked
-	URL    string        // g.domain + "/gift/" + code, active only
+	URL    string        // g.domain + "/gift/" + code, active only, and not while paused
 	AtHTML template.HTML // active/expired: expires_at; redeemed: redeemed_at; revoked: ""
 }
 
@@ -76,6 +76,13 @@ func (g *Gifts) Giver(ctx context.Context, u *auth.User, d *claims.Data) *GiftGi
 		}
 	case "paused":
 		gv.State = "paused"
+		// The links sent stay listed. A waiting one gets no address to copy:
+		// it cannot be activated until the membership resumes.
+		for _, l := range r.Links {
+			gl := g.link(l)
+			gl.URL = ""
+			gv.Links = append(gv.Links, gl)
+		}
 	case "none":
 		switch {
 		case r.TierID > 0:

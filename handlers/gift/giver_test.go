@@ -130,6 +130,23 @@ func TestGiverStates(t *testing.T) {
 		}
 	}
 
+	// Paused: the links sent stay listed, but a waiting one has no address to
+	// copy — it cannot be activated until the membership resumes.
+	paused := ask(`{"state":"paused","tier_id":0,"links":[
+		{"link_id":"l1","code":"`+giftCode+`","state":"active","tier_id":2,"tier_name":"silver","days":14,"created_at":"2026-12-16T12:00:00Z","expires_at":"2027-01-15T12:00:00Z","redeemed_at":null},
+		{"link_id":"l2","state":"redeemed","tier_id":2,"tier_name":"silver","days":14,"created_at":"2026-12-02T08:00:00Z","expires_at":"2027-01-01T08:00:00Z","redeemed_at":"2026-12-05T09:30:00Z"},
+		{"link_id":"l3","state":"expired","tier_id":2,"tier_name":"silver","days":14,"created_at":"2026-10-20T10:00:00Z","expires_at":"2026-11-19T10:00:00Z","redeemed_at":null}
+	]}`, free)
+	if paused == nil || paused.State != "paused" || len(paused.Links) != 3 {
+		t.Fatalf("paused with 3 links: %+v", paused)
+	}
+	if l := paused.Links[0]; l.State != "active" || l.URL != "" || !strings.Contains(string(l.AtHTML), `datetime="2027-01-15T12:00:00Z"`) {
+		t.Errorf("paused, a waiting link: %+v, want its deadline and no URL", l)
+	}
+	if paused.Links[1].State != "redeemed" || paused.Links[2].State != "expired" {
+		t.Errorf("paused links: %+v", paused.Links)
+	}
+
 	wh := newWebhook(t, nil)
 	wh.status = http.StatusServiceUnavailable
 	if g := giverGate(wh.srv.URL, silverPass(), true).Giver(context.Background(), giver(), free); g == nil || g.State != "unavailable" {

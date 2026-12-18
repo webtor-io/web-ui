@@ -109,13 +109,17 @@ the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 | no block | no `Giving`; the catalog without `friends_pass`; `none` and not paying, with no tier or a tier from a gift | — |
 | `unavailable` | the catalog not loaded (the webhook is not asked); `/pass/giver` failed or answered a state web-ui cannot read | "temporarily unavailable" |
 | `active` | `active` | links left this UTC month (`limit − used`, never below 0; "no limit" for a test giver), the create form while any is left, else when the next UTC month starts; the links |
-| `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider) |
+| `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider); under it the links, as in `active` but without an address to copy |
 | `below` | `none`, paying for a tier below the gift's (Bronze) | "available on <tier> and higher", the manage button |
 | `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial, or a manual tier | the same line, no button |
 
 The links: an active one with its address (`DOMAIN` + `/gift/<code>`) in a
 readonly field, a copy button and its deadline; then redeemed (when), expired
-(when), revoked. Dates are `web.LocalTimeHTML`; `app/profile/gift.js` puts
+(when), revoked. The webhook sends them in `paused` too, and the block lists
+them under the paused box (one define, `profile/gift-links`), but a waiting
+link there has its deadline only: no address, no copy button — it cannot be
+activated until the membership resumes, as the paused text says (`Giver`
+leaves `URL` empty). Dates are `web.LocalTimeHTML`; `app/profile/gift.js` puts
 them into the browser's zone and copies. Without `navigator.clipboard` the
 address stays in its field.
 
