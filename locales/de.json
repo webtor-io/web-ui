@@ -2451,6 +2451,8 @@
     "email.regards": "Viele Grüße,",
     "email.tierWelcome.subject": "Dein {{.Tier}}-Tarif ist aktiv",
     "email.tierWelcome.heading": "Danke, dass du Webtor unterstützt – dein {{.Tier}}-Tarif ist jetzt aktiv.",
+    "email.giftWelcome.subject": "Ein Freund hat dir {{.Tier}} geschenkt",
+    "email.giftWelcome.heading": "Ein Freund schenkt dir {{.Tier}} bis {{.Date}} – solange das Geschenk läuft, gehört dir alles, was der Tarif umfasst, Vault inklusive.",
     "email.tierWelcome.stremio": "Verbinde das Stremio-Addon einmal, und deine ganze Bibliothek läuft auf Fernseher, Handy oder Tablet.",
     "email.tierWelcome.vault": "Ein im Vault gespeicherter Torrent läuft weiter, auch wenn der letzte Seeder weg ist.",
     "email.tierWelcome.billing": "Zahlungen laufen über {{.Provider}} – diesen Namen siehst du auf deinem Kontoauszug. Verwalte oder kündige deine Mitgliedschaft jederzeit:",

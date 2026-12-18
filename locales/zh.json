@@ -2424,6 +2424,8 @@
     "email.regards": "祝好，",
     "email.tierWelcome.subject": "你的 {{.Tier}} 套餐已激活",
     "email.tierWelcome.heading": "感谢支持 Webtor，你的 {{.Tier}} 套餐现已激活。",
+    "email.giftWelcome.subject": "一位朋友送了你 {{.Tier}}",
+    "email.giftWelcome.heading": "一位朋友送了你 {{.Tier}}，有效期至 {{.Date}}——礼物有效期间，套餐包含的一切你都可以使用，包括 Vault。",
     "email.tierWelcome.stremio": "连接一次 Stremio 插件，即可在电视、手机或平板播放整个媒体库。",
     "email.tierWelcome.vault": "保存到 Vault 的种子，即使最后一个做种者离线也能继续播放。",
     "email.tierWelcome.billing": "付款通过 {{.Provider}} 处理，账单上显示的也是此名称。可随时管理或取消会员：",

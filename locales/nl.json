@@ -2451,6 +2451,8 @@
     "email.regards": "Met vriendelijke groet,",
     "email.tierWelcome.subject": "Je {{.Tier}}-abonnement is actief",
     "email.tierWelcome.heading": "Bedankt dat je Webtor steunt — je {{.Tier}}-abonnement is nu actief.",
+    "email.giftWelcome.subject": "Een vriend heeft je {{.Tier}} cadeau gedaan",
+    "email.giftWelcome.heading": "Een vriend geeft je {{.Tier}} cadeau tot {{.Date}} — zolang het cadeau loopt, is alles wat bij het abonnement hoort van jou, Vault inbegrepen.",
     "email.tierWelcome.stremio": "Koppel de Stremio-addon één keer en je hele bibliotheek speelt op tv, telefoon of tablet.",
     "email.tierWelcome.vault": "Een torrent die in Vault is bewaard blijft afspelen, ook als de laatste seeder weg is.",
     "email.tierWelcome.billing": "Betalingen lopen via {{.Provider}} — die naam zie je op je afschrift. Beheer of annuleer je lidmaatschap wanneer je wilt:",
