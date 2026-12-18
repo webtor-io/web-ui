@@ -1,12 +1,12 @@
 {
-  "input": "[AnimeRG] Pokémon - 0153 - The Bonus Round [480p] [x265].mkv",
+  "input": "[AnimeGRP] Kazemon - 0153 - The Bonus Round [480p] [x265].mkv",
   "want": {
-    "title": "Pokémon",
+    "title": "Kazemon",
     "episode": 153,
     "resolution": "480p",
     "codec": "x265",
     "container": "mkv",
-    "website": "AnimeRG",
+    "website": "AnimeGRP",
     "extra": "The Bonus Round"
   }
 }

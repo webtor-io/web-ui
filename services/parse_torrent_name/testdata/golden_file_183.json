@@ -1,7 +1,7 @@
 {
-  "input": "12.Years.a.Slave.2013.1080p.BluRay.mkv",
+  "input": "12.Years.a.Sailor.2013.1080p.BluRay.mkv",
   "want": {
-    "title": "12 Years a Slave",
+    "title": "12 Years a Sailor",
     "year": 2013,
     "resolution": "1080p",
     "quality": "BluRay",

@@ -1,7 +1,7 @@
 {
-  "input": "Tour de Force (2017) 1080p.mkv",
+  "input": "Tour de Lune (2017) 1080p.mkv",
   "want": {
-    "title": "Tour de Force",
+    "title": "Tour de Lune",
     "year": 2017,
     "resolution": "1080p",
     "container": "mkv"

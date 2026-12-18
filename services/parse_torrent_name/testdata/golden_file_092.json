@@ -1,14 +1,14 @@
 {
-  "input": "www.1TamilMV.kiwi - Home Alone Trilogy (1990 - 1997) BluRay - 1080p - x264 - [Tam + Hin + Eng] - AAC - 5.5GB - ESub",
+  "input": "www.1ExampleMV.kiwi - Porch Light Trilogy (1990 - 1997) BluRay - 1080p - x264 - [Tam + Hin + Eng] - AAC - 5.5GB - ESub",
   "want": {
-    "title": "Home Alone Trilogy",
+    "title": "Porch Light Trilogy",
     "year": 1990,
     "resolution": "1080p",
     "quality": "BluRay",
     "codec": "x264",
     "audio": "AAC",
     "group": "ESub",
-    "website": "www.1TamilMV.kiwi",
+    "website": "www.1ExampleMV.kiwi",
     "size": "5.5GB",
     "extra": "Tam + Hin + Eng"
   }

@@ -1,10 +1,10 @@
 {
-  "input": "[1000] Onigashima 20 - Straw Hat Luffy.mp4",
+  "input": "[1000] Kazeshima 20 - Paper Kite Haru.mp4",
   "want": {
-    "title": "Onigashima",
+    "title": "Kazeshima",
     "episode": 20,
     "container": "mp4",
     "website": "1000",
-    "extra": "Straw Hat Luffy"
+    "extra": "Paper Kite Haru"
   }
 }

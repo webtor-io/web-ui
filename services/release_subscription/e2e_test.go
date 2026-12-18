@@ -545,8 +545,8 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 	// production, so the subscription stays open.
 	airedAt := time.Now().Add(-7 * 24 * time.Hour)
 	store.eps = []models.EpisodeMetadata{
-		{VideoID: "tt1190634", Season: 3, Episode: 1, AirDate: &airedAt},
-		{VideoID: "tt1190634", Season: 3, Episode: 2, AirDate: &airedAt},
+		{VideoID: "tt9000001", Season: 3, Episode: 1, AirDate: &airedAt},
+		{VideoID: "tt9000001", Season: 3, Episode: 2, AirDate: &airedAt},
 	}
 
 	user := &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}
@@ -557,7 +557,7 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 
 	search := &scriptedSearch{}
 	// What the user's sources already had when they subscribed.
-	search.publish(stream("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "The.Boys.S03E01.1080p.WEB-DL", "Torrentio\n1080p"))
+	search.publish(stream("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "The.Kettles.S03E01.1080p.WEB-DL", "Torrentio\n1080p"))
 
 	cfg := testConfig()
 	cfg.Domain = "https://webtor.io"
@@ -566,7 +566,7 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 
 	// 1. The user subscribes from the season selector.
 	sub, added, err := svc.Subscribe(context.Background(), user, Request{
-		Kind: "season", VideoID: "tt1190634", Season: 3, Source: "discover_season", Lang: "ru",
+		Kind: "season", VideoID: "tt9000001", Season: 3, Source: "discover_season", Lang: "ru",
 	}, FreeTierLimit)
 	if err != nil || !added {
 		t.Fatalf("subscribe: added=%v err=%v", added, err)
@@ -605,8 +605,8 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 	// 3. A new release turns up — and one the user already knows about
 	//    turns up again, as sources routinely re-report.
 	search.publish(
-		stream("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "The.Boys.S03E01.1080p.WEB-DL", "Torrentio\n1080p"),
-		stream("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "The.Boys.S03E03.2160p.WEB-DL", "RuTracker.org\n2160p"),
+		stream("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "The.Kettles.S03E01.1080p.WEB-DL", "Torrentio\n1080p"),
+		stream("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "The.Kettles.S03E03.2160p.WEB-DL", "Tracker.example\n2160p"),
 	)
 	store.due(sub.ID)
 	if _, err := poller.Run(context.Background()); err != nil {
@@ -622,16 +622,16 @@ func TestSubscriptionScenarioEndToEnd(t *testing.T) {
 	if !strings.Contains(update.subject, "Новые раздачи") {
 		t.Errorf("update subject: %q", update.subject)
 	}
-	if !strings.Contains(update.body, "The.Boys.S03E03.2160p.WEB-DL") {
+	if !strings.Contains(update.body, "The.Kettles.S03E03.2160p.WEB-DL") {
 		t.Errorf("update does not name the new release:\n%s", update.body)
 	}
-	if strings.Contains(update.body, "The.Boys.S03E01.1080p.WEB-DL") {
+	if strings.Contains(update.body, "The.Kettles.S03E01.1080p.WEB-DL") {
 		t.Errorf("update names a release the user already had:\n%s", update.body)
 	}
 	if !strings.Contains(update.body, "magnet:?xt=urn:btih:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") {
 		t.Errorf("update carries no playable link:\n%s", update.body)
 	}
-	if !strings.Contains(update.body, "RuTracker.org") {
+	if !strings.Contains(update.body, "Tracker.example") {
 		t.Errorf("update does not say where it came from:\n%s", update.body)
 	}
 

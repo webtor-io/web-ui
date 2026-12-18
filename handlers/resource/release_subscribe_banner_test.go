@@ -43,7 +43,7 @@ func withNullSeasons(s *models.Series) *models.Series {
 func seriesWith(videoID string, seasons ...int16) *models.Series {
 	s := &models.Series{
 		SeriesMetadata: &models.SeriesMetadata{
-			VideoMetadata: &models.VideoMetadata{VideoID: videoID, Title: "The Boys"},
+			VideoMetadata: &models.VideoMetadata{VideoID: videoID, Title: "The Kettles"},
 		},
 	}
 	for _, sn := range seasons {
@@ -56,19 +56,19 @@ var signedIn = &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}
 
 func TestBannerOfferedForAnAiringSeason(t *testing.T) {
 	airing := &fakeAiring{airing: true}
-	b := prepareReleaseSubscribeBanner(context.Background(), airing, &fakeSubs{}, signedIn, seriesWith("tt1190634", 3, 3, 3))
+	b := prepareReleaseSubscribeBanner(context.Background(), airing, &fakeSubs{}, signedIn, seriesWith("tt9000001", 3, 3, 3))
 
 	if b == nil {
 		t.Fatal("no banner")
 	}
-	if b.Season != 3 || b.SeriesVideoID != "tt1190634" || b.SeriesTitle != "The Boys" {
+	if b.Season != 3 || b.SeriesVideoID != "tt9000001" || b.SeriesTitle != "The Kettles" {
 		t.Errorf("banner: %+v", b)
 	}
 	if b.Subscribed || b.Anonymous {
 		t.Errorf("state: subscribed=%v anonymous=%v, want the plain offer", b.Subscribed, b.Anonymous)
 	}
-	if airing.asked != "tt1190634" || airing.askedSeason != 3 {
-		t.Errorf("airing check asked about %q season %d, want tt1190634 season 3 — the check is per season", airing.asked, airing.askedSeason)
+	if airing.asked != "tt9000001" || airing.askedSeason != 3 {
+		t.Errorf("airing check asked about %q season %d, want tt9000001 season 3 — the check is per season", airing.asked, airing.askedSeason)
 	}
 }
 
@@ -76,7 +76,7 @@ func TestBannerOfferedForAnAiringSeason(t *testing.T) {
 // for, so the page says nothing at all rather than offering a subscription
 // the write path would refuse.
 func TestNoBannerWhenTheSeriesHasEnded(t *testing.T) {
-	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: false}, &fakeSubs{}, signedIn, seriesWith("tt1190634", 3))
+	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: false}, &fakeSubs{}, signedIn, seriesWith("tt9000001", 3))
 	if b != nil {
 		t.Errorf("banner rendered for a finished series: %+v", b)
 	}
@@ -91,12 +91,12 @@ func TestNoBannerWithoutIdentifiableContent(t *testing.T) {
 		{"no series at all", nil},
 		{"series without metadata", &models.Series{}},
 		{"metadata without a video id", &models.Series{SeriesMetadata: &models.SeriesMetadata{VideoMetadata: &models.VideoMetadata{}}}},
-		{"no episode carries a season", seriesWith("tt1190634")},
+		{"no episode carries a season", seriesWith("tt9000001")},
 		{
 			// A torrent whose files the parser could not place: the poller
 			// would have no season to query.
 			name:   "episodes with null seasons",
-			series: withNullSeasons(seriesWith("tt1190634")),
+			series: withNullSeasons(seriesWith("tt9000001")),
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -112,7 +112,7 @@ func TestNoBannerWithoutIdentifiableContent(t *testing.T) {
 // link instead of a form that would 401.
 func TestAnonymousGetsTheOfferWithoutALookup(t *testing.T) {
 	subs := &fakeSubs{err: errors.New("must not be called")}
-	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: true}, subs, &auth.User{}, seriesWith("tt1190634", 2))
+	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: true}, subs, &auth.User{}, seriesWith("tt9000001", 2))
 	if b == nil {
 		t.Fatal("no banner")
 	}
@@ -127,7 +127,7 @@ func TestAnonymousGetsTheOfferWithoutALookup(t *testing.T) {
 func TestBannerFlipsToUnsubscribeWhenAlreadyFollowing(t *testing.T) {
 	id := uuid.NewV4()
 	subs := &fakeSubs{sub: &models.ReleaseSubscription{ID: id}}
-	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: true}, subs, signedIn, seriesWith("tt1190634", 4))
+	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: true}, subs, signedIn, seriesWith("tt9000001", 4))
 
 	if b == nil {
 		t.Fatal("no banner")
@@ -142,7 +142,7 @@ func TestBannerFlipsToUnsubscribeWhenAlreadyFollowing(t *testing.T) {
 // an unsubscribe button that removes nothing.
 func TestLookupFailureFallsBackToTheOffer(t *testing.T) {
 	subs := &fakeSubs{err: errors.New("db down")}
-	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: true}, subs, signedIn, seriesWith("tt1190634", 1))
+	b := prepareReleaseSubscribeBanner(context.Background(), &fakeAiring{airing: true}, subs, signedIn, seriesWith("tt9000001", 1))
 	if b == nil {
 		t.Fatal("no banner")
 	}
@@ -185,13 +185,13 @@ func TestDominantSeasonIgnoresEpisodesWithoutASeason(t *testing.T) {
 // torrent whose extras outnumber its episodes would suppress the banner for
 // a season the poller could perfectly well follow.
 func TestDominantSeasonIgnoresSpecials(t *testing.T) {
-	s := seriesWith("tt1190634", 0, 0, 0, 0, 0, 1, 1, 1)
+	s := seriesWith("tt9000001", 0, 0, 0, 0, 0, 1, 1, 1)
 	if got := dominantSeason(s); got != 1 {
 		t.Errorf("dominantSeason: got %d, want 1 — specials must not win", got)
 	}
 
 	// A torrent of nothing but extras still names no subscribable season.
-	if got := dominantSeason(seriesWith("tt1190634", 0, 0)); got != 0 {
+	if got := dominantSeason(seriesWith("tt9000001", 0, 0)); got != 0 {
 		t.Errorf("dominantSeason: got %d, want 0 for a specials-only torrent", got)
 	}
 }

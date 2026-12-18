@@ -1,7 +1,7 @@
 {
-  "input": "Royal Tenenbaums (2001) 1080p BluRay.mkv",
+  "input": "Royal Lanterns (2001) 1080p BluRay.mkv",
   "want": {
-    "title": "Royal Tenenbaums",
+    "title": "Royal Lanterns",
     "year": 2001,
     "resolution": "1080p",
     "quality": "BluRay",

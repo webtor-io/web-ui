@@ -125,9 +125,9 @@ func TestRenderedBodyEscapesHostileNames(t *testing.T) {
 func TestRenderedBodyEscapesHostileAttributes(t *testing.T) {
 	svc := newTestService(nil, nil, "../../templates/notification")
 
-	d := svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})
+	d := svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Mesa"})
 	d.Releases = []ReleaseView{{
-		Name:     "Dune.2021.1080p",
+		Name:     "Mesa.2021.1080p",
 		InfoHash: "aa",
 		URL:      `" onmouseover="alert(1)`,
 	}}
@@ -161,9 +161,9 @@ func TestRenderedBodyIsAFragment(t *testing.T) {
 		{"expired.html", svc.resourceData(res)},
 		{"transfer-timeout.html", map[string]any{"Name": res.Name, "URL": "https://webtor.io/x", "Domain": "https://webtor.io", "Timeout": "2 days"}},
 		{"expiring.html", map[string]any{"Days": 3, "Resources": []expiringResource{{Name: res.Name, URL: "https://webtor.io/x"}}, "Domain": "https://webtor.io"}},
-		{"subscription-on.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})},
-		{"subscription-off.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})},
-		{"subscription-update.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})},
+		{"subscription-on.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Mesa"})},
+		{"subscription-off.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Mesa"})},
+		{"subscription-update.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Mesa"})},
 		// Not a feed template (it goes through mailOnly), but it is mailed,
 		// so it has to be a fragment too or the layout would nest documents.
 		{"verify-email.html", map[string]any{"Link": "https://webtor.io/profile/email/verify/tok"}},

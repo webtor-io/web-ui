@@ -15,7 +15,7 @@ import (
 // to upgrade us; when KPU has only its own kp id we encode kp{id} so the
 // orchestrator can short-circuit (no upper mapper speaks the kp prefix).
 func TestKpuMakeVideoMetadata_VideoIDPolicy(t *testing.T) {
-	imdb := "tt0898266"
+	imdb := "tt9000006"
 	cases := []struct {
 		name string
 		info *km.Info
@@ -23,8 +23,8 @@ func TestKpuMakeVideoMetadata_VideoIDPolicy(t *testing.T) {
 	}{
 		{
 			"KPU has imdbId — expose it as videoID for upgrade",
-			&km.Info{KpID: 306084, ImdbID: &imdb, Title: "BBT", Metadata: map[string]any{}},
-			"tt0898266",
+			&km.Info{KpID: 9000084, ImdbID: &imdb, Title: "TLS", Metadata: map[string]any{}},
+			"tt9000006",
 		},
 		{
 			"KPU has no imdbId — fall back to kp{id}",
@@ -86,21 +86,21 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 			name:      "TMDB",
 			mapResult: nil, // Search-by-title misses (e.g. Russian title)
 			byID: map[string]*models.VideoMetadata{
-				"tt12827674": {VideoID: "tt12827674", Title: "Psycho", PosterURL: "https://image.tmdb.org/p.jpg"},
+				"tt90000012": {VideoID: "tt90000012", Title: "Sleepwalker", PosterURL: "https://image.tmdb.org/p.jpg"},
 			},
 		}
 		omdb := &fakeMapper{name: "OMDB", mapResult: nil}
 		kpu := &fakeMapper{
 			name:      "Kinopoisk",
-			mapResult: &models.VideoMetadata{VideoID: "tt12827674", Title: "Псих", PosterURL: "https://kpu/p.jpg"},
+			mapResult: &models.VideoMetadata{VideoID: "tt90000012", Title: "Лунатик", PosterURL: "https://kpu/p.jpg"},
 		}
 		en := &Enricher{mappers: []MetadataMapper{tmdb, omdb, kpu}}
 
-		md, err := en.mapMetadata(context.Background(), &models.VideoContent{Title: "Псих"}, models.ContentTypeSeries, false, "", "", nil)
+		md, err := en.mapMetadata(context.Background(), &models.VideoContent{Title: "Лунатик"}, models.ContentTypeSeries, false, "", "", nil)
 		if err != nil {
 			t.Fatalf("mapMetadata: %v", err)
 		}
-		if md == nil || md.Title != "Psycho" || md.PosterURL != "https://image.tmdb.org/p.jpg" {
+		if md == nil || md.Title != "Sleepwalker" || md.PosterURL != "https://image.tmdb.org/p.jpg" {
 			t.Fatalf("expected upgrade to TMDB, got %+v", md)
 		}
 	})
@@ -109,7 +109,7 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 		tmdb := &fakeMapper{
 			name:      "TMDB",
 			mapResult: nil,
-			byID:      map[string]*models.VideoMetadata{}, // tmdb find returns nothing for tt1147717
+			byID:      map[string]*models.VideoMetadata{}, // tmdb find returns nothing for tt9000013
 		}
 		omdb := &fakeMapper{
 			name:      "OMDB",
@@ -118,15 +118,15 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 		}
 		kpu := &fakeMapper{
 			name:      "Kinopoisk",
-			mapResult: &models.VideoMetadata{VideoID: "tt1147717", Title: "Теория большого взрыва", PosterURL: "https://kpu/bbt.jpg"},
+			mapResult: &models.VideoMetadata{VideoID: "tt9000013", Title: "Общество жестяной лампы", PosterURL: "https://kpu/tls.jpg"},
 		}
 		en := &Enricher{mappers: []MetadataMapper{tmdb, omdb, kpu}}
 
-		md, err := en.mapMetadata(context.Background(), &models.VideoContent{Title: "Теория большого взрыва"}, models.ContentTypeSeries, false, "", "", nil)
+		md, err := en.mapMetadata(context.Background(), &models.VideoContent{Title: "Общество жестяной лампы"}, models.ContentTypeSeries, false, "", "", nil)
 		if err != nil {
 			t.Fatalf("mapMetadata: %v", err)
 		}
-		if md == nil || md.VideoID != "tt1147717" || md.PosterURL != "https://kpu/bbt.jpg" {
+		if md == nil || md.VideoID != "tt9000013" || md.PosterURL != "https://kpu/tls.jpg" {
 			t.Fatalf("expected KPU fallback, got %+v", md)
 		}
 	})
@@ -140,7 +140,7 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 		omdb := &fakeMapper{name: "OMDB", mapResult: nil, byID: map[string]*models.VideoMetadata{}}
 		kpu := &fakeMapper{
 			name:      "Kinopoisk",
-			mapResult: &models.VideoMetadata{VideoID: "kp306084", Title: "Russian-only show", PosterURL: "https://kpu/r.jpg"},
+			mapResult: &models.VideoMetadata{VideoID: "kp9000084", Title: "Russian-only show", PosterURL: "https://kpu/r.jpg"},
 		}
 		en := &Enricher{mappers: []MetadataMapper{tmdb, omdb, kpu}}
 
@@ -148,7 +148,7 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 		if err != nil {
 			t.Fatalf("mapMetadata: %v", err)
 		}
-		if md == nil || md.VideoID != "kp306084" {
+		if md == nil || md.VideoID != "kp9000084" {
 			t.Fatalf("expected KPU result with kp id, got %+v", md)
 		}
 	})
@@ -156,7 +156,7 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 	t.Run("tmdb resolves first, no upgrade attempted (it is already top priority)", func(t *testing.T) {
 		tmdb := &fakeMapper{
 			name:      "TMDB",
-			mapResult: &models.VideoMetadata{VideoID: "tt0898266", Title: "BBT", PosterURL: "https://tmdb/bbt.jpg"},
+			mapResult: &models.VideoMetadata{VideoID: "tt9000006", Title: "TLS", PosterURL: "https://tmdb/tls.jpg"},
 		}
 		// If the upgrade loop were buggy and called MapByID on the same
 		// mapper that produced the result, this canary would fire.
@@ -164,11 +164,11 @@ func TestMapMetadata_UpgradeChain(t *testing.T) {
 		kpu := &fakeMapper{name: "Kinopoisk"}
 		en := &Enricher{mappers: []MetadataMapper{tmdb, omdbCanary, kpu}}
 
-		md, err := en.mapMetadata(context.Background(), &models.VideoContent{Title: "BBT"}, models.ContentTypeSeries, false, "", "", nil)
+		md, err := en.mapMetadata(context.Background(), &models.VideoContent{Title: "TLS"}, models.ContentTypeSeries, false, "", "", nil)
 		if err != nil {
 			t.Fatalf("mapMetadata: %v", err)
 		}
-		if md == nil || md.VideoID != "tt0898266" {
+		if md == nil || md.VideoID != "tt9000006" {
 			t.Fatalf("expected TMDB result, got %+v", md)
 		}
 	})

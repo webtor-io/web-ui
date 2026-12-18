@@ -101,7 +101,7 @@ func TestOpenAIRecommendationAndChipConsumers(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		// Both flows parse incrementally despite JSON objects split across deltas.
-		deltas := []string{`{"title":"Inter`, `stellar","year":2014,"reason":"space"}`}
+		deltas := []string{`{"title":"Star`, `wake","year":2014,"reason":"space"}`}
 		if request.Instructions == systemPromptChips {
 			deltas = []string{`{"label":"Space",`, `"query":"space films","icon":""}`}
 		}
@@ -119,7 +119,7 @@ func TestOpenAIRecommendationAndChipConsumers(t *testing.T) {
 		t.Fatal(err)
 	}
 	item, ok := <-items
-	if !ok || item.Title != "Interstellar" || item.Year != 2014 {
+	if !ok || item.Title != "Starwake" || item.Year != 2014 {
 		t.Fatalf("item = %+v", item)
 	}
 	if _, ok := <-items; ok {

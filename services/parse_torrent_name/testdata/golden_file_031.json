@@ -1,12 +1,12 @@
 {
-  "input": "2047 - Sights of Death (2014) 720p BrRip x264 - YIFY",
+  "input": "2047 - Sounds of Dusk (2014) 720p BrRip x264 - GRPX",
   "want": {
-    "title": "Sights of Death",
+    "title": "Sounds of Dusk",
     "episode": 2047,
     "year": 2014,
     "resolution": "720p",
     "quality": "BRRip",
     "codec": "x264",
-    "group": "YIFY"
+    "group": "GRPX"
   }
 }

@@ -1,7 +1,7 @@
 {
-  "input": "10bit.sicario.sample.mkv",
+  "input": "10bit.coyotero.sample.mkv",
   "want": {
-    "title": "sicario",
+    "title": "coyotero",
     "color_depth": "10bit",
     "container": "mkv",
     "sample": true

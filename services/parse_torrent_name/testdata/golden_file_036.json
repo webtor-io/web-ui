@@ -1,12 +1,12 @@
 {
-  "input": "Teenage.Mutant.Ninja.Turtles.2014.720p.HDRip.x264.AC3.5.1-RARBG",
+  "input": "Wandering.Copper.Harbor.Otters.2014.720p.HDRip.x264.AC3.5.1-GRP",
   "want": {
-    "title": "Teenage Mutant Ninja Turtles",
+    "title": "Wandering Copper Harbor Otters",
     "year": 2014,
     "resolution": "720p",
     "quality": "HDRip",
     "codec": "x264",
     "audio": "AC3.5.1",
-    "group": "RARBG"
+    "group": "GRP"
   }
 }

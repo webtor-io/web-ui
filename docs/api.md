@@ -366,11 +366,11 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
      -d '{"name":"Kids"}' "$API/collections"                 # 201, or 200 with the existing one
 C=<id from the answer>
 curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
-     -d '{"resource_ids":["08ada5a7a6183aae1e09d831df6748d566095a10"]}' "$API/collections/$C/items"
+     -d '{"resource_ids":["13579bdf02468ace13579bdf02468ace13579bdf"]}' "$API/collections/$C/items"
 curl -H "Authorization: Bearer $KEY" "$API/library?collection=$C&type=movies"
 curl -H "Authorization: Bearer $KEY" -X PATCH -H 'Content-Type: application/json' \
      -d '{"name":"Family"}' "$API/collections/$C"
-curl -H "Authorization: Bearer $KEY" -X DELETE "$API/collections/$C/items/08ada5a7a6183aae1e09d831df6748d566095a10"
+curl -H "Authorization: Bearer $KEY" -X DELETE "$API/collections/$C/items/13579bdf02468ace13579bdf02468ace13579bdf"
 curl -H "Authorization: Bearer $KEY" -X DELETE "$API/collections/$C"   # the items stay in the library
 ```
 
@@ -564,11 +564,11 @@ Manual smoke test against a local instance:
 
 ```
 KEY=<from the profile page>
-curl -H "Authorization: Bearer $KEY" -d 'magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10' \
+curl -H "Authorization: Bearer $KEY" -d 'magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf' \
      localhost:8080/api/v1/resource
 curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
-     -d '{"resource_id":"08ada5a7a6183aae1e09d831df6748d566095a10"}' localhost:8080/api/v1/library
+     -d '{"resource_id":"13579bdf02468ace13579bdf02468ace13579bdf"}' localhost:8080/api/v1/library
 curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/library?type=movies'
-curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/08ada…a10/list?output=tree'
-curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/08ada…a10/export/0?output=download'
+curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/13579bdf02468ace13579bdf02468ace13579bdf/list?output=tree'
+curl -H "Authorization: Bearer $KEY" 'localhost:8080/api/v1/resource/13579bdf02468ace13579bdf02468ace13579bdf/export/0?output=download'
 ```

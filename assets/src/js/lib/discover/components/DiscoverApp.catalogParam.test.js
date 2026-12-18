@@ -303,8 +303,8 @@ test('watchlist and search leave the genre out of the URL', async () => {
     await until(() => urlParam('watchlist') === '1' && urlParam('genre') === null, 'the watchlist, no genre');
     assert.equal(genreSelect(root), null);
 
-    root = openMeta({ search: 'matrix', genre: 'Action' });
-    await until(() => urlParam('search') === 'matrix' && urlParam('genre') === null, 'search, no genre');
+    root = openMeta({ search: 'lattice', genre: 'Action' });
+    await until(() => urlParam('search') === 'lattice' && urlParam('genre') === null, 'search, no genre');
     assert.equal(genreSelect(root), null);
 });
 
@@ -392,7 +392,7 @@ test('each switch writes one URL', async () => {
     await step('another type', () => typeTab(root, 'Series').click(), () => shows(root, 'Ser 0'));
     await step('the first type', () => typeTab(root, 'Movie').click(), () => shows(root, 'Top 0'));
     await actionPage2();
-    await step('search', () => typeSearch(root, 'matrix'), () => noResults(root));
+    await step('search', () => typeSearch(root, 'lattice'), () => noResults(root));
     await step('out of search', () => searchInput(root).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), () => shows(root, 'Top 0'));
     await step('a genre', () => choose(genreSelect(root), 'Action'), () => shows(root, 'Act 0'));
     await step('the watchlist', () => root.querySelector('button[aria-label="discover.watchlist.label"]').click(), () => genreSelect(root) === null);
@@ -406,8 +406,8 @@ test('back from search restores the type, the catalog and its year, and leaves t
     choose(genreSelect(root), '2025');
     await until(() => shows(root, 'Old 0') && urlParam('genre') === '2025', '2025');
     let before = here();
-    typeSearch(root, 'matrix');
-    await until(() => urlParam('search') === 'matrix' && noResults(root), 'search');
+    typeSearch(root, 'lattice');
+    await until(() => urlParam('search') === 'lattice' && noResults(root), 'search');
     let n = written.length;
     w.history.back();
     await until(() => root.querySelector('select')?.value === `${META}::year` && genreSelect(root)?.value === '2025' && shows(root, 'Old 0') && written.length > n, 'New at 2025 again');
@@ -417,8 +417,8 @@ test('back from search restores the type, the catalog and its year, and leaves t
     root = openMeta({ type: 'series', 'catalog-base': META_KEY, 'catalog-id': 'top', genre: 'Reality-TV' });
     await until(() => shows(root, 'Real 0'), 'series, Reality-TV');
     before = here();
-    typeSearch(root, 'matrix');
-    await until(() => urlParam('search') === 'matrix' && noResults(root), 'search');
+    typeSearch(root, 'lattice');
+    await until(() => urlParam('search') === 'lattice' && noResults(root), 'search');
     n = written.length;
     w.history.back();
     await until(() => genreSelect(root)?.value === 'Reality-TV' && shows(root, 'Real 0') && written.length > n, 'series, Reality-TV again');

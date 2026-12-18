@@ -66,7 +66,7 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 		},
 		{
 			name:   "offer",
-			banner: &banner{SeriesTitle: "The Boys", SeriesVideoID: "tt1190634", Season: 3},
+			banner: &banner{SeriesTitle: "The Kettles", SeriesVideoID: "tt9000001", Season: 3},
 			// "Season 3 is still airing" — the number has to survive the
 			// translation, which is what tp is for.
 			want:    []string{"/subscription/add", `name="season" value="3"`, "resource_banner", "Season 3 is still airing", "Notify me"},
@@ -74,7 +74,7 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 		},
 		{
 			name:    "already following",
-			banner:  &banner{SeriesTitle: "The Boys", SeriesVideoID: "tt1190634", Season: 3, Subscribed: true, SubscriptionID: "8c1f0d24-0000-0000-0000-000000000000"},
+			banner:  &banner{SeriesTitle: "The Kettles", SeriesVideoID: "tt9000001", Season: 3, Subscribed: true, SubscriptionID: "8c1f0d24-0000-0000-0000-000000000000"},
 			want:    []string{"/subscription/delete/8c1f0d24-0000-0000-0000-000000000000", "You are following season 3", "Stop notifying"},
 			notWant: []string{"/subscription/add"},
 		},
@@ -82,7 +82,7 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 			// No account, no form: a POST would 401, so the button becomes a
 			// login link that comes back to this page.
 			name:   "anonymous",
-			banner: &banner{SeriesTitle: "The Boys", SeriesVideoID: "tt1190634", Season: 3, Anonymous: true},
+			banner: &banner{SeriesTitle: "The Kettles", SeriesVideoID: "tt9000001", Season: 3, Anonymous: true},
 			// The path is escaped by html/template in a query context — the
 			// login page decodes it back.
 			want:      []string{"/login?return-url=%2Fabc123%3Frelease_sub%3D1", "Notify me"},

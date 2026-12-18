@@ -1,7 +1,7 @@
 {
-  "input": "doctor_who_2005.8x12.death_in_heaven.720p_hdtv_x264-fov",
+  "input": "captain_orbit_2005.8x12.rain_in_harbor.720p_hdtv_x264-fov",
   "want": {
-    "title": "doctor who",
+    "title": "captain orbit",
     "season": 8,
     "episode": 12,
     "year": 2005,
@@ -9,6 +9,6 @@
     "quality": "HDTV",
     "codec": "x264",
     "group": "fov",
-    "extra": "death in heaven"
+    "extra": "rain in harbor"
   }
 }

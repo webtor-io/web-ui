@@ -1,7 +1,7 @@
 {
-  "input": "01 серия Грозовые ворота rip by Aleksan55.mkv",
+  "input": "01 серия Медные ворота rip by Aleksan55.mkv",
   "want": {
-    "title": "Грозовые ворота",
+    "title": "Медные ворота",
     "episode": 1,
     "container": "mkv",
     "rip_by": "Aleksan55"

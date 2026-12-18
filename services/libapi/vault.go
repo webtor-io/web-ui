@@ -29,8 +29,8 @@ type VaultContent struct {
 // Pledge is one commitment of points to a resource.
 type Pledge struct {
 	PledgeID   string  `json:"pledge_id" example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
-	ResourceID string  `json:"resource_id" example:"08ada5a7a6183aae1e09d831df6748d566095a10"`
-	Name       string  `json:"name,omitempty" example:"Sintel"`
+	ResourceID string  `json:"resource_id" example:"13579bdf02468ace13579bdf02468ace13579bdf"`
+	Name       string  `json:"name,omitempty" example:"Sample"`
 	Amount     float64 `json:"amount" example:"2"`
 	// Frozen means the points cannot be claimed back yet. It says nothing
 	// about whether the content is stored — Vaulted does.
@@ -52,7 +52,7 @@ type VaultResponse struct {
 
 // PledgeRequest creates a pledge.
 type PledgeRequest struct {
-	ResourceID string `json:"resource_id" binding:"required" example:"08ada5a7a6183aae1e09d831df6748d566095a10"`
+	ResourceID string `json:"resource_id" binding:"required" example:"13579bdf02468ace13579bdf02468ace13579bdf"`
 }
 
 // Pledge transfer statuses. The vocabulary is the storage lifecycle, not the

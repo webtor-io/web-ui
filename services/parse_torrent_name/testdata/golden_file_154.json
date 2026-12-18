@@ -1,7 +1,7 @@
 {
-  "input": "1922.2017.720p.WEBRip.2CH.sample.mkv",
+  "input": "1936.2017.720p.WEBRip.2CH.sample.mkv",
   "want": {
-    "title": "1922",
+    "title": "1936",
     "year": 2017,
     "resolution": "720p",
     "quality": "WEBRip",

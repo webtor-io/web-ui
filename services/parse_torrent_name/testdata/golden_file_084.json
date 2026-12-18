@@ -1,7 +1,7 @@
 {
-  "input": "www.1TamilMV.tf - Deadpool \u0026 Wolverine (2024) English TRUE WEB-DL - 4K SDR - HDR10+ - (DD+5.1 ATMOS - 768Kbps \u0026 AAC).mkv",
+  "input": "www.1ExampleMV.tf - Lamplight \u0026 Kestrel (2024) English TRUE WEB-DL - 4K SDR - HDR10+ - (DD+5.1 ATMOS - 768Kbps \u0026 AAC).mkv",
   "want": {
-    "title": "Deadpool \u0026 Wolverine",
+    "title": "Lamplight \u0026 Kestrel",
     "year": 2024,
     "resolution": "4k",
     "bitrate": "768Kbps",
@@ -9,7 +9,7 @@
     "color_depth": "SDR",
     "audio": "DD+5.1",
     "container": "mkv",
-    "website": "www.1TamilMV.tf",
+    "website": "www.1ExampleMV.tf",
     "extra": "English TRUE HDR10+ - ATMOS AAC"
   }
 }

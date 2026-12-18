@@ -105,7 +105,7 @@ func (s *Handler) postVaultPledge(c *gin.Context) {
 //	@Tags			vault
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id	path		string	true	"Resource (infohash) the pledge is held against"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path		string	true	"Resource (infohash) the pledge is held against"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Success		200			{object}	libapi.PledgeStatusResponse
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse

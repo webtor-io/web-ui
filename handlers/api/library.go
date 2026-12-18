@@ -179,7 +179,7 @@ func (s *Handler) listLibrary(c *gin.Context) {
 //	@Tags			library
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id	path		string	true	"Infohash"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path		string	true	"Infohash"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Success		200			{object}	libapi.LibraryItem
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse
@@ -298,7 +298,7 @@ func (s *Handler) addLibrary(c *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id	path		string						true	"Infohash"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path		string						true	"Infohash"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Param			body		body		libapi.LibraryRenameRequest	true	"New name"
 //	@Success		200			{object}	libapi.LibraryItem
 //	@Failure		400			{object}	libapi.ErrorResponse
@@ -350,7 +350,7 @@ func (s *Handler) renameLibrary(c *gin.Context) {
 //	@Tags			library
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			resource_id	path	string	true	"Infohash"	example(08ada5a7a6183aae1e09d831df6748d566095a10)
+//	@Param			resource_id	path	string	true	"Infohash"	example(13579bdf02468ace13579bdf02468ace13579bdf)
 //	@Success		204			"Removed"
 //	@Failure		401			{object}	libapi.ErrorResponse
 //	@Failure		402			{object}	libapi.ErrorResponse

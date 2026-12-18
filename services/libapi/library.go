@@ -51,10 +51,10 @@ const (
 // LibraryItem is one torrent in the user's library.
 type LibraryItem struct {
 	// ResourceID is the infohash, and the id every /resource endpoint takes.
-	ResourceID string `json:"resource_id" example:"08ada5a7a6183aae1e09d831df6748d566095a10"`
+	ResourceID string `json:"resource_id" example:"13579bdf02468ace13579bdf02468ace13579bdf"`
 	// Name is the library name, which the user may have renamed; it starts as
 	// the torrent name.
-	Name       string    `json:"name" example:"Sintel"`
+	Name       string    `json:"name" example:"Sample"`
 	Size       int64     `json:"size" example:"734003200"`
 	FilesCount int       `json:"files_count" example:"3"`
 	AddedAt    time.Time `json:"added_at" example:"2026-01-02T15:04:05Z"`
@@ -93,14 +93,14 @@ type LibraryListResponse struct {
 // to be in the store already — POST /resource puts it there, and returns the id
 // to use here.
 type LibraryAddRequest struct {
-	ResourceID string `json:"resource_id" binding:"required" example:"08ada5a7a6183aae1e09d831df6748d566095a10"`
+	ResourceID string `json:"resource_id" binding:"required" example:"13579bdf02468ace13579bdf02468ace13579bdf"`
 }
 
 // LibraryRenameRequest renames a library entry. It changes the name everywhere
 // the item is shown — the library UI, WebDAV and S3 — because they all read the
 // same row.
 type LibraryRenameRequest struct {
-	Name string `json:"name" binding:"required" example:"Sintel (2010)"`
+	Name string `json:"name" binding:"required" example:"Sample (2010)"`
 }
 
 // NewLibraryItem flattens a library row, its torrent and its labels
@@ -190,7 +190,7 @@ type CollectionRequest struct {
 // CollectionItemsRequest puts library items into a collection.
 type CollectionItemsRequest struct {
 	// ResourceIDs are 1 to 1000 ids of your library items.
-	ResourceIDs []string `json:"resource_ids" binding:"required" example:"08ada5a7a6183aae1e09d831df6748d566095a10"`
+	ResourceIDs []string `json:"resource_ids" binding:"required" example:"13579bdf02468ace13579bdf02468ace13579bdf"`
 }
 
 // CollectionItemsResponse says what putting items into a collection did.

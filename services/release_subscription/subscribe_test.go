@@ -156,11 +156,11 @@ func newTestService(st store, mail Mailer, airing bool) *Service {
 var viewer = &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}
 
 func movieReq() Request {
-	return Request{Kind: "movie", VideoID: "tt0111161", Source: "empty_streams", Lang: "ru"}
+	return Request{Kind: "movie", VideoID: "tt9000002", Source: "empty_streams", Lang: "ru"}
 }
 
 func seasonReq() Request {
-	return Request{Kind: "season", VideoID: "tt1190634", Season: 3, Source: "discover_season", Lang: "en"}
+	return Request{Kind: "season", VideoID: "tt9000001", Season: 3, Source: "discover_season", Lang: "en"}
 }
 
 func TestSubscribeCreatesAndConfirms(t *testing.T) {
@@ -194,18 +194,18 @@ func TestSubscribeCreatesAndConfirms(t *testing.T) {
 
 // A padded id passes validation (it trims before checking) but must be
 // persisted trimmed: the raw string once went into the row verbatim, where
-// it polled sources for " tt0111161", matched nothing forever, and could
+// it polled sources for " tt9000002", matched nothing forever, and could
 // coexist with a clean duplicate the unique index reads as different.
 func TestSubscribeStoresTrimmedVideoID(t *testing.T) {
 	st := &subStore{createOK: true}
 	s := newTestService(st, &subMail{}, true)
 
 	req := movieReq()
-	req.VideoID = " tt0111161\n"
+	req.VideoID = " tt9000002\n"
 	if _, _, err := s.Subscribe(context.Background(), viewer, req, -1); err != nil {
 		t.Fatalf("subscribe: %v", err)
 	}
-	if st.created.VideoID != "tt0111161" {
+	if st.created.VideoID != "tt9000002" {
 		t.Errorf("stored video id: %q, want it trimmed", st.created.VideoID)
 	}
 }
@@ -245,7 +245,7 @@ func TestSubscribeAllowsWhenSourceCheckErrors(t *testing.T) {
 // Clicking a bell that is already filled must not produce a second row, and
 // must not produce a second letter either.
 func TestSubscribeTwiceIsQuiet(t *testing.T) {
-	existing := &models.ReleaseSubscription{ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt0111161"}
+	existing := &models.ReleaseSubscription{ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt9000002"}
 	st := &subStore{found: existing}
 	mail := &subMail{}
 	s := newTestService(st, mail, true)
@@ -361,10 +361,10 @@ func TestSubscribeRejectsMalformedRequests(t *testing.T) {
 	st := &subStore{createOK: true}
 	s := newTestService(st, &subMail{}, true)
 	for _, req := range []Request{
-		{Kind: "season", VideoID: "tt1190634"},                // no season
+		{Kind: "season", VideoID: "tt9000001"},                // no season
 		{Kind: "movie", VideoID: "wt-8c1f"},                   // library id
-		{Kind: "series", VideoID: "tt1190634"},                // unknown kind
-		{Kind: "season", VideoID: "tt1190634:3:4", Season: 3}, // episode id
+		{Kind: "series", VideoID: "tt9000001"},                // unknown kind
+		{Kind: "season", VideoID: "tt9000001:3:4", Season: 3}, // episode id
 	} {
 		if _, _, err := s.Subscribe(context.Background(), viewer, req, -1); !errors.Is(err, ErrBadRequest) {
 			t.Errorf("%+v: got %v, want ErrBadRequest", req, err)
@@ -378,12 +378,12 @@ func TestSubscribeRejectsMalformedRequests(t *testing.T) {
 func TestSubscribeSnapshotsTitleAndPoster(t *testing.T) {
 	st := &subStore{createOK: true}
 	s := newTestService(st, &subMail{}, true)
-	s.meta = subMeta{md: &models.VideoMetadata{Title: "The Boys", PosterURL: "https://img/poster.jpg"}}
+	s.meta = subMeta{md: &models.VideoMetadata{Title: "The Kettles", PosterURL: "https://img/poster.jpg"}}
 
 	if _, _, err := s.Subscribe(context.Background(), viewer, seasonReq(), -1); err != nil {
 		t.Fatalf("subscribe: %v", err)
 	}
-	if st.created.Title == nil || *st.created.Title != "The Boys" {
+	if st.created.Title == nil || *st.created.Title != "The Kettles" {
 		t.Errorf("title: %v", st.created.Title)
 	}
 	if st.created.PosterURL == nil || *st.created.PosterURL != "https://img/poster.jpg" {
@@ -412,7 +412,7 @@ func TestSubscribeSurvivesAMetadataFailure(t *testing.T) {
 }
 
 func TestUnsubscribeSendsTheNotice(t *testing.T) {
-	existing := &models.ReleaseSubscription{ID: uuid.NewV4(), Title: strptr("The Boys"), Season: int16ptr(3), Kind: models.ReleaseSubscriptionKindSeason}
+	existing := &models.ReleaseSubscription{ID: uuid.NewV4(), Title: strptr("The Kettles"), Season: int16ptr(3), Kind: models.ReleaseSubscriptionKindSeason}
 	st := &subStore{found: existing, removedByContent: true}
 	mail := &subMail{}
 	s := newTestService(st, mail, true)
@@ -426,7 +426,7 @@ func TestUnsubscribeSendsTheNotice(t *testing.T) {
 	}
 	// The row is read before the delete — afterwards there is nothing left
 	// to name the letter with.
-	if mail.off[0].Title != "The Boys" || mail.off[0].Season != 3 {
+	if mail.off[0].Title != "The Kettles" || mail.off[0].Season != 3 {
 		t.Errorf("notice: %+v", mail.off[0])
 	}
 }
@@ -447,7 +447,7 @@ func TestUnsubscribeNothingSendsNothing(t *testing.T) {
 
 func TestDeleteByIDSendsTheNotice(t *testing.T) {
 	id := uuid.NewV4()
-	st := &subStore{found: &models.ReleaseSubscription{ID: id, Title: strptr("Dune")}}
+	st := &subStore{found: &models.ReleaseSubscription{ID: id, Title: strptr("Mesa")}}
 	mail := &subMail{}
 	s := newTestService(st, mail, true)
 
@@ -479,7 +479,7 @@ func TestDeleteOfSomethingGoneIsQuiet(t *testing.T) {
 // authorization, and clicking it twice must read as done rather than fail.
 func TestDeleteByToken(t *testing.T) {
 	id := uuid.NewV4()
-	st := &subStore{found: &models.ReleaseSubscription{ID: id, Title: strptr("The Boys")}}
+	st := &subStore{found: &models.ReleaseSubscription{ID: id, Title: strptr("The Kettles")}}
 	s := newTestService(st, &subMail{}, true)
 
 	token, err := SignUnsubscribeToken("secret", id)
@@ -511,7 +511,7 @@ func TestDeleteByToken(t *testing.T) {
 // page and deletes nothing — the deletion is the POST's, behind the button.
 func TestPeekByTokenDeletesNothing(t *testing.T) {
 	id := uuid.NewV4()
-	st := &subStore{found: &models.ReleaseSubscription{ID: id, Title: strptr("The Boys")}}
+	st := &subStore{found: &models.ReleaseSubscription{ID: id, Title: strptr("The Kettles")}}
 	s := newTestService(st, &subMail{}, true)
 
 	token, err := SignUnsubscribeToken("secret", id)

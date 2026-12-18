@@ -17,7 +17,7 @@ function bind(over = {}) {
     let pos = { currentTime: 1830, duration: 6000, rate: 1 };
     const session = over.session || fakeSession();
     const ms = bindMediaSession({
-        session, Metadata: Meta, title: 'Silo S01E02', artwork: 'https://x/p.jpg',
+        session, Metadata: Meta, title: 'Cistern S01E02', artwork: 'https://x/p.jpg',
         onPlay: () => calls.push('play'), onPause: () => calls.push('pause'),
         onSeekTo: (t) => calls.push('seek:' + t), getPosition: () => pos,
     });
@@ -26,7 +26,7 @@ function bind(over = {}) {
 
 test('the lock screen gets the film, not the page', () => {
     const h = bind();
-    assert.equal(h.session.metadata.title, 'Silo S01E02');
+    assert.equal(h.session.metadata.title, 'Cistern S01E02');
     assert.deepEqual(h.session.metadata.artwork, [{ src: 'https://x/p.jpg' }]);
 });
 

@@ -133,11 +133,11 @@ func TestSubscribeAccepted(t *testing.T) {
 		added: true,
 		subscribed: &models.ReleaseSubscription{
 			ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindSeason,
-			VideoID: "tt1190634", Season: &season, State: models.ReleaseSubscriptionStatePendingBaseline, Enabled: true,
+			VideoID: "tt9000001", Season: &season, State: models.ReleaseSubscriptionStatePendingBaseline, Enabled: true,
 		},
 	}
 	w := do(t, svc, http.MethodPost, "/discover/subscriptions",
-		`{"kind":"season","video_id":"tt1190634","season":3,"source":"discover_season"}`)
+		`{"kind":"season","video_id":"tt9000001","season":3,"source":"discover_season"}`)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200 (%s)", w.Code, w.Body.String())
@@ -152,7 +152,7 @@ func TestSubscribeAccepted(t *testing.T) {
 	if !ok {
 		t.Fatalf("no item in response: %s", w.Body.String())
 	}
-	if item["kind"] != "season" || item["video_id"] != "tt1190634" || item["season"] != float64(3) {
+	if item["kind"] != "season" || item["video_id"] != "tt9000001" || item["season"] != float64(3) {
 		t.Errorf("item: got %v", item)
 	}
 	if svc.lastRequest.Source != "discover_season" {
@@ -176,7 +176,7 @@ func TestSubscribeRefusals(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := do(t, &fakeService{subscribeErr: tt.err}, http.MethodPost, "/discover/subscriptions",
-				`{"kind":"movie","video_id":"tt0111161"}`)
+				`{"kind":"movie","video_id":"tt9000002"}`)
 			if w.Code != tt.wantCode {
 				t.Fatalf("status: got %d, want %d (%s)", w.Code, tt.wantCode, w.Body.String())
 			}
@@ -217,7 +217,7 @@ func TestJSONRoutesRequireAuth(t *testing.T) {
 
 func TestUnsubscribeSeasonCarriesTheSeason(t *testing.T) {
 	svc := &fakeService{removed: true}
-	w := do(t, svc, http.MethodDelete, "/discover/subscriptions/season/tt1190634?season=3", "")
+	w := do(t, svc, http.MethodDelete, "/discover/subscriptions/season/tt9000001?season=3", "")
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200 (%s)", w.Code, w.Body.String())
@@ -225,14 +225,14 @@ func TestUnsubscribeSeasonCarriesTheSeason(t *testing.T) {
 	if decode(t, w)["removed"] != true {
 		t.Error("removed flag missing")
 	}
-	if svc.lastRequest.Kind != "season" || svc.lastRequest.VideoID != "tt1190634" || svc.lastRequest.Season != 3 {
+	if svc.lastRequest.Kind != "season" || svc.lastRequest.VideoID != "tt9000001" || svc.lastRequest.Season != 3 {
 		t.Errorf("request: got %+v", svc.lastRequest)
 	}
 }
 
 func TestUnsubscribeMovieHasNoSeason(t *testing.T) {
 	svc := &fakeService{removed: true}
-	do(t, svc, http.MethodDelete, "/discover/subscriptions/movie/tt0111161", "")
+	do(t, svc, http.MethodDelete, "/discover/subscriptions/movie/tt9000002", "")
 	if svc.lastRequest.Season != 0 {
 		t.Errorf("season: got %d, want 0", svc.lastRequest.Season)
 	}
@@ -253,10 +253,10 @@ func TestUnsubscribeRejectsNonNumericSeason(t *testing.T) {
 // subscription, keyed by content.
 func TestListIDs(t *testing.T) {
 	season := int16(3)
-	title := "The Boys"
+	title := "The Kettles"
 	svc := &fakeService{list: []models.ReleaseSubscription{
-		{ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindSeason, VideoID: "tt1190634", Season: &season, Title: &title, Enabled: true, State: models.ReleaseSubscriptionStateActive},
-		{ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt0111161", Enabled: false, State: models.ReleaseSubscriptionStateActive},
+		{ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindSeason, VideoID: "tt9000001", Season: &season, Title: &title, Enabled: true, State: models.ReleaseSubscriptionStateActive},
+		{ID: uuid.NewV4(), Kind: models.ReleaseSubscriptionKindMovie, VideoID: "tt9000002", Enabled: false, State: models.ReleaseSubscriptionStateActive},
 	}}
 	w := do(t, svc, http.MethodGet, "/discover/subscriptions/ids", "")
 	if w.Code != http.StatusOK {
@@ -271,7 +271,7 @@ func TestListIDs(t *testing.T) {
 		t.Errorf("count: got %v, want 2", body["count"])
 	}
 	first, _ := items[0].(map[string]any)
-	if first["season"] != float64(3) || first["title"] != "The Boys" {
+	if first["season"] != float64(3) || first["title"] != "The Kettles" {
 		t.Errorf("first item: %v", first)
 	}
 	// A movie carries no season at all rather than a zero the client would

@@ -101,20 +101,20 @@ func TestAdultBareKeywords(t *testing.T) {
 		{"巨大肉棒中出特辑", true},
 		{"ASMR 耳舐め 2026", true},
 		// Substring guards: cock/tit/boob inside ordinary words must not fire.
-		{"Cocktail.1988.1080p.BluRay", false},
-		{"Peacock.S01E01.720p", false},
-		{"Titanic.1997.2160p", false},
-		{"Booba.S02.Cartoon.WEBRip", false},
-		{"Milford.Graves.Full.Mantis.2018", false},
+		{"Cocktail.Harbor.1988.1080p.BluRay", false},
+		{"Peacock.Orchard.S01E01.720p", false},
+		{"Titanium.Orchard.1997.2160p", false},
+		{"Boobook.Garden.S02.Cartoon.WEBRip", false},
+		{"Milford.Glass.Orchard.2018", false},
 		// Standalone-token guards (review 2026-08-18): mainstream releases
 		// where the bare word IS the token — the reason fuck*/cock left the
 		// single-hit tier and slut* narrowed to sluts?/slutty.
-		{"SVT.Slutspel.2026.S01E01.1080p.WEB", false},   // Swedish "playoffs"
-		{"Slutet.2020.SWEDiSH.1080p.WEB", false},        // Swedish "the end"
-		{"Fucking.Amal.1998.1080p.BluRay", false},       // Show Me Love
-		{"Zero.Fucks.Given.2021.1080p.WEB", false},      // Rien à foutre
-		{"Tristram.Shandy.A.Cock.and.Bull.Story.2005.720p", false},
-		{"Cock.2022.Stage.Play.1080p", false},
+		{"SVT.Slutspel.2026.S01E01.1080p.WEB", false},      // Swedish "playoffs"
+		{"Slutet.vid.Havet.2020.SWEDiSH.1080p.WEB", false}, // Swedish "the end"
+		{"Fucking.Norrvik.1998.1080p.BluRay", false},       // Swedish town name
+		{"Zero.Fucks.Left.2021.1080p.WEB", false},          // idiom as a title
+		{"Glass.Orchard.A.Cock.and.Bull.Tale.2005.720p", false},
+		{"Cock.and.Hen.2022.Stage.Play.1080p", false},
 	}
 	for _, c := range cases {
 		ti, err := Parse(&TorrentInfo{}, c.name)
@@ -173,9 +173,9 @@ func TestSkiplist20260907Sport(t *testing.T) {
 		{"Euro.2028.Qualifiers", true},
 		{"Champions_League_2026_Final", true},
 		// "vs" without the dotted fixture date is a film, not a match.
-		{"Kramer vs Kramer 1979", false},
-		{"Alien vs Predator 2004", false},
-		{"Freddy.vs.Jason.2003.1080p", false},
+		{"Harlow vs Harlow 1979", false},
+		{"Robot vs Kraken 2004", false},
+		{"Teddy.vs.Mason.2003.1080p", false},
 	}
 	for _, c := range cases {
 		ti, err := Parse(&TorrentInfo{}, c.name)
@@ -207,8 +207,8 @@ func TestSkiplist20260907AdultStudios(t *testing.T) {
 		{"sorefordays.26.09.01.scene", true, "sorefordays"},
 		{"nyap2p.com collection", true, "nyap2p"},
 		// Substring guards.
-		{"The.Hidden.Fortress.1958.Criterion", false, ""},
-		{"Twilight.Zone.S01E01.1959", false, ""},
+		{"The.Hidden.Orchard.1958.Criterion", false, ""},
+		{"Lantern.Zone.S01E01.1959", false, ""},
 	}
 	for _, c := range cases {
 		ti, err := Parse(&TorrentInfo{}, c.name)
@@ -237,10 +237,10 @@ func TestSkiplist20260907AdultCJK(t *testing.T) {
 		{"美乳人妻自拍", true},
 		{"口交特辑", true},
 		{"人妻 2026 collection", true},
-		// 偷情 is the CN release title of "Closer" (2004) — deliberately
+		// 偷情 is the CN release title of a mainstream 2004 drama — deliberately
 		// NOT a marker.
-		{"Closer.2004.偷情.1080p.BluRay", false},
-		{"偷情 Closer 2004", false},
+		{"Orchard.2004.偷情.1080p.BluRay", false},
+		{"偷情 Orchard 2004", false},
 	}
 	for _, c := range cases {
 		ti, err := Parse(&TorrentInfo{}, c.name)
@@ -347,8 +347,8 @@ func TestSkiplist20261106(t *testing.T) {
 		{"Sample.Movie.chaturbaters.2019", false, false},
 		{"Sample.Movie.Playground.2019.1080p", false, false},
 		{"Digital.Sample.2020.1080p", false, false},
-		{"Girlfriends.S01E01.1080p", false, false},
-		{"Friends.S01E01.1080p", false, false},
+		{"Girlfriends.Abroad.S01E01.1080p", false, false},
+		{"Friends.Ashore.S01E01.1080p", false, false},
 		{"Sample.Films.Collection.2020", false, false},
 		{"Domestic.Zone.2020", false, false},
 		{"Music.Academy.2020", false, false},

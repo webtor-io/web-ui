@@ -1,9 +1,9 @@
 {
-  "input": "Zeta.Gundam.-.ep.03.-.Inside.the.Capsule.mkv",
+  "input": "Zeta.Orbiter.-.ep.03.-.Inside.the.Lantern.mkv",
   "want": {
-    "title": "Zeta Gundam",
+    "title": "Zeta Orbiter",
     "episode": 3,
     "container": "mkv",
-    "extra": "Inside the Capsule"
+    "extra": "Inside the Lantern"
   }
 }

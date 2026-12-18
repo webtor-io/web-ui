@@ -1,7 +1,7 @@
 {
-  "input": "Star.Wars.Episode.IV.A.New.Hope.1977.mkv",
+  "input": "Copper.Kites.Episode.IV.A.New.Dawn.1977.mkv",
   "want": {
-    "title": "Star Wars Episode IV A New Hope",
+    "title": "Copper Kites Episode IV A New Dawn",
     "year": 1977,
     "container": "mkv"
   }

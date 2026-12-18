@@ -1,12 +1,12 @@
 {
-  "input": "Two and a Half Men S12E01 HDTV x264 REPACK-LOL [eztv]",
+  "input": "Three and a Half Kites S12E01 HDTV x264 REPACK-LOL [grpzv]",
   "want": {
-    "title": "Two and a Half Men",
+    "title": "Three and a Half Kites",
     "season": 12,
     "episode": 1,
     "quality": "HDTV",
     "codec": "x264",
-    "group": "LOL [eztv]",
+    "group": "LOL [grpzv]",
     "repack": true
   }
 }

@@ -1,7 +1,7 @@
 {
-  "input": "Anna.Karenina.02.-.Seriya.mkv",
+  "input": "Vera.Lavrova.02.-.Seriya.mkv",
   "want": {
-    "title": "Anna Karenina",
+    "title": "Vera Lavrova",
     "episode": 2,
     "container": "mkv",
     "extra": "Seriya"

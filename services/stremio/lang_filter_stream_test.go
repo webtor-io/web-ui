@@ -22,8 +22,8 @@ func hashes(streams []StreamItem) []string {
 // TitleAliases, so Catalan matches nothing, ever).
 func TestFilterStreamsByLanguageKeepsEverythingWithoutAUsableLanguage(t *testing.T) {
 	streams := []StreamItem{
-		stream("aa", "The.Boys.S03E05.1080p"),
-		stream("bb", "The.Boys.S03E05\n🇷🇺 Русский"),
+		stream("aa", "The.Kettles.S03E05.1080p"),
+		stream("bb", "The.Kettles.S03E05\n🇷🇺 Русский"),
 	}
 	for _, c := range []struct {
 		name string
@@ -49,8 +49,8 @@ func TestFilterStreamsByLanguageKeepsEverythingWithoutAUsableLanguage(t *testing
 // title, the filter still filters.
 func TestFilterStreamsByLanguageFiltersOnADetectableLanguage(t *testing.T) {
 	streams := []StreamItem{
-		stream("aa", "The.Boys.S03E05\n🇷🇺 Русский"),
-		stream("bb", "The.Boys.S03E05\n🇬🇧 English"),
+		stream("aa", "The.Kettles.S03E05\n🇷🇺 Русский"),
+		stream("bb", "The.Kettles.S03E05\n🇬🇧 English"),
 		{InfoHash: "cc", Name: "Webtor", Title: "Anything at all",
 			BehaviorHints: &StreamBehaviorHints{BingeGroup: libraryBingeGroupPrefix + "x"}},
 	}
@@ -68,27 +68,27 @@ func TestFilterStreamsByLanguageFiltersOnADetectableLanguage(t *testing.T) {
 // reads, Cyrillic, or a flag it cannot read -- is not untagged.
 func TestEnglishKeepsUntaggedReleases(t *testing.T) {
 	streams := []StreamItem{
-		stream("aa", "The.Boys.S03E05.1080p.WEB\n👤 330 💾 1.2 GB ⚙️ ThePirateBay"),
-		stream("bb", "The.Boys.S03E05\n🇬🇧 / 🇮🇹"),
-		stream("cc", "The.Boys.S03E05\n🇷🇺 Русский"),
-		stream("dd", "Пацаны S03E05 1080p"),
-		stream("ee", "The.Boys.S03E05.1080p\nDual Audio / 🇲🇽"),
-		stream("ff", "The.Boys.S03E05.1080p\n🇵🇹"),
-		stream("gg", "The.Boys.S03E05.iTA.1080p"),
-		{InfoHash: "hh", Name: "Torrentio\n🇸🇰", Title: "The.Boys.S03E05.1080p"},
+		stream("aa", "The.Kettles.S03E05.1080p.WEB\n👤 330 💾 1.2 GB ⚙️ SourceA"),
+		stream("bb", "The.Kettles.S03E05\n🇬🇧 / 🇮🇹"),
+		stream("cc", "The.Kettles.S03E05\n🇷🇺 Русский"),
+		stream("dd", "Чайники S03E05 1080p"),
+		stream("ee", "The.Kettles.S03E05.1080p\nDual Audio / 🇲🇽"),
+		stream("ff", "The.Kettles.S03E05.1080p\n🇵🇹"),
+		stream("gg", "The.Kettles.S03E05.iTA.1080p"),
+		{InfoHash: "hh", Name: "Torrentio\n🇸🇰", Title: "The.Kettles.S03E05.1080p"},
 		// Scripts the table has no row for are a tag of their own.
 		stream("ii", "[Group] ザ・ボーイズ 05 [1080p]"),
-		stream("jj", "The.Boys.S03E05 더 보이즈 1080p"),
+		stream("jj", "The.Kettles.S03E05 더 케틀즈 1080p"),
 		// Description is the protocol's successor of Title: an addon that
 		// sends only it is read from it.
-		{InfoHash: "kk", Name: "AddonX\n1080p", Description: "The.Boys.S03E05.iTA\n🇮🇹"},
-		{InfoHash: "ll", Name: "AddonX\n1080p", Description: "The.Boys.S03E05.1080p.WEB"},
+		{InfoHash: "kk", Name: "AddonX\n1080p", Description: "The.Kettles.S03E05.iTA\n🇮🇹"},
+		{InfoHash: "ll", Name: "AddonX\n1080p", Description: "The.Kettles.S03E05.1080p.WEB"},
 		// Latino has no row of the settings list, so it is no language
 		// here, but it is a tag (the client table's Latino row).
-		stream("mm", "The.Boys.S03E05.1080p.LATINO.WEB-DL"),
+		stream("mm", "The.Kettles.S03E05.1080p.LATINO.WEB-DL"),
 		// A no-break space before a tag still splits it off.
-		stream("nn", "The.Boys.S03E05.1080p\u00a0ITA"),
-		stream("oo", "The.Boys.S03E05.1080p\ufeffITA"),
+		stream("nn", "The.Kettles.S03E05.1080p\u00a0ITA"),
+		stream("oo", "The.Kettles.S03E05.1080p\ufeffITA"),
 	}
 	got := hashes(filterStreamsByLanguage(streams, LanguageByCode("en")))
 	if len(got) != 3 || got[0] != "aa" || got[1] != "bb" || got[2] != "ll" {
@@ -106,8 +106,8 @@ func TestEnglishKeepsUntaggedReleases(t *testing.T) {
 // tag in Description (or Name) must not switch it off for a Cyrillic Title.
 func TestFieldsAreReadOnTheirOwn(t *testing.T) {
 	streams := []StreamItem{
-		{InfoHash: "aa", Name: "AddonX", Title: "Пацаны S03E05 1080p", Description: "Audio: ENG"},
-		{InfoHash: "bb", Name: "AddonX\n🇬🇧", Title: "Пацаны S03E05 1080p"},
+		{InfoHash: "aa", Name: "AddonX", Title: "Чайники S03E05 1080p", Description: "Audio: ENG"},
+		{InfoHash: "bb", Name: "AddonX\n🇬🇧", Title: "Чайники S03E05 1080p"},
 	}
 	if got := hashes(filterStreamsByLanguage(streams, LanguageByCode("ru"))); len(got) != 2 {
 		t.Errorf("ru kept %v, want [aa bb]", got)

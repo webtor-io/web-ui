@@ -585,6 +585,22 @@ func TestDemoMenu(t *testing.T) {
 	}
 }
 
+// No example (no DEMO_EXAMPLES, no DEMO_MAGNET): no demo at all, the row's
+// other links as they are.
+func TestNoDemoWithoutExamples(t *testing.T) {
+	out := renderIndexMainWith(t, nil, template.FuncMap{
+		"demoExamples": func() []common.DemoExample { return nil },
+	}, map[string]interface{}{"Data": &indexData{Instruction: "instr"}})
+	for _, s := range []string{"try-demo", "home.tryDemo", "data-demo-menu", `name="autoplay"`} {
+		if strings.Contains(out, s) {
+			t.Errorf("%s rendered without an example", s)
+		}
+	}
+	if !strings.Contains(out, `href="/speedtest"`) {
+		t.Error("the speed test link went with the demo")
+	}
+}
+
 // More than one example is a split button (owner, 2026-12-16): the main part
 // plays the torrent example at once -- the first item of kind torrent, else
 // the first item -- and the arrow beside it opens the menu of every example,

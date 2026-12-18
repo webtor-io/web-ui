@@ -178,7 +178,7 @@ func TestCallTool(t *testing.T) {
 			name, tool, arguments, status string
 			wantErr                       bool
 		}{
-			{"with_leading_text", "return_candidates", `{"candidates":[{"title":"Вот это драма","year":2026}]}`, "completed", false},
+			{"with_leading_text", "return_candidates", `{"candidates":[{"title":"Медный кит","year":2026}]}`, "completed", false},
 			{"wrong_tool", "other_tool", `{}`, "completed", true},
 			{"no_tool", "", `{}`, "completed", true},
 			{"invalid_arguments", "return_candidates", `{"candidates":`, "completed", true},

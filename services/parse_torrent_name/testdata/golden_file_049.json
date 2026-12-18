@@ -1,7 +1,7 @@
 {
-  "input": "One Shot [2014] DVDRip XViD-ViCKY",
+  "input": "One Pass [2014] DVDRip XViD-ViCKY",
   "want": {
-    "title": "One Shot",
+    "title": "One Pass",
     "year": 2014,
     "quality": "DVDRip",
     "codec": "xvid",
