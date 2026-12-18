@@ -123,24 +123,31 @@ type TorrentStatus struct {
 	// vaultedAt: when Vault saved the resource (nil: not known) --
 	// statusview.Torrent.VaultedOn, a link's "Vault copy of <date>".
 	vaultedAt *time.Time
-	// vaultRead: the page's status is the Vault database's answer
-	// (prepareInitialStatus), not the idle of a read that failed or of no
-	// Vault -- GetData.VaultStored says nothing then.
-	vaultRead bool
+	// vaultRow is the Vault database's word on the resource as it is,
+	// whoever the viewer (resolveVaultState's state: vaulted, vaulting or
+	// idle) -- the page's status (prepareInitialStatus) shows it only to a
+	// viewer with a pledge of their own (vaultShown). "" when nothing was
+	// read: a read that failed, or no Vault -- GetData.VaultStored says
+	// nothing then.
+	vaultRow string
+	// kept: the file is whole on our side for good -- a copy stored, shown
+	// to a viewer without a pledge as the cache's (keptWhole;
+	// statusview.Torrent.Kept).
+	kept bool
 }
 
 // VaultStored is Umami's `stored` on the page's Save to Vault events
 // (vault-clicked, vault-clicked-anonymous, vault-store-confirmed;
 // docs/analytics.md): "1" when the page's Vault read found the resource
-// stored or being saved -- the badge next to the button said "Stored in
-// Vault" or "Saving N%" -- "0" when not, "" when nothing was read. The read
-// is the status badge's, every viewer's, anonymous ones included: no read of
-// its own.
+// stored or being saved, "0" when not, "" when nothing was read. The
+// resource's fact, whoever the viewer: the badge says it only to one with a
+// pledge of their own (vaultShown). The read is the status badge's, every
+// viewer's, anonymous ones included: no read of its own.
 func (d *GetData) VaultStored() string {
 	switch st := d.TorrentStatus; {
-	case st == nil || !st.vaultRead:
+	case st == nil || st.vaultRow == "":
 		return ""
-	case st.State == "vaulted" || st.State == "vaulting":
+	case st.vaultRow == "vaulted" || st.vaultRow == "vaulting":
 		return "1"
 	}
 	return "0"
@@ -548,6 +555,40 @@ func resolveVaultState(dbResource *vaultModels.Resource, apiResource *vault.Reso
 	}
 }
 
+// vaultShown is Vault's word on a resource as this viewer is shown it: all
+// of it to a viewer with a pledge of their own on it (mine: a pledge row,
+// funded or not -- the library's Vault mark and "Saved to Vault" ask the
+// same), and to anyone else only that a copy is stored (the row vaulted, or
+// the Vault API's transfer completed), as the file whole in our cache
+// (owner, 2026-12-18). Vault is per-user storage deduplicated per resource:
+// "Stored in Vault", Vault's node and "Saving N%" shown to a stranger read
+// as one user's files shared with everyone. The bytes still come from the
+// copy (rest-api's ~v) -- to this viewer it is our cache. A transfer under
+// way, queued or failed is nothing to them: the seeder's word, as if nobody
+// had pledged.
+//
+// It returns what resolveStatus (statsWatch.status) is to read -- the row
+// and the transfer, nil for a viewer without a pledge -- and kept: the
+// status is the file whole on our side for good (keptWhole), whatever the
+// seeder or the source says.
+func vaultShown(db *vaultModels.Resource, apiRes *vault.Resource, mine bool) (*vaultModels.Resource, *vault.Resource, bool) {
+	if mine {
+		return db, apiRes, false
+	}
+	return nil, nil, resolveVaultState(db, apiRes).State == "vaulted"
+}
+
+// keptWhole is t as a file whole on our side for good (vaultShown's kept):
+// the cache's "cached", 100%, with nothing of the seeder's swarm or
+// verdicts, as Vault's "vaulted" has none (resolveStatus) -- and nothing of
+// Vault either, its date included. A link keeps its source (host, word) and
+// rest-api's link; the view does not let them outrank the copy
+// (statusview.Torrent.Kept).
+func (t *TorrentStatus) keptWhole() *TorrentStatus {
+	return &TorrentStatus{State: "cached", Progress: 100, kept: true,
+		link: t.link, host: t.host, sourceState: t.sourceState, restLink: t.restLink}
+}
+
 func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 	if stats == nil {
 		return &TorrentStatus{State: "idle"}
@@ -572,16 +613,24 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 }
 
 // prepareInitialStatus computes the initial status for SSR (vault DB only, no
-// SSE connection). A link's carries its source's host (link, rest-api's; nil:
-// none) and its copy's state, Vault's word as a torrent's (url-import Э3).
-func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string, link *api.ResourceLink) *TorrentStatus {
+// SSE connection), as user is shown it (vaultShown: their pledge is read
+// only when there is a row and they are signed in). A link's carries its
+// source's host (link, rest-api's; nil: none) and its copy's state, Vault's
+// word as a torrent's (url-import Э3).
+func (s *Handler) prepareInitialStatus(ctx context.Context, user *auth.User, resourceID string, link *api.ResourceLink) *TorrentStatus {
 	st := &TorrentStatus{State: "idle"}
 	if s.statusVault != nil {
 		if db, err := s.statusVault.GetResource(ctx, resourceID); err != nil {
 			log.WithError(err).Warn("failed to get vault resource for initial status")
 		} else {
-			st = resolveStatus(db, nil, nil)
-			st.vaultRead = true
+			var own ownPledge
+			own.read(ctx, s.statusVault, user, db)
+			row, _, kept := vaultShown(db, nil, own.mine)
+			st = resolveStatus(row, nil, nil)
+			if kept {
+				st = st.keptWhole()
+			}
+			st.vaultRow = resolveVaultState(db, nil).State
 		}
 	}
 	if links.Is(resourceID) {
@@ -716,6 +765,9 @@ type viewEnv struct {
 	loc      *goi18n.Localizer
 	tier     string
 	signedIn bool
+	// user is the viewer, whose own pledge decides what of Vault the status
+	// shows them (vaultShown, ownPledge); never nil from viewEnv().
+	user *auth.User
 	// claimCap is the cap in the viewer's own claims, Mbps; 0 — none.
 	claimCap float64
 	offers   statusview.Offers
@@ -737,11 +789,13 @@ type viewEnv struct {
 }
 
 func (s *Handler) viewEnv(c *gin.Context, claims *api.Claims) *viewEnv {
+	user := auth.GetUserFromContext(c)
 	e := &viewEnv{
 		lang:     i18n.GetLang(c),
 		loc:      i18n.GetLocalizer(c),
 		tier:     uclaims.GetFromContext(c).GetContext().GetTier().GetName(),
-		signedIn: auth.GetUserFromContext(c).HasAuth(),
+		signedIn: user.HasAuth(),
+		user:     user,
 	}
 	// Only a real catalog: a nil *offer.Service in the interface would be
 	// a non-nil Offers.
@@ -893,6 +947,7 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		SourceState:       t.sourceState,
 		Clip:              t.restLink != nil && t.restLink.Kind == api.LinkKindClip,
 		Strong:            t.restLink != nil && t.restLink.Strong,
+		Kept:              t.kept,
 	}
 	// ISO, as chargeDate: one format every locale reads the same way.
 	if t.vaultedAt != nil {
@@ -1049,11 +1104,50 @@ func debugPieces(pattern string) (fill, active []byte, total int) {
 }
 
 // statusVault is what the status reads from Vault (*vault.Vault): the
-// resource's row in the database, and the Vault API's transfer for a funded
-// one.
+// resource's row in the database, the Vault API's transfer for a funded
+// one, and the viewer's own pledge on it (ownPledge).
 type statusVault interface {
 	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
 	GetVaultAPIResource(ctx context.Context, resourceID string) (*vault.Resource, error)
+	GetPledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource) (*vaultModels.Pledge, error)
+}
+
+// ownPledge is whether the viewer has a pledge of their own on the resource
+// (vaultShown's mine), as the status knows it. Read only for a signed-in
+// viewer of a resource with a Vault row -- anonymous viewers never have one,
+// and with no row there is nothing of Vault to show -- and then again only
+// when the row changed the way a pledge changes it: it appeared, or its
+// funded_vp moved (CreatePledge adds the pledge's amount, RemovePledge takes
+// it off). Not every tick: the Vault reads every 2 s were most of the
+// status's load on the database's pool of five (vaultPollTicks). A read
+// that fails keeps the last answer -- not mine, before any: Vault's states
+// are never shown on a failure -- and is tried again at the next Vault read.
+type ownPledge struct {
+	mine bool
+	// readAt is the row's funded_vp at the last read that answered; nil
+	// before one, and once the row is gone.
+	readAt *float64
+}
+
+// read asks for the viewer's pledge on row when it is due (ownPledge),
+// bounded as a Vault read.
+func (o *ownPledge) read(ctx context.Context, v statusVault, user *auth.User, row *vaultModels.Resource) {
+	if row == nil {
+		o.readAt = nil
+		return
+	}
+	if user == nil || !user.HasAuth() || (o.readAt != nil && *o.readAt == row.FundedVP) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, vaultReadTimeout)
+	defer cancel()
+	p, err := v.GetPledge(ctx, user, row)
+	if err != nil {
+		log.WithError(err).WithField("resourceID", row.ResourceID).WithField("mine", o.mine).Warn("failed to get the viewer's pledge for status")
+		return
+	}
+	at := row.FundedVP
+	o.mine, o.readAt = p != nil, &at
 }
 
 // firstStatusWait caps how long the stream's first message waits for the
@@ -1078,10 +1172,13 @@ const (
 // read. Otherwise the torrent changes only when someone else pledges, and a
 // tab stays open for hours (p99 4.3 h, 2026-10-02): every 2 s that was most
 // of the database's reads. Vaulted is final on this page (the stream stays
-// open only for the viewer's link): far less often still.
-func vaultPollTicks(db *vaultModels.Resource, signedIn bool) int {
+// open only for the viewer's link): far less often still -- but for a
+// signed-in viewer without a pledge of their own (mine), who is shown the
+// copy as the cache (vaultShown) and whose pledge turns it into "Stored in
+// Vault": a click away, as on any other resource.
+func vaultPollTicks(db *vaultModels.Resource, signedIn, mine bool) int {
 	switch {
-	case db != nil && db.Vaulted:
+	case db != nil && db.Vaulted && (mine || !signedIn):
 		return vaultedPollEvery
 	case db != nil && db.Funded, signedIn:
 		return vaultPollEvery
@@ -1128,16 +1225,21 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 
 	var lastDBResource *vaultModels.Resource
 	var lastAPIResource *vault.Resource
+	// own: whether the viewer has a pledge of their own on it -- what of
+	// Vault they are shown (vaultShown).
+	var own ownPledge
 	// Fetch vault state before first send to avoid idle→vaulted flicker.
 	// A link's too: its copy (url-import Э3), whatever LINK_VAULT says.
 	vaultOn := s.statusVault != nil
 	if vaultOn {
 		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
+		own.read(ctx, s.statusVault, env.user, lastDBResource)
 	}
 	// A link whose copy Vault holds plays from the copy (~v): its source is
 	// not asked about. link-seeder's stats stream checks the source on open,
 	// and a source that is gone was refused and logged on every view of the
-	// page (url-import Э3 stage test, 2026-12-11).
+	// page (url-import Э3 stage test, 2026-12-11). The copy serves whoever
+	// reads the link, with a pledge or without.
 	copyStored := linkCopyStored(resourceID, lastDBResource)
 	stats := newStatsWatch(resourceID, func(ctx context.Context) statsConn {
 		return s.tryConnectStats(ctx, claims, resourceID, env.file, copyStored)
@@ -1175,11 +1277,13 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		if !stats.answered && now.Sub(started) < firstStatusWait {
 			return true
 		}
-		status := stats.status(lastDBResource, lastAPIResource, now)
+		status := stats.shown(lastDBResource, lastAPIResource, own.mine, now)
 		status.settling = status.settling && !env.hold.Moved()
 		env.present(status, env.viewer(sess, now), env.last(sess, now), sizeBytes, 0, now)
 		// A vaulted torrent's page stream stays open for the viewer's own
-		// link; once that link cannot come, nothing is left to say.
+		// link; once that link cannot come, nothing is left to say. Not a
+		// copy shown as the cache (vaultShown): no cached torrent's stream
+		// ever ends.
 		if env.withView && status.State == "vaulted" && sess.dead() {
 			status.Final = true
 		}
@@ -1241,8 +1345,9 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		case <-ticker.C:
 
 			vaultTick++
-			if vaultOn && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
+			if vaultOn && vaultTick%vaultPollTicks(lastDBResource, env.signedIn, own.mine) == 0 {
 				lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, lastDBResource, lastAPIResource)
+				own.read(ctx, s.statusVault, env.user, lastDBResource)
 			}
 
 			stats.tick(time.Now())

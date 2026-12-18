@@ -28,6 +28,67 @@ the 7-day transfer timeout (`VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD`) still ends
 in the reaper's letter. Review with `?debug_status=vault_waiting` /
 `?debug_status=vault_failed` on any resource page (dev-only).
 
+## Who is shown Vault's states (owner, 2026-12-18)
+
+Every Vault state on this page — the states above, `vaulting*`,
+`vaulted*`, a link's `link_*`, the Vault node, the purple bar and link,
+the hints ("returns your points"), "Vault copy of <date>" — is shown only
+to a viewer with a pledge of their own on the resource: a `vault.pledge`
+row of theirs, funded or not (`vault.GetPledge`, the same rule as the
+library's Vault mark and "Saved to Vault"). Vault is per-user storage,
+deduplicated per resource, and "Stored in Vault" in front of a stranger read
+as Webtor sharing one user's files with everyone. This reverses, for the
+status, the badge part of "Stored by other people's pledges" (owner
+2026-12-13, `docs/vault.md`). One function decides it, `vaultShown` (row,
+transfer, mine), for the first render (`prepareInitialStatus`, with the
+viewer), the page's stream and the dashboard's stream alike
+(`statsWatch.shown`); it is not a flag per surface.
+
+Anyone else (anonymous, or signed in without a pledge) is shown:
+
+| Vault's word | Shown as |
+|---|---|
+| stored: the row `vaulted`, or the Vault API's transfer completed | the file whole in our cache (`keptWhole`): state `cached`, 100% — badge "Cached" / "В кэше" (green check), "Cache ✓ ▸ You" while they download, the cached plan box ("The whole file is already with us."), the details' cache row "100%", "what we have downloaded so far". No Vault word, no purple, no date, no "i" |
+| funded, not stored: `vaulting` (queued or under way), `vault_failed`, `vault_waiting`, `vault_missing` | nothing of Vault: the seeder's own status (caching N%, the swarm, no seeders, pieces missing…), exactly what it would be had nobody pledged |
+
+The bytes still come from Vault — dedup and serving do not change: rest-api
+adds `~v` and the seeder answers with its redirect as before; to this viewer
+it is our cache. A link whose copy is stored (`linkCopyStored`) still does
+not open link-seeder's stats: the copy serves this viewer too. Its status is
+the same "cached", with `statusview.Torrent.Kept` saying the file is whole on
+our side for good, whatever the source says or keeps: the cache is drawn for
+a clip without a strong ETag (`keepsNothing` is false), a source's refusal
+(frames of a stream opened before the copy) does not outrank it, the plan box
+is the whole file's (`cached_tier`, not "up to"), and the details' row is the
+torrent cache's "what we have downloaded so far", not "kept for no more than
+a day" (`details.linkCacheSub`, false for a copy).
+
+On the wire `state`, `progress`, `view` and `badge` carry what the viewer is
+shown; `View.Playing` and `View.Resting` follow, built from the same
+`Torrent`. `final` and the end of the stream follow it too: a copy shown as
+the cache never ends its stream, as no cached torrent's does — "vaulted"
+ends the pledger's dashboard row and their page's stream once their link
+cannot come, as before. The pledger's status does not change at all. What
+stays the resource's fact whoever looks: Umami's `stored`
+(`GetData.VaultStored`, the row as read, `TorrentStatus.vaultRow`;
+`docs/analytics.md`), and the dev-only `?debug_status=` preview, which draws
+the state it is asked for. The first render of a stored resource reads
+"Cached" at once rather than the "checking" of a torrent nobody stored: the
+row says it is whole, and the stream's first message says the same.
+
+**The pledge read** (`ownPledge`). Anonymous viewers never have a pledge: no
+query. Neither is there one without a Vault row (most resources). Otherwise
+the first render reads it once, and the stream reads it at its open and
+again only when the row changed the way a pledge changes it: it appeared,
+or its `funded_vp` moved (`CreatePledge` adds the pledge's amount,
+`RemovePledge` takes it off) — never on every Vault read: the 2 s reads were
+most of the status's load on the database's pool of five (below, "Vault").
+A read that fails shows no Vault: at the open the viewer reads as without a
+pledge (a Warn line with the resource and the last answer, nothing on the
+page), later the last answer stays; either way it is tried again at the next
+Vault read. A failed pledge read never touches the row: `readVault` keeps
+the last one, so nothing reads a failure as "no Vault row".
+
 ## Chain or badge (2026-09-25)
 
 The chain is drawn only while something moves — the swarm sends to the
@@ -549,7 +610,8 @@ another viewer's read with this one absent is `idle_torrent`, the badge.
 read (both false), the cache is drawn as for any link. A strong clip and a
 file keep the cache. Once Vault keeps the clip's copy (`vaulted`, pledges of
 such clips since 2026-12-11) the viewer reads the copy: Vault's node and its
-details row, as for any link (`keepsNothing` is false there); while it is
+details row, as for any link (`keepsNothing` is false there) — the cache's
+whole file to a viewer without a pledge (`Torrent.Kept`); while it is
 being copied, or the copy failed, the chain stays "Source ▸ You". Review: `?debug_status=caching&link=1&clip=1&rate=3000000&user_rate=1000000`.
 
 `statsWatch` for a link: no `judgeSwarm`; the stream is reopened at any progress
@@ -594,7 +656,9 @@ time, because the new web-ui reads its 404 as `status_unknown`.
 ### A link's copy in Vault (url-import Э3)
 
 A link pledged to Vault (`LINK_VAULT`, docs/vault.md "Links (url-import Э3)")
-has Vault's states, and they come before the source's, as a torrent's do
+has Vault's states for its pledgers — anyone else is shown a stored copy as
+the cache and nothing of a copy being made ("Who is shown Vault's states")
+— and they come before the source's, as a torrent's do
 (`statusview.linkCopyKey`): link-seeder's frames read the source without `~v`
 and say `gone` for a file the source removed, while the copy plays. Once the
 copy is stored (`vault.resource.vaulted` at the stream's start,
@@ -1024,13 +1088,18 @@ under the piece bar.
 - **Vault.** `vaulted` no longer ends the resource page's stream (it still
   ends the dashboard's): vaulted content is served through thp too, so
   `vaulted`/`vaulted_tier` show live speed ("Vault ▸ You"), and nobody
-  downloading is the "Stored in Vault" badge (`vaulted_idle`; "В Vault" / "Vaulted" until 2026-12-13, see
+  downloading is the "Stored in Vault" badge — to the resource's pledgers
+  only since 2026-12-18 ("Who is shown Vault's states") — (`vaulted_idle`; "В Vault" / "Vaulted" until 2026-12-13, see
   `docs/vault.md` "Stored by other people's pledges"). Once the viewer's link cannot come
   (the export named no thp, a final answer, the retries spent:
   `sessionWatch.dead`) the server sends one last message with `final: true`
   and ends the stream; the page closes its EventSource on it rather than let
   it reconnect to the same answer. While the stream stays open on a vaulted
-  torrent, the Vault database is asked every 30 s instead of every 2 s.
+  torrent, the Vault database is asked every 30 s instead of every 2 s —
+  but every 2 s for a signed-in viewer without a pledge of their own, who is
+  shown the copy as the cache and whose pledge turns it into "Stored in
+  Vault" ("Who is shown Vault's states"; their pledge itself is read again
+  only when `funded_vp` moves).
   Every 2 s is kept for a transfer under way (funded, not vaulted) and for a
   signed-in viewer — a pledge is a click away, and the page does not reopen
   its stream after one, so "Saving" appears on the stream's next read; an

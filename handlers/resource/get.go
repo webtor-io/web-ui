@@ -685,7 +685,7 @@ func (s *Handler) get(c *gin.Context) {
 	d.Vault = s.vault != nil
 
 	// Prepare initial torrent status (vault DB only, no SSE)
-	d.TorrentStatus = s.prepareInitialStatus(ctx, args.ID, d.Resource.Link)
+	d.TorrentStatus = s.prepareInitialStatus(ctx, args.User, args.ID, d.Resource.Link)
 	d.StatusView = s.initialView(c, d.TorrentStatus)
 
 	if uploads.Owned(args.ID) {

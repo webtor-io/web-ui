@@ -123,9 +123,12 @@ func TestVaultStored(t *testing.T) {
 		st   *TorrentStatus
 		want string
 	}{
-		{"vaulted", &TorrentStatus{State: "vaulted", vaultRead: true}, "1"},
-		{"being saved", &TorrentStatus{State: "vaulting", vaultRead: true}, "1"},
-		{"not in Vault", &TorrentStatus{State: "idle", vaultRead: true}, "0"},
+		{"vaulted", &TorrentStatus{State: "vaulted", vaultRow: "vaulted"}, "1"},
+		{"being saved", &TorrentStatus{State: "vaulting", vaultRow: "vaulting"}, "1"},
+		{"not in Vault", &TorrentStatus{State: "idle", vaultRow: "idle"}, "0"},
+		// The resource's fact, whatever the viewer is shown (vaultShown).
+		{"vaulted, shown as the cache", &TorrentStatus{State: "cached", vaultRow: "vaulted"}, "1"},
+		{"being saved, not shown", &TorrentStatus{State: "caching", vaultRow: "vaulting"}, "1"},
 		{"not read", &TorrentStatus{State: "idle"}, ""},
 		{"no status", nil, ""},
 	} {
@@ -147,17 +150,17 @@ func TestVaultStored(t *testing.T) {
 		{"no row", nil, "0"},
 	} {
 		h := &Handler{statusVault: fakeStatusVault{res: c.res}}
-		if got := (&GetData{TorrentStatus: h.prepareInitialStatus(ctx, intentHash, nil)}).VaultStored(); got != c.want {
+		if got := (&GetData{TorrentStatus: h.prepareInitialStatus(ctx, &auth.User{}, intentHash, nil)}).VaultStored(); got != c.want {
 			t.Errorf("read, %s: %q, want %q", c.name, got, c.want)
 		}
 	}
 	tctx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
 	h := &Handler{statusVault: blockingVault{&atomic.Int32{}}}
-	if got := (&GetData{TorrentStatus: h.prepareInitialStatus(tctx, intentHash, nil)}).VaultStored(); got != "" {
+	if got := (&GetData{TorrentStatus: h.prepareInitialStatus(tctx, &auth.User{}, intentHash, nil)}).VaultStored(); got != "" {
 		t.Errorf("the read failed: %q, want none", got)
 	}
-	if got := (&GetData{TorrentStatus: (&Handler{}).prepareInitialStatus(ctx, intentHash, nil)}).VaultStored(); got != "" {
+	if got := (&GetData{TorrentStatus: (&Handler{}).prepareInitialStatus(ctx, &auth.User{}, intentHash, nil)}).VaultStored(); got != "" {
 		t.Errorf("no Vault: %q, want none", got)
 	}
 }
@@ -193,9 +196,11 @@ func storedAttr(tag string) string {
 // page's Vault read said it; no property when it was not read.
 func TestVaultEventsSayStored(t *testing.T) {
 	signedIn := &auth.User{ID: uuid.FromStringOrNil("7c1b5f7e-4f4e-4b43-9d4e-1f9a1b2c3d4e")}
+	// "1": a stored resource as a viewer without a pledge has it -- the
+	// badge says "Cached" (vaultShown), `stored` the resource's fact.
 	statuses := map[string]*TorrentStatus{
-		"1":    {State: "vaulted", vaultRead: true},
-		"0":    {State: "idle", vaultRead: true},
+		"1":    {State: "cached", vaultRow: "vaulted"},
+		"0":    {State: "idle", vaultRow: "idle"},
 		"none": {State: "idle"},
 	}
 	button, status := vaultButtonTpl(t), txTemplates(t)
