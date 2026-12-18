@@ -169,3 +169,19 @@ func TestRedactURL_MagnetKeepsOnlyItsNameAndHash(t *testing.T) {
 		})
 	}
 }
+
+// A gift link's code is the gift: whoever reads it from a log can redeem it.
+// It is hidden on the page itself and in the return-url of the sign-in that
+// page asks for; other gift paths have no code.
+func TestRedactURLHidesGiftCodes(t *testing.T) {
+	for in, want := range map[string]string{
+		"/gift/ABCDEFGHIJKLMNOPQRSTUVWXYZ":                                               "/gift/<redacted>",
+		"/ru/gift/abcdefghijklmnopqrstuvwxyz?sign-in=1":                                  "/ru/gift/<redacted>?sign-in=1",
+		"/login?from=gift&return-url=%2Fgift%2FABCDEFGHIJKLMNOPQRSTUVWXYZ%3Fsign-in%3D1": "/login?from=gift&return-url=%2Fgift%2F<redacted>%3Fsign-in%3D1",
+		"/profile/gift/link": "/profile/gift/link",
+	} {
+		if got := RedactURL(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

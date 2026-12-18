@@ -136,14 +136,16 @@ network error is "temporarily unavailable", never a 500 and never a refusal.
 A SuperTokens error while reading `account_first_seen_at` is the same
 "unavailable", and nothing is redeemed after it.
 
-The link code never reaches web-ui's logs or Umami; the email never reaches
-the logs. The log lines carry `user_id` and the error: `gift: failed to peek
-the link`, `gift: failed to read when the account was first seen`, `gift:
-failed to redeem` (Error); `gift: redeemed, tier not refreshed`, `gift:
-redeemed, vault balance not updated` (Warn; the gift is in, the next page
-catches up); `gift: redeemed` (Info). The giver block: `gift: failed to read
-the giver`, `gift: unknown giver state`, `gift: a link refusal without a text,
-shown as unavailable` (Warn), `gift: failed to create a link` (Error).
+The link code never reaches web-ui's logs or Umami (`helpers.RedactURL`;
+`lib/umami.js`, `lib/trackContext.js` — `docs/analytics.md` «Friends Pass»);
+the email never reaches the logs. The log lines carry `user_id` and the
+error: `gift: failed to peek the link`, `gift: failed to read when the account
+was first seen`, `gift: failed to redeem` (Error); `gift: redeemed, tier not
+refreshed`, `gift: redeemed, vault balance not updated` (Warn; the gift is in,
+the next page catches up); `gift: redeemed` (Info). The giver block: `gift:
+failed to read the giver`, `gift: unknown giver state`, `gift: a link refusal
+without a text, shown as unavailable` (Warn), `gift: failed to create a link`
+(Error).
 
 ## What the flag does not gate
 

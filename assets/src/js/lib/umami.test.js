@@ -205,6 +205,27 @@ test('the own token taken out of the address counts no second pageview', async (
     }
 });
 
+// A gift link's code is the gift: whoever reads it can redeem it. Umami gets
+// the gift page as its bare path, query dropped, as the page and as the next
+// page's referrer; other gift paths are not a gift page.
+test('a gift page reaches Umami without its code', async () => {
+    const CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (const [page, want] of [
+        [`https://webtor.io/gift/${CODE}`, '/gift'],
+        [`https://webtor.io/ru/gift/${CODE.toLowerCase()}?sign-in=1`, '/ru/gift'],
+        ['https://webtor.io/giftcards', '/giftcards'],
+        ['https://webtor.io/profile/gift/link', '/profile/gift/link'],
+    ]) {
+        const { umami, sent } = setup({ url: page });
+        await umami.track('x');
+        assert.equal(sent.at(-1).payload.url, want, page);
+    }
+    const { umami, sent } = setup({ url: 'https://webtor.io/login?from=gift', referrer: `https://webtor.io/gift/${CODE}` });
+    await umami.track('x');
+    assert.equal(sent.at(-1).payload.referrer, 'https://webtor.io/gift');
+    assert.ok(!JSON.stringify(sent).includes(CODE));
+});
+
 test('every other page keeps its query', async () => {
     for (const [page, want] of [
         ['https://webtor.io/?utm_source=reddit&utm_medium=post', '/?utm_source=reddit&utm_medium=post'],

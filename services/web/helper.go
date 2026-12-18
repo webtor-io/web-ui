@@ -402,6 +402,16 @@ func (s *Helper) TierName(c *claims.Data) string {
 	return c.Context.Tier.Name
 }
 
+// TierSource is where the tier of this answer comes from, for Umami's
+// tier_source: "pass" while a friend's gift gives it, else "".
+// Template usage: {{ .Claims | tierSource }}
+func (s *Helper) TierSource(c *claims.Data) string {
+	if claims.PassExpiresAt(c) != nil {
+		return "pass"
+	}
+	return ""
+}
+
 func (s *Helper) UseSuperTokens() bool {
 	return s.useSuperTokens
 }

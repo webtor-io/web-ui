@@ -26,6 +26,7 @@ export function eventDefaults() {
         user_id: window._userId || '',
         is_referral: isReferralVisit(),
         lang: document.documentElement.lang || 'en',
+        ...(window._tierSource ? { tier_source: window._tierSource } : {}),
     };
 }
 
@@ -42,7 +43,8 @@ function isOwnHost(host) {
 //                of the page leaves the page as its own referrer), "direct"
 //                for none;
 //   ft_medium  — utm_medium, or "";
-//   ft_path    — the landing path, a torrent's info hash as ":hash";
+//   ft_path    — the landing path, a torrent's info hash as ":hash", a gift
+//                link as its bare /gift (the code is the gift);
 //   ft_day     — the date it was recorded, YYYY-MM-DD.
 // Values are cut to 64 characters: they become Umami session data.
 export function computeFirstTouch(href, referrer, now) {
@@ -69,7 +71,7 @@ export function computeFirstTouch(href, referrer, now) {
     return {
         ft_source: cut(source),
         ft_medium: cut(q.get('utm_medium') || ''),
-        ft_path: cut(url.pathname.replace(/[0-9a-fA-F]{40}/g, ':hash')),
+        ft_path: cut(url.pathname.replace(/^((?:\/[a-z]{2})?\/gift)\/.*/i, '$1').replace(/[0-9a-fA-F]{40}/g, ':hash')),
         ft_day: now.toISOString().slice(0, 10),
     };
 }

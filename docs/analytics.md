@@ -356,12 +356,47 @@ FROM ev LEFT JOIN d ON d.website_event_id = ev.event_id
 GROUP BY 1, 2 ORDER BY 1, 2;
 ```
 
+## Friends Pass
+
+A gift link's code is the gift: whoever reads it can redeem it. The gift
+page (`/gift/<code>`, `/ru/gift/<code>?sign-in=1`, …) reaches Umami as its
+bare path, query dropped, `/gift` or `/ru/gift`: as the page (`url`), as the
+next page's `referrer` (`lib/umami.js`, the same rule as the magnet pages)
+and as the first touch's `ft_path` (`lib/trackContext.js`). `/profile/gift/…`
+is not a gift page and is kept. The sign-in the page asks for
+(`/login?from=gift&return-url=…`) loses its `return-url` like any login page.
+The access log, the error handler and the panic log mask the code too
+(`helpers.RedactURL`: `/gift/<redacted>`, also inside an encoded
+`return-url`). Nothing below carries a code.
+
+| event | where | data |
+|---|---|---|
+| `gift-block-shown` | the giver block in the profile, every state | `state`: `active`, `paused`, `below`, `trial`, `unavailable` |
+| `gift-link-create` | its "create a link" button | — |
+| `gift-link-copy` | a copy of a link that went through (`app/profile/gift.js`) | — |
+| `gift-page-shown` | every `/gift` page | `auth`: `user`/`anon`; `state`: peek's link state (`active`, `redeemed`, `expired`, `revoked`), a peek refusal's code, the state a redeem answer implies (success or `used` → `redeemed`, `not_found`/`expired` as such, any other refusal → `active`), or `not_found` (a malformed code), `unavailable` |
+| `gift-activate` | the page's confirm button | — |
+| `gift-refused-shown` | the page's refusal | `reason`: the refusal code, or `unavailable` |
+| `gift-ending-shown` / `gift-ending-click` | the strip shown before the gift ends, its button | click: `target` (`trial`, `checkout`, `donate`) |
+| `gift-ended-shown` / `gift-ended-click` | the strip after it ended, its button | click: `target` |
+
+The `-shown` events are impressions (`data-umami-impression`, once per page
+load per data); the announce strip sends none. Where each is drawn and when:
+`docs/friends_pass.md`.
+
+`tier_source` (below) is `pass` while a friend's gift gives the tier: then
+`tier` is the gift's tier, whether or not the account pays for a lower one
+under it.
+
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and
 `umami.identify`: `tier`, `is_authed`, `user_id`, `lang` and `is_referral`
 (the visit came from a shared resource link, `utm_campaign=resource_share`;
-kept in localStorage so the flag survives until the conversion).
+kept in localStorage so the flag survives until the conversion). `tier_source`
+rides along only when the page sets `window._tierSource`
+(`partials/nav.html`, `web.Helper.TierSource`): `pass` when the claims carry
+a pass end (`claims.PassExpiresAt`). Otherwise the key is absent, not empty.
 
 ## First touch (session data)
 
@@ -374,7 +409,7 @@ session, not on every event:
 |---|---|
 | `ft_source` | `utm_source`; else the referring host without `www.` (`google.com`, `chatgpt.com`); `self` when the referrer is webtor.io itself; `direct` when there is none |
 | `ft_medium` | `utm_medium`, or empty |
-| `ft_path` | the landing path, an info hash written as `:hash` (`/ru/:hash`) |
+| `ft_path` | the landing path, an info hash written as `:hash` (`/ru/:hash`), a gift link as `/gift` (`/ru/gift`) |
 | `ft_day` | the day it was recorded, `YYYY-MM-DD` |
 
 Why: a visitor who finds Webtor in search, leaves and comes back directly to
