@@ -38,7 +38,9 @@ record. The form for web addresses and `link:<ID>` is `LINKS` (off by default).
   of a `<details>` without JS, with an (i) at its end and the panel's heading
   in its accessible name, and the panel holds both explanatory paragraphs. On
   a phone the row is one line. The header card clips only across
-  (`overflow-x-clip`), so the panel may open past its bottom edge;
+  (`overflow-x-clip` on a box inside the rounded card: on the card itself
+  WebKit cut the panel at its bottom), so the panel may open past its
+  bottom edge;
 - "Report a problem with this file" (the complaint form, see below) instead of
   the torrent's report button; below `sm` its label wraps inside the card;
 - no ads and no preview frame (`thumbnail.Generate` answers `ErrNoSource` for a

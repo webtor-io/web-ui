@@ -563,8 +563,8 @@ them), and the menu is the only way to see, rename or delete them.
   `max-sm:static`, so the menu (absolute, no top: it stays under the
   button) is the row's full width; from `sm` it is `w-72` under the
   button, start-aligned, and moved left by as much as it would run past
-  the header card's content box (the card is `overflow-x-clip`: last in the
-  row at 640–710px the panel was cut) or the window: `lib/demoMenu.js`
+  the header card's content box (the card clips across, `overflow-x-clip`
+  on a box inside it: last in the row at 640–710px the panel was cut) or the window: `lib/demoMenu.js`
   measures a menu marked `data-menu-fit` on every `toggle`, which comes for
   a menu swapped in open too, and once when it is wired (`layout.js` is
   async). End-aligned instead, it would run past the card's left edge where
