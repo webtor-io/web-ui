@@ -97,10 +97,10 @@ Eligibility-чек идёт **server-side** на render страницы — TMD
 
 ```json
 {
-  "series_title":      "The Boys",
-  "series_video_id":   "tt1190634",
+  "series_title":      "The Kettles",
+  "series_video_id":   "tt9000001",
   "season":            5,
-  "resource_id":       "8d3b1e1a740...",
+  "resource_id":       "0123abcd456...",
   "release_group_raw": "FLUX",
   "tier":              "anon" | "free" | "paid",
   "lang":              "en" | "ru" | "es" | ...,
@@ -139,7 +139,7 @@ Eligibility-чек идёт **server-side** на render страницы — TMD
 
 ### Secondary metrics (для понимания, не для gate)
 
-- CTR по сериалам — где работает лучше: топ-5 (The Boys, FROM, INVINCIBLE, Daredevil, Euphoria) или long tail?
+- CTR по сериалам — где работает лучше: топ-5 сериалов или long tail?
 - CTR по языку аудио — RU аудитория с конкретным переводом vs EN.
 - Anon → registration conversion после клика "Полезно" — даёт fake-door дополнительную ценность даже если основная гипотеза провалится.
 - Free vs Paid CTR разница — гипотеза была "free кликают больше (страх пропустить), paid реже (всегда могут зайти)". Проверим.
@@ -174,7 +174,7 @@ Eligibility-чек идёт **server-side** на render страницы — TMD
 
 Переход к полноценному плану (зафиксирован в чате 2026-05-20):
 - Sprint 1 (2 недели): миграции `56_release_subscription` + `57_release_subscription_dismissals`, модель, handler, matching engine как hook на enrichment torrent-store, rail "Готово смотреть".
-- Sprint 1 параллельно (3 дня): парсер-фиксы (trailing punctuation, indexer suffix, audio-channel prefix) + investigate The Rookie S6 0%-extraction.
+- Sprint 1 параллельно (3 дня): парсер-фиксы (trailing punctuation, indexer suffix, audio-channel prefix) + investigate 0%-extraction на S6 одного сериала.
 - Sprint 2 по результатам Sprint 1: email digest / web push / fallback "раздача замолкла".
 
 Подписка scope'ом **release × season** (не series), fingerprint **medium** (tmdb_id + season + group + quality + audio_language).

@@ -12,18 +12,18 @@ import (
 // This file guards the metadata mappers against two related failure
 // shapes that produced false-positive movie matches in production
 // (e.g. the adult torrent /BWA34___720_2026/01.mp4 whose parsed title
-// "01" resolved to the obscure 2026 film "0187 UFO", tmdb vote_count=0):
+// "01" resolved to an obscure 2026 film, "0187 Comet" here, tmdb vote_count=0):
 //
 //   - isWeakSearchTitle (Layer 2) — a pre-filter that keeps part /
 //     episode / disc numbers harvested from filenames ("01.mp4" -> "01")
 //     out of the title search entirely. TMDB's fuzzy search resolves a
 //     leading-zero numeric to an arbitrary obscure entry per year, so
-//     "01"+2026 -> "0187 UFO", "01"+2025 -> a different junk film, etc.
+//     "01"+2026 -> "0187 Comet", "01"+2025 -> a different junk film, etc.
 //
 //   - acceptableTMDBMatch (Layer 1) — a post-filter that rejects a TMDB
 //     search result whose title doesn't actually resemble the query.
 //     TMDB's /search returns substring / prefix fuzzy matches and the
-//     mapper takes results[0] blindly; "01" prefix-matches "0187 UFO".
+//     mapper takes results[0] blindly; "01" prefix-matches "0187 Comet".
 //
 // The acceptance test is title-similarity ONLY. Popularity / vote_count
 // is deliberately NOT consulted: a legitimately rare or brand-new film
@@ -37,8 +37,8 @@ var titleArticles = map[string]bool{"the": true, "a": true, "an": true}
 //
 // The only class blocked is pure-numeric titles with a leading zero —
 // these are part / episode / disc numbers lifted from filenames
-// ("01.mp4", "0006.mkv"), never real movie titles. Real numeric titles
-// ("1917", "300", "9", "21") never carry a leading zero, so they pass.
+// ("01.mp4", "0006.mkv"), never real movie titles. Numeric titles
+// ("1936", "417") never carry a leading zero, so they pass.
 func isWeakSearchTitle(title string) bool {
 	t := strings.TrimSpace(title)
 	if t == "" {
@@ -70,7 +70,7 @@ func IsRejectableMatch(parsedTitle, resultTitle string) bool {
 // acceptableTMDBMatch reports whether a TMDB search result is a plausible
 // match for the query title. It guards against TMDB's fuzzy search
 // returning an obscure unrelated entry for a weak query (the "01" ->
-// "0187 UFO" collision). See the file header for why vote_count is not
+// "0187 Comet" collision). See the file header for why vote_count is not
 // part of the decision.
 //
 // CRITICAL: the title-alignment check fires ONLY for low-signal queries
@@ -79,10 +79,10 @@ func IsRejectableMatch(parsedTitle, resultTitle string) bool {
 // tokens with it. That is how legitimate localized / alternate-title
 // matches resolve and MUST keep resolving:
 //
-//	"A Freira"             -> "The Nun"            (PT -> EN)
-//	"La guerre des boutons" -> "War of the Buttons" (FR -> EN)
-//	"Shou Trumana"         -> "The Truman Show"    (RU translit -> EN)
-//	"Vecinos Invasores"    -> "Over the Hedge"     (ES -> EN)
+//	"A Pescadora"                 -> "The Fisherwoman"          (PT -> EN)
+//	"La guerre des cerfs-volants" -> "War of the Kites"         (FR -> EN)
+//	"Mayak Kapitana"              -> "The Captain's Lighthouse" (RU translit -> EN)
+//	"Vecinos Ruidosos"            -> "Beyond the Fence"         (ES -> EN)
 //
 // Gating these on title similarity would detach ~50% of all foreign /
 // aka matches in the catalogue — the exact "don't hurt rare legit
@@ -137,7 +137,7 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 		}
 	}
 	// At least half of the query's significant tokens must appear
-	// verbatim in the result title. "01" vs {0187, ufo} shares none.
+	// verbatim in the result title. "01" vs {0187, comet} shares none.
 	return float64(shared)/float64(len(q)) >= 0.5
 }
 
@@ -151,7 +151,7 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 // real, unusual word ("Labyrinthine", "Kaleidoscope"), is a confident query and trusted.
 // Note a low-signal query that genuinely matches still passes the
 // alignment check ("9" -> "9", "Up" -> "Up"); only fuzzy collisions
-// ("01" -> "0187 UFO", "R" -> "Dhurandhar") are rejected.
+// ("01" -> "0187 Comet", "R" -> "Kaalbhairav") are rejected.
 func isLowSignalQuery(query string) bool {
 	toks := titleTokens(query)
 	if len(toks) == 0 {
@@ -178,7 +178,7 @@ func isLowSignalQuery(query string) bool {
 }
 
 // titleTokens folds a title to lowercase alphanumeric tokens: diacritics
-// stripped (Amélie -> amelie), punctuation collapsed to separators.
+// stripped (Noémie -> noemie), punctuation collapsed to separators.
 func titleTokens(s string) []string {
 	var b strings.Builder
 	for _, r := range norm.NFKD.String(s) {

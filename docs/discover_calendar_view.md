@@ -92,18 +92,18 @@ Mobile-first, вертикальная timeline. Сгруппирована **п
 ─────────────────────────────────────────
 Today, Wednesday May 20
 ─────────────────────────────────────────
-[poster] Severance — S02E07 "Cold Harbor"
-[poster] FROM      — S03E04 "Sins of the..."
+[poster] The Lattice — S02E07 "Paper Lanterns"
+[poster] Lodgers     — S03E04 "Under the..."
 
 ─────────────────────────────────────────
 Tomorrow, Thursday May 21
 ─────────────────────────────────────────
-[poster] House of the Dragon — S03E02
+[poster] Copper Kites — S03E02
 
 ─────────────────────────────────────────
 Friday May 22
 ─────────────────────────────────────────
-[poster] The Boys — S05E03 "Truth Hurts"
+[poster] The Kettles — S05E03 "Loose Ends"
 …
 ```
 

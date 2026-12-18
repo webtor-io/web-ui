@@ -304,7 +304,7 @@ func PickHash(s string) (string, bool) {
 //     not a hash; a real hash one character short lacks a letter about
 //     once in 10^8.
 //   - base32: one case throughout, 24 to 40 characters, at least two of
-//     the digits 2–7 and a letter. Titles run together ("SPIDERMAN2…")
+//     the digits 2–7 and a letter. Titles run together ("LANTERNMAN2…")
 //     have spaces, mixed case, a 0, 1, 8 or 9, or fewer digits.
 //
 // A 40-hex or 32-base32 string never gets here (bareV1Hash took it), nor a

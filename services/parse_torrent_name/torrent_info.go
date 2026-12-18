@@ -89,9 +89,9 @@ type TorrentInfo struct {
 	// PathTitles is the per-segment Title harvest from a multi-level
 	// torrent file path. parseItem() parses each "/" segment
 	// INDEPENDENTLY and stacks the non-empty `Title` values here in
-	// root-first order. For "/Freaks and Geeks/Season 1/Episode 18 -
-	// Discos and Dragons.mkv" the list ends up as
-	// ["Freaks and Geeks", "Season 1", "Discos and Dragons"] — the
+	// root-first order. For "/Nerds and Knaves/Season 1/Episode 18 -
+	// Kites and Kettles.mkv" the list ends up as
+	// ["Nerds and Knaves", "Season 1", "Kites and Kettles"] — the
 	// canonical Title field stores just the root entry, but downstream
 	// enrichment can iterate this slice as additional TMDB/OMDB/KPU
 	// search candidates before reaching for AI.

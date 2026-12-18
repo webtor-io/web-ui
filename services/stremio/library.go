@@ -138,9 +138,9 @@ type Args struct {
 }
 
 // bindArgs splits a Stremio content ID into the series ID and, for an
-// episode, its season and episode: "tt0944947:1:2". Only a numeric tail
+// episode, its season and episode: "tt9000001:1:2". Only a numeric tail
 // counts as season/episode, because the series ID itself may contain colons
-// — other addons' IDs reach us too ("tmdb:series:76747", "mx:…:batman-…"),
+// — other addons' IDs reach us too ("tmdb:series:12345", "mx:…:lantern-keeper-…"),
 // and reading their second segment as a season number turned every such meta
 // request into a 500. Anything without a numeric tail is a whole series ID:
 // the library simply does not have it, which is an answer, not an error.
@@ -217,7 +217,7 @@ func (s *Library) getStreamItem(ctx context.Context, vc models.VideoContentWithM
 // library entries don't look bare next to them. Every part is optional —
 // missing metadata simply drops its segment.
 //
-//	The Big Bang Theory · S05E14 [2012 BluRay 1080p]
+//	The Tin Lamp Society · S05E14 [2012 BluRay 1080p]
 //	💾 1.41 GB  ⚙️ Library
 //	🇬🇧 / 🇷🇺
 func makeStreamTitle(displayTitle, ct string, args *Args, md map[string]any, size *int64, filename string, year *int16) string {

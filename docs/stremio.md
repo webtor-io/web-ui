@@ -12,7 +12,7 @@ All under `/stremio` (`handlers/stremio/handler.go`):
 |-------|---------|
 | `GET /manifest.json` | Addon manifest (`resources: stream, catalog, meta`; `types: movie, series`) — see [Manifest text](#manifest-text) |
 | `GET /catalog/:type/*id` | The user's library as a Stremio catalog |
-| `GET /meta/:type/*id` | Series/movie meta. For series, `videos[]` is built from the library torrent's episodes (`Library.makeVideos`). The manifest declares no `idPrefixes`, so Stremio asks us about other addons' IDs too (`tmdb:series:76747`, `mx:…`): an ID we do not hold answers `null`, never an error — `parseLibraryID` takes season/episode only from a numeric tail, the rest is the series ID |
+| `GET /meta/:type/*id` | Series/movie meta. For series, `videos[]` is built from the library torrent's episodes (`Library.makeVideos`). The manifest declares no `idPrefixes`, so Stremio asks us about other addons' IDs too (`tmdb:series:12345`, `mx:…`): an ID we do not hold answers `null`, never an error — `parseLibraryID` takes season/episode only from a numeric tail, the rest is the series ID |
 | `GET\|HEAD /resolve/*data` | Playback redirect. The JWT in the path carries `{hash, idx, exp}` (72h TTL — Stremio persists stream URLs across sessions and probes them on next-day resume/binge; 12h made those probes 401); resolves to a backend URL via `LinkResolver` and `302`s to it. A free account on a stream only Webtor could serve gets the [paywall clip](#the-paywall-clip) instead. A private torrent Webtor has not stored is a `404` with the warning `private torrent without a tracker, nothing to resolve`: the stream's magnet is the bare infohash, and rest-api refuses a private torrent's magnet without a tracker (`api.ErrPrivateMagnet`, its 422) |
 | `GET /stream/:type/*id` | Streams for a movie/episode (the pipeline below) |
 
@@ -168,7 +168,7 @@ explicit tags first (`rus`, `рус`, `ukr`, …); when a title carries none, a
 Cyrillic title counts as Russian, or Ukrainian if it has letters Russian does
 not (`і ї є ґ`), and the Russian-scene voice-over markers `AVO`/`MVO`/`DVO`
 count as Russian on their own. Found in production: a user with Russian as
-their preferred language had a rutracker release dropped from their Stremio
+their preferred language had a Russian tracker's release dropped from their Stremio
 list because the title was transliterated English tagged only "AVO". Keep
 `assets/src/js/lib/discover/lang.js` in sync — Discover shows the same chips.
 
@@ -268,7 +268,7 @@ data already on the row — no extra fetch. It MUST go in `Title`, not
 JSON but is invisible in the Stremio app.
 
 ```
-The Big Bang Theory · S05E14 [2012 BluRay 1080p]
+The Tin Lamp Society · S05E14 [2012 BluRay 1080p]
 💾 1.41 GB  ⚙️ Library
 🇷🇺 / 🇬🇧
 ```

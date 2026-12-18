@@ -182,7 +182,7 @@ const pieceGap = 2 * time.Second
 // progress is a pause. noSeedersAfter is the much longer window before
 // "no seeders": a seeder pod that has just started sees an empty swarm for
 // tens of seconds while it reaches trackers and the DHT (16 s to the first
-// peer on a8386ee1, 2026-09-03), and calling that "no seeders" at five
+// peer on one torrent, 2026-09-03), and calling that "no seeders" at five
 // seconds was simply wrong. Until then an idle torrent is what it looks like:
 // paused. The badge does not wait out the long window in "checking" — that
 // read as a stuck spinner.

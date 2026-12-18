@@ -313,9 +313,9 @@ func normalizeLocale(locale string) string {
 //
 // Example:
 //
-//	- Severance (2022) [series]
-//	- Past Lives (2023) [movie]
-//	- Foundation (2021) [series]
+//	- Series A (2022) [series]
+//	- Movie B (2023) [movie]
+//	- Series C (2021) [series]
 func renderWatchlist(rows []WatchlistTitle) string {
 	if len(rows) == 0 {
 		return ""

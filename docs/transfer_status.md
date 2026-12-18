@@ -508,7 +508,7 @@ logged at Info, an early one at Warn. A
 stream that closes with the torrent **complete** is neither: the seeder
 closes it once the last piece is in, and the status stays `cached` ("In
 cache", the cache node's check) — it used to forget the stats and read
-"idle", "Webtor ожидает" (5461f58a…, 2026-09-25;
+"idle", "Webtor ожидает" (2026-09-25;
 `TestStatusStream_CompleteTorrentStaysCachedWhenTheStreamCloses`). A pod
 going away on a deploy sends one last frame on every stream it holds —
 `status: 3` (TERMINATED) with every counter zero — and ends them. That frame

@@ -111,8 +111,8 @@ One string is used everywhere an indexer is named — the profile row, the
 Discover source chip, the stream label — and it is `TorznabIndexer.GetName()`.
 Three sources feed it, in this order:
 
-1. **`tracker_name`** — the name the feed gives itself, `RuTracker.org`.
-2. **`<server title>` + the slug in the feed URL** — `Jackett · rutracker`.
+1. **`tracker_name`** — the name the feed gives itself, `Tracker.example`.
+2. **`<server title>` + the slug in the feed URL** — `Jackett · tracker-ru`.
    Jackett titles *every* feed it serves "Jackett", so the slug is what tells
    a user's three Jackett indexers apart.
 3. the host.
@@ -121,7 +121,7 @@ The good name cannot be had at add time: `t=caps` answers
 `<server title="Jackett"/>` and nothing else. Every *search result*, though,
 carries it in `<jackettindexer>`, so `TorznabStream.learnTrackerName` reads it
 off the first search and stores it — at most one UPDATE per indexer, ever.
-Until then the row reads `Jackett · rutracker`, and it fixes itself the first
+Until then the row reads `Jackett · tracker-ru`, and it fixes itself the first
 time the indexer is queried.
 
 Only when the whole result page agrees on one name. A Jackett endpoint pointed
@@ -130,8 +130,8 @@ came first would be wrong; those keep the server-title label.
 
 `Result.Tracker` holds **only** what the feed said. It used to be backfilled
 from the item's URL when the feed tagged nothing, which put an id we invented
-(`rutracker`, Prowlarr's `#3`) in the same field as a name the feed chose
-(`RuTracker.org`) — indistinguishable to the layer that now stores it.
+(`tracker-ru`, Prowlarr's `#3`) in the same field as a name the feed chose
+(`Tracker.example`) — indistinguishable to the layer that now stores it.
 
 **Why the API key is a separate column** even though Torznab passes it as a
 query parameter: the feed URL is rendered back into the profile page, and
@@ -175,12 +175,12 @@ stream list.
 
 **Season/episode go as parameters, not as text.** `t=tvsearch&q=<title>&season=1&ep=5`,
 never `q="<title> S01E05"`. The difference is not cosmetic: measured against a
-live Jackett/rutracker, the structured form returned 8 results for an episode
+live Jackett tracker feed, the structured form returned 8 results for an episode
 where the text form returned 0 — a tracker that names releases "Сезон 1"
 matches nothing on an Anglo per-episode string. The text form survives only
 as the fallback for indexers whose caps advertise no `season`/`ep`.
 
-Note that rutracker's caps advertise `q,season,ep` and **no** `imdbid`, for
+Note that one large tracker's caps advertise `q,season,ep` and **no** `imdbid`, for
 both movie and tv search — which makes the title query the normal path for a
 whole class of indexers, not an exception.
 
@@ -196,9 +196,9 @@ side decides what the *other* numbers mean:
 
 | Title | Reading |
 |---|---|
-| `Сезон: 1 / Серии: 1-10` | season 1 — rutracker's canonical shape |
+| `Сезон: 1 / Серии: 1-10` | season 1 — a large tracker's canonical shape |
 | `Сезоны: 1-3` | seasons 1-3 |
-| `[3 сезон: 1-8 серии]` | season 3 — RuTor/Kinozal/NNM word order; the numbers after the word are episodes |
+| `[3 сезон: 1-8 серии]` | season 3 — the number-first trackers' word order; the numbers after the word are episodes |
 | `1-7 сезоны` | seasons 1-7 |
 | `10 сезонов` / `9 seasons` | a count: seasons 1-10 / 1-9, not season 10 |
 
@@ -215,10 +215,10 @@ out of specific fields:
 
 - `Name` = `<tracker>\n<resolution>` — `PreferredStream` parses the resolution
   token out of `Name`, and Discover renders the extra lines as chips. The
-  first line is the tracker's own name (`RuTracker.org`), falling back to the
+  first line is the tracker's own name (`Tracker.example`), falling back to the
   indexer label when the feed tags nothing. It was `<indexer> · <tracker>`
   until 2026-08-15, which on a single-tracker Jackett feed printed the same
-  tracker three ways — `Jackett · rutracker · RuTracker.org` — because the
+  tracker three ways — `Jackett · tracker-ru · Tracker.example` — because the
   server title, the URL slug and the feed's own name were all appended.
 - `Title` = `<release name>\n👤 seeders 💾 size ⚙️ tracker` — `LangFilterStream`
   extracts languages from `Title`, so the untouched release name has to be
@@ -321,7 +321,7 @@ from our cluster" are not the same thing. Consumer ISPs drop inbound
 connections from datacenter ranges, so a user's indexer can answer their
 browser and their phone while timing out from every node we run on. Measured
 on one such setup: the same host answered from two providers and was filtered
-from OVH and one more, with both traceroutes converging on the same last
+from our hosting provider and one more, with both traceroutes converging on the same last
 transit hop — i.e. the drop happens at the subscriber's edge, not on our
 side and not in their router config.
 

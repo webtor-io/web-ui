@@ -8,7 +8,7 @@ lifetime 6 hours (`handlers/resource/torrent_link.go`).
 ## Why
 
 The bare URL was a free, permanent, anonymous host for `.torrent` files.
-Torrent indexes (itorrents.org, limetorrents.*) listed webtor.io URLs as the
+Torrent indexes listed webtor.io URLs as the
 download link, and in September 2026 four torrents carrying single ~900 MB
 `.exe`/`.scr` payloads were fetched 1.4 million times a week that way — the
 likely reason behind Yandex's "unwanted software" flag on the domain, and

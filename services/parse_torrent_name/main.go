@@ -334,14 +334,14 @@ var fieldParsers = FieldParsers{
 	), nil},
 	// First alternative captures season ranges like "S01-S12" so they
 	// get stripped from the title — otherwise long-running series leak
-	// the range into the title ("The Big Bang Theory S01-S12") and
+	// the range into the title ("The Tin Lamp Society S01-S12") and
 	// TMDB Search is run on garbage. Group 2 is the FIRST season number.
 	//
 	// Last alternative is the "bare season tag" form: a release like
-	// "Shingeki.No.Kyojin.S3.WEB-DL.1080p.mkv" carries the season as
+	// "Kawaraita.No.Hoshi.S3.WEB-DL.1080p.mkv" carries the season as
 	// just "S3" with no following episode marker. Without this pattern,
 	// "S3" would leak into the title (TMDB then misses because the show
-	// is indexed as "Shingeki no Kyojin", not "Shingeki No Kyojin S3"),
+	// is indexed as "Kawaraita no Hoshi", not "Kawaraita No Hoshi S3"),
 	// AND the missing season trip hasSeasones=false → media-type
 	// classifier falls into MovieMultiple for what is really one season
 	// per torrent. The `\b` boundaries on both sides prevent matching
@@ -360,7 +360,7 @@ var fieldParsers = FieldParsers{
 	// the trailing non-digit keeps "сезон 2024" from reading as season 20.
 	// Both word forms are anchored to the start of the segment: the gap
 	// they close is the folder, and mid-name the word is as often a title
-	// ("Open Season 2 (2008)" parsed as the show "Open", season 2).
+	// ("Quiet Season 2 (2008)" parsed as the show "Quiet", season 2).
 	{FieldTypeSeason, NewRegexpMatcher(
 		`(?i)\b(s(\d{1,2})\s*[-–—]\s*s\d{1,2})\b`,
 		`(?i)(s?([0-9]{1,2}))[ex]`,
@@ -384,10 +384,10 @@ var fieldParsers = FieldParsers{
 	// would write into Episode and flip the whole torrent into series.
 	//
 	// Third alternative covers the Russian SATRip/dotted-format convention:
-	// "ShowName.NN.YYYY.Quality.ext" (e.g. "Svati-2.01.2015.SATRip.avi") —
+	// "ShowName.NN.YYYY.Quality.ext" (e.g. "Polustanki-2.01.2015.SATRip.avi") —
 	// a 20-file release pack that without this pattern produced 20 distinct
 	// movies with no episode, falling into MovieMultiple and firing one AI
-	// call per file. Two-digit minimum prevents "Saw.7.2010" / "Rocky.4.1985"
+	// call per file. Two-digit minimum prevents "Hinge.7.2010" / "Harbor.4.1985"
 	// movie-sequel filenames from false-matching (single-digit sequels are
 	// not zero-padded; episode numbers conventionally are).
 	//
@@ -401,7 +401,7 @@ var fieldParsers = FieldParsers{
 	//
 	// Fourth alternative is the "<NN> - <Title>" form: the episode number
 	// precedes the dash with the episode title trailing
-	// ("Onigashima 20 - Straw Hat Luffy", "Anna Karenina 02 - Серия").
+	// ("Kazeshima 20 - Paper Kite Haru", "Vera Lavrova 02 - Серия").
 	// Allows both space- and dot-separated filenames; requires a Unicode
 	// letter (\p{L}) after the dash so any digit-NN-dash-NN combos (e.g.
 	// "11.10.WS") can't false-fire.
@@ -411,14 +411,14 @@ var fieldParsers = FieldParsers{
 		`(\.([0-9]{2,3})\.(?:19|20)[0-9]{2}\b)`,
 		// Order matters: the `ep`/`episode` arm runs BEFORE the generic
 		// "NN-dash-Letter" arm so a release like "ep 07 - Escape from
-		// Side 1" consumes the full "ep 07 " span (leaving title clean)
+		// Dock 1" consumes the full "ep 07 " span (leaving title clean)
 		// instead of bottom-up "07 - E" leaving "ep" attached to title.
 		`(?i)((?:episode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
 		// Outer capture deliberately STOPS at the trailing dash —
 		// the `\p{L}` letter requirement stays in the overall regex
 		// to anchor "NN - <Letter>" form but does NOT get consumed
 		// into the match span. Otherwise the first letter of the
-		// following word (e.g. "P" of "Pokémon, I Choose You") got
+		// following word (e.g. "K" of "Kazemon, I Pick You") got
 		// pulled into Episode's consumed range and corrupted Title/
 		// Extra downstream.
 		`(\b([0-9]{2,4})[\s.]+-)[\s.]+\p{L}`,
@@ -429,26 +429,26 @@ var fieldParsers = FieldParsers{
 		// title parser doesn't keep "серия" attached to the show name.
 		`(?i)(\b([0-9]{1,3})[\s._]+серия)`,
 		// Show.NN.<Quality> dotted Russian DVDRip convention without a
-		// year anchor — "Грозовые ворота.01.DVDRip-SVAT.avi". The
+		// year anchor — "Медные ворота.01.DVDRip-SVAT.avi". The
 		// trailing token must be a rip-form quality keyword
 		// (qualityRipForms — shared with the Quality field-parser but
 		// excluding broadcast/cam variants). Broadcast forms are
 		// omitted because PPV events ("UFC.179.PPV.HDTV") put the
 		// event id right before the broadcast marker, which would
 		// false-fire episode=179. Two-digit minimum keeps single-digit
-		// movie sequels ("Saw.7.BluRay") from matching.
+		// movie sequels ("Hinge.7.BluRay") from matching.
 		`(?i)(\.([0-9]{2,3})\.(?:` + qualityRipForms + `)\b)`,
 		// Anime sub-episode types: digit AFTER a Kind tag (ONA/OVA/etc.).
 		// Kind word itself is captured by FieldTypeKind below — this just
-		// extracts the trailing index. Real torrent:
-		// "[Cleo]Dies_Irae_-_ONA_01_(Dual Audio…).mkv" (underscores → spaces
-		// before parsing, so matcher sees "Dies Irae - ONA 01 …").
+		// extracts the trailing index. Shape of a real torrent:
+		// "[Cleo]Ignis_Fatuus_-_ONA_01_(Dual Audio…).mkv" (underscores → spaces
+		// before parsing, so matcher sees "Ignis Fatuus - ONA 01 …").
 		`(?i)(\b(?:` + kindAlternation + `)[\s.]+([0-9]{1,3})(?:[^0-9]|$))`,
 		// Title-trailing 3-digit episode index. Catches the
 		// "<Show> NNN [<Quality>]" convention used by Brazilian-PT
-		// anime fansub releases — real torrent 9dd0bf1eaf (Dragon Ball
-		// Clássico 001…153) had 153 files of shape "[AT] Dragon Ball
-		// Clássico NNN [480p] (Legendado).mkv", none of which any prior
+		// anime fansub releases — a real 153-file torrent had files of
+		// shape "[AT] Thunder Kite Clássico NNN [480p] (Legendado).mkv"
+		// (title changed here), none of which any prior
 		// pattern caught, producing 153 distinct MovieMultiple rows
 		// and 153 redundant Claude calls.
 		//
@@ -466,11 +466,11 @@ var fieldParsers = FieldParsers{
 		// ("1080p" → has 'p' after, no space) are immune.
 		`(\s+([0-9]{3})\s+)`,
 		// "<NN>. <Title>" prefix form used by Russian "Files-x" release
-		// group convention (real torrents 1974978dd6 "Дуплет.2025" and
-		// e123b05b68 "Сломанная стрела.2025" — 8 and 4 files respectively
+		// group convention (two real torrents, "Узелок.2025" and
+		// "Медная стрела.2025" here — 8 and 4 files respectively
 		// of shape "NN. Title.Year.Quality.Files-x.ext"). The dot-then-
 		// SPACE separator after the digits is the distinctive signal —
-		// dotted-only filenames ("12.Years.a.Slave.2013") have NO space
+		// dotted-only filenames ("12.Years.a.Sailor.2013") have NO space
 		// after the leading-digit dot and stay immune.
 		`(^([0-9]{2})\.\s+)`,
 	), nil},
@@ -536,8 +536,8 @@ var adultMatcher = NewRegexpMatcher(
 	// NOTE (review 2026-08-18): the 17.08 skip-list additions `fuck[a-z]*`,
 	// `cocks?` and `slut[a-z]*` were trimmed — the open forms false-positive
 	// on mainstream releases the 2-week ai_enrich.query window never saw:
-	// Swedish compounds ("Slutspel"/"Slutet", slut = "end"), Fucking.Amal
-	// (1998), Zero.Fucks.Given (2021), A.Cock.and.Bull.Story (2005). What
+	// Swedish compounds ("Slutspel"/"Slutet", slut = "end"), Fucking.Norrvik
+	// (1998), Zero.Fucks.Left (2021), A.Cock.and.Bull.Tale (2005). What
 	// remains: `sluts?|slutty` above (Swedish compounds no longer match),
 	// and fuck/cock moved into the phrase tier below where they need an
 	// adult-shaped object next to them.
@@ -561,7 +561,7 @@ var adultMatcher = NewRegexpMatcher(
 	`(?i)\b((art\s+of\s+zoo|(?:dog|zoo|horse|animal)\s+(?:sex|fuck|porn|cum)))\b`,
 	// "bate" cam-girl convention: handle + "bate" + 6+ digit
 	// timestamp ("alinajellybeana bate 090607 stickam"). Plain
-	// "bate" alone would clash with "Bates Motel" etc., so require
+	// "bate" alone would clash with "Bates Harbor" etc., so require
 	// the trailing date.
 	`(?i)((bate)[\s\-_]\d{6,})`,
 	// "of - " / "of – " — OnlyFans abbreviation at the start of a
@@ -597,30 +597,30 @@ var adultMatcher = NewRegexpMatcher(
 	// hits like "极品...内射" mid-string).
 	// Weekly skiplist mining 2026-09-07 added 做爱/做愛, 少妇/少婦, 爆乳,
 	// 美乳, 口交, 人妻 (each ≥3 rows/week, 0 FP). 偷情 was seen too but is
-	// deliberately absent — it is the CN release title of "Closer" (2004).
+	// deliberately absent — it is the CN release title of a mainstream 2004 drama.
 	`((无码|無碼|中文字幕|流出|探花|美穴|馒头|内射|中出|偷拍|啪啪|淫|网黄|網黃|巨乳|自慰|性爱|肉棒|耳舐め|做爱|做愛|少妇|少婦|爆乳|美乳|口交|人妻))`,
 	// Chinese / paywall-rip filename prefix: `<prefix>.<tld><sep>` —
 	// signature shape of paywall-scraped adult content from CN
-	// forums (4k2.com@, 2048.vip-, big2048.com@, 489155.com@,
-	// aosogo.cc@). The site-id + glyph (`@`, `-`) is a content-
+	// forums (7q2.com@, 1357.vip-, big1357.com@, 135791.com@,
+	// zxqwe.cc@). The site-id + glyph (`@`, `-`) is a content-
 	// pirate convention and effectively never appears in legitimate
 	// releases. Earlier version required digit-only prefix + `@`;
-	// observed alphabetic prefixes ("aosogo.cc@") and `2048.vip-`
+	// observed alphabetic prefixes ("zxqwe.cc@") and `1357.vip-`
 	// (hyphen instead of `@`) so the alternation now covers both —
 	// but with `[a-z0-9]{3,}` minimum to keep accidents like a stray
 	// `it.com-X` shape from matching.
 	// `[\s.]` between site-id and TLD instead of literal `.` — observed
 	// in-the-wild form is often space-separated after the parser's
-	// internal normalisation (e.g. `489155 com@pfes-126-c`,
-	// `4k2 me@juvr00260 1`). Audit 2026-05-18 found 38 hits of
-	// `489155 com@` slipping past the dot-only form.
+	// internal normalisation (e.g. `135791 com@pfes-126-c`,
+	// `7q2 me@juvr00260 1`). Audit 2026-05-18 found 38 hits of
+	// `135791 com@` slipping past the dot-only form.
 	`(?i)(([a-z0-9]{3,}[\s.](?:com|vip|net|cc|me|la|io|tv|xyz)[@-]))`,
 	// [xfans] releaser tag — adult-exclusive in ai_enrich telemetry
 	// (weekly skiplist mining 2026-08-03/10).
 	`(?i)((\[xfans\]))`,
 	// Bracketed CN adult-aggregator site tags. Named alternation ONLY —
 	// generalising to "any bracketed domain" would flag mainstream
-	// releaser tags ([ OxTorrent.com ], [EZTVx.to], [www.DivxTotaL.com]).
+	// releaser tags ([ SiteName.com ], [TagX.to], [www.ExampleSite.com]).
 	`(?i)(([\[【]\s*(?:thz\.la|thzu\.cc|52iv|mitaocang|psk\.la|4k2|mm3456)[a-z0-9.]*\s*[\]】]))`,
 	// CN adult-forum hostnames that appear unbracketed.
 	`(?i)\b((hhb-www\.[a-z0-9.]+|youivtv\.com))\b`,
@@ -650,8 +650,8 @@ var adultMatcher = NewRegexpMatcher(
 //      compound words.
 //   4. Football fixtures "<Team> vs|at <Team> DD.MM.YYYY" (48 rows over
 //      4 weeks, 0 FP — weekly skiplist mining 2026-09-07). The dotted
-//      broadcast date is the anchor: "Kramer vs Kramer 1979" and
-//      "Alien vs Predator 2004" carry a bare year and stay clean.
+//      broadcast date is the anchor: "Harlow vs Harlow 1979" and
+//      "Robot vs Kraken 2004" carry a bare year and stay clean.
 //
 // Wrestling-specific show names (Monday Night Raw, SmackDown, NXT,
 // Dynamite, Collision, Rampage) are included because they're 1:1
@@ -751,8 +751,8 @@ var parser = NewCompoundParser([]Parser{
 		NewFieldParser(FieldTypeTitle, NewRegexpMatcher(`(([^\[\(\{]*))`), titleTransformer),
 	})),
 	NewFieldParser(FieldTypeGroup, NewRegexpMatcher(
-		// Dotted-format release group with INTERNAL dash. Real torrents
-		// 1974978dd6 (Дуплет.2025) and e123b05b68 (Сломанная стрела.2025)
+		// Dotted-format release group with INTERNAL dash. Two real torrents
+		// ("Узелок.2025" and "Медная стрела.2025" here)
 		// — Russian "Files-x" group ships every file as
 		// "<NN>. Title.Year.Quality.Files-x.<ext>". The default
 		// dash-prefix regex below splits on the internal dash and
@@ -761,17 +761,17 @@ var parser = NewCompoundParser([]Parser{
 		// Anchored to "Files-" specifically rather than a generic
 		// `\.(\w+-\w+)\.<ext>` because the generic form would false-fire
 		// on quality tags ("WEB-DL.mkv" → group="WEB-DL") and codec tags
-		// ("H264-RARBG" — though that one is dash-prefix not dotted, the
+		// ("H264-GRP" — though that one is dash-prefix not dotted, the
 		// risk of overlap is real). Extend the alternation in this
 		// regex with new known-dash-internal release-group prefixes as
 		// they appear.
 		`(?i)(\.((?:Files)-[a-zA-Z0-9]+))(?:\.[a-z0-9]{2,4})?$`,
 		`\b(- ?([^-]+(?:-={[^-]+-?$)?))$`,
-		// Space-dash-space form: "H264 - YIFY", "2014 - YIFY". The
+		// Space-dash-space form: "H264 - GRPX", "2014 - GRPX". The
 		// existing `\b-` anchor fails when the dash has whitespace on
 		// BOTH sides (no word/non-word transition AT the dash). Captured
 		// group is restricted to a single token (no internal space) so
-		// episode-title forms like "Onigashima 20 - Straw Hat Luffy" do
+		// episode-title forms like "Kazeshima 20 - Paper Kite Haru" do
 		// NOT spill into Group — multi-word trailing chunks belong in
 		// Title/Extra, not the release-group field.
 		` (- +([^-\s\[\]\{\}\(\)]+))$`,

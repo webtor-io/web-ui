@@ -63,7 +63,7 @@ func (q *Query) YearOrNil() *int16 {
 
 // normTitle is the canonical form used for the cache key. Must stay in
 // sync with whatever the upsert side writes — lower + trim covers the
-// common "User entered 'Vot eto drama  ' vs ' vot eto drama'" drift.
+// common "User entered 'Mednyy kit  ' vs ' mednyy kit'" drift.
 func normTitle(t string) string {
 	return strings.ToLower(strings.TrimSpace(t))
 }

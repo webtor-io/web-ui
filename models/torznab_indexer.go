@@ -40,8 +40,8 @@ type TorznabIndexer struct {
 	Caps          *TorznabCaps `pg:"caps,type:jsonb"`
 	CapsFetchedAt *time.Time   `pg:"caps_fetched_at"`
 
-	// TrackerName is what the feed calls itself — "RuTracker.org", not the
-	// "rutracker" slug in its URL. It cannot come from the caps probe:
+	// TrackerName is what the feed calls itself — "Tracker.example", not the
+	// "tracker-ru" slug in its URL. It cannot come from the caps probe:
 	// Jackett answers t=caps with <server title="Jackett"/> for every feed
 	// it serves. Search results carry it in <jackettindexer>, so it is
 	// learned from the first search and stored (see stremio.TorznabStream).
@@ -131,7 +131,7 @@ func (i *TorznabIndexer) GetTrackerName() string {
 // indexer is named: the profile row, the Discover source chip, the stream
 // label.
 //
-// The name the feed gives itself wins — "RuTracker.org" is what a user
+// The name the feed gives itself wins — "Tracker.example" is what a user
 // recognises, and it is the same string the search results carry, so the
 // stream rows and the profile agree.
 //
@@ -165,8 +165,8 @@ func (i *TorznabIndexer) GetName() string {
 
 // TrackerFromFeedURL pulls the indexer id out of a feed URL:
 //
-//	Jackett  …/api/v2.0/indexers/rutracker-ru/results/torznab → rutracker-ru
-//	Prowlarr …/api/v1/indexer/3/newznab                       → #3
+//	Jackett  …/api/v2.0/indexers/tracker-ru/results/torznab → tracker-ru
+//	Prowlarr …/api/v1/indexer/3/newznab                     → #3
 //
 // Jackett's "all" aggregate names no single tracker, so it yields "". A
 // bare tracker feed has no id in its path either — the host is the label
