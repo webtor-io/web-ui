@@ -60,6 +60,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		"domain":       func() string { return "" },
 		"isPaid":       func(any) bool { return true },
 		"promoOffer":   func() bool { return false },
+		"giftStrip":    func(any) any { return nil },
 		"withContext": func(ctx, data interface{}) interface{} {
 			return map[string]interface{}{"Ctx": ctx, "Data": data}
 		},
@@ -724,5 +725,32 @@ func TestGiftStripsOnlyOnTheHomePage(t *testing.T) {
 		if page := renderIndexMain(t, nil, job); strings.Contains(page, giftStripsMark) {
 			t.Errorf("load progress from %s: the strips", name)
 		}
+	}
+}
+
+// Under the gift's end strip, no promo banner: both would offer the same
+// plan's trial. Where the strips do not render, the banner stays.
+func TestNoPromoBannerUnderTheGiftEndStrip(t *testing.T) {
+	const banner = `id="promo-banner"`
+	free := func(strip any) template.FuncMap {
+		return template.FuncMap{
+			"isPaid":     func(any) bool { return false },
+			"promoOffer": func() bool { return true },
+			"giftStrip":  func(any) any { return strip },
+		}
+	}
+	if page := renderIndexMainWith(t, nil, free(nil)); !strings.Contains(page, banner) {
+		t.Error("no gift: no promo banner")
+	}
+	ended := &struct{ Ended bool }{true}
+	if page := renderIndexMainWith(t, nil, free(ended)); strings.Contains(page, banner) || !strings.Contains(page, giftStripsMark) {
+		t.Errorf("the gift's end: the promo banner %v, the strips %v; want the strips alone", strings.Contains(page, banner), strings.Contains(page, giftStripsMark))
+	}
+	if page := renderIndexMainWith(t, &hc.Tools[0], free(ended)); !strings.Contains(page, banner) {
+		t.Error("the gift's end on a tool page, no strip there: no promo banner")
+	}
+	job := map[string]interface{}{"Data": &indexData{Job: &struct{}{}}}
+	if page := renderIndexMainWith(t, nil, free(ended), job); !strings.Contains(page, banner) {
+		t.Error("the gift's end on the load progress, no strip there: no promo banner")
 	}
 }

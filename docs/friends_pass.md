@@ -242,6 +242,13 @@ under the promo banner's `promo-dismissed`, which comes back after 14 days
 date into the browser's zone). The price is not in the strip: `offer.Offer`
 has none.
 
+Under the gift's end strip the home page renders no promo banner
+(`views/index.html`, where the strip renders and `giftStrip` is due): both
+would offer the same plan's trial. The announce goes to paying givers, who
+never see the banner. The cost: the strip's × is the browser's and the
+banner's absence the server's, so once the strip is dismissed the recipient
+sees neither until the strip's window passes (14 days after the gift's end).
+
 ## Where things are
 
 | File | What |
