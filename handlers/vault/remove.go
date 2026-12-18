@@ -57,6 +57,9 @@ func (h *Handler) deletePledges(ctx context.Context, resourceIDs []string, user 
 	return first
 }
 
+// errNoPledge: nothing of the viewer's to remove, whoever else pledged.
+var errNoPledge = web.NewUserError("error.not_found", errors.New("no pledge for this resource"))
+
 // deletePledge contains the core business logic for pledge removal (Level 2: Business logic)
 func (h *Handler) deletePledge(ctx context.Context, resourceID string, user *auth.User) error {
 	// Validate resource_id
@@ -77,9 +80,11 @@ func (h *Handler) deletePledge(ctx context.Context, resourceID string, user *aut
 		return errors.Wrap(err, "failed to get vault resource")
 	}
 
-	// If resource doesn't exist, nothing to remove
+	// No row and no pledge of the viewer's on one are one answer, as in the
+	// JSON API: two would tell anyone whether someone else has the resource
+	// in Vault (owner, 2026-12-18; docs/vault.md).
 	if resource == nil {
-		return errors.New("resource not found")
+		return errNoPledge
 	}
 
 	// Get user's pledge for this resource
@@ -88,9 +93,8 @@ func (h *Handler) deletePledge(ctx context.Context, resourceID string, user *aut
 		return errors.Wrap(err, "failed to get user pledge")
 	}
 
-	// If pledge doesn't exist, nothing to remove
 	if pledge == nil {
-		return errors.New("pledge not found")
+		return errNoPledge
 	}
 
 	// Check if pledge is frozen

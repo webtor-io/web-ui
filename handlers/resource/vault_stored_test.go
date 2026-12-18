@@ -71,7 +71,10 @@ func TestPledgeModalSaysNothingOfOthers(t *testing.T) {
 		{"stored by others, the success URL", true, true, true, "", success, []string{storeForm}, []string{stored, saved, "Already stored"}},
 		{"being saved by others, the success URL", true, false, true, "", success, []string{storeForm}, []string{stored, saved}},
 		{"no row, the success URL", false, false, false, "", success, []string{storeForm}, []string{stored, saved}},
-		{"stored, my pledge", true, true, true, "funded", form, []string{stored}, []string{storeForm}},
+		// Mine was made just now: frozen, the time left in place of Remove.
+		{"stored, my pledge", true, true, true, "funded", form, []string{stored, freezeNote}, []string{storeForm, removeAsk}},
+		// The saved view is the viewer's own pledge funded, not the row.
+		{"stored, my pledge unfunded", true, true, true, "unfunded", form, []string{storeForm}, []string{stored, saved}},
 		{"just saved, the success URL", true, false, true, "funded", success, []string{saved}, []string{storeForm}},
 		{"my unfunded pledge, the success URL", false, false, true, "unfunded", success, []string{saved}, []string{storeForm}},
 	} {
@@ -242,8 +245,9 @@ func TestVaultEventsSayStored(t *testing.T) {
 }
 
 // Through the page with a real database: the page's `stored` is its Vault
-// read, the resource's fact whoever the viewer, and the success URL opens the
-// saved view only over a pledge of the viewer's own.
+// read, the resource's fact whoever the viewer; its first status is what
+// this viewer is shown (Vault's state to a pledger only); and the success
+// URL opens the saved view only over a pledge of the viewer's own.
 func TestPledgeFormPageSaysStored(t *testing.T) {
 	db := pgtest.Start(t)
 	pgCS := pgtest.CS(t, db)
@@ -256,11 +260,14 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 		funded, vaulted, row bool
 		mine                 bool
 		status, stored       string
+		// state: the page's first status, as this viewer is shown it
+		// (prepareInitialStatus with the page's user).
+		state string
 	}{
-		{"stored by others", true, true, true, false, "", "1"},
-		{"stored, a pledge of mine", true, true, true, true, "success", "1"},
-		{"being saved", true, false, true, false, "", "1"},
-		{"no row", false, false, false, false, "", "0"},
+		{"stored by others", true, true, true, false, "", "1", "cached"},
+		{"stored, a pledge of mine", true, true, true, true, "success", "1", "vaulted"},
+		{"being saved", true, false, true, false, "", "1", "idle"},
+		{"no row", false, false, false, false, "", "0", "idle"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			id := fmt.Sprintf("%040x", 0x5700+n)
@@ -284,7 +291,7 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 			if w.Code != http.StatusOK {
 				t.Fatalf("status %d, body %q", w.Code, w.Body.String())
 			}
-			if want := "[pledgeStatus=" + c.status + "][stored=" + c.stored + "]"; !strings.Contains(w.Body.String(), want) {
+			if want := "[pledgeStatus=" + c.status + "][stored=" + c.stored + "][state=" + c.state + "]"; !strings.Contains(w.Body.String(), want) {
 				t.Errorf("body %q, want %s", w.Body.String(), want)
 			}
 		})
@@ -292,13 +299,13 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 }
 
 // pledgeVault is a Vault on pg whose rest-api (rest) has every resource at
-// 2 GiB, one file: a pledge's 2 VP.
+// 2 GiB, one file: a pledge's 2 VP, frozen for Vault's default period.
 func pledgeVault(t *testing.T, pg *cs.PG) (*httptest.Server, *vault.Vault) {
 	t.Helper()
 	rest := viewAPI(t, map[string]any{"size": 2 << 30, "files_count": 1, "private": false, "reserved": nil})
 	ru, _ := url.Parse(rest.URL)
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, f := range api.RegisterFlags(nil) {
+	for _, f := range vault.RegisterFlags(api.RegisterFlags(nil)) {
 		f.Apply(fs)
 	}
 	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),

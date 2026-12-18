@@ -70,13 +70,16 @@ func TestVaultShown(t *testing.T) {
 }
 
 // The viewer's pledge is read for a signed-in viewer of a resource with a
-// row, and again only when the row's funded_vp moved or the row came back;
-// a read that fails keeps the last answer and is tried again at the next.
+// row, and again only when the row was written since (its updated_at moved)
+// or came back; a read that fails keeps the last answer and is tried again
+// at the next.
 func TestOwnPledge(t *testing.T) {
 	ctx := context.Background()
 	mine := &vaultModels.Pledge{}
-	row := func(vp float64) *vaultModels.Resource {
-		return &vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: vp}
+	t0 := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	// row is the row as written at the s-th second, funded_vp vp.
+	row := func(s int, vp float64) *vaultModels.Resource {
+		return &vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: vp, UpdatedAt: t0.Add(time.Duration(s) * time.Second)}
 	}
 	var own ownPledge
 	v := &liveVault{}
@@ -88,22 +91,51 @@ func TestOwnPledge(t *testing.T) {
 			t.Errorf("%s: %d reads, mine %v; want %d, %v", name, n, own.mine, reads, want)
 		}
 	}
-	step("anonymous", &auth.User{}, row(10), 0, false)
-	step("no viewer", nil, row(10), 0, false)
+	step("anonymous", &auth.User{}, row(0, 10), 0, false)
+	step("no viewer", nil, row(0, 10), 0, false)
 	step("no row", pledger, nil, 0, false)
 	v.fail.Store(1)
 	v.pledge.Store(mine)
-	step("the first read fails: not mine", pledger, row(10), 1, false)
-	step("tried again at the next", pledger, row(10), 1, true)
-	step("funded_vp the same", pledger, row(10), 0, true)
-	step("funded_vp the same again", pledger, row(10), 0, true)
+	step("the first read fails: not mine", pledger, row(0, 10), 1, false)
+	step("tried again at the next", pledger, row(0, 10), 1, true)
+	step("the row unchanged", pledger, row(0, 10), 0, true)
+	step("the row unchanged again", pledger, row(0, 10), 0, true)
 	v.fail.Store(1)
-	step("funded_vp moved, the read fails: the last answer", pledger, row(20), 1, true)
+	step("the row written, the read fails: the last answer", pledger, row(1, 20), 1, true)
 	v.pledge.Store(nil)
-	step("tried again: the pledge is gone", pledger, row(20), 1, false)
+	step("tried again: the pledge is gone", pledger, row(1, 20), 1, false)
+	// Two writes funded_vp does not show: someone's pledge and someone
+	// else's removal between two reads, and a removal clamped at 0.
+	v.pledge.Store(mine)
+	step("a pledge and a removal, funded_vp as before", pledger, row(2, 20), 1, true)
+	step("every pledge defunded", pledger, row(3, 0), 1, true)
+	v.pledge.Store(nil)
+	step("mine removed, funded_vp clamped at 0", pledger, row(4, 0), 1, false)
 	step("the row gone", pledger, nil, 0, false)
 	v.pledge.Store(mine)
-	step("the row back, funded_vp as before", pledger, row(20), 1, true)
+	step("the row back as it was", pledger, row(4, 0), 1, true)
+}
+
+// A pledge read is bounded as any Vault read: a database that does not
+// answer (an exhausted pool of five) costs the stream's open, each Vault
+// poll and the page's first render at most vaultReadTimeout, and shows no
+// Vault.
+func TestOwnPledgeReadIsBounded(t *testing.T) {
+	t.Parallel()
+	var own ownPledge
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		own.read(context.Background(), blockingVault{&atomic.Int32{}}, pledger, &vaultModels.Resource{Vaulted: true})
+	}()
+	select {
+	case <-done:
+		if own.mine || own.readAt != nil {
+			t.Errorf("a read that timed out: mine %v, read at %v", own.mine, own.readAt)
+		}
+	case <-time.After(vaultReadTimeout + time.Second):
+		t.Fatal("the pledge read waited past vaultReadTimeout")
+	}
 }
 
 // liveVault is Vault for a stream the test changes under it: the row, the
@@ -174,6 +206,16 @@ func shownCases() []shownCase {
 		}
 		return watchWith(t, ssHash, open, frames...)
 	}
+	// Peers, no seeder, wanted pieces nobody has, past settling: the
+	// pledger's transfer stuck on them; anyone else's "missing", whose Save
+	// to Vault offer ("vault":true) is theirs to keep.
+	holes := func(t *testing.T) (*statsWatch, time.Time) {
+		frames := make([]api.EventData, int(settleAfter/time.Second)+2)
+		for i := range frames {
+			frames[i] = api.EventData{Total: 100 << 20, Completed: 58 << 20, Peers: 12, AvailabilityKnown: true, Availability: 0.73, WantedMissing: 5}
+		}
+		return watchWith(t, ssHash, open, frames...)
+	}
 	file := &api.ResourceLink{Kind: "direct", Host: "files.example.org"}
 	clip := &api.ResourceLink{Kind: api.LinkKindClip, Host: "posts.example.org"}
 	// A copy stored when the stream opened: link-seeder's stats are not
@@ -195,6 +237,7 @@ func shownCases() []shownCase {
 		{"vaulting torrent", partly, funded, &vault.Resource{Status: vault.StatusProcessing, StoredSize: 64, TotalSize: 100}, statusview.KeyVaultingIdle, false},
 		{"vault_failed", partly, funded, &vault.Resource{Status: vault.StatusFailed, StoredSize: 37, TotalSize: 100}, statusview.KeyVaultFailed, false},
 		{"vault_waiting", empty, funded, nil, statusview.KeyVaultWait, false},
+		{"vault_missing", holes, funded, &vault.Resource{Status: vault.StatusProcessing, StoredSize: 58, TotalSize: 100}, statusview.KeyVaultMissing, false},
 		{"link, copy stored", copyAtOpen(file), stored, nil, statusview.KeyLinkCopied, true},
 		{"clip without a strong ETag, copy stored", copyAtOpen(clip), stored, nil, statusview.KeyLinkCopied, true},
 		{"link, copy stored, the source gone", reading("gone"), stored, nil, statusview.KeyLinkCopied, true},
@@ -248,15 +291,17 @@ func TestStatsWatchShown(t *testing.T) {
 					}
 					// Anyone else.
 					others, othersB := sentAs(t, w.shown(c.db, c.api, false, now), withView, viewer, now, true)
-					if saysVault(othersB) {
-						t.Errorf("withView %v, viewer %v: Vault shown to a viewer without a pledge: %s", withView, viewer.Known, othersB)
-					}
 					if !c.stored {
-						_, nobody := sentAs(t, w.shown(nil, nil, false, now), withView, viewer, now, true)
+						// Byte for byte the status with no Vault row: the
+						// Save to Vault offer of "missing" included.
+						_, nobody := sentAs(t, w.status(nil, nil, now), withView, viewer, now, true)
 						if string(othersB) != string(nobody) {
 							t.Errorf("withView %v, viewer %v: not what nobody's pledge shows\n got %s\nwant %s", withView, viewer.Known, othersB, nobody)
 						}
 						continue
+					}
+					if saysVault(othersB) {
+						t.Errorf("withView %v, viewer %v: Vault shown to a viewer without a pledge: %s", withView, viewer.Known, othersB)
 					}
 					if others["state"] != "cached" || others["progress"] != 100.0 {
 						t.Errorf("stored: %v %v, want cached 100", others["state"], others["progress"])
@@ -286,6 +331,18 @@ func TestStatsWatchShown(t *testing.T) {
 					}
 					if get(others, "view", "nodes", 0, "show") != false {
 						t.Errorf("stored: the swarm or the source on the chain: %v", get(others, "view", "nodes", 0))
+					}
+					// A link stays a link (keptWhole keeps link, host and the
+					// source's word): the cache by a link's name, and the
+					// source's row as the pledger's.
+					link := get(mine, "view", "details", "rows", 0, "key") == "origin"
+					if want := map[bool]string{false: "Torrent cache", true: "Cache"}[link]; get(src, "name") != want {
+						t.Errorf("stored: the cache node named %v, want %s", get(src, "name"), want)
+					}
+					for _, f := range []string{"key", "label", "sub"} {
+						if got, want := get(others, "view", "details", "rows", 0, f), get(mine, "view", "details", "rows", 0, f); link && got != want {
+							t.Errorf("stored, viewer %v: the source's row %s %v, the pledger's %v", viewer.Known, f, got, want)
+						}
 					}
 				}
 			}
@@ -408,12 +465,14 @@ func TestStatusStream_VaultShownToItsPledgersOnly(t *testing.T) {
 		{"anonymous", nil, &vaultModels.Pledge{}, 0, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
 			node := newFakeNode(t, nil, func(n *fakeNode) { n.sessStatus = 400 })
 			pledges := &atomic.Int32{}
 			v := fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 10}, pledge: c.pledge, pledges: pledges}
 			h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
+			// Before t.Parallel: statusServer's i18n.New writes the
+			// package's globals.
 			srv := statusServer(t, h, "free", "5M", c.mw...)
+			t.Parallel()
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
 			for _, q := range []string{"&session=1", ""} {
@@ -474,17 +533,17 @@ func TestStatusStream_VaultShownToItsPledgersOnly(t *testing.T) {
 }
 
 // A signed-in viewer without a pledge on a stored torrent is shown the
-// cache; their pledge -- the row's funded_vp moves -- turns it into Vault's
-// "vaulted" on the stream they have open, at the next Vault read (every 2 s
-// for them, vaultPollTicks). The pledge is read again only then, not on
-// every read.
-func TestStatusStream_PledgeReadWhenFundedVPMoves(t *testing.T) {
-	t.Parallel()
+// cache; their pledge -- it writes the row -- turns it into Vault's "vaulted"
+// on the stream they have open, at the next Vault read (every 2 s for them,
+// vaultPollTicks). The pledge is read again only then, not on every read.
+func TestStatusStream_PledgeReadWhenTheRowIsWritten(t *testing.T) {
 	node := newFakeNode(t, nil)
 	v := &liveVault{}
-	v.row.Store(&vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 10})
+	t0 := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	v.row.Store(&vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 10, UpdatedAt: t0})
 	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
 	srv := statusServer(t, h, "free", "5M", asViewer)
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
@@ -494,10 +553,10 @@ func TestStatusStream_PledgeReadWhenFundedVPMoves(t *testing.T) {
 		t.Errorf("%d pledge reads with the row unchanged, want the one at the open", n)
 	}
 	v.pledge.Store(&vaultModels.Pledge{})
-	v.row.Store(&vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 20})
+	v.row.Store(&vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 20, UpdatedAt: t0.Add(time.Second)})
 	until(t, msgs, 2*vaultPollEvery*time.Second+time.Second, "vaulted", func(m map[string]any) bool { return m["state"] == "vaulted" })
 	if n := v.pledges.Load(); n != 2 {
-		t.Errorf("%d pledge reads, want 2: the open and the move", n)
+		t.Errorf("%d pledge reads, want 2: the open and the write", n)
 	}
 }
 
@@ -505,7 +564,6 @@ func TestStatusStream_PledgeReadWhenFundedVPMoves(t *testing.T) {
 // -- never Vault to someone it is not -- and is tried again at the next
 // Vault read.
 func TestStatusStream_PledgeReadFailsShowsNoVault(t *testing.T) {
-	t.Parallel()
 	node := newFakeNode(t, nil)
 	v := &liveVault{}
 	v.row.Store(&vaultModels.Resource{Funded: true, Vaulted: true, FundedVP: 10})
@@ -513,6 +571,7 @@ func TestStatusStream_PledgeReadFailsShowsNoVault(t *testing.T) {
 	v.fail.Store(1)
 	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
 	srv := statusServer(t, h, "free", "5M", asViewer)
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")

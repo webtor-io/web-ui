@@ -557,15 +557,15 @@ func resolveVaultState(dbResource *vaultModels.Resource, apiResource *vault.Reso
 
 // vaultShown is Vault's word on a resource as this viewer is shown it: all
 // of it to a viewer with a pledge of their own on it (mine: a pledge row,
-// funded or not -- the library's Vault mark and "Saved to Vault" ask the
-// same), and to anyone else only that a copy is stored (the row vaulted, or
-// the Vault API's transfer completed), as the file whole in our cache
-// (owner, 2026-12-18). Vault is per-user storage deduplicated per resource:
-// "Stored in Vault", Vault's node and "Saving N%" shown to a stranger read
-// as one user's files shared with everyone. The bytes still come from the
-// copy (rest-api's ~v) -- to this viewer it is our cache. A transfer under
-// way, queued or failed is nothing to them: the seeder's word, as if nobody
-// had pledged.
+// funded or not -- the library's Vault mark asks the same; "Saved to Vault"
+// also needs it funded), and to anyone else only that a copy is stored (the
+// row vaulted, or the Vault API's transfer completed), as the file whole in
+// our cache (owner, 2026-12-18). Vault is per-user storage deduplicated
+// per resource: "Stored in Vault", Vault's node and "Saving N%" shown to a
+// stranger read as one user's files shared with everyone. The bytes still
+// come from the copy (rest-api's ~v) -- to this viewer it is our cache. A
+// transfer under way, queued or failed is nothing to them: the seeder's
+// word, as if nobody had pledged.
 //
 // It returns what resolveStatus (statsWatch.status) is to read -- the row
 // and the transfer, nil for a viewer without a pledge -- and kept: the
@@ -1116,17 +1116,19 @@ type statusVault interface {
 // (vaultShown's mine), as the status knows it. Read only for a signed-in
 // viewer of a resource with a Vault row -- anonymous viewers never have one,
 // and with no row there is nothing of Vault to show -- and then again only
-// when the row changed the way a pledge changes it: it appeared, or its
-// funded_vp moved (CreatePledge adds the pledge's amount, RemovePledge takes
-// it off). Not every tick: the Vault reads every 2 s were most of the
-// status's load on the database's pool of five (vaultPollTicks). A read
-// that fails keeps the last answer -- not mine, before any: Vault's states
-// are never shown on a failure -- and is tried again at the next Vault read.
+// when the row changed: it appeared, or its updated_at moved. Every pledge
+// added or removed writes the row (CreatePledge and RemovePledge set
+// funded_vp, its trigger sets updated_at); funded_vp alone would miss two:
+// a removal clamped at 0, and an add and a removal between two reads. Not
+// every tick: the Vault reads every 2 s were most of the status's load on
+// the database's pool of five (vaultPollTicks). A read that fails keeps the
+// last answer -- not mine, before any: Vault's states are never shown on a
+// failure -- and is tried again at the next Vault read.
 type ownPledge struct {
 	mine bool
-	// readAt is the row's funded_vp at the last read that answered; nil
+	// readAt is the row's updated_at at the last read that answered; nil
 	// before one, and once the row is gone.
-	readAt *float64
+	readAt *time.Time
 }
 
 // read asks for the viewer's pledge on row when it is due (ownPledge),
@@ -1136,7 +1138,7 @@ func (o *ownPledge) read(ctx context.Context, v statusVault, user *auth.User, ro
 		o.readAt = nil
 		return
 	}
-	if user == nil || !user.HasAuth() || (o.readAt != nil && *o.readAt == row.FundedVP) {
+	if user == nil || !user.HasAuth() || (o.readAt != nil && o.readAt.Equal(row.UpdatedAt)) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, vaultReadTimeout)
@@ -1146,7 +1148,7 @@ func (o *ownPledge) read(ctx context.Context, v statusVault, user *auth.User, ro
 		log.WithError(err).WithField("resourceID", row.ResourceID).WithField("mine", o.mine).Warn("failed to get the viewer's pledge for status")
 		return
 	}
-	at := row.FundedVP
+	at := row.UpdatedAt
 	o.mine, o.readAt = p != nil, &at
 }
 

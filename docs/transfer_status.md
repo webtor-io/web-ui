@@ -35,7 +35,8 @@ Every Vault state on this page — the states above, `vaulting*`,
 the hints ("returns your points"), "Vault copy of <date>" — is shown only
 to a viewer with a pledge of their own on the resource: a `vault.pledge`
 row of theirs, funded or not (`vault.GetPledge`, the same rule as the
-library's Vault mark and "Saved to Vault"). Vault is per-user storage,
+library's Vault mark; the header's "Saved to Vault" also needs that pledge
+funded). Vault is per-user storage,
 deduplicated per resource, and "Stored in Vault" in front of a stranger read
 as Webtor sharing one user's files with everyone. This reverses, for the
 status, the badge part of "Stored by other people's pledges" (owner
@@ -79,10 +80,15 @@ row says it is whole, and the stream's first message says the same.
 **The pledge read** (`ownPledge`). Anonymous viewers never have a pledge: no
 query. Neither is there one without a Vault row (most resources). Otherwise
 the first render reads it once, and the stream reads it at its open and
-again only when the row changed the way a pledge changes it: it appeared,
-or its `funded_vp` moved (`CreatePledge` adds the pledge's amount,
-`RemovePledge` takes it off) — never on every Vault read: the 2 s reads were
-most of the status's load on the database's pool of five (below, "Vault").
+again only when the row was written since: it appeared, or its
+`updated_at` moved. Every pledge added or removed writes the row
+(`CreatePledge` and `RemovePledge` set `funded_vp`, the table's trigger
+sets `updated_at`); `funded_vp` alone missed two, a removal clamped at 0
+and a pledge plus someone else's removal between two reads, which left an
+open tab on its old answer until the stream reopened. Never on every Vault
+read: the 2 s reads were most of the status's load on the database's pool
+of five (below, "Vault"). The read is bounded as any Vault read
+(`vaultReadTimeout`, `TestOwnPledgeReadIsBounded`).
 A read that fails shows no Vault: at the open the viewer reads as without a
 pledge (a Warn line with the resource and the last answer, nothing on the
 page), later the last answer stays; either way it is tried again at the next
@@ -1099,7 +1105,7 @@ under the piece bar.
   but every 2 s for a signed-in viewer without a pledge of their own, who is
   shown the copy as the cache and whose pledge turns it into "Stored in
   Vault" ("Who is shown Vault's states"; their pledge itself is read again
-  only when `funded_vp` moves).
+  only when the row is written).
   Every 2 s is kept for a transfer under way (funded, not vaulted) and for a
   signed-in viewer — a pledge is a click away, and the page does not reopen
   its stream after one, so "Saving" appears on the stream's next read; an

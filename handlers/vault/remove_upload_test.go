@@ -101,6 +101,16 @@ func TestRemoveUploadPledgeRefused(t *testing.T) {
 	if pledged(removeT) || count(`SELECT count(*) FROM vault.tx_log WHERE resource_id = ? AND op_type = ?`, removeT, vaultModels.OpTypeClaim) != 1 {
 		t.Error("a torrent: the pledge is there, or no claim is logged")
 	}
+
+	// Nothing of the viewer's to remove reads the same whether someone else
+	// has a row for the resource or nobody does: two answers told anyone
+	// which (owner, 2026-12-18). removeT keeps its row, without a pledge.
+	stranger := &auth.User{ID: uuid.NewV4()}
+	rowKey := web.ClassifyError(h.deletePledge(ctx, removeT, stranger))
+	noRowKey := web.ClassifyError(h.deletePledge(ctx, "0123456789abcdef0123456789abcdef01234567", stranger))
+	if rowKey != noRowKey || rowKey != "error.not_found" {
+		t.Errorf("no pledge of mine: %q over someone's row, %q over none; want error.not_found for both", rowKey, noRowKey)
+	}
 }
 
 // The site says why an upload with no finished file is not saved; other
