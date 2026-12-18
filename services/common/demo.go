@@ -160,13 +160,19 @@ func plainHTTPS(s string) bool {
 // holds: the kinds and the platforms' names, never an address.
 func DemoExamples(c *cli.Context) []DemoExample {
 	s := c.String(DemoExamplesFlag)
+	// Without examples the button falls back to DEMO_MAGNET (web.Helper);
+	// without that either there is no button, and the line says so.
+	fallback := "the demo is DEMO_MAGNET"
+	if c.String(DemoMagnetFlag) == "" {
+		fallback = "DEMO_MAGNET is empty too: no demo button"
+	}
 	if strings.TrimSpace(s) == "" {
-		log.Info("demo examples: off, DEMO_EXAMPLES is empty: the demo is DEMO_MAGNET")
+		log.Info("demo examples: off, DEMO_EXAMPLES is empty: " + fallback)
 		return nil
 	}
 	ex := ParseDemoExamples(s)
 	if len(ex) == 0 {
-		log.Info("demo examples: off, no entry of DEMO_EXAMPLES holds: the demo is DEMO_MAGNET")
+		log.Info("demo examples: off, no entry of DEMO_EXAMPLES holds: " + fallback)
 		return nil
 	}
 	kinds := make([]string, len(ex))

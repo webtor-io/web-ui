@@ -94,12 +94,14 @@ func TestParseDemoExamples(t *testing.T) {
 // At start DEMO_EXAMPLES says in one line what the menu holds: the kinds
 // and the platforms' names, never an address.
 func TestDemoExamplesStartLine(t *testing.T) {
-	for _, c := range []struct{ env, line string }{
-		{"", "demo examples: off, DEMO_EXAMPLES is empty: the demo is DEMO_MAGNET"},
+	for _, c := range []struct{ env, magnet, line string }{
+		{"", "magnet:?xt=urn:btih:" + v1Hash, "demo examples: off, DEMO_EXAMPLES is empty: the demo is DEMO_MAGNET"},
+		{"", "", "demo examples: off, DEMO_EXAMPLES is empty: DEMO_MAGNET is empty too: no demo button"},
 		{`[{"kind":"torrent","url":"` + v1Hash + `"},{"kind":"page","url":"https://example.org/p","hash":"` + pageHash + `"},` +
 			`{"kind":"file","url":"https://example.org/f.mp4"},{"kind":"post","platform":"example","url":"https://example.org/x"}]`,
-			"demo examples: torrent, page, file, post example"},
-		{`[{"kind":"page","url":"http://example.org/p"}]`, "demo examples: off, no entry of DEMO_EXAMPLES holds: the demo is DEMO_MAGNET"},
+			"", "demo examples: torrent, page, file, post example"},
+		{`[{"kind":"page","url":"http://example.org/p"}]`, "magnet:?xt=urn:btih:" + v1Hash, "demo examples: off, no entry of DEMO_EXAMPLES holds: the demo is DEMO_MAGNET"},
+		{`[{"kind":"page","url":"http://example.org/p"}]`, "", "demo examples: off, no entry of DEMO_EXAMPLES holds: DEMO_MAGNET is empty too: no demo button"},
 	} {
 		hook := logtest.NewGlobal()
 		var got []DemoExample
@@ -109,6 +111,9 @@ func TestDemoExamplesStartLine(t *testing.T) {
 		args := []string{"web-ui"}
 		if c.env != "" {
 			args = append(args, "--"+DemoExamplesFlag, c.env)
+		}
+		if c.magnet != "" {
+			args = append(args, "--"+DemoMagnetFlag, c.magnet)
 		}
 		if err := app.Run(args); err != nil {
 			t.Fatal(err)

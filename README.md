@@ -308,7 +308,8 @@ anyone and carries the item's `credit` (docs/links.md «Demo menu»). At start
 web-ui logs
 one line: `demo examples: off, DEMO_EXAMPLES is empty: the demo is
 DEMO_MAGNET`, `demo examples: off, no entry of DEMO_EXAMPLES holds: the demo
-is DEMO_MAGNET`, or the kinds and platforms, `demo examples: torrent, page,
+is DEMO_MAGNET` (both end in `DEMO_MAGNET is empty too: no demo button` when
+it is), or the kinds and platforms, `demo examples: torrent, page,
 file, post x`. More in docs/links.md «Demo menu».
 
 ## Usage
