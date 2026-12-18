@@ -1,8 +1,10 @@
 {{/* /gift/<code> (handlers/gift): the link's gift for an anonymous visitor
      (anon) and a signed-in one (confirm), the activated gift (success), or
      why not (refused). Tier and term are the link's own, from /pass/peek or
-     the /pass/redeem answer, never the catalog's. The code is on the page
-     only where a button needs it, and never in an Umami property. */}}
+     the /pass/redeem answer, never the catalog's. The code is never in an
+     Umami property. This view puts it only where a button needs it; the
+     layout still prints the path, code included, in its hreflang alternates
+     and language links. */}}
 
 {{/* One heading for <title>, og:title and <h1>. */}}
 {{ define "gift/heading" }}{{ with .Data }}

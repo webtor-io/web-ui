@@ -66,10 +66,11 @@ value would be a series kept for the life of the process.
   `paywall` and the empty one into `other` — the value is client-supplied.
   So is `from`: the surfaces the site's own trial links name
   (`offer.TrialFroms`: `promo-banner`, `download-nudge`, `limit-modal`,
-  `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`)
-  keep their name, a visit without the parameter is `none`, anything else
-  `other`. Both are bounded inside `metrics.TrialShortlink`, which takes the
-  raw query values — at most 3 × 3 × 11 = 99 series. A new surface is a new
+  `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`,
+  `friends-pass-end`) keep their name, a visit without the parameter is
+  `none`, anything else `other`. Both are bounded inside
+  `metrics.TrialShortlink`, which takes the raw query values — at most
+  3 × 3 × 12 = 108 series. A new surface is a new
   entry in `offer.TrialFroms`, never a value passed through.
 - `rejected` is a torrent-store stoplist block, or rest-api's refusal of a
   private torrent (403 or 422 with a code) — working as intended, so an

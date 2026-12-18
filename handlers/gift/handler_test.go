@@ -95,9 +95,10 @@ func (w *webhook) body(path string) map[string]any {
 // fakes stands in for claims, Vault and SuperTokens, writing every call into
 // one list so a test can read their order.
 type fakes struct {
-	calls   []string
-	seenAt  time.Time
-	seenErr error
+	calls     []string
+	seenAt    time.Time
+	seenErr   error
+	refreshed *claims.Data
 }
 
 func (f *fakes) AccountFirstSeen(*auth.User) (time.Time, error) {
@@ -107,7 +108,7 @@ func (f *fakes) AccountFirstSeen(*auth.User) (time.Time, error) {
 
 func (f *fakes) Refresh(*claims.Request) (*claims.Data, error) {
 	f.calls = append(f.calls, "refresh")
-	return nil, nil
+	return f.refreshed, nil
 }
 
 func (f *fakes) UpdateUserVP(context.Context, *auth.User) (*vaultModels.UserVP, error) {
@@ -131,7 +132,7 @@ func newEngine(t *testing.T, g *Gifts, f *fakes) *gin.Engine {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"templates/layouts/main.html":   `{{ template "main" . }}`,
-		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} benefits={{len .Data.Benefits}} csrf={{.CSRF}}]{{ end }}`,
+		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} csrf={{.CSRF}}]{{ end }}`,
 		"templates/partials/.keep":      ``,
 	} {
 		p := filepath.Join(dir, name)
@@ -171,7 +172,7 @@ func newEngine(t *testing.T, g *Gifts, f *fakes) *gin.Engine {
 // do runs one request as u (nil: anonymous), carrying the session cookie
 // from an earlier response, and returns the response and the session cookie
 // to send next. A non-nil form makes it a POST.
-func do(t *testing.T, r *gin.Engine, u *models.User, path string, form url.Values, cookie string) (*httptest.ResponseRecorder, string) {
+func do(t *testing.T, r http.Handler, u *models.User, path string, form url.Values, cookie string) (*httptest.ResponseRecorder, string) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if form != nil {
@@ -198,7 +199,7 @@ var csrfInPage = regexp.MustCompile(`csrf=(\S+)\]`)
 
 // pageToken opens path as u and returns the CSRF token the page was rendered
 // with and the session cookie it belongs to.
-func pageToken(t *testing.T, r *gin.Engine, u *models.User, path string) (token, cookie string) {
+func pageToken(t *testing.T, r http.Handler, u *models.User, path string) (token, cookie string) {
 	t.Helper()
 	page, ck := do(t, r, u, path, nil, "")
 	m := csrfInPage.FindStringSubmatch(page.Body.String())
@@ -210,7 +211,7 @@ func pageToken(t *testing.T, r *gin.Engine, u *models.User, path string) (token,
 
 // press opens /gift/<code> as u and presses the page's button: a POST with
 // the CSRF token the page was rendered with.
-func press(t *testing.T, r *gin.Engine, u *models.User) *httptest.ResponseRecorder {
+func press(t *testing.T, r http.Handler, u *models.User) *httptest.ResponseRecorder {
 	t.Helper()
 	token, ck := pageToken(t, r, u, "/gift/"+giftCode)
 	w, _ := do(t, r, u, "/gift/"+giftCode, url.Values{"_csrf": {token}}, ck)
@@ -337,7 +338,7 @@ func TestGiftSignInComesBackToTheLink(t *testing.T) {
 
 func TestGiftRedeemRefreshesThenVault(t *testing.T) {
 	wh := newWebhook(t, map[string]string{"/pass/peek": activePeek, "/pass/redeem": okRedeem})
-	f := &fakes{seenAt: time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)}
+	f := &fakes{seenAt: time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC), refreshed: data("silver", 2, nil)}
 	r := newEngine(t, openGate(wh.srv.URL, nil), f)
 	u := viewer()
 	pid := "p-1"
@@ -345,7 +346,9 @@ func TestGiftRedeemRefreshesThenVault(t *testing.T) {
 	hook := logtest.NewGlobal()
 	defer hook.Reset()
 
-	wantPage(t, press(t, r, u), "view=success", "tier=Silver", "state=redeemed")
+	// The success page's layout reads the refreshed claims, not the ones the
+	// request came in with (none here).
+	wantPage(t, press(t, r, u), "view=success", "tier=Silver", "state=redeemed", "claims=silver ")
 	wantNothingSecretLogged(t, hook, u)
 	if !slices.Equal(f.calls, []string{"seen", "refresh", "vp"}) {
 		t.Errorf("calls %q, want seen, refresh, vp", f.calls)
@@ -362,6 +365,12 @@ func TestGiftRedeemRefreshesThenVault(t *testing.T) {
 			t.Errorf("redeem body %s = %v, want %q", k, b[k], v)
 		}
 	}
+
+	// An administrator keeps the middleware's claims, as on the next request.
+	asAdmin := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		r.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), auth.IsAdminContext{}, true)))
+	})
+	wantPage(t, press(t, asAdmin, viewer()), "view=success", "claims= ")
 }
 
 func TestGiftFailuresReadAsUnavailable(t *testing.T) {

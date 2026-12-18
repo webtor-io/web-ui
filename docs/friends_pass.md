@@ -64,10 +64,14 @@ never 404.
 - `POST /gift/:code` (CSRF) — `/pass/redeem` (10 s), then `claims.Refresh`
   and, when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
   success screen and the next request already see the tier and its Vault
-  balance. The email in the redeem
-  body is the account's email verbatim — the string claims-provider is asked
-  with — and `account_first_seen_at` is `auth.AccountFirstSeen`. Anonymous:
-  the same way to sign in as the button.
+  balance. The success screen is rendered from the refreshed claims, put on
+  the request in place of the middleware's (an administrator keeps the
+  middleware's), so its navbar, `window._tier` and the page's own
+  `gift-page-shown` carry the new tier and, when the claims carry the pass,
+  `tier_source=pass`; a failed refresh leaves the old claims on that page.
+  The email in the redeem body is the account's email verbatim — the string
+  claims-provider is asked with — and `account_first_seen_at` is
+  `auth.AccountFirstSeen`. Anonymous: the same way to sign in as the button.
 - `POST /profile/gift/link` (signed in, CSRF) — the giver block's form
   creates a link; 404 without `Giving` (below, «The giver block»).
 
@@ -142,7 +146,11 @@ the email never reaches the logs. The log lines carry `user_id` and the
 error: `gift: failed to peek the link`, `gift: failed to read when the account
 was first seen`, `gift: failed to redeem` (Error); `gift: redeemed, tier not
 refreshed`, `gift: redeemed, vault balance not updated` (Warn; the gift is in,
-the next page catches up); `gift: redeemed` (Info). The giver block: `gift:
+the next page catches up); `gift: redeemed` (Info). Peek answers web-ui
+cannot show read as "unavailable": `gift: the link is mine without a pass end`
+(Error), `gift: unknown link state` (Warn, with `state` instead of `user_id`);
+a refusal code without a text is `gift: a refusal code without a text, shown
+as unavailable` (Warn, with `reason`). The giver block: `gift:
 failed to read the giver`, `gift: unknown giver state`, `gift: a link refusal
 without a text, shown as unavailable` (Warn), `gift: failed to create a link`
 (Error).

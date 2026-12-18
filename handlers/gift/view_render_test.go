@@ -107,8 +107,9 @@ func TestGiftViewRendersInEveryLocale(t *testing.T) {
 					t.Errorf("%s %s: no %s", lang, name, want)
 				}
 			}
+			// The view alone: the real layout prints the path, code included.
 			if p.View != "anon" && p.View != "confirm" && strings.Contains(out, giftCode) {
-				t.Errorf("%s %s: the code is on a page that has no use for it", lang, name)
+				t.Errorf("%s %s: the view puts the code where no button needs it", lang, name)
 			}
 		}
 	}

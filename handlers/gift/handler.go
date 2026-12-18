@@ -122,7 +122,14 @@ func (h *Handler) post(c *gin.Context) {
 		web.RedirectToSignIn(c, "gift")
 		return
 	}
-	h.show(c, h.redeem(c.Request.Context(), code, u))
+	p, cl := h.redeem(c.Request.Context(), code, u)
+	// The layout (navbar, window._tier, tier_source) reads the claims from
+	// the request, and the middleware's answer predates the redeem. An
+	// administrator keeps the middleware's own, which are not the provider's.
+	if cl != nil && !auth.IsAdmin(c) {
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), claims.Context{}, cl))
+	}
+	h.show(c, p)
 }
 
 // open sets what every /gift answer carries and answers what needs no
@@ -195,13 +202,14 @@ func (h *Handler) peek(ctx context.Context, code string, u *auth.User) *page {
 
 // redeem activates the link for u, then makes this pod see the new tier and
 // its Vault balance at once, so the success screen and the next request do.
+// cl is the refreshed claims for the success screen, nil when there are none.
 // Nothing is redeemed when the account's first sighting is unknown.
-func (h *Handler) redeem(ctx context.Context, code string, u *auth.User) *page {
+func (h *Handler) redeem(ctx context.Context, code string, u *auth.User) (p *page, cl *claims.Data) {
 	l := log.WithField("user_id", u.ID)
 	first, err := h.seen.AccountFirstSeen(u)
 	if err != nil {
 		l.WithError(err).Error("gift: failed to read when the account was first seen")
-		return unavailable()
+		return unavailable(), nil
 	}
 	patreonID := ""
 	if u.PatreonUserID != nil {
@@ -220,13 +228,15 @@ func (h *Handler) redeem(ctx context.Context, code string, u *auth.User) *page {
 	})
 	if err != nil {
 		l.WithError(err).Error("gift: failed to redeem")
-		return unavailable()
+		return unavailable(), nil
 	}
 	if !r.OK {
-		return refused(r.Reason, redeemState(r.Reason))
+		return refused(r.Reason, redeemState(r.Reason)), nil
 	}
-	if _, err := h.claims.Refresh(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID}); err != nil {
+	cl, err = h.claims.Refresh(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
+	if err != nil {
 		l.WithError(err).Warn("gift: redeemed, tier not refreshed")
+		cl = nil
 	}
 	if h.vault != nil {
 		if _, err := h.vault.UpdateUserVP(ctx, u); err != nil {
@@ -234,7 +244,7 @@ func (h *Handler) redeem(ctx context.Context, code string, u *auth.User) *page {
 		}
 	}
 	l.Info("gift: redeemed")
-	return success(r.TierName, r.Days, r.PassExpiresAt, false)
+	return success(r.TierName, r.Days, r.PassExpiresAt, false), cl
 }
 
 func (p *page) quote(tierName string, days int) {
