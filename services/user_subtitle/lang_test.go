@@ -12,13 +12,13 @@ func TestLangFromName(t *testing.T) {
 	}{
 		// Language carried in the second extension, the convention players
 		// and rest-api's sidecar handling already use.
-		{"Coyote.vs.Acme.en.srt", "en"},
+		{"Sample.Movie.en.srt", "en"},
 		{"movie.ru.ass", "ru"},
 		{"show.s01e01.pt-BR.vtt", "pt-BR"},
 		// Three-letter codes canonicalise to their two-letter form.
 		{"movie.eng.srt", "en"},
 		// Duplicate-download suffixes a browser appends must not eat the tag.
-		{"Sintel.ru (3).srt", "ru"},
+		{"Sample.ru (3).srt", "ru"},
 		{"movie.en-2.srt", "en"},
 		{"movie.pt-BR 2.vtt", "pt-BR"},
 		{"movie (2).srt", "und"},
@@ -31,7 +31,7 @@ func TestLangFromName(t *testing.T) {
 		{"subtitles.srt", "und"},
 		{"", "und"},
 		// A bare release tag must not be mistaken for a language.
-		{"Coyote.vs.Acme.2026.1080p.HEVC.srt", "und"},
+		{"Sample.Movie.2026.1080p.HEVC.srt", "und"},
 	} {
 		if got := LangFromName(tt.name); got != tt.want {
 			t.Errorf("LangFromName(%q) = %q, want %q", tt.name, got, tt.want)

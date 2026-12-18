@@ -227,7 +227,7 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 		t.Fatalf("the unmailable account was filtered out of the recipient set")
 	}
 
-	resources := []vaultModels.Resource{{ResourceID: "res1", Name: "Big Buck Bunny"}}
+	resources := []vaultModels.Resource{{ResourceID: "res1", Name: "Sample Movie"}}
 	if err := ns.SendExpiring(addr, adminID, 3, resources); err != nil {
 		t.Fatalf("send expiring: %v", err)
 	}
@@ -248,7 +248,7 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 	if rows[0].To != nil {
 		t.Errorf("feed row carries To=%q; an undeliverable address must not be recorded as a destination", *rows[0].To)
 	}
-	if !strings.Contains(rows[0].Body, "Big Buck Bunny") {
+	if !strings.Contains(rows[0].Body, "Sample Movie") {
 		t.Errorf("feed row body does not name the expiring resource:\n%s", rows[0].Body)
 	}
 	if len(mail.sent) != 0 {

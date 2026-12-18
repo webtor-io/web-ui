@@ -31,7 +31,7 @@ const (
 	pledgeL     = "a71016d624820123456789abcdef0123456789ab" // a link
 	pledgeLHTTP = "a71016d62482fedcba9876543210fedcba987654" // a link read over http
 	pledgeLClip = "a71016d62482a5939f139a2e6119b74b34ee2998" // a clip without a strong validator
-	pledgeT     = "08ada5a7a6183aae1e09d831df6748d566095a10" // a torrent
+	pledgeT     = "13579bdf02468ace13579bdf02468ace13579bdf" // a torrent
 )
 
 // pledgeEnv is the JSON API's Vault on a disposable Postgres, against fakes

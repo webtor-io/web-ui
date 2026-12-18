@@ -176,7 +176,7 @@ func TestNotifyVaultedReachesTheFeedForUndeliverableAddress(t *testing.T) {
 	ns := newTestNotificationService(t, journal, mail)
 
 	adminID := uuid.NewV4()
-	r := &vaultModels.Resource{ResourceID: "res1", Name: "Big Buck Bunny"}
+	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
 	err := notifyVaulted(ns, []models.User{{UserID: adminID, Email: "admin"}}, r)
 	if err != nil {
@@ -199,7 +199,7 @@ func TestNotifyVaultedReachesTheFeedForUndeliverableAddress(t *testing.T) {
 	if rows[0].To != nil {
 		t.Errorf("feed row carries To=%q; an undeliverable address must not be recorded as a destination", *rows[0].To)
 	}
-	if !strings.Contains(rows[0].Body, "Big Buck Bunny") {
+	if !strings.Contains(rows[0].Body, "Sample Movie") {
 		t.Errorf("feed row body does not name the resource:\n%s", rows[0].Body)
 	}
 	if len(mail.sent) != 0 {
@@ -216,7 +216,7 @@ func TestNotifyVaultedMailsADeliverableAddress(t *testing.T) {
 	ns := newTestNotificationService(t, journal, mail)
 
 	userID := uuid.NewV4()
-	r := &vaultModels.Resource{ResourceID: "res1", Name: "Big Buck Bunny"}
+	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
 	if err := notifyVaulted(ns, []models.User{{UserID: userID, Email: "viewer@example.com"}}, r); err != nil {
 		t.Fatalf("notify vaulted: %v", err)
@@ -245,7 +245,7 @@ func TestNotifyVaultedNotifiesEveryPledger(t *testing.T) {
 
 	adminID := uuid.NewV4()
 	viewerID := uuid.NewV4()
-	r := &vaultModels.Resource{ResourceID: "res1", Name: "Big Buck Bunny"}
+	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
 	users := []models.User{
 		{UserID: adminID, Email: "admin"},
@@ -279,7 +279,7 @@ func TestNotifyVaultedPrefersNotificationAddress(t *testing.T) {
 
 	adminID := uuid.NewV4()
 	notify := "ops@example.com"
-	r := &vaultModels.Resource{ResourceID: "res1", Name: "Big Buck Bunny"}
+	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
 	users := []models.User{{UserID: adminID, Email: "admin", NotificationEmail: &notify}}
 	if err := notifyVaulted(ns, users, r); err != nil {

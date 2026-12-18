@@ -113,17 +113,17 @@ func magnetCard(t *testing.T) func(lang string, d *MagnetErrorData) string {
 // back to the infohash alone.
 func TestMagnetErrorCardKeepsNoTrackers(t *testing.T) {
 	const (
-		hash    = "08ada5a7a6183aae1e09d831df6748d566095a10"
+		hash    = "13579bdf02468ace13579bdf02468ace13579bdf"
 		passkey = "0123456789abcdef0123456789abcdef"
 	)
-	q := "magnet:?xt=urn:btih:" + hash + "&dn=Sintel&tr=http%3A%2F%2Ftracker.invalid%2Fannounce%3Fpasskey%3D" + passkey
+	q := "magnet:?xt=urn:btih:" + hash + "&dn=Sample&tr=http%3A%2F%2Ftracker.invalid%2Fannounce%3Fpasskey%3D" + passkey
 	d := newMagnetErrorData(&scripts.LoadArgs{Query: q, HintVideoID: "tt0000001"},
 		&scripts.MagnetError{Kind: "dead", Waited: time.Minute}, hash)
 	if d.Magnet != "magnet:?xt=urn:btih:"+hash {
 		t.Errorf("Magnet = %q, want the infohash alone", d.Magnet)
 	}
 	out := magnetCard(t)("en", d)
-	if strings.Contains(out, passkey) || strings.Contains(out, "tracker.invalid") || strings.Contains(out, "Sintel") {
+	if strings.Contains(out, passkey) || strings.Contains(out, "tracker.invalid") || strings.Contains(out, "Sample") {
 		t.Errorf("the card carries the query:\n%s", out)
 	}
 	for _, w := range []string{
@@ -159,11 +159,11 @@ func TestLoadProgressPartialCarriesTheQuery(t *testing.T) {
 		}
 		return buf.String()
 	}
-	const q = "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&tr=udp%3A%2F%2Ftracker.invalid%3A6969"
+	const q = "magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf&tr=udp%3A%2F%2Ftracker.invalid%3A6969"
 	out := render(postData{Job: struct{}{}, Args: &args{Query: q}})
 	host := out[strings.Index(out, "<div"):]
 	host = host[:strings.Index(host, ">")]
-	if want := `data-load-query="magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&amp;tr=udp%3A%2F%2Ftracker.invalid%3A6969"`; !strings.Contains(host, want) {
+	if want := `data-load-query="magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf&amp;tr=udp%3A%2F%2Ftracker.invalid%3A6969"`; !strings.Contains(host, want) {
 		t.Errorf("the host tag %q lacks %q", host, want)
 	}
 	if strings.Contains(out, `name="resource"`) {

@@ -35,7 +35,7 @@ func TestResolveLinkNamesThePaywall(t *testing.T) {
 	}
 	free := &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0, Name: "free"}}}
 
-	res, err := s.ResolveLink(context.Background(), uid, nil, free, "08ada5a7a6183aae1e09d831df6748d566095a10", 0, true)
+	res, err := s.ResolveLink(context.Background(), uid, nil, free, "13579bdf02468ace13579bdf02468ace13579bdf", 0, true)
 	if !errors.Is(err, ErrPlanRequired) {
 		t.Fatalf("err = %v, want ErrPlanRequired", err)
 	}

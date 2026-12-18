@@ -1424,7 +1424,7 @@
 [301972,"timeupdate",110.697,4,0,0,0,108],
 [302156,"timeupdate",110.881,2,0,0,0,108],
 [302157,"waiting",110.881,2,0,0,0,108],
-[302411,"timeupdate",110.881,2,0,0,0,108]],"graceSec":1200,"runOffset":[[46100,1470]]},"fits_cap_no_stall":{"note":"Sintel.mp4 from Vault, under the cap (data-status-fits-cap): plays 150 s without a stall.","endMs":155958,"stalls":[],"events":[[1304,"loadstart",0,0,1,0,0,0],
+[302411,"timeupdate",110.881,2,0,0,0,108]],"graceSec":1200,"runOffset":[[46100,1470]]},"fits_cap_no_stall":{"note":"Sample.mp4 from Vault, under the cap (data-status-fits-cap): plays 150 s without a stall.","endMs":155958,"stalls":[],"events":[[1304,"loadstart",0,0,1,0,0,0],
 [1347,"abort",0,0,1,0,0,0],
 [1347,"emptied",0,0,1,0,0,0],
 [1348,"loadstart",0,0,1,0,0,0],

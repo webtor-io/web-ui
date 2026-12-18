@@ -55,7 +55,7 @@ func TestRefresh_LogKeepsNoMagnetTrackers(t *testing.T) {
 	defer hook.Reset()
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet,
-		"/magnet%3A%3Fxt%3Durn%3Abtih%3A08ada5a7a6183aae1e09d831df6748d566095a10%26tr%3Dhttp%253A%252F%252Ftracker.invalid%252Fannounce%253Fpasskey%253D"+passkey, nil))
+		"/magnet%3A%3Fxt%3Durn%3Abtih%3A13579bdf02468ace13579bdf02468ace13579bdf%26tr%3Dhttp%253A%252F%252Ftracker.invalid%252Fannounce%253Fpasskey%253D"+passkey, nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d", w.Code)
 	}

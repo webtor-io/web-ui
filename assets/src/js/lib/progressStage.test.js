@@ -184,7 +184,7 @@ test('the dead-magnet card\'s retry resubmits the query this browser sent, which
     // torrent; it knows the infohash only (jobs/load.go, a magnet's tr= can
     // carry a private tracker's passkey). The host, rendered for this
     // browser alone, has the query (partials/load/progress.html).
-    const hash = '08ada5a7a6183aae1e09d831df6748d566095a10';
+    const hash = '13579bdf02468ace13579bdf02468ace13579bdf';
     const query = `magnet:?xt=urn:btih:${hash}&tr=udp%3A%2F%2Ftracker.invalid%3A6969`;
     const card = `<div><h3>Nobody is sharing this torrent right now</h3></div><form><input type="hidden" name="resource" value="magnet:?xt=urn:btih:${hash}" data-load-query /><input type="hidden" name="magnet-wait" value="long" /></form>`;
     const { el, sdk, q } = stageHost();

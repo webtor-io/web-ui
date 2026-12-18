@@ -87,7 +87,7 @@ func TestClassifyError_StreamingChain(t *testing.T) {
 // torrent file" — a broken magnet included, because "wrong resource provided"
 // matched first — or, for text with a 5-hex run, a dead-magnet card.
 func TestClassifyError_FormInput(t *testing.T) {
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	v2 := "caf1e1c30e81cb361b9ee167c4aa64228a7fa4fa9f6105232b28ad099f3a302e"
 	cases := []struct{ query, key string }{
 		{"magnet:?xt=urn:btih:5e4bd524", "error.magnet_invalid"},
@@ -108,7 +108,7 @@ func TestClassifyError_FormInput(t *testing.T) {
 		{hash[:39], "error.hash_length"},
 		{hash + "a", "error.hash_length"},
 		{"BCW2LJ5GDA5K4HQJ3AY56Z2I2VTASWQ", "error.hash_length"},
-		{"Sintel " + hash[:39], "error.free_text"},
+		{"Sample " + hash[:39], "error.free_text"},
 	}
 	en := englishMessages(t)
 	for _, tc := range cases {
@@ -130,8 +130,8 @@ func TestClassifyError_FormInput(t *testing.T) {
 	// A usable input is not an error at all.
 	for _, q := range []string{
 		hash, "magnet:?xt=urn:btih:" + hash, "https://torrents.example/" + hash,
-		"Info Hash: " + hash, "Sintel " + hash, hash + " Sintel", "webtor.io/" + hash,
-		"magnet2torrentmagnet=magnet:?xt%3Durn:btih:" + hash + "%26dn%3DSintel",
+		"Info Hash: " + hash, "Sample " + hash, hash + " Sample", "webtor.io/" + hash,
+		"magnet2torrentmagnet=magnet:?xt%3Durn:btih:" + hash + "%26dn%3DSample",
 	} {
 		if _, _, err := common.ResolveQueryHash(q); err != nil {
 			t.Errorf("%q: %v", q, err)
@@ -199,7 +199,7 @@ func englishMessages(t *testing.T) map[string]any {
 // the error (ErrArgsOf), through the redirect's query next to ?err=, and back
 // (ErrArgsFromQuery) for the page that renders the message.
 func TestHashLengthArgsSurviveTheRedirect(t *testing.T) {
-	const hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	const hash = "13579bdf02468ace13579bdf02468ace13579bdf"
 	_, _, err := common.ResolveQueryHash(hash[:39])
 	err = errors.Wrap(errors.Wrapf(err, "wrong resource provided query=%v", hash[:39]), "wrong args provided")
 	if got := ErrArgsOf(err); got == nil || *got != (ErrArgs{Count: 39, Full: 40}) {

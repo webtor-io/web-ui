@@ -19,7 +19,7 @@ import (
 	"github.com/webtor-io/web-ui/services/statusview"
 )
 
-const ssHash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+const ssHash = "13579bdf02468ace13579bdf02468ace13579bdf"
 
 func exportWith(items map[string]string) *ra.ExportResponse {
 	e := &ra.ExportResponse{ExportItems: map[string]ra.ExportItem{}}

@@ -26,7 +26,7 @@ import (
 // slug rides to the resource page as ?tool=, and there /magnet-to-torrent
 // gets a line offering the files themselves.
 
-const intentHash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+const intentHash = "13579bdf02468ace13579bdf02468ace13579bdf"
 
 var allLangs = []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"}
 
@@ -101,18 +101,18 @@ func resourceTemplates(t *testing.T) *template.Template {
 // two-file torrent (the list, and the video picked as the item); otherwise a
 // single-file one (the item only).
 func intentPage(tool string, multi bool) *GetData {
-	video := ra.ListItem{ID: "item-mp4", Name: "Sintel.mp4", PathStr: "/Sintel/Sintel.mp4", Type: ra.ListTypeFile, Size: 129241752, MediaFormat: ra.Video}
+	video := ra.ListItem{ID: "item-mp4", Name: "Sample.mp4", PathStr: "/Sample/Sample.mp4", Type: ra.ListTypeFile, Size: 129241752, MediaFormat: ra.Video}
 	gd := &GetData{
 		Args: &GetArgs{ID: intentHash, Page: 1, PageSize: pageSize, FromTool: common.ToolByURL(tool)},
 		Resource: &ExtendedResource{ResourceResponse: &ra.ResourceResponse{
-			ID: intentHash, Name: "Sintel", MagnetURI: "magnet:?xt=urn:btih:" + intentHash, MultiFile: multi, FilesCount: 1,
+			ID: intentHash, Name: "Sample", MagnetURI: "magnet:?xt=urn:btih:" + intentHash, MultiFile: multi, FilesCount: 1,
 		}},
 	}
 	if multi {
 		gd.Resource.FilesCount = 2
-		subs := ra.ListItem{ID: "item-srt", Name: "Sintel.en.srt", PathStr: "/Sintel/Sintel.en.srt", Type: ra.ListTypeFile, Size: 1652}
+		subs := ra.ListItem{ID: "item-srt", Name: "Sample.en.srt", PathStr: "/Sample/Sample.en.srt", Type: ra.ListTypeFile, Size: 1652}
 		gd.List = &ra.ListResponse{
-			ListItem: ra.ListItem{ID: "dir-sintel", Name: "Sintel", PathStr: "/Sintel", Type: ra.ListTypeDirectory, Size: video.Size + subs.Size},
+			ListItem: ra.ListItem{ID: "dir-sample", Name: "Sample", PathStr: "/Sample", Type: ra.ListTypeDirectory, Size: video.Size + subs.Size},
 			Items:    []ra.ListItem{video, subs},
 			Count:    2,
 		}

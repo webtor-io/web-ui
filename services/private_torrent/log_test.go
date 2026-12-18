@@ -109,7 +109,7 @@ func TestLogUpload_NotPrivate(t *testing.T) {
 	for name, b := range map[string][]byte{
 		"public":      makeTorrent(t, nil, "http://tracker.invalid/announce"),
 		"private=0":   makeTorrent(t, ptr(false), "http://tracker.invalid/announce"),
-		"a magnet":    []byte("magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10"),
+		"a magnet":    []byte("magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf"),
 		"junk":        []byte("d4:info"),
 		"nothing":     nil,
 		"info is not": []byte("d4:infoi1ee"),

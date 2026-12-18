@@ -40,13 +40,13 @@ func TestLogin_FailedSaveIsLogged(t *testing.T) {
 	hook := test.NewGlobal()
 	defer hook.Reset()
 	const secret = "0123456789abcdef0123456789abcdef"
-	ru := "/magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&tr=http%3A%2F%2Ft.example%2F" + secret
+	ru := "/magnet:?xt=urn:btih:13579bdf02468ace13579bdf02468ace13579bdf&tr=http%3A%2F%2Ft.example%2F" + secret
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/login?"+url.Values{"return-url": {ru}}.Encode(), nil))
 	warned := false
 	for _, e := range hook.AllEntries() {
 		line, _ := e.String()
-		if strings.Contains(line, secret) || strings.Contains(line, "08ada5a7") {
+		if strings.Contains(line, secret) || strings.Contains(line, "13579bdf") {
 			t.Errorf("the log holds the return url: %s", line)
 		}
 		warned = warned || (e.Level == logrus.WarnLevel && e.Data["error"] != nil)

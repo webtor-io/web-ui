@@ -700,7 +700,7 @@
 [304746,651198,1,1,1],
 [305747,665857,1,1,1],
 [306747,659292,1,1,1],
-[307745,641017,1,1,1]]},"fits_cap":{"kind":"fits","note":"Sintel.mp4 from Vault (fits the cap): buffer-fill bursts at the cap, no stall.","events":[[1217,0,0,0,null],
+[307745,641017,1,1,1]]},"fits_cap":{"kind":"fits","note":"Sample.mp4 from Vault (fits the cap): buffer-fill bursts at the cap, no stall.","events":[[1217,0,0,0,null],
 [2215,241683,0,1,0.0003],
 [3214,120903,0,0,0.0001],
 [4215,531068,1,1,0.1435],

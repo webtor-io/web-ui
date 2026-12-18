@@ -24,7 +24,7 @@ const testSecret = "vault-render-test-secret"
 
 const (
 	loadingHash = "4897aacef168307328e121694dcdb8407e6d62cc"
-	vaultedHash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+	vaultedHash = "13579bdf02468ace13579bdf02468ace13579bdf"
 )
 
 // parseVault parses vault/index.html and the badge partial it draws every
@@ -313,7 +313,7 @@ func fixturePledges() *PledgeListData {
 }
 
 const (
-	expiringHash = "c9e15763f722f23e98a29decdfae341b98d53056"
+	expiringHash = "2468ace013579bdf2468ace013579bdf2468ace0"
 	secondHash   = "5d0c1a9e3b7f2e4a6c8d0f1b3a5c7e9f2b4d6a8c"
 )
 

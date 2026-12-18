@@ -25,7 +25,7 @@ test('webtor.io as the referrer is self', () => {
 });
 
 test('the landing path hides info hashes and every value is bounded', () => {
-    assert.equal(ft('https://webtor.io/ru/08ada5a7a6183aae1e09d831df6748d566095a10?file=a', '').ft_path, '/ru/:hash');
+    assert.equal(ft('https://webtor.io/ru/13579bdf02468ace13579bdf02468ace13579bdf?file=a', '').ft_path, '/ru/:hash');
     const long = ft('https://webtor.io/?utm_source=' + 'x'.repeat(200), '');
     assert.equal(long.ft_source.length, 64);
     assert.equal(ft('::', ''), null);
