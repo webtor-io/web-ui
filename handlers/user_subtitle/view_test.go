@@ -12,7 +12,7 @@ import (
 // kind="subtitles", and an empty attribute is not a valid tag. The language
 // comes from the filename when it declares one.
 func TestBuildViewDerivesSrcLang(t *testing.T) {
-	named, plain := sub(t, "Coyote.vs.Acme.en.srt"), sub(t, "subtitles.srt")
+	named, plain := sub(t, "Sample.Movie.en.srt"), sub(t, "subtitles.srt")
 	v := buildView([]*models.UserSubtitle{named, plain}, "res", "/movie.mkv", "http://ei", "", "", true, nil)
 
 	if got := v.UserSubtitles[0].SrcLang; got != "en" {

@@ -107,7 +107,7 @@ func TestClassifyError_FormInput(t *testing.T) {
 		// not "Webtor doesn't search by title".
 		{hash[:39], "error.hash_length"},
 		{hash + "a", "error.hash_length"},
-		{"BCW2LJ5GDA5K4HQJ3AY56Z2I2VTASWQ", "error.hash_length"},
+		{"CNLZXXYCI2FM4E2XTPPQERUKZYJVPG6", "error.hash_length"},
 		{"Sample " + hash[:39], "error.free_text"},
 	}
 	en := englishMessages(t)

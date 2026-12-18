@@ -22,7 +22,7 @@ func upload(name string) *models.UserSubtitle {
 // exactly this field: when only the reload derived it, an upload grouped
 // under its own language chip until the first F5 and under "Unknown" after.
 func TestTracksDerivesSrcLangFromName(t *testing.T) {
-	got := Tracks([]*models.UserSubtitle{upload("Coyote.vs.Acme.en.srt"), upload("subtitles.srt")}, nil)
+	got := Tracks([]*models.UserSubtitle{upload("Sample.Movie.en.srt"), upload("subtitles.srt")}, nil)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 tracks, got %d", len(got))
