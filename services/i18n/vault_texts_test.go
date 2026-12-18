@@ -10,7 +10,7 @@ import (
 // torrent in any language: what is saved is "this", "the files".
 func TestVaultPledgeTextsSayNoTorrent(t *testing.T) {
 	keys := []string{"vault.hasPoints", "vault.noPoints", "vault.unlimitedPoints", "vault.torrentSize",
-		"vault.alreadyStored", "vault.storedByOthers", "vault.pledgeSuccess", "vault.error", "vault.removeError"}
+		"vault.alreadyStored", "vault.pledgeSuccess", "vault.error", "vault.removeError"}
 	torrent := regexp.MustCompile(`(?i)torrent|торрент|种子`)
 	locales := localeFiles(t)
 	if len(locales) != 12 {

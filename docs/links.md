@@ -449,12 +449,17 @@ docs/player.md "Vault in the key"; owner 14.12).
 
 A link's status reads Vault whenever Vault is configured, not by `LINK_VAULT`:
 copies play with the flag off (pledges closed, rollback step 1, `web-ui-alt`
-only during rollout step 5). The copy's states outrank the source's
-(`statusview.linkCopyKey`): `link_copying` (badge `link.vaultCopying`),
-`link_copied` ("Копия в Vault от YYYY-MM-DD", the day in UTC; without a date
-"Хранится в Vault") and `link_copy_failed` (`link.vaultFailed`). link-seeder's frames come
-without `~v` (TorrentStat), so for a link that lives only in its copy the source
-says `gone` while the page says the copy.
+only during rollout step 5). To the link's pledgers the copy's states outrank
+the source's (`statusview.linkCopyKey`): `link_copying` (badge
+`link.vaultCopying`), `link_copied` ("Копия в Vault от YYYY-MM-DD", the day in
+UTC; without a date "Хранится в Vault") and `link_copy_failed`
+(`link.vaultFailed`). link-seeder's frames come without `~v` (TorrentStat), so
+for a link that lives only in its copy the source says `gone` while the page
+says the copy. Anyone else (anonymous, or signed in without a pledge of their
+own) is shown a stored copy as the cache, whole ("В кэше", 100%, no date), which
+a refusing source does not outrank either, and nothing of a copy being made or
+failed: the source's own status (owner 2026-12-18; docs/transfer_status.md "Who
+is shown Vault's states").
 
 ## Metrics
 

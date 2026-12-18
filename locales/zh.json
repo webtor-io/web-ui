@@ -691,7 +691,6 @@
     "vault.storeInVault": "保存到 Vault",
     "vault.cancel": "取消",
     "vault.alreadyStored": "已在 Vault 中，将持续保持可用。",
-    "vault.storedByOthers": "已存储在 Vault 中。你的存储承诺会把它加入“我的 Vault”，即使其他人撤回了他们的承诺，它也会继续保留在那里。",
     "vault.pledgeSuccess": "已登记存储承诺，文件即将保存到 Vault。",
     "vault.gotIt": "知道了！",
     "vault.removePledge": "撤回存储承诺",

@@ -350,6 +350,18 @@ func (w *statsWatch) status(db *vaultModels.Resource, apiRes *vault.Resource, no
 	return status
 }
 
+// shown is the status at now as the viewer is shown it: Vault's word only
+// with a pledge of their own on the resource (mine), else the copy stored as
+// the file whole in our cache, and nothing else of Vault (vaultShown).
+func (w *statsWatch) shown(db *vaultModels.Resource, apiRes *vault.Resource, mine bool, now time.Time) *TorrentStatus {
+	db, apiRes, kept := vaultShown(db, apiRes, mine)
+	st := w.status(db, apiRes, now)
+	if kept {
+		return st.keptWhole()
+	}
+	return st
+}
+
 // linkStatus is a link's status: the cache's share from link-seeder's frames,
 // the source's word and read rate -- no Vault, no swarm verdicts, no meter.
 func (w *statsWatch) linkStatus() *TorrentStatus {

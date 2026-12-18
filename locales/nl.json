@@ -702,7 +702,6 @@
     "vault.storeInVault": "Opslaan in Vault",
     "vault.cancel": "Annuleren",
     "vault.alreadyStored": "Dit zit al in de Vault en blijft beschikbaar.",
-    "vault.storedByOthers": "Wordt al in Vault bewaard. Je toezegging voegt het toe aan “Mijn Vault” en houdt het daar, ook als anderen de hunne verwijderen.",
     "vault.pledgeSuccess": "Je toezegging is geregistreerd en de bestanden worden binnenkort in de Vault opgeslagen.",
     "vault.gotIt": "Begrepen!",
     "vault.removePledge": "Toezegging verwijderen",

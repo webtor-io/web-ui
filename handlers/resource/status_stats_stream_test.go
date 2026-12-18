@@ -402,9 +402,9 @@ func linkFrameJSON(pct int, state string, rate int) string {
 		`"source":{"host":"files.example.org","state":%q,"rate":%d,"checked_at":1796474400}}`, 104857600*pct/100, state, rate)
 }
 
-func linkStream(t *testing.T, node *fakeNode, v statusVault) <-chan map[string]any {
+func linkStream(t *testing.T, node *fakeNode, v statusVault, mw ...gin.HandlerFunc) <-chan map[string]any {
 	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: v}
-	srv := statusServer(t, h, "free", "5M")
+	srv := statusServer(t, h, "free", "5M", mw...)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	t.Cleanup(cancel)
 	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+linkPageID+"/status?_csrf=tok&session=1")
@@ -471,27 +471,35 @@ func TestStatusStream_LinkFramesDrawTheSource(t *testing.T) {
 // copy and never opens link-seeder's stats stream, whose open checks the
 // source -- a source that was gone was refused and logged on every view of
 // the page (url-import Э3 stage test, 2026-12-11). A copy still being made
-// leaves the stream as it was: the source is what is read.
+// leaves the stream as it was: the source is what is read. The copy serves
+// a viewer without a pledge too, shown to them as the cache (vaultShown).
 func TestStatusStream_LinkCopyAsksNothingOfTheSource(t *testing.T) {
 	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	for _, c := range []struct {
 		name  string
 		res   *vaultModels.Resource
+		mine  bool
+		key   string
 		opens bool
 	}{
-		{"copy stored", &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, false},
-		{"copy being made", &vaultModels.Resource{Funded: true}, true},
-		{"no copy", nil, true},
+		{"copy stored", &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, true, statusview.KeyLinkCopied, false},
+		{"copy stored, no pledge", &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, false, statusview.KeyCached, false},
+		{"copy being made", &vaultModels.Resource{Funded: true}, true, "", true},
+		{"no copy", nil, false, "", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			node := newFakeNode(t, nil, func(n *fakeNode) {
 				n.rid = linkPageID
 				n.stats = []statFrame{{0, linkFrameJSON(43, "ok", 1000)}}
 			})
-			msgs := linkStream(t, node, fakeStatusVault{res: c.res})
+			v := fakeStatusVault{res: c.res}
+			if c.mine {
+				v.pledge = &vaultModels.Pledge{}
+			}
+			msgs := linkStream(t, node, v, asViewer)
 			m := until(t, msgs, 6*time.Second, "a status", func(m map[string]any) bool { return m["view"] != nil })
-			if c.res != nil && c.res.Vaulted && get(m, "view", "key") != statusview.KeyLinkCopied {
-				t.Errorf("copy stored: view %v, want the copy", get(m, "view", "key"))
+			if c.key != "" && get(m, "view", "key") != c.key {
+				t.Errorf("view %v, want %s", get(m, "view", "key"), c.key)
 			}
 			time.Sleep(500 * time.Millisecond)
 			if got := node.statOpens.Load() > 0; got != c.opens {
@@ -501,8 +509,8 @@ func TestStatusStream_LinkCopyAsksNothingOfTheSource(t *testing.T) {
 	}
 }
 
-// A copy whose source is gone (url-import Э3): the stream says the copy, not
-// "source unavailable" -- with no LINK_VAULT anywhere: it gates pledges, not
+// A copy whose source is gone (url-import Э3): the stream says the copy to
+// its pledger, not "source unavailable" -- with no LINK_VAULT anywhere: it gates pledges, not
 // what Vault holds. link-seeder is not asked (above); were it, its frames
 // would say gone.
 func TestStatusStream_LinkCopyOutranksTheSource(t *testing.T) {
@@ -511,7 +519,7 @@ func TestStatusStream_LinkCopyOutranksTheSource(t *testing.T) {
 		n.stats = []statFrame{{0, linkFrameJSON(43, "gone", 0)}}
 	})
 	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	msgs := linkStream(t, node, fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}})
+	msgs := linkStream(t, node, fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, pledge: &vaultModels.Pledge{}}, asViewer)
 	m := until(t, msgs, 5*time.Second, "the copy", func(m map[string]any) bool { return get(m, "view", "key") == statusview.KeyLinkCopied })
 	if get(m, "view", "badge", "label") != "Vault copy of 2026-12-20" {
 		t.Errorf("badge %v", get(m, "view", "badge", "label"))
@@ -595,9 +603,14 @@ func TestStatusStream_LinkPiecesDrawTheBar(t *testing.T) {
 }
 
 // rowVault is Vault's row for the status loop, changed by the test under an
-// open stream.
+// open stream; pledge is the viewer's own (nil: none).
 type rowVault struct {
-	row *atomic.Pointer[vaultModels.Resource]
+	row    *atomic.Pointer[vaultModels.Resource]
+	pledge *vaultModels.Pledge
+}
+
+func (v rowVault) GetPledge(context.Context, *auth.User, *vaultModels.Resource) (*vaultModels.Pledge, error) {
+	return v.pledge, nil
 }
 
 func (v rowVault) GetResource(context.Context, string) (*vaultModels.Resource, error) {
@@ -621,7 +634,7 @@ func TestStatusStream_LinkCopyStoredDrawsTheDivider(t *testing.T) {
 		n.stats = []statFrame{{0, strings.TrimSuffix(linkFrameJSON(50, "ok", 0), "}") + half}}
 	})
 	var row atomic.Pointer[vaultModels.Resource]
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: rowVault{&row}}
+	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers(), statusVault: rowVault{row: &row, pledge: &vaultModels.Pledge{}}}
 	srv := statusServer(t, h, "free", "5M", func(c *gin.Context) {
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: uuid.NewV4()}))
 	})

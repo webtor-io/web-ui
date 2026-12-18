@@ -406,14 +406,26 @@ type Torrent struct {
 	// Both false while not known (rest-api's link not read): the cache is
 	// drawn, as for any link.
 	Clip, Strong bool
+	// Kept: the file is whole on our side for good, with State "cached" --
+	// a copy in Vault, to a viewer without a pledge of their own on it, who
+	// is shown it as the cache's (handlers/resource vaultShown, owner
+	// 2026-12-18). Only a link's view reads it -- a torrent's "cached" is
+	// whole already: what the source says or keeps is nothing to the copy,
+	// so the cache is drawn for a clip that keeps nothing, a refusing source
+	// does not outrank it, the plan box says "whole", and the details' row
+	// is the torrent cache's, not "kept for no more than a day".
+	Kept bool
 }
 
 // keepsNothing: a link whose chunks link-seeder never writes -- a clip
 // without a strong ETag (ruling R13; link-seeder's keep). The source sends
 // straight to the viewer: no cache to draw, nothing "in cache" to say. Once
 // Vault keeps its copy (vaulted, owner 2026-12-11) the viewer reads that copy:
-// Vault's node, as for any link.
-func (t Torrent) keepsNothing() bool { return t.Link && t.Clip && !t.Strong && t.State != "vaulted" }
+// Vault's node, as for any link -- the cache's to a viewer without a pledge
+// of their own (Kept).
+func (t Torrent) keepsNothing() bool {
+	return t.Link && t.Clip && !t.Strong && t.State != "vaulted" && !t.Kept
+}
 
 // Offers is what is on sale (*offer.Service; nil-safe there).
 type Offers interface {
@@ -722,12 +734,13 @@ func linkCopyKey(state string) string {
 // linkKey is key() for a link without a copy: no swarm, no Vault. The
 // source's refusal outranks the cache: link-seeder serves even a cached chunk
 // only after the source confirmed its version, and never for a banned or
-// denied ID.
+// denied ID -- not a copy kept for good (Kept), which plays whatever the
+// source says, as linkCopyKey's outranks it.
 func linkKey(t Torrent, v Viewer, swarmMoves bool) string {
 	present := takesPart(v)
 	limited := present && capped(v)
 	waiting := present && v.Stalled
-	if t.SourceState != "" && t.SourceState != "ok" {
+	if t.SourceState != "" && t.SourceState != "ok" && !t.Kept {
 		return KeySourceUnavailable
 	}
 	switch t.State {
@@ -735,7 +748,7 @@ func linkKey(t Torrent, v Viewer, swarmMoves bool) string {
 		return KeyUnknown
 	case "cached":
 		switch {
-		case limited && t.SourceState == "ok":
+		case limited && (t.SourceState == "ok" || t.Kept):
 			return KeyCachedTier
 		case limited: // whole, the source not confirmed yet: "up to"
 			return KeyTier
@@ -1513,9 +1526,12 @@ func (b *builder) details(v *View) Details {
 		source.Sub = b.t("resource.status.details.vaultSub")
 	}
 	if t.Link {
-		// The site the file is read from, and a cache that keeps it a day.
+		// The site the file is read from, and a cache that keeps it a day --
+		// a copy kept for good keeps the torrent cache's words (Kept).
 		swarm.Key, swarm.Label, swarm.Sub = "origin", v.Nodes[0].Name, b.originSub()
-		source.Sub = b.t("resource.status.details.linkCacheSub")
+		if !t.Kept {
+			source.Sub = b.t("resource.status.details.linkCacheSub")
+		}
 		if b.key == KeyLinkCopied {
 			source.Sub = b.t("link.vaultCopiedHint")
 		}

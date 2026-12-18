@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/statusview"
 
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
@@ -283,7 +284,7 @@ func TestResolveStatus_StatsZeroTotal(t *testing.T) {
 
 func TestPrepareInitialStatus_NoVault(t *testing.T) {
 	h := &Handler{vault: nil}
-	status := h.prepareInitialStatus(context.Background(), "test-id", nil)
+	status := h.prepareInitialStatus(context.Background(), &auth.User{}, "test-id", nil)
 	if status.State != "idle" {
 		t.Errorf("expected idle, got %q", status.State)
 	}
@@ -295,15 +296,15 @@ func TestPrepareInitialStatus_NoVault(t *testing.T) {
 func TestPrepareInitialStatus_LinkReadsItsCopy(t *testing.T) {
 	at := time.Date(2026, 12, 21, 1, 30, 0, 0, time.FixedZone("MSK", 3*3600)) // 2026-12-20 in UTC
 	link := &api.ResourceLink{Kind: "direct", Host: "files.example.org", Secure: true}
-	h := &Handler{statusVault: fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}}}
-	if tr := h.prepareInitialStatus(context.Background(), linkPageID, link).viewTorrent(true); tr.State != "vaulted" || !tr.Link || tr.Host != "files.example.org" || tr.VaultedOn != "2026-12-20" {
+	h := &Handler{statusVault: fakeStatusVault{res: &vaultModels.Resource{Funded: true, Vaulted: true, VaultedAt: &at}, pledge: &vaultModels.Pledge{}}}
+	if tr := h.prepareInitialStatus(context.Background(), pledger, linkPageID, link).viewTorrent(true); tr.State != "vaulted" || !tr.Link || tr.Host != "files.example.org" || tr.VaultedOn != "2026-12-20" {
 		t.Errorf("copied: %+v", tr)
 	}
 	calls := &atomic.Int32{}
 	h = &Handler{statusVault: blockingVault{calls}}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	if st := h.prepareInitialStatus(ctx, linkPageID, link); st.State != "idle" || !st.link || st.host != "files.example.org" || calls.Load() != 1 {
+	if st := h.prepareInitialStatus(ctx, pledger, linkPageID, link); st.State != "idle" || !st.link || st.host != "files.example.org" || calls.Load() != 1 {
 		t.Errorf("Vault down: %+v, asked %d times", st, calls.Load())
 	}
 }
@@ -321,7 +322,7 @@ func TestPrepareInitialStatus_LinkKindAndStrong(t *testing.T) {
 		{&api.ResourceLink{Kind: "direct", Host: "files.example.org"}, false, false},
 		{nil, false, false},
 	} {
-		tr := h.prepareInitialStatus(context.Background(), linkPageID, c.link).viewTorrent(true)
+		tr := h.prepareInitialStatus(context.Background(), &auth.User{}, linkPageID, c.link).viewTorrent(true)
 		if !tr.Link || tr.Clip != c.clip || tr.Strong != c.strong {
 			t.Errorf("%+v: link %v clip %v strong %v, want clip %v strong %v", c.link, tr.Link, tr.Clip, tr.Strong, c.clip, c.strong)
 		}

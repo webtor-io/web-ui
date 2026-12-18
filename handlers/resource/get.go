@@ -685,7 +685,7 @@ func (s *Handler) get(c *gin.Context) {
 	d.Vault = s.vault != nil
 
 	// Prepare initial torrent status (vault DB only, no SSE)
-	d.TorrentStatus = s.prepareInitialStatus(ctx, args.ID, d.Resource.Link)
+	d.TorrentStatus = s.prepareInitialStatus(ctx, args.User, args.ID, d.Resource.Link)
 	d.StatusView = s.initialView(c, d.TorrentStatus)
 
 	if uploads.Owned(args.ID) {
@@ -789,7 +789,7 @@ func (s *Handler) privateRefusal(ctx context.Context, c *gin.Context, args *GetA
 	}
 	r.Target = "main"
 	// An upload's Vault copy plays for its owner alone, who is not refused.
-	r.VaultKept = args.User.HasAuth() && pe.Reason == api.ReasonNoRecord && !uploads.Owned(args.ID) && s.vaulted(ctx, c, args.ID)
+	r.VaultKept = args.User.HasAuth() && pe.Reason == api.ReasonNoRecord && !uploads.Owned(args.ID) && s.vaultKept(ctx, c, args)
 	s.tb.Build("resource/private").HTML(http.StatusForbidden, web.NewContext(c).WithData(r))
 }
 
@@ -838,18 +838,26 @@ func (s *Handler) forgetGone(ctx context.Context, args *GetArgs) {
 	}
 }
 
-// vaulted says Vault keeps a copy of the torrent. Unknown (no Vault, or its
-// database did not answer) reads as no: the line is a promise.
-func (s *Handler) vaulted(ctx context.Context, c *gin.Context, id string) bool {
+// vaultKept says Vault keeps a copy of the torrent and the viewer has a
+// pledge of their own on it: Vault's word on a resource is said only to its
+// pledgers (vaultShown, owner 2026-12-18) -- to anyone else the line would
+// say that someone else stored it. Unknown (no Vault, or its database did
+// not answer) reads as no: the line is a promise.
+func (s *Handler) vaultKept(ctx context.Context, c *gin.Context, args *GetArgs) bool {
 	if s.vault == nil {
 		return false
 	}
-	res, err := s.vault.GetResource(ctx, id)
+	res, err := s.vault.GetResource(ctx, args.ID)
 	if err != nil {
 		_ = c.Error(errors.Wrap(err, "failed to get vault resource"))
 		return false
 	}
-	return res != nil && res.Vaulted
+	if res == nil || !res.Vaulted {
+		return false
+	}
+	var own ownPledge
+	own.read(ctx, s.vault, args.User, res)
+	return own.mine
 }
 
 // notFound answers a resource URL that names nothing: the ID is not one at
