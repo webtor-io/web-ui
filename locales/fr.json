@@ -176,7 +176,7 @@
     "auth.login.stremioNote": "L'authentification est requise pour accéder à l'addon Stremio.",
     "auth.login.vaultNote": "L'authentification est requise pour enregistrer des torrents dans Vault.",
     "auth.login.discoverNote": "L'authentification est requise pour accéder à Discover.",
-    "auth.login.giftNote": "Connectez-vous pour recevoir le cadeau de votre ami",
+    "auth.login.giftNote": "Connectez-vous pour recevoir le cadeau de votre ami.",
     "auth.login.note": "Note :",
     "auth.login.patreon": "Continuer avec Patreon",
     "auth.login.google": "Continuer avec Google",
@@ -2312,9 +2312,9 @@
     "donate.or": "ou",
     "donate.crypto.title": "Paiement en crypto",
     "donate.patreon.trial": {
-        "one": "{{.Count}} jour gratuit sur {{.Tier}}",
-        "many": "{{.Count}} jours gratuits sur {{.Tier}}",
-        "other": "{{.Count}} jours gratuits sur {{.Tier}}"
+        "one": "{{.Count}} jour gratuit sur {{.Tier}}",
+        "many": "{{.Count}} jours gratuits sur {{.Tier}}",
+        "other": "{{.Count}} jours gratuits sur {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "Commencer {{.Count}} jour gratuit",
@@ -2720,7 +2720,6 @@
         "other": "Les {{.Count}} cadeaux de ce mois sont envoyés"
     },
     "profile.gift.allSentNext": "Nouveaux liens à partir du {{.Date}}",
-    "profile.gift.unlimited": "Sans limite : compte de test",
     "profile.gift.create": "Créer un lien",
     "profile.gift.links": "Vos liens",
     "profile.gift.link.active": "En attente d'un ami · jusqu'au {{.Date}}",
@@ -2779,7 +2778,7 @@
         "many": "Recevoir {{.Count}} jours de {{.Tier}}",
         "other": "Recevoir {{.Count}} jours de {{.Tier}}"
     },
-    "gift.confirm.text": "Le cadeau sera activé sur le compte {{.Email}}. Aucune carte requise, rien à renouveler.",
+    "gift.confirm.text": "{{.Tier}} sera actif jusqu'au {{.Date}} sur le compte {{.Email}}. Aucune carte requise, rien à renouveler.",
     "gift.confirm.submit": "Recevoir le cadeau",
     "gift.confirm.cancel": "Pas maintenant",
     "gift.success.title": "{{.Tier}} est à vous jusqu'au {{.Date}}",
@@ -2787,13 +2786,18 @@
     "gift.success.reminder": "Nous vous le rappellerons ici, sur le site, 3 jours avant la fin du cadeau",
     "gift.mine": "Ce cadeau est déjà sur votre compte",
     "gift.profile": "Ouvrir le profil",
+    "gift.watch": "Regarder des torrents",
     "gift.home": "Accueil",
+    "gift.copyLink": "Copier le lien",
     "gift.refused.gone.title": "Ce lien ne fonctionne plus",
     "gift.refused.gone.text": "Il a déjà été utilisé, ou le cadeau n'est plus valable. Demandez un nouveau lien à votre ami.",
+    "gift.refused.notFound.title": "Ce lien ne fonctionne pas",
+    "gift.refused.notFound.text": "Ce lien est introuvable ou n'est plus valable. Vérifiez que vous l'avez copié en entier, ou demandez-en un nouveau à votre ami.",
     "gift.refused.expired.title": "Ce lien a expiré",
     "gift.refused.expired.text": "Les liens cadeau sont valables 30 jours. Demandez-en un nouveau à votre ami.",
     "gift.refused.notNew.title": "Le cadeau est réservé aux nouveaux comptes",
     "gift.refused.notNew.text": "Votre compte existait avant que votre ami n'envoie le lien. Friends Pass est destiné aux personnes qui découvrent webtor.",
+    "gift.refused.notNew.textTrial": "Votre compte existait avant que votre ami n'envoie le lien. Friends Pass est destiné aux personnes qui découvrent webtor. Vous pouvez essayer {{.Tier}} autrement :",
     "gift.refused.alreadyReceived.title": "Vous avez déjà reçu un cadeau",
     "gift.refused.alreadyReceived.text": "Friends Pass ne peut être reçu qu'une fois par adresse e-mail.",
     "gift.refused.history.title": "Vous avez ou avez eu un abonnement",

@@ -11,22 +11,6 @@
                 {{ .Claims.Context.Tier.Name }}
                 {{ if $.Data.Gift }}<span class="badge badge-sm bg-w-pink/10 border-w-pink/30 text-w-pinkL font-semibold tracking-normal normal-case">{{ t $.Lang "profile.gift.badge" }}</span>{{ end }}
             </h2>
-            {{/* A friend's gift gave this tier (handlers/gift RecipientFor):
-                 when it ends, in the browser's zone. Without a paid tier under
-                 it, what happens then and where the plans are; with one, the
-                 billing block below stays (Paying). */}}
-            {{ with $.Data.Gift }}
-            <div class="mb-5">
-                <p class="flex items-center gap-2 text-[0.9375rem] font-semibold">
-                    <svg class="w-4 h-4 shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>{{ tpHTML $.Lang "profile.gift.until" "Date" .UntilHTML }}</span>
-                </p>
-                {{ if not .Paying }}
-                <p class="text-xs text-w-sub leading-relaxed max-w-[620px] mt-2 mb-4">{{ tp $.Lang "profile.gift.recipientText" "Tier" .Tier }}</p>
-                <a href="{{ langPath $.Lang "/donate" }}" class="btn btn-soft btn-sm w-full sm:w-auto">{{ t $.Lang "profile.gift.plans" }}</a>
-                {{ end }}
-            </div>
-            {{ end }}
             {{/* Result of /profile/patreon/callback (?err=profile.patreon.*). Not
                  an error unless it failed; the plan itself is in the heading.
                  The impressions are sent by private_refusal.js, the generic av
@@ -90,6 +74,25 @@
                 </a>
                 {{ end }}
             </div>
+            {{/* A friend's gift gave this tier (handlers/gift RecipientFor),
+                 under the tier's badges as in the mockup: when it ends, in the
+                 browser's zone. Without a paid tier under it, what happens then
+                 and where the plans are — a quiet link, as "What is Vault?":
+                 the profile has no pink buttons; with one, the billing block
+                 below stays (Paying). The clock sits on the first line when a
+                 long language wraps the line. */}}
+            {{ with $.Data.Gift }}
+            <div class="mt-5 pt-4 border-t border-w-line/40">
+                <p class="flex items-start gap-2 text-[0.9375rem] font-semibold">
+                    <svg class="w-4 h-4 mt-[3px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>{{ tpHTML $.Lang "profile.gift.until" "Date" .UntilHTML }}</span>
+                </p>
+                {{ if not .Paying }}
+                <p class="text-xs text-w-sub leading-relaxed max-w-[620px] mt-2 mb-4">{{ tp $.Lang "profile.gift.recipientText" "Tier" .Tier }}</p>
+                <a href="{{ langPath $.Lang "/donate" }}" class="text-sm text-w-muted hover:text-w-sub link link-hover">{{ t $.Lang "profile.gift.plans" }}</a>
+                {{ end }}
+            </div>
+            {{ end }}
             {{/* Billing facts, only on a paid tier and only where a provider is
                  configured (Data.Billing is zero otherwise). The charge shows up
                  under the provider's name, not ours; saying so here, next to the

@@ -72,8 +72,15 @@ func TestLoginCardForGiftLink(t *testing.T) {
 		t.Fatalf("loginCardFor(gift) = %+v, want %+v", got, want)
 	}
 	out := renderLoginCard(t, "gift", "ru")
-	if !strings.Contains(out, "Войдите, чтобы получить подарок друга") {
+	if !strings.Contains(out, "Войдите, чтобы получить подарок друга.") {
 		t.Error("ru: the card does not say why to sign in")
+	}
+	// No features, no list: an empty <ul> sagged the card's bottom edge.
+	if strings.Contains(out, "<ul") {
+		t.Error("ru: an empty feature list in the gift card")
+	}
+	if out := renderLoginCard(t, "resource", "ru"); !strings.Contains(out, "<ul") {
+		t.Error("ru: the resource card lost its feature list")
 	}
 	if strings.Contains(out, "Silver") || strings.Contains(out, "gift.signInCard") || strings.Contains(out, "auth.login.giftNote") {
 		t.Errorf("ru: a tier or an unresolved key in the card")

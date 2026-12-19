@@ -55,12 +55,11 @@ type PassLink struct {
 
 // PassGiver is what a member may give and the links they gave.
 type PassGiver struct {
-	State     string     `json:"state"`     // active | paused | none
-	TierID    int        `json:"tier_id"`   // the giver's paid tier, 0 = not paying
-	Limit     int        `json:"limit"`     // links per UTC month; 0 unless active and limited
-	Unlimited bool       `json:"unlimited"` // test giver
-	Used      int        `json:"used"`      // links made this UTC month
-	Links     []PassLink `json:"links"`     // newest first
+	State  string     `json:"state"`   // active | paused | none
+	TierID int        `json:"tier_id"` // the giver's paid tier, 0 = not paying
+	Limit  int        `json:"limit"`   // links per UTC month, 0 unless active; test accounts get their tier's too
+	Used   int        `json:"used"`    // links made this UTC month
+	Links  []PassLink `json:"links"`   // newest first
 }
 
 // PassLinkResult answers PUT /pass/link: the link, or a refusal
@@ -71,10 +70,26 @@ type PassLinkResult struct {
 	Link   *PassLink `json:"link"`
 }
 
-// PassPeek is a link looked up by its code. Refusal: not_found.
+// PassPeekRequest looks a link up for a visitor. Anonymous: Code alone. The
+// webhook answers the visitor's refusal (PassPeek.Refusal) only when UserID,
+// Email and AccountFirstSeenAt are all set; the empty ones stay out of the
+// body, so an anonymous peek is the code and an empty user_id.
+type PassPeekRequest struct {
+	Code               string    `json:"code"`
+	UserID             string    `json:"user_id"`
+	Email              string    `json:"email,omitempty"`
+	PatreonUserID      string    `json:"patreon_user_id,omitempty"`
+	AccountFirstSeenAt time.Time `json:"account_first_seen_at,omitzero"`
+}
+
+// PassPeek is a link looked up by its code. Reason (OK false): not_found.
+// Refusal is redeem's answer for this visitor (self, not_new,
+// already_received, patreon_history, has_tier), only for an active link;
+// advisory, redeem checks again.
 type PassPeek struct {
 	OK            bool       `json:"ok"`
 	Reason        string     `json:"reason"`
+	Refusal       string     `json:"refusal"`
 	State         string     `json:"state"`
 	ExpiresAt     time.Time  `json:"expires_at"` // the link's deadline
 	TierID        int        `json:"tier_id"`
@@ -112,14 +127,10 @@ func (p *PassClient) CreateLink(ctx context.Context, linkID string, u PassUser) 
 	return passCall[PassLinkResult](ctx, p, http.MethodPut, "/pass/link/"+url.PathEscape(linkID), u, "pass link")
 }
 
-// Peek looks a link up; userID ("" when anonymous) tells the webhook whether
+// Peek looks a link up; UserID ("" when anonymous) tells the webhook whether
 // the asking user is the one who redeemed it.
-func (p *PassClient) Peek(ctx context.Context, code, userID string) (*PassPeek, error) {
-	in := struct {
-		Code   string `json:"code"`
-		UserID string `json:"user_id"`
-	}{code, userID}
-	return passCall[PassPeek](ctx, p, http.MethodPost, "/pass/peek", in, "pass peek")
+func (p *PassClient) Peek(ctx context.Context, r PassPeekRequest) (*PassPeek, error) {
+	return passCall[PassPeek](ctx, p, http.MethodPost, "/pass/peek", r, "pass peek")
 }
 
 func (p *PassClient) Redeem(ctx context.Context, r PassRedeem) (*PassRedeemResult, error) {

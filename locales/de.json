@@ -176,7 +176,7 @@
     "auth.login.stremioNote": "Anmeldung erforderlich, um auf das Stremio-Addon zuzugreifen.",
     "auth.login.vaultNote": "Anmeldung erforderlich, um Torrents im Vault zu speichern.",
     "auth.login.discoverNote": "Anmeldung erforderlich, um auf Discover zuzugreifen.",
-    "auth.login.giftNote": "Melde dich an, um das Geschenk deines Freundes zu erhalten",
+    "auth.login.giftNote": "Melde dich an, um das Geschenk deines Freundes zu erhalten.",
     "auth.login.note": "Hinweis:",
     "auth.login.patreon": "Weiter mit Patreon",
     "auth.login.google": "Weiter mit Google",
@@ -2308,8 +2308,8 @@
     "donate.or": "oder",
     "donate.crypto.title": "Mit Krypto zahlen",
     "donate.patreon.trial": {
-        "one": "{{.Count}} Tag gratis im {{.Tier}}",
-        "other": "{{.Count}} Tage gratis im {{.Tier}}"
+        "one": "{{.Count}} Tag gratis im {{.Tier}}",
+        "other": "{{.Count}} Tage gratis im {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "{{.Count}} Tag gratis starten",
@@ -2707,7 +2707,6 @@
         "other": "Alle {{.Count}} Geschenke dieses Monats sind verschickt"
     },
     "profile.gift.allSentNext": "Neue Links ab {{.Date}}",
-    "profile.gift.unlimited": "Ohne Limit: Testkonto",
     "profile.gift.create": "Link erstellen",
     "profile.gift.links": "Deine Links",
     "profile.gift.link.active": "Wartet auf einen Freund · bis {{.Date}}",
@@ -2760,7 +2759,7 @@
         "one": "{{.Count}} Tag {{.Tier}} erhalten",
         "other": "{{.Count}} Tage {{.Tier}} erhalten"
     },
-    "gift.confirm.text": "Das Geschenk wird für das Konto {{.Email}} aktiviert. Keine Karte nötig, nichts zu verlängern.",
+    "gift.confirm.text": "{{.Tier}} gilt bis {{.Date}} für das Konto {{.Email}}. Keine Karte nötig, nichts zu verlängern.",
     "gift.confirm.submit": "Geschenk erhalten",
     "gift.confirm.cancel": "Nicht jetzt",
     "gift.success.title": "{{.Tier}} gehört dir bis {{.Date}}",
@@ -2768,13 +2767,18 @@
     "gift.success.reminder": "Wir erinnern dich hier auf der Website 3 Tage vor Ende des Geschenks",
     "gift.mine": "Dieses Geschenk ist schon auf deinem Konto",
     "gift.profile": "Profil öffnen",
+    "gift.watch": "Torrents ansehen",
     "gift.home": "Zur Startseite",
+    "gift.copyLink": "Link kopieren",
     "gift.refused.gone.title": "Dieser Link funktioniert nicht mehr",
     "gift.refused.gone.text": "Er wurde schon benutzt, oder das Geschenk gilt nicht mehr. Bitte deinen Freund um einen neuen Link.",
+    "gift.refused.notFound.title": "Dieser Link funktioniert nicht",
+    "gift.refused.notFound.text": "Der Link wurde nicht gefunden oder gilt nicht mehr. Prüfe, ob du ihn vollständig kopiert hast, oder bitte deinen Freund um einen neuen.",
     "gift.refused.expired.title": "Dieser Link ist abgelaufen",
     "gift.refused.expired.text": "Geschenk-Links gelten 30 Tage. Bitte deinen Freund um einen neuen.",
     "gift.refused.notNew.title": "Das Geschenk ist für neue Konten",
     "gift.refused.notNew.text": "Dein Konto gab es schon, bevor dein Freund den Link geschickt hat. Friends Pass ist für alle, die neu bei webtor sind.",
+    "gift.refused.notNew.textTrial": "Dein Konto gab es schon, bevor dein Freund den Link geschickt hat. Friends Pass ist für alle, die neu bei webtor sind. {{.Tier}} kannst du auch anders ausprobieren:",
     "gift.refused.alreadyReceived.title": "Du hast schon ein Geschenk erhalten",
     "gift.refused.alreadyReceived.text": "Friends Pass gibt es pro E-Mail-Adresse nur einmal.",
     "gift.refused.history.title": "Du hast oder hattest ein Abo",

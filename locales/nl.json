@@ -176,7 +176,7 @@
     "auth.login.stremioNote": "Autorisatie is vereist om toegang te krijgen tot Stremio addon.",
     "auth.login.vaultNote": "Autorisatie is vereist om torrents op te slaan in Vault.",
     "auth.login.discoverNote": "Autorisatie is vereist om Discover te gebruiken.",
-    "auth.login.giftNote": "Log in om het cadeau van je vriend te ontvangen",
+    "auth.login.giftNote": "Log in om het cadeau van je vriend te ontvangen.",
     "auth.login.note": "Let op:",
     "auth.login.patreon": "Doorgaan met Patreon",
     "auth.login.google": "Doorgaan met Google",
@@ -2308,8 +2308,8 @@
     "donate.or": "of",
     "donate.crypto.title": "Betalen met crypto",
     "donate.patreon.trial": {
-        "one": "{{.Count}} dag gratis op {{.Tier}}",
-        "other": "{{.Count}} dagen gratis op {{.Tier}}"
+        "one": "{{.Count}} dag gratis op {{.Tier}}",
+        "other": "{{.Count}} dagen gratis op {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "Start {{.Count}} dag gratis",
@@ -2707,7 +2707,6 @@
         "other": "Alle {{.Count}} cadeaus van deze maand zijn verstuurd"
     },
     "profile.gift.allSentNext": "Nieuwe links vanaf {{.Date}}",
-    "profile.gift.unlimited": "Geen limiet: testaccount",
     "profile.gift.create": "Link maken",
     "profile.gift.links": "Je links",
     "profile.gift.link.active": "Wacht op een vriend · tot {{.Date}}",
@@ -2760,7 +2759,7 @@
         "one": "{{.Count}} dag {{.Tier}} ontvangen",
         "other": "{{.Count}} dagen {{.Tier}} ontvangen"
     },
-    "gift.confirm.text": "Het cadeau wordt geactiveerd op het account {{.Email}}. Geen kaart nodig, niets te verlengen.",
+    "gift.confirm.text": "{{.Tier}} is actief tot {{.Date}} op het account {{.Email}}. Geen kaart nodig, niets te verlengen.",
     "gift.confirm.submit": "Cadeau ontvangen",
     "gift.confirm.cancel": "Niet nu",
     "gift.success.title": "{{.Tier}} is van jou tot {{.Date}}",
@@ -2768,13 +2767,18 @@
     "gift.success.reminder": "We herinneren je hier op de site 3 dagen voordat het cadeau afloopt",
     "gift.mine": "Dit cadeau staat al op je account",
     "gift.profile": "Profiel openen",
+    "gift.watch": "Torrents bekijken",
     "gift.home": "Naar de startpagina",
+    "gift.copyLink": "Link kopiëren",
     "gift.refused.gone.title": "Deze link werkt niet meer",
     "gift.refused.gone.text": "Hij is al gebruikt, of het cadeau is niet meer geldig. Vraag je vriend om een nieuwe link.",
+    "gift.refused.notFound.title": "Deze link werkt niet",
+    "gift.refused.notFound.text": "De link is niet gevonden of niet meer geldig. Controleer of je hem helemaal hebt gekopieerd, of vraag je vriend om een nieuwe.",
     "gift.refused.expired.title": "Deze link is verlopen",
     "gift.refused.expired.text": "Cadeaulinks zijn 30 dagen geldig. Vraag je vriend om een nieuwe.",
     "gift.refused.notNew.title": "Het cadeau is voor nieuwe accounts",
     "gift.refused.notNew.text": "Je account bestond al voordat je vriend de link stuurde. Friends Pass is voor mensen die nieuw zijn op webtor.",
+    "gift.refused.notNew.textTrial": "Je account bestond al voordat je vriend de link stuurde. Friends Pass is voor mensen die nieuw zijn op webtor. Je kunt {{.Tier}} ook anders proberen:",
     "gift.refused.alreadyReceived.title": "Je hebt al een cadeau gehad",
     "gift.refused.alreadyReceived.text": "Friends Pass kun je één keer per e-mailadres ontvangen.",
     "gift.refused.history.title": "Je hebt of had een lidmaatschap",

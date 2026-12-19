@@ -139,6 +139,13 @@ func (h *Helper) Tn(lang string, key string, count int, args ...any) string {
 	return TranslateWithLocalizerPlural(h.svc.Localizer(lang), key, count, data)
 }
 
+// TnHTML is Tn returning template.HTML (unescaped): for a plural message whose
+// args carry trusted HTML.
+// Template usage: {{ tnHTML $.Lang "gift.title.weeks" .N "Tier" .TierHTML }}
+func (h *Helper) TnHTML(lang string, key string, count int, args ...any) template.HTML {
+	return template.HTML(h.Tn(lang, key, count, args...))
+}
+
 // TpHTML translates a message with template data and returns template.HTML (unescaped).
 // Use for translations containing trusted HTML with dynamic parameters.
 // Template usage: {{ tpHTML $.Lang "instructions.stremio.step1" "ProfileURL" (langPath $.Lang "/profile") }}

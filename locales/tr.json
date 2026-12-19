@@ -176,7 +176,7 @@
     "auth.login.stremioNote": "Stremio addon'una erişim için yetkilendirme gerekli.",
     "auth.login.vaultNote": "Torrentleri Vault'a kaydetmek için yetkilendirme gerekli.",
     "auth.login.discoverNote": "Discover'a erişmek için yetkilendirme gerekli.",
-    "auth.login.giftNote": "Arkadaşının hediyesini almak için giriş yap",
+    "auth.login.giftNote": "Arkadaşının hediyesini almak için giriş yap.",
     "auth.login.note": "Not:",
     "auth.login.patreon": "Patreon ile devam et",
     "auth.login.google": "Google ile devam et",
@@ -2308,8 +2308,8 @@
     "donate.or": "veya",
     "donate.crypto.title": "Kripto ile ödeme",
     "donate.patreon.trial": {
-        "one": "{{.Tier}} planında {{.Count}} gün ücretsiz",
-        "other": "{{.Tier}} planında {{.Count}} gün ücretsiz"
+        "one": "{{.Tier}} planında {{.Count}} gün ücretsiz",
+        "other": "{{.Tier}} planında {{.Count}} gün ücretsiz"
     },
     "donate.patreon.trialBanner": {
         "one": "{{.Count}} gün ücretsiz başla",
@@ -2707,7 +2707,6 @@
         "other": "Bu ayın {{.Count}} hediyesinin hepsi gönderildi"
     },
     "profile.gift.allSentNext": "Yeni bağlantılar {{.Date}} tarihinden itibaren",
-    "profile.gift.unlimited": "Limit yok: test hesabı",
     "profile.gift.create": "Bağlantı oluştur",
     "profile.gift.links": "Bağlantıların",
     "profile.gift.link.active": "Arkadaşını bekliyor · {{.Date}} tarihine kadar",
@@ -2760,7 +2759,7 @@
         "one": "{{.Count}} gün {{.Tier}} al",
         "other": "{{.Count}} gün {{.Tier}} al"
     },
-    "gift.confirm.text": "Hediye {{.Email}} hesabında etkinleşecek. Kart gerekmez, yenilenecek bir şey yok.",
+    "gift.confirm.text": "{{.Tier}}, {{.Email}} hesabında {{.Date}} tarihine kadar geçerli olacak. Kart gerekmez, yenilenecek bir şey yok.",
     "gift.confirm.submit": "Hediyeyi al",
     "gift.confirm.cancel": "Şimdi değil",
     "gift.success.title": "{{.Tier}}, {{.Date}} tarihine kadar senin",
@@ -2768,13 +2767,18 @@
     "gift.success.reminder": "Hediye bitmeden 3 gün önce burada, sitede hatırlatacağız",
     "gift.mine": "Bu hediye zaten hesabında",
     "gift.profile": "Profili aç",
+    "gift.watch": "Torrent izle",
     "gift.home": "Ana sayfa",
+    "gift.copyLink": "Bağlantıyı kopyala",
     "gift.refused.gone.title": "Bu bağlantı artık çalışmıyor",
     "gift.refused.gone.text": "Zaten kullanılmış ya da hediye artık geçerli değil. Arkadaşından yeni bir bağlantı iste.",
+    "gift.refused.notFound.title": "Bu bağlantı çalışmıyor",
+    "gift.refused.notFound.text": "Bağlantı bulunamadı ya da artık geçerli değil. Tamamını kopyaladığını kontrol et ya da arkadaşından yeni bir bağlantı iste.",
     "gift.refused.expired.title": "Bu bağlantının süresi doldu",
     "gift.refused.expired.text": "Hediye bağlantıları 30 gün geçerlidir. Arkadaşından yenisini iste.",
     "gift.refused.notNew.title": "Hediye yeni hesaplar için",
     "gift.refused.notNew.text": "Hesabın, arkadaşın bağlantıyı göndermeden önce açılmıştı. Friends Pass, webtor'a ilk kez gelenler için.",
+    "gift.refused.notNew.textTrial": "Hesabın, arkadaşın bağlantıyı göndermeden önce açılmıştı. Friends Pass, webtor'a ilk kez gelenler için. {{.Tier}} planını başka bir yoldan deneyebilirsin:",
     "gift.refused.alreadyReceived.title": "Daha önce hediye aldın",
     "gift.refused.alreadyReceived.text": "Friends Pass her e-posta adresine yalnızca bir kez verilir.",
     "gift.refused.history.title": "Aboneliğin var ya da vardı",

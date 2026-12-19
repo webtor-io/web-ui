@@ -70,9 +70,6 @@ func giftGiver(left, limit int) *gift.GiftGiver {
 }
 
 func TestGiftBlockRendersEveryState(t *testing.T) {
-	// A test giver: no squares even with a limit to draw.
-	unlimited := giftGiver(0, 3)
-	unlimited.Unlimited = true
 	other := func(state string) *gift.GiftGiver {
 		return &gift.GiftGiver{State: state, Tier: "Silver", Unit: "weeks", N: 2}
 	}
@@ -131,11 +128,6 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 		{"all sent, Gold", &Data{Billing: patreonBilling, GiftGiver: giftGiver(0, 5)}, []string{
 			"Все 5\u00a0подарков этого месяца отправлены",
 		}, nil},
-		{"unlimited", &Data{Billing: patreonBilling, GiftGiver: unlimited}, []string{
-			`name="link_id" value="` + giftLinkID + `"`,
-			"Без лимита: тестовый аккаунт",
-			`!border-w-pink/30`,
-		}, []string{"отправлены", "Осталось", "data-gift-slot", "data-gift-squares", "в этом месяце", "Новые ссылки"}},
 		{"no link to send", &Data{Billing: patreonBilling, GiftGiver: noURL}, []string{
 			"Друг получил",
 			"Подарок считается отправленным",
@@ -216,10 +208,8 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 }
 
 // The quota squares: one a link of the month, the sent ones filled, the rest
-// dashed; none without a limit to draw (unlimited, or more than 10).
+// dashed; none past 10.
 func TestGiftBlockQuotaSquares(t *testing.T) {
-	unlimited := giftGiver(0, 3)
-	unlimited.Unlimited = true
 	tmpl := newGiftRenderer(t)
 	for _, c := range []struct {
 		name       string
@@ -232,7 +222,6 @@ func TestGiftBlockQuotaSquares(t *testing.T) {
 		{"none sent", giftGiver(5, 5), 0, 5},
 		{"a limit of 10", giftGiver(3, 10), 7, 3},
 		{"past 10", giftGiver(3, 11), 0, 0},
-		{"unlimited", unlimited, 0, 0},
 	} {
 		out := renderGift(t, tmpl, "ru", &Data{GiftGiver: c.g})
 		sent, left := strings.Count(out, `data-gift-slot="sent"`), strings.Count(out, `data-gift-slot="left"`)

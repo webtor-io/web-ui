@@ -70,7 +70,7 @@ func TestPassRefusalIsAResult(t *testing.T) {
 	ctx := context.Background()
 
 	p, seen := fakeWebhook(t, http.StatusOK, `{"ok":false,"reason":"not_found"}`)
-	peek, err := p.Peek(ctx, testCode, "")
+	peek, err := p.Peek(ctx, PassPeekRequest{Code: testCode})
 	if err != nil || peek.OK || peek.Reason != "not_found" {
 		t.Errorf("peek: %+v, %v", peek, err)
 	}
@@ -105,7 +105,7 @@ func TestPassNon200IsAnError(t *testing.T) {
 				_, err := p.CreateLink(ctx, "2f1c6a2e-0000-4000-8000-000000000001", user)
 				return err
 			},
-			"peek": func() error { _, err := p.Peek(ctx, testCode, "u1"); return err },
+			"peek": func() error { _, err := p.Peek(ctx, PassPeekRequest{Code: testCode, UserID: "u1"}); return err },
 			"redeem": func() error {
 				_, err := p.Redeem(ctx, PassRedeem{Code: testCode, UserID: "u1", Email: "a@example.com", AccountFirstSeenAt: time.Now()})
 				return err
@@ -164,9 +164,31 @@ func TestPassRedeemSendsFirstSeen(t *testing.T) {
 	}
 }
 
+// A signed-in visitor's peek carries what redeem would check, and its answer
+// the refusal redeem would give; an anonymous one is the code alone (above).
+func TestPassPeekSendsTheVisitor(t *testing.T) {
+	p, seen := fakeWebhook(t, http.StatusOK, `{"ok":true,"state":"active","refusal":"not_new","tier_id":2,"tier_name":"silver","days":14,"expires_at":"2026-12-31T10:00:00Z","mine":false,"pass_expires_at":null}`)
+	res, err := p.Peek(context.Background(), PassPeekRequest{
+		Code:               testCode,
+		UserID:             "u1",
+		Email:              "A@example.com ",
+		PatreonUserID:      "p1",
+		AccountFirstSeenAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"code":"` + testCode + `","user_id":"u1","email":"A@example.com ","patreon_user_id":"p1","account_first_seen_at":"2026-12-01T10:00:00Z"}`; seen.body != want {
+		t.Errorf("body %s, want %s", seen.body, want)
+	}
+	if !res.OK || res.State != "active" || res.Refusal != "not_new" {
+		t.Errorf("%+v", res)
+	}
+}
+
 func TestPassGiverDecodes(t *testing.T) {
 	ctx := context.Background()
-	p, seen := fakeWebhook(t, http.StatusOK, `{"state":"active","tier_id":2,"limit":4,"unlimited":false,"used":1,"links":[{"link_id":"l1","state":"expired","tier_id":2,"tier_name":"silver","days":14,"created_at":"2026-11-01T10:00:00Z","expires_at":"2026-12-01T10:00:00Z","redeemed_at":null}]}`)
+	p, seen := fakeWebhook(t, http.StatusOK, `{"state":"active","tier_id":2,"limit":4,"used":1,"links":[{"link_id":"l1","state":"expired","tier_id":2,"tier_name":"silver","days":14,"created_at":"2026-11-01T10:00:00Z","expires_at":"2026-12-01T10:00:00Z","redeemed_at":null}]}`)
 	g, err := p.Giver(ctx, PassUser{UserID: "u1", Email: "a@example.com"})
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +204,7 @@ func TestPassGiverDecodes(t *testing.T) {
 		t.Errorf("%+v", l)
 	}
 
-	p, _ = fakeWebhook(t, http.StatusOK, `{"state":"none","tier_id":0,"limit":0,"unlimited":false,"used":0,"links":[]}`)
+	p, _ = fakeWebhook(t, http.StatusOK, `{"state":"none","tier_id":0,"limit":0,"used":0,"links":[]}`)
 	g, err = p.Giver(ctx, PassUser{UserID: "u1", Email: "a@example.com"})
 	if err != nil {
 		t.Fatal(err)

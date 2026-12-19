@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -271,10 +272,11 @@ func TestPatreonResultIsNotPrintedAsErrorElsewhere(t *testing.T) {
 	}
 }
 
-// A gift from a friend that pays nothing: the branch right under the heading
-// with its end, the badge, the recipient's text and "Plans and prices"; no
-// "manage on Patreon" block (there is nothing to manage), and the Patreon
-// link question is offered: the gift counts as free.
+// A gift from a friend that pays nothing: the branch under the tier's badges
+// (the RecipientProfile mockup) with its end, the badge, the recipient's text
+// and "Plans and prices" as a quiet link; no "manage on Patreon" block (there
+// is nothing to manage), and the Patreon link question is offered: the gift
+// counts as free.
 func TestTierCardGiftBranch(t *testing.T) {
 	tmpl := newTierRenderer(t)
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
@@ -285,8 +287,9 @@ func TestTierCardGiftBranch(t *testing.T) {
 		for _, want := range []string{
 			until,
 			template.HTMLEscapeString(h.Tp(lang, "profile.gift.recipientText", "Tier", "Silver")),
-			`href="[` + lang + `]/donate"`,
-			template.HTMLEscapeString(h.T(lang, "profile.gift.plans")),
+			// A quiet link, as "What is Vault?": no button in the card but
+			// the Patreon one.
+			`<a href="[` + lang + `]/donate" class="text-sm text-w-muted hover:text-w-sub link link-hover">` + template.HTMLEscapeString(h.T(lang, "profile.gift.plans")) + `</a>`,
 			`action="[` + lang + `]/profile/patreon/link"`,
 		} {
 			if !strings.Contains(out, want) {
@@ -296,9 +299,13 @@ func TestTierCardGiftBranch(t *testing.T) {
 		if _, h2, _ := strings.Cut(out, "<h2"); !strings.Contains(strings.SplitN(h2, "</h2>", 2)[0], ">"+template.HTMLEscapeString(h.T(lang, "profile.gift.badge"))+"<") {
 			t.Errorf("lang=%s: the heading carries no gift badge:\n%s", lang, out)
 		}
-		// The branch goes first, under the heading, before the tier's badges.
-		if i, j := strings.Index(out, until), strings.Index(out, template.HTMLEscapeString(h.T(lang, "profile.tier.adFree"))); i < 0 || j < 0 || i > j {
-			t.Errorf("lang=%s: the gift branch is not right under the heading:\n%s", lang, out)
+		// The branch comes after the tier's badges, behind a rule.
+		if i, j := strings.Index(out, `<div class="mt-5 pt-4 border-t border-w-line/40">`+"\n"), strings.Index(out, template.HTMLEscapeString(h.T(lang, "profile.tier.adFree"))); i < 0 || j < 0 || i < j || !strings.Contains(out[i:], until) {
+			t.Errorf("lang=%s: the gift branch is not under the badges behind a rule:\n%s", lang, out)
+		}
+		// No pink buttons in the profile (owner, 19.12; docs/uikit.html).
+		if strings.Contains(out, "btn-pink") {
+			t.Errorf("lang=%s: btn-pink in the profile:\n%s", lang, out)
 		}
 		if strings.Contains(out, `data-umami-event="profile-billing-manage"`) {
 			t.Errorf("lang=%s: a gift that pays nothing has no billing block:\n%s", lang, out)
@@ -346,6 +353,30 @@ func TestTierCardWithoutAGift(t *testing.T) {
 	for _, bad := range []string{">Gift<", "A gift from a friend", "/donate", "[asset:profile/tier.js]"} {
 		if strings.Contains(out, bad) {
 			t.Errorf("must not contain %q:\n%s", bad, out)
+		}
+	}
+}
+
+// Nothing in /profile is pink (owner, 19.12): the render tests above cover
+// the tier card and the giver block in their states; this covers every
+// template the page draws from, the strips included, whatever state renders
+// them. The navbar's Donate is the layout's, not the page's.
+func TestProfileHasNoPinkButton(t *testing.T) {
+	files := []string{"../../templates/partials/gift/strips.html"}
+	for _, pattern := range []string{"../../templates/views/profile/*.html", "../../templates/partials/profile/*.html"} {
+		m, err := filepath.Glob(pattern)
+		if err != nil || len(m) == 0 {
+			t.Fatalf("%s: %v, %d files", pattern, err, len(m))
+		}
+		files = append(files, m...)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "btn-pink") {
+			t.Errorf("%s: btn-pink in the profile", f)
 		}
 	}
 }
