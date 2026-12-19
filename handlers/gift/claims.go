@@ -1,11 +1,17 @@
 package gift
 
 import (
+	"context"
 	"html/template"
 	"time"
 
+	log "github.com/sirupsen/logrus"
+	cs "github.com/webtor-io/common-services"
+
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -26,6 +32,9 @@ type GiftRecipient struct {
 	Paying bool
 	// RealFree: without the gift the account is free.
 	RealFree bool
+	// VaultSaved: what the recipient keeps in Vault, nil for nothing or
+	// without Vault. Set by the profile, which has the pledges.
+	VaultSaved *vault.VaultSaved
 }
 
 // RecipientFor is the gift branch, nil when no pass gave this answer's tier.
@@ -94,13 +103,40 @@ func (g *Gifts) Announce(d *claims.Data) *Announce {
 	return &Announce{Tier: offer.DisplayTierName(fp.TierName), Unit: unit, N: n}
 }
 
-// Helper exposes gifts to templates: giftAnnounce, giftStrip.
-type Helper struct{ g *Gifts }
+// Helper exposes gifts to templates: giftAnnounce, giftStrip,
+// giftVaultSaved.
+type Helper struct {
+	g  *Gifts
+	pg *cs.PG
+}
 
-func NewHelper(g *Gifts) *Helper { return &Helper{g: g} }
+func NewHelper(g *Gifts, pg *cs.PG) *Helper { return &Helper{g: g, pg: pg} }
 
 // GiftAnnounce: {{ with giftAnnounce $.Claims }}…{{ end }}
 func (h *Helper) GiftAnnounce(d *claims.Data) *Announce { return h.g.Announce(d) }
 
 // GiftStrip: {{ with giftStrip $.Claims }}…{{ end }}
 func (h *Helper) GiftStrip(d *claims.Data) *EndNotice { return EndNoticeFor(d, h.g.now()) }
+
+// GiftVaultSaved is the Vault line of the gift's end strip:
+// {{ with giftVaultSaved $.User }}…{{ end }}, called only where the strip is
+// due. Read only; nil for an anonymous visitor, without Vault, or when the
+// read fails: the strip then goes without it.
+func (h *Helper) GiftVaultSaved(u *auth.User) *vault.VaultSaved {
+	if u == nil || !u.HasAuth() || h.g.vault == nil {
+		return nil
+	}
+	db := h.pg.Get()
+	if db == nil {
+		return nil
+	}
+	// A template func has no request context.
+	ctx, cancel := context.WithTimeout(context.Background(), renderTimeout)
+	defer cancel()
+	s, err := vault.LoadSaved(ctx, db, u.ID, h.g.vault.GetExpirePeriod())
+	if err != nil {
+		log.WithError(err).WithField("user_id", u.ID).Warn("gift end strip: vault read failed")
+		return nil
+	}
+	return s
+}

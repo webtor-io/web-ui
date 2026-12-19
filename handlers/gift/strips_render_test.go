@@ -9,13 +9,21 @@ import (
 	"testing"
 	"time"
 
+	uuid "github.com/satori/go.uuid"
+
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
-var stripTitle = regexp.MustCompile(`(?s)<strong[^>]*>(.*?)</strong>`)
+var (
+	stripTitle = regexp.MustCompile(`(?s)<strong[^>]*>(.*?)</strong>`)
+	// The strip's text column: the title, the trial line, the Vault line.
+	stripText = regexp.MustCompile(`(?s)<p class="flex-\[1_1_20rem\][^"]*">(.*?)</p>`)
+)
 
 // The real partials/gift/strips.html with the real locales; what the claims
 // and the catalog say comes from stubs.
@@ -25,6 +33,9 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 		strip *EndNotice
 		ann   *Announce
 		promo *offer.Offer
+		saved *vault.VaultSaved
+		// Who giftVaultSaved was asked about, nil while it was not called.
+		savedFor *auth.User
 	)
 	tpl := template.Must(template.New("strips").Funcs(template.FuncMap{
 		"t":               h.T,
@@ -35,17 +46,21 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 		"asset":           func(p string) template.HTML { return template.HTML("[asset:" + p + "]") },
 		"giftStrip":       func(*claims.Data) *EndNotice { return strip },
 		"giftAnnounce":    func(*claims.Data) *Announce { return ann },
+		"giftVaultSaved":  func(u *auth.User) *vault.VaultSaved { savedFor = u; return saved },
+		"withContext":     func(ctx *web.Context, data any) *web.CtxData { return &web.CtxData{Ctx: ctx, Data: data} },
 		"promoOffer":      func() *offer.Offer { return promo },
 		"trialURL":        offer.TrialURL,
 		"displayTierName": offer.DisplayTierName,
-	}).ParseFiles("../../templates/partials/gift/strips.html"))
+	}).ParseFiles("../../templates/partials/gift/strips.html", "../../templates/partials/gift/vault_saved.html"))
 	if len(i18n.SupportedLangs) != 12 {
 		t.Fatalf("locales %q, want all 12", i18n.SupportedLangs)
 	}
+	user := &auth.User{ID: uuid.NewV4()}
 	render := func(lang string) string {
 		t.Helper()
+		savedFor = nil
 		var buf bytes.Buffer
-		if err := tpl.ExecuteTemplate(&buf, "gift/strips", &web.Context{Lang: lang}); err != nil {
+		if err := tpl.ExecuteTemplate(&buf, "gift/strips", &web.Context{Lang: lang, User: user}); err != nil {
 			t.Fatalf("%s: %v", lang, err)
 		}
 		out := buf.String()
@@ -64,6 +79,7 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 	trial := &offer.Offer{Tier: "silver", TrialDays: 7}
 	plans := &offer.Offer{Tier: "silver"}
 	announce := &Announce{Tier: "Silver", Unit: "weeks", N: 2}
+	kept := &vault.VaultSaved{Count: 2, Bytes: 12 << 30, DeleteAfter: 7 * 24 * time.Hour}
 
 	for _, lang := range i18n.SupportedLangs {
 		trialHref := `href="/` + lang + `/trial?from=friends-pass-end"`
@@ -131,11 +147,36 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 						t.Errorf("%s with nothing on sale has a CTA:\n%s", name, out)
 					}
 				}
+				if savedFor != user {
+					t.Errorf("%s: giftVaultSaved asked about %v, want the page's user", name, savedFor)
+				}
+				if strings.Contains(out, "12\u00a0GB") {
+					t.Errorf("%s: nothing saved in Vault, yet a Vault line:\n%s", name, out)
+				}
+
+				// Something saved: its line in the strip's text, under the
+				// title, not a flex item of its own between it and the button.
+				saved = kept
+				out = render(lang)
+				saved = nil
+				text := stripText.FindStringSubmatch(out)
+				line := `<span class="block text-w-sub">` + esc(h.Tp(lang, "gift.vault.saved", "Count", 2, "Size", "12\u00a0GB"))
+				if text == nil || !strings.Contains(text[1], line) {
+					t.Errorf("%s: no Vault line %q in the strip's text:\n%s", name, line, out)
+				}
+				if strings.Contains(out, "gift.vault.") {
+					t.Errorf("%s: a raw gift.vault key:\n%s", name, out)
+				}
 			}
 		}
 
-		strip, ann, promo = nil, announce, trial
+		// The announce has no Vault line, and does not ask for one.
+		strip, ann, promo, saved = nil, announce, trial, kept
 		out := render(lang)
+		saved = nil
+		if savedFor != nil || strings.Contains(out, "12\u00a0GB") {
+			t.Errorf("%s announce: a Vault line or a Vault read:\n%s", lang, out)
+		}
 		for _, want := range []string{
 			`data-dismiss-key="gift-announce-dismissed"`,
 			`href="[` + lang + `]/profile#gift"`,

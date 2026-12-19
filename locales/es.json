@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Guardado",
     "vault.pledges.statusGuide": "Guía de estados",
     "vault.pledges.frozenDesc": "Un compromiso nuevo queda congelado durante {{.Period}} y hasta entonces no se puede eliminar. El tiempo restante aparece debajo de sus puntos.",
-    "vault.pledges.expiringDesc": "El compromiso ya no está respaldado por puntos (ocurre cuando la suscripción expira o el nivel se reduce). El contenido con estos compromisos puede ser eliminado del Vault",
+    "vault.pledges.expiringDesc": "El compromiso ya no está respaldado por puntos (ocurre cuando el plan termina o el nivel se reduce). El contenido con estos compromisos puede ser eliminado del Vault",
     "vault.pledges.claimableDesc": "Puntos que pueden ser reclamados. Después de reclamarlos, el contenido al que fueron comprometidos puede ser eliminado",
     "vault.pledges.backToProfile": "Volver al perfil",
     "action.download.copyWget": "copiar cmd wget",
@@ -2483,6 +2483,24 @@
     "email.winback.offerYear": "Si quieres volver, aquí tienes un código promocional con un {{.Percent}}% de descuento en tu primer año. Introdúcelo al pagar; es válido hasta el {{.Date}} inclusive.",
     "email.winback.cta": "Volver con un {{.Percent}}% de descuento",
     "email.winback.card": "Si tu tarjeta sigue siendo rechazada, puedes usar otra al pagar.",
+    "email.passEnding.subject": "El regalo de {{.Tier}} que te hizo un amigo termina pronto",
+    "email.passEnding.until": "El regalo de {{.Tier}} que te hizo un amigo es válido hasta el {{.Date}}",
+    "email.passEnding.afterRate": "Después, tu velocidad volverá a {{.Rate}} Mbps, y la API, WebDAV, S3 y los dispositivos dejarán de funcionar.",
+    "email.passEnding.after": "Después, la API, WebDAV, S3 y los dispositivos dejarán de funcionar.",
+    "email.passEnding.keepTitle": "Próximos pasos",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} día gratis en Patreon, cancela cuando quieras.",
+        "many": "{{.Tier}}: {{.Count}} días gratis en Patreon, cancela cuando quieras.",
+        "other": "{{.Tier}}: {{.Count}} días gratis en Patreon, cancela cuando quieras."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Probar {{.Count}} día gratis",
+        "many": "Probar {{.Count}} días gratis",
+        "other": "Probar {{.Count}} días gratis"
+    },
+    "email.passEnding.subscribeCta": "Elegir un plan",
+    "email.passEnding.filesTitle": "Qué pasará con tus archivos",
+    "email.passEnding.files": "Los archivos que has subido fuera de Vault se quedan. Pero mientras ocupen más de lo que permite el límite gratuito, no podrás subir otros nuevos.",
     "email.subscription.season": "Temporada {{.Season}}",
     "email.subscription.manage": "Gestionar suscripciones",
     "email.subscription.unsubscribe": "Cancelar suscripción",
@@ -2693,6 +2711,13 @@
     "gift.ended.title": "El regalo de tu amigo ha terminado",
     "gift.ended.cta": "Pruébalo gratis",
     "gift.plans": "Planes",
+    "gift.vault.saved": "Contenido guardado en tu Vault: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} día después de que termine el regalo, este contenido se eliminará si no te suscribes.",
+        "many": "{{.Count}} días después de que termine el regalo, este contenido se eliminará si no te suscribes.",
+        "other": "{{.Count}} días después de que termine el regalo, este contenido se eliminará si no te suscribes."
+    },
+    "gift.vault.ownFiles": "Tus propios archivos en el Vault solo se guardan allí.",
     "profile.gift.new": "Nuevo",
     "profile.gift.intro.weeks": {
         "one": "Regala a un amigo {{.Count}} semana de {{.Tier}} — sin tarjeta ni suscripción. El regalo es para quienes aún no han usado webtor. Un enlace, un amigo.",

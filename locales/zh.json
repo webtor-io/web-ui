@@ -731,7 +731,7 @@
     "vault.pledges.saved": "已保存",
     "vault.pledges.statusGuide": "状态说明",
     "vault.pledges.frozenDesc": "新投入的积分会冻结 {{.Period}}，期间不能撤回，剩余时间显示在积分下方。",
-    "vault.pledges.expiringDesc": "积分不再支持此承诺（订阅过期或降级时可能发生），相关内容可能从 Vault 中移除。",
+    "vault.pledges.expiringDesc": "积分不再支持此承诺（套餐到期或降级时可能发生），相关内容可能从 Vault 中移除。",
     "vault.pledges.claimableDesc": "可以取回的积分，取回后对应内容可能被移除。",
     "vault.pledges.backToProfile": "返回个人设置",
     "action.download.copyWget": "复制 wget 命令",
@@ -2456,6 +2456,20 @@
     "email.winback.offerYear": "如果想继续使用，可在结账时输入此优惠码，首年可享 {{.Percent}}% 优惠，有效期至 {{.Date}}。",
     "email.winback.cta": "以 {{.Percent}}% 优惠重新加入",
     "email.winback.card": "如果银行卡付款持续被拒，可以在结账时更换银行卡。",
+    "email.passEnding.subject": "朋友送你的 {{.Tier}} 即将到期",
+    "email.passEnding.until": "朋友送你的 {{.Tier}} 有效期至 {{.Date}}",
+    "email.passEnding.afterRate": "到期后，你的速度将恢复为 {{.Rate}} Mbps，API、WebDAV、S3 和设备也将停止工作。",
+    "email.passEnding.after": "到期后，API、WebDAV、S3 和设备将停止工作。",
+    "email.passEnding.keepTitle": "接下来",
+    "email.passEnding.trial": {
+        "other": "{{.Tier}}：在 Patreon 上免费 {{.Count}} 天，可随时取消。"
+    },
+    "email.passEnding.trialCta": {
+        "other": "免费试用 {{.Count}} 天"
+    },
+    "email.passEnding.subscribeCta": "选择套餐",
+    "email.passEnding.filesTitle": "你的文件会怎样",
+    "email.passEnding.files": "你在 Vault 之外上传的文件会保留。但只要它们超出免费额度，你就无法上传新文件。",
     "email.subscription.season": "第 {{.Season}} 季",
     "email.subscription.manage": "管理订阅",
     "email.subscription.unsubscribe": "取消订阅",
@@ -2661,6 +2675,11 @@
     "gift.ended.title": "朋友送的礼物已到期",
     "gift.ended.cta": "免费试用",
     "gift.plans": "套餐",
+    "gift.vault.saved": "你的 Vault 中已保存 {{.Count}} 项（{{.Size}}）。",
+    "gift.vault.deleteAfter": {
+        "other": "礼物到期 {{.Count}} 天后，如未订阅，这些内容将被删除。"
+    },
+    "gift.vault.ownFiles": "你自己上传到 Vault 的文件只保存在那里。",
     "profile.gift.new": "新",
     "profile.gift.intro.weeks": {
         "other": "送朋友 {{.Count}} 周的 {{.Tier}} 套餐——无需银行卡，也无需订阅。礼物只对还没用过 webtor 的人有效。一个链接，送一位朋友。"

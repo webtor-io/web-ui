@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Kaydedildi",
     "vault.pledges.statusGuide": "Durum kılavuzu",
     "vault.pledges.frozenDesc": "Yeni bir taahhüt {{.Period}} boyunca donmuş kalır ve o zamana kadar kaldırılamaz. Kalan süre puanların altında gösterilir.",
-    "vault.pledges.expiringDesc": "Taahhüt artık puanlarla desteklenmiyor (abonelik sona erdiğinde veya seviye düşürüldüğünde olur). Böyle taahhütlü içerikler Vault'tan kaldırılabilir",
+    "vault.pledges.expiringDesc": "Taahhüt artık puanlarla desteklenmiyor (plan sona erdiğinde veya seviye düşürüldüğünde olur). Böyle taahhütlü içerikler Vault'tan kaldırılabilir",
     "vault.pledges.claimableDesc": "Geri alınabilen puanlar. Geri aldıktan sonra, taahhüt edildikleri içerik kaldırılabilir",
     "vault.pledges.backToProfile": "Profile dön",
     "action.download.copyWget": "wget komutunu kopyala",
@@ -2483,6 +2483,22 @@
     "email.winback.offerYear": "Geri dönmek isterseniz, ilk yılınızda %{{.Percent}} indirim sağlayan promosyon kodunuz aşağıda. Ödeme sırasında girin — kod {{.Date}} tarihine kadar (bu tarih dahil) geçerlidir.",
     "email.winback.cta": "%{{.Percent}} indirimle geri dönün",
     "email.winback.card": "Kartınız reddedilmeye devam ederse ödeme sırasında başka bir kart kullanabilirsiniz.",
+    "email.passEnding.subject": "Arkadaşınızdan gelen {{.Tier}} hediyeniz yakında bitiyor",
+    "email.passEnding.until": "Arkadaşınızdan gelen {{.Tier}} hediyeniz {{.Date}} tarihine kadar geçerli",
+    "email.passEnding.afterRate": "Bundan sonra hızınız yeniden {{.Rate}} Mbps olacak; API, WebDAV, S3 ve cihazlar da çalışmayı durduracak.",
+    "email.passEnding.after": "Bundan sonra API, WebDAV, S3 ve cihazlar çalışmayı durduracak.",
+    "email.passEnding.keepTitle": "Sırada ne var",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: Patreon'da {{.Count}} gün ücretsiz, istediğiniz zaman iptal edebilirsiniz.",
+        "other": "{{.Tier}}: Patreon'da {{.Count}} gün ücretsiz, istediğiniz zaman iptal edebilirsiniz."
+    },
+    "email.passEnding.trialCta": {
+        "one": "{{.Count}} gün ücretsiz deneyin",
+        "other": "{{.Count}} gün ücretsiz deneyin"
+    },
+    "email.passEnding.subscribeCta": "Plan seçin",
+    "email.passEnding.filesTitle": "Dosyalarınıza ne olacak",
+    "email.passEnding.files": "Vault dışında yüklediğiniz dosyalar yerinde kalır. Ancak ücretsiz sınırdan fazla yer kapladıkları sürece yenilerini yükleyemezsiniz.",
     "email.subscription.season": "{{.Season}}. sezon",
     "email.subscription.manage": "Abonelikleri yönet",
     "email.subscription.unsubscribe": "Abonelikten çık",
@@ -2691,6 +2707,12 @@
     "gift.ended.title": "Arkadaşının hediyesi sona erdi",
     "gift.ended.cta": "Ücretsiz dene",
     "gift.plans": "Planlar",
+    "gift.vault.saved": "Vault'ta kayıtlı: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "Hediye bittikten {{.Count}} gün sonra, abone olunmazsa bu içerik silinecek.",
+        "other": "Hediye bittikten {{.Count}} gün sonra, abone olunmazsa bu içerik silinecek."
+    },
+    "gift.vault.ownFiles": "Vault'a doğrudan yüklenen dosyalar yalnızca orada saklanır.",
     "profile.gift.new": "Yeni",
     "profile.gift.intro.weeks": {
         "one": "Bir arkadaşına {{.Count}} hafta {{.Tier}} hediye et — kart yok, abonelik yok. Hediye, webtor'u henüz kullanmamış kişiler için geçerli. Bir bağlantı, bir arkadaş.",

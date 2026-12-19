@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -148,5 +149,37 @@ func TestMarkNotificationMailedRecordsTheRecipient(t *testing.T) {
 	}
 	if *got.To != "confirmed@example.com" {
 		t.Errorf("recipient recorded as %q, want confirmed@example.com", *got.To)
+	}
+}
+
+// TestPassEndingOncePerAccount is migration 82: a second pass-ending entry
+// for one account is a unique violation, which is how SendPassEnding tells
+// that another pod already owns the letter. The index is partial: another
+// account's pass-ending and a repeated digest key stay free.
+func TestPassEndingOncePerAccount(t *testing.T) {
+	db := startTestPostgres(t)
+
+	userA := createTestUser(t, db, "pass-ending-a@example.com")
+	userB := createTestUser(t, db, "pass-ending-b@example.com")
+	insert := func(user uuid.UUID, key string) error {
+		_, err := db.Exec(`INSERT INTO notification (key, title, template, body, user_id) VALUES (?, 'test', 'test.html', 'body', ?)`, key, user)
+		return err
+	}
+
+	if err := insert(userA, "pass-ending"); err != nil {
+		t.Fatalf("first pass-ending: %v", err)
+	}
+	err := insert(userA, "pass-ending")
+	var pgErr pg.Error
+	if !errors.As(err, &pgErr) || pgErr.Field('C') != "23505" {
+		t.Fatalf("second pass-ending for one account: want a unique violation (23505), got %v", err)
+	}
+	if err := insert(userB, "pass-ending"); err != nil {
+		t.Errorf("another account's pass-ending: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := insert(userA, "expiring-3"); err != nil {
+			t.Errorf("a digest key repeats: %v", err)
+		}
 	}
 }

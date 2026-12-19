@@ -5,11 +5,14 @@ import (
 	"testing"
 	"time"
 
+	uuid "github.com/satori/go.uuid"
 	proto "github.com/webtor-io/claims-provider/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 var now = time.Date(2027, 1, 7, 12, 0, 0, 0, time.UTC)
@@ -140,11 +143,28 @@ func TestAnnounce(t *testing.T) {
 
 // The template helper reads the strip at the Gifts clock.
 func TestHelperStripUsesTheClock(t *testing.T) {
-	h := NewHelper(&Gifts{now: func() time.Time { return now }})
+	h := NewHelper(&Gifts{now: func() time.Time { return now }}, nil)
 	if got := h.GiftStrip(data("silver", 2, &proto.Pass{ExpiresAt: ts(now.Add(48 * time.Hour))})); got == nil || got.Tier != "Silver" {
 		t.Errorf("GiftStrip = %+v", got)
 	}
 	if got := h.GiftAnnounce(data("silver", 2, nil)); got != nil {
 		t.Errorf("GiftAnnounce on a closed gate = %+v", got)
+	}
+}
+
+// The end strip's Vault line reads only for a signed-in user where Vault is
+// configured. pg is nil in both cases, so a database read would panic.
+func TestGiftVaultSavedWithoutVault(t *testing.T) {
+	h := NewHelper(&Gifts{}, nil)
+	if s := h.GiftVaultSaved(&auth.User{ID: uuid.NewV4()}); s != nil {
+		t.Errorf("no Vault: %+v, want nil", s)
+	}
+	if s := h.GiftVaultSaved(nil); s != nil {
+		t.Errorf("no user: %+v, want nil", s)
+	}
+	// An anonymous visitor is a User with no ID.
+	h = NewHelper(&Gifts{vault: &vault.Vault{}}, nil)
+	if s := h.GiftVaultSaved(&auth.User{}); s != nil {
+		t.Errorf("anonymous: %+v, want nil", s)
 	}
 }

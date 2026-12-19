@@ -34,12 +34,13 @@ const (
 	FromPlayerLabel        = "player-label"         // the card behind the player's buffering label at the cap, "Buffering | lock 5 Mbps" (lib/player/BufferingLabel.jsx; link built in services/statusview, and in action/stream_video.html for the lock after the grace answer)
 	FromFriendsPassEnd     = "friends-pass-end"     // the Friends Pass end strips (partials/gift/strips.html)
 	FromFriendsPassRefused = "friends-pass-refused" // the Friends Pass "not new" refusal's trial (views/gift/get.html)
+	FromPassEndingEmail    = "pass-ending-email"    // the letter three days before a Friends Pass gift ends (templates/notification/pass-ending.html)
 )
 
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail,
 }
 
 // Labels for a ?from outside TrialFroms.

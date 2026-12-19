@@ -9,10 +9,16 @@ import (
 	"time"
 
 	uuid "github.com/satori/go.uuid"
+	proto "github.com/webtor-io/claims-provider/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/notification"
+	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/payments"
+	vService "github.com/webtor-io/web-ui/services/vault"
 )
 
 // --- shared fakes for the notification service ---
@@ -350,5 +356,178 @@ func TestRunPatreonLinkHint(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), dupID.String()+" skip already-sent") {
 		t.Errorf("no already-sent line:\n%s", out.String())
+	}
+}
+
+// --- the letter before a Friends Pass gift ends ---
+
+var passRunAt = time.Date(2027, 1, 5, 9, 0, 0, 0, time.UTC)
+
+// giftClaims is a claims answer for a Silver gift: expires nil — the pass
+// does not win (or there is none), paid nil — the provider does not say.
+func giftClaims(expires *time.Time, paid *uint32) *claims.Data {
+	p := &proto.Pass{PaidTierId: paid}
+	if expires != nil {
+		p.ExpiresAt = timestamppb.New(*expires)
+	}
+	return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 2, Name: "silver"}, Pass: p}}
+}
+
+func u32(v uint32) *uint32 { return &v }
+
+type sentPassEnding struct {
+	to     string
+	id     uuid.UUID
+	letter notification.PassEndingLetter
+}
+
+// The window is [now, now+72h): a pass is in it on three daily runs, the
+// first one mails, the unique index stops the rest.
+func TestRunPassEndingsWindow(t *testing.T) {
+	var from, to time.Time
+	sent, err := runPassEndings(context.Background(), passRunAt, passEndingDeps{
+		ending: func(_ context.Context, f, tt time.Time) ([]payments.PassEnding, error) {
+			from, to = f, tt
+			return nil, nil
+		},
+	})
+	if err != nil || sent != 0 {
+		t.Fatalf("sent=%d err=%v", sent, err)
+	}
+	if !from.Equal(passRunAt) || !to.Equal(passRunAt.Add(72*time.Hour)) {
+		t.Errorf("window [%v, %v), want [%v, +72h)", from, to, passRunAt)
+	}
+}
+
+// Review focus 3: a recipient who started paying during the gift gets no
+// letter, as no strip — Patreon on the gift's tier (the pass no longer wins:
+// no expires_at) or a lower tier under it (paid_tier_id > 0). Nor does one
+// whose claims show no gift at all (free, no pass): the webhook's list is not
+// the word on what the account has. Every other failure skips its own row
+// and leaves the rest of the list to go.
+func TestRunPassEndingsSkipsPayingRecipients(t *testing.T) {
+	ends := passRunAt.Add(40 * time.Hour)
+	ids := map[string]uuid.UUID{}
+	for _, n := range []string{"no-account", "user-err", "claims-err", "old-provider", "no-gift-free", "patreon-same-tier", "bronze-under", "saved-err", "good"} {
+		ids[n] = uuid.NewV4()
+	}
+	byID := map[uuid.UUID]string{}
+	for n, id := range ids {
+		byID[id] = n
+	}
+	var list []payments.PassEnding
+	for _, n := range []string{"bad-uuid", "no-account", "user-err", "claims-err", "old-provider", "no-gift-free", "patreon-same-tier", "bronze-under", "saved-err", "good"} {
+		id := "bad-uuid"
+		if n != "bad-uuid" {
+			id = ids[n].String()
+		}
+		list = append(list, payments.PassEnding{RecipientUserID: id, PassExpiresAt: ends, TierName: "silver"})
+	}
+	notify := "n@example.com"
+	vault := &vService.VaultSaved{Count: 2, Bytes: 12 << 30, DeleteAfter: 7 * 24 * time.Hour}
+	run := notification.PassEndingLetter{FreeRateMbps: 5, Promo: &offer.Offer{Tier: "silver", TrialDays: 7}}
+	var got []sentPassEnding
+
+	sent, err := runPassEndings(context.Background(), passRunAt, passEndingDeps{
+		ending: func(context.Context, time.Time, time.Time) ([]payments.PassEnding, error) { return list, nil },
+		user: func(_ context.Context, id uuid.UUID) (*models.User, error) {
+			switch byID[id] {
+			case "no-account":
+				return nil, nil
+			case "user-err":
+				return nil, errors.New("db down")
+			case "good":
+				return &models.User{UserID: id, Email: "good@example.com", NotificationEmail: &notify}, nil
+			}
+			return &models.User{UserID: id, Email: byID[id] + "@example.com"}, nil
+		},
+		claims: func(u *models.User) (*claims.Data, error) {
+			switch byID[u.UserID] {
+			case "claims-err":
+				return nil, errors.New("provider down")
+			case "old-provider":
+				return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 2, Name: "silver"}}}, nil
+			case "no-gift-free":
+				return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0, Name: "free"}}}, nil
+			case "patreon-same-tier":
+				return giftClaims(nil, u32(2)), nil
+			case "bronze-under":
+				return giftClaims(&ends, u32(1)), nil
+			}
+			return giftClaims(&ends, u32(0)), nil
+		},
+		saved: func(_ context.Context, id uuid.UUID) (*vService.VaultSaved, error) {
+			if byID[id] == "saved-err" {
+				return nil, errors.New("db down")
+			}
+			return vault, nil
+		},
+		send: func(to string, id uuid.UUID, l notification.PassEndingLetter) (bool, error) {
+			got = append(got, sentPassEnding{to, id, l})
+			return true, nil
+		},
+		letter: run,
+	})
+	if err != nil || sent != 1 {
+		t.Fatalf("sent=%d err=%v", sent, err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want one letter, got %d: %+v", len(got), got)
+	}
+	g := got[0]
+	if g.id != ids["good"] || g.to != notification.RecipientEmail("good@example.com", &notify) {
+		t.Errorf("letter to %s <%s>", g.id, g.to)
+	}
+	l := g.letter
+	if l.Tier != "silver" || !l.ExpiresAt.Equal(ends) || l.Vault != vault || l.FreeRateMbps != 5 || l.Promo != run.Promo {
+		t.Errorf("letter %+v", l)
+	}
+}
+
+// Only a letter this run wrote counts; an earlier one (written false) and a
+// failed send do not, and neither stops the run.
+func TestRunPassEndingsCountsOnlyNewLetters(t *testing.T) {
+	ends := passRunAt.Add(10 * time.Hour)
+	var list []payments.PassEnding
+	for i := 0; i < 3; i++ {
+		list = append(list, payments.PassEnding{RecipientUserID: uuid.NewV4().String(), PassExpiresAt: ends, TierName: "silver"})
+	}
+	calls := 0
+	sent, err := runPassEndings(context.Background(), passRunAt, passEndingDeps{
+		ending: func(context.Context, time.Time, time.Time) ([]payments.PassEnding, error) { return list, nil },
+		user: func(_ context.Context, id uuid.UUID) (*models.User, error) {
+			return &models.User{UserID: id, Email: "r@example.com"}, nil
+		},
+		claims: func(*models.User) (*claims.Data, error) { return giftClaims(&ends, u32(0)), nil },
+		saved:  func(context.Context, uuid.UUID) (*vService.VaultSaved, error) { return nil, nil },
+		send: func(string, uuid.UUID, notification.PassEndingLetter) (bool, error) {
+			calls++
+			switch calls {
+			case 1:
+				return false, nil // an earlier run's letter
+			case 2:
+				return true, errors.New("smtp down")
+			}
+			return true, nil
+		},
+	})
+	if err != nil || sent != 1 || calls != 3 {
+		t.Errorf("sent=%d calls=%d err=%v", sent, calls, err)
+	}
+}
+
+func TestRunPassEndingsListError(t *testing.T) {
+	called := false
+	_, err := runPassEndings(context.Background(), passRunAt, passEndingDeps{
+		ending: func(context.Context, time.Time, time.Time) ([]payments.PassEnding, error) {
+			return nil, errors.New("pass ending: status=503")
+		},
+		send: func(string, uuid.UUID, notification.PassEndingLetter) (bool, error) {
+			called = true
+			return true, nil
+		},
+	})
+	if err == nil || called {
+		t.Errorf("err=%v send called=%v", err, called)
 	}
 }

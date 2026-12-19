@@ -29,6 +29,25 @@ func TestVaultPledgeTextsSayNoTorrent(t *testing.T) {
 	}
 }
 
+// A gift recipient never had a subscription: an expiring pledge lost its
+// backing because the plan ended or went down, in every language.
+func TestExpiringDescSaysPlanNotSubscription(t *testing.T) {
+	sub := regexp.MustCompile(`(?i)subscription|předplatn|\babo\b|abonnement|suscripci|abbonament|subskrypc|assinatura|подписк|abonelik|订阅`)
+	locales := localeFiles(t)
+	if len(locales) != 12 {
+		t.Fatalf("%d locales, want 12", len(locales))
+	}
+	for lang, msgs := range locales {
+		v, ok := msgs["vault.pledges.expiringDesc"]
+		if !ok {
+			t.Fatalf("%s: no vault.pledges.expiringDesc", lang)
+		}
+		if m := sub.FindString(v); m != "" {
+			t.Errorf("%s: says %q: %q", lang, m, v)
+		}
+	}
+}
+
 // The private-cloud-media-server page is about one's own files: none of its
 // texts says torrent in any language.
 func TestPrivateCloudMediaServerSaysNoTorrent(t *testing.T) {

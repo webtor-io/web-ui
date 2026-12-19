@@ -1,0 +1,5 @@
+{{/* The Vault line of a gift's end (docs/friends_pass.md, «Vault at the
+     gift's end»): what is saved, when it goes, and that own files live only
+     there. The sentence alone: the caller wraps it in its own element under
+     {{ with }}. Input: withContext $ *vault.VaultSaved; nil renders nothing. */}}
+{{ define "gift/vault_saved" }}{{ with .Data }}{{ tp $.Ctx.Lang "gift.vault.saved" "Count" .Count "Size" .Size }} {{ tn $.Ctx.Lang "gift.vault.deleteAfter" .Days }} {{ t $.Ctx.Lang "gift.vault.ownFiles" }}{{ end }}{{ end }}
