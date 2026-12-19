@@ -222,8 +222,9 @@ func (s *Claims) RegisterHandler(r *gin.Engine) {
 			return
 		}
 		updated := false
-		if u.Tier != ucl.Context.Tier.Name {
-			u.Tier = ucl.Context.Tier.Name
+		// A gift pass is never written to "user".tier (Friends Pass, §6.4).
+		if tier := RealTierName(ucl); u.Tier != tier {
+			u.Tier = tier
 			err = models.UpdateUserTier(c.Request.Context(), db, u)
 			if err != nil {
 				_ = c.AbortWithError(http.StatusInternalServerError, err)

@@ -2495,6 +2495,8 @@
     "email.regards": "С уважением,",
     "email.tierWelcome.subject": "Ваш тариф {{.Tier}} активен",
     "email.tierWelcome.heading": "Спасибо за поддержку Webtor — тариф {{.Tier}} активирован.",
+    "email.giftWelcome.subject": "Друг подарил вам {{.Tier}}",
+    "email.giftWelcome.heading": "Друг подарил вам {{.Tier}} до {{.Date}} — пока действует подарок, вам доступно всё, что входит в тариф, включая Vault.",
     "email.tierWelcome.stremio": "Подключите аддон Stremio один раз — и вся библиотека играет на телевизоре, телефоне или планшете.",
     "email.tierWelcome.vault": "Раздача, сохранённая в Vault, играет даже после ухода последнего сида.",
     "email.tierWelcome.billing": "Оплата проходит через {{.Provider}} — именно это имя вы увидите в выписке. Управлять подпиской или отменить её можно в любой момент:",

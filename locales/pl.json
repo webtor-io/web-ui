@@ -2495,6 +2495,8 @@
     "email.regards": "Pozdrawiamy,",
     "email.tierWelcome.subject": "Twój plan {{.Tier}} jest aktywny",
     "email.tierWelcome.heading": "Dziękujemy za wsparcie Webtor — Twój plan {{.Tier}} jest już aktywny.",
+    "email.giftWelcome.subject": "Znajomy podarował Ci {{.Tier}}",
+    "email.giftWelcome.heading": "Znajomy podarował Ci {{.Tier}} do {{.Date}} — dopóki trwa prezent, masz dostęp do wszystkiego, co obejmuje plan, łącznie z Vault.",
     "email.tierWelcome.stremio": "Podłącz dodatek Stremio raz, a cała biblioteka będzie grać na telewizorze, telefonie lub tablecie.",
     "email.tierWelcome.vault": "Torrent zapisany w Vault gra dalej nawet po odejściu ostatniego seeda.",
     "email.tierWelcome.billing": "Płatności przechodzą przez {{.Provider}} — taką nazwę zobaczysz na wyciągu. Zarządzaj subskrypcją lub anuluj ją w dowolnym momencie:",

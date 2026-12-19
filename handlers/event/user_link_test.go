@@ -2,22 +2,19 @@ package event
 
 import (
 	"context"
-	"flag"
-	"net"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
-	"github.com/urfave/cli"
 	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
-	"google.golang.org/grpc"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/claims/claimstest"
 )
 
 func newUser(t *testing.T, db *pg.DB, email string) uuid.UUID {
@@ -119,14 +116,16 @@ func TestUnlinkedHint(t *testing.T) {
 	}
 }
 
-// fakeClaimsProvider is claims-provider over real gRPC, so the handler runs
-// with the real claims cache: every answer has the current tier and the
-// Patreon id asked for, or the one it knows for the email.
+// fakeClaimsProvider is claims-provider over real gRPC
+// (claimstest.Serve), so the handler runs with the real claims cache: every
+// answer has the current tier and the Patreon id asked for, or the one it
+// knows for the email, then edit, when set.
 type fakeClaimsProvider struct {
 	proto.UnimplementedClaimsProviderServer
 	mu    sync.Mutex
 	tier  string
 	ids   map[string]string
+	edit  func(*proto.GetResponse)
 	fresh []bool // the fresh flag of every request, in order
 }
 
@@ -138,7 +137,11 @@ func (f *fakeClaimsProvider) Get(_ context.Context, r *proto.GetRequest) (*proto
 	if id == "" {
 		id = f.ids[r.Email]
 	}
-	return &proto.GetResponse{Context: &proto.Context{Tier: &proto.Tier{Name: f.tier}, PatreonUserId: id}}, nil
+	resp := &proto.GetResponse{Context: &proto.Context{Tier: &proto.Tier{Name: f.tier}, PatreonUserId: id}}
+	if f.edit != nil {
+		f.edit(resp)
+	}
+	return resp, nil
 }
 
 func (f *fakeClaimsProvider) set(tier, email, id string) {
@@ -148,28 +151,11 @@ func (f *fakeClaimsProvider) set(tier, email, id string) {
 	f.ids[email] = id
 }
 
-func claimsFrom(t *testing.T, p proto.ClaimsProviderServer) *claims.Claims {
-	t.Helper()
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := grpc.NewServer()
-	proto.RegisterClaimsProviderServer(srv, p)
-	go func() { _ = srv.Serve(lis) }()
-	t.Cleanup(srv.Stop)
-	host, port, _ := net.SplitHostPort(lis.Addr().String())
-	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, fl := range claims.RegisterClientFlags(nil) {
-		fl.Apply(fs)
-	}
-	if err := fs.Parse([]string{"--claims-provider-host=" + host, "--claims-provider-port=" + port}); err != nil {
-		t.Fatal(err)
-	}
-	c := cli.NewContext(cli.NewApp(), fs, nil)
-	cl := claims.NewClient(c)
-	t.Cleanup(cl.Close)
-	return claims.New(c, cl, &cs.PG{})
+// setEdit changes every answer from now on; nil answers as set says.
+func (f *fakeClaimsProvider) setEdit(edit func(*proto.GetResponse)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.edit = edit
 }
 
 func welcomeFor(t *testing.T, j *memJournal, id uuid.UUID) string {
@@ -201,7 +187,7 @@ func TestUserUpdatedGoesToLinkedAccount(t *testing.T) {
 	ghost := newUser(t, db, "b@example.com")
 	p := &fakeClaimsProvider{ids: map[string]string{}}
 	p.set("free", "b@example.com", "777")
-	cl := claimsFrom(t, p)
+	cl := claimstest.Serve(t, p, &cs.PG{})
 	id := "777"
 	if _, err := cl.Get(&claims.Request{Email: "a@example.com", PatreonUserID: &id}); err != nil {
 		t.Fatal(err)
@@ -259,7 +245,7 @@ func TestUserUpdatedHintsUnusedAccountOnly(t *testing.T) {
 	journal := &memJournal{}
 	h := &Handler{
 		pg:          pgtest.CS(t, db),
-		claims:      claimsFrom(t, p),
+		claims:      claimstest.Serve(t, p, &cs.PG{}),
 		ns:          newTestNotificationService(t, journal, &recordingMailer{}),
 		patreonLink: true,
 	}
@@ -286,7 +272,7 @@ func TestUserUpdatedReadsPastTheCaches(t *testing.T) {
 	u := newUser(t, db, "payer@example.com")
 	p := &fakeClaimsProvider{ids: map[string]string{}}
 	p.set("free", "payer@example.com", "")
-	cl := claimsFrom(t, p)
+	cl := claimstest.Serve(t, p, &cs.PG{})
 	if _, err := cl.Get(&claims.Request{Email: "payer@example.com"}); err != nil { // a page view
 		t.Fatal(err)
 	}

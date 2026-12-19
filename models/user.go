@@ -314,6 +314,25 @@ func GetUserByID(ctx context.Context, db *pg.DB, userID uuid.UUID) (*User, error
 	return u, nil
 }
 
+// GetUserByEmail finds the account with exactly this email, as
+// GetOrCreateUser's lookup does, and never creates one. Returns (nil, nil)
+// when there is none.
+func GetUserByEmail(ctx context.Context, db *pg.DB, email string) (*User, error) {
+	u := &User{}
+	err := db.Model(u).
+		Context(ctx).
+		Where("email = ?", email).
+		Limit(1).
+		Select()
+	if errors.Is(err, pg.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to load user by email")
+	}
+	return u, nil
+}
+
 func DeleteUser(ctx context.Context, db *pg.DB, userID uuid.UUID) error {
 	_, err := db.Model((*User)(nil)).
 		Context(ctx).

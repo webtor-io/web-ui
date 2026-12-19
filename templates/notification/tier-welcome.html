@@ -1,4 +1,4 @@
-<p>{{ tp "email.tierWelcome.heading" "Tier" .Tier }}</p>
+{{ if .GiftUntil }}<p>{{ tp "email.giftWelcome.heading" "Tier" .Tier "Date" .GiftUntil }}</p>{{ else }}<p>{{ tp "email.tierWelcome.heading" "Tier" .Tier }}</p>{{ end }}
 {{ if .Benefits }}<h3>{{ t "email.tierWelcome.benefitsTitle" }}</h3>
 <ul>
 {{ range .Benefits }}    <li>{{ tp .Key "Rate" .Rate "VP" .VP "TB" .TB }}</li>

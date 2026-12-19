@@ -2495,6 +2495,8 @@
     "email.regards": "S pozdravem,",
     "email.tierWelcome.subject": "Váš tarif {{.Tier}} je aktivní",
     "email.tierWelcome.heading": "Děkujeme za podporu Webtoru — váš tarif {{.Tier}} je nyní aktivní.",
+    "email.giftWelcome.subject": "Přítel vám daroval {{.Tier}}",
+    "email.giftWelcome.heading": "Přítel vám daroval {{.Tier}} do {{.Date}} — dokud dárek platí, máte k dispozici vše, co tarif zahrnuje, včetně Vaultu.",
     "email.tierWelcome.stremio": "Připojte doplněk Stremio jednou a celá vaše knihovna se přehrává na televizi, telefonu nebo tabletu.",
     "email.tierWelcome.vault": "Torrent uložený do Vaultu se přehrává i po odchodu posledního seedera.",
     "email.tierWelcome.billing": "Platby probíhají přes {{.Provider}} — právě tento název uvidíte na výpisu. Členství můžete kdykoli spravovat nebo zrušit:",

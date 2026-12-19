@@ -465,3 +465,8 @@ WHERE e.website_id = '<website>' AND e.event_name = 'subscription-started'
   AND e.created_at > '2026-10-16'
 GROUP BY 1 ORDER BY 2 DESC;
 ```
+
+`subscription-started`'s own `tier` is `"user".tier`, the tier the account
+pays for (`window._subscriptionStarted`, `partials/nav.html`), never a
+friend's gift, even when the event's `tier_source` is `pass`; before the
+Friends Pass release it was the claims' tier.

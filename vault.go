@@ -36,10 +36,17 @@ type claimsPoints struct {
 	cl *claims.Claims
 }
 
+// errPassUnknown: the claims could not read the gift pass, so their points
+// may lack the gift's. The resync takes it as a failed lookup.
+var errPassUnknown = errors.New("claims could not read the gift pass")
+
 func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 	d, err := c.cl.Get(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID})
 	if err != nil {
 		return nil, err
+	}
+	if claims.PassUnknown(d) {
+		return nil, errPassUnknown
 	}
 	return vault.PointsFromClaims(d), nil
 }
@@ -53,7 +60,7 @@ type reaperStore interface {
 	GetExpiredResources(ctx context.Context, expirePeriod time.Duration, abandonedExpirePeriod time.Duration, transferTimeoutPeriod time.Duration) ([]vaultModels.Resource, error)
 	GetResourcePledgesWithUsers(ctx context.Context, resourceID string) ([]vaultModels.Pledge, error)
 	GetGhostResources(ctx context.Context) ([]vaultModels.Resource, error)
-	GetUserVPsWithFundedPledges(ctx context.Context) ([]vaultModels.UserVP, error)
+	GetUserVPsWithPledges(ctx context.Context) ([]vaultModels.UserVP, error)
 }
 
 // pgReaperStore wraps *pg.DB to implement reaperStore
@@ -69,8 +76,8 @@ func (s *pgReaperStore) GetResourcePledgesWithUsers(ctx context.Context, resourc
 	return vaultModels.GetResourcePledgesWithUsers(ctx, s.db, resourceID)
 }
 
-func (s *pgReaperStore) GetUserVPsWithFundedPledges(ctx context.Context) ([]vaultModels.UserVP, error) {
-	return vaultModels.GetUserVPsWithFundedPledges(ctx, s.db)
+func (s *pgReaperStore) GetUserVPsWithPledges(ctx context.Context) ([]vaultModels.UserVP, error) {
+	return vaultModels.GetUserVPsWithPledges(ctx, s.db)
 }
 
 func (s *pgReaperStore) GetGhostResources(ctx context.Context) ([]vaultModels.Resource, error) {
@@ -238,32 +245,40 @@ func (r *reaper) run(ctx context.Context) {
 	r.reapGhostResources(ctx)
 }
 
-// resyncUserVP brings the balance of everyone holding funded pledges back in
-// line with their claims. A balance changes only on user.updated or a visit
-// to /vault, and a membership can end without either: the 2026-07-13 matview
-// fix took bronze from expired trials without an event, a billing membership
-// runs out by date, a Patreon member ages out of the matview's window. Those
-// accounts kept their Vault space for months (117 of them, 1.5 TB on
-// 2026-09-25). UpdateUserVP defunds what no longer fits, and the pledges go
-// the ordinary way: expired now, reaped after the expire period, restored if
-// the tier comes back before that.
+// resyncUserVP brings the balance of everyone holding pledges, funded or
+// not, back in line with their claims. A balance changes only on
+// user.updated or a visit to /vault, and a membership can end without
+// either: the 2026-07-13 matview fix took bronze from expired trials without
+// an event, a billing membership runs out by date, a Patreon member ages out
+// of the matview's window. Those accounts kept their Vault space for months
+// (117 of them, 1.5 TB on 2026-09-25). UpdateUserVP defunds what no longer
+// fits, and the pledges go the ordinary way: expired now, reaped after the
+// expire period, restored if the tier comes back before that.
+//
+// Unfunded pledges count because a balance can be lowered by mistake: a
+// claims-provider rolled back below Friends Pass sends no pass_unknown, so
+// a gift reads as free and its pledges are defunded. Once the claims are
+// right again, the next run raises the balance and funds them back, with no
+// visit needed, while the files are still there. Raises do not count
+// towards maxVPDrops.
 //
 // A lost balance ends in content deleted from S3, so the run is checked
 // before it is applied: if claims would lower more than maxVPDrops balances
 // at once, that is a broken claims source (an emptied matview, a dropped
 // view) and not a wave of cancellations, and nothing is changed. A user whose
-// claims cannot be fetched is skipped, never read as free.
+// claims cannot be fetched, or whose gift pass the claims could not read, is
+// skipped, never read as free; the final line counts them in skipped.
 func (r *reaper) resyncUserVP(ctx context.Context) {
 	if r.claims == nil {
 		return
 	}
-	vps, err := r.store.GetUserVPsWithFundedPledges(ctx)
+	vps, err := r.store.GetUserVPsWithPledges(ctx)
 	if err != nil {
 		log.WithError(err).Warn("failed to get user balances for resync")
 		return
 	}
 	var stale []*auth.User
-	drops := 0
+	drops, skipped := 0, 0
 	for i := range vps {
 		vp := &vps[i]
 		if vp.User == nil {
@@ -276,13 +291,18 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 		}
 		points, err := r.claims.Points(u)
 		if err != nil {
-			log.WithError(err).WithField("user_id", u.ID).Warn("failed to get claims for balance resync, skipping user")
+			skipped++
+			// An unread pass is a claims-provider failure that hits every
+			// pledger at once: skipped says it, not a line per user.
+			if !errors.Is(err, errPassUnknown) {
+				log.WithError(err).WithField("user_id", u.ID).Warn("failed to get claims for balance resync, skipping user")
+			}
 			continue
 		}
 		if pointsEqual(vp.Total, points) {
 			continue
 		}
-		if pointsLowered(vp.Total, points) {
+		if vault.PointsLowered(vp.Total, points) {
 			drops++
 		}
 		stale = append(stale, u)
@@ -309,6 +329,7 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 	log.WithField("checked", len(vps)).
 		WithField("changed", len(stale)).
 		WithField("lowered", drops).
+		WithField("skipped", skipped).
 		Info("balance resync done")
 }
 
@@ -317,14 +338,6 @@ func pointsEqual(a, b *float64) bool {
 		return a == nil && b == nil
 	}
 	return *a == *b
-}
-
-// pointsLowered: nil is unlimited, so any number is lower than it.
-func pointsLowered(from, to *float64) bool {
-	if to == nil {
-		return false
-	}
-	return from == nil || *to < *from
 }
 
 func (r *reaper) reapGhostResources(ctx context.Context) {

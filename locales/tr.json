@@ -2441,6 +2441,8 @@
     "email.regards": "Saygılarımızla,",
     "email.tierWelcome.subject": "{{.Tier}} planınız etkin",
     "email.tierWelcome.heading": "Webtor'u desteklediğiniz için teşekkürler — {{.Tier}} planınız artık etkin.",
+    "email.giftWelcome.subject": "Bir arkadaşınız size {{.Tier}} hediye etti",
+    "email.giftWelcome.heading": "Bir arkadaşınız size {{.Date}} tarihine kadar {{.Tier}} hediye etti — hediye sürdükçe plana dahil her şey sizin, Vault da dahil.",
     "email.tierWelcome.stremio": "Stremio eklentisini bir kez bağlayın; tüm kitaplığınız TV, telefon veya tablette oynasın.",
     "email.tierWelcome.vault": "Vault'a kaydedilen torrent, son seeder gittikten sonra bile oynatılmaya devam eder.",
     "email.tierWelcome.billing": "Ödemeler {{.Provider}} üzerinden yapılır — ekstrenizde göreceğiniz isim budur. Üyeliğinizi istediğiniz zaman yönetin veya iptal edin:",

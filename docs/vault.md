@@ -153,6 +153,7 @@ Syncs user balance with claims system. Uses `SELECT FOR UPDATE` in transaction.
 - Creates or updates `user_vp` record, logs difference in `tx_log`
 - Calls `recalculatePledgeFunding` on balance change
 - Special cases: no tx_log for NULL→NULL, 0→0, *→0, 0→NULL transitions
+- Claims with `pass_unknown` (`claims.PassUnknown`) never lower an existing balance (`PointsLowered`; `nil` is unlimited, so any number is lower): the row stays as it is and `vault balance kept: claims could not read the gift pass` is logged (Info, `user_id`). Raising is allowed. Without a row the row is created from the claims as always — there is nothing to keep. A provider older than Friends Pass sends no pass part, so no flag and no guard
 
 #### UpdateUserVPIfExists
 
@@ -477,14 +478,17 @@ content was stored, its funding went away.
 
 `user_vp.total` follows claims only through `UpdateUserVP`, which runs on `user.updated` or on `/vault`. A membership can end with neither: the 2026-07-13 `patreon.member` matview fix took bronze from expired trials without publishing anything, a `billing.member` runs out by date, a Patreon member ages out of the matview's `pledge_cadence + 5 days` window. On 2026-09-25 that was 117 accounts without a membership holding 1562 VP (~1.5 TB of the Vault's 25 TB), most of them untouched since spring.
 
-So every `vault reap` run first calls `reaper.resyncUserVP`: for each user with a funded pledge (`GetUserVPsWithFundedPledges`) it compares the balance with the claims and calls `UpdateUserVP` where they differ. The defunded pledges then go the ordinary way — resource marked expired now, reaped with the "expired" letter after `VAULT_RESOURCE_EXPIRE_PERIOD`, un-expired by `fundPledge` if the tier comes back first.
+So every `vault reap` run first calls `reaper.resyncUserVP`: for each user with a pledge, funded or not (`GetUserVPsWithPledges`), it compares the balance with the claims and calls `UpdateUserVP` where they differ. The defunded pledges then go the ordinary way — resource marked expired now, reaped with the "expired" letter after `VAULT_RESOURCE_EXPIRE_PERIOD`, un-expired by `fundPledge` if the tier comes back first.
 
-Two guards, because a lowered balance ends in content deleted from S3:
+Unfunded pledges count so that a balance lowered by mistake comes back by itself. A claims-provider rolled back below Friends Pass has no `pass_unknown`, so the next run reads every gift as free and defunds its recipients' pledges. Once the image is back, the next run raises those balances and funds the pledges again, without a visit to `/vault`, as long as the files are not reaped yet. Before the Friends Pass release only users with a funded pledge were checked, and a user whose pledges were all defunded was never looked at again. The cost is one claims lookup per run for every user with any pledge, one after another. The SQL stays cheap: the `EXISTS` uses `idx_pledge_user_id`, migration 62.
 
-- **A claims error skips the user** — never read as "free". A failed lookup is not an absent membership.
+Three guards, because a lowered balance ends in content deleted from S3:
+
+- **A claims error skips the user** — never read as "free". A failed lookup is not an absent membership. Logged per user: `failed to get claims for balance resync, skipping user` (warning).
+- **`pass_unknown` in the claims** (`claims.PassUnknown`: claims-provider could not read the Friends Pass, `docs/friends_pass.md`) — the user is skipped too (`claimsPoints.Points` returns `errPassUnknown`), with no line in the log: such a failure hits everyone with pledges at once, so it shows only in `skipped`. `UpdateUserVP` does not lower a balance on such an answer either (see `UpdateUserVP`), so neither the resync nor a visit to `/vault` defunds a live gift's pledges.
 - **`VAULT_VP_RESYNC_MAX_DROPS`** (default 200): if one run would lower more balances than that, it changes nothing and logs `balance resync would lower more balances than allowed` at error level. That many at once is a broken claims source (an emptied matview, a dropped view), not a wave of cancellations. Raises don't count. After a deliberate mass change, raise the limit for one run.
 
-Every run logs `balance resync done` with `checked` / `changed` / `lowered`.
+Every run logs `balance resync done` with `checked` / `changed` / `lowered` / `skipped` (users whose claims failed or came with `pass_unknown`). For agents reading the log: `skipped` close to `checked` is a `part="pass"` failure in claims-provider (`claims_context_errors_total{part="pass"}`), not a wave of claims errors per user — there are no per-user lines for it.
 
 
 ## Links (url-import Э3)

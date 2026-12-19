@@ -2,7 +2,6 @@ package notification
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/webtor-io/web-ui/services/offer"
@@ -64,6 +63,9 @@ type TierWelcome struct {
 	// letter then names PatreonEmail and points at "Link Patreon".
 	Unlinked     bool
 	PatreonEmail string
+	// GiftUntil, when set, makes this the welcome of a Friends Pass
+	// recipient: the gift's heading, ending at this moment.
+	GiftUntil *time.Time
 }
 
 // SendTierWelcome tells a freshly paid account what its tier unlocks and, when
@@ -93,6 +95,26 @@ func (s *Service) SendTierWelcome(to string, userID uuid.UUID, w TierWelcome) er
 	})
 }
 
+// SendGiftWelcome tells a Friends Pass recipient what the gift unlocks and
+// until when, in the same letter as a paid welcome. The recipient paid
+// nothing, so the billing block and the "Link Patreon" hint are dropped
+// whatever the caller passed. One key for every gift: the 24h dedupe absorbs
+// a redelivered redeem event.
+func (s *Service) SendGiftWelcome(to string, userID uuid.UUID, w TierWelcome) error {
+	w.Billing = Billing{}
+	w.Unlinked = false
+	lang := s.store.AccountLang(context.Background(), userID)
+	return s.Send(SendOptions{
+		To:       to,
+		UserID:   userID,
+		Lang:     lang,
+		Key:      "gift-welcome",
+		Title:    s.T(lang, "email.giftWelcome.subject", "Tier", offer.DisplayTierName(w.Tier)),
+		Template: tierWelcomeTemplate,
+		Data:     s.tierWelcomeData(lang, w),
+	})
+}
+
 const tierWelcomeTemplate = "tier-welcome.html"
 
 func (s *Service) tierWelcomeSubject(lang string, w TierWelcome) string {
@@ -100,16 +122,26 @@ func (s *Service) tierWelcomeSubject(lang string, w TierWelcome) string {
 }
 
 func (s *Service) tierWelcomeData(lang string, w TierWelcome) map[string]any {
+	tier := s.tierTitle(lang, w.Tier)
+	campaign := "tier-welcome"
+	if w.GiftUntil != nil {
+		// A gift recipient is not a backer: the tier's brand ("Silver", the
+		// same in every language), not the donate page's title.
+		tier = offer.DisplayTierName(w.Tier)
+		// Own campaign: tier-welcome CTR divides by letters keyed
+		// tier-welcome-%, and gift clicks would inflate it.
+		campaign = "gift-welcome"
+	}
 	return map[string]any{
-		"Tier":           s.tierTitle(lang, w.Tier),
+		"Tier":           tier,
 		"Benefits":       w.Benefits,
-		"SupportURL":     withUTM(s.domain+"/support", "tier-welcome"),
+		"SupportURL":     withUTM(s.domain+"/support", campaign),
 		"ShowStremio":    w.ShowStremio,
-		"StremioURL":     withUTM(s.domain+"/stremio/configure", "tier-welcome"),
+		"StremioURL":     withUTM(s.domain+"/stremio/configure", campaign),
 		"ShowVault":      w.ShowVault,
-		"VaultURL":       withUTM(s.domain+"/vault", "tier-welcome"),
+		"VaultURL":       withUTM(s.domain+"/vault", campaign),
 		"ShowDiscover":   w.ShowDiscover,
-		"DiscoverURL":    withUTM(s.domain+"/discover", "tier-welcome"),
+		"DiscoverURL":    withUTM(s.domain+"/discover", campaign),
 		"Provider":       w.Billing.Provider,
 		"ManageURL":      w.Billing.ManageURL,
 		"CancelGuideURL": w.Billing.CancelGuideURL,
@@ -122,8 +154,9 @@ func (s *Service) tierWelcomeData(lang string, w TierWelcome) map[string]any {
 		"NextChargeDate": chargeDate(w.NextCharge),
 		"Unlinked":       w.Unlinked,
 		"PatreonEmail":   w.PatreonEmail,
-		"LinkURL":        withUTM(s.domain+"/profile/patreon/link", "tier-welcome"),
+		"LinkURL":        withUTM(s.domain+"/profile/patreon/link", campaign),
 		"Domain":         s.domain,
+		"GiftUntil":      giftUntil(w.GiftUntil),
 	}
 }
 
@@ -135,6 +168,16 @@ func chargeDate(t *time.Time) string {
 		return ""
 	}
 	return t.UTC().Format("2006-01-02")
+}
+
+// giftUntil renders the moment a gift ends: ISO like chargeDate, with the
+// time and the zone because a gift ends at an hour, not a day. No-break
+// spaces keep the moment on one line.
+func giftUntil(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format("2006-01-02\u00a015:04\u00a0UTC")
 }
 
 // PreviewTierWelcome renders the letter exactly as it would go on the wire
@@ -162,8 +205,5 @@ func (s *Service) tierTitle(lang, tier string) string {
 	if t := s.T(lang, key); t != "" && t != key {
 		return t
 	}
-	if tier == "" {
-		return ""
-	}
-	return strings.ToUpper(tier[:1]) + tier[1:]
+	return offer.DisplayTierName(tier)
 }

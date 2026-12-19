@@ -148,7 +148,7 @@ func (l *linker) resync(ctx context.Context, u *auth.User, patreonID *string) (t
 	if err != nil {
 		return "", false, errors.Wrap(err, "failed to read claims")
 	}
-	tier = data.GetContext().GetTier().GetName()
+	tier = claims.RealTierName(data)
 	user, err := models.GetUserByID(ctx, l.db, u.ID)
 	if err != nil {
 		return tier, true, err

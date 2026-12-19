@@ -10,7 +10,9 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/patreonlink"
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/notification"
@@ -19,10 +21,18 @@ import (
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
+// vpUpdater is nil when Vault is off.
+type vpUpdater interface {
+	// UpdateUserVP creates the balance row when there is none: pass.redeemed.
+	UpdateUserVP(context.Context, *auth.User) (*vaultModels.UserVP, error)
+	// UpdateUserVPIfExists updates only a balance that exists: every other event.
+	UpdateUserVPIfExists(context.Context, *auth.User) (*vaultModels.UserVP, error)
+}
+
 type Handler struct {
 	nats   *cs.NATS
 	pg     *cs.PG
-	vault  *vault.Vault
+	vault  vpUpdater
 	claims *claims.Claims
 	ns     *notification.Service
 	// billing feeds the tier-welcome message; zero when no provider is on.
@@ -62,11 +72,10 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 	if index != nil {
 		ci = index
 	}
-	return &Handler{
+	h := &Handler{
 		ci:      ci,
 		nats:    nats,
 		pg:      pg,
-		vault:   v,
 		claims:  cl,
 		ns:      ns,
 		billing: billing,
@@ -79,6 +88,12 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 		winbackTrialEndedFrom: parseWinbackFrom(c.String(winbackTrialEndedFromFlag)),
 		patreonLink:           patreonlink.Enabled(c, pg, cl),
 	}
+	// Only a non-nil Vault goes into the interface: a nil *vault.Vault there
+	// is not == nil, and every user.updated would call it.
+	if v != nil {
+		h.vault = v
+	}
+	return h
 }
 
 // parseWinbackFrom reads WINBACK_TRIAL_ENDED_FROM. A value that does not

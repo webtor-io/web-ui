@@ -1,6 +1,7 @@
 package notification
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -69,6 +70,7 @@ func TestSendTierWelcome_KeyPerTierAndAllLines(t *testing.T) {
 		">Connect Stremio<", ">Open Vault<", ">Open Discover<", ">Pick a series to follow<", ">Manage or cancel on Patreon<",
 		"support.patreon.com", ">How to cancel, step by step<",
 		"/support?utm_source=webtor",
+		"utm_campaign=tier-welcome",
 	} {
 		if !strings.Contains(store.created.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, store.created.Body)
@@ -212,5 +214,102 @@ func TestSendTierWelcome_StatesKnownTrialAndChargeDate(t *testing.T) {
 	}
 	if !strings.Contains(store.created.Body, "Next charge: 2026-09-09") || strings.Contains(store.created.Body, "trial") {
 		t.Errorf("known non-trial must name the next charge and say nothing about trials:\n%s", store.created.Body)
+	}
+}
+
+// A Friends Pass recipient gets the welcome under its own key, with the gift's
+// heading — the tier's brand and the moment the gift ends, in UTC — and
+// without anything about paying: whatever the caller passed in Billing or
+// Unlinked, the recipient paid nothing and has no membership to manage.
+func TestSendGiftWelcome_GiftHeadingAndNoBilling(t *testing.T) {
+	until := time.Date(2027, 1, 8, 4, 0, 0, 0, time.FixedZone("UTC+3", 3*3600)) // = 01:00 UTC
+	store := &mockStore{}
+	svc := newTierWelcomeService(t, store, &mockMailer{})
+
+	err := svc.SendGiftWelcome("r@example.com", testUserID, TierWelcome{
+		Tier:      "silver",
+		GiftUntil: &until,
+		ShowVault: true,
+		Billing: Billing{
+			Provider:  "Patreon",
+			ManageURL: "https://www.patreon.com/settings/memberships",
+			TrialDays: 7,
+		},
+		Unlinked:     true,
+		PatreonEmail: "p@example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.created == nil {
+		t.Fatal("expected a feed entry")
+	}
+	if store.created.Key != "gift-welcome" {
+		t.Errorf("key: got %q", store.created.Key)
+	}
+	if store.created.Title != "A friend gave you Silver" {
+		t.Errorf("subject: got %q", store.created.Title)
+	}
+	for _, want := range []string{
+		"A friend gave you Silver until 2027-01-08\u00a001:00\u00a0UTC",
+		"Vault included",
+		"https://webtor.io/vault",
+		"utm_campaign=gift-welcome",
+	} {
+		if !strings.Contains(store.created.Body, want) {
+			t.Errorf("body lacks %q:\n%s", want, store.created.Body)
+		}
+	}
+	for _, banned := range []string{
+		"patreon.com", "through Patreon", "/profile/patreon/link", "p@example.com",
+		"Thank you for supporting", "Backer", "email.giftWelcome.",
+		"utm_campaign=tier-welcome",
+	} {
+		if strings.Contains(store.created.Body, banned) {
+			t.Errorf("body must not contain %q:\n%s", banned, store.created.Body)
+		}
+	}
+}
+
+// Every locale has the gift's subject and heading, names the tier by its
+// brand and the end as the same UTC moment, and puts no full stop right after
+// the date.
+func TestGiftWelcomeInEveryLocale(t *testing.T) {
+	until := time.Date(2027, 1, 8, 4, 0, 0, 0, time.FixedZone("UTC+3", 3*3600))
+	for _, lang := range []string{"cs", "de", "en", "es", "fr", "it", "nl", "pl", "pt", "ru", "tr", "zh"} {
+		t.Run(lang, func(t *testing.T) {
+			store := &mockStore{accountLang: lang}
+			svc := newTierWelcomeService(t, store, &mockMailer{})
+			if err := svc.SendGiftWelcome("r@example.com", testUserID, TierWelcome{Tier: "silver", GiftUntil: &until}); err != nil {
+				t.Fatal(err)
+			}
+			body, title := store.created.Body, store.created.Title
+			for _, want := range []string{"2027-01-08\u00a001:00\u00a0UTC", "Silver"} {
+				if !strings.Contains(body, want) {
+					t.Errorf("body lacks %q:\n%s", want, body)
+				}
+			}
+			if strings.Contains(body, "email.giftWelcome.") || strings.Contains(body, "{{") {
+				t.Errorf("unresolved key or placeholder in body:\n%s", body)
+			}
+			if !strings.Contains(title, "Silver") || strings.Contains(title, "email.") || strings.Contains(title, "{{") {
+				t.Errorf("subject must name the tier: %q", title)
+			}
+			if lang == "ru" && !strings.Contains(body, "Друг подарил вам Silver до 2027-01-08") {
+				t.Errorf("ru heading:\n%s", body)
+			}
+
+			raw, err := os.ReadFile("../../locales/" + lang + ".json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var keys map[string]any
+			if err := json.Unmarshal(raw, &keys); err != nil {
+				t.Fatal(err)
+			}
+			if heading, _ := keys["email.giftWelcome.heading"].(string); strings.Contains(heading, "{{.Date}}.") {
+				t.Errorf("a full stop right after the date: %q", heading)
+			}
+		})
 	}
 }

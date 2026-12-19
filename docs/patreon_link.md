@@ -70,7 +70,8 @@ hint just are not there.
    - The sign-in cache is dropped for the new Patreon id and for the id the
      account held before, if another (see "The sign-in cache" below).
    - `linker.resync`: `claims.Refresh` with the account's email and the new
-     Patreon id, then the tier is written (`UpdateUserTier`) and Vault points
+     Patreon id, then the real tier — without a Friends Pass gift,
+     `claims.RealTierName` — is written (`UpdateUserTier`) and Vault points
      recalculated (`UpdateUserVPIfExists`, when Vault is on) — as the Patreon
      event handler does. Writing the tier here means the next Patreon event
      does not see a free → paid step and does not send the tier welcome a
@@ -80,7 +81,7 @@ hint just are not there.
 | Outcome | Key | Link saved |
 |---|---|---|
 | Paid tier | `profile.patreon.linkedPaid` | yes |
-| Tier is `free` (no active membership on this Patreon account) | `profile.patreon.linkedFree` (also says Patreon sign-in now opens this account, and that a membership started a minute ago may take a few minutes to show: the webhook DB's member view lags each Patreon event by one full refresh, and most links come right after paying) | yes |
+| Tier is `free` (no active membership on this Patreon account; a Friends Pass gift counts as free) | `profile.patreon.linkedFree` (also says Patreon sign-in now opens this account, and that a membership started a minute ago may take a few minutes to show: the webhook DB's member view lags each Patreon event by one full refresh, and most links come right after paying) | yes |
 | claims-provider did not answer | `profile.patreon.linkedPending` | yes; the next page asks again (claims cache is 1 min, and the key with the new id is fresh). The error is logged as a warning (`patreon link: linked, tier not read`) |
 | Token exchange or identity call failed, state mismatch (including a state saved for another account), no code | `profile.patreon.failed` | no |
 | Denied on Patreon's screen | none | no |
