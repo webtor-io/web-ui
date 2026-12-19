@@ -2751,6 +2751,14 @@
     "gift.ended.title": "Prezent od znajomego się skończył",
     "gift.ended.cta": "Wypróbuj za darmo",
     "gift.plans": "Plany",
+    "gift.vault.saved": "Zapisane w Vault: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} dzień po zakończeniu prezentu ta zawartość zostanie usunięta, jeśli nie wykupisz subskrypcji.",
+        "few": "{{.Count}} dni po zakończeniu prezentu ta zawartość zostanie usunięta, jeśli nie wykupisz subskrypcji.",
+        "many": "{{.Count}} dni po zakończeniu prezentu ta zawartość zostanie usunięta, jeśli nie wykupisz subskrypcji.",
+        "other": "{{.Count}} dnia po zakończeniu prezentu ta zawartość zostanie usunięta, jeśli nie wykupisz subskrypcji."
+    },
+    "gift.vault.ownFiles": "Twoje własne pliki w Vault są przechowywane tylko tam.",
     "profile.gift.new": "Nowość",
     "profile.gift.intro.weeks": {
         "one": "Podaruj znajomemu {{.Count}} tydzień {{.Tier}} — bez karty i subskrypcji. Prezent działa dla osób, które jeszcze nie korzystały z webtor. Jeden link — jeden znajomy.",

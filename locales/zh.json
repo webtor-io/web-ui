@@ -2661,6 +2661,11 @@
     "gift.ended.title": "朋友送的礼物已到期",
     "gift.ended.cta": "免费试用",
     "gift.plans": "套餐",
+    "gift.vault.saved": "你的 Vault 中已保存 {{.Count}} 项（{{.Size}}）。",
+    "gift.vault.deleteAfter": {
+        "other": "礼物到期 {{.Count}} 天后，如未订阅，这些内容将被删除。"
+    },
+    "gift.vault.ownFiles": "你自己上传到 Vault 的文件只保存在那里。",
     "profile.gift.new": "新",
     "profile.gift.intro.weeks": {
         "other": "送朋友 {{.Count}} 周的 {{.Tier}} 套餐——无需银行卡，也无需订阅。礼物只对还没用过 webtor 的人有效。一个链接，送一位朋友。"

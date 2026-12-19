@@ -2691,6 +2691,12 @@
     "gift.ended.title": "Das Geschenk deines Freundes ist abgelaufen",
     "gift.ended.cta": "Kostenlos testen",
     "gift.plans": "Tarife",
+    "gift.vault.saved": "In deinem Vault gespeichert: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} Tag nach dem Ende des Geschenks wird dieser Inhalt gelöscht, wenn du kein Abo abschließt.",
+        "other": "{{.Count}} Tage nach dem Ende des Geschenks wird dieser Inhalt gelöscht, wenn du kein Abo abschließt."
+    },
+    "gift.vault.ownFiles": "Deine eigenen Dateien im Vault sind nur dort gespeichert.",
     "profile.gift.new": "Neu",
     "profile.gift.intro.weeks": {
         "one": "Schenke einem Freund {{.Count}} Woche {{.Tier}} — ohne Karte und ohne Abo. Das Geschenk gilt für alle, die webtor noch nicht genutzt haben. Ein Link, ein Freund.",

@@ -2701,6 +2701,13 @@
     "gift.ended.title": "O presente do seu amigo acabou",
     "gift.ended.cta": "Testar grátis",
     "gift.plans": "Planos",
+    "gift.vault.saved": "Conteúdo salvo no seu Vault: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} dia depois do fim do presente, esse conteúdo será apagado se você não assinar.",
+        "many": "{{.Count}} dias depois do fim do presente, esse conteúdo será apagado se você não assinar.",
+        "other": "{{.Count}} dias depois do fim do presente, esse conteúdo será apagado se você não assinar."
+    },
+    "gift.vault.ownFiles": "Seus próprios arquivos no Vault ficam guardados só lá.",
     "profile.gift.new": "Novo",
     "profile.gift.intro.weeks": {
         "one": "Dê a um amigo {{.Count}} semana de {{.Tier}} — sem cartão e sem assinatura. O presente vale para quem ainda não usou o webtor. Um link, um amigo.",

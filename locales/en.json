@@ -2965,6 +2965,15 @@
     "gift.ended.title": "Your friend's gift has ended",
     "gift.ended.cta": "Try it free",
     "gift.plans": "Plans",
+    "gift.vault.saved": "Saved in your Vault: {{.Count}} ({{.Size}}).",
+    "@gift.vault.saved": "The Vault line of a gift's end (profile tier card, end strip, the letter). {{.Count}} is how many things are saved, {{.Size}} their size with its unit (\"12 GB\"). Put the count after a colon or a word that does not agree with the number.",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} day after the gift ends, this will be deleted unless you subscribe.",
+        "other": "{{.Count}} days after the gift ends, this will be deleted unless you subscribe."
+    },
+    "@gift.vault.deleteAfter": "{{.Count}} is days from VAULT_RESOURCE_EXPIRE_PERIOD; \"this\" is the account's saved Vault content, not one torrent. Keep U+00A0 between the number and the word.",
+    "gift.vault.ownFiles": "Files you uploaded to Vault yourself are stored only there.",
+    "@gift.vault.ownFiles": "Uploads the account saved in Vault itself: Vault holds their only copy.",
     "profile.gift.new": "New",
     "profile.gift.intro.weeks": {
         "one": "Give a friend {{.Count}} week of {{.Tier}} — no card, no subscription. The gift works for people new to webtor. One link, one friend.",

@@ -6,6 +6,7 @@ import (
 
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -26,6 +27,9 @@ type GiftRecipient struct {
 	Paying bool
 	// RealFree: without the gift the account is free.
 	RealFree bool
+	// VaultSaved: what the recipient keeps in Vault, nil for nothing or
+	// without Vault. Set by the profile, which has the pledges.
+	VaultSaved *vault.VaultSaved
 }
 
 // RecipientFor is the gift branch, nil when no pass gave this answer's tier.

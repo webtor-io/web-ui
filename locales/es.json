@@ -2693,6 +2693,13 @@
     "gift.ended.title": "El regalo de tu amigo ha terminado",
     "gift.ended.cta": "Pruébalo gratis",
     "gift.plans": "Planes",
+    "gift.vault.saved": "Contenido guardado en tu Vault: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} día después de que termine el regalo, este contenido se eliminará si no te suscribes.",
+        "many": "{{.Count}} días después de que termine el regalo, este contenido se eliminará si no te suscribes.",
+        "other": "{{.Count}} días después de que termine el regalo, este contenido se eliminará si no te suscribes."
+    },
+    "gift.vault.ownFiles": "Tus propios archivos en el Vault solo se guardan allí.",
     "profile.gift.new": "Nuevo",
     "profile.gift.intro.weeks": {
         "one": "Regala a un amigo {{.Count}} semana de {{.Tier}} — sin tarjeta ni suscripción. El regalo es para quienes aún no han usado webtor. Un enlace, un amigo.",

@@ -2691,6 +2691,12 @@
     "gift.ended.title": "Het cadeau van je vriend is afgelopen",
     "gift.ended.cta": "Probeer het gratis",
     "gift.plans": "Abonnementen",
+    "gift.vault.saved": "Opgeslagen in je Vault: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} dag na het einde van het cadeau wordt dit verwijderd, tenzij je lid wordt.",
+        "other": "{{.Count}} dagen na het einde van het cadeau wordt dit verwijderd, tenzij je lid wordt."
+    },
+    "gift.vault.ownFiles": "Je eigen bestanden in de Vault staan alleen daar.",
     "profile.gift.new": "Nieuw",
     "profile.gift.intro.weeks": {
         "one": "Geef een vriend {{.Count}} week {{.Tier}} — zonder kaart en zonder lidmaatschap. Het cadeau werkt voor mensen die webtor nog niet gebruikt hebben. Eén link, één vriend.",

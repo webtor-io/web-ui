@@ -2751,6 +2751,14 @@
     "gift.ended.title": "Dárek od přítele skončil",
     "gift.ended.cta": "Vyzkoušet zdarma",
     "gift.plans": "Tarify",
+    "gift.vault.saved": "Ve Vaultu máš uloženo: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} den po skončení dárku se tento obsah smaže, pokud si nepředplatíš tarif.",
+        "few": "{{.Count}} dny po skončení dárku se tento obsah smaže, pokud si nepředplatíš tarif.",
+        "many": "{{.Count}} dne po skončení dárku se tento obsah smaže, pokud si nepředplatíš tarif.",
+        "other": "{{.Count}} dní po skončení dárku se tento obsah smaže, pokud si nepředplatíš tarif."
+    },
+    "gift.vault.ownFiles": "Tvoje vlastní soubory ve Vaultu jsou uložené jen tam.",
     "profile.gift.new": "Novinka",
     "profile.gift.intro.weeks": {
         "one": "Daruj příteli {{.Count}} týden {{.Tier}} — bez karty a bez předplatného. Dárek funguje pro ty, kdo webtor ještě nepoužívali. Jeden odkaz — jeden přítel.",

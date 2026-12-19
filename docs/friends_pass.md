@@ -310,9 +310,11 @@ accessor reads "no passes" and the tier card is as before.
   link like "What is Vault?" — nothing in the profile is pink; the
   "billed through Patreon, manage or cancel" block is hidden — there is
   nothing to manage;
+- not paying, with something saved in Vault: the Vault line under the end
+  («Vault at the gift's end» below);
 - paying for a lower tier under the gift (Bronze under a Silver gift): no
-  text and no button; the billing block stays under the branch, so the way to
-  cancel is not lost;
+  text, no Vault line and no button; the billing block stays under the
+  branch, so the way to cancel is not lost;
 - the "Link Patreon" block counts the gift as free when the account is free
   without it (`RealFree`);
 - `app/profile/tier.js` is included once, as the card root's first child (av
@@ -370,6 +372,30 @@ browser's and the banner's absence the server's, so once the strip is
 dismissed the recipient sees neither until the strip's window passes (14 days
 after the gift's end).
 
+### Vault at the gift's end
+
+"Saved in your Vault: 2 (12 GB). 7 days after the gift ends, this will be
+deleted unless you subscribe. Files you uploaded to Vault yourself are stored
+only there." — `gift.vault.saved`, `gift.vault.deleteAfter` (plural by days),
+`gift.vault.ownFiles`, one partial for every place that says it
+(`partials/gift/vault_saved.html`, `gift/vault_saved`: the sentence alone,
+input `withContext $ *vault.VaultSaved`, nil renders nothing; the caller wraps
+it in its own element under `{{ with }}`).
+
+`vault.VaultSaved` (`services/vault/saved.go`): `Count` — the pledges with a
+resource, `Bytes` — their points, a point a GiB (as `required_vp` is
+counted), `DeleteAfter` — `VAULT_RESOURCE_EXPIRE_PERIOD`
+(`(*vault.Vault).GetExpirePeriod()`), never a literal; `Size()` through
+`helpers.Bytes` ("12 GB", U+00A0), `Days()` rounded up. `SavedOf` is nil when
+no pledge has a resource: no line. Without Vault (`vault.New` nil) there is
+no line anywhere.
+
+- **Tier card** (`Data.Gift.VaultSaved`): the profile already calls
+  `GetUserStats` and takes its pledges (`SavedOf`), no second query. The
+  line sits under the gift's end and only when the recipient does not pay
+  (`Paying` false): "deleted unless you subscribe" is not true of a
+  subscriber, and the end strip and the letter skip payers too.
+
 ## Where things are
 
 | File | What |
@@ -381,6 +407,7 @@ after the gift's end).
 | `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |
 | `templates/partials/profile/gift.html`, `app/profile/gift.js` | the giver block; local dates, impressions, copy |
 | `templates/partials/profile/tier.html`, `app/profile/tier.js` | the recipient's branch of the tier card; local dates |
+| `services/vault/saved.go`, `templates/partials/gift/vault_saved.html` | `VaultSaved`, `SavedOf`, `LoadSaved` (read only); the Vault line of the gift's end |
 | `templates/partials/gift/strips.html`, `app/gift/strip.js` | the end strips and the announce (home, profile); dismissed for good, local dates |
 | `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |

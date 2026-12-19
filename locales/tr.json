@@ -2691,6 +2691,12 @@
     "gift.ended.title": "Arkadaşının hediyesi sona erdi",
     "gift.ended.cta": "Ücretsiz dene",
     "gift.plans": "Planlar",
+    "gift.vault.saved": "Vault'unda kayıtlı: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "Hediye bittikten {{.Count}} gün sonra abone olmazsan bu içerik silinecek.",
+        "other": "Hediye bittikten {{.Count}} gün sonra abone olmazsan bu içerik silinecek."
+    },
+    "gift.vault.ownFiles": "Vault'taki kendi dosyaların yalnızca orada saklanır.",
     "profile.gift.new": "Yeni",
     "profile.gift.intro.weeks": {
         "one": "Bir arkadaşına {{.Count}} hafta {{.Tier}} hediye et — kart yok, abonelik yok. Hediye, webtor'u henüz kullanmamış kişiler için geçerli. Bir bağlantı, bir arkadaş.",

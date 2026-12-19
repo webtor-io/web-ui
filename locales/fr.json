@@ -2701,6 +2701,13 @@
     "gift.ended.title": "Le cadeau de votre ami est terminé",
     "gift.ended.cta": "Essayer gratuitement",
     "gift.plans": "Offres",
+    "gift.vault.saved": "Contenu enregistré dans votre Vault : {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} jour après la fin du cadeau, ce contenu sera supprimé si vous ne vous abonnez pas.",
+        "many": "{{.Count}} jours après la fin du cadeau, ce contenu sera supprimé si vous ne vous abonnez pas.",
+        "other": "{{.Count}} jours après la fin du cadeau, ce contenu sera supprimé si vous ne vous abonnez pas."
+    },
+    "gift.vault.ownFiles": "Vos propres fichiers dans Vault ne sont stockés que là.",
     "profile.gift.new": "Nouveau",
     "profile.gift.intro.weeks": {
         "one": "Offrez à un ami {{.Count}} semaine de {{.Tier}} — sans carte ni abonnement. Le cadeau fonctionne pour les personnes qui découvrent webtor. Un lien, un ami.",
