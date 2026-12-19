@@ -28,17 +28,27 @@ func (v *VaultSaved) Days() int {
 	return int((v.DeleteAfter + day - 1) / day)
 }
 
-// SavedOf counts the pledges that have a resource, a point a GiB (as
-// required_vp is counted); nil when none has.
+// SavedOf counts the pledges whose resource goes without them, a point a GiB
+// (as required_vp is counted); nil when none does. A resource other members
+// fund in full stays (defundPledge expires one only below RequiredVP), before
+// the gift's end, while this pledge is funded, and after it, once it is not.
 func SavedOf(pledges []vaultModels.Pledge, deleteAfter time.Duration) *VaultSaved {
 	s := &VaultSaved{DeleteAfter: deleteAfter}
 	var vp float64
 	for i := range pledges {
-		if pledges[i].Resource == nil {
+		p := &pledges[i]
+		if p.Resource == nil {
+			continue
+		}
+		others := p.Resource.FundedVP
+		if p.Funded {
+			others -= p.Amount
+		}
+		if others >= p.Resource.RequiredVP {
 			continue
 		}
 		s.Count++
-		vp += pledges[i].Amount
+		vp += p.Amount
 	}
 	if s.Count == 0 {
 		return nil

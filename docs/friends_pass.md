@@ -382,12 +382,15 @@ only there." — `gift.vault.saved`, `gift.vault.deleteAfter` (plural by days),
 input `withContext $ *vault.VaultSaved`, nil renders nothing; the caller wraps
 it in its own element under `{{ with }}`).
 
-`vault.VaultSaved` (`services/vault/saved.go`): `Count` — the pledges with a
-resource, `Bytes` — their points, a point a GiB (as `required_vp` is
+`vault.VaultSaved` (`services/vault/saved.go`): `Count` — the pledges whose
+resource goes without them (other members' points short of `required_vp`,
+counted with this pledge's points taken off while it is funded, so the same
+rule holds before the end and after the defund; a resource others keep is
+not in the line: nothing of it goes), `Bytes` — their points, a point a GiB (as `required_vp` is
 counted), `DeleteAfter` — `VAULT_RESOURCE_EXPIRE_PERIOD`
 (`(*vault.Vault).GetExpirePeriod()`), never a literal; `Size()` through
 `helpers.Bytes` ("12 GB", U+00A0), `Days()` rounded up. `SavedOf` is nil when
-no pledge has a resource: no line. Without Vault (`vault.New` nil) there is
+no such pledge is left: no line. Without Vault (`vault.New` nil) there is
 no line anywhere.
 
 - **Tier card** (`Data.Gift.VaultSaved`): the profile already calls
