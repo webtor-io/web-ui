@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -15,13 +16,13 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 )
 
-// A visitor sent to sign in by a resource link (from=resource, the resource
-// page under RESOURCE_LINKS_REQUIRE_SIGN_IN) is told why, in their language:
-// the real login view, the real locales.
-func TestLoginCardForResourceLink(t *testing.T) {
+// renderLoginCard renders the real login view, with the real locales, as
+// /login?from=<from> shows it in lang.
+func renderLoginCard(t *testing.T, from, lang string) string {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Request = httptest.NewRequest("GET", "/login?from=resource&return-url=%2F0123", nil)
+	c.Request = httptest.NewRequest("GET", "/login?from="+from+"&return-url=%2F0123", nil)
 	_, data := (&Handler{identityManagedExternally: true}).loginView(c)
 
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
@@ -38,21 +39,44 @@ func TestLoginCardForResourceLink(t *testing.T) {
 	if _, err := tpl.New("job/log").Parse(""); err != nil {
 		t.Fatal(err)
 	}
+	var buf bytes.Buffer
+	if err := tpl.ExecuteTemplate(&buf, "main", map[string]any{"Lang": lang, "Data": data}); err != nil {
+		t.Fatalf("%s: %v", lang, err)
+	}
+	return buf.String()
+}
+
+// A visitor sent to sign in by a resource link (from=resource, the resource
+// page under RESOURCE_LINKS_REQUIRE_SIGN_IN) is told why, in their language:
+// the real login view, the real locales.
+func TestLoginCardForResourceLink(t *testing.T) {
 	for lang, want := range map[string]string{
 		"en": "Sign in to open this link.",
 		"ru": "Войдите, чтобы открыть эту ссылку.",
 	} {
-		var buf bytes.Buffer
-		if err := tpl.ExecuteTemplate(&buf, "main", map[string]any{"Lang": lang, "Data": data}); err != nil {
-			t.Fatalf("%s: %v", lang, err)
-		}
-		out := buf.String()
+		out := renderLoginCard(t, "resource", lang)
 		if !strings.Contains(out, want) {
 			t.Errorf("%s: the card does not say %q", lang, want)
 		}
 		if strings.Contains(out, "resource.signInCard") || strings.Contains(out, "auth.login.resourceNote") {
 			t.Errorf("%s: a key did not resolve", lang)
 		}
+	}
+}
+
+// A gift link's sign-in (from=gift, /gift/<code>?sign-in=1) has its own card
+// without the gift's tier or term: /login has no link code to ask about.
+func TestLoginCardForGiftLink(t *testing.T) {
+	want := &LoginCard{NoteKey: "auth.login.giftNote", IntroKey: "gift.signInCard.intro"}
+	if got := loginCardFor("gift"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("loginCardFor(gift) = %+v, want %+v", got, want)
+	}
+	out := renderLoginCard(t, "gift", "ru")
+	if !strings.Contains(out, "Войдите, чтобы получить подарок друга") {
+		t.Error("ru: the card does not say why to sign in")
+	}
+	if strings.Contains(out, "Silver") || strings.Contains(out, "gift.signInCard") || strings.Contains(out, "auth.login.giftNote") {
+		t.Errorf("ru: a tier or an unresolved key in the card")
 	}
 }
 

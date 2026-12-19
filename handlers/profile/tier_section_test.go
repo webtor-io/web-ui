@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/notification"
@@ -35,6 +36,7 @@ func newTierRenderer(t *testing.T) *template.Template {
 	tmpl, err := template.New("tier.html").Funcs(template.FuncMap{
 		"t":        h.T,
 		"tp":       h.Tp,
+		"tpHTML":   h.TpHTML,
 		"langPath": func(lang, p string) string { return "[" + lang + "]" + p },
 		"tierName": func(c *tierTestClaims) string { return c.Context.Tier.Name },
 		"hasAds":   func(*tierTestClaims) bool { return false },
@@ -266,5 +268,84 @@ func TestPatreonResultIsNotPrintedAsErrorElsewhere(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "text-error") || strings.Contains(buf.String(), "Patreon linked") {
 		t.Error("Patreon result leaked into the Torznab section")
+	}
+}
+
+// A gift from a friend that pays nothing: the branch right under the heading
+// with its end, the badge, the recipient's text and "Plans and prices"; no
+// "manage on Patreon" block (there is nothing to manage), and the Patreon
+// link question is offered: the gift counts as free.
+func TestTierCardGiftBranch(t *testing.T) {
+	tmpl := newTierRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	g := &gift.GiftRecipient{Tier: "Silver", UntilHTML: `<time datetime="2027-01-10T15:04:05Z" data-localize-date="datetime">2027-01-10 15:04 UTC</time>`, RealFree: true}
+	for _, lang := range i18n.SupportedLangs {
+		out := renderTier(t, tmpl, lang, "silver", &Data{Billing: patreonBilling, Gift: g, PatreonLinkEnabled: true})
+		until := string(h.TpHTML(lang, "profile.gift.until", "Date", g.UntilHTML))
+		for _, want := range []string{
+			until,
+			template.HTMLEscapeString(h.Tp(lang, "profile.gift.recipientText", "Tier", "Silver")),
+			`href="[` + lang + `]/donate"`,
+			template.HTMLEscapeString(h.T(lang, "profile.gift.plans")),
+			`action="[` + lang + `]/profile/patreon/link"`,
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("lang=%s: missing %q:\n%s", lang, want, out)
+			}
+		}
+		if _, h2, _ := strings.Cut(out, "<h2"); !strings.Contains(strings.SplitN(h2, "</h2>", 2)[0], ">"+template.HTMLEscapeString(h.T(lang, "profile.gift.badge"))+"<") {
+			t.Errorf("lang=%s: the heading carries no gift badge:\n%s", lang, out)
+		}
+		// The branch goes first, under the heading, before the tier's badges.
+		if i, j := strings.Index(out, until), strings.Index(out, template.HTMLEscapeString(h.T(lang, "profile.tier.adFree"))); i < 0 || j < 0 || i > j {
+			t.Errorf("lang=%s: the gift branch is not right under the heading:\n%s", lang, out)
+		}
+		if strings.Contains(out, `data-umami-event="profile-billing-manage"`) {
+			t.Errorf("lang=%s: a gift that pays nothing has no billing block:\n%s", lang, out)
+		}
+		// Once, as a direct child of the card root (av takes the parent).
+		if n := strings.Count(out, "[asset:profile/tier.js]"); n != 1 || strings.Index(out, "[asset:profile/tier.js]") > strings.Index(out, "<h2") {
+			t.Errorf("lang=%s: profile/tier.js %d times, or not before the heading:\n%s", lang, n, out)
+		}
+		for _, bad := range []string{"profile.gift.", "<no value>", "{{"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("lang=%s: %q in output:\n%s", lang, bad, out)
+			}
+		}
+	}
+	out := renderTier(t, tmpl, "ru", "silver", &Data{Billing: patreonBilling, Gift: g, PatreonLinkEnabled: true})
+	for _, want := range []string{"Подарок от друга — до", "Карта не привязана"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("ru: missing %q", want)
+		}
+	}
+}
+
+// Bronze bought under a Silver gift: the branch, the billing block under it
+// (the way to cancel is not lost), no "No card attached" and no Patreon link
+// question.
+func TestTierCardGiftWithAPaidLowerTier(t *testing.T) {
+	out := renderTier(t, newTierRenderer(t), "en", "silver", &Data{Billing: patreonBilling, PatreonLinkEnabled: true,
+		Gift: &gift.GiftRecipient{Tier: "Silver", UntilHTML: "x", Paying: true}})
+	for _, want := range []string{"A gift from a friend — until x", `data-umami-event="profile-billing-manage"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q:\n%s", want, out)
+		}
+	}
+	for _, bad := range []string{"No card attached", "/donate", "/profile/patreon/link"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("must not contain %q:\n%s", bad, out)
+		}
+	}
+}
+
+// A claims-provider older than Friends Pass (no Gift): the card as before,
+// without the badge, the branch or its script.
+func TestTierCardWithoutAGift(t *testing.T) {
+	out := renderTier(t, newTierRenderer(t), "en", "silver", &Data{Billing: patreonBilling, PatreonLinkEnabled: true})
+	for _, bad := range []string{">Gift<", "A gift from a friend", "/donate", "[asset:profile/tier.js]"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("must not contain %q:\n%s", bad, out)
+		}
 	}
 }

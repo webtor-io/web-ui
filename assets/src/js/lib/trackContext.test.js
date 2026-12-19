@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {computeFirstTouch, firstTouch} from './trackContext.js';
+import {computeFirstTouch, eventDefaults, firstTouch} from './trackContext.js';
 
 const now = new Date('2026-09-24T10:00:00Z');
 const ft = (href, referrer) => computeFirstTouch(href, referrer, now);
@@ -29,6 +29,26 @@ test('the landing path hides info hashes and every value is bounded', () => {
     const long = ft('https://webtor.io/?utm_source=' + 'x'.repeat(200), '');
     assert.equal(long.ft_source.length, 64);
     assert.equal(ft('::', ''), null);
+});
+
+// A gift link's code is the gift: the landing path keeps /gift, not the code.
+test('the landing path hides gift codes', () => {
+    assert.equal(ft('https://webtor.io/gift/ABCDEFGHIJKLMNOPQRSTUVWXYZ?x=1', '').ft_path, '/gift');
+    assert.equal(ft('https://webtor.io/ru/gift/abcdefghijklmnopqrstuvwxyz', '').ft_path, '/ru/gift');
+    assert.equal(ft('https://webtor.io/profile/gift/link', '').ft_path, '/profile/gift/link');
+});
+
+// tier_source rides along only when the page says where the tier comes from
+// (nav.html: "pass" while a friend's gift gives it).
+test('eventDefaults carries tier_source only when the page sets one', (t) => {
+    t.after(() => { delete globalThis.window; delete globalThis.document; });
+    globalThis.document = {documentElement: {lang: 'ru'}};
+    globalThis.window = {_tier: 'silver', _tierSource: 'pass'};
+    assert.equal(eventDefaults().tier_source, 'pass');
+    for (const source of [undefined, '']) {
+        globalThis.window = {_tier: 'silver', _tierSource: source};
+        assert.equal(Object.hasOwn(eventDefaults(), 'tier_source'), false, String(source));
+    }
 });
 
 function fakeWindow(href, referrer, store = new Map()) {

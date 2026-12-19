@@ -7,6 +7,7 @@
 
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-10">{{ t $.Lang "profile.subtitle" }}</p>
 
+    {{ template "gift/strips" $ }}
     <div id="tier">
         {{ template "profile/tier" $ }}
     </div>
@@ -15,7 +16,13 @@
         {{ template "profile/vault" (withContext $ .Data.VaultStats) }}
     </div>
     {{ end }}
+    {{ if .Data.GiftGiver }}
+    <div id="gift" data-async-layout="{{`{{ template "profile/gift" $ }}`}}">
+        {{ template "profile/gift" $ }}
+    </div>
+    {{ end }}
     {{ template "profile/uploads_quota" (withContext $ .Data.UploadQuota) }}
+    {{ if .Data.GiftUploadsOver }}<p class="text-xs text-w-muted">{{ t $.Lang "profile.gift.uploadsOver" }}</p>{{ end }}
 
     {{/* Stremio sits above preferences: connecting the addon is the strongest
          retention action we have (see docs/onboarding_empty_states.md), and it

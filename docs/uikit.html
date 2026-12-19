@@ -2666,6 +2666,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
         <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps</td><td class="py-1"><code>donate-no-peers</code></td></tr>
         <tr><td class="pr-4 py-1">Onboarding locked steps (&sect;18)</td><td class="pr-4 py-1">free, PRO steps</td><td class="pr-4 py-1"><code>offer.trialCta</code> with the plan's trial length</td><td class="py-1"><code>onboarding-pro-*</code></td></tr>
         <tr><td class="pr-4 py-1">/donate tier cards</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">speed and Vault per tier; trial plaque and RECOMMENDED on the promo plan; "then $5/month, cancel anytime"</td><td class="py-1"><code>donate-trial-plaque</code>, <code>donate-patreon-join</code></td></tr>
+        <tr><td class="pr-4 py-1">Friends Pass end strips (&sect;26)</td><td class="pr-4 py-1">the gift's recipient: &le;3&nbsp;days before its end (not when paying for a lower tier), &le;14&nbsp;days after</td><td class="pr-4 py-1">the gift's tier and end / "Your friend's gift has ended" + the promo plan's trial</td><td class="py-1"><code>gift-ending-shown</code>/<code>-click</code>, <code>gift-ended-shown</code>/<code>-click</code> + <code>target</code></td></tr>
         <tr><td class="pr-4 py-1">/speedtest plan list</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">tiers and caps from the catalog (free included); hidden without one</td><td class="py-1"><code>donate-speedtest</code></td></tr>
       </tbody>
     </table>
@@ -3038,6 +3039,54 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       button is at least 44 px tall, and the demo card's gap is 6 px, which keeps its ghosts' words the resume prompt's
       18 px under the primary. In iPhone fullscreen (the system player, nothing of the page over it) the demo's end and
       the slow start take the viewer out of it when they come. <code>docs/player.md</code>.
+    </div>
+  </div>
+
+  <hr class="uikit-divider">
+
+  <!-- =========================================================
+       26. FRIENDS PASS STRIPS
+       ========================================================= -->
+  <div class="uikit-section" id="gift-strips">
+    <h2>26. Friends Pass strips (announce, gift's end)</h2>
+    <p class="desc">
+      <code>templates/partials/gift/strips.html</code>, on the home page (above the promo banner) and in the
+      profile (above the tier card); at most one, the gift's end first, else the announce.
+      <code>docs/friends_pass.md</code>, &laquo;The strips&raquo;.
+    </p>
+    <div class="max-w-[680px]">
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <p class="flex-[1_1_20rem] text-sm leading-relaxed"><strong class="font-semibold">Your Silver gift ends <time class="whitespace-nowrap">January 10 at 6:04 PM</time></strong> <span class="text-w-sub">7-day free trial on Silver</span></p>
+        <a class="btn btn-soft btn-sm" href="#">Keep Silver</a>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        <p class="flex-[1_1_20rem] text-sm leading-relaxed"><strong class="font-semibold">Your friend's gift has ended</strong> <span class="text-w-sub">7-day free trial on Silver</span></p>
+        <a class="btn btn-soft btn-sm" href="#">Try it free</a>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">You can now give friends 2&nbsp;weeks of Silver</p>
+        <a class="btn btn-soft btn-sm" href="#">Give a gift</a>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="uikit-label">div.rounded-2xl.border.border-w-pink/30.bg-w-pink/10.p-3.flex.flex-wrap.items-center.gap-3 &gt; svg (18px, w-pinkL) + p + a.btn.btn-soft.btn-sm + button[data-promo-dismiss].btn.btn-ghost.btn-sm</div>
+    <div class="uikit-rule">
+      <strong>Not the promo slot.</strong> The promo banner hides for 14 days under
+      <code>promo-dismissed</code> and shows only to whoever does not pay; a strip hides <em>for good</em> under its
+      own key (<code>gift-announce-dismissed</code>, <code>gift-ending-dismissed</code>, <code>gift-ended-dismissed</code>;
+      <code>app/gift/strip.js</code> &rarr; <code>initPromoBanner(el, key, Infinity)</code>). Icons: the clock before the
+      end, the gift after it and for the announce. The button is <code>btn-soft</code> on the home page too: the strip
+      is the account's, as on the profile.<br>
+      <strong>The offer is the promo plan's</strong>, not the gift's tier (only the promo plan has a trial): its trial
+      line and "Keep Silver" / "Try it free" to <code>/trial?from=friends-pass-end</code>; without a trial
+      "Plans"; nothing on sale, no button. No price: <code>offer.Offer</code> has none. The ended title never names the
+      tier. Umami <code>gift-ending-shown</code>/<code>-click</code>, <code>gift-ended-shown</code>/<code>-click</code>;
+      the announce has none.
     </div>
   </div>
 

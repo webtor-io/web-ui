@@ -1,0 +1,130 @@
+{{/* /gift/<code> (handlers/gift): the link's gift for an anonymous visitor
+     (anon) and a signed-in one (confirm), the activated gift (success), or
+     why not (refused). Tier and term are the link's own, from /pass/peek or
+     the /pass/redeem answer, never the catalog's. The code is never in an
+     Umami property. This view puts it only where a button needs it; the
+     layout still prints the path, code included, in its hreflang alternates
+     and language links. */}}
+
+{{/* One heading for <title>, og:title and <h1>. */}}
+{{ define "gift/heading" }}{{ with .Data }}
+    {{- if eq .View "anon" }}{{ tn $.Lang (print "gift.title." .Unit) .N "Tier" .Tier }}
+    {{- else if eq .View "confirm" }}{{ tn $.Lang (print "gift.confirm." .Unit) .N "Tier" .Tier }}
+    {{- else if eq .View "success" }}{{ tpHTML $.Lang "gift.success.title" "Tier" .Tier "Date" .UntilHTML }}
+    {{- else }}{{ t $.Lang (print "gift.refused." .Group ".title") }}{{ end }}
+{{- end }}{{ end }}
+
+{{/* One lead for the meta description and og:description. For the link's
+     gift: the lead first — a messenger's preview shows two lines, and they
+     must carry "no card, no subscription" —, then what the link's tier
+     includes (when the catalog is loaded). */}}
+{{ define "gift/lead" }}{{ with .Data }}
+    {{- if eq .View "refused" }}{{ t $.Lang (print "gift.refused." .Group ".text") }}
+    {{- else }}{{ t $.Lang "gift.lead" }}{{ range .Benefits }} · {{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}{{ end }}{{ end }}
+{{- end }}{{ end }}
+
+{{/* <title> is RCDATA, where the success heading's <time> tag would print
+     as text: on success the tab names the gift instead. og:title takes the
+     heading as is, an attribute drops the tag. */}}
+{{ define "title" }}{{ if eq .Data.View "success" }}{{ tn $.Lang (print "gift.title." .Data.Unit) .Data.N "Tier" .Data.Tier }}{{ else }}{{ template "gift/heading" . }}{{ end }}{{ end }}
+
+{{ define "description" }}
+    <meta name="description" content="{{ template "gift/lead" . }}">
+{{ end }}
+
+{{/* One static card for every link (docs/share_previews.md): the link's own
+     gift is in og:title and og:description. No og:url: the address is the
+     link itself. */}}
+{{ define "og" }}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Webtor.io">
+    <meta property="og:title" content="{{ template "gift/heading" . }}">
+    <meta property="og:description" content="{{ template "gift/lead" . }}">
+    <meta property="og:image" content="{{ domain }}/gift-card.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ t $.Lang "gift.og.imageAlt" }}">
+    <meta name="twitter:card" content="summary_large_image">
+{{ end }}
+
+{{ define "main" }}
+{{ $d := .Data }}
+<section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6" data-umami-impression="gift-page-shown" data-umami-impression-auth="{{ if hasAuth $.User }}user{{ else }}anon{{ end }}" data-umami-impression-state="{{ $d.LinkState }}">
+    {{ if eq $d.View "anon" }}
+    <div class="max-w-[560px] mx-auto">
+        <div class="flex flex-col items-center text-center mb-8">
+            <div class="w-14 h-14 rounded-2xl bg-w-pink/10 flex items-center justify-center mb-5 text-w-pinkL">{{ template "gift/icon" }}</div>
+            <span class="badge bg-w-pink/10 border-w-pink/30 text-w-pinkL mb-5">Friends Pass</span>
+            <h1 class="text-[clamp(1.9rem,4.5vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-4">{{ template "gift/heading" . }}</h1>
+            <p class="text-w-sub leading-relaxed">{{ t $.Lang "gift.lead" }}</p>
+        </div>
+        {{ with $d.Benefits }}
+        <div class="w-panel">
+            <p class="text-xs font-semibold uppercase tracking-widest text-w-muted mb-3">{{ t $.Lang "gift.includes" }}</p>
+            <ul class="flex flex-col gap-2 text-sm text-w-sub leading-snug">
+                {{ range . }}<li>{{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}</li>{{ end }}
+            </ul>
+        </div>
+        {{ end }}
+        {{/* A GET, not a form: a messenger's browser may have no session for
+             a CSRF token. /login comes back here, now the confirmation. */}}
+        <a href="{{ langPath $.Lang (print "/gift/" $d.Code) }}?sign-in=1" class="btn btn-soft w-full">{{ t $.Lang "gift.signIn" }}</a>
+        <p class="text-xs text-w-muted text-center leading-relaxed mt-4">{{ tpHTML $.Lang "gift.anonNote" "Date" $d.ExpiresHTML }}</p>
+    </div>
+    {{ else if eq $d.View "confirm" }}
+    <div class="max-w-[480px] mx-auto">
+        <div class="w-panel !p-8">
+            <div class="w-14 h-14 rounded-2xl bg-w-pink/10 flex items-center justify-center mb-5 text-w-pinkL">{{ template "gift/icon" }}</div>
+            <h1 class="text-[1.4rem] font-bold tracking-tight mb-2">{{ template "gift/heading" . }}</h1>
+            <p class="text-sm text-w-sub leading-relaxed mb-4">{{ tp $.Lang "gift.confirm.text" "Email" $.User.Email }}</p>
+            {{ with $d.Benefits }}
+            <div class="flex flex-wrap gap-2 mb-6">
+                {{ range . }}<span class="badge badge-sm h-auto py-1 bg-w-pink/10 border-w-pink/30 text-w-pinkL">{{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}</span>{{ end }}
+            </div>
+            {{ end }}
+            <form method="post" action="{{ langPath $.Lang (print "/gift/" $d.Code) }}">
+                <input type="hidden" name="_csrf" value="{{ $.CSRF }}">
+                <button type="submit" class="btn btn-soft w-full" data-umami-event="gift-activate">{{ t $.Lang "gift.confirm.submit" }}</button>
+            </form>
+            <div class="text-center mt-4">
+                <a href="{{ langPath $.Lang "/" }}" class="text-sm text-w-muted hover:text-w-sub link link-hover">{{ t $.Lang "gift.confirm.cancel" }}</a>
+            </div>
+        </div>
+    </div>
+    {{ else if eq $d.View "success" }}
+    <div class="max-w-[480px] mx-auto">
+        <div class="w-panel !p-8 text-center">
+            <div class="w-16 h-16 rounded-full bg-w-cyan/10 border border-w-cyan/30 flex items-center justify-center mx-auto mb-5 text-w-cyan">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <h1 class="text-[1.6rem] font-extrabold tracking-tight mb-3">{{ template "gift/heading" . }}</h1>
+            {{ if $d.Mine }}
+            <p class="text-w-sub leading-relaxed mb-7">{{ t $.Lang "gift.mine" }}</p>
+            {{ else }}
+            <p class="text-w-sub leading-relaxed mb-2">{{ tp $.Lang "gift.success.text" "Tier" $d.Tier }}</p>
+            <p class="text-xs text-w-muted leading-relaxed mb-7">{{ t $.Lang "gift.success.reminder" }}</p>
+            {{ end }}
+            <div class="flex flex-wrap gap-3 justify-center">
+                <a href="{{ langPath $.Lang "/profile" }}" class="btn btn-soft">{{ t $.Lang "gift.profile" }}</a>
+                <a href="{{ langPath $.Lang "/" }}" class="btn btn-soft">{{ t $.Lang "gift.home" }}</a>
+            </div>
+        </div>
+    </div>
+    {{ else }}
+    <div class="max-w-[480px] mx-auto">
+        <div class="w-panel !p-8" data-umami-impression="gift-refused-shown" data-umami-impression-reason="{{ $d.Reason }}">
+            <div class="w-10 h-10 rounded-full bg-w-pink/10 flex items-center justify-center mb-4 text-w-pinkL">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            </div>
+            <h1 class="text-[1.4rem] font-bold tracking-tight mb-2">{{ template "gift/heading" . }}</h1>
+            <p class="text-sm text-w-sub leading-relaxed mb-6">{{ template "gift/lead" . }}</p>
+            <a href="{{ langPath $.Lang "/" }}" class="btn btn-soft btn-sm">{{ t $.Lang "gift.home" }}</a>
+        </div>
+    </div>
+    {{ end }}
+    {{ "gift/page.js" | asset }}
+</section>
+{{ end }}
+
+{{ define "gift/icon" }}<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>{{ end }}

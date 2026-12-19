@@ -8,6 +8,7 @@ import (
 
 	uuid "github.com/satori/go.uuid"
 	proto "github.com/webtor-io/claims-provider/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/handlers/index"
@@ -37,7 +38,7 @@ func dropzoneCtx(t *testing.T, ctx *w.Context, enabled bool) string {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about")
+	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "gift/strips")
 	return execute(t, tpl, "main", ctx)
 }
 
@@ -311,6 +312,21 @@ func TestNavOnUploadsPagePointsHome(t *testing.T) {
 	for _, tool := range []string{"", "magnet-to-torrent"} {
 		if out := nav(tool); !strings.Contains(out, bare) || !strings.Contains(out, `<li><a href="#faq" class="text-w-sub`) {
 			t.Errorf("/%s: the navbar's anchors changed", tool)
+		}
+	}
+
+	// Umami's tier_source rides on window._tierSource: "pass" while a
+	// friend's gift gives the tier, else empty.
+	silver := func(p *proto.Pass) *claims.Data {
+		return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 2, Name: "silver"}, Pass: p}}
+	}
+	for want, cl := range map[string]*claims.Data{
+		`window._tierSource = "pass";`: silver(&proto.Pass{ExpiresAt: timestamppb.Now()}),
+		`window._tierSource = "";`:     silver(nil),
+	} {
+		if out := execute(t, tpl, "nav", &w.Context{Lang: "en", Path: "/", User: &auth.User{}, Claims: cl,
+			Data: &index.Data{}}); !strings.Contains(out, want) {
+			t.Errorf("no %s", want)
 		}
 	}
 }

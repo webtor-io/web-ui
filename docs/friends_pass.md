@@ -1,0 +1,281 @@
+# Friends Pass
+
+A paying member (or a holder of Silver or higher through `manual.member`)
+gives a friend a link; the friend opens `/gift/<code>`, signs in and
+activates a time-limited membership on the gift's tier. When it ends, the
+account is back to what it really pays for. Design: the Friends Pass
+spec, §6.4 «web-ui». The webhook owns the passes (README «Friends Pass API»),
+claims-provider puts the winning pass into the claims answer (`Context.pass`),
+web-ui only calls the one and reads the other.
+
+## The gate
+
+Settled once at start, from the configuration (`handlers/gift.New`): the
+template manager needs its helper and is built before auth and claims, so the
+gate reads `cli.Context`, never a live dependency.
+
+| Dependency | Configured by | Missing: `missing` names |
+|---|---|---|
+| The launch flag | `FRIENDS_PASS` (`--friends-pass`, bool, default off) | `FRIENDS_PASS` |
+| The webhook | `WEBHOOK_SERVICE_HOST` (`payments.NewPass`; `USE_PAYMENTS` is not needed) | `webhook host (WEBHOOK_SERVICE_HOST)` |
+| A tier provider | `CLAIMS_PROVIDER_SERVICE_HOST` (`claims.NewClient`) | `claims provider` |
+| An account per user | `OVERRIDE_USER_EMAIL` empty (`auth.SharedAccount`) | `per-user accounts (OVERRIDE_USER_EMAIL is set)` |
+
+All four → `Gifts.On()`: `/gift` activates links. On top of that the giver
+block and the announce need the catalog client (`USE_PAYMENTS`, the same
+switch as every offer) → `Gifts.Giving()`. Both are nil-safe.
+
+What the log says at start:
+
+| Line | Level | When |
+|---|---|---|
+| `friends pass is off: /gift answers unavailable, no giver block or announce`, field `missing` (comma-separated, order of the table) | Info | any dependency above is missing |
+| `friends pass: no catalog client (USE_PAYMENTS), giver block and announce hidden` | Info | the gate is open, `USE_PAYMENTS` is off |
+| `friends pass: the catalog has no friends_pass, giver block and announce hidden` | Warn, once per process | the gate is open and the first loaded catalog read has no `friends_pass` |
+
+### The catalog: not loaded is not "no key"
+
+The current gift (tier and term) comes only from the catalog in memory,
+`offers.Catalog().FriendsPass` (`docs/offers.md`, «The catalog»), read through
+`Gifts.catalog()`; the request path never calls the payments client.
+
+- **Loaded, with `friends_pass`** — the giver block and the announce show the
+  current gift.
+- **Loaded, without the key** (an older webhook, or gifts off there) — no
+  giver block, no announce, one Warn.
+- **Not loaded yet** (the webhook has been down since the pod started) — the
+  giver block says "temporarily unavailable" without calling the webhook; no
+  announce.
+
+`/gift` works in all three: it quotes the link, not the catalog.
+
+## Routes
+
+`/gift` is mounted always, gate or not: a closed gate answers "unavailable",
+never 404.
+
+- `GET /gift/:code` — `/pass/peek` (3 s); activates nothing (messenger
+  previews and mail scanners open links). Anonymous: the link's gift and a
+  sign-in button, a GET (`?sign-in=1` → `/login?from=gift`, back to the same
+  link: a messenger's browser may have no session for a CSRF token); signed
+  in: the confirmation. A code not shaped like one (`[A-Za-z2-7]{26}`) is
+  "not found" without asking the webhook. Peek's states: `redeemed` by the
+  asking user is the success screen again ("already yours"), by someone else
+  `used`; `expired` is `expired`; `revoked` is `not_found`.
+- `POST /gift/:code` (CSRF) — `/pass/redeem` (10 s), then `claims.Refresh`
+  and, when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
+  success screen and the next request already see the tier and its Vault
+  balance. The success screen is rendered from the refreshed claims, put on
+  the request in place of the middleware's (an administrator keeps the
+  middleware's), so its navbar, `window._tier` and the page's own
+  `gift-page-shown` carry the new tier and, when the claims carry the pass,
+  `tier_source=pass`; a failed refresh leaves the old claims on that page.
+  The email in the redeem body is the account's email verbatim — the string
+  claims-provider is asked with — and `account_first_seen_at` is
+  `auth.AccountFirstSeen`. Anonymous: the same way to sign in as the button.
+- `POST /profile/gift/link` (signed in, CSRF) — the giver block's form
+  creates a link; 404 without `Giving` (below, «The giver block»).
+
+Both `/gift` answers are `Cache-Control: private, no-store` and
+`X-Robots-Tag: noindex`. Every page `/gift` renders is a 200, refusals and
+"unavailable" included; only the step to sign in is a redirect.
+
+A gift's tier and term on `/gift` and on success come from the link
+(`/pass/peek`, the `/pass/redeem` answer), never from the catalog: a link
+keeps what it was made with. What the tier includes is
+`donate.TierBenefits` over the catalog's tier row; without a catalog there is
+no list. A shared link's preview carries the same: `og:title` is the page's
+heading ("You've been given 1 week of Gold"), `og:description` (and the
+meta description) is the lead — "no card, no subscription, back to free by
+itself", first because a messenger's preview shows two lines — then what the
+tier includes, joined by " · "; a refusal's is its text alone. The image is
+one static card (`docs/share_previews.md`).
+
+Refusals by the rules get a text per group (`refusedText`): `not_found`,
+`used` and `giver_not_paying` read the same, "this link no longer works";
+`has_tier` and `patreon_history` share one; the others have their own. A code
+web-ui has no text for is logged (Warn) and reads as "unavailable". Umami
+gets `gift-page-shown {auth, state}` on every page (`state`: peek's state, or
+the one a redeem answer implies, or `not_found`/`unavailable`) and
+`gift-refused-shown {reason}` with the refusal code.
+
+## The giver block
+
+`Gifts.Giver` (`handlers/gift/giver.go`), in the profile right after `#vault`:
+`partials/profile/gift.html`, an async island `#gift`. The gift on offer is
+the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
+
+| State | When | The block |
+|---|---|---|
+| no block | no `Giving`; the catalog without `friends_pass`; `none` and not paying, with no tier or a tier from a gift | — |
+| `unavailable` | the catalog not loaded (the webhook is not asked); `/pass/giver` failed or answered a state web-ui cannot read | "temporarily unavailable" |
+| `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold) | links left this UTC month (`limit − used`, never below 0; "no limit" only for `.invalid` test givers), the create form while any is left, else when the next UTC month starts; the links |
+| `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider); under it the links, as in `active` but without an address to copy |
+| `below` | `none`, a tier below the gift's (Bronze), paid or manual | "available on <tier> and higher", the manage button |
+| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | the same line, no button |
+
+The `below` and `paused` copy points at Patreon ("Change tier on Patreon",
+"Membership on Patreon"); for a manual holder that is still the way to a
+paid tier. Accepted (owner decision 18.12 to let manual givers give); copy
+unchanged.
+
+The links: an active one with its address (`DOMAIN` + `/gift/<code>`) in a
+readonly field, a copy button and its deadline; then redeemed (when), expired
+(when), revoked. The webhook sends them in `paused` too, and the block lists
+them under the paused box (one define, `profile/gift-links`), but a waiting
+link there has its deadline only: no address, no copy button — it cannot be
+activated until the membership resumes, as the paused text says (`Giver`
+leaves `URL` empty). Dates are `web.LocalTimeHTML`; `app/profile/gift.js` puts
+them into the browser's zone and copies. Without `navigator.clipboard` the
+address stays in its field.
+
+The create form carries `link_id`, a UUID minted at every render; `PUT
+/pass/link/<link_id>` (10 s) is idempotent on it, so a double click spends one
+slot. Per account, limiter `rl:gift-link` on Redis: 5 in a row, then one per
+10 s → `profile.gift.tooOften`. Refusals `limit` → `profile.gift.refused.limit`,
+`not_paying` → `profile.gift.refused.notPaying`; any other refusal and any
+failure → `profile.gift.unavailable`. The answer redirects back
+(`X-Return-Url`) and the block renders again, with the error when its key is
+a `profile.gift.*` one. The email in `/pass/giver` and `/pass/link` is the
+account's verbatim, as for `/pass/redeem`.
+
+Umami: `gift-block-shown {state}` (every state), `gift-link-create` (the
+button), `gift-link-copy` (a copy that went through).
+
+## Failure reads as "unavailable"
+
+`/pass/*` has no auth, like `/invoice`: web-ui calls the webhook at its
+cluster address, and the only protection is the webhook ingress's path
+whitelist (spec §6.2 «Доступ»; `/pass` is never added there). A refusal by the
+rules is `200 {"ok":false,"reason":…}` and gets its own text; any non-200 or
+network error is "temporarily unavailable", never a 500 and never a refusal.
+A SuperTokens error while reading `account_first_seen_at` is the same
+"unavailable", and nothing is redeemed after it.
+
+The link code never reaches web-ui's logs or Umami (`helpers.RedactURL`;
+`lib/umami.js`, `lib/trackContext.js` — `docs/analytics.md` «Friends Pass»);
+the email never reaches the logs. The log lines carry `user_id` and the
+error: `gift: failed to peek the link`, `gift: failed to read when the account
+was first seen`, `gift: failed to redeem` (Error); `gift: redeemed, tier not
+refreshed`, `gift: redeemed, vault balance not updated` (Warn; the gift is in,
+the next page catches up); `gift: redeemed` (Info). Peek answers web-ui
+cannot show read as "unavailable": `gift: the link is mine without a pass end`
+(Error), `gift: unknown link state` (Warn, with `state` instead of `user_id`);
+a refusal code without a text is `gift: a refusal code without a text, shown
+as unavailable` (Warn, with `reason`). The giver block: `gift:
+failed to read the giver`, `gift: unknown giver state`, `gift: a link refusal
+without a text, shown as unavailable` (Warn), `gift: failed to create a link`
+(Error).
+
+## What the flag does not gate
+
+The recipient's branch of the tier card, the end strips and Umami's
+`tier_source` show what the claims carry, so `FRIENDS_PASS` does not gate
+them: a gift redeemed on an instance where the flag is on (stage) shows
+wherever the same claims are read. All of it is a pure function of the claims
+(`handlers/gift/claims.go`):
+
+- `RecipientFor` — a pass gave this answer's tier (`claims.PassExpiresAt`):
+  the gift's tier, its end (date and time), whether the account pays for a
+  lower tier under it (`claims.PaidTierID > 0`: the billing block stays) and
+  whether it is free without the gift (`claims.RealTierName`).
+- `EndNoticeFor` — at most one strip: within 72 h before the gift ends, unless
+  the account pays for a tier; within 14 days after it ended
+  (`claims.PassEndedAt`), without naming the tier.
+- `Announce` (needs `Giving` and the catalog's gift) — "you can now give your
+  friends …": for an account that really pays (`claims.PaidTierID`) for a tier
+  the catalog calls `silver` or `gold`, not below the gift's tier.
+
+Templates read them through `gift.Helper`: `giftAnnounce $.Claims`,
+`giftStrip $.Claims`.
+
+A claims answer from a provider older than Friends Pass has no `pass`: every
+accessor reads "no passes" and the tier card is as before.
+
+### The recipient's tier card
+
+`Data.Gift` (`RecipientFor`) in `partials/profile/tier.html`:
+
+- the heading gets the "Gift" badge, and right under it, before anything
+  else in the card, "A gift from a friend — until <date and time>";
+- not paying for a tier (`Paying` false): what happens at the end
+  (`profile.gift.recipientText`) and "Plans and prices" (`/donate`); the
+  "billed through Patreon, manage or cancel" block is hidden — there is
+  nothing to manage;
+- paying for a lower tier under the gift (Bronze under a Silver gift): no
+  text and no button; the billing block stays under the branch, so the way to
+  cancel is not lost;
+- the "Link Patreon" block counts the gift as free when the account is free
+  without it (`RealFree`);
+- `app/profile/tier.js` is included once, as the card root's first child (av
+  binds the script's parent), and puts the date into the browser's zone.
+
+After the gift, `Data.GiftUploadsOver` — the end strip's `Ended` and
+uploads over the quota (`giftUploadsOver`, `handlers/profile`) — adds
+`profile.gift.uploadsOver` under the upload quota: the files stay, new
+uploads open once there is room.
+
+### The strips
+
+`partials/gift/strips.html` (`gift/strips`), on the home page (in the hero
+column, above the promo banner) and in the profile (above the tier card) —
+not on every page: the navbar is fixed and each page has its own top padding,
+and a layer above `<main>` is not redrawn by async navigation. The home page
+is the plain one only: `views/index.html` also renders the tool pages
+(`.Tool`) and the load progress of `POST /` (`has . "Job"`), and neither gets
+a strip. At most one strip, the gift's end first, else the announce:
+
+- **Ending** (`giftStrip`, not `Ended`): "Your Silver gift ends <date and
+  time>" (`gift.ending.title`, the date through `LocalTimeHTML`);
+- **Ended**: "Your friend's gift has ended" (`gift.ended.title`), no tier;
+- both carry the promo plan's offer (`promoOffer`), not the gift's tier — only
+  the promo plan has a trial. With a trial: its line under the title
+  (`donate.patreon.trial`) and a button to `/trial?from=friends-pass-end`
+  ("Keep Silver" / "Try it free"); without one, "Plans" to the plan's checkout
+  or `/donate`; nothing on sale, no button. Umami `gift-ending-shown` /
+  `gift-ended-shown` (the strip, once it is not dismissed) and
+  `gift-ending-click` / `gift-ended-click` (its button, with `target` as every
+  offer CTA, `docs/offers.md`);
+- **Announce** (`giftAnnounce`): "You can now give friends 2 weeks of Silver"
+  (`gift.announce.<unit>`, the term and tier from the catalog) and "Give a
+  gift" to `/profile#gift`; no event.
+
+The strips' buttons are `btn btn-soft btn-sm` on the home page too, although
+the web-ui CLAUDE.md gives `btn-pink` to homepage CTAs: the owner's decision of
+2026-12-18.
+
+The × hides a strip for good under its own key — `gift-announce-dismissed`,
+`gift-ending-dismissed`, `gift-ended-dismissed` in `localStorage` — never
+under the promo banner's `promo-dismissed`, which comes back after 14 days
+(`lib/promoBanner.js` `initPromoBanner(banner, key, reshowDays)`;
+`app/gift/strip.js` passes `data-dismiss-key` and `Infinity`, then puts the
+date into the browser's zone). The price is not in the strip: `offer.Offer`
+has none.
+
+Under the gift's end strip the home page renders no promo banner
+(`views/index.html`, where the strip renders and `giftStrip` is due): both
+would offer the same plan's trial. The announce goes to paying givers, who
+never see the banner: it keys on `paid_tier_id` (payers only), so manual
+holders, who give since webhook migration 10, do not get it and find gifting
+in the profile block (accepted 18.12). The cost: the strip's × is the
+browser's and the banner's absence the server's, so once the strip is
+dismissed the recipient sees neither until the strip's window passes (14 days
+after the gift's end).
+
+## Where things are
+
+| File | What |
+|---|---|
+| `handlers/gift/gifts.go` | the flag, the gate, the start log, the catalog read |
+| `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper |
+| `handlers/gift/handler.go` | `/gift/<code>`: GET peek, POST redeem, refusal groups |
+| `templates/views/gift/get.html`, `app/gift/page.js` | the gift page and its preview tags; local dates and impressions |
+| `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |
+| `templates/partials/profile/gift.html`, `app/profile/gift.js` | the giver block; local dates, impressions, copy |
+| `templates/partials/profile/tier.html`, `app/profile/tier.js` | the recipient's branch of the tier card; local dates |
+| `templates/partials/gift/strips.html`, `app/gift/strip.js` | the end strips and the announce (home, profile); dismissed for good, local dates |
+| `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
+| `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
+| `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |
+| `services/claims/context.go` | the only readers of `Context.pass`: `PaidTierID`, `RealTierName`, `PassExpiresAt`, `PassEndedAt`, `PassUnknown` |
+| `services/web/localtime.go`, `lib/localDate.js` | dates: `<time data-localize-date>`, rewritten into the browser's zone (`docs/i18n.md`, «Dates») |

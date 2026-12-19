@@ -63,6 +63,9 @@ export function init(window, config) {
     // Any other page drops own=, the token a link's load signs for the
     // session (/<hash>?own=…): the async path pushes it into the address
     // before the server's 302 drops it.
+    // A gift page (/gift/<code>) is its bare /gift, query dropped too: the
+    // code is the gift, whoever reads it can redeem it.
+    const giftPage = /^((?:\/[a-z]{2})?\/gift)\/[^?#]+/i;
     const magnetPage = /^((?:\/[a-z]{2})?\/)(magnet(?::|%3a)|(?:ext\/magnet|support\/confirm)(?=[?#]|$))/i;
     const loginPage = /^((?:\/[a-z]{2})?\/login)\?([^#]*)/i;
     const dropParam = (path, query, name) => {
@@ -73,6 +76,8 @@ export function init(window, config) {
         return path + (s ? '?' + s : '');
     };
     const dropMagnet = path => {
+        const g = giftPage.exec(path);
+        if (g) return g[1];
         const l = loginPage.exec(path);
         if (l) return dropParam(l[1], l[2], 'return-url') ?? path;
         const m = magnetPage.exec(path);

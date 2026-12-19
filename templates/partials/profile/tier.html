@@ -2,10 +2,31 @@
     <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 mb-6 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
         <div class="absolute top-0 right-0 w-40 h-40 bg-w-pink/5 rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
         <div class="relative">
+            {{/* Puts the card's <time data-localize-date> into the browser's
+                 zone. A direct child of the card root: av binds the script's
+                 parent. Once per card. */}}
+            {{ if $.Data.Gift }}{{ "profile/tier.js" | asset }}{{ end }}
             <h2 class="text-[1.6rem] font-extrabold tracking-tight capitalize text-w-pinkL flex items-center gap-2 mb-5">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                 {{ .Claims.Context.Tier.Name }}
+                {{ if $.Data.Gift }}<span class="badge badge-sm bg-w-pink/10 border-w-pink/30 text-w-pinkL font-semibold tracking-normal normal-case">{{ t $.Lang "profile.gift.badge" }}</span>{{ end }}
             </h2>
+            {{/* A friend's gift gave this tier (handlers/gift RecipientFor):
+                 when it ends, in the browser's zone. Without a paid tier under
+                 it, what happens then and where the plans are; with one, the
+                 billing block below stays (Paying). */}}
+            {{ with $.Data.Gift }}
+            <div class="mb-5">
+                <p class="flex items-center gap-2 text-[0.9375rem] font-semibold">
+                    <svg class="w-4 h-4 shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>{{ tpHTML $.Lang "profile.gift.until" "Date" .UntilHTML }}</span>
+                </p>
+                {{ if not .Paying }}
+                <p class="text-xs text-w-sub leading-relaxed max-w-[620px] mt-2 mb-4">{{ tp $.Lang "profile.gift.recipientText" "Tier" .Tier }}</p>
+                <a href="{{ langPath $.Lang "/donate" }}" class="btn btn-soft btn-sm w-full sm:w-auto">{{ t $.Lang "profile.gift.plans" }}</a>
+                {{ end }}
+            </div>
+            {{ end }}
             {{/* Result of /profile/patreon/callback (?err=profile.patreon.*). Not
                  an error unless it failed; the plan itself is in the heading.
                  The impressions are sent by private_refusal.js, the generic av
@@ -75,8 +96,9 @@
                  tier it pays for, is what stops "how do I cancel" mail. The
                  footnote + button row mirrors the Vault card below (question-style
                  link left, action right); on phones the button spans the card and
-                 the footnote sits under it. */}}
-            {{ if and $.Data.Billing.ManageURL (ne (.Claims | tierName) "free") }}
+                 the footnote sits under it. Under a gift only when a lower
+                 tier is paid for beneath it: the way to cancel stays. */}}
+            {{ if and $.Data.Billing.ManageURL (ne (.Claims | tierName) "free") (or (not $.Data.Gift) $.Data.Gift.Paying) }}
             <div class="mt-5 pt-4 border-t border-w-line/40">
                 <p class="text-xs text-w-sub leading-relaxed mb-4">{{ tp $.Lang "profile.billing.text" "Provider" $.Data.Billing.Provider }}</p>
                 <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -95,9 +117,9 @@
                  first to link another). The tier is not claimed to come from
                  Patreon: it may come from the email. Attached by a Patreon
                  sign-in: no Unlink, since the next sign-in would attach the
-                 id again by email. */}}
+                 id again by email. A gift over a free account counts as free. */}}
             {{ if $.Data.PatreonLinkEnabled }}
-            {{ $free := eq (.Claims | tierName) "free" }}
+            {{ $free := or (eq (.Claims | tierName) "free") (and $.Data.Gift $.Data.Gift.RealFree) }}
             {{ if $.User.PatreonLinkedAt }}
             <div class="mt-5 pt-4 border-t border-w-line/40 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>

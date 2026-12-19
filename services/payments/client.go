@@ -106,6 +106,17 @@ type Catalog struct {
 	// Discounts is nil when the webhook predates discount codes; either way
 	// there is no code to hand out.
 	Discounts []Discount
+	// FriendsPass is the gift a member gives right now. nil = the key is
+	// absent (an older webhook, or gifts are off): no offer. That is not "no
+	// catalog" — a nil *Catalog is.
+	FriendsPass *FriendsPass
+}
+
+// FriendsPass is the current Friends Pass gift: the tier and the term in days.
+type FriendsPass struct {
+	TierID   int    `json:"tier_id"`
+	TierName string `json:"tier_name"`
+	Days     int    `json:"days"`
 }
 
 // TierNamed returns the facts of the tier with that name, nil when the
@@ -165,22 +176,31 @@ func New(c *cli.Context) *Client {
 	if !c.Bool(useFlag) {
 		return nil
 	}
-	host := c.String(webhookHostFlag)
-	if host == "" {
+	u := webhookURL(c)
+	if u == "" {
 		return nil
 	}
-	scheme := "http"
-	if c.Bool(webhookSecureFlag) {
-		scheme = "https"
-	}
 	return &Client{
-		url: fmt.Sprintf("%s://%s:%d", scheme, host, c.Int(webhookPortFlag)),
+		url: u,
 		cl:  &http.Client{Timeout: 30 * time.Second},
 		catalogCache: lazymap.New[*Catalog](&lazymap.Config{
 			Expire:      5 * time.Minute,
 			ErrorExpire: 10 * time.Second,
 		}),
 	}
+}
+
+// webhookURL is the webhook service's base URL, "" when its host is not set.
+func webhookURL(c *cli.Context) string {
+	host := c.String(webhookHostFlag)
+	if host == "" {
+		return ""
+	}
+	scheme := "http"
+	if c.Bool(webhookSecureFlag) {
+		scheme = "https"
+	}
+	return fmt.Sprintf("%s://%s:%d", scheme, host, c.Int(webhookPortFlag))
 }
 
 func (s *Client) Prices(ctx context.Context) ([]Price, error) {
@@ -204,13 +224,14 @@ func (s *Client) Catalog(_ context.Context) (*Catalog, error) {
 			Prices []Price `json:"prices"`
 			// Pointer: a missing key (older webhook) stays nil, an empty
 			// table decodes to an empty slice.
-			Tiers     *[]Tier    `json:"tiers"`
-			Discounts []Discount `json:"discounts"`
+			Tiers       *[]Tier      `json:"tiers"`
+			Discounts   []Discount   `json:"discounts"`
+			FriendsPass *FriendsPass `json:"friends_pass"`
 		}
 		if err := s.do(ctx, http.MethodGet, "/prices", nil, &out); err != nil {
 			return nil, err
 		}
-		c := &Catalog{Prices: out.Prices, Discounts: out.Discounts}
+		c := &Catalog{Prices: out.Prices, Discounts: out.Discounts, FriendsPass: out.FriendsPass}
 		if out.Tiers != nil {
 			c.Tiers = *out.Tiers
 			if c.Tiers == nil {

@@ -6,7 +6,7 @@ push) lives in a template, a locale file or a Go constant.
 
 ## The catalog
 
-`webhook GET /prices` is the storefront catalog. It has three lists:
+`webhook GET /prices` is the storefront catalog. It has three lists and one object:
 
 - **`prices`** — the plans on sale, one per (tier, period): `amount_usd`, `available`,
   and the offer terms `trial_days` (> 0 = the plan starts with a free trial that long)
@@ -24,6 +24,10 @@ push) lives in a template, a locale file or a Go constant.
   provider's checkout — Patreon gives no link that carries it. Only live codes are
   listed; an expired row stays in the webhook table as history. A missing key
   (older webhook) means no code.
+- **`friends_pass`** — the Friends Pass gift a member gives right now: `tier_id`,
+  `tier_name` (same as `tiers[].name`) and `days`. A missing key (older webhook, or
+  gifts off) means no gift on offer — not the same as no catalog at all. A link keeps
+  the tier and term it was made with; those come from `/pass/*`, not from here.
 
 Where a fact lives follows one line: **`tier` is what you get, `price` is how you buy
 it.** A trial is a property of a plan, not of a tier — Patreon fronts Silver *monthly*
@@ -35,7 +39,12 @@ membership provider. Change both together.
 ## Services
 
 - `services/payments` — the HTTP client: `Catalog(ctx)` decodes `/prices` (short shared
-  cache). A missing `tiers` key (older webhook) decodes as nil = "unknown", not empty.
+  cache). A missing `tiers` key (older webhook) decodes as nil = "unknown", not empty;
+  a missing `friends_pass` as `Catalog.FriendsPass == nil`. `PassClient` (`pass.go`)
+  calls the webhook's `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem`:
+  it needs only `WEBHOOK_SERVICE_HOST`, not `USE_PAYMENTS`; a refusal by the rules is
+  a result (`OK == false`, `Reason`), an error only transport or a non-200; the link
+  code travels in request bodies only.
 - `services/offer` — turns the catalog into offers:
   - `Promo()` — the promo plan as an `Offer` (`RateMbps`, `VaultPoints`/`HasVault`,
     `TrialDays`, `URL`), or nil.
@@ -64,7 +73,7 @@ Two rules fall out of this:
 
 | Surface | Shown to | Says | Umami | `/trial?from=` |
 |---|---|---|---|---|
-| Promo banner (`partials/extend.html`, deployment-provided) | not paying | the plan's speed and trial | `promo`; `promo-shown` (rendered and not dismissed, once per page load: `data-umami-impression` on `#promo-banner`, `lib/promoBanner.js`), `promo-dismiss` (its ×) | `promo-banner` |
+| Promo banner (`partials/extend.html`, deployment-provided) | not paying; on the home page not under the Friends Pass end strip, which offers the same trial (`docs/friends_pass.md`, «The strips») | the plan's speed and trial | `promo`; `promo-shown` (rendered and not dismissed, once per page load: `data-umami-impression` on `#promo-banner`, `lib/promoBanner.js`), `promo-dismiss` (its ×) | `promo-banner` |
 | Download ready (`action/download_file.html`) | free | the limit, this file's wait, "up to 10× faster" | `donate-download`, `donate-download-shown` (props `tier`, `target`, `eta`, and `kind` file\|dir, `cached` as on `download-start`) | `download-nudge` |
 | Cap modal (`action/errors/slow_download.html`) | free capped / paid capped | "watch without the speed cap" / compare plans | `donate-slow-download` | `limit-modal` (free only; the paid "compare plans" goes to `/donate`) |
 | Transfer status plan box (`partials/resource/status.html` `.tx-pbox`, built by `services/statusview`, drawn by `lib/transferStatus.js`; docs/transfer_status.html, docs/transfer_status.md "Your speed and the plan limit") | free / paid, only after thp reported the session at its cap, the limiter waiting, for 8 s (the pink "cap" link comes first, after 3 s) (`tier`, `cached_tier`, `vaulted_tier`); **once up it stays on the page** (owner, 2026-09-27: its coming and going moved the page) — through the cap's end, a pause, the viewer leaving, the download ending and every rule below, with its last words — until the viewer's × (then none for 24 h in this browser, on any torrent; `localStorage`) or no seeders / a Vault failure; a reload or another file starts over; only toward a faster plan; download: once a download was pressed on this page (the cap is the account's — another device or tab, or Stremio, holding a page that transfers nothing at it gets the pink link alone), stream: while the page's player buffers for real (a stall of at least 1.5 s after it played, not the start of a source or a session seek), or — once the box is due — while it plays a file the stream job knows needs more than the cap (`data-status-over-cap`, state `stream_over`) — except once the viewer has answered an offer about the cap (the grace popup's "continue at N Mbps" or its close, `data-grace-cta-answered`; the slow-download modal's "watch as is", `data-offer-answered`): then no box and no line until the player's first real stall, the box from it on; a file under the cap with room to spare (`statusview.FitsMargin`) gets no line while it plays, and its real stall the box like any other; never while the player is inside its free grace window by movie time; a file of unknown bitrate (or within the margin) playing gets the fact line, no button; none comes up on pause, no/few seeders (also with the viewer at the cap, and a few standing still), pieces nobody has (also at the cap), stall, Vault failure; the impression only for a button not under the navbar; none comes up while the grace popup, the cap modal or the download nudge is on screen (`data-upsell-surface`) and no line in its place, and an up one keeps its place with its button and trial note down (hidden by visibility, no href) | download: "download speed is limited: 5 Mbps" + the file's ETA — the plan's time as its best case while caching ("with a subscription — as little as 3 min", `action.download.etaUpTo`: the swarm may be slower than the plan), "about" once the file is whole in the cache or in Vault —, "download up to N× faster" (while caching) / "N× faster" (cached, Vault); stream: "the video loads slower than it plays" + "without a subscription — up to 5 Mbps, and this file needs 8 Mbps", "watch without the speed cap" | `donate-status-bar`, `donate-status-bar-shown` (≥50% visible for 1 s; a box kept past the cap is the same offer, and so is one whose state moves on — its props stay those it came up with, on the click too; one with its button down or closed counts none), `donate-status-bar-dismiss` (its ×), props `ctx` download/stream, `location` card/sticky, `auth`, `state`, `tier`, `target` | `status-bar` (free only; link built in Go, carried over the status SSE) |
@@ -74,6 +83,7 @@ Two rules fall out of this:
 | Stremio paywall clip (`handlers/stremio/paywall.go`, `pub/stremio/paywall-<lang>.mp4`) | free, on a stream only Webtor's servers could play; only when the plan has a trial the checkout can start | "start a free trial" at `webtor.io/trial` (→ the plan's checkout) — no numbers, the clip is a static video | none: `stremio paywall video` / `trial shortlink` log lines and `webui_*` counters (docs/stremio.md) | none — the QR code carries `utm_campaign=paywall` (counted as `campaign="paywall"`, `from="none"`); the clips are not re-rendered for this |
 | Onboarding locked steps (`partials/onboarding_checklist.html`, `services/onboarding`) | free | trial length | `onboarding-pro-*` | `onboarding` |
 | `/donate` cards | everyone | speed, Vault, trial plaque, RECOMMENDED | `donate-trial-plaque`, `donate-patreon-join` | `donate` — the promo card's trial plaque and its **monthly** Join only |
+| Friends Pass strips (`partials/gift/strips.html`) | the gift's recipient: ≤3 days before its end, except those who pay for a lower tier; ≤14 days after | the tier and the date / "your friend's gift has ended" + the promo plan's trial | `gift-ending-shown`, `gift-ending-click`, `gift-ended-shown`, `gift-ended-click` | `friends-pass-end` |
 | `/donate` Patreon link (under the `#patreon` card) | signed in, free | none — a question and a link to link the Patreon account paid from; not an upsell, carries no catalog figures. Gate: `patreonlink.Enabled` (the same predicate that mounts the routes) | `donate-patreon-link` | — |
 | `/speedtest` plans | everyone | tiers and caps from the catalog | `donate-speedtest` | — (links `/donate`, starts no trial) |
 | `/watch-torrents-ios` comparison (`about/sections.html`, `Cap`) | everyone | the free cap and that a plan raises it; only with `hasPlans` and a capped free tier | — | — |
@@ -109,7 +119,7 @@ modal, `/speedtest`, Vault, profile sections, the AI-subtitles and Discover AI l
 
 **The surfaces are a closed list**, `offer.TrialFroms` (`services/offer/trial_link.go`):
 `promo-banner`, `download-nudge`, `limit-modal`, `status-bar`, `player-label`, `grace`,
-`no-peers`, `onboarding`, `donate`. The query string is client-supplied, so anything else is counted as `other`
+`no-peers`, `onboarding`, `donate`, `friends-pass-end`. The query string is client-supplied, so anything else is counted as `other`
 (its raw value, cut to 64 bytes, goes to the log line as `from_raw` — that is how a link
 placed by hand in a post or a listing shows up), and a visit without `from` — the
 Stremio clip, a typed `webtor.io/trial` — as `none`.

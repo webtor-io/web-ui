@@ -22,6 +22,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/embed_domain"
 	"github.com/webtor-io/web-ui/handlers/event"
 	"github.com/webtor-io/web-ui/handlers/ext"
+	"github.com/webtor-io/web-ui/handlers/gift"
 	hi18n "github.com/webtor-io/web-ui/handlers/i18n"
 	wi "github.com/webtor-io/web-ui/handlers/index"
 	"github.com/webtor-io/web-ui/handlers/instructions"
@@ -148,6 +149,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = vault.RegisterApiFlags(c.Flags)
 	c.Flags = vault.RegisterFlags(c.Flags)
 	c.Flags = npg.RegisterFlags(c.Flags)
+	c.Flags = gift.RegisterFlags(c.Flags)
 	c.Flags = usv.RegisterFlags(c.Flags)
 	c.Flags = thumb.RegisterFlags(c.Flags)
 	c.Flags = donate.RegisterFlags(c.Flags)
@@ -203,6 +205,17 @@ func serve(c *cli.Context) error {
 	offers.Start()
 	defer offers.Close()
 
+	// Friends Pass: the gate is settled here, from the configuration, because
+	// the template manager below needs its helper and is built before auth and
+	// claims. The pass client needs only the webhook host; the giver block and
+	// the announce also need the catalog client.
+	passCl := npg.NewPass(c)
+	var giftOffers *offer.Service
+	if payClient != nil {
+		giftOffers = offers
+	}
+	gifts := gift.New(c, passCl, giftOffers)
+
 	tm := template.NewManager[*w.Context](re).
 		WithHelper(w.NewHelper(c, sites, demos)).
 		WithHelper(umami.NewHelper(c)).
@@ -210,6 +223,7 @@ func serve(c *cli.Context) error {
 		WithHelper(si18n.NewHelper(i18nSvc)).
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
+		WithHelper(gift.NewHelper(gifts)).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
 		}))
@@ -540,6 +554,10 @@ func serve(c *cli.Context) error {
 	// Before ResourceHandler: its /:resource_id would take "trial" as an id.
 	trial.RegisterHandler(r, offers)
 
+	// Setting the Friends Pass gift page (/gift/<code>).
+	// Before ResourceHandler: its /:resource_id would take "gift" as an id.
+	gift.RegisterHandler(r, tm, gifts, uc, v, a, redis.Get())
+
 	// Who may open a resource page and act on it, and follow a magnet link:
 	// RESOURCE_LINKS_REQUIRE_SIGN_IN and MAGNET_LINKS_REQUIRE_SIGN_IN, read
 	// once for the resource, action and ext handlers below.
@@ -581,7 +599,7 @@ func serve(c *cli.Context) error {
 	notifications.RegisterHandler(r, tm, ns, donate.Billing(c), offers)
 
 	// Setting ProfileHandler
-	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, payClient, releaseSubSvc, ns, redis.Get(), sapi, up)
+	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, payClient, releaseSubSvc, ns, redis.Get(), sapi, up, gifts)
 
 	// Setting PatreonLinkHandler ("Link Patreon" in the profile; same http.Client
 	// as auth.New, which runs the Patreon sign-in)

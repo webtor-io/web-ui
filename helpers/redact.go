@@ -131,6 +131,11 @@ var tokenSegment = regexp.MustCompile(`((?:^|/)(?:token|unsubscribe|verify)/)[^/
 // Only on that page: elsewhere t= is no credential.
 var confirmToken = regexp.MustCompile(`(support/confirm\?(?:[^#\s"'<>]*&)?t=)[^&#\s"'<>]+`)
 
+// giftCode is a Friends Pass link's code (/gift/<code>, also inside the
+// return-url of the sign-in that page asks for): whoever has it redeems the
+// gift.
+var giftCode = regexp.MustCompile(`(?i)((?:^|/|%2F)gift(?:/|%2F))[A-Z2-7]{26}`)
+
 const redacted = "<redacted>"
 
 // RedactURL is a request path (query included), a whole URL, or any log text
@@ -143,5 +148,6 @@ func RedactURL(s string) string {
 	s = credentialParam.ReplaceAllString(s, "${1}"+redacted)
 	s = jwtLike.ReplaceAllString(s, redacted)
 	s = confirmToken.ReplaceAllString(s, "${1}"+redacted)
+	s = giftCode.ReplaceAllString(s, "${1}"+redacted)
 	return tokenSegment.ReplaceAllString(s, "${1}"+redacted)
 }

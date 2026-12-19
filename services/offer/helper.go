@@ -11,7 +11,7 @@ import (
 type Translate func(lang, key string, data map[string]any) string
 
 // Helper exposes offers to templates: promoOffer, hasPlans, freeRateMbps,
-// downloadPitch.
+// downloadPitch, displayTierName.
 type Helper struct {
 	s  *Service
 	tr Translate
@@ -36,6 +36,12 @@ func (h *Helper) HasPlans() bool {
 // state. Template usage: {{ with freeRateMbps }}…{{ end }}
 func (h *Helper) FreeRateMbps() int {
 	return h.s.FreeRateMbps()
+}
+
+// DisplayTierName is the package's DisplayTierName for templates.
+// Template usage: {{ displayTierName $o.Tier }}
+func (h *Helper) DisplayTierName(name string) string {
+	return DisplayTierName(name)
 }
 
 // SpeedUp is how many times faster the promo plan downloads than rateMbps,

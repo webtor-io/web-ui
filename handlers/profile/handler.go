@@ -20,6 +20,7 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/donate"
+	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	"github.com/webtor-io/web-ui/models"
 	at "github.com/webtor-io/web-ui/services/access_token"
@@ -89,9 +90,15 @@ type Data struct {
 	Is4KAvailable         bool
 	MinBitrateFor4KMbps   int64
 	VaultStats            *vault.UserStats
-	UploadQuota           *uploads.Usage
-	UserSettings          *models.UserSettings
-	ErrKey                string
+	GiftGiver             *gift.GiftGiver // Friends Pass giver block, nil for none
+	// Gift: the gift branch of the tier card, nil when no pass gave the tier.
+	Gift *gift.GiftRecipient
+	// GiftUploadsOver: the gift has ended and the files take more than the
+	// quota now allows (giftUploadsOver).
+	GiftUploadsOver bool
+	UploadQuota     *uploads.Usage
+	UserSettings    *models.UserSettings
+	ErrKey          string
 	// PatreonResult: the profile.patreon.* result key of the link flow.
 	PatreonResult string
 	// PatreonLinkEnabled: patreonlink.Enabled, i.e. the link routes exist.
@@ -168,6 +175,7 @@ type Handler struct {
 	restAPI *api.Api
 	// uploads is nil where uploads are off.
 	uploads *uploads.Service
+	gifts   *gift.Gifts
 	// billing: who takes the money and where it is managed; zero when no
 	// provider is configured, and the tier card then says nothing about it.
 	billing       notification.Billing
@@ -203,7 +211,7 @@ type Handler struct {
 	emailLimiter *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, payments *pay.Client, releaseSubs *rss.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api, up *uploads.Service) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, payments *pay.Client, releaseSubs *rss.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api, up *uploads.Service, gifts *gift.Gifts) {
 	h := &Handler{
 		tb:               tm.MustRegisterViews("profile/*").WithLayout("main"),
 		at:               at,
@@ -217,6 +225,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		notification:     ns,
 		restAPI:          restAPI,
 		uploads:          up,
+		gifts:            gifts,
 		billing:          donate.Billing(c),
 		patreonLink:      patreonlink.Enabled(c, pg, cl),
 		disableWebDAV:    c.Bool(common.DisableWebDAVFlag),
@@ -635,7 +644,8 @@ func (s *Handler) get(c *gin.Context) {
 		}
 	}
 
-	uploadQuota := s.uploads.Usage(c.Request.Context(), u, claims.GetFromContext(c))
+	cl := claims.GetFromContext(c)
+	uploadQuota := s.uploads.Usage(c.Request.Context(), u, cl)
 
 	// Per-user preferences (adult-content visibility, etc). Missing row
 	// falls through to Default() — the toggle renders unchecked.
@@ -701,6 +711,9 @@ func (s *Handler) get(c *gin.Context) {
 		StreamingBackends:     streamingBackends,
 		AvailableBackendTypes: getAvailableBackendTypes(),
 		VaultStats:            vaultStats,
+		GiftGiver:             s.gifts.Giver(c.Request.Context(), u, cl),
+		Gift:                  gift.RecipientFor(cl),
+		GiftUploadsOver:       giftUploadsOver(cl, uploadQuota, time.Now()),
 		UploadQuota:           uploadQuota,
 		UserSettings:          userSettings,
 		ErrKey:                errKey,
@@ -719,6 +732,17 @@ func (s *Handler) get(c *gin.Context) {
 		NotificationEmail:     notificationEmail,
 		PendingEmail:          pendingEmail,
 	}))
+}
+
+// giftUploadsOver: the gift has ended (its end strip says so, from the
+// claims alone) and the uploads take more than the quota now allows. They
+// stay; the profile says so under the quota.
+func giftUploadsOver(cl *claims.Data, q *uploads.Usage, now time.Time) bool {
+	if q == nil || q.Used <= q.Cap {
+		return false
+	}
+	n := gift.EndNoticeFor(cl, now)
+	return n != nil && n.Ended
 }
 
 // setPassword sets or changes the single administrator password. Changing an
