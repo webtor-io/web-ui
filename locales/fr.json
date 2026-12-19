@@ -2712,8 +2712,14 @@
         "many": "Offrez à un ami {{.Count}} jours de {{.Tier}} — sans carte ni abonnement. Le cadeau fonctionne pour les personnes qui découvrent webtor. Un lien, un ami.",
         "other": "Offrez à un ami {{.Count}} jours de {{.Tier}} — sans carte ni abonnement. Le cadeau fonctionne pour les personnes qui découvrent webtor. Un lien, un ami."
     },
-    "profile.gift.left": "Il vous en reste {{.Left}} sur {{.Limit}} ce mois-ci",
-    "profile.gift.allSent": "Tous les cadeaux de ce mois sont envoyés. Nouveaux liens à partir du {{.Date}}",
+    "profile.gift.left": "Il vous en reste {{.Left}} sur {{.Limit}}",
+    "profile.gift.leftNext": "ce mois-ci · nouveaux à partir du {{.Date}}",
+    "profile.gift.allSent": {
+        "one": "Votre {{.Count}} cadeau de ce mois est envoyé",
+        "many": "Les {{.Count}} cadeaux de ce mois sont envoyés",
+        "other": "Les {{.Count}} cadeaux de ce mois sont envoyés"
+    },
+    "profile.gift.allSentNext": "Nouveaux liens à partir du {{.Date}}",
     "profile.gift.unlimited": "Sans limite : compte de test",
     "profile.gift.create": "Créer un lien",
     "profile.gift.links": "Vos liens",
@@ -2724,12 +2730,22 @@
     "profile.gift.copy": "Copier",
     "profile.gift.copied": "Copié",
     "profile.gift.sendHint": "Envoyez-le à un ami dans n'importe quelle messagerie. Le lien ne fonctionne qu'une fois.",
-    "profile.gift.expiryHint": "Un lien est valable 30 jours. S'il n'est pas utilisé, il compte quand même comme un cadeau de son mois.",
+    "profile.gift.expiryHint": "Un lien est valable 30 jours. Le cadeau compte comme envoyé dès que le lien est créé, même si votre ami ne l'utilise jamais.",
     "profile.gift.paused.badge": "En pause",
     "profile.gift.paused.text": "Les cadeaux fonctionnent tant que vous avez un abonnement {{.Tier}} ou supérieur actif. Vous n'en avez pas en ce moment : aucun nouveau lien, et ceux que vous avez envoyés ne fonctionneront pas tant que votre abonnement n'aura pas repris.",
     "profile.gift.paused.cta": "Abonnement sur Patreon",
-    "profile.gift.below": "Friends Pass — des cadeaux pour vos amis — est disponible à partir de {{.Tier}}",
+    "profile.gift.below": "— des cadeaux pour vos amis — est disponible à partir de {{.Tier}}.",
     "profile.gift.below.cta": "Changer d'offre sur Patreon",
+    "profile.gift.trial.weeks": {
+        "one": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaine de {{.Tier}}.",
+        "many": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaines de {{.Tier}}.",
+        "other": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaines de {{.Tier}}."
+    },
+    "profile.gift.trial.days": {
+        "one": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jour de {{.Tier}}.",
+        "many": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jours de {{.Tier}}.",
+        "other": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jours de {{.Tier}}."
+    },
     "profile.gift.unavailable": "Friends Pass est temporairement indisponible — réessayez plus tard",
     "profile.gift.refused.limit": "Plus aucun lien disponible ce mois-ci",
     "profile.gift.refused.notPaying": "Les liens peuvent être créés à partir de {{.Tier}}",

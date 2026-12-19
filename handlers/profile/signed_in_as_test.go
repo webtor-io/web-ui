@@ -11,10 +11,12 @@ import (
 	proto "github.com/webtor-io/claims-provider/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/vault"
 	web "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -38,10 +40,11 @@ func newProfileView(t *testing.T) func(lang string, u *auth.User, d *Data) strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The sections are their own partials; only the heading is under test.
+	// The sections are their own partials, each a [[name]] marker: only what
+	// the view prints and the sections' order are under test.
 	for _, m := range regexp.MustCompile(`\{\{ *template "([^"]+)"`).FindAllStringSubmatch(string(src), -1) {
 		if tpl.Lookup(m[1]) == nil {
-			if _, err := tpl.New(m[1]).Parse(""); err != nil {
+			if _, err := tpl.New(m[1]).Parse("[[" + m[1] + "]]"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -84,8 +87,25 @@ func TestProfileSaysUploadsStayAfterTheGift(t *testing.T) {
 	if out := view("ru", &auth.User{}, &Data{GiftUploadsOver: true}); !strings.Contains(out, over) {
 		t.Errorf("GiftUploadsOver: the line is missing:\n%s", out)
 	}
-	if out := view("ru", &auth.User{}, &Data{}); strings.Contains(out, over) {
-		t.Errorf("no GiftUploadsOver: the line must not render")
+	if out := view("ru", &auth.User{}, &Data{}); strings.Contains(out, over) || strings.Contains(out, "-mt-3") {
+		t.Errorf("no quota, no GiftUploadsOver: neither the line nor its wrapper must render:\n%s", out)
+	}
+}
+
+// The upload quota and its line stay right under Vault, where they have been
+// since 2026-11-20; Friends Pass comes after them, not between, or the quota
+// reads as part of the gift block.
+func TestProfileGiftComesAfterTheUploadQuota(t *testing.T) {
+	view := newProfileView(t)
+	out := view("ru", &auth.User{}, &Data{VaultStats: &vault.UserStats{}, GiftGiver: &gift.GiftGiver{State: "active"}, GiftUploadsOver: true})
+	order := []string{"[[profile/vault]]", "[[profile/uploads_quota]]", "Подарок закончился, а файлов больше", `id="gift"`, "[[profile/gift]]", "[[profile/stremio]]"}
+	at := -1
+	for _, s := range order {
+		i := strings.Index(out, s)
+		if i < 0 || i < at {
+			t.Errorf("%q out of order (want %q):\n%s", s, order, out)
+		}
+		at = i
 	}
 }
 

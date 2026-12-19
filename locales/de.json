@@ -2700,8 +2700,13 @@
         "one": "Schenke einem Freund {{.Count}} Tag {{.Tier}} — ohne Karte und ohne Abo. Das Geschenk gilt für alle, die webtor noch nicht genutzt haben. Ein Link, ein Freund.",
         "other": "Schenke einem Freund {{.Count}} Tage {{.Tier}} — ohne Karte und ohne Abo. Das Geschenk gilt für alle, die webtor noch nicht genutzt haben. Ein Link, ein Freund."
     },
-    "profile.gift.left": "Noch {{.Left}} von {{.Limit}} in diesem Monat",
-    "profile.gift.allSent": "Alle Geschenke dieses Monats sind verschickt. Neue Links ab {{.Date}}",
+    "profile.gift.left": "Noch {{.Left}} von {{.Limit}}",
+    "profile.gift.leftNext": "in diesem Monat · neue ab {{.Date}}",
+    "profile.gift.allSent": {
+        "one": "Dein {{.Count}} Geschenk dieses Monats ist verschickt",
+        "other": "Alle {{.Count}} Geschenke dieses Monats sind verschickt"
+    },
+    "profile.gift.allSentNext": "Neue Links ab {{.Date}}",
     "profile.gift.unlimited": "Ohne Limit: Testkonto",
     "profile.gift.create": "Link erstellen",
     "profile.gift.links": "Deine Links",
@@ -2712,12 +2717,20 @@
     "profile.gift.copy": "Kopieren",
     "profile.gift.copied": "Kopiert",
     "profile.gift.sendHint": "Schick ihn einem Freund über einen beliebigen Messenger. Der Link funktioniert nur einmal.",
-    "profile.gift.expiryHint": "Ein Link ist 30 Tage gültig. Ein ungenutzter zählt trotzdem als Geschenk seines Monats.",
+    "profile.gift.expiryHint": "Ein Link gilt 30 Tage. Das Geschenk zählt als verschickt, sobald der Link erstellt ist, auch wenn dein Freund ihn nie nutzt.",
     "profile.gift.paused.badge": "Pausiert",
     "profile.gift.paused.text": "Geschenke funktionieren, solange du eine aktive Mitgliedschaft {{.Tier}} oder höher hast. Gerade hast du keine: Es entstehen keine neuen Links, und die verschickten funktionieren erst wieder, wenn deine Mitgliedschaft weiterläuft.",
     "profile.gift.paused.cta": "Mitgliedschaft auf Patreon",
-    "profile.gift.below": "Friends Pass — Geschenke für Freunde — gibt es ab {{.Tier}}",
+    "profile.gift.below": "— Geschenke für Freunde — gibt es ab {{.Tier}}.",
     "profile.gift.below.cta": "Tarif auf Patreon wechseln",
+    "profile.gift.trial.weeks": {
+        "one": "wird mit deiner ersten Zahlung freigeschaltet: Dann kannst du Freunden {{.Count}} Woche {{.Tier}} schenken.",
+        "other": "wird mit deiner ersten Zahlung freigeschaltet: Dann kannst du Freunden {{.Count}} Wochen {{.Tier}} schenken."
+    },
+    "profile.gift.trial.days": {
+        "one": "wird mit deiner ersten Zahlung freigeschaltet: Dann kannst du Freunden {{.Count}} Tag {{.Tier}} schenken.",
+        "other": "wird mit deiner ersten Zahlung freigeschaltet: Dann kannst du Freunden {{.Count}} Tage {{.Tier}} schenken."
+    },
     "profile.gift.unavailable": "Friends Pass ist vorübergehend nicht verfügbar — versuch es später noch einmal",
     "profile.gift.refused.limit": "Für diesen Monat sind keine Links mehr übrig",
     "profile.gift.refused.notPaying": "Links kannst du ab {{.Tier}} erstellen",

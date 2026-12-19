@@ -2764,8 +2764,15 @@
         "many": "Daruj příteli {{.Count}} dne {{.Tier}} — bez karty a bez předplatného. Dárek funguje pro ty, kdo webtor ještě nepoužívali. Jeden odkaz — jeden přítel.",
         "other": "Daruj příteli {{.Count}} dní {{.Tier}} — bez karty a bez předplatného. Dárek funguje pro ty, kdo webtor ještě nepoužívali. Jeden odkaz — jeden přítel."
     },
-    "profile.gift.left": "Tento měsíc zbývá {{.Left}} z {{.Limit}}",
-    "profile.gift.allSent": "Všechny dárky tohoto měsíce jsou odeslané. Nové odkazy od {{.Date}}",
+    "profile.gift.left": "Zbývá {{.Left}} z {{.Limit}}",
+    "profile.gift.leftNext": "tento měsíc · nové od {{.Date}}",
+    "profile.gift.allSent": {
+        "one": "{{.Count}} dárek tohoto měsíce je odeslaný",
+        "few": "Všechny {{.Count}} dárky tohoto měsíce jsou odeslané",
+        "many": "Všech {{.Count}} dárku tohoto měsíce je odesláno",
+        "other": "Všech {{.Count}} dárků tohoto měsíce je odesláno"
+    },
+    "profile.gift.allSentNext": "Nové odkazy od {{.Date}}",
     "profile.gift.unlimited": "Bez limitu: testovací účet",
     "profile.gift.create": "Vytvořit odkaz",
     "profile.gift.links": "Tvoje odkazy",
@@ -2776,12 +2783,24 @@
     "profile.gift.copy": "Kopírovat",
     "profile.gift.copied": "Zkopírováno",
     "profile.gift.sendHint": "Pošli ho příteli v libovolném messengeru. Odkaz zafunguje jen jednou.",
-    "profile.gift.expiryHint": "Odkaz platí 30 dní. Nepoužitý se i tak počítá jako dárek svého měsíce.",
+    "profile.gift.expiryHint": "Odkaz platí 30 dní. Dárek se počítá jako odeslaný hned po vytvoření odkazu, i když ho přítel nikdy nepoužije.",
     "profile.gift.paused.badge": "Pozastaveno",
     "profile.gift.paused.text": "Dárky fungují, dokud máš aktivní předplatné {{.Tier}} nebo vyšší. Teď ho nemáš: nové odkazy se nevytvářejí a ty odeslané přátelům nebudou fungovat, dokud se předplatné neobnoví.",
     "profile.gift.paused.cta": "Předplatné na Patreonu",
-    "profile.gift.below": "Friends Pass — dárky pro přátele — je dostupný od {{.Tier}} výš",
+    "profile.gift.below": "— dárky pro přátele — je dostupný od {{.Tier}} výš.",
     "profile.gift.below.cta": "Změnit tarif na Patreonu",
+    "profile.gift.trial.weeks": {
+        "one": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týden {{.Tier}}.",
+        "few": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týdny {{.Tier}}.",
+        "many": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týdne {{.Tier}}.",
+        "other": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týdnů {{.Tier}}."
+    },
+    "profile.gift.trial.days": {
+        "one": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} den {{.Tier}}.",
+        "few": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} dny {{.Tier}}.",
+        "many": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} dne {{.Tier}}.",
+        "other": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} dní {{.Tier}}."
+    },
     "profile.gift.unavailable": "Friends Pass je dočasně nedostupný — zkus to později",
     "profile.gift.refused.limit": "Odkazy na tento měsíc došly",
     "profile.gift.refused.notPaying": "Odkazy lze vytvářet od {{.Tier}} výš",

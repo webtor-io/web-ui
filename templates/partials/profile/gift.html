@@ -4,13 +4,20 @@
          form and the links given; or why there is nothing to give. Dates are
          <time data-localize-date>, profile/gift.js puts them into the
          browser's zone. The form is an async island: link_id is minted at
-         render, so a double click spends one slot. */}}
+         render, so a double click spends one slot. Layout: the approved
+         mockup, docs/friends_pass.md «The giver block». */}}
     {{/* Only this block's own error: the first 13 bytes are "profile.gift.". */}}
     {{ $err := eq (printf "%.13s" $.Data.ErrKey) "profile.gift." }}
-    <div class="w-panel{{ if eq .State "active" }} border-w-pink/30{{ end }}" data-umami-impression="gift-block-shown" data-umami-impression-state="{{ .State }}">
+    {{/* The pink border only while a link can be made: w-panel is unlayered
+         CSS and beats a plain utility, hence the !. */}}
+    {{ $canCreate := and (eq .State "active") (or .Unlimited (gt .Left 0)) }}
+    <div class="w-panel{{ if $canCreate }} !border-w-pink/30{{ end }}" data-umami-impression="gift-block-shown" data-umami-impression-state="{{ .State }}">
         {{ if or (eq .State "below") (eq .State "trial") }}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p class="flex items-center gap-3 text-sm text-w-sub leading-relaxed">{{ template "profile/gift-icon" }}<span>{{ tp $.Lang "profile.gift.below" "Tier" .Tier }}</span></p>
+            <p class="flex items-center gap-3 text-sm text-w-sub leading-relaxed">{{ template "profile/gift-icon" "w-5 h-5" }}<span><strong class="text-w-text">Friends Pass</strong>
+                {{- if eq .State "below" }} {{ tp $.Lang "profile.gift.below" "Tier" .Tier }}
+                {{- else }} {{ tn $.Lang (print "profile.gift.trial." .Unit) .N "Tier" .Tier }}{{ end -}}
+            </span></p>
             {{/* A trial has nothing to change: the first payment opens it. */}}
             {{ if eq .State "below" }}{{ with $.Data.Billing.ManageURL }}
             <a href="{{ . }}" target="_blank" rel="noopener" class="btn btn-soft btn-sm gap-1.5 w-full sm:w-auto shrink-0">
@@ -19,40 +26,65 @@
             {{ end }}{{ end }}
         </div>
         {{ else }}
-        <h2 class="text-[1.15rem] font-bold tracking-tight mb-4 flex items-center gap-2">
-            {{ template "profile/gift-icon" }}
-            Friends Pass
+        <div class="flex items-center gap-2.5 {{ if eq .State "active" }}mb-2{{ else }}mb-4{{ end }}">
+            <h2 class="text-[1.15rem] font-bold tracking-tight flex items-center gap-2">{{ template "profile/gift-icon" "w-4 h-4" }}Friends Pass</h2>
             {{ if eq .State "paused" }}
-            <span class="badge badge-sm bg-warning/10 border-warning/30 text-warning">{{ t $.Lang "profile.gift.paused.badge" }}</span>
+            <span class="badge badge-sm ml-0.5 font-bold bg-w-card/80 border-white/[.035] text-w-sub">{{ t $.Lang "profile.gift.paused.badge" }}</span>
             {{ else }}
-            <span class="badge badge-sm bg-w-pink/10 border-w-pink/30 text-w-pinkL">{{ t $.Lang "profile.gift.new" }}</span>
+            <span class="badge badge-sm bg-w-cyan/10 border-w-cyan/30 text-w-cyan uppercase tracking-wider">{{ t $.Lang "profile.gift.new" }}</span>
             {{ end }}
-        </h2>
+        </div>
         {{ if and $err (ne .State "unavailable") }}<p role="alert" class="text-sm text-error mb-4">{{ tp $.Lang $.Data.ErrKey "Tier" .Tier }}</p>{{ end }}
         {{ if eq .State "active" }}
-        <p class="text-sm text-w-sub leading-relaxed mb-4">{{ tn $.Lang (print "profile.gift.intro." .Unit) .N "Tier" .Tier }}</p>
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-base-200/50 rounded-xl p-4">
-            <p class="font-semibold">
-                {{- if .Unlimited }}{{ t $.Lang "profile.gift.unlimited" }}
-                {{- else if gt .Left 0 }}{{ tp $.Lang "profile.gift.left" "Left" .Left "Limit" .Limit }}
-                {{- else }}{{ tpHTML $.Lang "profile.gift.allSent" "Date" .NextMonthHTML }}{{ end -}}
-            </p>
-            {{ if or .Unlimited (gt .Left 0) }}
-            <form method="post" action="{{ langPath $.Lang "/profile/gift/link" }}" data-async-target="#gift" data-async-push-state="false">
+        <p class="text-sm text-w-muted leading-relaxed max-w-[640px] mb-5">{{ tn $.Lang (print "profile.gift.intro." .Unit) .N "Tier" .Tier }}</p>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between bg-w-bg/55 border border-white/5 rounded-xl p-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+                {{/* One square a link of the month: the sent ones filled, the
+                     rest dashed. Templates have no subtraction, so the dashed
+                     ones (i < Left) come first in the markup and the row is
+                     reversed: the sent ones show first. Past 10 none. */}}
+                {{ if and (not .Unlimited) (le .Limit 10) }}
+                <div class="flex flex-row-reverse gap-1.5" aria-hidden="true" data-gift-squares>
+                    {{ range $i := .Limit }}{{ if lt $i $.Data.GiftGiver.Left }}
+                    <span class="w-8 h-8 rounded-lg border border-dashed border-w-pinkL/55" data-gift-slot="left"></span>
+                    {{ else }}
+                    <span class="w-8 h-8 rounded-lg bg-w-pink/[.18] border border-w-pink/35 text-w-pinkL flex items-center justify-center" data-gift-slot="sent">{{ template "profile/gift-check" "w-4 h-4 stroke-2" }}</span>
+                    {{ end }}{{ end }}
+                </div>
+                {{ end }}
+                <div class="flex-[1_1_8rem]">
+                    {{ if .Unlimited }}
+                    <p class="font-bold">{{ t $.Lang "profile.gift.unlimited" }}</p>
+                    {{ else if gt .Left 0 }}
+                    <p class="font-bold">{{ tp $.Lang "profile.gift.left" "Left" .Left "Limit" .Limit }}</p>
+                    <p class="text-xs text-w-muted">{{ tpHTML $.Lang "profile.gift.leftNext" "Date" .NextMonthHTML }}</p>
+                    {{ else }}
+                    <p class="font-bold">{{ tn $.Lang "profile.gift.allSent" .Limit }}</p>
+                    <p class="text-xs text-w-muted">{{ tpHTML $.Lang "profile.gift.allSentNext" "Date" .NextMonthHTML }}</p>
+                    {{ end }}
+                </div>
+            </div>
+            {{/* shrink-0: beside a wide counter the label would wrap in two. */}}
+            {{ if $canCreate }}
+            <form class="shrink-0" method="post" action="{{ langPath $.Lang "/profile/gift/link" }}" data-async-target="#gift" data-async-push-state="false">
                 <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
                 <input type="hidden" name="link_id" value="{{ .LinkID }}" />
-                <button type="submit" class="btn btn-soft w-full sm:w-auto" data-umami-event="gift-link-create">{{ t $.Lang "profile.gift.create" }}</button>
+                <button type="submit" class="btn btn-soft gap-1.5 w-full sm:w-auto" data-umami-event="gift-link-create">{{ template "profile/gift-link-icon" }}{{ t $.Lang "profile.gift.create" }}</button>
             </form>
+            {{ else }}
+            <button type="button" class="btn btn-soft gap-1.5 w-full sm:w-auto" disabled>{{ template "profile/gift-link-icon" }}{{ t $.Lang "profile.gift.create" }}</button>
             {{ end }}
         </div>
         {{ template "profile/gift-links" $ }}
-        <p class="text-xs text-w-muted leading-relaxed mt-4">{{ t $.Lang "profile.gift.sendHint" }}</p>
-        <p class="text-xs text-w-muted leading-relaxed mt-1">{{ t $.Lang "profile.gift.expiryHint" }}</p>
+        {{/* "Send it": only with a link on screen to send. */}}
+        {{ $copyable := false }}{{ range .Links }}{{ if .URL }}{{ $copyable = true }}{{ end }}{{ end }}
+        {{ if $copyable }}<p class="text-xs text-w-muted leading-relaxed mt-2.5">{{ t $.Lang "profile.gift.sendHint" }}</p>{{ end }}
+        <p class="text-xs text-w-muted leading-relaxed mt-3">{{ t $.Lang "profile.gift.expiryHint" }}</p>
         {{ else if eq .State "paused" }}
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-warning/10 border border-warning/30 rounded-xl p-4">
-            <p class="text-sm text-w-sub leading-relaxed">{{ tp $.Lang "profile.gift.paused.text" "Tier" .Tier }}</p>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-warning/10 border border-warning/30 rounded-xl px-4 py-3">
+            <p class="text-sm text-warning leading-relaxed">{{ tp $.Lang "profile.gift.paused.text" "Tier" .Tier }}</p>
             {{ with $.Data.Billing.ManageURL }}
-            <a href="{{ . }}" target="_blank" rel="noopener" class="btn btn-soft btn-sm gap-1.5 w-full sm:w-auto shrink-0">
+            <a href="{{ . }}" target="_blank" rel="noopener" class="btn btn-sm gap-1.5 w-full sm:w-auto shrink-0 bg-warning/[.12] border-warning/35 text-warning hover:bg-warning/20 hover:border-warning/50">
                 {{ t $.Lang "profile.gift.paused.cta" }}{{ template "profile/gift-out" }}
             </a>
             {{ end }}
@@ -66,36 +98,54 @@
     </div>
 {{ end }}{{ end }}
 
-{{/* The links given (active and paused): a waiting one with its address to
-     copy — none while paused, it cannot be activated until the membership
-     resumes (handlers/gift Giver leaves URL empty) — and its deadline; the
-     others with when. */}}
+{{/* The links given (active and paused), flat rows: a waiting one with its
+     address to copy — none while paused, it cannot be activated until the
+     membership resumes (handlers/gift Giver leaves URL empty) — and its
+     deadline; the others a pill with when, no address: the webhook sends the
+     code only for an active link, and a dead one is no use to the giver.
+     A pill's text sits in one span: daisyUI's badge is a flex box with a gap,
+     which would widen the space before a <time>. badge-sm is a fixed 20 px:
+     h-auto lets a long one wrap inside its border on a narrow phone. */}}
 {{ define "profile/gift-links" }}{{ with $.Data.GiftGiver.Links }}
-    <p class="text-xs font-semibold uppercase tracking-widest text-w-muted mt-6 mb-2">{{ t $.Lang "profile.gift.links" }}</p>
-    <ul class="flex flex-col gap-2">
+    {{ $pill := "badge badge-sm h-auto min-h-5 py-0.5 text-left" }}
+    <div class="flex items-center gap-3 mt-7 mb-1">
+        <p class="text-xs font-semibold uppercase tracking-widest text-w-muted">{{ t $.Lang "profile.gift.links" }}</p>
+        <div class="flex-1 h-px bg-white/[.035]"></div>
+    </div>
+    <ul class="divide-y divide-white/[.035]">
         {{ range . }}
-        {{ if eq .State "active" }}
-        <li class="flex flex-col gap-2 sm:flex-row sm:items-center rounded-xl p-3 bg-w-cyan/5 border border-w-cyan/20">
+        <li class="flex flex-wrap items-center gap-3 py-3">
+            {{ if eq .State "active" }}
             {{ with .URL }}
             {{/* Without navigator.clipboard the URL stays here to copy by hand. */}}
-            <div class="join w-full sm:flex-1 min-w-0">
-                <input readonly aria-label="{{ t $.Lang "profile.gift.links" }}" class="input input-sm bg-base-300 border-w-line join-item w-full font-mono text-xs" value="{{ . }}" />
-                <button type="button" class="btn btn-soft btn-sm join-item" data-gift-copy="{{ . }}" data-copied-text="{{ t $.Lang "profile.gift.copied" }}">{{ t $.Lang "profile.gift.copy" }}</button>
-            </div>
+            <input readonly aria-label="{{ t $.Lang "profile.gift.links" }}" class="flex-[1_1_240px] min-w-0 bg-transparent border-0 p-0 font-mono text-[13px] text-w-text truncate" value="{{ . }}" />
             {{ end }}
-            <span class="text-xs text-w-cyan shrink-0">{{ tpHTML $.Lang "profile.gift.link.active" "Date" .AtHTML }}</span>
+            {{/* The pill and the copy button wrap as a pair, the pill
+                 shrinking first: never the button alone on a line. */}}
+            <div class="flex items-center gap-3">
+                <span class="{{ $pill }} bg-w-cyan/10 border-w-cyan/30 text-w-cyan"><span>{{ tpHTML $.Lang "profile.gift.link.active" "Date" .AtHTML }}</span></span>
+                {{ with .URL }}
+                {{/* profile/gift.js on a copy: cyan, the check, "Copied". */}}
+                <button type="button" class="btn btn-soft btn-sm gap-1.5" data-gift-copy="{{ . }}" data-copied-text="{{ t $.Lang "profile.gift.copied" }}"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>{{ template "profile/gift-check" "w-3.5 h-3.5 hidden" }}<span>{{ t $.Lang "profile.gift.copy" }}</span></button>
+                {{ end }}
+            </div>
+            {{ else if eq .State "redeemed" }}
+            <span class="{{ $pill }} gap-1 bg-success/10 border-success/30 text-success">{{ template "profile/gift-check" "w-3 h-3" }}<span>{{ tpHTML $.Lang "profile.gift.link.redeemed" "Date" .AtHTML }}</span></span>
+            {{ else if eq .State "expired" }}
+            <span class="{{ $pill }} bg-w-card/80 border-white/[.035] text-w-sub"><span>{{ tpHTML $.Lang "profile.gift.link.expired" "Date" .AtHTML }}</span></span>
+            {{ else }}
+            <span class="{{ $pill }} bg-w-card/80 border-white/[.035] text-w-sub">{{ t $.Lang "profile.gift.link.revoked" }}</span>
+            {{ end }}
         </li>
-        {{ else }}
-        <li class="rounded-xl px-3 py-2 bg-base-200/30 border border-w-line/40 text-sm {{ if eq .State "redeemed" }}text-w-sub{{ else }}text-w-muted{{ end }}">
-            {{- if eq .State "redeemed" }}{{ tpHTML $.Lang "profile.gift.link.redeemed" "Date" .AtHTML }}
-            {{- else if eq .State "expired" }}{{ tpHTML $.Lang "profile.gift.link.expired" "Date" .AtHTML }}
-            {{- else }}{{ t $.Lang "profile.gift.link.revoked" }}{{ end -}}
-        </li>
-        {{ end }}
         {{ end }}
     </ul>
 {{ end }}{{ end }}
 
-{{ define "profile/gift-icon" }}<svg class="w-5 h-5 shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>{{ end }}
+{{/* The size classes come from the caller. */}}
+{{ define "profile/gift-icon" }}<svg class="{{ . }} shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>{{ end }}
+
+{{ define "profile/gift-check" }}<svg class="{{ . }} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>{{ end }}
+
+{{ define "profile/gift-link-icon" }}<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>{{ end }}
 
 {{ define "profile/gift-out" }}<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>{{ end }}

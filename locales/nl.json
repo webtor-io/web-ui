@@ -2700,8 +2700,13 @@
         "one": "Geef een vriend {{.Count}} dag {{.Tier}} — zonder kaart en zonder lidmaatschap. Het cadeau werkt voor mensen die webtor nog niet gebruikt hebben. Eén link, één vriend.",
         "other": "Geef een vriend {{.Count}} dagen {{.Tier}} — zonder kaart en zonder lidmaatschap. Het cadeau werkt voor mensen die webtor nog niet gebruikt hebben. Eén link, één vriend."
     },
-    "profile.gift.left": "Nog {{.Left}} van {{.Limit}} over deze maand",
-    "profile.gift.allSent": "Alle cadeaus van deze maand zijn verstuurd. Nieuwe links vanaf {{.Date}}",
+    "profile.gift.left": "Nog {{.Left}} van {{.Limit}} over",
+    "profile.gift.leftNext": "deze maand · nieuwe vanaf {{.Date}}",
+    "profile.gift.allSent": {
+        "one": "Je {{.Count}} cadeau van deze maand is verstuurd",
+        "other": "Alle {{.Count}} cadeaus van deze maand zijn verstuurd"
+    },
+    "profile.gift.allSentNext": "Nieuwe links vanaf {{.Date}}",
     "profile.gift.unlimited": "Geen limiet: testaccount",
     "profile.gift.create": "Link maken",
     "profile.gift.links": "Je links",
@@ -2712,12 +2717,20 @@
     "profile.gift.copy": "Kopiëren",
     "profile.gift.copied": "Gekopieerd",
     "profile.gift.sendHint": "Stuur hem naar een vriend via een willekeurige messenger. De link werkt één keer.",
-    "profile.gift.expiryHint": "Een link is 30 dagen geldig. Een ongebruikte telt toch mee als cadeau van zijn maand.",
+    "profile.gift.expiryHint": "Een link is 30 dagen geldig. Het cadeau telt als verstuurd zodra de link is gemaakt, ook als je vriend hem nooit gebruikt.",
     "profile.gift.paused.badge": "Gepauzeerd",
     "profile.gift.paused.text": "Cadeaus werken zolang je een actief lidmaatschap {{.Tier}} of hoger hebt. Dat heb je nu niet: er komen geen nieuwe links bij, en de links die je verstuurd hebt werken pas weer als je lidmaatschap verdergaat.",
     "profile.gift.paused.cta": "Lidmaatschap op Patreon",
-    "profile.gift.below": "Friends Pass — cadeaus voor vrienden — is beschikbaar vanaf {{.Tier}}",
+    "profile.gift.below": "— cadeaus voor vrienden — is beschikbaar vanaf {{.Tier}}.",
     "profile.gift.below.cta": "Abonnement wijzigen op Patreon",
+    "profile.gift.trial.weeks": {
+        "one": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} week {{.Tier}} cadeau geven.",
+        "other": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} weken {{.Tier}} cadeau geven."
+    },
+    "profile.gift.trial.days": {
+        "one": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} dag {{.Tier}} cadeau geven.",
+        "other": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} dagen {{.Tier}} cadeau geven."
+    },
     "profile.gift.unavailable": "Friends Pass is tijdelijk niet beschikbaar — probeer het later opnieuw",
     "profile.gift.refused.limit": "Geen links meer over deze maand",
     "profile.gift.refused.notPaying": "Links maken kan vanaf {{.Tier}}",

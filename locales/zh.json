@@ -2668,8 +2668,12 @@
     "profile.gift.intro.days": {
         "other": "送朋友 {{.Count}} 天的 {{.Tier}} 套餐——无需银行卡，也无需订阅。礼物只对还没用过 webtor 的人有效。一个链接，送一位朋友。"
     },
-    "profile.gift.left": "本月还剩 {{.Left}} / {{.Limit}} 个",
-    "profile.gift.allSent": "本月的礼物已全部送出。新链接将于 {{.Date}} 起可用",
+    "profile.gift.left": "还剩 {{.Left}} / {{.Limit}} 个",
+    "profile.gift.leftNext": "本月 · 新链接将于 {{.Date}} 起可用",
+    "profile.gift.allSent": {
+        "other": "本月的 {{.Count}} 份礼物已全部送出"
+    },
+    "profile.gift.allSentNext": "新链接将于 {{.Date}} 起可用",
     "profile.gift.unlimited": "无限制：测试账号",
     "profile.gift.create": "创建链接",
     "profile.gift.links": "你的链接",
@@ -2680,12 +2684,18 @@
     "profile.gift.copy": "复制",
     "profile.gift.copied": "已复制",
     "profile.gift.sendHint": "用任意聊天应用发给朋友。链接只能使用一次。",
-    "profile.gift.expiryHint": "链接有效期为 30 天。即使未被使用，也会计入创建当月的礼物数量。",
+    "profile.gift.expiryHint": "链接有效期为 30 天。链接一经创建即计为已送出的礼物，即使朋友没有使用。",
     "profile.gift.paused.badge": "已暂停",
     "profile.gift.paused.text": "只有当你的 {{.Tier}} 或更高等级的订阅有效时，礼物才能使用。你现在没有有效订阅：无法创建新链接，已发给朋友的链接也要等订阅恢复后才能使用。",
     "profile.gift.paused.cta": "Patreon 订阅",
-    "profile.gift.below": "Friends Pass（送给朋友的礼物）适用于 {{.Tier}} 及以上套餐",
+    "profile.gift.below": "是送给朋友的礼物，适用于 {{.Tier}} 及以上套餐。",
     "profile.gift.below.cta": "在 Patreon 更换套餐",
+    "profile.gift.trial.weeks": {
+        "other": "将在首次付款后开放：你可以送朋友 {{.Count}} 周的 {{.Tier}} 套餐。"
+    },
+    "profile.gift.trial.days": {
+        "other": "将在首次付款后开放：你可以送朋友 {{.Count}} 天的 {{.Tier}} 套餐。"
+    },
     "profile.gift.unavailable": "Friends Pass 暂时不可用，请稍后再试",
     "profile.gift.refused.limit": "本月的链接已用完",
     "profile.gift.refused.notPaying": "{{.Tier}} 及以上套餐才能创建链接",

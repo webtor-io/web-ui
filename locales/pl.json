@@ -2764,8 +2764,15 @@
         "many": "Podaruj znajomemu {{.Count}} dni {{.Tier}} — bez karty i subskrypcji. Prezent działa dla osób, które jeszcze nie korzystały z webtor. Jeden link — jeden znajomy.",
         "other": "Podaruj znajomemu {{.Count}} dnia {{.Tier}} — bez karty i subskrypcji. Prezent działa dla osób, które jeszcze nie korzystały z webtor. Jeden link — jeden znajomy."
     },
-    "profile.gift.left": "Zostało {{.Left}} z {{.Limit}} w tym miesiącu",
-    "profile.gift.allSent": "Wszystkie prezenty w tym miesiącu są wysłane. Nowe linki od {{.Date}}",
+    "profile.gift.left": "Zostało {{.Left}} z {{.Limit}}",
+    "profile.gift.leftNext": "w tym miesiącu · nowe od {{.Date}}",
+    "profile.gift.allSent": {
+        "one": "Wysłano {{.Count}} prezent z tego miesiąca",
+        "few": "Wysłano wszystkie {{.Count}} prezenty z tego miesiąca",
+        "many": "Wysłano wszystkie {{.Count}} prezentów z tego miesiąca",
+        "other": "Wysłano wszystkie {{.Count}} prezentu z tego miesiąca"
+    },
+    "profile.gift.allSentNext": "Nowe linki od {{.Date}}",
     "profile.gift.unlimited": "Bez limitu: konto testowe",
     "profile.gift.create": "Utwórz link",
     "profile.gift.links": "Twoje linki",
@@ -2776,12 +2783,24 @@
     "profile.gift.copy": "Kopiuj",
     "profile.gift.copied": "Skopiowano",
     "profile.gift.sendHint": "Wyślij go znajomemu w dowolnym komunikatorze. Link zadziała tylko raz.",
-    "profile.gift.expiryHint": "Link jest ważny 30 dni. Niewykorzystany i tak liczy się jako prezent swojego miesiąca.",
+    "profile.gift.expiryHint": "Link jest ważny 30 dni. Prezent liczy się jako wysłany od chwili utworzenia linku, nawet jeśli znajomy z niego nie skorzysta.",
     "profile.gift.paused.badge": "Wstrzymane",
     "profile.gift.paused.text": "Prezenty działają, dopóki masz aktywną subskrypcję {{.Tier}} lub wyższą. Teraz jej nie masz: nowe linki nie powstają, a te wysłane znajomym nie zadziałają, dopóki subskrypcja nie zostanie wznowiona.",
     "profile.gift.paused.cta": "Subskrypcja w Patreonie",
-    "profile.gift.below": "Friends Pass — prezenty dla znajomych — jest dostępny od {{.Tier}} wzwyż",
+    "profile.gift.below": "— prezenty dla znajomych — jest dostępny od {{.Tier}} wzwyż.",
     "profile.gift.below.cta": "Zmień plan w Patreonie",
+    "profile.gift.trial.weeks": {
+        "one": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tydzień {{.Tier}}.",
+        "few": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodnie {{.Tier}}.",
+        "many": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodni {{.Tier}}.",
+        "other": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodnia {{.Tier}}."
+    },
+    "profile.gift.trial.days": {
+        "one": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dzień {{.Tier}}.",
+        "few": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dni {{.Tier}}.",
+        "many": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dni {{.Tier}}.",
+        "other": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dnia {{.Tier}}."
+    },
     "profile.gift.unavailable": "Friends Pass jest chwilowo niedostępny — spróbuj później",
     "profile.gift.refused.limit": "Linki na ten miesiąc się skończyły",
     "profile.gift.refused.notPaying": "Linki można tworzyć od {{.Tier}} wzwyż",

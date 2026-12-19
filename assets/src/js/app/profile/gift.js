@@ -1,6 +1,7 @@
 import av from '../../lib/av';
 import { localizeDates } from '../../lib/localDate';
 import { trackImpressions } from '../../lib/impression';
+import { markCopied } from '../../lib/giftCopied';
 
 // The Friends Pass giver block (partials/profile/gift.html): dates into the
 // viewer's zone, gift-block-shown, and the copy buttons. "Copied" comes from
@@ -18,7 +19,7 @@ av(function () {
             } catch (e) {
                 return;
             }
-            btn.textContent = btn.dataset.copiedText;
+            markCopied(btn);
             if (window.umami) window.umami.track('gift-link-copy');
         });
     }

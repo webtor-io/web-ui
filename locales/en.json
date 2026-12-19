@@ -2976,9 +2976,17 @@
         "other": "Give a friend {{.Count}} days of {{.Tier}} — no card, no subscription. The gift works for people new to webtor. One link, one friend."
     },
     "@profile.gift.intro.days": "The whole sentence with the gift term. {{.Count}} is weeks (the .weeks key) or days (the .days key); {{.Tier}} is a plan name (Silver), never translated. Use the accusative where the language has one (\"1 неделю\"). The sentence does not agree with the number or gender of the unit anywhere else — write each plural form whole. Keep U+00A0 between the number and the word.",
-    "profile.gift.left": "{{.Left}} of {{.Limit}} left this month",
-    "profile.gift.allSent": "All of this month's gifts are sent. New links from {{.Date}}",
-    "@profile.gift.allSent": "{{.Date}} is a localized date (or date and time) rendered by the browser; no full stop right after it.",
+    "profile.gift.left": "{{.Left}} of {{.Limit}} left",
+    "@profile.gift.left": "Bold, the counter of the month. Under it .leftNext says \"this month\" and when new links come; do not repeat it here.",
+    "profile.gift.leftNext": "this month · new ones from {{.Date}}",
+    "@profile.gift.leftNext": "Muted line under .left: \"this month · new ones from <date>\". {{.Date}} is a localized date and time rendered by the browser; no full stop right after it. Not a month name: no locale gets the case right.",
+    "profile.gift.allSent": {
+        "one": "Your {{.Count}} gift for this month is sent",
+        "other": "All {{.Count}} gifts for this month are sent"
+    },
+    "@profile.gift.allSent": "{{.Count}} is the monthly limit (3, 5): every link of this month is made. Keep U+00A0 between the number and the word.",
+    "profile.gift.allSentNext": "New links from {{.Date}}",
+    "@profile.gift.allSentNext": "Muted line under .allSent. {{.Date}} is a localized date and time rendered by the browser; no full stop right after it.",
     "profile.gift.unlimited": "No limit: test account",
     "profile.gift.create": "Create a link",
     "profile.gift.links": "Your links",
@@ -2992,12 +3000,24 @@
     "profile.gift.copy": "Copy",
     "profile.gift.copied": "Copied",
     "profile.gift.sendHint": "Send it to a friend in any messenger. The link works once.",
-    "profile.gift.expiryHint": "A link is valid for 30 days. An unused one still counts toward its month.",
+    "profile.gift.expiryHint": "A link works for 30 days. The gift counts as sent once the link is created, even if your friend never uses it.",
+    "@profile.gift.expiryHint": "The rule: a link counts as this month's gift the moment it is created, used or not.",
     "profile.gift.paused.badge": "Paused",
     "profile.gift.paused.text": "Gifts work while you have an active {{.Tier}} or higher membership. You don't have one now: no new links, and the ones you sent won't work until your membership resumes.",
     "profile.gift.paused.cta": "Membership on Patreon",
-    "profile.gift.below": "Friends Pass — gifts for friends — is available on {{.Tier}} and higher",
+    "profile.gift.below": "— gifts for friends — is available on {{.Tier}} and higher.",
+    "@profile.gift.below": "Follows the bold brand \"Friends Pass\" (in the template, not here): the rest of the sentence. {{.Tier}} is a plan name, never translated.",
     "profile.gift.below.cta": "Change tier on Patreon",
+    "profile.gift.trial.weeks": {
+        "one": "unlocks after your first payment: you'll be able to give friends {{.Count}} week of {{.Tier}}.",
+        "other": "unlocks after your first payment: you'll be able to give friends {{.Count}} weeks of {{.Tier}}."
+    },
+    "@profile.gift.trial.weeks": "Follows the bold brand \"Friends Pass\" (in the template, not here): the rest of the sentence. {{.Count}} is weeks (.weeks) or days (.days); {{.Tier}} is a plan name, never translated. Keep U+00A0 between the number and the word.",
+    "profile.gift.trial.days": {
+        "one": "unlocks after your first payment: you'll be able to give friends {{.Count}} day of {{.Tier}}.",
+        "other": "unlocks after your first payment: you'll be able to give friends {{.Count}} days of {{.Tier}}."
+    },
+    "@profile.gift.trial.days": "Follows the bold brand \"Friends Pass\" (in the template, not here): the rest of the sentence. {{.Count}} is weeks (.weeks) or days (.days); {{.Tier}} is a plan name, never translated. Keep U+00A0 between the number and the word.",
     "profile.gift.unavailable": "Friends Pass is temporarily unavailable — try again later",
     "profile.gift.refused.limit": "No links left this month",
     "profile.gift.refused.notPaying": "Links can be created on {{.Tier}} and higher",

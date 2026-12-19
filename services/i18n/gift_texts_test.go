@@ -14,7 +14,7 @@ import (
 func TestGiftTermPhrasesRenderInEveryLocale(t *testing.T) {
 	h := NewHelper(New(os.DirFS("../../locales")))
 	for _, lang := range SupportedLangs {
-		for _, p := range []string{"gift.announce", "gift.title", "gift.confirm", "profile.gift.intro"} {
+		for _, p := range []string{"gift.announce", "gift.title", "gift.confirm", "profile.gift.intro", "profile.gift.trial"} {
 			for _, c := range []struct {
 				unit string
 				n    int
