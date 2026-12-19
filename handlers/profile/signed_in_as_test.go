@@ -87,8 +87,8 @@ func TestProfileSaysUploadsStayAfterTheGift(t *testing.T) {
 	if out := view("ru", &auth.User{}, &Data{GiftUploadsOver: true}); !strings.Contains(out, over) {
 		t.Errorf("GiftUploadsOver: the line is missing:\n%s", out)
 	}
-	if out := view("ru", &auth.User{}, &Data{}); strings.Contains(out, over) {
-		t.Errorf("no GiftUploadsOver: the line must not render")
+	if out := view("ru", &auth.User{}, &Data{}); strings.Contains(out, over) || strings.Contains(out, "-mt-3") {
+		t.Errorf("no quota, no GiftUploadsOver: neither the line nor its wrapper must render:\n%s", out)
 	}
 }
 
