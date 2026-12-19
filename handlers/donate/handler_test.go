@@ -280,6 +280,13 @@ func TestBuildCardsIgnoresCodeDiscounts(t *testing.T) {
 	assertNoSale(t, "code", buildCards(onSale(catalog(prodPrices()...), code), true, true, today))
 }
 
+// Only the provider's checkout applies the sale; crypto charges the full
+// annual price. A card whose Join is not that checkout (Patreon off: the
+// crypto Join alone) shows no sale, and the badge does not promise one.
+func TestBuildCardsSaleNeedsPatreon(t *testing.T) {
+	assertNoSale(t, "patreon off", buildCards(onSale(catalog(prodPrices()...), annualSale()), false, true, today))
+}
+
 // This release sells the annual sale only: one on the first month changes
 // nothing on the cards.
 func TestBuildCardsMonthlySaleIgnored(t *testing.T) {

@@ -350,7 +350,10 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool, now time.Time) *donat
 			card.HasAnnual = true
 			card.AnnualPerMonthUSD = fmtUSD(p.AmountUSD / 12)
 			card.AnnualTotalUSD = fmtUSD(p.AmountUSD)
-			if sale != nil {
+			// Only a card whose Join is the provider's annual checkout: the
+			// sale is applied there and nowhere else (crypto charges the
+			// full price), so without that link there is no sale to show.
+			if sale != nil && card.PatreonYearURL != "" {
 				// In cents, so $18 at 40% is $10.80 and $0.90 a month.
 				total := math.Round(math.Round(p.AmountUSD*100) * float64(100-sale.PercentOff) / 100)
 				card.AnnualSaleTotalUSD = fmtUSD(total / 100)

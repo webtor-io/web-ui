@@ -242,8 +242,13 @@ func (s *Service) Discount(now time.Time) *payments.Discount {
 }
 
 // Sale is the live first-year sale (payments.Catalog.Sale), nil when there is
-// none or no catalog. Discount never returns it: a sale has no code to hand out.
+// none, no catalog, or no checkout: only the provider's checkout applies it,
+// so without one nothing on the site can sell it. Discount never returns it:
+// a sale has no code to hand out.
 func (s *Service) Sale(now time.Time) *payments.Discount {
+	if s == nil || s.checkout == nil {
+		return nil
+	}
 	return s.Catalog().Sale(now, 365)
 }
 

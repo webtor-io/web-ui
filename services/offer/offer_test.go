@@ -451,4 +451,9 @@ func TestServiceSale(t *testing.T) {
 	if got := New(nil, checkoutAll).Sale(now); got != nil {
 		t.Errorf("no webhook: got %+v", got)
 	}
+	// Only the provider's checkout applies a sale: without one (USE_PATREON
+	// off) the site has nothing that sells it.
+	if got := loaded(c, nil).Sale(now); got != nil {
+		t.Errorf("no checkout: got %+v", got)
+	}
 }

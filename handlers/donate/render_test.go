@@ -224,6 +224,20 @@ func TestDonateRenderSale(t *testing.T) {
 		}
 	}
 
+	// Crypto charges the full annual price: under the sale price its link
+	// says so.
+	if !strings.Contains(out, "или оплатить криптой · $45 одним платежом за год") {
+		t.Error("sale: the crypto link does not name the full annual price")
+	}
+	// A fixed price box, so the toggle never moves the Join buttons; the
+	// sale's lines need more of it in the tablet grid. "/ month" wraps whole.
+	if !strings.Contains(out, `<div class="h-22 md:max-lg:h-28">`) || strings.Contains(out, "min-h-[4.5rem]") {
+		t.Error("sale: the price box is not a fixed h-22 md:max-lg:h-28")
+	}
+	if !strings.Contains(out, `<span class="text-sm text-w-sub whitespace-nowrap">/ месяц</span>`) {
+		t.Error("sale: the annual \"/ month\" may break apart")
+	}
+
 	out = renderDonate(t, "ru", catalog(prodPrices()...), nil, true)
 	for _, s := range sale {
 		if strings.Contains(out, s) {
@@ -232,5 +246,11 @@ func TestDonateRenderSale(t *testing.T) {
 	}
 	if !strings.Contains(out, "Скидка 25%") {
 		t.Error("no sale: the regular saving badge is missing")
+	}
+	if !strings.Contains(out, `<div class="h-[4.5rem]">`) {
+		t.Error("no sale: the price box is not the fixed h-[4.5rem]")
+	}
+	if strings.Contains(out, "или оплатить криптой ·") {
+		t.Error("no sale: the crypto link names a price")
 	}
 }
