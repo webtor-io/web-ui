@@ -2864,7 +2864,7 @@
     "gift.refused.self.title": "Tohle je tvůj vlastní odkaz",
     "gift.refused.self.text": "Pošli ho příteli — zafunguje u někoho, kdo webtor ještě nepoužíval.",
     "gift.refused.unavailable.title": "Dárky jsou dočasně nedostupné",
-    "gift.refused.unavailable.text": "Zkus to později — odkaz dál platí.",
+    "gift.refused.unavailable.text": "Otevři odkaz později znovu.",
     "gift.og.imageAlt": "Friends Pass — dárek na webtor.io",
     "gift.signInCard.intro": "Po přihlášení se vrátíš na stránku dárku a aktivuješ ho jedním kliknutím. Hodí se kterákoli možnost níže, karta není potřeba."
 }

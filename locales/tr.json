@@ -2786,7 +2786,7 @@
     "gift.refused.self.title": "Bu senin kendi bağlantın",
     "gift.refused.self.text": "Bir arkadaşına gönder — webtor'a ilk kez gelen biri için çalışır.",
     "gift.refused.unavailable.title": "Hediyeler geçici olarak kullanılamıyor",
-    "gift.refused.unavailable.text": "Daha sonra tekrar dene — bağlantı hâlâ geçerli.",
+    "gift.refused.unavailable.text": "Bağlantıyı daha sonra tekrar aç.",
     "gift.og.imageAlt": "Friends Pass — webtor.io'da bir hediye",
     "gift.signInCard.intro": "Giriş yaptıktan sonra hediye sayfasına geri döner ve tek tıkla etkinleştirirsin. Aşağıdaki seçeneklerin hepsi olur, kart gerekmez."
 }

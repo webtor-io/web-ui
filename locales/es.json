@@ -2797,7 +2797,7 @@
     "gift.refused.self.title": "Este es tu propio enlace",
     "gift.refused.self.text": "Envíaselo a un amigo — funciona para quien llega por primera vez a webtor.",
     "gift.refused.unavailable.title": "Los regalos no están disponibles por ahora",
-    "gift.refused.unavailable.text": "Inténtalo más tarde — el enlace sigue siendo válido.",
+    "gift.refused.unavailable.text": "Vuelve a abrir el enlace más tarde.",
     "gift.og.imageAlt": "Friends Pass — un regalo en webtor.io",
     "gift.signInCard.intro": "Después de iniciar sesión volverás a la página del regalo y lo activarás con un clic. Sirve cualquier opción de abajo, no hace falta tarjeta."
 }
