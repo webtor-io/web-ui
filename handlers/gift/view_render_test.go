@@ -21,7 +21,10 @@ import (
 	"github.com/webtor-io/web-ui/services/web"
 )
 
-var unresolvedKey = regexp.MustCompile(`gift\.[a-z]`)
+var (
+	unresolvedKey       = regexp.MustCompile(`gift\.[a-z]`)
+	spaceAfterFullWidth = regexp.MustCompile(`[。：，！？；] `)
+)
 
 // giftView is the real templates/views/gift/get.html with the real locales,
 // under a head that puts its blocks where the layout does: <title> (RCDATA)
@@ -119,8 +122,9 @@ func TestGiftViewRendersInEveryLocale(t *testing.T) {
 			if strings.Contains(out, "</time>.") || strings.Contains(out, "</time>。") {
 				t.Errorf("%s %s: a full stop right after a date", lang, name)
 			}
-			// One main button per screen, pink and full width (spec FP-08 B2).
-			const mainBtn = `class="btn btn-pink btn-lg w-full"`
+			// One main button per screen, pink and full width (spec FP-08 B2),
+			// its label 1rem as the mockup's .btn-lg, not daisyUI's 1.125rem.
+			const mainBtn = `class="btn btn-pink btn-lg w-full text-base"`
 			var wants []string
 			switch p.View {
 			case "anon":
@@ -249,7 +253,7 @@ func TestGiftRefusalsToTheMockup(t *testing.T) {
 	}
 	trialBtn := func(lang string) string {
 		href, _ := offer.TrialURL(lang, offer.FromFriendsPassRefused, trial)
-		return `<a href="` + href + `" class="btn btn-pink btn-lg w-full">` + esc(h.Tn(lang, "donate.patreon.trial", 7, "Tier", "Silver")) + `</a>`
+		return `<a href="` + href + `" class="btn btn-pink btn-lg w-full text-base">` + esc(h.Tn(lang, "donate.patreon.trial", 7, "Tier", "Silver")) + `</a>`
 	}
 	cases := []struct {
 		reason, tone, icon string
@@ -296,11 +300,15 @@ func TestGiftRefusalsToTheMockup(t *testing.T) {
 		}
 
 		// "Not new" leads into the trial with the plan's name, never a
-		// literal one.
+		// literal one: one paragraph, one string, so each locale joins its
+		// own sentences (zh with no space after 。).
 		out := render(lang, refused("not_new", "active"), free)
-		intro := esc(h.Tp(lang, "gift.refused.notNew.text")) + " " + esc(h.Tp(lang, "gift.refused.notNew.trial", "Tier", "Silver"))
+		intro := `<p class="text-sm text-w-sub leading-relaxed">` + esc(h.Tp(lang, "gift.refused.notNew.textTrial", "Tier", "Silver")) + `</p>`
 		if !strings.Contains(out, intro) {
 			t.Errorf("%s not_new: no %q", lang, intro)
+		}
+		if m := spaceAfterFullWidth.FindString(out); m != "" {
+			t.Errorf("%s not_new: a space after full-width punctuation %q", lang, m)
 		}
 		// Where the site would not offer this visitor the trial — paying,
 		// no claims to tell, a promo plan without a trial, nothing on

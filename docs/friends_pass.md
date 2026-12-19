@@ -63,8 +63,9 @@ never 404.
   asking user is the success screen again ("already yours"), by someone else
   `used`; `expired` is `expired`; `revoked` is `not_found`. A signed-in
   visitor's peek carries what redeem checks — `user_id`, the email verbatim,
-  `patreon_user_id`, `account_first_seen_at` (empty ones left out, so an
-  anonymous peek is the code alone) — and for an `active` link the webhook
+  `patreon_user_id`, `account_first_seen_at` (empty ones left out but
+  `user_id`, so an anonymous peek is the code and an empty `user_id`) — and
+  for an `active` link the webhook
   answers `refusal`, what redeem would refuse this visitor (`self`, `not_new`,
   `already_received`, `patreon_history`, `has_tier`; never
   `giver_not_paying`, which peek does not reveal). A `refusal` is that
@@ -72,7 +73,9 @@ never 404.
   be refused (`gift-page-shown` state `active`). It is advisory: redeem checks
   again. The first sighting unreadable (SuperTokens) is a Warn and a peek
   without it, so the webhook answers no `refusal` and the page is the
-  confirmation.
+  confirmation. A core that hangs fails the lookup after 5 s: every call to
+  the SuperTokens core has that bound (`coreTimeout`, set in `auth.Init`;
+  the SDK's own client has none).
 - `POST /gift/:code` (CSRF) — `/pass/redeem` (10 s), then `claims.Refresh`
   and, when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
   success screen and the next request already see the tier and its Vault
@@ -122,7 +125,9 @@ block's copy button (`lib/giftCopied.js` `wireCopies`, from
 (`page.LinkURL`, set only for `self`), the address as text without JS; for
 `notNew`, the promo plan's trial (`donate.patreon.trial`, the plan's own
 tier and days) to `/trial?from=friends-pass-refused` as the screen's main
-button, after a sentence naming the plan — only where the site would offer
+button, after a sentence naming the plan (`gift.refused.notNew.textTrial`:
+the refusal's text and that sentence as one string, so each language joins
+them its own way, zh with no space after 。) — only where the site would offer
 this visitor the trial at all (the promo banner's rule: not paying,
 `isPaid`) and the checkout can start one (`trialURL`); otherwise, and for
 the rest, "Home". Umami
@@ -132,15 +137,16 @@ the one a redeem answer implies, or `not_found`/`unavailable`) and
 
 The page follows the owner's mockup (19.12, «GiftAnon», «GiftConfirm»,
 «GiftSuccess»). Each screen has one main button, `btn btn-pink btn-lg
-w-full` — sign in (anon), activate (confirm), "Watch torrents" to the home
+w-full text-base` (a 1rem label, as the mockup's `.btn-lg`; daisyUI's is
+1.125rem) — sign in (anon), activate (confirm), "Watch torrents" to the home
 page (success, then "Open profile" `btn-soft`) — and the profile stays
 without pink. The anon heading starts the page, no badge above it
 (`docs/uikit.html`), with the tier in the brand gradient: the H1 alone, the
 `<title>`/`og:title` copy is text. The confirmation names the tier and its
 end date as if redeemed now (today + the link's days, a date in the
-browser's zone, `EndsHTML`) and the address, which wraps at its hyphens only
-when it is wider than the card. Every /gift view sits 144 px from the top on
-desktop, as the mockup's.
+browser's zone, `EndsHTML`) and the address, kept whole while it fits and
+broken anywhere only when wider than the card. Every /gift view sits 144 px
+from the top on desktop, as the mockup's.
 
 ## The giver block
 

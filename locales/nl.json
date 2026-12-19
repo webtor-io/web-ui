@@ -2308,8 +2308,8 @@
     "donate.or": "of",
     "donate.crypto.title": "Betalen met crypto",
     "donate.patreon.trial": {
-        "one": "{{.Count}} dag gratis op {{.Tier}}",
-        "other": "{{.Count}} dagen gratis op {{.Tier}}"
+        "one": "{{.Count}} dag gratis op {{.Tier}}",
+        "other": "{{.Count}} dagen gratis op {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "Start {{.Count}} dag gratis",
@@ -2778,7 +2778,7 @@
     "gift.refused.expired.text": "Cadeaulinks zijn 30 dagen geldig. Vraag je vriend om een nieuwe.",
     "gift.refused.notNew.title": "Het cadeau is voor nieuwe accounts",
     "gift.refused.notNew.text": "Je account bestond al voordat je vriend de link stuurde. Friends Pass is voor mensen die nieuw zijn op webtor.",
-    "gift.refused.notNew.trial": "Je kunt {{.Tier}} ook anders proberen:",
+    "gift.refused.notNew.textTrial": "Je account bestond al voordat je vriend de link stuurde. Friends Pass is voor mensen die nieuw zijn op webtor. Je kunt {{.Tier}} ook anders proberen:",
     "gift.refused.alreadyReceived.title": "Je hebt al een cadeau gehad",
     "gift.refused.alreadyReceived.text": "Friends Pass kun je één keer per e-mailadres ontvangen.",
     "gift.refused.history.title": "Je hebt of had een lidmaatschap",

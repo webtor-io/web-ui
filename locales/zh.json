@@ -2285,7 +2285,7 @@
     "donate.or": "或",
     "donate.crypto.title": "使用加密货币付款",
     "donate.patreon.trial": {
-        "other": "{{.Tier}} 免费试用 {{.Count}} 天"
+        "other": "{{.Tier}} 免费试用 {{.Count}} 天"
     },
     "donate.patreon.trialBanner": {
         "other": "开始 {{.Count}} 天免费试用"
@@ -2739,7 +2739,7 @@
     "gift.refused.expired.text": "礼物链接的有效期为 30 天。请让朋友再发一个新链接。",
     "gift.refused.notNew.title": "礼物仅限新账号",
     "gift.refused.notNew.text": "你的账号在朋友发送链接之前就已存在。Friends Pass 仅限首次使用 webtor 的人。",
-    "gift.refused.notNew.trial": "也可以通过其他方式试用 {{.Tier}}：",
+    "gift.refused.notNew.textTrial": "你的账号在朋友发送链接之前就已存在。Friends Pass 仅限首次使用 webtor 的人。也可以通过其他方式试用 {{.Tier}}：",
     "gift.refused.alreadyReceived.title": "你已经领取过礼物",
     "gift.refused.alreadyReceived.text": "每个邮箱只能领取一次 Friends Pass。",
     "gift.refused.history.title": "你现在或曾经有过订阅",

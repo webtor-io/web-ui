@@ -43,11 +43,12 @@ func TestGiftTermPhrasesRenderInEveryLocale(t *testing.T) {
 }
 
 // U+00A0 after every number in the Friends Pass texts: the term never breaks.
+// donate.patreon.trial is the main button of the "not new" refusal on /gift.
 func TestGiftTextsKeepNumbersWithTheirWords(t *testing.T) {
 	split := regexp.MustCompile(`(\d|\{\{\.Count\}\}) \p{L}`)
 	for lang, msgs := range localeFiles(t) {
 		for k, v := range msgs {
-			if (strings.HasPrefix(k, "gift.") || strings.HasPrefix(k, "profile.gift.")) && split.MatchString(v) {
+			if (strings.HasPrefix(k, "gift.") || strings.HasPrefix(k, "profile.gift.") || k == "donate.patreon.trial") && split.MatchString(v) {
 				t.Errorf("%s %s: %q", lang, k, v)
 			}
 		}

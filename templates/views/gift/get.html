@@ -67,14 +67,14 @@
                 <p class="text-xs font-semibold uppercase tracking-widest text-w-muted">{{ t $.Lang "gift.includes" }}</p>
                 <div class="flex-1 h-px bg-w-line/50"></div>
             </div>
-            <ul class="flex flex-col gap-3.5 text-[0.9375rem] text-w-text leading-snug">
+            <ul class="flex flex-col gap-3.5 text-[0.9375rem] text-w-text">
                 {{ range . }}<li>{{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}</li>{{ end }}
             </ul>
         </div>
         {{ end }}
         {{/* A GET, not a form: a messenger's browser may have no session for
              a CSRF token. /login comes back here, now the confirmation. */}}
-        <a href="{{ langPath $.Lang (print "/gift/" $d.Code) }}?sign-in=1" class="btn btn-pink btn-lg w-full">{{ t $.Lang "gift.signIn" }}</a>
+        <a href="{{ langPath $.Lang (print "/gift/" $d.Code) }}?sign-in=1" class="btn btn-pink btn-lg w-full text-base">{{ t $.Lang "gift.signIn" }}</a>
         <p class="text-[0.8125rem] text-w-muted text-center text-balance leading-relaxed mt-4">{{ tpHTML $.Lang "gift.anonNote" "Date" $d.ExpiresHTML }}</p>
     </div>
     {{ else if eq $d.View "confirm" }}
@@ -85,12 +85,12 @@
             <p class="text-sm text-w-sub leading-relaxed mb-4">{{ tpHTML $.Lang "gift.confirm.text" "Tier" $d.Tier "Date" $d.EndsHTML "Email" $d.EmailHTML }}</p>
             {{ with $d.Benefits }}
             <div class="flex flex-wrap gap-2 mb-6">
-                {{ range . }}<span class="badge badge-sm h-auto py-0.5 bg-base-300/80 border-w-line/50 text-w-sub">{{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}</span>{{ end }}
+                {{ range . }}<span class="badge badge-sm h-auto bg-base-300/80 border-w-line/50 text-w-sub">{{ tp $.Lang .Key "Rate" .Rate "VP" .VP "TB" .TB }}</span>{{ end }}
             </div>
             {{ end }}
             <form method="post" action="{{ langPath $.Lang (print "/gift/" $d.Code) }}">
                 <input type="hidden" name="_csrf" value="{{ $.CSRF }}">
-                <button type="submit" class="btn btn-pink btn-lg w-full" data-umami-event="gift-activate">{{ t $.Lang "gift.confirm.submit" }}</button>
+                <button type="submit" class="btn btn-pink btn-lg w-full text-base" data-umami-event="gift-activate">{{ t $.Lang "gift.confirm.submit" }}</button>
             </form>
             <div class="text-center mt-4">
                 <a href="{{ langPath $.Lang "/" }}" class="text-sm text-w-muted hover:text-w-sub link link-hover">{{ t $.Lang "gift.confirm.cancel" }}</a>
@@ -111,7 +111,7 @@
             <p class="text-[0.8125rem] text-w-muted leading-relaxed mb-7">{{ t $.Lang "gift.success.reminder" }}</p>
             {{ end }}
             <div class="flex flex-col gap-3">
-                <a href="{{ langPath $.Lang "/" }}" class="btn btn-pink btn-lg w-full">{{ t $.Lang "gift.watch" }}</a>
+                <a href="{{ langPath $.Lang "/" }}" class="btn btn-pink btn-lg w-full text-base">{{ t $.Lang "gift.watch" }}</a>
                 <a href="{{ langPath $.Lang "/profile" }}" class="btn btn-soft w-full">{{ t $.Lang "gift.profile" }}</a>
             </div>
         </div>
@@ -140,10 +140,10 @@
             {{- $o := promoOffer }}{{ $trial := "" }}
             {{- if and (eq $g "notNew") (not ($.Claims | isPaid)) }}{{ $trial = trialURL $.Lang "friends-pass-refused" $o }}{{ end }}
             <h1 class="text-[1.1rem] font-bold tracking-[-0.02em]">{{ template "gift/heading" . }}</h1>
-            <p class="text-sm text-w-sub leading-relaxed">{{ template "gift/lead" . }}{{ if $trial }} {{ tp $.Lang "gift.refused.notNew.trial" "Tier" (displayTierName $o.Tier) }}{{ end }}</p>
+            <p class="text-sm text-w-sub leading-relaxed">{{ if $trial }}{{ tp $.Lang "gift.refused.notNew.textTrial" "Tier" (displayTierName $o.Tier) }}{{ else }}{{ template "gift/lead" . }}{{ end }}</p>
             <div class="mt-1.5">
                 {{ if $trial }}
-                <a href="{{ $trial }}" class="btn btn-pink btn-lg w-full">{{ tn $.Lang "donate.patreon.trial" $o.TrialDays "Tier" (displayTierName $o.Tier) }}</a>
+                <a href="{{ $trial }}" class="btn btn-pink btn-lg w-full text-base">{{ tn $.Lang "donate.patreon.trial" $o.TrialDays "Tier" (displayTierName $o.Tier) }}</a>
                 {{ else if eq $g "self" }}
                 {{/* The giver block's copy button (app/gift/page.js); without
                      JS the link as text instead. */}}

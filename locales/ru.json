@@ -2354,10 +2354,10 @@
     "donate.or": "или",
     "donate.crypto.title": "Оплата криптовалютой",
     "donate.patreon.trial": {
-        "one": "{{.Count}} день бесплатно на {{.Tier}}",
-        "few": "{{.Count}} дня бесплатно на {{.Tier}}",
-        "many": "{{.Count}} дней бесплатно на {{.Tier}}",
-        "other": "{{.Count}} дня бесплатно на {{.Tier}}"
+        "one": "{{.Count}} день бесплатно на {{.Tier}}",
+        "few": "{{.Count}} дня бесплатно на {{.Tier}}",
+        "many": "{{.Count}} дней бесплатно на {{.Tier}}",
+        "other": "{{.Count}} дня бесплатно на {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "Начать {{.Count}} день бесплатно",
@@ -2856,7 +2856,7 @@
     "gift.refused.expired.text": "Ссылки на подарок действуют 30 дней. Попросите у друга новую.",
     "gift.refused.notNew.title": "Подарок — для новых аккаунтов",
     "gift.refused.notNew.text": "Ваш аккаунт появился раньше, чем друг отправил ссылку. Friends Pass — для тех, кто впервые на webtor.",
-    "gift.refused.notNew.trial": "{{.Tier}} можно попробовать иначе:",
+    "gift.refused.notNew.textTrial": "Ваш аккаунт появился раньше, чем друг отправил ссылку. Friends Pass — для тех, кто впервые на webtor. {{.Tier}} можно попробовать иначе:",
     "gift.refused.alreadyReceived.title": "Вы уже получали подарок",
     "gift.refused.alreadyReceived.text": "Friends Pass можно получить один раз на одну почту.",
     "gift.refused.history.title": "У вас уже есть или была подписка",

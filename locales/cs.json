@@ -2354,10 +2354,10 @@
     "donate.or": "nebo",
     "donate.crypto.title": "Platba kryptoměnou",
     "donate.patreon.trial": {
-        "one": "{{.Count}} den zdarma na {{.Tier}}",
-        "few": "{{.Count}} dny zdarma na {{.Tier}}",
-        "many": "{{.Count}} dne zdarma na {{.Tier}}",
-        "other": "{{.Count}} dní zdarma na {{.Tier}}"
+        "one": "{{.Count}} den zdarma na {{.Tier}}",
+        "few": "{{.Count}} dny zdarma na {{.Tier}}",
+        "many": "{{.Count}} dne zdarma na {{.Tier}}",
+        "other": "{{.Count}} dní zdarma na {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "Začít {{.Count}} den zdarma",
@@ -2856,7 +2856,7 @@
     "gift.refused.expired.text": "Dárkové odkazy platí 30 dní. Požádej přítele o nový.",
     "gift.refused.notNew.title": "Dárek je pro nové účty",
     "gift.refused.notNew.text": "Tvůj účet existoval dřív, než ti přítel poslal odkaz. Friends Pass je pro ty, kdo webtor ještě nepoužívali.",
-    "gift.refused.notNew.trial": "{{.Tier}} si můžeš vyzkoušet jinak:",
+    "gift.refused.notNew.textTrial": "Tvůj účet existoval dřív, než ti přítel poslal odkaz. Friends Pass je pro ty, kdo webtor ještě nepoužívali. {{.Tier}} si můžeš vyzkoušet jinak:",
     "gift.refused.alreadyReceived.title": "Dárek už máš za sebou",
     "gift.refused.alreadyReceived.text": "Friends Pass lze získat jen jednou na jeden e-mail.",
     "gift.refused.history.title": "Předplatné už je nebo bylo aktivní",

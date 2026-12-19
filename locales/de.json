@@ -2308,8 +2308,8 @@
     "donate.or": "oder",
     "donate.crypto.title": "Mit Krypto zahlen",
     "donate.patreon.trial": {
-        "one": "{{.Count}} Tag gratis im {{.Tier}}",
-        "other": "{{.Count}} Tage gratis im {{.Tier}}"
+        "one": "{{.Count}} Tag gratis im {{.Tier}}",
+        "other": "{{.Count}} Tage gratis im {{.Tier}}"
     },
     "donate.patreon.trialBanner": {
         "one": "{{.Count}} Tag gratis starten",
@@ -2778,7 +2778,7 @@
     "gift.refused.expired.text": "Geschenk-Links gelten 30 Tage. Bitte deinen Freund um einen neuen.",
     "gift.refused.notNew.title": "Das Geschenk ist für neue Konten",
     "gift.refused.notNew.text": "Dein Konto gab es schon, bevor dein Freund den Link geschickt hat. Friends Pass ist für alle, die neu bei webtor sind.",
-    "gift.refused.notNew.trial": "{{.Tier}} kannst du auch anders ausprobieren:",
+    "gift.refused.notNew.textTrial": "Dein Konto gab es schon, bevor dein Freund den Link geschickt hat. Friends Pass ist für alle, die neu bei webtor sind. {{.Tier}} kannst du auch anders ausprobieren:",
     "gift.refused.alreadyReceived.title": "Du hast schon ein Geschenk erhalten",
     "gift.refused.alreadyReceived.text": "Friends Pass gibt es pro E-Mail-Adresse nur einmal.",
     "gift.refused.history.title": "Du hast oder hattest ein Abo",

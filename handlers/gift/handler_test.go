@@ -132,7 +132,7 @@ func newEngine(t *testing.T, g *Gifts, f *fakes) *gin.Engine {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"templates/layouts/main.html":   `{{ template "main" . }}`,
-		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} url={{.Data.LinkURL}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} ends={{.Data.EndsHTML}} csrf={{.CSRF}}]{{ end }}`,
+		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} url={{.Data.LinkURL}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} email={{.Data.EmailHTML}} ends={{.Data.EndsHTML}} csrf={{.CSRF}}]{{ end }}`,
 		"templates/partials/.keep":      ``,
 	} {
 		p := filepath.Join(dir, name)
@@ -331,6 +331,19 @@ func TestGiftConfirmDatesThePassEnd(t *testing.T) {
 	}
 	w, _ = do(t, r, nil, "/gift/"+giftCode, nil, "")
 	wantPage(t, w, "view=anon", "ends= csrf=")
+}
+
+// The confirmation names the visitor's address as text: markup in it is
+// escaped by the handler, whatever the template does with it.
+func TestGiftConfirmEscapesTheEmail(t *testing.T) {
+	wh := newWebhook(t, map[string]string{"/pass/peek": activePeek})
+	u := viewer()
+	u.Email = `"<b>x</b>"@example.com`
+	w, _ := do(t, newEngine(t, openGate(wh.srv.URL, nil), &fakes{}), u, "/gift/"+giftCode, nil, "")
+	wantPage(t, w, "view=confirm", "&lt;b&gt;x&lt;/b&gt;")
+	if strings.Contains(w.Body.String(), "<b>") {
+		t.Errorf("the address went into the page as markup: %q", w.Body.String())
+	}
 }
 
 func TestGiftSignInComesBackToTheLink(t *testing.T) {

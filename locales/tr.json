@@ -2308,8 +2308,8 @@
     "donate.or": "veya",
     "donate.crypto.title": "Kripto ile ödeme",
     "donate.patreon.trial": {
-        "one": "{{.Tier}} planında {{.Count}} gün ücretsiz",
-        "other": "{{.Tier}} planında {{.Count}} gün ücretsiz"
+        "one": "{{.Tier}} planında {{.Count}} gün ücretsiz",
+        "other": "{{.Tier}} planında {{.Count}} gün ücretsiz"
     },
     "donate.patreon.trialBanner": {
         "one": "{{.Count}} gün ücretsiz başla",
@@ -2778,7 +2778,7 @@
     "gift.refused.expired.text": "Hediye bağlantıları 30 gün geçerlidir. Arkadaşından yenisini iste.",
     "gift.refused.notNew.title": "Hediye yeni hesaplar için",
     "gift.refused.notNew.text": "Hesabın, arkadaşın bağlantıyı göndermeden önce açılmıştı. Friends Pass, webtor'a ilk kez gelenler için.",
-    "gift.refused.notNew.trial": "{{.Tier}} planını başka bir yoldan deneyebilirsin:",
+    "gift.refused.notNew.textTrial": "Hesabın, arkadaşın bağlantıyı göndermeden önce açılmıştı. Friends Pass, webtor'a ilk kez gelenler için. {{.Tier}} planını başka bir yoldan deneyebilirsin:",
     "gift.refused.alreadyReceived.title": "Daha önce hediye aldın",
     "gift.refused.alreadyReceived.text": "Friends Pass her e-posta adresine yalnızca bir kez verilir.",
     "gift.refused.history.title": "Aboneliğin var ya da vardı",
