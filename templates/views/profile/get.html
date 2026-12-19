@@ -16,13 +16,18 @@
         {{ template "profile/vault" (withContext $ .Data.VaultStats) }}
     </div>
     {{ end }}
+    {{/* The upload quota belongs to Vault and the files, right under it
+         (since 2026-11-20); Friends Pass comes after, or the quota reads as
+         part of the gift block. */}}
+    <div class="mb-6">
+        {{ template "profile/uploads_quota" (withContext $ .Data.UploadQuota) }}
+        {{ if .Data.GiftUploadsOver }}<p class="text-xs text-w-muted">{{ t $.Lang "profile.gift.uploadsOver" }}</p>{{ end }}
+    </div>
     {{ if .Data.GiftGiver }}
     <div id="gift" data-async-layout="{{`{{ template "profile/gift" $ }}`}}">
         {{ template "profile/gift" $ }}
     </div>
     {{ end }}
-    {{ template "profile/uploads_quota" (withContext $ .Data.UploadQuota) }}
-    {{ if .Data.GiftUploadsOver }}<p class="text-xs text-w-muted">{{ t $.Lang "profile.gift.uploadsOver" }}</p>{{ end }}
 
     {{/* Stremio sits above preferences: connecting the addon is the strongest
          retention action we have (see docs/onboarding_empty_states.md), and it
