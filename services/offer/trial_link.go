@@ -23,22 +23,23 @@ import (
 // anything outside this set is counted as "other" (and a visit without the
 // parameter — the Stremio clip, a typed webtor.io/trial — as "none").
 const (
-	FromPromoBanner    = "promo-banner"     // the promo banner (partials/extend.html, deployment-provided)
-	FromDownloadNudge  = "download-nudge"   // download ready (action/download_file.html)
-	FromLimitModal     = "limit-modal"      // the speed-cap modal (action/errors/slow_download.html)
-	FromGrace          = "grace"            // the grace popup over the player (action/stream_video.html)
-	FromNoPeers        = "no-peers"         // no peers, dead swarm: save to Vault (action/errors/no_peers.html)
-	FromOnboarding     = "onboarding"       // locked onboarding steps (partials/onboarding_checklist.html)
-	FromDonate         = "donate"           // /donate: the promo card's trial plaque and its monthly Join
-	FromStatusBar      = "status-bar"       // the plan box under the resource page's transfer status (services/statusview)
-	FromPlayerLabel    = "player-label"     // the card behind the player's buffering label at the cap, "Buffering | lock 5 Mbps" (lib/player/BufferingLabel.jsx; link built in services/statusview, and in action/stream_video.html for the lock after the grace answer)
-	FromFriendsPassEnd = "friends-pass-end" // the Friends Pass end strips (partials/gift/strips.html)
+	FromPromoBanner        = "promo-banner"         // the promo banner (partials/extend.html, deployment-provided)
+	FromDownloadNudge      = "download-nudge"       // download ready (action/download_file.html)
+	FromLimitModal         = "limit-modal"          // the speed-cap modal (action/errors/slow_download.html)
+	FromGrace              = "grace"                // the grace popup over the player (action/stream_video.html)
+	FromNoPeers            = "no-peers"             // no peers, dead swarm: save to Vault (action/errors/no_peers.html)
+	FromOnboarding         = "onboarding"           // locked onboarding steps (partials/onboarding_checklist.html)
+	FromDonate             = "donate"               // /donate: the promo card's trial plaque and its monthly Join
+	FromStatusBar          = "status-bar"           // the plan box under the resource page's transfer status (services/statusview)
+	FromPlayerLabel        = "player-label"         // the card behind the player's buffering label at the cap, "Buffering | lock 5 Mbps" (lib/player/BufferingLabel.jsx; link built in services/statusview, and in action/stream_video.html for the lock after the grace answer)
+	FromFriendsPassEnd     = "friends-pass-end"     // the Friends Pass end strips (partials/gift/strips.html)
+	FromFriendsPassRefused = "friends-pass-refused" // the Friends Pass "not new" refusal's trial (views/gift/get.html)
 )
 
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused,
 }
 
 // Labels for a ?from outside TrialFroms.

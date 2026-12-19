@@ -132,7 +132,7 @@ func newEngine(t *testing.T, g *Gifts, f *fakes) *gin.Engine {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"templates/layouts/main.html":   `{{ template "main" . }}`,
-		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} ends={{.Data.EndsHTML}} csrf={{.CSRF}}]{{ end }}`,
+		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} url={{.Data.LinkURL}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} ends={{.Data.EndsHTML}} csrf={{.CSRF}}]{{ end }}`,
 		"templates/partials/.keep":      ``,
 	} {
 		p := filepath.Join(dir, name)
@@ -437,7 +437,7 @@ func TestGiftFailuresReadAsUnavailable(t *testing.T) {
 
 func TestGiftRefusalsKeepTheirReason(t *testing.T) {
 	groups := map[string]string{
-		"not_found":        "gone",
+		"not_found":        "notFound",
 		"used":             "gone",
 		"giver_not_paying": "gone",
 		"expired":          "expired",
@@ -468,7 +468,14 @@ func TestGiftRefusalsKeepTheirReason(t *testing.T) {
 		case "something_new":
 			want = "view=refused reason=unavailable state=unavailable"
 		}
-		wantPage(t, press(t, newEngine(t, openGate(wh.srv.URL, nil), f), viewer()), want+" ")
+		g := openGate(wh.srv.URL, nil)
+		g.domain = "https://webtor.example"
+		w := press(t, newEngine(t, g, f), viewer())
+		wantPage(t, w, want+" ")
+		// The giver on their own link gets it to copy; nobody else gets it.
+		if url := "url=https://webtor.example/gift/" + giftCode + " "; strings.Contains(w.Body.String(), url) != (reason == "self") {
+			t.Errorf("%s: page %q, want %q only for self", reason, w.Body.String(), url)
+		}
 		if !slices.Equal(f.calls, []string{"seen", "seen"}) {
 			t.Errorf("%s: calls %q, want the peek's and the redeem's seen, no refresh after a refusal", reason, f.calls)
 		}
@@ -489,8 +496,13 @@ func TestGiftPeekRefusalIsTheRefusalPage(t *testing.T) {
 		u := viewer()
 		pid := "p-1"
 		u.PatreonUserID = &pid
-		w, _ := do(t, newEngine(t, openGate(wh.srv.URL, nil), f), u, "/gift/"+giftCode, nil, "")
+		g := openGate(wh.srv.URL, nil)
+		g.domain = "https://webtor.example"
+		w, _ := do(t, newEngine(t, g, f), u, "/gift/"+giftCode, nil, "")
 		wantPage(t, w, "view=refused reason="+reason+" state=active ")
+		if url := "url=https://webtor.example/gift/" + giftCode + " "; strings.Contains(w.Body.String(), url) != (reason == "self") {
+			t.Errorf("%s: page %q, want %q only for self", reason, w.Body.String(), url)
+		}
 		b := wh.body("/pass/peek")
 		for k, v := range map[string]string{
 			"code":                  giftCode,

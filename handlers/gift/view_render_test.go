@@ -10,32 +10,45 @@ import (
 	"time"
 
 	uuid "github.com/satori/go.uuid"
+	proto "github.com/webtor-io/claims-provider/proto"
 
 	"github.com/webtor-io/web-ui/handlers/donate"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
 var unresolvedKey = regexp.MustCompile(`gift\.[a-z]`)
 
-// The real templates/views/gift/get.html with the real locales, under a head
-// that puts its blocks where the layout does: <title> (RCDATA) and meta tags.
+// giftView is the real templates/views/gift/get.html with the real locales,
+// under a head that puts its blocks where the layout does: <title> (RCDATA)
+// and meta tags. promo is the promo plan as promoOffer answers it; isPaid
+// is web-ui's one answer, claims.Paid.
+func giftView(h *i18n.Helper, promo func() *offer.Offer) *template.Template {
+	tpl := template.Must(template.New("page").Funcs(template.FuncMap{
+		"t":               h.T,
+		"tp":              h.Tp,
+		"tn":              h.Tn,
+		"tnHTML":          h.TnHTML,
+		"tpHTML":          h.TpHTML,
+		"langPath":        func(lang, p string) string { return "[" + lang + "]" + p },
+		"asset":           func(string) template.HTML { return "" },
+		"domain":          func() string { return "https://webtor.example" },
+		"hasAuth":         func(u *auth.User) bool { return u != nil && u.HasAuth() },
+		"promoOffer":      promo,
+		"trialURL":        offer.TrialURL,
+		"isPaid":          claims.Paid,
+		"displayTierName": offer.DisplayTierName,
+	}).Parse(`<title>{{ template "title" . }}</title>{{ template "description" . }}{{ template "og" . }}{{ template "main" . }}`))
+	return template.Must(tpl.ParseFiles("../../templates/views/gift/get.html"))
+}
+
 func TestGiftViewRendersInEveryLocale(t *testing.T) {
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
-	tpl := template.Must(template.New("page").Funcs(template.FuncMap{
-		"t":        h.T,
-		"tp":       h.Tp,
-		"tn":       h.Tn,
-		"tnHTML":   h.TnHTML,
-		"tpHTML":   h.TpHTML,
-		"langPath": func(lang, p string) string { return "[" + lang + "]" + p },
-		"asset":    func(string) template.HTML { return "" },
-		"domain":   func() string { return "https://webtor.example" },
-		"hasAuth":  func(u *auth.User) bool { return u != nil && u.HasAuth() },
-	}).Parse(`<title>{{ template "title" . }}</title>{{ template "description" . }}{{ template "og" . }}{{ template "main" . }}`))
-	template.Must(tpl.ParseFiles("../../templates/views/gift/get.html"))
+	tpl := giftView(h, func() *offer.Offer { return nil })
 
 	rate, vp := int64(50), int64(50)
 	benefits := donate.TierBenefits("gold", &payments.Tier{TierID: 3, Name: "gold", DownloadRate: &rate, VaultPoints: &vp})
@@ -52,9 +65,10 @@ func TestGiftViewRendersInEveryLocale(t *testing.T) {
 		"success": quote(page{View: "success", LinkState: "redeemed", UntilHTML: until}),
 		"mine":    quote(page{View: "success", LinkState: "redeemed", Mine: true, UntilHTML: until}),
 	}
-	for _, reason := range []string{"not_found", "expired", "not_new", "already_received", "has_tier", "self", "unavailable"} {
+	for _, reason := range []string{"not_found", "used", "expired", "not_new", "already_received", "has_tier", "self", "unavailable"} {
 		views["refused "+reason] = &page{View: "refused", Reason: reason, LinkState: "active"}
 	}
+	views["refused self"].LinkURL = "https://webtor.example/gift/" + giftCode
 	user := &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}
 	if len(i18n.SupportedLangs) != 12 {
 		t.Fatalf("locales %q, want all 12", i18n.SupportedLangs)
@@ -127,11 +141,14 @@ func TestGiftViewRendersInEveryLocale(t *testing.T) {
 					t.Errorf("%s %s: no %s", lang, name, want)
 				}
 			}
-			if n := strings.Count(out, "btn-pink"); p.View != "refused" && n != 1 {
-				t.Errorf("%s %s: %d pink buttons, want the main one alone", lang, name, n)
+			// No promo plan here: no refusal has a pink button (the trial's
+			// is TestGiftRefusalsToTheMockup's).
+			if n, want := strings.Count(out, "btn-pink"), map[bool]int{true: 0, false: 1}[p.View == "refused"]; n != want {
+				t.Errorf("%s %s: %d pink buttons, want %d", lang, name, n, want)
 			}
 			// The view alone: the real layout prints the path, code included.
-			if p.View != "anon" && p.View != "confirm" && strings.Contains(out, giftCode) {
+			// The giver's own link is there to copy.
+			if p.View != "anon" && p.View != "confirm" && p.Reason != "self" && strings.Contains(out, giftCode) {
 				t.Errorf("%s %s: the view puts the code where no button needs it", lang, name)
 			}
 		}
@@ -173,5 +190,153 @@ func TestGiftHTMLPiecesAreEscaped(t *testing.T) {
 	}
 	if got := emailHTML(`"<b>"@example.com`); strings.Contains(string(got), "<b>") {
 		t.Errorf("emailHTML = %q", got)
+	}
+}
+
+// Each refusal as the Refusals mockup draws it (spec FP-08 B2, Refusals
+// 1–7, m1): its icon and tone — pink, the link does not work; cyan, it
+// works but not for this account; amber, later — and its one button.
+func TestGiftRefusalsToTheMockup(t *testing.T) {
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	trial := &offer.Offer{Tier: "silver", TrialDays: 7, URL: "https://checkout.example/trial"}
+	promo := trial
+	tpl := giftView(h, func() *offer.Offer { return promo })
+	tier := func(id uint32) *claims.Data { return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: id}}} }
+	free, paid := tier(0), tier(2)
+	render := func(lang string, p *page, cl *claims.Data) string {
+		t.Helper()
+		var buf bytes.Buffer
+		ctx := &web.Context{Lang: lang, CSRF: "tok", Data: p, User: &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}, Claims: cl}
+		if err := tpl.ExecuteTemplate(&buf, "page", ctx); err != nil {
+			t.Fatalf("%s %s: %v", lang, p.Reason, err)
+		}
+		return buf.String()
+	}
+	// between is the part of s from the first from to the next to after it.
+	between := func(s, from, to string) string {
+		i := strings.Index(s, from)
+		if i < 0 {
+			return ""
+		}
+		s = s[i:]
+		if j := strings.Index(s, to); j >= 0 {
+			return s[:j]
+		}
+		return s
+	}
+	const (
+		pink, cyan, amber = "bg-w-pink/10 text-w-pinkL", "bg-w-cyan/10 text-w-cyan", "bg-warning/10 text-warning"
+	)
+	icons := map[string]string{
+		"cross":  `<path d="M15 9l-6 6M9 9l6 6"/>`,
+		"clock":  `<polyline points="12 6 12 12 16 14"/>`,
+		"person": `<circle cx="12" cy="7" r="4"/>`,
+		"gift":   `<path d="M2 7h20v5H2z"/>`,
+		"heart":  `<path d="M4.318 6.318`,
+		"link":   `<path d="M10 13a5 5 0 0 0 7.54.54`,
+		"bang":   `<path d="M12 8v4M12 16h.01"/>`,
+	}
+	esc := template.HTMLEscapeString
+	home := func(lang string) string {
+		return `<a href="[` + lang + `]/" class="btn btn-soft btn-sm">` + esc(h.T(lang, "gift.home")) + `</a>`
+	}
+	plans := func(lang string) string {
+		return `<a href="[` + lang + `]/donate" class="btn btn-soft btn-sm">` + esc(h.T(lang, "gift.plans")) + `</a>`
+	}
+	link := "https://webtor.example/gift/" + giftCode
+	copyLink := func(lang string) string {
+		return `<button type="button" class="btn btn-soft btn-sm gap-1.5" data-gift-copy="` + link + `" data-copied-text="` + esc(h.T(lang, "profile.gift.copied")) + `">`
+	}
+	trialBtn := func(lang string) string {
+		href, _ := offer.TrialURL(lang, offer.FromFriendsPassRefused, trial)
+		return `<a href="` + href + `" class="btn btn-pink btn-lg w-full">` + esc(h.Tn(lang, "donate.patreon.trial", 7, "Tier", "Silver")) + `</a>`
+	}
+	cases := []struct {
+		reason, tone, icon string
+		button             func(lang string) string
+	}{
+		{"not_found", pink, "cross", home},
+		{"used", pink, "cross", home},
+		{"giver_not_paying", pink, "cross", home},
+		{"expired", pink, "clock", home},
+		{"not_new", cyan, "person", trialBtn}, // free, and the promo plan has a trial
+		{"already_received", cyan, "gift", plans},
+		{"has_tier", cyan, "heart", plans},
+		{"patreon_history", cyan, "heart", plans},
+		{"self", cyan, "link", copyLink},
+		{"unavailable", amber, "bang", home},
+	}
+	for _, lang := range i18n.SupportedLangs {
+		for _, c := range cases {
+			p := refused(c.reason, "active")
+			if c.reason == "self" {
+				p.LinkURL = link
+			}
+			out := render(lang, p, free)
+			card := between(out, `data-umami-impression="gift-refused-shown"`, "</h1>")
+			badge := between(card, `<div class="w-10 h-10`, "</div>")
+			if !strings.Contains(badge, c.tone) {
+				t.Errorf("%s %s: icon not in %q: %s", lang, c.reason, c.tone, badge)
+			}
+			for name, path := range icons {
+				if strings.Contains(badge, path) != (name == c.icon) {
+					t.Errorf("%s %s: icon %s drawn %v, want only %s: %s", lang, c.reason, name, strings.Contains(badge, path), c.icon, badge)
+				}
+			}
+			buttons := between(out, `<div class="mt-1.5">`, "</section>")
+			if want := c.button(lang); !strings.Contains(buttons, want) {
+				t.Errorf("%s %s: no %s in %s", lang, c.reason, want, buttons)
+			}
+			if n := strings.Count(buttons, `class="btn `); n != 1 {
+				t.Errorf("%s %s: %d buttons, want 1: %s", lang, c.reason, n, buttons)
+			}
+			if n, want := strings.Count(out, "btn-pink"), map[bool]int{true: 1, false: 0}[c.reason == "not_new"]; n != want {
+				t.Errorf("%s %s: %d pink buttons, want %d", lang, c.reason, n, want)
+			}
+		}
+
+		// "Not new" leads into the trial with the plan's name, never a
+		// literal one.
+		out := render(lang, refused("not_new", "active"), free)
+		intro := esc(h.Tp(lang, "gift.refused.notNew.text")) + " " + esc(h.Tp(lang, "gift.refused.notNew.trial", "Tier", "Silver"))
+		if !strings.Contains(out, intro) {
+			t.Errorf("%s not_new: no %q", lang, intro)
+		}
+		// Where the site would not offer this visitor the trial — paying,
+		// no claims to tell, a promo plan without a trial, nothing on
+		// sale — only "Home", and no lead-in.
+		for name, run := range map[string]func() string{
+			"paid":     func() string { return render(lang, refused("not_new", "active"), paid) },
+			"noClaims": func() string { return render(lang, refused("not_new", "active"), nil) },
+			"noTrial": func() string {
+				promo = &offer.Offer{Tier: "silver", URL: "https://checkout.example/plain"}
+				defer func() { promo = trial }()
+				return render(lang, refused("not_new", "active"), free)
+			},
+			"noPromo": func() string {
+				promo = nil
+				defer func() { promo = trial }()
+				return render(lang, refused("not_new", "active"), free)
+			},
+		} {
+			out := run()
+			if !strings.Contains(out, home(lang)) || strings.Contains(out, "btn-pink") || strings.Contains(out, "trial") {
+				t.Errorf("%s not_new %s: want Home alone: %s", lang, name, between(out, `data-umami-impression="gift-refused-shown"`, "</section>"))
+			}
+		}
+
+		// "Not found" is not "used": an unknown, mistyped or revoked code.
+		gone, notFound := render(lang, refused("used", "redeemed"), free), render(lang, refused("not_found", "not_found"), free)
+		goneText, notFoundText := esc(h.T(lang, "gift.refused.gone.text")), esc(h.T(lang, "gift.refused.notFound.text"))
+		if goneText == notFoundText || !strings.Contains(gone, goneText) || !strings.Contains(notFound, notFoundText) || strings.Contains(notFound, goneText) {
+			t.Errorf("%s: not_found reads %q, used %q", lang, notFoundText, goneText)
+		}
+
+		// The giver's own link: without JS the address as text, and the
+		// button that does nothing there hidden.
+		self := &page{View: "refused", Reason: "self", LinkState: "active", LinkURL: link}
+		if want := `<noscript><style>[data-gift-copy]{display:none}</style><p class="font-mono text-[13px] text-w-text break-all">` + link + `</p></noscript>`; !strings.Contains(render(lang, self, free), want) {
+			t.Errorf("%s self: no %s", lang, want)
+		}
 	}
 }

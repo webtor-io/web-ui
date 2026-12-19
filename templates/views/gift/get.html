@@ -117,14 +117,44 @@
         </div>
     </div>
     {{ else }}
+    {{/* A refusal, the Refusals mockup's tile. The tone says whose the
+         problem is: pink — the link itself does not work; cyan — it works,
+         just not for this account; amber — gifts are down for a while. */}}
+    {{ $g := $d.Group }}
     <div class="max-w-[480px] mx-auto">
-        <div class="w-panel !p-8" data-umami-impression="gift-refused-shown" data-umami-impression-reason="{{ $d.Reason }}">
-            <div class="w-10 h-10 rounded-full bg-w-pink/10 flex items-center justify-center mb-4 text-w-pinkL">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <div class="w-panel flex flex-col gap-2.5" data-umami-impression="gift-refused-shown" data-umami-impression-reason="{{ $d.Reason }}">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center {{ if eq $g "unavailable" }}bg-warning/10 text-warning{{ else if or (eq $g "gone") (eq $g "notFound") (eq $g "expired") }}bg-w-pink/10 text-w-pinkL{{ else }}bg-w-cyan/10 text-w-cyan{{ end }}">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                {{- if eq $g "expired" }}<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                {{- else if eq $g "notNew" }}<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                {{- else if eq $g "alreadyReceived" }}<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                {{- else if eq $g "history" }}<path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                {{- else if eq $g "self" }}<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                {{- else if eq $g "unavailable" }}<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+                {{- else }}<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/>{{ end -}}
+                </svg>
             </div>
-            <h1 class="text-[1.4rem] font-bold tracking-tight mb-2">{{ template "gift/heading" . }}</h1>
-            <p class="text-sm text-w-sub leading-relaxed mb-6">{{ template "gift/lead" . }}</p>
-            <a href="{{ langPath $.Lang "/" }}" class="btn btn-soft btn-sm">{{ t $.Lang "gift.home" }}</a>
+            {{- /* "Not new": the promo plan's trial instead, where the site
+                 offers it to this visitor at all — the promo banner's rule,
+                 not paying — and the checkout can start it (trialURL). */}}
+            {{- $o := promoOffer }}{{ $trial := "" }}
+            {{- if and (eq $g "notNew") (not ($.Claims | isPaid)) }}{{ $trial = trialURL $.Lang "friends-pass-refused" $o }}{{ end }}
+            <h1 class="text-[1.1rem] font-bold tracking-[-0.02em]">{{ template "gift/heading" . }}</h1>
+            <p class="text-sm text-w-sub leading-relaxed">{{ template "gift/lead" . }}{{ if $trial }} {{ tp $.Lang "gift.refused.notNew.trial" "Tier" (displayTierName $o.Tier) }}{{ end }}</p>
+            <div class="mt-1.5">
+                {{ if $trial }}
+                <a href="{{ $trial }}" class="btn btn-pink btn-lg w-full">{{ tn $.Lang "donate.patreon.trial" $o.TrialDays "Tier" (displayTierName $o.Tier) }}</a>
+                {{ else if eq $g "self" }}
+                {{/* The giver block's copy button (app/gift/page.js); without
+                     JS the link as text instead. */}}
+                <noscript><style>[data-gift-copy]{display:none}</style><p class="font-mono text-[13px] text-w-text break-all">{{ $d.LinkURL }}</p></noscript>
+                <button type="button" class="btn btn-soft btn-sm gap-1.5" data-gift-copy="{{ $d.LinkURL }}" data-copied-text="{{ t $.Lang "profile.gift.copied" }}"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="w-3.5 h-3.5 hidden shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>{{ t $.Lang "gift.copyLink" }}</span></button>
+                {{ else if or (eq $g "alreadyReceived") (eq $g "history") }}
+                <a href="{{ langPath $.Lang "/donate" }}" class="btn btn-soft btn-sm">{{ t $.Lang "gift.plans" }}</a>
+                {{ else }}
+                <a href="{{ langPath $.Lang "/" }}" class="btn btn-soft btn-sm">{{ t $.Lang "gift.home" }}</a>
+                {{ end }}
+            </div>
         </div>
     </div>
     {{ end }}

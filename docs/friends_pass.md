@@ -102,10 +102,30 @@ itself", first because a messenger's preview shows two lines — then what the
 tier includes, joined by " · "; a refusal's is its text alone. The image is
 one static card (`docs/share_previews.md`).
 
-Refusals by the rules get a text per group (`refusedText`): `not_found`,
-`used` and `giver_not_paying` read the same, "this link no longer works";
-`has_tier` and `patreon_history` share one; the others have their own. A code
-web-ui has no text for is logged (Warn) and reads as "unavailable". Umami
+Refusals by the rules get a text per group (`refusedText`): `used` and
+`giver_not_paying` read the same, "this link no longer works"; `not_found`
+has its own, "not found or no longer valid, check you copied all of it" —
+it is an unknown code, a mistyped one and a revoked link alike, so it never
+says "used"; `has_tier` and `patreon_history` share one; the others have
+their own. A code web-ui has no text for is logged (Warn) and reads as
+"unavailable".
+
+A refusal is the mockup's tile («Refusals»): an icon per group and a tone
+that says whose the problem is — pink, the link does not work (`gone`,
+`notFound`: a cross; `expired`: a clock); cyan, it works but not for this
+account (`notNew` a person, `alreadyReceived` a gift, `history` a heart,
+`self` a link); amber, gifts are down for a while (`unavailable`, no date:
+peek failed or was never asked). One button: "Plans" (`/donate`) for
+`alreadyReceived` and `history`; for `self`, "Copy link" — the giver
+block's copy button (`lib/giftCopied.js` `wireCopies`, from
+`app/gift/page.js`) with the address the giver block copies
+(`page.LinkURL`, set only for `self`), the address as text without JS; for
+`notNew`, the promo plan's trial (`donate.patreon.trial`, the plan's own
+tier and days) to `/trial?from=friends-pass-refused` as the screen's main
+button, after a sentence naming the plan — only where the site would offer
+this visitor the trial at all (the promo banner's rule: not paying,
+`isPaid`) and the checkout can start one (`trialURL`); otherwise, and for
+the rest, "Home". Umami
 gets `gift-page-shown {auth, state}` on every page (`state`: peek's state, or
 the one a redeem answer implies, or `not_found`/`unavailable`) and
 `gift-refused-shown {reason}` with the refusal code.
@@ -276,10 +296,12 @@ accessor reads "no passes" and the tier card is as before.
 
 `Data.Gift` (`RecipientFor`) in `partials/profile/tier.html`:
 
-- the heading gets the "Gift" badge, and right under it, before anything
-  else in the card, "A gift from a friend — until <date and time>";
+- the heading gets the "Gift" badge; under the tier's badges, behind a rule
+  (the «RecipientProfile» mockup), "A gift from a friend — until <date and
+  time>", the clock on its first line when a long language wraps it;
 - not paying for a tier (`Paying` false): what happens at the end
-  (`profile.gift.recipientText`) and "Plans and prices" (`/donate`); the
+  (`profile.gift.recipientText`) and "Plans and prices" (`/donate`), a quiet
+  link like "What is Vault?" — nothing in the profile is pink; the
   "billed through Patreon, manage or cancel" block is hidden — there is
   nothing to manage;
 - paying for a lower tier under the gift (Bronze under a Silver gift): no

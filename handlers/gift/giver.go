@@ -100,11 +100,15 @@ func (g *Gifts) Giver(ctx context.Context, u *auth.User, d *claims.Data) *GiftGi
 	return gv
 }
 
+// linkURL is a link's address as the giver copies it, in the giver block
+// and on their own link's refusal page.
+func (g *Gifts) linkURL(code string) string { return g.domain + "/gift/" + code }
+
 func (g *Gifts) link(l payments.PassLink) GiftLink {
 	gl := GiftLink{State: l.State}
 	switch l.State {
 	case "active":
-		gl.URL = g.domain + "/gift/" + l.Code
+		gl.URL = g.linkURL(l.Code)
 		gl.AtHTML = web.LocalTimeHTML(l.ExpiresAt, false)
 	case "expired":
 		gl.AtHTML = web.LocalTimeHTML(l.ExpiresAt, false)

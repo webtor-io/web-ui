@@ -84,6 +84,7 @@ Two rules fall out of this:
 | Onboarding locked steps (`partials/onboarding_checklist.html`, `services/onboarding`) | free | trial length | `onboarding-pro-*` | `onboarding` |
 | `/donate` cards | everyone | speed, Vault, trial plaque, RECOMMENDED | `donate-trial-plaque`, `donate-patreon-join` | `donate` — the promo card's trial plaque and its **monthly** Join only |
 | Friends Pass strips (`partials/gift/strips.html`) | the gift's recipient: ≤3 days before its end, except those who pay for a lower tier; ≤14 days after | the tier and the date / "your friend's gift has ended" + the promo plan's trial | `gift-ending-shown`, `gift-ending-click`, `gift-ended-shown`, `gift-ended-click` | `friends-pass-end` |
+| Friends Pass "not new" refusal (`views/gift/get.html`) | a signed-in visitor whose account is older than the gift link, not paying, when the promo plan has a trial the checkout can start | "you can try <the promo plan> another way:" + its trial | — (`gift-refused-shown {reason: not_new}` is the page's) | `friends-pass-refused` |
 | `/donate` Patreon link (under the `#patreon` card) | signed in, free | none — a question and a link to link the Patreon account paid from; not an upsell, carries no catalog figures. Gate: `patreonlink.Enabled` (the same predicate that mounts the routes) | `donate-patreon-link` | — |
 | `/speedtest` plans | everyone | tiers and caps from the catalog | `donate-speedtest` | — (links `/donate`, starts no trial) |
 | `/watch-torrents-ios` comparison (`about/sections.html`, `Cap`) | everyone | the free cap and that a plan raises it; only with `hasPlans` and a capped free tier | — | — |
@@ -119,7 +120,7 @@ modal, `/speedtest`, Vault, profile sections, the AI-subtitles and Discover AI l
 
 **The surfaces are a closed list**, `offer.TrialFroms` (`services/offer/trial_link.go`):
 `promo-banner`, `download-nudge`, `limit-modal`, `status-bar`, `player-label`, `grace`,
-`no-peers`, `onboarding`, `donate`, `friends-pass-end`. The query string is client-supplied, so anything else is counted as `other`
+`no-peers`, `onboarding`, `donate`, `friends-pass-end`, `friends-pass-refused`. The query string is client-supplied, so anything else is counted as `other`
 (its raw value, cut to 64 bytes, goes to the log line as `from_raw` — that is how a link
 placed by hand in a post or a listing shows up), and a visit without `from` — the
 Stremio clip, a typed `webtor.io/trial` — as `none`.

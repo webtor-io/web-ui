@@ -62,6 +62,7 @@ type page struct {
 	Reason      string // refusal code (contract §1.3) or "unavailable"; Umami gift-refused-shown
 	LinkState   string // gift-page-shown state: peek state, "not_found", "unavailable"
 	Code        string // anon/confirm only
+	LinkURL     string // the link to copy: a "self" refusal only
 	Tier, Unit  string
 	N           int
 	Mine        bool
@@ -195,7 +196,7 @@ func (h *Handler) peek(ctx context.Context, code string, u *auth.User) *page {
 	switch p.State {
 	case "active":
 		if p.Refusal != "" {
-			return refused(p.Refusal, p.State)
+			return h.refusedLink(code, p.Refusal, p.State)
 		}
 	case "redeemed":
 		if !p.Mine {
@@ -260,7 +261,7 @@ func (h *Handler) redeem(ctx context.Context, code string, u *auth.User) (p *pag
 		return unavailable(), nil
 	}
 	if !r.OK {
-		return refused(r.Reason, redeemState(r.Reason)), nil
+		return h.refusedLink(code, r.Reason, redeemState(r.Reason)), nil
 	}
 	cl, err = h.claims.Refresh(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
 	if err != nil {
@@ -298,6 +299,16 @@ func refused(reason, state string) *page {
 
 func unavailable() *page { return refused("unavailable", "unavailable") }
 
+// refusedLink is a refusal of a link the webhook knows. "self" is the giver
+// on their own link: the page offers it to copy, as the giver block does.
+func (h *Handler) refusedLink(code, reason, state string) *page {
+	p := refused(reason, state)
+	if reason == "self" {
+		p.LinkURL = h.g.linkURL(code)
+	}
+	return p
+}
+
 // redeemState is the link's state a redeem refusal implies, in peek's words,
 // for gift-page-shown.
 func redeemState(reason string) string {
@@ -311,11 +322,15 @@ func redeemState(reason string) string {
 }
 
 // refusedText groups refusal codes by what the recipient is told: "the giver
-// stopped paying" and "used" read the same (spec §6.4).
+// stopped paying" and "used" read the same (spec §6.4). "not_found" is an
+// unknown code, a mistyped one and a revoked link alike: its own text fits
+// all three, and never says "used".
 func refusedText(reason string) string {
 	switch reason {
-	case "not_found", "used", "giver_not_paying":
+	case "used", "giver_not_paying":
 		return "gone"
+	case "not_found":
+		return "notFound"
 	case "expired":
 		return "expired"
 	case "not_new":

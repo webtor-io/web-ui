@@ -10,3 +10,22 @@ export function markCopied(btn) {
     btn.classList.replace('btn-soft', 'btn-soft-cyan');
     (btn.querySelector('span') || btn).textContent = btn.dataset.copiedText;
 }
+
+// Every [data-gift-copy] under root copies its address on a click, then reads
+// "Copied" and calls onCopied — the giver block and a giver's own link on
+// /gift (views/gift/get.html). Without navigator.clipboard, or when the copy
+// is refused, nothing changes: the page shows the address some other way.
+export function wireCopies(root, onCopied) {
+    for (const btn of root.querySelectorAll('[data-gift-copy]')) {
+        btn.addEventListener('click', async () => {
+            try {
+                // No clipboard (an insecure page) throws here too.
+                await navigator.clipboard.writeText(btn.dataset.giftCopy);
+            } catch (e) {
+                return;
+            }
+            markCopied(btn);
+            onCopied?.();
+        });
+    }
+}
