@@ -186,11 +186,14 @@ func newFakeNode(t *testing.T, events []string, opts ...func(*fakeNode)) *fakeNo
 				case <-r.Context().Done():
 					return
 				}
-				_, _ = fmt.Fprintf(w, "data: %s\n\n", f.data)
-				w.(http.Flusher).Flush()
+				// Marked before the write (sessFrameAt): once flushed, the
+				// frame can reach the page and its answer the test before
+				// this goroutine runs again.
 				n.mu.Lock()
 				n.sessWritten = append(n.sessWritten, time.Now())
 				n.mu.Unlock()
+				_, _ = fmt.Fprintf(w, "data: %s\n\n", f.data)
+				w.(http.Flusher).Flush()
 			}
 			if n.pace == 0 {
 				<-r.Context().Done()
@@ -233,6 +236,8 @@ func (n *fakeNode) sessionURL() string {
 }
 
 // sessFrameAt is when the i-th of sessFrames went out; zero before it did.
+// Set just before the write, so a message the page sent in answer to it
+// never finds it zero (CI, 2026-12-19: "the badge before event 8").
 func (n *fakeNode) sessFrameAt(i int) time.Time {
 	n.mu.Lock()
 	defer n.mu.Unlock()
