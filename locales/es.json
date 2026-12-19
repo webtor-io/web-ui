@@ -2483,6 +2483,24 @@
     "email.winback.offerYear": "Si quieres volver, aquí tienes un código promocional con un {{.Percent}}% de descuento en tu primer año. Introdúcelo al pagar; es válido hasta el {{.Date}} inclusive.",
     "email.winback.cta": "Volver con un {{.Percent}}% de descuento",
     "email.winback.card": "Si tu tarjeta sigue siendo rechazada, puedes usar otra al pagar.",
+    "email.passEnding.subject": "El regalo de {{.Tier}} que te hizo un amigo termina pronto",
+    "email.passEnding.until": "El regalo de {{.Tier}} que te hizo un amigo es válido hasta el {{.Date}}",
+    "email.passEnding.afterRate": "Después, tu velocidad volverá a {{.Rate}} Mbps, y la API, WebDAV, S3 y los dispositivos dejarán de funcionar.",
+    "email.passEnding.after": "Después, la API, WebDAV, S3 y los dispositivos dejarán de funcionar.",
+    "email.passEnding.keepTitle": "Próximos pasos",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} día gratis en Patreon, cancela cuando quieras.",
+        "many": "{{.Tier}}: {{.Count}} días gratis en Patreon, cancela cuando quieras.",
+        "other": "{{.Tier}}: {{.Count}} días gratis en Patreon, cancela cuando quieras."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Probar {{.Count}} día gratis",
+        "many": "Probar {{.Count}} días gratis",
+        "other": "Probar {{.Count}} días gratis"
+    },
+    "email.passEnding.subscribeCta": "Elegir un plan",
+    "email.passEnding.filesTitle": "Qué pasará con tus archivos",
+    "email.passEnding.files": "Los archivos que has subido fuera de Vault se quedan. Pero mientras ocupen más de lo que permite el límite gratuito, no podrás subir otros nuevos.",
     "email.subscription.season": "Temporada {{.Season}}",
     "email.subscription.manage": "Gestionar suscripciones",
     "email.subscription.unsubscribe": "Cancelar suscripción",

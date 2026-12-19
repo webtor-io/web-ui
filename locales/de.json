@@ -2483,6 +2483,22 @@
     "email.winback.offerYear": "Wenn du zurückkommen möchtest, hier ist ein Gutscheincode für {{.Percent}}% Rabatt auf dein erstes Jahr. Gib ihn beim Bezahlen ein – er gilt bis einschließlich {{.Date}}.",
     "email.winback.cta": "Mit {{.Percent}}% Rabatt zurückkommen",
     "email.winback.card": "Wenn deine Karte weiter abgelehnt wird, kannst du beim Bezahlen eine andere angeben.",
+    "email.passEnding.subject": "Dein {{.Tier}}-Geschenk von einem Freund endet bald",
+    "email.passEnding.until": "Dein {{.Tier}}-Geschenk von einem Freund gilt bis {{.Date}}",
+    "email.passEnding.afterRate": "Danach sinkt deine Geschwindigkeit wieder auf {{.Rate}} Mbps, und API, WebDAV, S3 und Geräte funktionieren nicht mehr.",
+    "email.passEnding.after": "Danach funktionieren API, WebDAV, S3 und Geräte nicht mehr.",
+    "email.passEnding.keepTitle": "Wie es weitergeht",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} Tag kostenlos auf Patreon, jederzeit kündbar.",
+        "other": "{{.Tier}}: {{.Count}} Tage kostenlos auf Patreon, jederzeit kündbar."
+    },
+    "email.passEnding.trialCta": {
+        "one": "{{.Count}} Tag kostenlos testen",
+        "other": "{{.Count}} Tage kostenlos testen"
+    },
+    "email.passEnding.subscribeCta": "Tarif wählen",
+    "email.passEnding.filesTitle": "Was mit deinen Dateien passiert",
+    "email.passEnding.files": "Dateien, die du außerhalb von Vault hochgeladen hast, bleiben erhalten. Solange sie aber mehr belegen, als das kostenlose Limit erlaubt, kannst du keine neuen hochladen.",
     "email.subscription.season": "Staffel {{.Season}}",
     "email.subscription.manage": "Abos verwalten",
     "email.subscription.unsubscribe": "Abbestellen",

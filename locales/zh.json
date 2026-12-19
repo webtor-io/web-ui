@@ -2456,6 +2456,20 @@
     "email.winback.offerYear": "如果想继续使用，可在结账时输入此优惠码，首年可享 {{.Percent}}% 优惠，有效期至 {{.Date}}。",
     "email.winback.cta": "以 {{.Percent}}% 优惠重新加入",
     "email.winback.card": "如果银行卡付款持续被拒，可以在结账时更换银行卡。",
+    "email.passEnding.subject": "朋友送你的 {{.Tier}} 即将到期",
+    "email.passEnding.until": "朋友送你的 {{.Tier}} 有效期至 {{.Date}}",
+    "email.passEnding.afterRate": "到期后，你的速度将恢复为 {{.Rate}} Mbps，API、WebDAV、S3 和设备也将停止工作。",
+    "email.passEnding.after": "到期后，API、WebDAV、S3 和设备将停止工作。",
+    "email.passEnding.keepTitle": "接下来",
+    "email.passEnding.trial": {
+        "other": "{{.Tier}}：在 Patreon 上免费 {{.Count}} 天，可随时取消。"
+    },
+    "email.passEnding.trialCta": {
+        "other": "免费试用 {{.Count}} 天"
+    },
+    "email.passEnding.subscribeCta": "选择套餐",
+    "email.passEnding.filesTitle": "你的文件会怎样",
+    "email.passEnding.files": "你在 Vault 之外上传的文件会保留。但只要它们超出免费额度，你就无法上传新文件。",
     "email.subscription.season": "第 {{.Season}} 季",
     "email.subscription.manage": "管理订阅",
     "email.subscription.unsubscribe": "取消订阅",

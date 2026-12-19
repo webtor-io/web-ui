@@ -72,32 +72,42 @@ const (
 // membership is over, because the provider's discount codes are for members
 // without a paid membership.
 //
-// Once per account, ever, whichever the reason. It does not go through Send,
-// whose 24h feed guard would reuse a row another pod just wrote and mail it
-// a second time. Here the row is the claim: the insert either succeeds --
-// this call owns the letter and mails it -- or hits the unique index of
-// migration 74 because another pod got there first, and then it is theirs.
+// Once per account, ever, whichever the reason (sendOnce, migration 74).
 // Any earlier entry ends it for events: the events behind this letter come
 // once per membership, so a letter whose send failed is not waited for here
 // but picked up by SendOwedWinBacks in the daily cron.
 func (s *Service) SendWinBack(to string, userID uuid.UUID, w WinBack) error {
+	return s.sendOnce(to, userID, winbackKey, winbackTemplate, func(lang string) (string, any) {
+		return s.winbackSubject(lang, w), s.winbackData(lang, w)
+	})
+}
+
+// sendOnce writes and mails a letter that goes once per account, ever. It
+// does not go through Send, whose 24h feed guard would reuse a row another
+// pod just wrote and mail it a second time. Here the row is the claim: the
+// insert either succeeds -- this call owns the letter and mails it -- or hits
+// the key's unique index because another pod got there first, and then it is
+// theirs. Any earlier entry of the key ends it, mailed or not. letter gives
+// the subject and the template data in the account's language.
+func (s *Service) sendOnce(to string, userID uuid.UUID, key, tmpl string, letter func(lang string) (subject string, data any)) error {
 	ctx := context.Background()
-	prev, err := s.store.GetLastByKeyAndUser(ctx, winbackKey, userID)
+	prev, err := s.store.GetLastByKeyAndUser(ctx, key, userID)
 	if err != nil {
-		return errors.Wrap(err, "failed to check for an earlier winback notification")
+		return errors.Wrapf(err, "failed to check for an earlier %s notification", key)
 	}
 	if prev != nil {
 		return nil
 	}
 	lang := s.store.AccountLang(ctx, userID)
-	body, err := s.render(winbackTemplate, lang, s.winbackData(lang, w))
+	subject, data := letter(lang)
+	body, err := s.render(tmpl, lang, data)
 	if err != nil {
 		return errors.Wrap(err, "failed to render notification template")
 	}
 	n := &models.Notification{
-		Key:      winbackKey,
-		Title:    s.winbackSubject(lang, w),
-		Template: winbackTemplate,
+		Key:      key,
+		Title:    subject,
+		Template: tmpl,
 		Body:     body,
 		UserID:   &userID,
 	}

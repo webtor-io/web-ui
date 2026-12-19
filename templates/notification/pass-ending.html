@@ -1,0 +1,9 @@
+<p>{{ tp "email.passEnding.until" "Tier" .Tier "Date" .Date }}</p>
+<p>{{ if .FreeRate }}{{ tp "email.passEnding.afterRate" "Rate" .FreeRate }}{{ else }}{{ t "email.passEnding.after" }}{{ end }}</p>
+<h3>{{ t "email.passEnding.keepTitle" }}</h3>
+{{ if .TrialURL }}<p>{{ tn "email.passEnding.trial" .TrialDays "Tier" .PromoTier }}<br><a href="{{ .TrialURL }}">{{ tn "email.passEnding.trialCta" .TrialDays }}</a></p>
+{{ else }}<p><a href="{{ .DonateURL }}">{{ t "email.passEnding.subscribeCta" }}</a></p>
+{{ end }}<h3>{{ t "email.passEnding.filesTitle" }}</h3>
+<p>{{ t "email.passEnding.files" }}</p>
+{{ with .Vault }}<p>{{ tp "gift.vault.saved" "Count" .Count "Size" .Size }} {{ tn "gift.vault.deleteAfter" .Days }} {{ t "gift.vault.ownFiles" }}</p>
+{{ end }}<p>{{ t "email.tierWelcome.help" }} <a href="{{ .SupportURL }}">{{ t "email.tierWelcome.helpCta" }}</a></p>

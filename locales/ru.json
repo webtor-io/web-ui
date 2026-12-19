@@ -2537,6 +2537,26 @@
     "email.winback.offerYear": "Если захотите вернуться — вот промокод на скидку {{.Percent}}% на первый год. Введите его при оформлении, он действует по {{.Date}} включительно.",
     "email.winback.cta": "Вернуться со скидкой {{.Percent}}%",
     "email.winback.card": "Если карта снова не проходит, при оформлении можно указать другую.",
+    "email.passEnding.subject": "Подарок {{.Tier}} от друга скоро закончится",
+    "email.passEnding.until": "Подарок {{.Tier}} от друга действует до {{.Date}}",
+    "email.passEnding.afterRate": "После этого скорость вернётся к {{.Rate}} Мбит/с, а API, WebDAV, S3 и устройства перестанут работать.",
+    "email.passEnding.after": "После этого API, WebDAV, S3 и устройства перестанут работать.",
+    "email.passEnding.keepTitle": "Что дальше",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} день бесплатно на Patreon, отменить можно в любой момент.",
+        "few": "{{.Tier}}: {{.Count}} дня бесплатно на Patreon, отменить можно в любой момент.",
+        "many": "{{.Tier}}: {{.Count}} дней бесплатно на Patreon, отменить можно в любой момент.",
+        "other": "{{.Tier}}: {{.Count}} дня бесплатно на Patreon, отменить можно в любой момент."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Попробовать {{.Count}} день бесплатно",
+        "few": "Попробовать {{.Count}} дня бесплатно",
+        "many": "Попробовать {{.Count}} дней бесплатно",
+        "other": "Попробовать {{.Count}} дня бесплатно"
+    },
+    "email.passEnding.subscribeCta": "Выбрать подписку",
+    "email.passEnding.filesTitle": "Что будет с вашими файлами",
+    "email.passEnding.files": "Файлы, загруженные не в Vault, останутся. Но пока они занимают больше бесплатного лимита, новые загрузить не получится.",
     "email.subscription.season": "Сезон {{.Season}}",
     "email.subscription.manage": "Управление подписками",
     "email.subscription.unsubscribe": "Отписаться",

@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
 	"github.com/webtor-io/web-ui/services/template"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -91,6 +92,7 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], ns *noti
 	if gin.Mode() != gin.ReleaseMode {
 		gr.GET("/preview/tier-welcome", h.previewTierWelcome)
 		gr.GET("/preview/winback", h.previewWinBack)
+		gr.GET("/preview/pass-ending", h.previewPassEnding)
 	}
 }
 
@@ -188,6 +190,42 @@ func (h *Handler) previewWinBack(c *gin.Context) {
 		w.CheckoutURL = h.offers.DiscountCheckout(promo.Tier, &d)
 	}
 	subject, letter, err := h.ns.PreviewWinBack(lang, w)
+	if err != nil {
+		_ = c.AbortWithError(http.StatusInternalServerError, err)
+		return
+	}
+	bar := fmt.Sprintf(`<p style="font:13px/1.4 monospace;color:#888;border-bottom:1px solid #ddd;padding-bottom:8px">Subject: %s</p>`, html.EscapeString(subject))
+	letter = strings.Replace(letter, "<body>", "<body>"+bar, 1)
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(letter))
+}
+
+// previewPassEnding renders the letter a few days before a Friends Pass gift
+// ends, with the catalog's free cap and promo plan, or sample ones when there
+// is no catalog (a dev machine usually has no webhook).
+//
+//	?tier=silver   the gift's tier (default silver)
+//	?lang=ru       letter language (default: the request's language)
+//	?catalog=0     as if the catalog were down: no speed, no trial, /donate
+//	?vault=0       nothing saved in Vault: no Vault line
+func (h *Handler) previewPassEnding(c *gin.Context) {
+	lang := c.Query("lang")
+	if lang == "" {
+		lang = i18n.GetLang(c)
+	}
+	l := notification.PassEndingLetter{
+		Tier:      c.DefaultQuery("tier", "silver"),
+		ExpiresAt: time.Now().Add(72 * time.Hour).Truncate(time.Hour),
+	}
+	if c.Query("catalog") != "0" {
+		l.FreeRateMbps, l.Promo = h.offers.FreeRateMbps(), h.offers.Promo()
+		if l.FreeRateMbps == 0 && l.Promo == nil {
+			l.FreeRateMbps, l.Promo = 5, &offer.Offer{Tier: "silver", TrialDays: 7}
+		}
+	}
+	if c.Query("vault") != "0" {
+		l.Vault = &vault.VaultSaved{Count: 2, Bytes: 12 << 30, DeleteAfter: 7 * 24 * time.Hour}
+	}
+	subject, letter, err := h.ns.PreviewPassEnding(lang, l)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, err)
 		return

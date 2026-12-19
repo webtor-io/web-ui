@@ -2483,6 +2483,22 @@
     "email.winback.offerYear": "Wil je terugkomen? Hier is een promotiecode voor {{.Percent}}% korting op je eerste jaar. Vul hem in bij het afrekenen — hij is geldig tot en met {{.Date}}.",
     "email.winback.cta": "Terugkomen met {{.Percent}}% korting",
     "email.winback.card": "Wordt je kaart steeds geweigerd? Dan kun je bij het afrekenen een andere gebruiken.",
+    "email.passEnding.subject": "Je {{.Tier}}-cadeau van een vriend loopt bijna af",
+    "email.passEnding.until": "Je {{.Tier}}-cadeau van een vriend is geldig tot {{.Date}}",
+    "email.passEnding.afterRate": "Daarna gaat je snelheid terug naar {{.Rate}} Mbps en werken API, WebDAV, S3 en apparaten niet meer.",
+    "email.passEnding.after": "Daarna werken API, WebDAV, S3 en apparaten niet meer.",
+    "email.passEnding.keepTitle": "Hoe nu verder",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} dag gratis op Patreon, altijd opzegbaar.",
+        "other": "{{.Tier}}: {{.Count}} dagen gratis op Patreon, altijd opzegbaar."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Probeer {{.Count}} dag gratis",
+        "other": "Probeer {{.Count}} dagen gratis"
+    },
+    "email.passEnding.subscribeCta": "Kies een abonnement",
+    "email.passEnding.filesTitle": "Wat er met je bestanden gebeurt",
+    "email.passEnding.files": "Bestanden die je buiten Vault hebt geüpload, blijven staan. Maar zolang ze meer ruimte innemen dan de gratis limiet, kun je geen nieuwe uploaden.",
     "email.subscription.season": "Seizoen {{.Season}}",
     "email.subscription.manage": "Abonnementen beheren",
     "email.subscription.unsubscribe": "Afmelden",

@@ -2537,6 +2537,26 @@
     "email.winback.offerYear": "Jeśli zechcesz wrócić, oto kod promocyjny na {{.Percent}}% zniżki na pierwszy rok. Wpisz go przy płatności — jest ważny do {{.Date}} włącznie.",
     "email.winback.cta": "Wróć ze zniżką {{.Percent}}%",
     "email.winback.card": "Jeśli Twoja karta nadal jest odrzucana, przy płatności możesz podać inną.",
+    "email.passEnding.subject": "Prezent {{.Tier}} od znajomego wkrótce się skończy",
+    "email.passEnding.until": "Prezent {{.Tier}} od znajomego jest ważny do {{.Date}}",
+    "email.passEnding.afterRate": "Potem prędkość wróci do {{.Rate}} Mbps, a API, WebDAV, S3 i urządzenia przestaną działać.",
+    "email.passEnding.after": "Potem API, WebDAV, S3 i urządzenia przestaną działać.",
+    "email.passEnding.keepTitle": "Co dalej",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} dzień za darmo na Patreonie, zrezygnować możesz w każdej chwili.",
+        "few": "{{.Tier}}: {{.Count}} dni za darmo na Patreonie, zrezygnować możesz w każdej chwili.",
+        "many": "{{.Tier}}: {{.Count}} dni za darmo na Patreonie, zrezygnować możesz w każdej chwili.",
+        "other": "{{.Tier}}: {{.Count}} dnia za darmo na Patreonie, zrezygnować możesz w każdej chwili."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Wypróbuj {{.Count}} dzień za darmo",
+        "few": "Wypróbuj {{.Count}} dni za darmo",
+        "many": "Wypróbuj {{.Count}} dni za darmo",
+        "other": "Wypróbuj {{.Count}} dnia za darmo"
+    },
+    "email.passEnding.subscribeCta": "Wybierz plan",
+    "email.passEnding.filesTitle": "Co stanie się z Twoimi plikami",
+    "email.passEnding.files": "Pliki przesłane poza Vault zostaną. Ale dopóki zajmują więcej, niż pozwala darmowy limit, nowych nie prześlesz.",
     "email.subscription.season": "Sezon {{.Season}}",
     "email.subscription.manage": "Zarządzaj subskrypcjami",
     "email.subscription.unsubscribe": "Zrezygnuj",
