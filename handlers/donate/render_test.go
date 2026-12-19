@@ -5,6 +5,7 @@ import (
 	"context"
 	"html/template"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/offer/offertest"
 	np "github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 type catalogSource struct{ c *np.Catalog }
@@ -54,15 +56,17 @@ func renderDonateAs(t *testing.T, lang string, cat, offerCat *np.Catalog, patreo
 	offers.Refresh(context.Background())
 	oh := offer.NewHelper(offers, nil)
 	tpl, err := template.New("index.html").Funcs(template.FuncMap{
-		"t":          h.T,
-		"tp":         h.Tp,
-		"tn":         h.Tn,
-		"langPath":   i18n.LangPath,
-		"asset":      func(string) template.HTML { return "" },
-		"promoOffer": oh.PromoOffer,
-		"trialURL":   oh.TrialURL,
-		"hasAuth":    func(u *auth.User) bool { return u != nil && u.HasAuth() },
-		"tierName":   func(c *claims.Data) string { return c.Context.Tier.Name },
+		"t":             h.T,
+		"tp":            h.Tp,
+		"tpHTML":        h.TpHTML,
+		"localTimeHTML": web.LocalTimeHTML,
+		"tn":            h.Tn,
+		"langPath":      i18n.LangPath,
+		"asset":         func(string) template.HTML { return "" },
+		"promoOffer":    oh.PromoOffer,
+		"trialURL":      oh.TrialURL,
+		"hasAuth":       func(u *auth.User) bool { return u != nil && u.HasAuth() },
+		"tierName":      func(c *claims.Data) string { return c.Context.Tier.Name },
 	}).ParseFiles("../../templates/views/donate/index.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -205,9 +209,21 @@ func TestDonateOffersPatreonLinkToSignedInFree(t *testing.T) {
 }
 
 // The annual cards show the sale's first-year price under the struck-out
-// regular one, and the toggle's badge names the sale instead of the saving.
+// regular one, and the sale's chip stands next to the regular saving's.
 func TestDonateRenderSale(t *testing.T) {
-	sale := []string{"</s>", "$2.25", "$27 за первый год, далее $45 в год", "−40% на первый год"}
+	const nb = "\u00a0"
+	// The sale stacks on the annual saving: the cyan chip stays, the sale is
+	// a second, pink chip that says it is extra, with its percent and its end
+	// (owner, 19.12: no "+", no terms line).
+	sale := []string{
+		"</s>", "$2.25",
+		`<span class="badge whitespace-nowrap bg-w-pink/10 border-w-pink/30 text-w-pinkL"><span>дополнительно −40% до <time datetime="2027-01-09T18:00:00Z" data-localize-date="date" class="whitespace-nowrap">2027-01-09</time></span></span>`,
+		// Annual card: one line per price, the sale's pink like its chip.
+		`<span class="block text-xs text-w-pinkL mt-1">$27 за первый год по` + nb + `акции</span>`,
+		`<span class="block text-xs text-w-muted">далее $45 в` + nb + `год</span>`,
+		// Monthly card: the annual sale price as a label for the switch.
+		`<label for="donate-annual" class="block text-xs text-w-pinkL mt-1 cursor-pointer hover:underline" data-umami-event="donate-annual-nudge">$2.25/мес по` + nb + `акции`,
+	}
 	cat := onSale(catalog(prodPrices()...), annualSale())
 	out := renderDonate(t, "ru", cat, cat, true)
 	for _, s := range sale {
@@ -215,8 +231,20 @@ func TestDonateRenderSale(t *testing.T) {
 			t.Errorf("sale: missing %q", s)
 		}
 	}
-	if strings.Contains(out, "Скидка 25%") {
-		t.Error("sale: the regular saving badge must give way to the sale's")
+	if !strings.Contains(out, "Скидка 25%") {
+		t.Error("sale: the regular saving chip must stay next to the sale's")
+	}
+	if !strings.Contains(out, `id="donate-annual"`) {
+		t.Error("sale: the nudge's label has no switch to point at")
+	}
+	// The nudges are labels of the switch too: without its own name a
+	// screen reader reads every card's nudge as the switch's.
+	if !strings.Contains(out, `id="donate-annual" aria-labelledby="donate-annual-words"`) || !strings.Contains(out, `<span id="donate-annual-words"`) {
+		t.Error("sale: the switch is not named by its own words")
+	}
+	// Only the switch and its words toggle: a tap on a chip must not.
+	if !regexp.MustCompile(`Оплата за год</span>\s*</label>\s*<span class="badge`).MatchString(out) {
+		t.Error("sale: the chips are inside the switch's label")
 	}
 	for _, lang := range []string{"en", "ru"} {
 		if out := renderDonate(t, lang, cat, cat, true); strings.Contains(out, "donate.sale.") {
@@ -231,21 +259,21 @@ func TestDonateRenderSale(t *testing.T) {
 	}
 	// A fixed price box, so the toggle never moves the Join buttons; the
 	// sale's lines need more of it in the tablet grid. "/ month" wraps whole.
-	if !strings.Contains(out, `<div class="h-22 md:max-lg:h-28">`) || strings.Contains(out, "min-h-[4.5rem]") {
-		t.Error("sale: the price box is not a fixed h-22 md:max-lg:h-28")
+	if !strings.Contains(out, `<div class="h-22 md:max-lg:h-32">`) || strings.Contains(out, "min-h-[4.5rem]") {
+		t.Error("sale: the price box is not a fixed h-22 md:max-lg:h-32")
 	}
 	if !strings.Contains(out, `<span class="text-sm text-w-sub whitespace-nowrap">/ месяц</span>`) {
 		t.Error("sale: the annual \"/ month\" may break apart")
 	}
 
 	out = renderDonate(t, "ru", catalog(prodPrices()...), nil, true)
-	for _, s := range sale {
+	for _, s := range append(sale, `for="donate-annual"`, "−40%", "далее $") {
 		if strings.Contains(out, s) {
 			t.Errorf("no sale: %q rendered", s)
 		}
 	}
 	if !strings.Contains(out, "Скидка 25%") {
-		t.Error("no sale: the regular saving badge is missing")
+		t.Error("no sale: the regular saving chip is missing")
 	}
 	if !strings.Contains(out, `<div class="h-[4.5rem]">`) {
 		t.Error("no sale: the price box is not the fixed h-[4.5rem]")

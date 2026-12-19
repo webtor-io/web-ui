@@ -1,4 +1,5 @@
 import av from '../lib/av';
+import { localizeDates } from '../lib/localDate';
 
 // One impression per full page load, same rationale as onboardingChecklist.js:
 // async navigation re-runs the binding, and double-counting inflates the
@@ -26,6 +27,9 @@ av(async function() {
         const initProgressLog = (await import('../lib/progressLog')).initProgressLog;
         initProgressLog(progress);
     }
+
+    // The sale chip's end (services/web.LocalTimeHTML), in the browser's zone.
+    localizeDates(this);
 
     // Payment history: timestamps arrive as UTC (server has no idea of the
     // browser's timezone) — re-render them locally.
