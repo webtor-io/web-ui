@@ -73,9 +73,9 @@ never 404.
   be refused (`gift-page-shown` state `active`). It is advisory: redeem checks
   again. The first sighting unreadable (SuperTokens) is a Warn and a peek
   without it, so the webhook answers no `refusal` and the page is the
-  confirmation. A core that hangs fails the lookup after 5 s: every call to
-  the SuperTokens core has that bound (`coreTimeout`, set in `auth.Init`;
-  the SDK's own client has none).
+  confirmation. A core that hangs holds this page as it holds redeem's same
+  lookup: the SDK's client has no timeout, and a bound on every core call is
+  a site-wide change left out of the pass.
 - `POST /gift/:code` (CSRF) — `/pass/redeem` (10 s), then `claims.Refresh`
   and, when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
   success screen and the next request already see the tier and its Vault
