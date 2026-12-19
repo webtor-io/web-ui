@@ -146,6 +146,24 @@ func (c *Catalog) Tier(id int) *Tier {
 	return nil
 }
 
+// Sale is the live sale on plans of periodDays, nil when there is none. A
+// sale is a discount row without a code: the provider applies it at checkout
+// by itself, so the site shows its price and there is nothing to type in. It
+// ends exactly at ExpiresAt — no lead, unlike a letter's code. The discount
+// table's primary key is the code, so there is at most one such row.
+func (c *Catalog) Sale(now time.Time, periodDays int) *Discount {
+	if c == nil {
+		return nil
+	}
+	for i := range c.Discounts {
+		d := &c.Discounts[i]
+		if d.Code == "" && d.PercentOff >= 5 && d.PercentOff <= 90 && d.PeriodDays == periodDays && now.Before(d.ExpiresAt) {
+			return d
+		}
+	}
+	return nil
+}
+
 type Payment struct {
 	PaymentID  string  `json:"id"`
 	UserID     string  `json:"user_id"`

@@ -3,15 +3,17 @@ package offer
 import (
 	"math"
 	"regexp"
+	"time"
 
 	"github.com/webtor-io/web-ui/helpers"
+	"github.com/webtor-io/web-ui/services/payments"
 )
 
 // Translate renders an i18n key with template data in a language.
 type Translate func(lang, key string, data map[string]any) string
 
-// Helper exposes offers to templates: promoOffer, hasPlans, freeRateMbps,
-// downloadPitch, displayTierName.
+// Helper exposes offers to templates: promoOffer, saleOffer, hasPlans,
+// freeRateMbps, downloadPitch, displayTierName.
 type Helper struct {
 	s  *Service
 	tr Translate
@@ -36,6 +38,12 @@ func (h *Helper) HasPlans() bool {
 // state. Template usage: {{ with freeRateMbps }}…{{ end }}
 func (h *Helper) FreeRateMbps() int {
 	return h.s.FreeRateMbps()
+}
+
+// SaleOffer is the live first-year sale, nil when there is none.
+// Template usage: {{ with saleOffer }}{{ .PercentOff }}…{{ end }}
+func (h *Helper) SaleOffer() *payments.Discount {
+	return h.s.Sale(time.Now())
 }
 
 // DisplayTierName is the package's DisplayTierName for templates.

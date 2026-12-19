@@ -24,6 +24,13 @@ push) lives in a template, a locale file or a Go constant.
   provider's checkout — Patreon gives no link that carries it. Only live codes are
   listed; an expired row stays in the webhook table as history. A missing key
   (older webhook) means no code.
+  A row with an empty `code` is a **sale**: the provider applies it at checkout by
+  itself, so the site shows the price (the strip, `/donate`) and never a code, and
+  letters ignore it (`offer.Discount` skips it). `payments.Catalog.Sale(now, period)`
+  finds it — live while `now < expires_at`, exactly, without `DiscountLead`;
+  `offer.Service.Sale(now)` and the template helper `saleOffer` give the annual one.
+  `code` is the table's primary key, so there is one such row — the next sale is an
+  `UPDATE … WHERE code = ''`.
 - **`friends_pass`** — the Friends Pass gift a member gives right now: `tier_id`,
   `tier_name` (same as `tiers[].name`) and `days`. A missing key (older webhook, or
   gifts off) means no gift on offer — not the same as no catalog at all. A link keeps

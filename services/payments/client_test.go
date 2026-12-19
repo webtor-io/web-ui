@@ -64,3 +64,54 @@ func TestCatalogDecodesFriendsPass(t *testing.T) {
 		t.Fatal("a catalog without the key must read as no offer")
 	}
 }
+
+// The sale as production runs it: 40% off the first year, until the end
+// the provider states. A code row beside it is a letter's code, not a sale.
+var saleEnd = time.Date(2027, 1, 9, 18, 0, 0, 0, time.UTC)
+
+func saleCatalog(ds ...Discount) *Catalog { return &Catalog{Discounts: ds} }
+
+func TestCatalogSale(t *testing.T) {
+	sale := Discount{PercentOff: 40, PeriodDays: 365, ExpiresAt: saleEnd}
+	cat := saleCatalog(Discount{Code: "SAMPLE50", PercentOff: 50, PeriodDays: 30, ExpiresAt: saleEnd}, sale)
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	if got := cat.Sale(now, 365); got == nil || *got != sale {
+		t.Fatalf("annual: got %+v, want %+v", got, sale)
+	}
+	if got := cat.Sale(now, 30); got != nil {
+		t.Errorf("a code row is not a sale: got %+v", got)
+	}
+}
+
+// The strip and the prices go at the end exactly, not a lead earlier.
+func TestCatalogSaleBoundary(t *testing.T) {
+	cat := saleCatalog(Discount{PercentOff: 40, PeriodDays: 365, ExpiresAt: saleEnd})
+	if cat.Sale(saleEnd.Add(-time.Second), 365) == nil {
+		t.Error("a second before the end: no sale")
+	}
+	if got := cat.Sale(saleEnd, 365); got != nil {
+		t.Errorf("at the end: got %+v", got)
+	}
+}
+
+// A first-month sale is not the annual one.
+func TestCatalogSalePeriod(t *testing.T) {
+	cat := saleCatalog(Discount{PercentOff: 40, PeriodDays: 30, ExpiresAt: saleEnd})
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	if got := cat.Sale(now, 365); got != nil {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestCatalogSaleNil(t *testing.T) {
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	if got := (*Catalog)(nil).Sale(now, 365); got != nil {
+		t.Errorf("no catalog: got %+v", got)
+	}
+	for _, pct := range []int{0, 95} {
+		cat := saleCatalog(Discount{PercentOff: pct, PeriodDays: 365, ExpiresAt: saleEnd})
+		if got := cat.Sale(now, 365); got != nil {
+			t.Errorf("%d%%: got %+v", pct, got)
+		}
+	}
+}
