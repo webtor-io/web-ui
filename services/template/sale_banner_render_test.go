@@ -5,6 +5,7 @@ import (
 	"context"
 	"html/template"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +47,9 @@ func renderSaleBannerIn(t *testing.T, ctx *web.Context, ds ...payments.Discount)
 	}
 	t.Cleanup(func() { locales.Close() })
 	h := i18n.NewHelper(i18n.New(locales.FS()))
-	offers := offer.New(saleCatalog{&payments.Catalog{Discounts: ds}}, nil)
+	// A checkout: only the provider's applies the sale (offer.Service.Sale).
+	checkout := func(string, int, bool) string { return "https://checkout.example/" }
+	offers := offer.New(saleCatalog{&payments.Catalog{Discounts: ds}}, checkout)
 	offers.Refresh(context.Background())
 	wh := &web.Helper{}
 	tpl, err := template.New("sale_banner.html").Funcs(template.FuncMap{
@@ -155,6 +158,38 @@ func TestSaleBannerRussian(t *testing.T) {
 	for _, want := range []string{"Скидка 40", "на первый год"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q:\n%s", want, out)
+		}
+	}
+}
+
+// The strip lives outside #main, so only an update key draws it again on an
+// async navigation. Without one it kept what the entry page drew: a member
+// who signed in (the sign-in pages render before the session exists, then go
+// on by an async click) kept the strip, a language switch left it in the old
+// language with the old /donate, and it outlived the sale. Every key #main
+// asks the server for is swapped in by layout.js.
+func TestSaleBannerFollowsAsyncNavigation(t *testing.T) {
+	layout, err := os.ReadFile("../../templates/layouts/main.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile("../../assets/src/js/app/layout.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(layout), `<div id="sale-strip">{{ template "sale_banner" $ }}</div>`) {
+		t.Error("the strip is not in its slot #sale-strip")
+	}
+	main := regexp.MustCompile(`<main id="main"[^>]*>`).FindString(string(layout))
+	if !strings.Contains(main, "data-async-update-salebanner=\"{{`{{ template \"sale_banner\" . }}`}}\"") {
+		t.Errorf("#main does not ask for the strip: %s", main)
+	}
+	if !strings.Contains(string(js), "getElementById('sale-strip')") {
+		t.Error("layout.js does not swap the strip into #sale-strip")
+	}
+	for _, m := range regexp.MustCompile(`data-async-update-([a-z]+)=`).FindAllStringSubmatch(main, -1) {
+		if !strings.Contains(string(js), "key === '"+m[1]+"'") {
+			t.Errorf("layout.js does not handle the update key %q", m[1])
 		}
 	}
 }

@@ -156,6 +156,14 @@ bindAsync({
             const ls = document.getElementById('lang-suggest');
             if (ls) loadAsyncView(ls, val);
         }
+        if (key === 'salebanner') {
+            // The sale strip (partials/sale_banner.html), also outside #main:
+            // shown or not by the claims of this answer, so a member who has
+            // just signed in loses it, in this answer's language and only
+            // while the sale lasts.
+            const s = document.getElementById('sale-strip');
+            if (s) loadAsyncView(s, val);
+        }
         if (key === 'lang') {
             if (val && document.documentElement.lang !== val) {
                 // Language changed via async nav. Sync <html lang> so the
