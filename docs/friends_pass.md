@@ -1,8 +1,9 @@
 # Friends Pass
 
-A paying member (or a holder of Silver or higher through `manual.member`) gives a friend a link; the friend opens `/gift/<code>`, signs
-in and activates a time-limited membership on the gift's tier. When it ends,
-the account is back to what it really pays for. Design: the Friends Pass
+A paying member (or a holder of Silver or higher through `manual.member`)
+gives a friend a link; the friend opens `/gift/<code>`, signs in and
+activates a time-limited membership on the gift's tier. When it ends, the
+account is back to what it really pays for. Design: the Friends Pass
 spec, §6.4 «web-ui». The webhook owns the passes (README «Friends Pass API»),
 claims-provider puts the winning pass into the claims answer (`Context.pass`),
 web-ui only calls the one and reads the other.
@@ -113,7 +114,10 @@ the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 | `below` | `none`, a tier below the gift's (Bronze), paid or manual | "available on <tier> and higher", the manage button |
 | `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | the same line, no button |
 
-The `below` and `paused` copy points at Patreon ("Change tier on Patreon", "Membership on Patreon"); for a manual holder that is still the way to a paid tier. Accepted (owner decision 18.12 to let manual givers give); copy unchanged.
+The `below` and `paused` copy points at Patreon ("Change tier on Patreon",
+"Membership on Patreon"); for a manual holder that is still the way to a
+paid tier. Accepted (owner decision 18.12 to let manual givers give); copy
+unchanged.
 
 The links: an active one with its address (`DOMAIN` + `/gift/<code>`) in a
 readonly field, a copy button and its deadline; then redeemed (when), expired
@@ -251,9 +255,12 @@ has none.
 Under the gift's end strip the home page renders no promo banner
 (`views/index.html`, where the strip renders and `giftStrip` is due): both
 would offer the same plan's trial. The announce goes to paying givers, who
-never see the banner. The cost: the strip's × is the browser's and the
-banner's absence the server's, so once the strip is dismissed the recipient
-sees neither until the strip's window passes (14 days after the gift's end).
+never see the banner: it keys on `paid_tier_id` (payers only), so manual
+holders, who give since webhook migration 10, do not get it and find gifting
+in the profile block (accepted 18.12). The cost: the strip's × is the
+browser's and the banner's absence the server's, so once the strip is
+dismissed the recipient sees neither until the strip's window passes (14 days
+after the gift's end).
 
 ## Where things are
 

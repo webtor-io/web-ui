@@ -87,8 +87,8 @@ func (g *Gifts) Giver(ctx context.Context, u *auth.User, d *claims.Data) *GiftGi
 		switch {
 		case r.TierID > 0:
 			gv.State = "below"
-		// A tier the webhook does not see paid for: a Patreon trial (or a claims
-		// tier it does not count, e.g. a manual row with another case), not a gift.
+		// A tier the webhook does not count for giving: a Patreon trial, not a
+		// gift.
 		case d.GetContext().GetTier().GetId() > 0 && claims.PassExpiresAt(d) == nil:
 			gv.State = "trial"
 		default:
