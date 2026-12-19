@@ -2795,8 +2795,6 @@
     "gift.refused.history.text": "Il regalo è per chi non ha mai avuto né un abbonamento né una prova gratuita su Patreon.",
     "gift.refused.self.title": "Questo è il tuo link",
     "gift.refused.self.text": "Mandalo a un amico — funziona per chi arriva per la prima volta su webtor.",
-    "gift.refused.capacity.title": "Troppi regali in questo momento",
-    "gift.refused.capacity.text": "Tutti i posti sono occupati. Il link non è scaduto — riaprilo tra un paio di giorni.",
     "gift.refused.unavailable.title": "I regali non sono disponibili al momento",
     "gift.refused.unavailable.text": "Riprova più tardi — il link resta valido.",
     "gift.og.imageAlt": "Friends Pass — un regalo su webtor.io",

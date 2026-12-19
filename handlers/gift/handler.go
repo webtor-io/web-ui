@@ -297,8 +297,6 @@ func refusedText(reason string) string {
 		return "history"
 	case "self":
 		return "self"
-	case "capacity":
-		return "capacity"
 	case "unavailable":
 		return "unavailable"
 	}

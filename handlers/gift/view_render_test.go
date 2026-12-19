@@ -50,7 +50,7 @@ func TestGiftViewRendersInEveryLocale(t *testing.T) {
 		"success": quote(page{View: "success", LinkState: "redeemed", UntilHTML: until}),
 		"mine":    quote(page{View: "success", LinkState: "redeemed", Mine: true, UntilHTML: until}),
 	}
-	for _, reason := range []string{"not_found", "expired", "not_new", "already_received", "has_tier", "self", "capacity", "unavailable"} {
+	for _, reason := range []string{"not_found", "expired", "not_new", "already_received", "has_tier", "self", "unavailable"} {
 		views["refused "+reason] = &page{View: "refused", Reason: reason, LinkState: "active"}
 	}
 	user := &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}
