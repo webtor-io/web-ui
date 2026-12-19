@@ -2788,5 +2788,7 @@
     "gift.refused.unavailable.title": "Hediyeler geçici olarak kullanılamıyor",
     "gift.refused.unavailable.text": "Bağlantıyı daha sonra tekrar aç.",
     "gift.og.imageAlt": "Friends Pass — webtor.io'da bir hediye",
-    "gift.signInCard.intro": "Giriş yaptıktan sonra hediye sayfasına geri döner ve tek tıkla etkinleştirirsin. Aşağıdaki seçeneklerin hepsi olur, kart gerekmez."
+    "gift.signInCard.intro": "Giriş yaptıktan sonra hediye sayfasına geri döner ve tek tıkla etkinleştirirsin. Aşağıdaki seçeneklerin hepsi olur, kart gerekmez.",
+    "sale.banner.text": "Yıllık ödemede ilk yıla %{{.Pct}} indirim — {{.Until}} tarihine kadar",
+    "sale.banner.dismiss": "Gizle"
 }

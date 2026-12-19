@@ -3084,5 +3084,7 @@
     "gift.refused.unavailable.title": "Gifts are temporarily unavailable",
     "gift.refused.unavailable.text": "Try opening the link again later.",
     "gift.og.imageAlt": "Friends Pass — a gift on webtor.io",
-    "gift.signInCard.intro": "After signing in you'll come back to the gift page and turn it on with one click. Any option below works, no card needed."
+    "gift.signInCard.intro": "After signing in you'll come back to the gift page and turn it on with one click. Any option below works, no card needed.",
+    "sale.banner.text": "Get {{.Pct}}% off your first year when you pay annually — until {{.Until}}",
+    "sale.banner.dismiss": "Hide"
 }

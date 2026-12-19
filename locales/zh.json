@@ -2749,5 +2749,7 @@
     "gift.refused.unavailable.title": "礼物暂时不可用",
     "gift.refused.unavailable.text": "请稍后重新打开链接。",
     "gift.og.imageAlt": "Friends Pass——webtor.io 上的礼物",
-    "gift.signInCard.intro": "登录后你会回到礼物页面，一键即可领取。下面任一方式都可以，无需银行卡。"
+    "gift.signInCard.intro": "登录后你会回到礼物页面，一键即可领取。下面任一方式都可以，无需银行卡。",
+    "sale.banner.text": "按年付费首年享 {{.Pct}}% 优惠，截至 {{.Until}}",
+    "sale.banner.dismiss": "隐藏"
 }

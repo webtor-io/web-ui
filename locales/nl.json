@@ -2788,5 +2788,7 @@
     "gift.refused.unavailable.title": "Cadeaus zijn tijdelijk niet beschikbaar",
     "gift.refused.unavailable.text": "Open de link later opnieuw.",
     "gift.og.imageAlt": "Friends Pass — een cadeau op webtor.io",
-    "gift.signInCard.intro": "Na het inloggen kom je terug op de cadeaupagina en activeer je het met één klik. Elke optie hieronder werkt, geen kaart nodig."
+    "gift.signInCard.intro": "Na het inloggen kom je terug op de cadeaupagina en activeer je het met één klik. Elke optie hieronder werkt, geen kaart nodig.",
+    "sale.banner.text": "{{.Pct}}% korting op je eerste jaar bij jaarlijkse betaling — tot {{.Until}}",
+    "sale.banner.dismiss": "Verbergen"
 }

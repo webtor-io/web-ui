@@ -520,6 +520,14 @@ func (s *Helper) Now() time.Time {
 	return time.Now()
 }
 
+// LocalTimeHTML is the package's LocalTimeHTML for templates: a moment that
+// lib/localDate.js rewrites into the viewer's zone. For a moment no handler
+// prepares, such as the sale's end in the layout's strip.
+// Template usage: {{ localTimeHTML .ExpiresAt true }}
+func (s *Helper) LocalTimeHTML(t time.Time, withTime bool) template.HTML {
+	return LocalTimeHTML(t, withTime)
+}
+
 func (s *Helper) Float1(f float64) string {
 	return fmt.Sprintf("%.1f", f)
 }

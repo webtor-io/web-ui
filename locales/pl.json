@@ -2866,5 +2866,7 @@
     "gift.refused.unavailable.title": "Prezenty są chwilowo niedostępne",
     "gift.refused.unavailable.text": "Otwórz link ponownie później.",
     "gift.og.imageAlt": "Friends Pass — prezent na webtor.io",
-    "gift.signInCard.intro": "Po zalogowaniu wrócisz na stronę prezentu i włączysz go jednym kliknięciem. Pasuje każda opcja poniżej, karta nie jest potrzebna."
+    "gift.signInCard.intro": "Po zalogowaniu wrócisz na stronę prezentu i włączysz go jednym kliknięciem. Pasuje każda opcja poniżej, karta nie jest potrzebna.",
+    "sale.banner.text": "{{.Pct}}% zniżki na pierwszy rok przy płatności rocznej — do {{.Until}}",
+    "sale.banner.dismiss": "Ukryj"
 }
