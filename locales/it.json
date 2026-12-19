@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Salvato",
     "vault.pledges.statusGuide": "Guida agli stati",
     "vault.pledges.frozenDesc": "Un nuovo impegno resta congelato per {{.Period}} e fino ad allora non può essere rimosso. Il tempo rimanente è indicato sotto i punti.",
-    "vault.pledges.expiringDesc": "L'impegno non è più coperto da punti (succede quando l'abbonamento scade o viene declassato). I contenuti collegati possono essere rimossi dal Vault",
+    "vault.pledges.expiringDesc": "L'impegno non è più coperto da punti (succede quando il piano termina o viene declassato). I contenuti collegati possono essere rimossi dal Vault",
     "vault.pledges.claimableDesc": "Punti che possono essere recuperati. Dopo il recupero, il contenuto a cui erano legati può essere rimosso",
     "vault.pledges.backToProfile": "Torna al profilo",
     "action.download.copyWget": "copia comando wget",

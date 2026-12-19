@@ -412,6 +412,10 @@ no line anywhere.
   After the reap (`VAULT_RESOURCE_EXPIRE_PERIOD` past the end) the pledges
   are gone and so is the line.
 
+The Vault page's legend for "Expiring" (`vault.pledges.expiringDesc`) says
+the plan ended or went down, not that a subscription expired: a recipient
+never had one (`services/i18n` `TestExpiringDescSaysPlanNotSubscription`).
+
 ## Where things are
 
 | File | What |

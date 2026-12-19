@@ -731,7 +731,7 @@
     "vault.pledges.saved": "已保存",
     "vault.pledges.statusGuide": "状态说明",
     "vault.pledges.frozenDesc": "新投入的积分会冻结 {{.Period}}，期间不能撤回，剩余时间显示在积分下方。",
-    "vault.pledges.expiringDesc": "积分不再支持此承诺（订阅过期或降级时可能发生），相关内容可能从 Vault 中移除。",
+    "vault.pledges.expiringDesc": "积分不再支持此承诺（套餐到期或降级时可能发生），相关内容可能从 Vault 中移除。",
     "vault.pledges.claimableDesc": "可以取回的积分，取回后对应内容可能被移除。",
     "vault.pledges.backToProfile": "返回个人设置",
     "action.download.copyWget": "复制 wget 命令",

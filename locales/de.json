@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Gespeichert",
     "vault.pledges.statusGuide": "Status-Leitfaden",
     "vault.pledges.frozenDesc": "Eine neue Zusage ist für {{.Period}} eingefroren und kann bis dahin nicht entfernt werden. Die verbleibende Zeit steht unter den Punkten.",
-    "vault.pledges.expiringDesc": "Die Zusage ist nicht mehr durch Punkte gedeckt (passiert wenn das Abo ausläuft oder die Stufe herabgesetzt wird). Inhalte mit solchen Zusagen können aus dem Vault entfernt werden",
+    "vault.pledges.expiringDesc": "Die Zusage ist nicht mehr durch Punkte gedeckt (passiert, wenn der Tarif endet oder die Stufe herabgesetzt wird). Inhalte mit solchen Zusagen können aus dem Vault entfernt werden",
     "vault.pledges.claimableDesc": "Punkte, die zurückgefordert werden können. Nach der Rückforderung können die zugesagten Inhalte entfernt werden",
     "vault.pledges.backToProfile": "Zurück zum Profil",
     "action.download.copyWget": "wget-Befehl kopieren",

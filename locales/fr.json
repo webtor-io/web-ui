@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Sauvegardé",
     "vault.pledges.statusGuide": "Guide des statuts",
     "vault.pledges.frozenDesc": "Un nouvel engagement est gelé pendant {{.Period}} et ne peut pas être retiré avant. Le temps restant s'affiche sous ses points.",
-    "vault.pledges.expiringDesc": "L'engagement n'est plus couvert par des points (quand l'abonnement expire ou que l'offre est rétrogradée). Le contenu lié peut être retiré de Vault.",
+    "vault.pledges.expiringDesc": "L'engagement n'est plus couvert par des points (quand l'offre prend fin ou est rétrogradée). Le contenu lié peut être retiré de Vault.",
     "vault.pledges.claimableDesc": "Points qui peuvent être récupérés. Après récupération, le contenu qui leur était engagé peut être retiré.",
     "vault.pledges.backToProfile": "Retour au profil",
     "action.download.copyWget": "copier la commande wget",

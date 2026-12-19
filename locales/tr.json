@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Kaydedildi",
     "vault.pledges.statusGuide": "Durum kılavuzu",
     "vault.pledges.frozenDesc": "Yeni bir taahhüt {{.Period}} boyunca donmuş kalır ve o zamana kadar kaldırılamaz. Kalan süre puanların altında gösterilir.",
-    "vault.pledges.expiringDesc": "Taahhüt artık puanlarla desteklenmiyor (abonelik sona erdiğinde veya seviye düşürüldüğünde olur). Böyle taahhütlü içerikler Vault'tan kaldırılabilir",
+    "vault.pledges.expiringDesc": "Taahhüt artık puanlarla desteklenmiyor (plan sona erdiğinde veya seviye düşürüldüğünde olur). Böyle taahhütlü içerikler Vault'tan kaldırılabilir",
     "vault.pledges.claimableDesc": "Geri alınabilen puanlar. Geri aldıktan sonra, taahhüt edildikleri içerik kaldırılabilir",
     "vault.pledges.backToProfile": "Profile dön",
     "action.download.copyWget": "wget komutunu kopyala",

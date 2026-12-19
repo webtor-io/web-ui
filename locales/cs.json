@@ -764,7 +764,7 @@
     "vault.pledges.saved": "Uloženo",
     "vault.pledges.statusGuide": "Průvodce stavy",
     "vault.pledges.frozenDesc": "Nový závazek je zmrazený na {{.Period}} a do té doby ho nelze odebrat. Zbývající čas je uvedený pod body.",
-    "vault.pledges.expiringDesc": "Závazek již není podpořen body (stane se, když vyprší předplatné nebo se sníží úroveň). Obsah s takovými závazky může být odebrán z Vaultu",
+    "vault.pledges.expiringDesc": "Závazek již není podpořen body (stane se, když skončí tarif nebo se sníží úroveň). Obsah s takovými závazky může být odebrán z Vaultu",
     "vault.pledges.claimableDesc": "Body, které lze získat zpět. Po vyzvednutí může být obsah, ke kterému byly závazky, odebrán",
     "vault.pledges.backToProfile": "Zpět na profil",
     "action.download.copyWget": "kopírovat příkaz wget",

@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Salvo",
     "vault.pledges.statusGuide": "Guia de status",
     "vault.pledges.frozenDesc": "Um compromisso novo fica congelado por {{.Period}} e não pode ser removido antes disso. O tempo restante aparece abaixo dos pontos.",
-    "vault.pledges.expiringDesc": "O compromisso não é mais coberto por pontos (acontece quando a assinatura expira ou o plano é rebaixado). O conteúdo com esse status pode sair do Vault",
+    "vault.pledges.expiringDesc": "O compromisso não é mais coberto por pontos (acontece quando o plano termina ou é rebaixado). O conteúdo com esse status pode sair do Vault",
     "vault.pledges.claimableDesc": "Pontos que podem ser recuperados. Depois de recuperar, o conteúdo ao qual estavam ligados pode ser removido",
     "vault.pledges.backToProfile": "Voltar ao perfil",
     "action.download.copyWget": "copiar comando wget",

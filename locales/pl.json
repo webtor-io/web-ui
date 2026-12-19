@@ -764,7 +764,7 @@
     "vault.pledges.saved": "Zapisane",
     "vault.pledges.statusGuide": "Przewodnik po statusach",
     "vault.pledges.frozenDesc": "Nowe zobowiązanie jest zamrożone przez {{.Period}} i do tego czasu nie można go wycofać. Pozostały czas widać pod punktami.",
-    "vault.pledges.expiringDesc": "Zobowiązanie nie jest już pokryte punktami (zdarza się przy wygaśnięciu subskrypcji lub obniżeniu poziomu). Powiązana zawartość może zostać usunięta z Vault",
+    "vault.pledges.expiringDesc": "Zobowiązanie nie jest już pokryte punktami (zdarza się przy zakończeniu planu lub obniżeniu poziomu). Powiązana zawartość może zostać usunięta z Vault",
     "vault.pledges.claimableDesc": "Punkty, które można odzyskać. Po odzyskaniu związana z nimi zawartość może zostać usunięta",
     "vault.pledges.backToProfile": "Wróć do profilu",
     "action.download.copyWget": "kopiuj komendę wget",

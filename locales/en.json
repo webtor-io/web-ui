@@ -912,7 +912,7 @@
     "@vault.pledges.saved": "Per-row torrent state in the vault list: the torrent finished uploading to Vault. Parallels 'Vaulting'/'Saving' which is the in-progress state. Past participle — short and uniform with sibling badges.",
     "vault.pledges.statusGuide": "Status Guide",
     "vault.pledges.frozenDesc": "A new pledge is frozen for {{.Period}} and can't be removed until then. The time left is shown under its points.",
-    "vault.pledges.expiringDesc": "Pledge is no longer backed by points (happens when subscription expires or tier is downgraded). Content with such pledges may be removed from Vault",
+    "vault.pledges.expiringDesc": "Pledge is no longer backed by points (happens when your plan ends or is downgraded). Content with such pledges may be removed from Vault",
     "vault.pledges.claimableDesc": "Points that can be claimed back. After claiming, the content they were pledged to may be removed",
     "vault.pledges.backToProfile": "Back to Profile",
     "action.download.copyWget": "copy wget cmd",
