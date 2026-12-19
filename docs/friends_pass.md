@@ -101,7 +101,10 @@ the one a redeem answer implies, or `not_found`/`unavailable`) and
 
 ## The giver block
 
-`Gifts.Giver` (`handlers/gift/giver.go`), in the profile right after `#vault`:
+`Gifts.Giver` (`handlers/gift/giver.go`), in the profile after `#vault` and
+the upload quota line (with its `uploadsOver` line): the quota belongs under
+Vault, where it has been since 2026-11-20, and between Vault and the gift it
+read as part of the gift block (`TestProfileGiftComesAfterTheUploadQuota`).
 `partials/profile/gift.html`, an async island `#gift`. The gift on offer is
 the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 
@@ -109,25 +112,64 @@ the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 |---|---|---|
 | no block | no `Giving`; the catalog without `friends_pass`; `none` and not paying, with no tier or a tier from a gift | — |
 | `unavailable` | the catalog not loaded (the webhook is not asked); `/pass/giver` failed or answered a state web-ui cannot read | "temporarily unavailable" |
-| `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold) | links left this UTC month (`limit − used`, never below 0; "no limit" only for `.invalid` test givers), the create form while any is left, else when the next UTC month starts; the links |
+| `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold) | the counter (below), the create form while any link is left, else the button disabled; the links |
 | `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider); under it the links, as in `active` but without an address to copy |
-| `below` | `none`, a tier below the gift's (Bronze), paid or manual | "available on <tier> and higher", the manage button |
-| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | the same line, no button |
+| `below` | `none`, a tier below the gift's (Bronze), paid or manual | one row: "**Friends Pass** — gifts for friends — is available on <tier> and higher.", the manage button |
+| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | one row: "**Friends Pass** opens after your first payment: you'll be able to give friends <term> of <tier>." (`profile.gift.trial.weeks/days`), no button |
 
 The `below` and `paused` copy points at Patreon ("Change tier on Patreon",
 "Membership on Patreon"); for a manual holder that is still the way to a
 paid tier. Accepted (owner decision 18.12 to let manual givers give); copy
 unchanged.
 
-The links: an active one with its address (`DOMAIN` + `/gift/<code>`) in a
-readonly field, a copy button and its deadline; then redeemed (when), expired
-(when), revoked. The webhook sends them in `paused` too, and the block lists
-them under the paused box (one define, `profile/gift-links`), but a waiting
-link there has its deadline only: no address, no copy button — it cannot be
-activated until the membership resumes, as the paused text says (`Giver`
-leaves `URL` empty). Dates are `web.LocalTimeHTML`; `app/profile/gift.js` puts
-them into the browser's zone and copies. Without `navigator.clipboard` the
-address stays in its field.
+The layout follows the mockup the owner approved on 2026-12-19 (Friends Pass
+design, «Main» and «GiverStates»), with these agreed differences: no pink
+buttons in the profile (`btn-soft`; `btn-pink` is for the homepage and the
+tools); no address on a dead link; no "How does it work?" link (no page to
+lead to); the quota line moved above the block; "this month · new ones from
+<date>" instead of a month name (none of the 12 locales gets its case right
+from a date); `below` keeps its sentence without per-tier limits (`none`
+carries only the tier).
+
+`active`, top to bottom:
+
+- The panel's border is pink while a link can be made (`Unlimited` or
+  `Left > 0`), the default one otherwise. `w-panel` is unlayered CSS and beats
+  a plain utility, so it is `!border-w-pink/30`.
+- The header: the gift icon, "Friends Pass", the cyan "New" badge; the
+  block's own error under it; the intro (`profile.gift.intro.*`).
+- The counter box. On the left the month in squares, `Limit` of them
+  (`aria-hidden`): the sent ones (`Limit − Left`) filled with a check, the
+  rest dashed. Templates cannot subtract, so the dashed ones lead the markup
+  and the row is drawn reversed (`flex-row-reverse`). No squares without a
+  limit (test givers) or past 10. Then "{Left} of {Limit} left" and under it
+  "this month · new ones from <the 1st of the next UTC month>"; all sent —
+  "All {Limit} gifts for this month are sent" (plural by `Limit`) and "New
+  links from <date>"; a test giver — "No limit: test account" alone. On the
+  right the create form (`btn-soft`), or the same button `disabled` when all
+  are sent. On a phone the box stacks and the button takes the full width.
+- "Your links": flat rows. An active one: its address (`DOMAIN` +
+  `/gift/<code>`) in a borderless readonly field, monospace, one line with an
+  ellipsis; the cyan "Waiting for a friend · until <date>" pill; a copy
+  button. On a phone the address takes its own line. Redeemed (a green pill
+  with a check and when), expired (a grey one with when), revoked (grey, "No
+  longer valid"): a pill only — the webhook gives the code only for an active
+  link, and a dead one is no use to the giver.
+- "Send it to a friend…" only when a link with an address is on screen: "it"
+  has to point at something.
+- The rule, always: "A link works for 30 days. The gift counts as sent once
+  the link is created, even if your friend never uses it." (`expiryHint`).
+
+`paused`: the header with a grey "Paused" badge, the amber box with why and an
+amber "Membership on Patreon" button (not `btn-soft`: it sits in the warning),
+then the links. The webhook sends them in `paused` too (one define,
+`profile/gift-links`), but a waiting link there has its pill only: no
+address, no copy button — it cannot be activated until the membership
+resumes, as the paused text says (`Giver` leaves `URL` empty).
+
+Dates are `web.LocalTimeHTML`; `app/profile/gift.js` puts them into the
+browser's zone and copies. Without `navigator.clipboard` the address stays in
+its field.
 
 The create form carries `link_id`, a UUID minted at every render; `PUT
 /pass/link/<link_id>` (10 s) is idempotent on it, so a double click spends one
