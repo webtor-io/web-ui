@@ -428,7 +428,6 @@ func TestGiftRefusalsKeepTheirReason(t *testing.T) {
 		"has_tier":         "history",
 		"patreon_history":  "history",
 		"self":             "self",
-		"capacity":         "capacity",
 		"unavailable":      "unavailable",
 		"something_new":    "unavailable",
 	}

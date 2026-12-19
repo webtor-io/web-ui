@@ -2781,8 +2781,6 @@
     "gift.refused.history.text": "Het cadeau is voor mensen die op Patreon nog geen lidmaatschap of gratis proefperiode hebben gehad.",
     "gift.refused.self.title": "Dit is je eigen link",
     "gift.refused.self.text": "Stuur hem naar een vriend — hij werkt voor iemand die nieuw is op webtor.",
-    "gift.refused.capacity.title": "Te veel cadeaus op dit moment",
-    "gift.refused.capacity.text": "Alle plekken zijn bezet. De link is niet verlopen — open hem over een paar dagen opnieuw.",
     "gift.refused.unavailable.title": "Cadeaus zijn tijdelijk niet beschikbaar",
     "gift.refused.unavailable.text": "Probeer het later opnieuw — de link blijft geldig.",
     "gift.og.imageAlt": "Friends Pass — een cadeau op webtor.io",

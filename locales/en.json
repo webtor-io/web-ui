@@ -3074,8 +3074,6 @@
     "gift.refused.history.text": "The gift is for people who've had neither a subscription nor a free trial on Patreon.",
     "gift.refused.self.title": "This is your own link",
     "gift.refused.self.text": "Send it to a friend — it works for someone new to webtor.",
-    "gift.refused.capacity.title": "Too many gifts right now",
-    "gift.refused.capacity.text": "All spots are taken. The link hasn't expired — open it again in a couple of days.",
     "gift.refused.unavailable.title": "Gifts are temporarily unavailable",
     "gift.refused.unavailable.text": "Try again later — the link is still valid.",
     "gift.og.imageAlt": "Friends Pass — a gift on webtor.io",

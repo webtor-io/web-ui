@@ -78,9 +78,9 @@ func TestPassRefusalIsAResult(t *testing.T) {
 		t.Errorf("peek request %+v", *seen)
 	}
 
-	p, _ = fakeWebhook(t, http.StatusOK, `{"ok":false,"reason":"capacity"}`)
+	p, _ = fakeWebhook(t, http.StatusOK, `{"ok":false,"reason":"used"}`)
 	red, err := p.Redeem(ctx, PassRedeem{Code: testCode, UserID: "u1", Email: "a@example.com", AccountFirstSeenAt: time.Now()})
-	if err != nil || red.OK || red.Reason != "capacity" {
+	if err != nil || red.OK || red.Reason != "used" {
 		t.Errorf("redeem: %+v, %v", red, err)
 	}
 

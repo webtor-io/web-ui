@@ -2745,8 +2745,6 @@
     "gift.refused.history.text": "礼物仅限在 Patreon 上从未有过订阅或免费试用的人。",
     "gift.refused.self.title": "这是你自己的链接",
     "gift.refused.self.text": "把它发给朋友——首次使用 webtor 的人才能领取。",
-    "gift.refused.capacity.title": "目前礼物太多",
-    "gift.refused.capacity.text": "名额已满。链接仍然有效——过几天再打开试试。",
     "gift.refused.unavailable.title": "礼物暂时不可用",
     "gift.refused.unavailable.text": "请稍后再试——链接仍然有效。",
     "gift.og.imageAlt": "Friends Pass——webtor.io 上的礼物",

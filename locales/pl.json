@@ -2853,8 +2853,6 @@
     "gift.refused.history.text": "Prezent jest dla osób, które nie miały jeszcze ani subskrypcji, ani okresu próbnego na Patreonie.",
     "gift.refused.self.title": "To twój własny link",
     "gift.refused.self.text": "Wyślij go znajomemu — zadziała u kogoś, kto pierwszy raz korzysta z webtor.",
-    "gift.refused.capacity.title": "W tej chwili jest za dużo prezentów",
-    "gift.refused.capacity.text": "Wszystkie miejsca są zajęte. Link nie przepadł — otwórz go ponownie za kilka dni.",
     "gift.refused.unavailable.title": "Prezenty są chwilowo niedostępne",
     "gift.refused.unavailable.text": "Spróbuj później — link nadal jest ważny.",
     "gift.og.imageAlt": "Friends Pass — prezent na webtor.io",
