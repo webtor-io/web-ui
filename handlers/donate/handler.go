@@ -264,9 +264,11 @@ type donateData struct {
 	// FreeMonths restates the annual discount as months of 12 not paid for
 	// (25% → 3).
 	FreeMonths int
-	// SalePct: the live first-year sale on the annual plans; the toggle's
-	// badge says it instead of the saving. 0 = no sale.
+	// SalePct / SaleEnds: the live first-year sale on the annual plans and
+	// its end; the toggle's second chip says it on top of the saving.
+	// 0 = no sale.
 	SalePct        int
+	SaleEnds       time.Time
 	PatreonGiftURL string
 	// TrialDays / TrialTier: the trial the Patreon block advertises — the
 	// one on the promo plan, else on any plan; 0 hides the badge. TrialTier
@@ -297,6 +299,7 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool, now time.Time) *donat
 	// The live first-year sale on the annual plans; salePct is set only
 	// when a card shows it.
 	sale, salePct := cat.Sale(now, 365), 0
+	var saleEnds time.Time
 	hasUnavailable := false
 	promoTier := -1
 	trialDays, trialTier, trialIsPromo := 0, "", false
@@ -358,7 +361,7 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool, now time.Time) *donat
 				total := math.Round(math.Round(p.AmountUSD*100) * float64(100-sale.PercentOff) / 100)
 				card.AnnualSaleTotalUSD = fmtUSD(total / 100)
 				card.AnnualSalePerMonthUSD = fmtUSD(math.Round(total/12) / 100)
-				salePct = sale.PercentOff
+				salePct, saleEnds = sale.PercentOff, sale.ExpiresAt
 			}
 		}
 	}
@@ -402,6 +405,7 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool, now time.Time) *donat
 		AnnualSavePct:  savePct,
 		FreeMonths:     int(math.Round(12 * float64(savePct) / 100)),
 		SalePct:        salePct,
+		SaleEnds:       saleEnds,
 		PatreonGiftURL: patreonGiftURL,
 		TrialDays:      trialDays,
 		TrialTier:      offer.DisplayTierName(trialTier),

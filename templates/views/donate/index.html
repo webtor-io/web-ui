@@ -17,18 +17,31 @@
         <form action="{{ langPath $.Lang "/donate/crypto" }}" method="post" class="group">
             <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <div class="relative border border-w-cyan/30 rounded-3xl p-4 pt-8 sm:p-8 sm:pt-10 mt-3">
-                <label class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-9 sm:mb-10 cursor-pointer" data-umami-event="donate-annual-toggle">
-                    <input type="checkbox" name="annual" value="1" class="toggle toggle-soft shrink-0" checked />
-                    <span class="text-w-sub whitespace-nowrap">{{ t $.Lang "donate.crypto.payAnnually" }}</span>
-                    {{/* The provider's first-year sale (docs/offers.md) says itself
-                         instead of the regular saving; flex-wrap above drops it
-                         under the toggle on a narrow phone. */}}
-                    {{ if .SalePct }}
-                    <span class="badge whitespace-nowrap bg-w-pink/10 border-w-pink/30 text-w-pinkL">{{ tp $.Lang "donate.sale.badge" "Pct" .SalePct }}</span>
-                    {{ else if .AnnualSavePct }}
-                    <span class="badge whitespace-nowrap bg-w-cyan/10 border-w-cyan/30 text-w-cyan">{{ tp $.Lang "donate.crypto.save" "Pct" .AnnualSavePct }}{{ if .FreeMonths }}<span class="hidden sm:inline">&nbsp;· {{ tp $.Lang "donate.crypto.freeMonths" "Months" .FreeMonths }}</span>{{ end }}</span>
+                {{/* Only the switch and its words are the label: the chips are to
+                     be read, and a tap on the sale's chip must not turn the sale
+                     prices off. aria-labelledby names the switch by its words
+                     alone: the monthly nudges below are labels of it too, and a
+                     screen reader would read all of them as its name. */}}
+                <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-9 sm:mb-10">
+                    <label class="flex items-center gap-2 sm:gap-3 cursor-pointer" data-umami-event="donate-annual-toggle">
+                        <input type="checkbox" name="annual" id="donate-annual" aria-labelledby="donate-annual-words" value="1" class="toggle toggle-soft shrink-0" checked />
+                        <span id="donate-annual-words" class="text-w-sub whitespace-nowrap">{{ t $.Lang "donate.crypto.payAnnually" }}</span>
+                    </label>
+                    {{/* One span inside each chip: .badge is a flex box with a
+                         gap, which would open between bare text and a tag. */}}
+                    {{ if .AnnualSavePct }}
+                    <span class="badge whitespace-nowrap bg-w-cyan/10 border-w-cyan/30 text-w-cyan"><span>{{ tp $.Lang "donate.crypto.save" "Pct" .AnnualSavePct }}{{ if .FreeMonths }}<span class="hidden sm:inline">&nbsp;· {{ tp $.Lang "donate.crypto.freeMonths" "Months" .FreeMonths }}</span>{{ end }}</span></span>
                     {{ end }}
-                </label>
+                    {{/* The provider's first-year sale (docs/offers.md) stacks on
+                         the annual saving, so it is a second chip in its own
+                         colour, never in place of the first; on a narrow phone
+                         it drops under the toggle. Shown in both modes: it says
+                         what the toggle gives, like the cyan chip, and dimming
+                         would read as "not available". */}}
+                    {{ if .SalePct }}
+                    <span class="badge whitespace-nowrap bg-w-pink/10 border-w-pink/30 text-w-pinkL"><span>{{ tpHTML $.Lang "donate.sale.badge" "Pct" .SalePct "Until" (localTimeHTML .SaleEnds false) }}</span></span>
+                    {{ end }}
+                </div>
                 <div class="grid md:grid-cols-3 gap-5 items-stretch">
                     {{ range .Cards }}
                     {{- /* The promo plan's trial starts through /trial, like every
@@ -43,16 +56,25 @@
                         <div class="p-6 flex flex-col grow">
                             <h2 class="text-xl font-bold mb-2">{{ if .TitleKey }}{{ t $.Lang .TitleKey }}{{ else }}<span class="capitalize">{{ .Name }}</span>{{ end }}</h2>
                             {{/* A fixed height, so the annual toggle never moves the
-                                 Join buttons. Under the sale (struck price, then "first
-                                 year, then the full price") the content is up to 72px,
-                                 and up to 96px in the narrow 3-column grid at tablet
-                                 widths, measured in all 12 languages; each height keeps
-                                 the 16px under it that the regular price has. */}}
-                            <div class="{{ if $.Data.SalePct }}h-22 md:max-lg:h-28{{ else }}h-[4.5rem]{{ end }}">
+                                 Join buttons. Under the sale (struck price, then the
+                                 sale's and the renewal's lines; monthly: the nudge)
+                                 the content is up to 72px, and up to 112px in the
+                                 narrow 3-column grid at tablet widths, where "/ month"
+                                 and the sale's line wrap (measured in all 12 languages); each
+                                 height keeps the 16px under it that the regular price
+                                 has. */}}
+                            <div class="{{ if $.Data.SalePct }}h-22 md:max-lg:h-32{{ else }}h-[4.5rem]{{ end }}">
                                 {{ if .HasMonthly }}
                                 <div {{ if .HasAnnual }}class="group-has-[:checked]:hidden"{{ end }}>
                                     <span class="text-3xl font-extrabold">${{ .MonthlyUSD }}</span>
                                     <span class="text-sm text-w-sub">{{ t $.Lang "donate.crypto.perMonth" }}</span>
+                                    {{/* Monthly mode under a sale: the box keeps the sale's
+                                         height, so the room under the price points at the
+                                         annual price instead of standing empty; a tap
+                                         turns the toggle on. It sends donate-annual-nudge
+                                         and, through the checkbox it clicks,
+                                         donate-annual-toggle: nudges are a subset. */}}
+                                    {{ if .AnnualSalePerMonthUSD }}<label for="donate-annual" class="block text-xs text-w-pinkL mt-1 cursor-pointer hover:underline" data-umami-event="donate-annual-nudge">{{ tp $.Lang "donate.sale.yearlyNudge" "Amount" .AnnualSalePerMonthUSD }}</label>{{ end }}
                                 </div>
                                 {{ end }}
                                 {{ if .HasAnnual }}
@@ -60,7 +82,14 @@
                                     {{ if .AnnualSalePerMonthUSD }}<s class="text-base font-semibold text-w-muted">${{ .AnnualPerMonthUSD }}</s>{{ end }}
                                     <span class="text-3xl font-extrabold">${{ or .AnnualSalePerMonthUSD .AnnualPerMonthUSD }}</span>
                                     <span class="text-sm text-w-sub whitespace-nowrap">{{ t $.Lang "donate.crypto.perMonth" }}</span>
-                                    <span class="block text-xs text-w-muted mt-1">{{ if .AnnualSaleTotalUSD }}{{ tp $.Lang "donate.sale.firstYear" "Amount" .AnnualSaleTotalUSD "Full" .AnnualTotalUSD }}{{ else }}{{ tp $.Lang "donate.crypto.billedYearly" "Amount" .AnnualTotalUSD }}{{ end }}</span>
+                                    {{/* Under a sale, one line per price: the sale's (pink, as
+                                         its chip) and, from the second year, the struck one. */}}
+                                    {{ if .AnnualSaleTotalUSD }}
+                                    <span class="block text-xs text-w-pinkL mt-1">{{ tp $.Lang "donate.sale.firstYear" "Amount" .AnnualSaleTotalUSD }}</span>
+                                    <span class="block text-xs text-w-muted">{{ tp $.Lang "donate.sale.then" "Full" .AnnualTotalUSD }}</span>
+                                    {{ else }}
+                                    <span class="block text-xs text-w-muted mt-1">{{ tp $.Lang "donate.crypto.billedYearly" "Amount" .AnnualTotalUSD }}</span>
+                                    {{ end }}
                                 </div>
                                 {{ end }}
                             </div>
