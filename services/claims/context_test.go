@@ -1,0 +1,92 @@
+package claims
+
+import (
+	"testing"
+	"time"
+
+	proto "github.com/webtor-io/claims-provider/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+)
+
+func resp(tier uint32, name string, p *proto.Pass) *Data {
+	return &proto.GetResponse{Context: &proto.Context{Tier: &proto.Tier{Id: tier, Name: name}, Pass: p}}
+}
+
+func u32(v uint32) *uint32 { return &v }
+
+var passEnd = time.Date(2027, 1, 12, 0, 0, 0, 0, time.UTC)
+
+func TestPaidTierID(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		d    *Data
+		want uint32
+	}{
+		{"no answer", nil, 0},
+		{"provider older than friends pass", resp(2, "silver", nil), 2},
+		{"paid tier known", resp(2, "silver", &proto.Pass{PaidTierId: u32(1)}), 1},
+		{"pays nothing", resp(2, "silver", &proto.Pass{PaidTierId: u32(0)}), 0},
+		{"pass won, paid unknown", resp(2, "silver", &proto.Pass{ExpiresAt: timestamppb.New(passEnd)}), 0},
+		{"paid unknown, pass did not win", resp(2, "silver", &proto.Pass{}), 2},
+	} {
+		if got := PaidTierID(c.d); got != c.want {
+			t.Errorf("%s: PaidTierID = %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRealTierName(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p    *proto.Pass
+		want string
+	}{
+		{"pass won", &proto.Pass{ExpiresAt: timestamppb.New(passEnd), RealTier: &proto.Tier{Id: 1, Name: "bronze"}}, "bronze"},
+		{"pass won without real tier", &proto.Pass{ExpiresAt: timestamppb.New(passEnd)}, "silver"},
+		{"real tier without a winning pass", &proto.Pass{RealTier: &proto.Tier{Id: 1, Name: "bronze"}}, "silver"},
+		{"empty pass", &proto.Pass{}, "silver"},
+		{"no pass", nil, "silver"},
+	} {
+		if got := RealTierName(resp(2, "silver", c.p)); got != c.want {
+			t.Errorf("%s: RealTierName = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// An absent timestamp must read as nil, never as 1970 (AsTime on nil).
+func TestPassTimes(t *testing.T) {
+	for _, p := range []*proto.Pass{nil, {}} {
+		d := resp(2, "silver", p)
+		if got := PassExpiresAt(d); got != nil {
+			t.Errorf("pass %v: PassExpiresAt = %v, want nil", p, got)
+		}
+		if got := PassEndedAt(d); got != nil {
+			t.Errorf("pass %v: PassEndedAt = %v, want nil", p, got)
+		}
+	}
+	ended := passEnd.Add(-time.Hour)
+	d := resp(0, "free", &proto.Pass{ExpiresAt: timestamppb.New(passEnd), EndedAt: timestamppb.New(ended)})
+	if got := PassExpiresAt(d); got == nil || !got.Equal(passEnd) {
+		t.Errorf("PassExpiresAt = %v, want %v", got, passEnd)
+	}
+	if got := PassEndedAt(d); got == nil || !got.Equal(ended) {
+		t.Errorf("PassEndedAt = %v, want %v", got, ended)
+	}
+}
+
+func TestPassUnknown(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		d    *Data
+		want bool
+	}{
+		{"no answer", nil, false},
+		{"provider older than friends pass", resp(2, "silver", nil), false},
+		{"empty pass", resp(2, "silver", &proto.Pass{}), false},
+		{"pass not read", resp(2, "silver", &proto.Pass{Unknown: true}), true},
+	} {
+		if got := PassUnknown(c.d); got != c.want {
+			t.Errorf("%s: PassUnknown = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
