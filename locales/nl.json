@@ -2289,6 +2289,8 @@
     "donate.crypto.save": "Bespaar {{.Pct}}%",
     "donate.crypto.perMonth": "/ maand",
     "donate.crypto.billedYearly": "${{.Amount}} jaarlijks gefactureerd",
+    "donate.sale.badge": "{{.Pct}}% korting het eerste jaar",
+    "donate.sale.firstYear": "${{.Amount}} het eerste jaar, daarna ${{.Full}} per jaar",
     "donate.crypto.join": "Word lid",
     "donate.crypto.recommended": "Aanbevolen",
     "donate.crypto.youGet": "Je krijgt:",
@@ -2810,5 +2812,7 @@
     "gift.refused.unavailable.title": "Cadeaus zijn tijdelijk niet beschikbaar",
     "gift.refused.unavailable.text": "Open de link later opnieuw.",
     "gift.og.imageAlt": "Friends Pass — een cadeau op webtor.io",
-    "gift.signInCard.intro": "Na het inloggen kom je terug op de cadeaupagina en activeer je het met één klik. Elke optie hieronder werkt, geen kaart nodig."
+    "gift.signInCard.intro": "Na het inloggen kom je terug op de cadeaupagina en activeer je het met één klik. Elke optie hieronder werkt, geen kaart nodig.",
+    "sale.banner.text": "{{.Pct}}% korting op je eerste jaar bij jaarlijkse betaling — tot {{.Until}}",
+    "sale.banner.dismiss": "Verbergen"
 }

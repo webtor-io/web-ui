@@ -3,6 +3,7 @@ package donate
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/webtor-io/web-ui/services/offer"
 	np "github.com/webtor-io/web-ui/services/payments"
@@ -50,7 +51,7 @@ func benefitKeys(bs []offer.Benefit) []string {
 }
 
 func TestBuildCards(t *testing.T) {
-	d := buildCards(catalog(prodPrices()...), true, true)
+	d := buildCards(catalog(prodPrices()...), true, true, today)
 	if len(d.Cards) != 3 {
 		t.Fatalf("expected 3 cards, got %d", len(d.Cards))
 	}
@@ -123,7 +124,7 @@ func TestBuildCards_RecommendedIsThePromoPlan(t *testing.T) {
 	ps := prodPrices()
 	ps[4].IsPromo = false // silver monthly
 	ps[1].IsPromo = true  // gold annual
-	d := buildCards(catalog(ps...), true, true)
+	d := buildCards(catalog(ps...), true, true, today)
 	for _, c := range d.Cards {
 		if c.Recommended != (c.Name == "gold") {
 			t.Errorf("%s: recommended=%v", c.Name, c.Recommended)
@@ -141,7 +142,7 @@ func TestBuildCards_RecommendedIsThePromoPlan(t *testing.T) {
 func TestBuildCards_OlderWebhook(t *testing.T) {
 	d := buildCards(&np.Catalog{Prices: []np.Price{
 		price(1, "bronze", 30, 2), price(2, "silver", 30, 5), price(3, "gold", 30, 15),
-	}}, true, true)
+	}}, true, true, today)
 	if !d.Cards[1].Recommended || d.Cards[0].Recommended || d.Cards[2].Recommended {
 		t.Errorf("fallback recommended must be the middle card: %+v", d.Cards)
 	}
@@ -155,14 +156,14 @@ func TestBuildCards_OlderWebhook(t *testing.T) {
 
 // A trial Patreon cannot start is not advertised.
 func TestBuildCards_TrialNeedsPatreon(t *testing.T) {
-	d := buildCards(catalog(prodPrices()...), false, true)
+	d := buildCards(catalog(prodPrices()...), false, true, today)
 	if d.TrialDays != 0 || d.Cards[1].TrialDays != 0 || d.Cards[1].PatreonMonthURL != "" {
 		t.Errorf("patreon off: %+v", d.Cards[1])
 	}
 }
 
 func TestBuildCards_UnknownTierAndMonthlyOnly(t *testing.T) {
-	d := buildCards(catalog(price(7, "platinum", 30, 30)), true, true)
+	d := buildCards(catalog(price(7, "platinum", 30, 30)), true, true, today)
 	if len(d.Cards) != 1 {
 		t.Fatalf("expected 1 card, got %d", len(d.Cards))
 	}
@@ -185,7 +186,7 @@ func TestBuildCards_CryptoDisabled(t *testing.T) {
 	unavailable := false
 	p := price(1, "bronze", 30, 2)
 	p.Available = &unavailable
-	d := buildCards(catalog(p, price(1, "bronze", 365, 18)), true, false)
+	d := buildCards(catalog(p, price(1, "bronze", 365, 18)), true, false, today)
 	if d.CryptoEnabled {
 		t.Error("expected CryptoEnabled=false")
 	}
@@ -201,10 +202,97 @@ func TestBuildCards_CryptoDisabled(t *testing.T) {
 }
 
 func TestBuildCards_Empty(t *testing.T) {
-	d := buildCards(nil, true, true)
+	d := buildCards(nil, true, true, today)
 	if len(d.Cards) != 0 || d.AnnualSavePct != 0 {
 		t.Errorf("expected empty, got %+v", d)
 	}
+}
+
+// today is a day of the sale; the sale ends as in production.
+var (
+	today    = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	saleEnds = time.Date(2027, 1, 9, 18, 0, 0, 0, time.UTC)
+)
+
+// onSale is cat with discounts ds.
+func onSale(cat *np.Catalog, ds ...np.Discount) *np.Catalog {
+	cat.Discounts = ds
+	return cat
+}
+
+// annualSale is the sale row: no code, 40% off the first year.
+func annualSale() np.Discount {
+	return np.Discount{PercentOff: 40, PeriodDays: 365, ExpiresAt: saleEnds}
+}
+
+func TestBuildCardsSale(t *testing.T) {
+	d := buildCards(onSale(catalog(prodPrices()...), annualSale()), true, true, today)
+	if d.SalePct != 40 {
+		t.Errorf("SalePct %d, want 40", d.SalePct)
+	}
+	want := map[string]struct{ total, perMonth, regularPerMonth string }{
+		"bronze": {"10.80", "0.90", "1.50"},
+		"silver": {"27", "2.25", "3.75"},
+		"gold":   {"81", "6.75", "11.25"},
+	}
+	for _, c := range d.Cards {
+		w := want[c.Name]
+		if c.AnnualSaleTotalUSD != w.total || c.AnnualSalePerMonthUSD != w.perMonth {
+			t.Errorf("%s: sale %s (%s/mo), want %s (%s/mo)", c.Name, c.AnnualSaleTotalUSD, c.AnnualSalePerMonthUSD, w.total, w.perMonth)
+		}
+		// The regular price stays: the card strikes it through.
+		if c.AnnualPerMonthUSD != w.regularPerMonth {
+			t.Errorf("%s: regular per month %s, want %s", c.Name, c.AnnualPerMonthUSD, w.regularPerMonth)
+		}
+	}
+}
+
+func assertNoSale(t *testing.T, name string, d *donateData) {
+	t.Helper()
+	if d.SalePct != 0 {
+		t.Errorf("%s: SalePct %d, want 0", name, d.SalePct)
+	}
+	for _, c := range d.Cards {
+		if c.AnnualSaleTotalUSD != "" || c.AnnualSalePerMonthUSD != "" {
+			t.Errorf("%s: %s has a sale price %q/%q", name, c.Name, c.AnnualSaleTotalUSD, c.AnnualSalePerMonthUSD)
+		}
+	}
+}
+
+func TestBuildCardsNoSale(t *testing.T) {
+	ended := annualSale()
+	ended.ExpiresAt = today
+	for name, cat := range map[string]*np.Catalog{
+		"no discounts": catalog(prodPrices()...),
+		"ended":        onSale(catalog(prodPrices()...), ended),
+		"no catalog":   nil,
+		// No card to show it on: the toggle's badge must not promise it.
+		"no annual plan": onSale(catalog(price(1, "bronze", 30, 2)), annualSale()),
+	} {
+		assertNoSale(t, name, buildCards(cat, true, true, today))
+	}
+}
+
+// A code is for the letters it was sent in, never the public page.
+func TestBuildCardsIgnoresCodeDiscounts(t *testing.T) {
+	code := annualSale()
+	code.Code = "SAMPLE50"
+	assertNoSale(t, "code", buildCards(onSale(catalog(prodPrices()...), code), true, true, today))
+}
+
+// Only the provider's checkout applies the sale; crypto charges the full
+// annual price. A card whose Join is not that checkout (Patreon off: the
+// crypto Join alone) shows no sale, and the badge does not promise one.
+func TestBuildCardsSaleNeedsPatreon(t *testing.T) {
+	assertNoSale(t, "patreon off", buildCards(onSale(catalog(prodPrices()...), annualSale()), false, true, today))
+}
+
+// This release sells the annual sale only: one on the first month changes
+// nothing on the cards.
+func TestBuildCardsMonthlySaleIgnored(t *testing.T) {
+	monthly := annualSale()
+	monthly.PeriodDays = 30
+	assertNoSale(t, "monthly", buildCards(onSale(catalog(prodPrices()...), monthly), true, true, today))
 }
 
 func TestTierBenefits_Unlimited(t *testing.T) {

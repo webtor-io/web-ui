@@ -2289,6 +2289,8 @@
     "donate.crypto.save": "%{{.Pct}} tasarruf",
     "donate.crypto.perMonth": "/ ay",
     "donate.crypto.billedYearly": "Yıllık ${{.Amount}} olarak faturalandırılır",
+    "donate.sale.badge": "İlk yıla %{{.Pct}} indirim",
+    "donate.sale.firstYear": "İlk yıl ${{.Amount}}, ardından yıllık ${{.Full}}",
     "donate.crypto.join": "Katıl",
     "donate.crypto.recommended": "Önerilen",
     "donate.crypto.youGet": "Neler alırsın:",
@@ -2810,5 +2812,7 @@
     "gift.refused.unavailable.title": "Hediyeler geçici olarak kullanılamıyor",
     "gift.refused.unavailable.text": "Bağlantıyı daha sonra tekrar aç.",
     "gift.og.imageAlt": "Friends Pass — webtor.io'da bir hediye",
-    "gift.signInCard.intro": "Giriş yaptıktan sonra hediye sayfasına geri döner ve tek tıkla etkinleştirirsin. Aşağıdaki seçeneklerin hepsi olur, kart gerekmez."
+    "gift.signInCard.intro": "Giriş yaptıktan sonra hediye sayfasına geri döner ve tek tıkla etkinleştirirsin. Aşağıdaki seçeneklerin hepsi olur, kart gerekmez.",
+    "sale.banner.text": "Yıllık ödemede ilk yıla %{{.Pct}} indirim — {{.Until}} tarihine kadar",
+    "sale.banner.dismiss": "Gizle"
 }

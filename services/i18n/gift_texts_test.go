@@ -66,6 +66,21 @@ func TestGiftTextsPutNoDotAfterADate(t *testing.T) {
 	}
 }
 
+// Italian articles agree with what follows them, and nothing here knows the
+// number or the day in advance: Intl writes a bare "8 gennaio", a sale may be
+// 80% off. So a date shown by LocalTimeHTML follows "fino a:", never "fino
+// al" (docs/i18n.md, Dates: "fino al 8" where Italian needs "fino all'8"),
+// and a percent goes without an article ("Il 80%", "del 80%" are wrong).
+func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
+	article := regexp.MustCompile(`(?i)\b(il|al|del|dal|nel|sul) \{\{\.(Date|Until|Pct)\}\}`)
+	for k, v := range localeFiles(t)["it"] {
+		sale := strings.HasPrefix(k, "sale.") || strings.HasPrefix(k, "donate.sale.")
+		if (isGiftText(k) || sale) && article.MatchString(v) {
+			t.Errorf("%s: %q", k, v)
+		}
+	}
+}
+
 // isGiftText: the Friends Pass keys under the rules above — the site's and
 // the letter before a gift ends.
 func isGiftText(k string) bool {

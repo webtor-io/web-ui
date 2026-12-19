@@ -241,6 +241,17 @@ func (s *Service) Discount(now time.Time) *payments.Discount {
 	return best
 }
 
+// Sale is the live first-year sale (payments.Catalog.Sale), nil when there is
+// none, no catalog, or no checkout: only the provider's checkout applies it,
+// so without one nothing on the site can sell it. Discount never returns it:
+// a sale has no code to hand out.
+func (s *Service) Sale(now time.Time) *payments.Discount {
+	if s == nil || s.checkout == nil {
+		return nil
+	}
+	return s.Catalog().Sale(now, 365)
+}
+
 // DiscountCheckout is where a discount code is typed in: the provider's
 // checkout of the tier's plan for the code's period, without the trial — the
 // code overrides it, and a former trialist cannot start another one. "" when

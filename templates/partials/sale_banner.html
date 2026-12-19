@@ -1,0 +1,29 @@
+{{ define "sale_banner" }}
+{{- if and (not ($.Claims | isPaid)) (not $.SessionRefresh) }}{{ with saleOffer }}
+{{/* The provider's first-year sale (docs/offers.md, the catalog's discounts),
+     shown to whoever has no paid plan yet — the home promo's audience: a
+     trialist, a gift's recipient and a paying member cannot take it, and
+     unknown claims (isPaid nil) sell nothing. Not on the expired-session
+     interstitial: it renders a signed-in member as anonymous (as nav.html,
+     which leaves "Donate" out of it). Seated like lang_suggest_banner, for its
+     reasons (mt-[72px] under the fixed navbar, -mb-[72px] gives back the
+     navbar's share of every view's top padding). Dismissed under a key with
+     the sale's end in it (app/sale/banner.js): hidden until this sale ends,
+     the next one shows again. A tap anywhere on the strip opens /donate: the
+     link's ::after covers the strip (the nearest positioned box), the ×
+     stands above it at the right edge; px-10 keeps the centred text clear of
+     the ×. */}}
+<div id="sale-banner" class="relative z-10 mt-[72px] -mb-[72px] bg-w-pink/10 border-b border-w-pink/30 px-10 py-2"
+     data-dismiss-key="sale-dismissed-{{ .ExpiresAt.Unix }}" data-umami-impression="sale-shown">
+    <div class="max-w-5xl mx-auto text-sm text-center">
+        <a href="{{ langPath $.Lang "/donate" }}" class="link link-hover font-medium after:absolute after:inset-0" data-umami-event="sale-click">{{ tpHTML $.Lang "sale.banner.text" "Pct" .PercentOff "Until" (localTimeHTML .ExpiresAt true) }}</a>
+        <button type="button" data-promo-dismiss data-umami-event="sale-dismiss" class="btn btn-ghost btn-xs btn-square absolute right-2 top-1/2 -translate-y-1/2 z-10" aria-label="{{ t $.Lang "sale.banner.dismiss" }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    {{ "sale/banner.js" | asset }}
+</div>
+{{/* Hidden before the first paint when dismissed: the asset script loads
+     async and would show it for a moment on every full page load. Not
+     remove(): that script still runs inside it. */}}
+<script>(function(){try{var b=document.getElementById('sale-banner');if(b&&localStorage.getItem(b.dataset.dismissKey))b.style.display='none';}catch(e){}})();</script>
+{{- end }}{{ end }}
+{{- end }}

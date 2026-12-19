@@ -420,3 +420,40 @@ func TestPitchETA(t *testing.T) {
 		}
 	}
 }
+
+// The sale as production runs it: no code, 40% off the first year.
+func saleRow() payments.Discount {
+	return payments.Discount{PercentOff: 40, PeriodDays: 365, ExpiresAt: time.Date(2027, 1, 9, 18, 0, 0, 0, time.UTC)}
+}
+
+// The provider applies a sale by itself, so there is no code for a letter to
+// hand out: the row the site shows as a sale never reaches Discount.
+func TestDiscountIgnoresSale(t *testing.T) {
+	c := prodCatalog()
+	c.Discounts = []payments.Discount{saleRow()}
+	s := loaded(c, checkoutAll)
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	if s.Sale(now) == nil {
+		t.Fatal("the fixture is not a live sale")
+	}
+	if got := s.Discount(now); got != nil {
+		t.Errorf("a letter would carry the sale: %+v", got)
+	}
+}
+
+func TestServiceSale(t *testing.T) {
+	c := prodCatalog()
+	c.Discounts = []payments.Discount{saleRow()}
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	if got := loaded(c, checkoutAll).Sale(now); got == nil || *got != saleRow() {
+		t.Errorf("got %+v, want %+v", got, saleRow())
+	}
+	if got := New(nil, checkoutAll).Sale(now); got != nil {
+		t.Errorf("no webhook: got %+v", got)
+	}
+	// Only the provider's checkout applies a sale: without one (USE_PATREON
+	// off) the site has nothing that sells it.
+	if got := loaded(c, nil).Sale(now); got != nil {
+		t.Errorf("no checkout: got %+v", got)
+	}
+}

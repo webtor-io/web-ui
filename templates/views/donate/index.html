@@ -17,10 +17,15 @@
         <form action="{{ langPath $.Lang "/donate/crypto" }}" method="post" class="group">
             <input type="hidden" name="_csrf" value="{{ $.CSRF }}" />
             <div class="relative border border-w-cyan/30 rounded-3xl p-4 pt-8 sm:p-8 sm:pt-10 mt-3">
-                <label class="flex items-center justify-center gap-2 sm:gap-3 mb-9 sm:mb-10 cursor-pointer" data-umami-event="donate-annual-toggle">
+                <label class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-9 sm:mb-10 cursor-pointer" data-umami-event="donate-annual-toggle">
                     <input type="checkbox" name="annual" value="1" class="toggle toggle-soft shrink-0" checked />
                     <span class="text-w-sub whitespace-nowrap">{{ t $.Lang "donate.crypto.payAnnually" }}</span>
-                    {{ if .AnnualSavePct }}
+                    {{/* The provider's first-year sale (docs/offers.md) says itself
+                         instead of the regular saving; flex-wrap above drops it
+                         under the toggle on a narrow phone. */}}
+                    {{ if .SalePct }}
+                    <span class="badge whitespace-nowrap bg-w-pink/10 border-w-pink/30 text-w-pinkL">{{ tp $.Lang "donate.sale.badge" "Pct" .SalePct }}</span>
+                    {{ else if .AnnualSavePct }}
                     <span class="badge whitespace-nowrap bg-w-cyan/10 border-w-cyan/30 text-w-cyan">{{ tp $.Lang "donate.crypto.save" "Pct" .AnnualSavePct }}{{ if .FreeMonths }}<span class="hidden sm:inline">&nbsp;· {{ tp $.Lang "donate.crypto.freeMonths" "Months" .FreeMonths }}</span>{{ end }}</span>
                     {{ end }}
                 </label>
@@ -37,7 +42,13 @@
                         {{ end }}
                         <div class="p-6 flex flex-col grow">
                             <h2 class="text-xl font-bold mb-2">{{ if .TitleKey }}{{ t $.Lang .TitleKey }}{{ else }}<span class="capitalize">{{ .Name }}</span>{{ end }}</h2>
-                            <div class="h-[4.5rem]">
+                            {{/* A fixed height, so the annual toggle never moves the
+                                 Join buttons. Under the sale (struck price, then "first
+                                 year, then the full price") the content is up to 72px,
+                                 and up to 96px in the narrow 3-column grid at tablet
+                                 widths, measured in all 12 languages; each height keeps
+                                 the 16px under it that the regular price has. */}}
+                            <div class="{{ if $.Data.SalePct }}h-22 md:max-lg:h-28{{ else }}h-[4.5rem]{{ end }}">
                                 {{ if .HasMonthly }}
                                 <div {{ if .HasAnnual }}class="group-has-[:checked]:hidden"{{ end }}>
                                     <span class="text-3xl font-extrabold">${{ .MonthlyUSD }}</span>
@@ -46,9 +57,10 @@
                                 {{ end }}
                                 {{ if .HasAnnual }}
                                 <div class="hidden group-has-[:checked]:block">
-                                    <span class="text-3xl font-extrabold">${{ .AnnualPerMonthUSD }}</span>
-                                    <span class="text-sm text-w-sub">{{ t $.Lang "donate.crypto.perMonth" }}</span>
-                                    <span class="block text-xs text-w-muted mt-1">{{ tp $.Lang "donate.crypto.billedYearly" "Amount" .AnnualTotalUSD }}</span>
+                                    {{ if .AnnualSalePerMonthUSD }}<s class="text-base font-semibold text-w-muted">${{ .AnnualPerMonthUSD }}</s>{{ end }}
+                                    <span class="text-3xl font-extrabold">${{ or .AnnualSalePerMonthUSD .AnnualPerMonthUSD }}</span>
+                                    <span class="text-sm text-w-sub whitespace-nowrap">{{ t $.Lang "donate.crypto.perMonth" }}</span>
+                                    <span class="block text-xs text-w-muted mt-1">{{ if .AnnualSaleTotalUSD }}{{ tp $.Lang "donate.sale.firstYear" "Amount" .AnnualSaleTotalUSD "Full" .AnnualTotalUSD }}{{ else }}{{ tp $.Lang "donate.crypto.billedYearly" "Amount" .AnnualTotalUSD }}{{ end }}</span>
                                 </div>
                                 {{ end }}
                             </div>
@@ -62,7 +74,9 @@
                             <span class="block w-full mb-4 text-center text-xs text-w-muted {{ if .HasAnnual }}group-has-[:checked]:hidden{{ end }}" title="{{ t $.Lang "donate.crypto.minNote" }}">{{ t $.Lang "donate.crypto.optionUnavailable" }}</span>
                             {{ end }}{{ end }}
                             {{ if .HasAnnual }}
-                            <button type="submit" name="tier_id" value="{{ .TierID }}" class="w-full mb-4 text-center text-xs text-w-sub link link-hover hover:text-w-cyan transition-colors hidden group-has-[:checked]:block" data-umami-event="donate-crypto-join" data-umami-event-tier="{{ .Name }}">{{ t $.Lang "donate.crypto.orPayCrypto" }}</button>
+                            {{/* The sale is the provider's: crypto charges the full annual
+                                 price, so under a sale price the link says it. */}}
+                            <button type="submit" name="tier_id" value="{{ .TierID }}" class="w-full mb-4 text-center text-xs text-w-sub link link-hover hover:text-w-cyan transition-colors hidden group-has-[:checked]:block" data-umami-event="donate-crypto-join" data-umami-event-tier="{{ .Name }}">{{ t $.Lang "donate.crypto.orPayCrypto" }}{{ if .AnnualSaleTotalUSD }} · {{ tp $.Lang "donate.crypto.billedYearly" "Amount" .AnnualTotalUSD }}{{ end }}</button>
                             {{ end }}
                             {{ end }}
                             {{ else if $.Data.CryptoEnabled }}

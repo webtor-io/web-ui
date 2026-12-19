@@ -2293,6 +2293,8 @@
     "donate.crypto.save": "Economize {{.Pct}}%",
     "donate.crypto.perMonth": "/ mês",
     "donate.crypto.billedYearly": "${{.Amount}} cobrado anualmente",
+    "donate.sale.badge": "{{.Pct}}% de desconto no primeiro ano",
+    "donate.sale.firstYear": "${{.Amount}} no primeiro ano, depois ${{.Full}}/ano",
     "donate.crypto.join": "Assinar",
     "donate.crypto.recommended": "Recomendado",
     "donate.crypto.youGet": "Você recebe:",
@@ -2832,5 +2834,7 @@
     "gift.refused.unavailable.title": "Presentes temporariamente indisponíveis",
     "gift.refused.unavailable.text": "Abra o link novamente mais tarde.",
     "gift.og.imageAlt": "Friends Pass — um presente no webtor.io",
-    "gift.signInCard.intro": "Depois de entrar, você volta para a página do presente e ativa com um clique. Qualquer opção abaixo serve, não precisa de cartão."
+    "gift.signInCard.intro": "Depois de entrar, você volta para a página do presente e ativa com um clique. Qualquer opção abaixo serve, não precisa de cartão.",
+    "sale.banner.text": "{{.Pct}}% de desconto no primeiro ano no plano anual — até {{.Until}}",
+    "sale.banner.dismiss": "Ocultar"
 }
