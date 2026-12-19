@@ -2987,7 +2987,6 @@
     "@profile.gift.allSent": "{{.Count}} is the monthly limit (3, 5): every link of this month is made. Keep U+00A0 between the number and the word.",
     "profile.gift.allSentNext": "New links from {{.Date}}",
     "@profile.gift.allSentNext": "Muted line under .allSent. {{.Date}} is a localized date and time rendered by the browser; no full stop right after it.",
-    "profile.gift.unlimited": "No limit: test account",
     "profile.gift.create": "Create a link",
     "profile.gift.links": "Your links",
     "profile.gift.link.active": "Waiting for a friend · until {{.Date}}",

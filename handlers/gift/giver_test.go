@@ -85,7 +85,7 @@ func TestGiverStates(t *testing.T) {
 	free := data("free", 0, nil)
 
 	a, b := ask(giverActive, free), ask(giverActive, free)
-	if a == nil || a.State != "active" || a.Left != 2 || a.Limit != 3 || a.Unlimited {
+	if a == nil || a.State != "active" || a.Left != 2 || a.Limit != 3 {
 		t.Fatalf("active 1 of 3: %+v", a)
 	}
 	if a.LinkID == "" || a.LinkID == b.LinkID {
@@ -101,10 +101,6 @@ func TestGiverStates(t *testing.T) {
 
 	if g := ask(`{"state":"active","tier_id":2,"limit":3,"used":4}`, free); g == nil || g.Left != 0 || g.Limit != 3 {
 		t.Errorf("used 4 of 3: %+v", g)
-	}
-	// The test giver: limit 0, no limit at all.
-	if g := ask(`{"state":"active","tier_id":3,"unlimited":true,"limit":0,"used":7}`, free); g == nil || g.State != "active" || !g.Unlimited || g.LinkID == "" {
-		t.Errorf("unlimited: %+v", g)
 	}
 
 	silver := data("silver", 2, nil)

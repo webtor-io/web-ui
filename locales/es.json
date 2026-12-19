@@ -2712,7 +2712,6 @@
         "other": "Ya enviaste los {{.Count}} regalos de este mes"
     },
     "profile.gift.allSentNext": "Nuevos enlaces desde el {{.Date}}",
-    "profile.gift.unlimited": "Sin límite: cuenta de prueba",
     "profile.gift.create": "Crear enlace",
     "profile.gift.links": "Tus enlaces",
     "profile.gift.link.active": "Esperando a tu amigo · hasta el {{.Date}}",

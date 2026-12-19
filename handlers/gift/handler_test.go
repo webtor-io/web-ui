@@ -350,8 +350,9 @@ func TestGiftRedeemRefreshesThenVault(t *testing.T) {
 	// request came in with (none here).
 	wantPage(t, press(t, r, u), "view=success", "tier=Silver", "state=redeemed", "claims=silver ")
 	wantNothingSecretLogged(t, hook, u)
-	if !slices.Equal(f.calls, []string{"seen", "refresh", "vp"}) {
-		t.Errorf("calls %q, want seen, refresh, vp", f.calls)
+	// The first "seen" is the page's peek.
+	if !slices.Equal(f.calls, []string{"seen", "seen", "refresh", "vp"}) {
+		t.Errorf("calls %q, want seen (peek), seen, refresh, vp", f.calls)
 	}
 	b := wh.body("/pass/redeem")
 	for k, v := range map[string]string{
@@ -412,8 +413,8 @@ func TestGiftFailuresReadAsUnavailable(t *testing.T) {
 	if n := wh.hit("/pass/redeem"); n != 0 {
 		t.Errorf("redeemed %d times after a SuperTokens error", n)
 	}
-	if !slices.Equal(f.calls, []string{"seen"}) {
-		t.Errorf("calls %q after a SuperTokens error", f.calls)
+	if !slices.Equal(f.calls, []string{"seen", "seen"}) {
+		t.Errorf("calls %q after a SuperTokens error, want the peek's and the redeem's", f.calls)
 	}
 }
 
@@ -451,10 +452,79 @@ func TestGiftRefusalsKeepTheirReason(t *testing.T) {
 			want = "view=refused reason=unavailable state=unavailable"
 		}
 		wantPage(t, press(t, newEngine(t, openGate(wh.srv.URL, nil), f), viewer()), want+" ")
-		if !slices.Equal(f.calls, []string{"seen"}) {
-			t.Errorf("%s: calls %q, want no refresh after a refusal", reason, f.calls)
+		if !slices.Equal(f.calls, []string{"seen", "seen"}) {
+			t.Errorf("%s: calls %q, want the peek's and the redeem's seen, no refresh after a refusal", reason, f.calls)
 		}
 	}
+}
+
+// A signed-in visitor's GET hands peek the account redeem would check, and a
+// refusal in the answer is that refusal's page before any button, as a
+// redeem's would be, with the link still active.
+func TestGiftPeekRefusalIsTheRefusalPage(t *testing.T) {
+	seenAt := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	refusing := func(refusal string) string {
+		return strings.Replace(activePeek, `"state":"active"`, `"state":"active","refusal":"`+refusal+`"`, 1)
+	}
+	for _, reason := range []string{"self", "not_new", "already_received", "patreon_history", "has_tier"} {
+		wh := newWebhook(t, map[string]string{"/pass/peek": refusing(reason)})
+		f := &fakes{seenAt: seenAt}
+		u := viewer()
+		pid := "p-1"
+		u.PatreonUserID = &pid
+		w, _ := do(t, newEngine(t, openGate(wh.srv.URL, nil), f), u, "/gift/"+giftCode, nil, "")
+		wantPage(t, w, "view=refused reason="+reason+" state=active ")
+		b := wh.body("/pass/peek")
+		for k, v := range map[string]string{
+			"code":                  giftCode,
+			"user_id":               u.UserID.String(),
+			"email":                 u.Email, // verbatim, as for redeem
+			"patreon_user_id":       pid,
+			"account_first_seen_at": seenAt.Format(time.RFC3339),
+		} {
+			if b[k] != v {
+				t.Errorf("%s: peek body %s = %v, want %q", reason, k, b[k], v)
+			}
+		}
+		if n := wh.hit("/pass/redeem"); n != 0 {
+			t.Errorf("%s: GET redeemed %d times", reason, n)
+		}
+	}
+
+	// Only an active link's refusal counts: a dead link says why it is dead.
+	wh := newWebhook(t, map[string]string{"/pass/peek": `{"ok":true,"state":"expired","refusal":"self","tier_id":3,"tier_name":"gold","days":7,"expires_at":"2026-12-01T10:00:00Z"}`})
+	w, _ := do(t, newEngine(t, openGate(wh.srv.URL, nil), &fakes{seenAt: seenAt}), viewer(), "/gift/"+giftCode, nil, "")
+	wantPage(t, w, "view=refused reason=expired state=expired")
+
+	// Anonymous: the code alone, and the first sighting is not read.
+	wh = newWebhook(t, map[string]string{"/pass/peek": activePeek})
+	f := &fakes{seenAt: seenAt}
+	w, _ = do(t, newEngine(t, openGate(wh.srv.URL, nil), f), nil, "/gift/"+giftCode, nil, "")
+	wantPage(t, w, "view=anon")
+	if b := wh.body("/pass/peek"); len(b) != 2 || b["code"] != giftCode || b["user_id"] != "" {
+		t.Errorf("anonymous peek body %v, want the code and an empty user_id", b)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("anonymous: calls %q", f.calls)
+	}
+
+	// The first sighting unreadable: peek without it (the webhook then
+	// answers no refusal), the confirmation, and a Warn.
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	wh = newWebhook(t, map[string]string{"/pass/peek": activePeek})
+	u := viewer()
+	w, _ = do(t, newEngine(t, openGate(wh.srv.URL, nil), &fakes{seenAt: seenAt, seenErr: errors.New("core down")}), u, "/gift/"+giftCode, nil, "")
+	wantPage(t, w, "view=confirm", "state=active")
+	if b := wh.body("/pass/peek"); b["user_id"] != u.UserID.String() || b["email"] != u.Email {
+		t.Errorf("peek body %v, want the account without its first sighting", b)
+	} else if _, ok := b["account_first_seen_at"]; ok {
+		t.Errorf("peek body %v carries a first sighting it could not read", b)
+	}
+	if e := hook.LastEntry(); e == nil || e.Level != log.WarnLevel || !strings.Contains(e.Message, "first seen") {
+		t.Errorf("want a Warn about the first sighting, got %+v", e)
+	}
+	wantNothingSecretLogged(t, hook, u)
 }
 
 func TestGiftReloadAfterRedeemIsMine(t *testing.T) {

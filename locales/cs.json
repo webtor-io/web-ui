@@ -2773,7 +2773,6 @@
         "other": "Všech {{.Count}} dárků tohoto měsíce je odesláno"
     },
     "profile.gift.allSentNext": "Nové odkazy od {{.Date}}",
-    "profile.gift.unlimited": "Bez limitu: testovací účet",
     "profile.gift.create": "Vytvořit odkaz",
     "profile.gift.links": "Tvoje odkazy",
     "profile.gift.link.active": "Čeká na přítele · do {{.Date}}",

@@ -10,7 +10,7 @@
     {{ $err := eq (printf "%.13s" $.Data.ErrKey) "profile.gift." }}
     {{/* The pink border only while a link can be made: w-panel is unlayered
          CSS and beats a plain utility, hence the !. */}}
-    {{ $canCreate := and (eq .State "active") (or .Unlimited (gt .Left 0)) }}
+    {{ $canCreate := and (eq .State "active") (gt .Left 0) }}
     <div class="w-panel{{ if $canCreate }} !border-w-pink/30{{ end }}" data-umami-impression="gift-block-shown" data-umami-impression-state="{{ .State }}">
         {{ if or (eq .State "below") (eq .State "trial") }}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -43,7 +43,7 @@
                      rest dashed. Templates have no subtraction, so the dashed
                      ones (i < Left) come first in the markup and the row is
                      reversed: the sent ones show first. Past 10 none. */}}
-                {{ if and (not .Unlimited) (le .Limit 10) }}
+                {{ if le .Limit 10 }}
                 <div class="flex flex-row-reverse gap-1.5" aria-hidden="true" data-gift-squares>
                     {{ range $i := .Limit }}{{ if lt $i $.Data.GiftGiver.Left }}
                     <span class="w-8 h-8 rounded-lg border border-dashed border-w-pinkL/55" data-gift-slot="left"></span>
@@ -53,9 +53,7 @@
                 </div>
                 {{ end }}
                 <div class="flex-[1_1_8rem]">
-                    {{ if .Unlimited }}
-                    <p class="font-bold">{{ t $.Lang "profile.gift.unlimited" }}</p>
-                    {{ else if gt .Left 0 }}
+                    {{ if gt .Left 0 }}
                     <p class="font-bold">{{ tp $.Lang "profile.gift.left" "Left" .Left "Limit" .Limit }}</p>
                     <p class="text-xs text-w-muted">{{ tpHTML $.Lang "profile.gift.leftNext" "Date" .NextMonthHTML }}</p>
                     {{ else }}

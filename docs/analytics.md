@@ -384,7 +384,7 @@ The access log, the error handler and the panic log mask the code too
 | `gift-block-shown` | the giver block in the profile, every state | `state`: `active`, `paused`, `below`, `trial`, `unavailable` |
 | `gift-link-create` | its "create a link" button | — |
 | `gift-link-copy` | a copy of a link that went through (`app/profile/gift.js`) | — |
-| `gift-page-shown` | every `/gift` page | `auth`: `user`/`anon`; `state`: peek's link state (`active`, `redeemed`, `expired`, `revoked`), a peek refusal's code, the state a redeem answer implies (success or `used` → `redeemed`, `not_found`/`expired` as such, any other refusal → `active`), or `not_found` (a malformed code), `unavailable` |
+| `gift-page-shown` | every `/gift` page | `auth`: `user`/`anon`; `state`: peek's link state (`active`, `redeemed`, `expired`, `revoked`; an `active` link with a visitor `refusal` stays `active`), a peek refusal's code, the state a redeem answer implies (success or `used` → `redeemed`, `not_found`/`expired` as such, any other refusal → `active`), or `not_found` (a malformed code), `unavailable` |
 | `gift-activate` | the page's confirm button | — |
 | `gift-refused-shown` | the page's refusal | `reason`: the refusal code, or `unavailable` |
 | `gift-ending-shown` / `gift-ending-click` | the strip shown before the gift ends, its button | click: `target` (`trial`, `checkout`, `donate`) |

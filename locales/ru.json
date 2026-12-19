@@ -2773,7 +2773,6 @@
         "other": "Все {{.Count}} подарка этого месяца отправлены"
     },
     "profile.gift.allSentNext": "Новые ссылки — с {{.Date}}",
-    "profile.gift.unlimited": "Без лимита: тестовый аккаунт",
     "profile.gift.create": "Создать ссылку",
     "profile.gift.links": "Ваши ссылки",
     "profile.gift.link.active": "Ждёт друга · до {{.Date}}",

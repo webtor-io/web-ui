@@ -2720,7 +2720,6 @@
         "other": "Os {{.Count}} presentes deste mês foram enviados"
     },
     "profile.gift.allSentNext": "Novos links a partir de {{.Date}}",
-    "profile.gift.unlimited": "Sem limite: conta de teste",
     "profile.gift.create": "Criar link",
     "profile.gift.links": "Seus links",
     "profile.gift.link.active": "Esperando um amigo · até {{.Date}}",

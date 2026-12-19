@@ -61,7 +61,18 @@ never 404.
   in: the confirmation. A code not shaped like one (`[A-Za-z2-7]{26}`) is
   "not found" without asking the webhook. Peek's states: `redeemed` by the
   asking user is the success screen again ("already yours"), by someone else
-  `used`; `expired` is `expired`; `revoked` is `not_found`.
+  `used`; `expired` is `expired`; `revoked` is `not_found`. A signed-in
+  visitor's peek carries what redeem checks — `user_id`, the email verbatim,
+  `patreon_user_id`, `account_first_seen_at` (empty ones left out, so an
+  anonymous peek is the code alone) — and for an `active` link the webhook
+  answers `refusal`, what redeem would refuse this visitor (`self`, `not_new`,
+  `already_received`, `patreon_history`, `has_tier`; never
+  `giver_not_paying`, which peek does not reveal). A `refusal` is that
+  refusal's page at once, instead of a confirmation whose button could only
+  be refused (`gift-page-shown` state `active`). It is advisory: redeem checks
+  again. The first sighting unreadable (SuperTokens) is a Warn and a peek
+  without it, so the webhook answers no `refusal` and the page is the
+  confirmation.
 - `POST /gift/:code` (CSRF) — `/pass/redeem` (10 s), then `claims.Refresh`
   and, when Vault is configured, `vault.UpdateUserVP` on the same pod, so the
   success screen and the next request already see the tier and its Vault
@@ -112,7 +123,7 @@ the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 |---|---|---|
 | no block | no `Giving`; the catalog without `friends_pass`; `none` and not paying, with no tier or a tier from a gift | — |
 | `unavailable` | the catalog not loaded (the webhook is not asked); `/pass/giver` failed or answered a state web-ui cannot read | "temporarily unavailable" |
-| `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold) | the counter (below), the create form while any link is left, else the button disabled; the links |
+| `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold; test accounts, `.invalid`, get their tier's limit too since 2026-12-19 — nothing is unlimited, and `/pass/giver` has no `unlimited`) | the counter (below), the create form while any link is left, else the button disabled; the links |
 | `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider); under it the links, as in `active` but without an address to copy |
 | `below` | `none`, a tier below the gift's (Bronze), paid or manual | one row: "**Friends Pass** — gifts for friends — is available on <tier> and higher.", the manage button |
 | `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | one row: "**Friends Pass** unlocks after your first payment: you'll be able to give friends <term> of <tier>." (`profile.gift.trial.weeks/days`), no button |
@@ -141,19 +152,19 @@ is new.
 
 `active`, top to bottom:
 
-- The panel's border is pink while a link can be made (`Unlimited` or
-  `Left > 0`), the default one otherwise. `w-panel` is unlayered CSS and beats
+- The panel's border is pink while a link can be made (`Left > 0`), the
+  default one otherwise. `w-panel` is unlayered CSS and beats
   a plain utility, so it is `!border-w-pink/30`.
 - The header: the gift icon, "Friends Pass", the cyan "New" badge; the
   block's own error under it; the intro (`profile.gift.intro.*`).
 - The counter box. On the left the month in squares, `Limit` of them
   (`aria-hidden`): the sent ones (`Limit − Left`) filled with a check, the
   rest dashed. Templates cannot subtract, so the dashed ones lead the markup
-  and the row is drawn reversed (`flex-row-reverse`). No squares without a
-  limit (test givers) or past 10. Then "{Left} of {Limit} left" and under it
+  and the row is drawn reversed (`flex-row-reverse`). No squares past 10.
+  Then "{Left} of {Limit} left" and under it
   "this month · new ones from <the 1st of the next UTC month>"; all sent —
   "All {Limit} gifts for this month are sent" (plural by `Limit`) and "New
-  links from <date>"; a test giver — "No limit: test account" alone. On the
+  links from <date>". On the
   right the create form (`btn-soft`, `shrink-0` so the label stays on one
   line beside a wide counter), or the same button `disabled` when all are
   sent (`btn-soft:disabled`: the mockup's grey with a readable label). On a
@@ -212,7 +223,8 @@ The link code never reaches web-ui's logs or Umami (`helpers.RedactURL`;
 `lib/umami.js`, `lib/trackContext.js` — `docs/analytics.md` «Friends Pass»);
 the email never reaches the logs. The log lines carry `user_id` and the
 error: `gift: failed to peek the link`, `gift: failed to read when the account
-was first seen`, `gift: failed to redeem` (Error); `gift: redeemed, tier not
+was first seen`, `gift: failed to redeem` (Error); `gift: failed to read when
+the account was first seen, peeking without it` (Warn, the page's peek); `gift: redeemed, tier not
 refreshed`, `gift: redeemed, vault balance not updated` (Warn; the gift is in,
 the next page catches up); `gift: redeemed` (Info). Peek answers web-ui
 cannot show read as "unavailable": `gift: the link is mine without a pass end`

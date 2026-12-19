@@ -2720,7 +2720,6 @@
         "other": "Tutti i {{.Count}} regali di questo mese sono stati inviati"
     },
     "profile.gift.allSentNext": "Nuovi link disponibili da: {{.Date}}",
-    "profile.gift.unlimited": "Senza limiti: account di prova",
     "profile.gift.create": "Crea un link",
     "profile.gift.links": "I tuoi link",
     "profile.gift.link.active": "In attesa di un amico · valido fino a: {{.Date}}",

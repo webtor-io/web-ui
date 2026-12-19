@@ -2707,7 +2707,6 @@
         "other": "Bu ayın {{.Count}} hediyesinin hepsi gönderildi"
     },
     "profile.gift.allSentNext": "Yeni bağlantılar {{.Date}} tarihinden itibaren",
-    "profile.gift.unlimited": "Limit yok: test hesabı",
     "profile.gift.create": "Bağlantı oluştur",
     "profile.gift.links": "Bağlantıların",
     "profile.gift.link.active": "Arkadaşını bekliyor · {{.Date}} tarihine kadar",

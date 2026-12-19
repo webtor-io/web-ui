@@ -27,7 +27,6 @@ type GiftGiver struct {
 	Unit          string // PassTerm of the catalog's days
 	N             int
 	Left, Limit   int
-	Unlimited     bool
 	NextMonthHTML template.HTML // 1st of the next UTC month, with time
 	LinkID        string        // uuid.NewV4 for the create form, new on every render
 	Links         []GiftLink
@@ -66,7 +65,7 @@ func (g *Gifts) Giver(ctx context.Context, u *auth.User, d *claims.Data) *GiftGi
 	switch r.State {
 	case "active":
 		gv.State = "active"
-		gv.Limit, gv.Unlimited = r.Limit, r.Unlimited
+		gv.Limit = r.Limit
 		gv.Left = max(r.Limit-r.Used, 0)
 		now := g.now().UTC()
 		gv.NextMonthHTML = web.LocalTimeHTML(time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC), true)

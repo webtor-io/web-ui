@@ -2720,7 +2720,6 @@
         "other": "Les {{.Count}} cadeaux de ce mois sont envoyés"
     },
     "profile.gift.allSentNext": "Nouveaux liens à partir du {{.Date}}",
-    "profile.gift.unlimited": "Sans limite : compte de test",
     "profile.gift.create": "Créer un lien",
     "profile.gift.links": "Vos liens",
     "profile.gift.link.active": "En attente d'un ami · jusqu'au {{.Date}}",

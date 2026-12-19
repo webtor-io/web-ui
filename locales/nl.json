@@ -2707,7 +2707,6 @@
         "other": "Alle {{.Count}} cadeaus van deze maand zijn verstuurd"
     },
     "profile.gift.allSentNext": "Nieuwe links vanaf {{.Date}}",
-    "profile.gift.unlimited": "Geen limiet: testaccount",
     "profile.gift.create": "Link maken",
     "profile.gift.links": "Je links",
     "profile.gift.link.active": "Wacht op een vriend · tot {{.Date}}",

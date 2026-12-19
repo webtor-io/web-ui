@@ -2707,7 +2707,6 @@
         "other": "Alle {{.Count}} Geschenke dieses Monats sind verschickt"
     },
     "profile.gift.allSentNext": "Neue Links ab {{.Date}}",
-    "profile.gift.unlimited": "Ohne Limit: Testkonto",
     "profile.gift.create": "Link erstellen",
     "profile.gift.links": "Deine Links",
     "profile.gift.link.active": "Wartet auf einen Freund · bis {{.Date}}",

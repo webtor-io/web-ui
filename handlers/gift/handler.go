@@ -154,17 +154,26 @@ func (h *Handler) show(c *gin.Context, p *page) {
 	h.tb.Build("gift/get").HTML(http.StatusOK, web.NewContext(c).WithData(p))
 }
 
-// peek is the page for a link: its gift, or why not.
+// peek is the page for a link: its gift, or why not. A signed-in visitor's
+// account goes along, so the webhook can say before the button what redeem
+// would refuse them; without its first sighting the page is the confirmation,
+// and redeem decides.
 func (h *Handler) peek(ctx context.Context, code string, u *auth.User) *page {
-	userID := ""
+	in := payments.PassPeekRequest{Code: code}
 	if u.HasAuth() {
-		userID = u.ID.String()
+		pu := passUser(u)
+		in.UserID, in.Email, in.PatreonUserID = pu.UserID, pu.Email, pu.PatreonUserID
+		if first, err := h.seen.AccountFirstSeen(u); err != nil {
+			log.WithError(err).WithField("user_id", in.UserID).Warn("gift: failed to read when the account was first seen, peeking without it")
+		} else {
+			in.AccountFirstSeenAt = first
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, renderTimeout)
 	defer cancel()
-	p, err := h.g.pass.Peek(ctx, code, userID)
+	p, err := h.g.pass.Peek(ctx, in)
 	if err != nil {
-		log.WithError(err).WithField("user_id", userID).Error("gift: failed to peek the link")
+		log.WithError(err).WithField("user_id", in.UserID).Error("gift: failed to peek the link")
 		return unavailable()
 	}
 	if !p.OK {
@@ -172,12 +181,15 @@ func (h *Handler) peek(ctx context.Context, code string, u *auth.User) *page {
 	}
 	switch p.State {
 	case "active":
+		if p.Refusal != "" {
+			return refused(p.Refusal, p.State)
+		}
 	case "redeemed":
 		if !p.Mine {
 			return refused("used", p.State)
 		}
 		if p.PassExpiresAt == nil {
-			log.WithField("user_id", userID).Error("gift: the link is mine without a pass end")
+			log.WithField("user_id", in.UserID).Error("gift: the link is mine without a pass end")
 			return unavailable()
 		}
 		return success(p.TierName, p.Days, *p.PassExpiresAt, true)

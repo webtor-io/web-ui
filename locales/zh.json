@@ -2674,7 +2674,6 @@
         "other": "本月的 {{.Count}} 份礼物已全部送出"
     },
     "profile.gift.allSentNext": "新链接将于 {{.Date}} 起可用",
-    "profile.gift.unlimited": "无限制：测试账号",
     "profile.gift.create": "创建链接",
     "profile.gift.links": "你的链接",
     "profile.gift.link.active": "等待朋友领取 · 有效期至 {{.Date}}",
