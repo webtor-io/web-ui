@@ -9,12 +9,15 @@
      reasons (mt-[72px] under the fixed navbar, -mb-[72px] gives back the
      navbar's share of every view's top padding). Dismissed under a key with
      the sale's end in it (app/sale/banner.js): hidden until this sale ends,
-     the next one shows again. */}}
-<div id="sale-banner" class="relative z-10 mt-[72px] -mb-[72px] bg-w-pink/10 border-b border-w-pink/30 px-4 py-2"
+     the next one shows again. A tap anywhere on the strip opens /donate: the
+     link's ::after covers the strip (the nearest positioned box), the ×
+     stands above it at the right edge; px-10 keeps the centred text clear of
+     the ×. */}}
+<div id="sale-banner" class="relative z-10 mt-[72px] -mb-[72px] bg-w-pink/10 border-b border-w-pink/30 px-10 py-2"
      data-dismiss-key="sale-dismissed-{{ .ExpiresAt.Unix }}" data-umami-impression="sale-shown">
-    <div class="max-w-5xl mx-auto flex items-center justify-center gap-2 text-sm text-center">
-        <a href="{{ langPath $.Lang "/donate" }}" class="link link-hover font-medium" data-umami-event="sale-click">{{ tpHTML $.Lang "sale.banner.text" "Pct" .PercentOff "Until" (localTimeHTML .ExpiresAt true) }}</a>
-        <button type="button" data-promo-dismiss data-umami-event="sale-dismiss" class="btn btn-ghost btn-xs btn-square shrink-0" aria-label="{{ t $.Lang "sale.banner.dismiss" }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <div class="max-w-5xl mx-auto text-sm text-center">
+        <a href="{{ langPath $.Lang "/donate" }}" class="link link-hover font-medium after:absolute after:inset-0" data-umami-event="sale-click">{{ tpHTML $.Lang "sale.banner.text" "Pct" .PercentOff "Until" (localTimeHTML .ExpiresAt true) }}</a>
+        <button type="button" data-promo-dismiss data-umami-event="sale-dismiss" class="btn btn-ghost btn-xs btn-square absolute right-2 top-1/2 -translate-y-1/2 z-10" aria-label="{{ t $.Lang "sale.banner.dismiss" }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     {{ "sale/banner.js" | asset }}
 </div>

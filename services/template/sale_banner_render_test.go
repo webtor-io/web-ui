@@ -144,6 +144,27 @@ func TestSaleBannerNoSale(t *testing.T) {
 	}
 }
 
+// A tap anywhere on the strip opens /donate: the link's ::after fills the
+// strip (#sale-banner is the nearest positioned box), and the × sits above
+// it at the right edge, so it still dismisses.
+func TestSaleBannerWholeStripLinks(t *testing.T) {
+	out := renderSaleBanner(t, "en", freeTier, saleRow)
+	for _, want := range []string{
+		`class="link link-hover font-medium after:absolute after:inset-0" data-umami-event="sale-click"`,
+		`absolute right-2 top-1/2 -translate-y-1/2 z-10" aria-label=`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %s:\n%s", want, out)
+		}
+	}
+	// Nothing positioned between the strip and the link, or ::after would
+	// cover that box instead of the strip.
+	inner := out[strings.Index(out, `id="sale-banner"`):strings.Index(out, `data-umami-event="sale-click"`)]
+	if strings.Count(inner, "relative") != 1 || strings.Contains(inner, "absolute right") {
+		t.Errorf("a positioned box between the strip and its link:\n%s", inner)
+	}
+}
+
 // Dismissed until this sale ends: the key carries its end, so the next sale
 // (another expires_at) shows again.
 func TestSaleBannerDismissKey(t *testing.T) {
