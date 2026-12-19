@@ -44,11 +44,12 @@ func TestGiftTermPhrasesRenderInEveryLocale(t *testing.T) {
 
 // U+00A0 after every number in the Friends Pass texts: the term never breaks.
 // donate.patreon.trial is the main button of the "not new" refusal on /gift.
+// A digit inside a name ("S3 and devices") is not a number.
 func TestGiftTextsKeepNumbersWithTheirWords(t *testing.T) {
-	split := regexp.MustCompile(`(\d|\{\{\.Count\}\}) \p{L}`)
+	split := regexp.MustCompile(`(\b\d+|\{\{\.Count\}\}) \p{L}`)
 	for lang, msgs := range localeFiles(t) {
 		for k, v := range msgs {
-			if (strings.HasPrefix(k, "gift.") || strings.HasPrefix(k, "profile.gift.") || k == "donate.patreon.trial") && split.MatchString(v) {
+			if (isGiftText(k) || k == "donate.patreon.trial") && split.MatchString(v) {
 				t.Errorf("%s %s: %q", lang, k, v)
 			}
 		}
@@ -58,7 +59,7 @@ func TestGiftTextsKeepNumbersWithTheirWords(t *testing.T) {
 func TestGiftTextsPutNoDotAfterADate(t *testing.T) {
 	for lang, msgs := range localeFiles(t) {
 		for k, v := range msgs {
-			if (strings.HasPrefix(k, "gift.") || strings.HasPrefix(k, "profile.gift.")) && strings.Contains(v, "{{.Date}}.") {
+			if isGiftText(k) && strings.Contains(v, "{{.Date}}.") {
 				t.Errorf("%s %s: %q", lang, k, v)
 			}
 		}
@@ -73,10 +74,15 @@ func TestGiftTextsPutNoDotAfterADate(t *testing.T) {
 func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 	article := regexp.MustCompile(`(?i)\b(il|al|del|dal|nel|sul) \{\{\.(Date|Until|Pct)\}\}`)
 	for k, v := range localeFiles(t)["it"] {
-		for _, p := range []string{"gift.", "profile.gift.", "sale.", "donate.sale."} {
-			if strings.HasPrefix(k, p) && article.MatchString(v) {
-				t.Errorf("%s: %q", k, v)
-			}
+		sale := strings.HasPrefix(k, "sale.") || strings.HasPrefix(k, "donate.sale.")
+		if (isGiftText(k) || sale) && article.MatchString(v) {
+			t.Errorf("%s: %q", k, v)
 		}
 	}
+}
+
+// isGiftText: the Friends Pass keys under the rules above — the site's and
+// the letter before a gift ends.
+func isGiftText(k string) bool {
+	return strings.HasPrefix(k, "gift.") || strings.HasPrefix(k, "profile.gift.") || strings.HasPrefix(k, "email.passEnding.")
 }

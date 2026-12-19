@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	"github.com/webtor-io/web-ui/models"
+	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	at "github.com/webtor-io/web-ui/services/access_token"
 	"github.com/webtor-io/web-ui/services/adminauth"
 	"github.com/webtor-io/web-ui/services/api"
@@ -636,8 +637,9 @@ func (s *Handler) get(c *gin.Context) {
 
 	// Get vault statistics if vault service is available
 	var vaultStats *vault.UserStats
+	var pledges []vault.EnrichedPledge
 	if s.vault != nil {
-		vaultStats, _, err = s.vault.GetUserStats(c.Request.Context(), u)
+		vaultStats, pledges, err = s.vault.GetUserStats(c.Request.Context(), u)
 		if err != nil {
 			_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get vault user stats"))
 			return
@@ -645,6 +647,14 @@ func (s *Handler) get(c *gin.Context) {
 	}
 
 	cl := claims.GetFromContext(c)
+	giftRec := gift.RecipientFor(cl)
+	if giftRec != nil && s.vault != nil {
+		ps := make([]vaultModels.Pledge, len(pledges))
+		for i := range pledges {
+			ps[i] = pledges[i].Pledge
+		}
+		giftRec.VaultSaved = vault.SavedOf(ps, s.vault.GetExpirePeriod())
+	}
 	uploadQuota := s.uploads.Usage(c.Request.Context(), u, cl)
 
 	// Per-user preferences (adult-content visibility, etc). Missing row
@@ -712,7 +722,7 @@ func (s *Handler) get(c *gin.Context) {
 		AvailableBackendTypes: getAvailableBackendTypes(),
 		VaultStats:            vaultStats,
 		GiftGiver:             s.gifts.Giver(c.Request.Context(), u, cl),
-		Gift:                  gift.RecipientFor(cl),
+		Gift:                  giftRec,
 		GiftUploadsOver:       giftUploadsOver(cl, uploadQuota, time.Now()),
 		UploadQuota:           uploadQuota,
 		UserSettings:          userSettings,

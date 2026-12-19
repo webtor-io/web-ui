@@ -213,3 +213,34 @@ func TestPassGiverDecodes(t *testing.T) {
 		t.Errorf("links: [] must be an empty slice, got %#v", g.Links)
 	}
 }
+
+// /pass/ending: the window goes as {from, to} in UTC, the passes come back
+// as listed; a non-200 is an error, an empty list is not.
+func TestPassEnding(t *testing.T) {
+	ctx := context.Background()
+	from := time.Date(2027, 1, 5, 12, 0, 0, 0, time.FixedZone("UTC+3", 3*3600))
+	to := from.Add(72 * time.Hour)
+
+	p, seen := fakeWebhook(t, http.StatusOK, `{"passes":[{"recipient_user_id":"u","pass_expires_at":"2027-01-08T01:00:00Z","tier_name":"silver"}]}`)
+	got, err := p.Ending(ctx, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen.method != http.MethodPost || seen.path != "/pass/ending" || seen.body != `{"from":"2027-01-05T09:00:00Z","to":"2027-01-08T09:00:00Z"}` {
+		t.Errorf("request %+v", *seen)
+	}
+	want := PassEnding{RecipientUserID: "u", PassExpiresAt: time.Date(2027, 1, 8, 1, 0, 0, 0, time.UTC), TierName: "silver"}
+	if len(got) != 1 || got[0].RecipientUserID != want.RecipientUserID || !got[0].PassExpiresAt.Equal(want.PassExpiresAt) || got[0].TierName != want.TierName {
+		t.Errorf("got %+v, want [%+v]", got, want)
+	}
+
+	p, _ = fakeWebhook(t, http.StatusServiceUnavailable, ``)
+	if _, err := p.Ending(ctx, from, to); err == nil {
+		t.Error("503 must be an error")
+	}
+
+	p, _ = fakeWebhook(t, http.StatusOK, `{"passes":[]}`)
+	if got, err := p.Ending(ctx, from, to); err != nil || len(got) != 0 {
+		t.Errorf("empty list: %+v, %v", got, err)
+	}
+}

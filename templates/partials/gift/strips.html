@@ -2,7 +2,10 @@
      «The strips»): at most one — the gift's end first, else the announce. Each
      is hidden for good under its own key (app/gift/strip.js), never under the
      promo banner's. The offer is the promo plan's, not the gift's tier: only
-     the promo plan has a trial. */}}
+     the promo plan has a trial. The end strip's text closes with what Vault
+     keeps (giftVaultSaved, a read only where the strip is due), inside the
+     title's <p>: the strip wraps, and a block of its own would stand
+     between the text and the button. */}}
 {{ define "gift/strips" }}
 {{- with giftStrip $.Claims }}{{ $n := . }}{{ $o := promoOffer }}
 <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left"
@@ -11,6 +14,7 @@
     <p class="flex-[1_1_20rem] text-sm leading-relaxed">
         <strong class="font-semibold">{{ if $n.Ended }}{{ t $.Lang "gift.ended.title" }}{{ else }}{{ tpHTML $.Lang "gift.ending.title" "Tier" $n.Tier "Date" $n.AtHTML }}{{ end }}</strong>
         {{- with $o }}{{ if .TrialDays }} <span class="block text-w-sub">{{ tn $.Lang "donate.patreon.trial" .TrialDays "Tier" (displayTierName .Tier) }}</span>{{ end }}{{ end }}
+        {{- with giftVaultSaved $.User }} <span class="block text-w-sub">{{ template "gift/vault_saved" (withContext $ .) }}</span>{{ end }}
     </p>
     {{ with $o }}
     <a class="btn btn-soft btn-sm" href="{{ or (trialURL $.Lang "friends-pass-end" $o) $o.URL (langPath $.Lang "/donate") }}"

@@ -764,7 +764,7 @@
     "vault.pledges.saved": "Uloženo",
     "vault.pledges.statusGuide": "Průvodce stavy",
     "vault.pledges.frozenDesc": "Nový závazek je zmrazený na {{.Period}} a do té doby ho nelze odebrat. Zbývající čas je uvedený pod body.",
-    "vault.pledges.expiringDesc": "Závazek již není podpořen body (stane se, když vyprší předplatné nebo se sníží úroveň). Obsah s takovými závazky může být odebrán z Vaultu",
+    "vault.pledges.expiringDesc": "Závazek již není podpořen body (stane se, když skončí tarif nebo se sníží úroveň). Obsah s takovými závazky může být odebrán z Vaultu",
     "vault.pledges.claimableDesc": "Body, které lze získat zpět. Po vyzvednutí může být obsah, ke kterému byly závazky, odebrán",
     "vault.pledges.backToProfile": "Zpět na profil",
     "action.download.copyWget": "kopírovat příkaz wget",
@@ -2539,6 +2539,26 @@
     "email.winback.offerYear": "Pokud se budeš chtít vrátit, tady je promo kód na slevu {{.Percent}}% na první rok. Zadej ho při platbě — platí do {{.Date}} včetně.",
     "email.winback.cta": "Vrátit se se slevou {{.Percent}}%",
     "email.winback.card": "Pokud tvoje karta dál neprochází, můžeš při platbě použít jinou.",
+    "email.passEnding.subject": "Dárek {{.Tier}} od přítele brzy skončí",
+    "email.passEnding.until": "Dárek {{.Tier}} od přítele platí do {{.Date}}",
+    "email.passEnding.afterRate": "Potom se rychlost vrátí na {{.Rate}} Mbps a API, WebDAV, S3 a zařízení přestanou fungovat.",
+    "email.passEnding.after": "Potom přestanou fungovat API, WebDAV, S3 a zařízení.",
+    "email.passEnding.keepTitle": "Co dál",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} den zdarma na Patreonu, zrušit můžete kdykoli.",
+        "few": "{{.Tier}}: {{.Count}} dny zdarma na Patreonu, zrušit můžete kdykoli.",
+        "many": "{{.Tier}}: {{.Count}} dne zdarma na Patreonu, zrušit můžete kdykoli.",
+        "other": "{{.Tier}}: {{.Count}} dní zdarma na Patreonu, zrušit můžete kdykoli."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Vyzkoušet {{.Count}} den zdarma",
+        "few": "Vyzkoušet {{.Count}} dny zdarma",
+        "many": "Vyzkoušet {{.Count}} dne zdarma",
+        "other": "Vyzkoušet {{.Count}} dní zdarma"
+    },
+    "email.passEnding.subscribeCta": "Vybrat tarif",
+    "email.passEnding.filesTitle": "Co bude s vašimi soubory",
+    "email.passEnding.files": "Soubory nahrané mimo Vault zůstanou. Dokud ale zabírají víc, než dovoluje bezplatný limit, nové soubory nahrát nepůjde.",
     "email.subscription.season": "Sezóna {{.Season}}",
     "email.subscription.manage": "Správa odběrů",
     "email.subscription.unsubscribe": "Odhlásit odběr",
@@ -2753,6 +2773,14 @@
     "gift.ended.title": "Dárek od přítele skončil",
     "gift.ended.cta": "Vyzkoušet zdarma",
     "gift.plans": "Tarify",
+    "gift.vault.saved": "Ve Vaultu je uloženo: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} den po skončení dárku se tento obsah smaže, pokud nebude tarif předplacen.",
+        "few": "{{.Count}} dny po skončení dárku se tento obsah smaže, pokud nebude tarif předplacen.",
+        "many": "{{.Count}} dne po skončení dárku se tento obsah smaže, pokud nebude tarif předplacen.",
+        "other": "{{.Count}} dní po skončení dárku se tento obsah smaže, pokud nebude tarif předplacen."
+    },
+    "gift.vault.ownFiles": "Vlastní soubory nahrané do Vaultu jsou uložené jen tam.",
     "profile.gift.new": "Novinka",
     "profile.gift.intro.weeks": {
         "one": "Daruj příteli {{.Count}} týden {{.Tier}} — bez karty a bez předplatného. Dárek funguje pro ty, kdo webtor ještě nepoužívali. Jeden odkaz — jeden přítel.",

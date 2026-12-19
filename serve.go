@@ -223,7 +223,7 @@ func serve(c *cli.Context) error {
 		WithHelper(si18n.NewHelper(i18nSvc)).
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
-		WithHelper(gift.NewHelper(gifts)).
+		WithHelper(gift.NewHelper(gifts, pg)).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
 		}))
@@ -511,6 +511,7 @@ func serve(c *cli.Context) error {
 	// Before the jobs: an action's job key says whether Vault keeps the
 	// resource (scripts.VaultKey).
 	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
+	gifts.SetVault(v)
 
 	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v)
 

@@ -742,7 +742,7 @@
     "vault.pledges.saved": "Opgeslagen",
     "vault.pledges.statusGuide": "Status-gids",
     "vault.pledges.frozenDesc": "Een nieuwe toezegging is {{.Period}} bevroren en kan tot die tijd niet worden verwijderd. De resterende tijd staat onder de punten.",
-    "vault.pledges.expiringDesc": "Toezegging wordt niet meer ondersteund door punten (gebeurt wanneer abonnement verloopt of tier wordt gedowngraded). Inhoud met dergelijke toezeggingen kan uit de Vault worden verwijderd",
+    "vault.pledges.expiringDesc": "Toezegging wordt niet meer ondersteund door punten (gebeurt wanneer je plan afloopt of tier wordt gedowngraded). Inhoud met dergelijke toezeggingen kan uit de Vault worden verwijderd",
     "vault.pledges.claimableDesc": "Punten die kunnen worden teruggevraagd. Na opvraging kan de inhoud waarvoor ze waren toegezegd worden verwijderd",
     "vault.pledges.backToProfile": "Terug naar profiel",
     "action.download.copyWget": "wget cmd kopiëren",
@@ -2485,6 +2485,22 @@
     "email.winback.offerYear": "Wil je terugkomen? Hier is een promotiecode voor {{.Percent}}% korting op je eerste jaar. Vul hem in bij het afrekenen — hij is geldig tot en met {{.Date}}.",
     "email.winback.cta": "Terugkomen met {{.Percent}}% korting",
     "email.winback.card": "Wordt je kaart steeds geweigerd? Dan kun je bij het afrekenen een andere gebruiken.",
+    "email.passEnding.subject": "Je {{.Tier}}-cadeau van een vriend loopt bijna af",
+    "email.passEnding.until": "Je {{.Tier}}-cadeau van een vriend is geldig tot {{.Date}}",
+    "email.passEnding.afterRate": "Daarna gaat je snelheid terug naar {{.Rate}} Mbps en werken API, WebDAV, S3 en apparaten niet meer.",
+    "email.passEnding.after": "Daarna werken API, WebDAV, S3 en apparaten niet meer.",
+    "email.passEnding.keepTitle": "Hoe nu verder",
+    "email.passEnding.trial": {
+        "one": "{{.Tier}}: {{.Count}} dag gratis op Patreon, altijd opzegbaar.",
+        "other": "{{.Tier}}: {{.Count}} dagen gratis op Patreon, altijd opzegbaar."
+    },
+    "email.passEnding.trialCta": {
+        "one": "Probeer {{.Count}} dag gratis",
+        "other": "Probeer {{.Count}} dagen gratis"
+    },
+    "email.passEnding.subscribeCta": "Kies een abonnement",
+    "email.passEnding.filesTitle": "Wat er met je bestanden gebeurt",
+    "email.passEnding.files": "Bestanden die je buiten Vault hebt geüpload, blijven staan. Maar zolang ze meer ruimte innemen dan de gratis limiet, kun je geen nieuwe uploaden.",
     "email.subscription.season": "Seizoen {{.Season}}",
     "email.subscription.manage": "Abonnementen beheren",
     "email.subscription.unsubscribe": "Afmelden",
@@ -2693,6 +2709,12 @@
     "gift.ended.title": "Het cadeau van je vriend is afgelopen",
     "gift.ended.cta": "Probeer het gratis",
     "gift.plans": "Abonnementen",
+    "gift.vault.saved": "Opgeslagen in je Vault: {{.Count}} ({{.Size}}).",
+    "gift.vault.deleteAfter": {
+        "one": "{{.Count}} dag na het einde van het cadeau wordt dit verwijderd, tenzij je lid wordt.",
+        "other": "{{.Count}} dagen na het einde van het cadeau wordt dit verwijderd, tenzij je lid wordt."
+    },
+    "gift.vault.ownFiles": "Je eigen bestanden in de Vault staan alleen daar.",
     "profile.gift.new": "Nieuw",
     "profile.gift.intro.weeks": {
         "one": "Geef een vriend {{.Count}} week {{.Tier}} — zonder kaart en zonder lidmaatschap. Het cadeau werkt voor mensen die webtor nog niet gebruikt hebben. Eén link, één vriend.",

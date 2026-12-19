@@ -385,7 +385,7 @@ func (s *Service) wrapEmail(fragment string, lang string) (string, error) {
 
 // funcs binds the translation helpers to one language, so a template writes
 // {{ t "key" }} rather than threading the language through every call.
-// Without a bundle both helpers return the key, which renders a readable
+// Without a bundle every helper returns the key, which renders a readable
 // placeholder instead of an empty email.
 func (s *Service) funcs(lang string) template.FuncMap {
 	if lang == "" {
@@ -407,6 +407,18 @@ func (s *Service) funcs(lang string) template.FuncMap {
 				data[fmt.Sprintf("%v", args[i])] = args[i+1]
 			}
 			return i18n.TranslateWithLocalizerData(s.i18n.Localizer(lang), key, data)
+		},
+		// tn picks the plural form by count, which the template reads as
+		// {{.Count}}; further args are key/value data like tp.
+		"tn": func(key string, count int, args ...any) string {
+			if s.i18n == nil {
+				return key
+			}
+			data := make(map[string]any, len(args)/2+1)
+			for i := 0; i+1 < len(args); i += 2 {
+				data[fmt.Sprintf("%v", args[i])] = args[i+1]
+			}
+			return i18n.TranslateWithLocalizerPlural(s.i18n.Localizer(lang), key, count, data)
 		},
 	}
 }

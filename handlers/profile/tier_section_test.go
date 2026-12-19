@@ -13,6 +13,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/notification"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 // The partial reads claims through two field paths and two helpers; the test
@@ -38,11 +39,14 @@ func newTierRenderer(t *testing.T) *template.Template {
 		"t":        h.T,
 		"tp":       h.Tp,
 		"tpHTML":   h.TpHTML,
+		"tn":       h.Tn,
 		"langPath": func(lang, p string) string { return "[" + lang + "]" + p },
 		"tierName": func(c *tierTestClaims) string { return c.Context.Tier.Name },
 		"hasAds":   func(*tierTestClaims) bool { return false },
 		"asset":    func(name string) template.HTML { return template.HTML("[asset:" + name + "]") },
-	}).ParseFiles("../../templates/partials/profile/tier.html")
+		// services/web WithContext, with the test's context type.
+		"withContext": func(ctx, data any) map[string]any { return map[string]any{"Ctx": ctx, "Data": data} },
+	}).ParseFiles("../../templates/partials/profile/tier.html", "../../templates/partials/gift/vault_saved.html")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,20 +330,41 @@ func TestTierCardGiftBranch(t *testing.T) {
 			t.Errorf("ru: missing %q", want)
 		}
 	}
+	if strings.Contains(out, "12\u00a0GB") {
+		t.Errorf("ru: nothing saved in Vault, yet a Vault line:\n%s", out)
+	}
+
+	// Something saved in Vault: its line under the gift's end, in every
+	// language, as a quiet line of the branch.
+	saved := *g
+	saved.VaultSaved = &vault.VaultSaved{Count: 2, Bytes: 12 << 30, DeleteAfter: 7 * 24 * time.Hour}
+	for _, lang := range i18n.SupportedLangs {
+		out := renderTier(t, tmpl, lang, "silver", &Data{Billing: patreonBilling, Gift: &saved, PatreonLinkEnabled: true})
+		line := `<p class="text-xs text-w-sub leading-relaxed max-w-[620px] mt-2">` +
+			template.HTMLEscapeString(h.Tp(lang, "gift.vault.saved", "Count", 2, "Size", "12\u00a0GB"))
+		if !strings.Contains(out, line) {
+			t.Errorf("lang=%s: no Vault line %q:\n%s", lang, line, out)
+		}
+		if strings.Contains(out, "gift.vault.") {
+			t.Errorf("lang=%s: a raw gift.vault key:\n%s", lang, out)
+		}
+	}
 }
 
 // Bronze bought under a Silver gift: the branch, the billing block under it
 // (the way to cancel is not lost), no "No card attached" and no Patreon link
-// question.
+// question. No Vault line either: "deleted unless you subscribe" is not true
+// of a subscriber, and neither the end strip nor the letter goes to them.
 func TestTierCardGiftWithAPaidLowerTier(t *testing.T) {
 	out := renderTier(t, newTierRenderer(t), "en", "silver", &Data{Billing: patreonBilling, PatreonLinkEnabled: true,
-		Gift: &gift.GiftRecipient{Tier: "Silver", UntilHTML: "x", Paying: true}})
+		Gift: &gift.GiftRecipient{Tier: "Silver", UntilHTML: "x", Paying: true,
+			VaultSaved: &vault.VaultSaved{Count: 2, Bytes: 12 << 30, DeleteAfter: 7 * 24 * time.Hour}}})
 	for _, want := range []string{"A gift from a friend — until x", `data-umami-event="profile-billing-manage"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)
 		}
 	}
-	for _, bad := range []string{"No card attached", "/donate", "/profile/patreon/link"} {
+	for _, bad := range []string{"No card attached", "/donate", "/profile/patreon/link", "12\u00a0GB"} {
 		if strings.Contains(out, bad) {
 			t.Errorf("must not contain %q:\n%s", bad, out)
 		}

@@ -310,9 +310,11 @@ accessor reads "no passes" and the tier card is as before.
   link like "What is Vault?" — nothing in the profile is pink; the
   "billed through Patreon, manage or cancel" block is hidden — there is
   nothing to manage;
+- not paying, with something saved in Vault: the Vault line under the end
+  («Vault at the gift's end» below);
 - paying for a lower tier under the gift (Bronze under a Silver gift): no
-  text and no button; the billing block stays under the branch, so the way to
-  cancel is not lost;
+  text, no Vault line and no button; the billing block stays under the
+  branch, so the way to cancel is not lost;
 - the "Link Patreon" block counts the gift as free when the account is free
   without it (`RealFree`);
 - `app/profile/tier.js` is included once, as the card root's first child (av
@@ -370,19 +372,121 @@ browser's and the banner's absence the server's, so once the strip is
 dismissed the recipient sees neither until the strip's window passes (14 days
 after the gift's end).
 
+### Vault at the gift's end
+
+"Saved in your Vault: 2 (12 GB). 7 days after the gift ends, this will be
+deleted unless you subscribe. Files you uploaded to Vault yourself are stored
+only there." — `gift.vault.saved`, `gift.vault.deleteAfter` (plural by days),
+`gift.vault.ownFiles`, one partial for every place that says it
+(`partials/gift/vault_saved.html`, `gift/vault_saved`: the sentence alone,
+input `withContext $ *vault.VaultSaved`, nil renders nothing; the caller wraps
+it in its own element under `{{ with }}`).
+
+`vault.VaultSaved` (`services/vault/saved.go`): `Count` — the pledges whose
+resource goes without them (other members' points short of `required_vp`,
+counted with this pledge's points taken off while it is funded, so the same
+rule holds before the end and after the defund; a resource others keep is
+not in the line: nothing of it goes), `Bytes` — their points, a point a GiB (as `required_vp` is
+counted), `DeleteAfter` — `VAULT_RESOURCE_EXPIRE_PERIOD`
+(`(*vault.Vault).GetExpirePeriod()`), never a literal; `Size()` through
+`helpers.Bytes` ("12 GB", U+00A0), `Days()` rounded up. `SavedOf` is nil when
+no such pledge is left: no line. Without Vault (`vault.New` nil) there is
+no line anywhere.
+
+- **Tier card** (`Data.Gift.VaultSaved`): the profile already calls
+  `GetUserStats` and takes its pledges (`SavedOf`), no second query. The
+  line sits under the gift's end and only when the recipient does not pay
+  (`Paying` false): "deleted unless you subscribe" is not true of a
+  subscriber, and the end strip and the letter skip payers too.
+- **End strip** (Ending and Ended, not the announce): `giftVaultSaved $.User`
+  (`(*gift.Helper).GiftVaultSaved`), the last line of the strip's text, a
+  `<span class="block">` inside the title's `<p>`: the strip is
+  `flex-wrap`, and a block of its own would stand between the text and the
+  button. `giftStrip` has no user, database or Vault, so the line is its own
+  template function: `vault.LoadSaved` (read only, never `GetUserStats`,
+  which writes the balance first) under `renderTimeout`, called only where an
+  end strip is due — the recipient within 3 days before the end or 14 after.
+  nil for an anonymous visitor (`&auth.User{}`, no ID), without Vault, or when
+  the read fails (Warn with `user_id`; the strip goes without the line).
+  Vault comes late: the template manager is built before `vault.New`, so
+  `serve.go` calls `(*gift.Gifts).SetVault(v)` right after it — on `Gifts`,
+  not the helper: `WithHelper` registers every method of the helper as a
+  template function, and one without a result would panic `Funcs` at start.
+  After the reap (`VAULT_RESOURCE_EXPIRE_PERIOD` past the end) the pledges
+  are gone and so is the line.
+
+The Vault page's legend for "Expiring" (`vault.pledges.expiringDesc`) says
+the plan ended or went down, not that a subscription expired: a recipient
+never had one (`services/i18n` `TestExpiringDescSaysPlanNotSubscription`).
+
+### The ending letter
+
+One letter a few days before the gift ends, the email side of the end strip
+(`templates/notification/pass-ending.html`, `notification.Service.SendPassEnding`,
+key `pass-ending`). Subject "Your Silver gift from a friend ends soon"
+(`email.passEnding.subject`): "soon", not "in 3 days", since a run can be late.
+The body: the tier and the gift's end (`giftUntil`, as the welcome letter: ISO
+UTC, the reader's zone is unknown in mail); what happens after it — "your speed
+goes back to 5 Mbps" from the catalog's free tier (`offer.FreeRateMbps`; no
+catalog, no number) and API, WebDAV, S3 and devices stop working; how to keep
+the tier — the promo plan's trial through `/trial?from=pass-ending-email` with
+"Try 7 days free" (`email.passEnding.trial`/`trialCta`, plural by the trial's
+days), only when `offer.StartsTrial`; without a trial or a catalog, "Choose a
+plan" to `/donate`; files — uploads outside Vault stay, but over the free
+limit no new ones (`email.passEnding.files`) — and the Vault line, the same
+three keys as the strip (`gift.vault.*`, nil `VaultSaved` — no line). Every link carries
+`utm_campaign=pass-ending`.
+
+Who gets it: the daily cron `notification send` asks the webhook for the
+passes that end in `[now, now+72h)` (`POST /pass/ending`,
+`payments.PassClient.Ending`) and, for each, reads the account
+(`models.GetUserByID`; gone — skipped) and its claims past both caches
+(`claims.Fetch`). It mails only when the claims still show the gift
+(`PassExpiresAt`) and the account pays for no tier under it (`PaidTierID == 0`)
+— the rule of `EndNoticeFor`, so a recipient who started paying during the gift
+gets neither the strip nor the letter. The address is `RecipientEmail`
+(the notification address when confirmed). A failure for one recipient (bad
+id, account read, claims, Vault, the send) is a Warn and a skip; only the
+list failing is an Error for the step. The loop is `runPassEndings` in the
+root `notification.go`, `sendPassEndings` its wiring.
+
+Once per account, not once per pass: a pass is in the 72 h window on three
+daily runs, and the first run to write its row wins. The notification row is the claim
+and migration 82's partial unique index
+(`notification_pass_ending_once_idx`, `user_id` where `key = 'pass-ending'`)
+stops a second row from a run racing it; an earlier row of the key, mailed or
+not, ends it (`sendOnce`, shared with winback). A send that fails after the row
+is written is not retried — the entry is in the feed. A second gift to the same
+account later gets no second letter.
+
+Needs: the webhook pass client (`WEBHOOK_SERVICE_HOST`) and a claims provider;
+without either the step logs it at Info and writes nothing. The catalog
+(`USE_PAYMENTS`) and Vault are optional: the letter goes without the speed and
+the trial, or without the Vault line. `FRIENDS_PASS` does not gate it, as it
+gates no recipient's view (§ «What the flag does not gate»): gifts already
+given still end where giving is off. A webhook without the pass config
+answers 503: the step logs an Error that day.
+
+Dev preview: `GET /notifications/preview/pass-ending?lang=ru` (`tier=`,
+`catalog=0`, `vault=0`), not registered under `GIN_MODE=release`.
+
 ## Where things are
 
 | File | What |
 |---|---|
-| `handlers/gift/gifts.go` | the flag, the gate, the start log, the catalog read |
-| `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper |
+| `handlers/gift/gifts.go` | the flag, the gate, the start log, the catalog read, `SetVault` |
+| `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper (`giftAnnounce`, `giftStrip`, `giftVaultSaved`) |
 | `handlers/gift/handler.go` | `/gift/<code>`: GET peek, POST redeem, refusal groups |
 | `templates/views/gift/get.html`, `app/gift/page.js` | the gift page and its preview tags; local dates and impressions |
 | `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |
 | `templates/partials/profile/gift.html`, `app/profile/gift.js` | the giver block; local dates, impressions, copy |
 | `templates/partials/profile/tier.html`, `app/profile/tier.js` | the recipient's branch of the tier card; local dates |
+| `services/vault/saved.go`, `templates/partials/gift/vault_saved.html` | `VaultSaved`, `SavedOf`, `LoadSaved` (read only); the Vault line of the gift's end |
 | `templates/partials/gift/strips.html`, `app/gift/strip.js` | the end strips and the announce (home, profile); dismissed for good, local dates |
-| `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
+| `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem`, `/pass/ending` (`Ending`) |
+| `services/notification/pass_ending.go`, `templates/notification/pass-ending.html` | the ending letter: `SendPassEnding`, `PreviewPassEnding` |
+| `notification.go` (root) `runPassEndings`, `sendPassEndings` | the letter's step in the daily `notification send` |
+| `migrations/82_notification_pass_ending_once.up.sql` | one `pass-ending` row per account |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
 | `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |
 | `services/claims/context.go` | the only readers of `Context.pass`: `PaidTierID`, `RealTierName`, `PassExpiresAt`, `PassEndedAt`, `PassUnknown` |

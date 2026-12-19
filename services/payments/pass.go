@@ -137,6 +137,29 @@ func (p *PassClient) Redeem(ctx context.Context, r PassRedeem) (*PassRedeemResul
 	return passCall[PassRedeemResult](ctx, p, http.MethodPost, "/pass/redeem", r, "pass redeem")
 }
 
+// PassEnding is a redeemed, unrevoked pass whose term ends in the asked
+// window: the letter before a gift ends is written from it.
+type PassEnding struct {
+	RecipientUserID string    `json:"recipient_user_id"`
+	PassExpiresAt   time.Time `json:"pass_expires_at"`
+	TierName        string    `json:"tier_name"` // "" when the webhook has no row for the pass's tier
+}
+
+// Ending lists the passes that end in [from, to), ordered by their end.
+func (p *PassClient) Ending(ctx context.Context, from, to time.Time) ([]PassEnding, error) {
+	req := struct {
+		From time.Time `json:"from"`
+		To   time.Time `json:"to"`
+	}{from.UTC(), to.UTC()}
+	res, err := passCall[struct {
+		Passes []PassEnding `json:"passes"`
+	}](ctx, p, http.MethodPost, "/pass/ending", req, "pass ending")
+	if err != nil {
+		return nil, err
+	}
+	return res.Passes, nil
+}
+
 func passCall[T any](ctx context.Context, p *PassClient, method, path string, in any, what string) (*T, error) {
 	var out T
 	if err := p.c.do(ctx, method, path, in, &out); err != nil {
