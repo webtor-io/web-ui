@@ -31,10 +31,12 @@
     {{ with .Data.Card }}
     <div class="bg-w-cyan/5 border border-w-cyan/20 rounded-xl p-4 mb-6">
       <p class="text-sm text-w-sub mb-3"><strong class="text-w-cyan">{{ t $.Lang "auth.login.note" }}</strong> {{ t $.Lang .NoteKey }}</p>
-      <p class="text-xs text-w-muted leading-relaxed mb-2">{{ t $.Lang .IntroKey }}</p>
-      <ul class="list-disc pl-5 space-y-1 text-xs text-w-muted leading-relaxed">
-        {{ range .FeatureKeys }}<li>{{ t $.Lang . }}</li>{{ end }}
+      <p class="text-xs text-w-muted leading-relaxed">{{ t $.Lang .IntroKey }}</p>
+      {{ with .FeatureKeys }}
+      <ul class="list-disc pl-5 space-y-1 text-xs text-w-muted leading-relaxed mt-2">
+        {{ range . }}<li>{{ t $.Lang . }}</li>{{ end }}
       </ul>
+      {{ end }}
     </div>
     {{ end }}
 

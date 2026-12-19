@@ -170,7 +170,7 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 **Button variants** — each has a designated context, do NOT mix:
 | Variant | Use for | Do NOT use for |
 |---------|---------|----------------|
-| `btn-pink` | Homepage & tools page CTAs | Profile, vault, auth, support form |
+| `btn-pink` | Homepage & tools page CTAs; the one main button of a `/gift` screen | Profile, vault, auth, support form |
 | `btn-soft` | Profile, auth & support form actions | Homepage CTAs, vault/library |
 | `btn-soft-cyan` | Secondary actions in cyan (info, tools, content) | Primary actions, profile/auth |
 | `btn-accent` | Vault, library actions | Homepage, profile, auth forms |

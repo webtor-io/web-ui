@@ -110,6 +110,18 @@ gets `gift-page-shown {auth, state}` on every page (`state`: peek's state, or
 the one a redeem answer implies, or `not_found`/`unavailable`) and
 `gift-refused-shown {reason}` with the refusal code.
 
+The page follows the owner's mockup (19.12, «GiftAnon», «GiftConfirm»,
+«GiftSuccess»). Each screen has one main button, `btn btn-pink btn-lg
+w-full` — sign in (anon), activate (confirm), "Watch torrents" to the home
+page (success, then "Open profile" `btn-soft`) — and the profile stays
+without pink. The anon heading starts the page, no badge above it
+(`docs/uikit.html`), with the tier in the brand gradient: the H1 alone, the
+`<title>`/`og:title` copy is text. The confirmation names the tier and its
+end date as if redeemed now (today + the link's days, a date in the
+browser's zone, `EndsHTML`) and the address, which wraps at its hyphens only
+when it is wider than the card. Every /gift view sits 144 px from the top on
+desktop, as the mockup's.
+
 ## The giver block
 
 `Gifts.Giver` (`handlers/gift/giver.go`), in the profile after `#vault` and

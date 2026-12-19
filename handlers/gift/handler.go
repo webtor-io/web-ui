@@ -66,8 +66,21 @@ type page struct {
 	N           int
 	Mine        bool
 	ExpiresHTML template.HTML // link expiry (anon note)
+	EndsHTML    template.HTML // pass end if redeemed now, a date (confirm)
+	EmailHTML   template.HTML // the visitor's address (confirm)
 	UntilHTML   template.HTML // pass end (success)
 	Benefits    []offer.Benefit
+}
+
+// TierHTML is the tier for the anon heading, in the brand gradient.
+func (p *page) TierHTML() template.HTML {
+	return template.HTML(`<span class="gradient-text">` + template.HTMLEscapeString(p.Tier) + `</span>`)
+}
+
+// emailHTML is an address in a sentence: escaped, and broken across lines
+// only when it is wider than the line, never at its own hyphens.
+func emailHTML(email string) template.HTML {
+	return template.HTML(`<span class="inline-block max-w-full break-all">` + template.HTMLEscapeString(email) + `</span>`)
 }
 
 // Group is the refusal's text: gift.refused.<Group>.title and .text.
@@ -204,6 +217,10 @@ func (h *Handler) peek(ctx context.Context, code string, u *auth.User) *page {
 	pg := &page{View: "anon", LinkState: p.State, Code: code, ExpiresHTML: web.LocalTimeHTML(p.ExpiresAt, false)}
 	if u.HasAuth() {
 		pg.View = "confirm"
+		// The webhook ends the pass days after the redeem; a date is all
+		// this shows.
+		pg.EndsHTML = web.LocalTimeHTML(time.Now().UTC().AddDate(0, 0, p.Days), false)
+		pg.EmailHTML = emailHTML(u.Email)
 	}
 	pg.quote(p.TierName, p.Days)
 	if cat, _ := h.g.catalog(); cat != nil {

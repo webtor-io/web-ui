@@ -132,7 +132,7 @@ func newEngine(t *testing.T, g *Gifts, f *fakes) *gin.Engine {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"templates/layouts/main.html":   `{{ template "main" . }}`,
-		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} csrf={{.CSRF}}]{{ end }}`,
+		"templates/views/gift/get.html": `{{ define "main" }}[view={{.Data.View}} reason={{.Data.Reason}} state={{.Data.LinkState}} tier={{.Data.Tier}} unit={{.Data.Unit}} n={{.Data.N}} mine={{.Data.Mine}} benefits={{len .Data.Benefits}} claims={{with .Claims}}{{.Context.Tier.Name}}{{end}} ends={{.Data.EndsHTML}} csrf={{.CSRF}}]{{ end }}`,
 		"templates/partials/.keep":      ``,
 	} {
 		p := filepath.Join(dir, name)
@@ -314,6 +314,23 @@ func TestGiftGetNeverRedeems(t *testing.T) {
 	if n := wh.hit("/pass/redeem"); n != 0 {
 		t.Errorf("GET redeemed %d times", n)
 	}
+}
+
+// The confirmation dates the pass's end as if redeemed now: the link's days
+// from today, a date alone. The anonymous page has no account to date it on.
+func TestGiftConfirmDatesThePassEnd(t *testing.T) {
+	wh := newWebhook(t, map[string]string{"/pass/peek": activePeek})
+	r := newEngine(t, openGate(wh.srv.URL, nil), &fakes{})
+	day := func() string { return time.Now().UTC().AddDate(0, 0, 7).Format("2006-01-02") }
+	from := day()
+	w, _ := do(t, r, viewer(), "/gift/"+giftCode, nil, "")
+	to := day()
+	body := w.Body.String()
+	if !strings.Contains(body, `datetime="`+from) && !strings.Contains(body, `datetime="`+to) || !strings.Contains(body, `data-localize-date="date"`) {
+		t.Errorf("confirm %q, want the date %s (7 days on)", body, from)
+	}
+	w, _ = do(t, r, nil, "/gift/"+giftCode, nil, "")
+	wantPage(t, w, "view=anon", "ends= csrf=")
 }
 
 func TestGiftSignInComesBackToTheLink(t *testing.T) {

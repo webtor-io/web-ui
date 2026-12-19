@@ -176,7 +176,7 @@
     "auth.login.stremioNote": "请先登录，再访问 Stremio 插件。",
     "auth.login.vaultNote": "请先登录，再将种子保存到 Vault。",
     "auth.login.discoverNote": "请先登录，再访问 Discover。",
-    "auth.login.giftNote": "登录以领取朋友送的礼物",
+    "auth.login.giftNote": "登录以领取朋友送的礼物。",
     "auth.login.note": "提示：",
     "auth.login.patreon": "通过 Patreon 登录",
     "auth.login.google": "通过 Google 登录",
@@ -2720,7 +2720,7 @@
     "gift.confirm.days": {
         "other": "领取 {{.Count}} 天的 {{.Tier}} 套餐"
     },
-    "gift.confirm.text": "礼物将在账号 {{.Email}} 上生效。无需银行卡，也无需续费。",
+    "gift.confirm.text": "{{.Tier}} 将在账号 {{.Email}} 上生效，到 {{.Date}} 结束。无需银行卡，也无需续费。",
     "gift.confirm.submit": "领取礼物",
     "gift.confirm.cancel": "暂不",
     "gift.success.title": "{{.Tier}} 归你了，有效期至 {{.Date}}",
@@ -2728,6 +2728,7 @@
     "gift.success.reminder": "礼物到期前 3 天，我们会在网站上提醒你",
     "gift.mine": "这份礼物已经在你的账号上了",
     "gift.profile": "打开个人资料",
+    "gift.watch": "观看种子",
     "gift.home": "返回首页",
     "gift.refused.gone.title": "此链接已失效",
     "gift.refused.gone.text": "它已被使用，或礼物已不再有效。请让朋友再发一个新链接。",
