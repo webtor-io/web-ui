@@ -234,6 +234,11 @@ type tierCard struct {
 	HasAnnual         bool
 	AnnualPerMonthUSD string
 	AnnualTotalUSD    string
+	// AnnualSalePerMonthUSD / AnnualSaleTotalUSD: the annual plan's
+	// first-year price under the live sale (np.Catalog.Sale); "" = no sale.
+	// The provider applies it at checkout, so the links stay the same.
+	AnnualSalePerMonthUSD string
+	AnnualSaleTotalUSD    string
 
 	// Patreon direct-checkout links (default action of the Join button);
 	// empty for tiers unknown to tierMetas.
@@ -258,7 +263,10 @@ type donateData struct {
 	AnnualSavePct int
 	// FreeMonths restates the annual discount as months of 12 not paid for
 	// (25% → 3).
-	FreeMonths     int
+	FreeMonths int
+	// SalePct: the live first-year sale on the annual plans; the toggle's
+	// badge says it instead of the saving. 0 = no sale.
+	SalePct        int
 	PatreonGiftURL string
 	// TrialDays / TrialTier: the trial the Patreon block advertises — the
 	// one on the promo plan, else on any plan; 0 hides the badge. TrialTier
@@ -277,7 +285,7 @@ func fmtUSD(v float64) string {
 	return strconv.FormatFloat(v, 'f', 2, 64)
 }
 
-func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool) *donateData {
+func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool, now time.Time) *donateData {
 	var prices []np.Price
 	if cat != nil {
 		prices = cat.Prices
@@ -286,6 +294,9 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool) *donateData {
 	monthlyRaw := map[int]float64{}
 	order := []int{}
 	savePct := 0
+	// The live first-year sale on the annual plans; salePct is set only
+	// when a card shows it.
+	sale, salePct := cat.Sale(now, 365), 0
 	hasUnavailable := false
 	promoTier := -1
 	trialDays, trialTier, trialIsPromo := 0, "", false
@@ -339,6 +350,13 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool) *donateData {
 			card.HasAnnual = true
 			card.AnnualPerMonthUSD = fmtUSD(p.AmountUSD / 12)
 			card.AnnualTotalUSD = fmtUSD(p.AmountUSD)
+			if sale != nil {
+				// In cents, so $18 at 40% is $10.80 and $0.90 a month.
+				total := math.Round(math.Round(p.AmountUSD*100) * float64(100-sale.PercentOff) / 100)
+				card.AnnualSaleTotalUSD = fmtUSD(total / 100)
+				card.AnnualSalePerMonthUSD = fmtUSD(math.Round(total/12) / 100)
+				salePct = sale.PercentOff
+			}
 		}
 	}
 	sort.Ints(order)
@@ -380,6 +398,7 @@ func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool) *donateData {
 		HasUnavailable: hasUnavailable && cryptoOn,
 		AnnualSavePct:  savePct,
 		FreeMonths:     int(math.Round(12 * float64(savePct) / 100)),
+		SalePct:        salePct,
 		PatreonGiftURL: patreonGiftURL,
 		TrialDays:      trialDays,
 		TrialTier:      offer.DisplayTierName(trialTier),
@@ -419,7 +438,7 @@ func (h *Handler) pickPeriod(ctx context.Context, tierID int, annual bool) (int,
 }
 
 func (h *Handler) cards(cat *np.Catalog) *donateData {
-	d := buildCards(cat, h.patreonOn, h.cryptoOn)
+	d := buildCards(cat, h.patreonOn, h.cryptoOn, time.Now())
 	d.PatreonLinkEnabled = h.patreonLink
 	return d
 }

@@ -2289,6 +2289,8 @@
     "donate.crypto.save": "Spare {{.Pct}}%",
     "donate.crypto.perMonth": "/ Monat",
     "donate.crypto.billedYearly": "${{.Amount}} jährlich abgerechnet",
+    "donate.sale.badge": "{{.Pct}}% Rabatt im ersten Jahr",
+    "donate.sale.firstYear": "${{.Amount}} im ersten Jahr, danach ${{.Full}}/Jahr",
     "donate.crypto.join": "Beitreten",
     "donate.crypto.recommended": "Empfohlen",
     "donate.crypto.youGet": "Du bekommst:",

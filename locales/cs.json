@@ -2335,6 +2335,8 @@
     "donate.crypto.save": "Ušetřete {{.Pct}}%",
     "donate.crypto.perMonth": "/ měsíc",
     "donate.crypto.billedYearly": "${{.Amount}} účtováno ročně",
+    "donate.sale.badge": "Sleva {{.Pct}}% na první rok",
+    "donate.sale.firstYear": "${{.Amount}} za první rok, poté ${{.Full}} ročně",
     "donate.crypto.join": "Připojit se",
     "donate.crypto.recommended": "Doporučeno",
     "donate.crypto.youGet": "Získáte:",

@@ -2289,6 +2289,8 @@
     "donate.crypto.save": "Bespaar {{.Pct}}%",
     "donate.crypto.perMonth": "/ maand",
     "donate.crypto.billedYearly": "${{.Amount}} jaarlijks gefactureerd",
+    "donate.sale.badge": "{{.Pct}}% korting het eerste jaar",
+    "donate.sale.firstYear": "${{.Amount}} het eerste jaar, daarna ${{.Full}} per jaar",
     "donate.crypto.join": "Word lid",
     "donate.crypto.recommended": "Aanbevolen",
     "donate.crypto.youGet": "Je krijgt:",

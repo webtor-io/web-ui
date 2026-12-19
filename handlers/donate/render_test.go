@@ -68,7 +68,7 @@ func renderDonateAs(t *testing.T, lang string, cat, offerCat *np.Catalog, patreo
 		t.Fatalf("parse: %v", err)
 	}
 	var buf bytes.Buffer
-	d := buildCards(cat, patreonOn, true)
+	d := buildCards(cat, patreonOn, true, today)
 	d.PatreonLinkEnabled = linkOn
 	data := struct {
 		Lang, CSRF, ErrKey string
@@ -201,5 +201,36 @@ func TestDonateOffersPatreonLinkToSignedInFree(t *testing.T) {
 		if strings.Contains(out, link) {
 			t.Errorf("%s: link must not render", name)
 		}
+	}
+}
+
+// The annual cards show the sale's first-year price under the struck-out
+// regular one, and the toggle's badge names the sale instead of the saving.
+func TestDonateRenderSale(t *testing.T) {
+	sale := []string{"</s>", "$2.25", "$27 за первый год, далее $45 в год", "−40% на первый год"}
+	cat := onSale(catalog(prodPrices()...), annualSale())
+	out := renderDonate(t, "ru", cat, cat, true)
+	for _, s := range sale {
+		if !strings.Contains(out, s) {
+			t.Errorf("sale: missing %q", s)
+		}
+	}
+	if strings.Contains(out, "Скидка 25%") {
+		t.Error("sale: the regular saving badge must give way to the sale's")
+	}
+	for _, lang := range []string{"en", "ru"} {
+		if out := renderDonate(t, lang, cat, cat, true); strings.Contains(out, "donate.sale.") {
+			t.Errorf("%s: raw key in output", lang)
+		}
+	}
+
+	out = renderDonate(t, "ru", catalog(prodPrices()...), nil, true)
+	for _, s := range sale {
+		if strings.Contains(out, s) {
+			t.Errorf("no sale: %q rendered", s)
+		}
+	}
+	if !strings.Contains(out, "Скидка 25%") {
+		t.Error("no sale: the regular saving badge is missing")
 	}
 }
