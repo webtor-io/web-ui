@@ -3009,13 +3009,13 @@
     "@profile.gift.below": "Follows the bold brand \"Friends Pass\" (in the template, not here): the rest of the sentence. {{.Tier}} is a plan name, never translated.",
     "profile.gift.below.cta": "Change tier on Patreon",
     "profile.gift.trial.weeks": {
-        "one": "opens after your first payment: you'll be able to give friends {{.Count}} week of {{.Tier}}.",
-        "other": "opens after your first payment: you'll be able to give friends {{.Count}} weeks of {{.Tier}}."
+        "one": "unlocks after your first payment: you'll be able to give friends {{.Count}} week of {{.Tier}}.",
+        "other": "unlocks after your first payment: you'll be able to give friends {{.Count}} weeks of {{.Tier}}."
     },
     "@profile.gift.trial.weeks": "Follows the bold brand \"Friends Pass\" (in the template, not here): the rest of the sentence. {{.Count}} is weeks (.weeks) or days (.days); {{.Tier}} is a plan name, never translated. Keep U+00A0 between the number and the word.",
     "profile.gift.trial.days": {
-        "one": "opens after your first payment: you'll be able to give friends {{.Count}} day of {{.Tier}}.",
-        "other": "opens after your first payment: you'll be able to give friends {{.Count}} days of {{.Tier}}."
+        "one": "unlocks after your first payment: you'll be able to give friends {{.Count}} day of {{.Tier}}.",
+        "other": "unlocks after your first payment: you'll be able to give friends {{.Count}} days of {{.Tier}}."
     },
     "@profile.gift.trial.days": "Follows the bold brand \"Friends Pass\" (in the template, not here): the rest of the sentence. {{.Count}} is weeks (.weeks) or days (.days); {{.Tier}} is a plan name, never translated. Keep U+00A0 between the number and the word.",
     "profile.gift.unavailable": "Friends Pass is temporarily unavailable — try again later",

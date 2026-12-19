@@ -2737,14 +2737,14 @@
     "profile.gift.below": "— des cadeaux pour vos amis — est disponible à partir de {{.Tier}}.",
     "profile.gift.below.cta": "Changer d'offre sur Patreon",
     "profile.gift.trial.weeks": {
-        "one": "s'ouvre après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaine de {{.Tier}}.",
-        "many": "s'ouvre après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaines de {{.Tier}}.",
-        "other": "s'ouvre après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaines de {{.Tier}}."
+        "one": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaine de {{.Tier}}.",
+        "many": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaines de {{.Tier}}.",
+        "other": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} semaines de {{.Tier}}."
     },
     "profile.gift.trial.days": {
-        "one": "s'ouvre après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jour de {{.Tier}}.",
-        "many": "s'ouvre après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jours de {{.Tier}}.",
-        "other": "s'ouvre après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jours de {{.Tier}}."
+        "one": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jour de {{.Tier}}.",
+        "many": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jours de {{.Tier}}.",
+        "other": "se débloque après votre premier paiement : vous pourrez offrir à vos amis {{.Count}} jours de {{.Tier}}."
     },
     "profile.gift.unavailable": "Friends Pass est temporairement indisponible — réessayez plus tard",
     "profile.gift.refused.limit": "Plus aucun lien disponible ce mois-ci",

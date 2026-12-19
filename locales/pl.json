@@ -2790,16 +2790,16 @@
     "profile.gift.below": "— prezenty dla znajomych — jest dostępny od {{.Tier}} wzwyż.",
     "profile.gift.below.cta": "Zmień plan w Patreonie",
     "profile.gift.trial.weeks": {
-        "one": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} tydzień {{.Tier}}.",
-        "few": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodnie {{.Tier}}.",
-        "many": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodni {{.Tier}}.",
-        "other": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodnia {{.Tier}}."
+        "one": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tydzień {{.Tier}}.",
+        "few": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodnie {{.Tier}}.",
+        "many": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodni {{.Tier}}.",
+        "other": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} tygodnia {{.Tier}}."
     },
     "profile.gift.trial.days": {
-        "one": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} dzień {{.Tier}}.",
-        "few": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} dni {{.Tier}}.",
-        "many": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} dni {{.Tier}}.",
-        "other": "otworzy się po pierwszej płatności: będzie można podarować znajomym {{.Count}} dnia {{.Tier}}."
+        "one": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dzień {{.Tier}}.",
+        "few": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dni {{.Tier}}.",
+        "many": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dni {{.Tier}}.",
+        "other": "zostanie odblokowany po pierwszej płatności: będzie można podarować znajomym {{.Count}} dnia {{.Tier}}."
     },
     "profile.gift.unavailable": "Friends Pass jest chwilowo niedostępny — spróbuj później",
     "profile.gift.refused.limit": "Linki na ten miesiąc się skończyły",

@@ -2724,12 +2724,12 @@
     "profile.gift.below": "— cadeaus voor vrienden — is beschikbaar vanaf {{.Tier}}.",
     "profile.gift.below.cta": "Abonnement wijzigen op Patreon",
     "profile.gift.trial.weeks": {
-        "one": "gaat open na je eerste betaling: dan kun je vrienden {{.Count}} week {{.Tier}} cadeau geven.",
-        "other": "gaat open na je eerste betaling: dan kun je vrienden {{.Count}} weken {{.Tier}} cadeau geven."
+        "one": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} week {{.Tier}} cadeau geven.",
+        "other": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} weken {{.Tier}} cadeau geven."
     },
     "profile.gift.trial.days": {
-        "one": "gaat open na je eerste betaling: dan kun je vrienden {{.Count}} dag {{.Tier}} cadeau geven.",
-        "other": "gaat open na je eerste betaling: dan kun je vrienden {{.Count}} dagen {{.Tier}} cadeau geven."
+        "one": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} dag {{.Tier}} cadeau geven.",
+        "other": "wordt ontgrendeld na je eerste betaling: dan kun je vrienden {{.Count}} dagen {{.Tier}} cadeau geven."
     },
     "profile.gift.unavailable": "Friends Pass is tijdelijk niet beschikbaar — probeer het later opnieuw",
     "profile.gift.refused.limit": "Geen links meer over deze maand",

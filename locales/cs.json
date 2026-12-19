@@ -2790,16 +2790,16 @@
     "profile.gift.below": "— dárky pro přátele — je dostupný od {{.Tier}} výš.",
     "profile.gift.below.cta": "Změnit tarif na Patreonu",
     "profile.gift.trial.weeks": {
-        "one": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} týden {{.Tier}}.",
-        "few": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} týdny {{.Tier}}.",
-        "many": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} týdne {{.Tier}}.",
-        "other": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} týdnů {{.Tier}}."
+        "one": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týden {{.Tier}}.",
+        "few": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týdny {{.Tier}}.",
+        "many": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týdne {{.Tier}}.",
+        "other": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} týdnů {{.Tier}}."
     },
     "profile.gift.trial.days": {
-        "one": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} den {{.Tier}}.",
-        "few": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} dny {{.Tier}}.",
-        "many": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} dne {{.Tier}}.",
-        "other": "se otevře po první platbě: budeš moct darovat přátelům {{.Count}} dní {{.Tier}}."
+        "one": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} den {{.Tier}}.",
+        "few": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} dny {{.Tier}}.",
+        "many": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} dne {{.Tier}}.",
+        "other": "se odemkne po první platbě: budeš moct darovat přátelům {{.Count}} dní {{.Tier}}."
     },
     "profile.gift.unavailable": "Friends Pass je dočasně nedostupný — zkus to později",
     "profile.gift.refused.limit": "Odkazy na tento měsíc došly",

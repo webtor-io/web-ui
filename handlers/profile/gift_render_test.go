@@ -70,7 +70,8 @@ func giftGiver(left, limit int) *gift.GiftGiver {
 }
 
 func TestGiftBlockRendersEveryState(t *testing.T) {
-	unlimited := giftGiver(0, 0)
+	// A test giver: no squares even with a limit to draw.
+	unlimited := giftGiver(0, 3)
 	unlimited.Unlimited = true
 	other := func(state string) *gift.GiftGiver {
 		return &gift.GiftGiver{State: state, Tier: "Silver", Unit: "weeks", N: 2}
@@ -111,12 +112,21 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 			"Истекла",
 			"Больше не действует",
 			"[asset:profile/gift.js]",
+			// The form keeps its width beside a wide counter: the label on one line.
+			`<form class="shrink-0" method="post"`,
+			// The sent squares' check is thinner than the pills' (the mockup).
+			`data-gift-slot="sent"><svg class="w-4 h-4 stroke-2 shrink-0"`,
+			// The copy button ships the check hidden and its label in a span:
+			// lib/giftCopied.js swaps them after a copy.
+			`<svg class="w-3.5 h-3.5 hidden shrink-0"`,
+			"<span>Копировать</span></button>",
 		}, []string{"отправлены", "disabled"}},
 		{"all sent", &Data{Billing: patreonBilling, GiftGiver: giftGiver(0, 3)}, []string{
 			"Все 3\u00a0подарка этого месяца отправлены",
 			"Новые ссылки — с",
 			`datetime="2027-01-01T00:00:00Z"`,
-			`<button type="button" class="btn gap-1.5 w-full sm:w-auto disabled:border-w-line" disabled>`,
+			// btn-soft:disabled is the mockup's grey with a readable label.
+			`<button type="button" class="btn btn-soft gap-1.5 w-full sm:w-auto" disabled>`,
 		}, []string{`name="link_id"`, "gift-link-create", "Осталось", "в этом месяце", "!border-w-pink"}},
 		{"all sent, Gold", &Data{Billing: patreonBilling, GiftGiver: giftGiver(0, 5)}, []string{
 			"Все 5\u00a0подарков этого месяца отправлены",
@@ -125,7 +135,7 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 			`name="link_id" value="` + giftLinkID + `"`,
 			"Без лимита: тестовый аккаунт",
 			`!border-w-pink/30`,
-		}, []string{"отправлены", "Осталось", "data-gift-slot", "в этом месяце", "Новые ссылки"}},
+		}, []string{"отправлены", "Осталось", "data-gift-slot", "data-gift-squares", "в этом месяце", "Новые ссылки"}},
 		{"no link to send", &Data{Billing: patreonBilling, GiftGiver: noURL}, []string{
 			"Друг получил",
 			"Подарок считается отправленным",
@@ -137,7 +147,8 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 			"Подарки работают, пока у вас активна подписка Silver или выше",
 			`href="` + patreonBilling.ManageURL + `"`,
 			`data-umami-impression-state="paused"`,
-			"На паузе",
+			// Bold, as inside the mockup's h2.
+			`<span class="badge badge-sm ml-0.5 font-bold bg-w-card/80 border-white/[.035] text-w-sub">На паузе</span>`,
 		}, []string{`name="link_id"`, "Ваши ссылки", "btn-soft", "!border-w-pink"}},
 		{"paused with links", &Data{Billing: patreonBilling, GiftGiver: pausedLinks}, []string{
 			"Подарки работают",
@@ -207,7 +218,7 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 // The quota squares: one a link of the month, the sent ones filled, the rest
 // dashed; none without a limit to draw (unlimited, or more than 10).
 func TestGiftBlockQuotaSquares(t *testing.T) {
-	unlimited := giftGiver(0, 0)
+	unlimited := giftGiver(0, 3)
 	unlimited.Unlimited = true
 	tmpl := newGiftRenderer(t)
 	for _, c := range []struct {
@@ -227,6 +238,9 @@ func TestGiftBlockQuotaSquares(t *testing.T) {
 		sent, left := strings.Count(out, `data-gift-slot="sent"`), strings.Count(out, `data-gift-slot="left"`)
 		if sent != c.sent || left != c.left {
 			t.Errorf("%s: %d sent, %d left, want %d, %d", c.name, sent, left, c.sent, c.left)
+		}
+		if c.sent+c.left == 0 && strings.Contains(out, "data-gift-squares") {
+			t.Errorf("%s: an empty squares row:\n%s", c.name, out)
 		}
 		if c.sent+c.left > 0 && !strings.Contains(out, `aria-hidden="true" data-gift-squares`) {
 			t.Errorf("%s: the squares are not hidden from screen readers:\n%s", c.name, out)
@@ -256,5 +270,20 @@ func TestGiftBlockDeadLinksShowNoAddress(t *testing.T) {
 	}
 	if strings.Count(out, "data-gift-copy=") != 1 || strings.Count(out, "<input readonly") != 1 {
 		t.Errorf("want one address and one copy button, the active link's:\n%s", out)
+	}
+}
+
+// Every status pill grows with its text (badge-sm alone is a fixed 20 px, and
+// a long one spills over its border on a narrow phone), and the waiting one
+// wraps together with its copy button, never leaving the button alone.
+func TestGiftBlockLinkRows(t *testing.T) {
+	out := renderGift(t, newGiftRenderer(t), "ru", &Data{GiftGiver: giftGiver(2, 3)})
+	if n := strings.Count(out, `class="badge badge-sm h-auto min-h-5 py-0.5 text-left `); n != 4 {
+		t.Errorf("%d of 4 pills can grow:\n%s", n, out)
+	}
+	pair := strings.Index(out, `<div class="flex items-center gap-3">`)
+	pill, btn := strings.Index(out, "Ждёт друга"), strings.Index(out, "data-gift-copy=")
+	if pair < 0 || !(pair < pill && pill < btn) || strings.Contains(out[pair:btn], "</div>") {
+		t.Errorf("the waiting pill and its copy button are not one pair:\n%s", out)
 	}
 }

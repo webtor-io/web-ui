@@ -2688,7 +2688,7 @@
     "profile.gift.paused.badge": "已暂停",
     "profile.gift.paused.text": "只有当你的 {{.Tier}} 或更高等级的订阅有效时，礼物才能使用。你现在没有有效订阅：无法创建新链接，已发给朋友的链接也要等订阅恢复后才能使用。",
     "profile.gift.paused.cta": "Patreon 订阅",
-    "profile.gift.below": "（送给朋友的礼物）适用于 {{.Tier}} 及以上套餐。",
+    "profile.gift.below": "是送给朋友的礼物，适用于 {{.Tier}} 及以上套餐。",
     "profile.gift.below.cta": "在 Patreon 更换套餐",
     "profile.gift.trial.weeks": {
         "other": "将在首次付款后开放：你可以送朋友 {{.Count}} 周的 {{.Tier}} 套餐。"

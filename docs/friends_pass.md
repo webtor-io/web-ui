@@ -115,7 +115,7 @@ the catalog's (above); the rest is `/pass/giver` (3 s) for the account.
 | `active` | `active`: a payer of Silver or Gold, or a holder of it through `manual.member` (the webhook decides, `pass.giver_tier`, migration 10; its monthly limit, sparkling counts as Gold) | the counter (below), the create form while any link is left, else the button disabled; the links |
 | `paused` | `paused`: no Silver or Gold now, links exist | why, and the provider's manage button (`Billing.ManageURL`, none without a provider); under it the links, as in `active` but without an address to copy |
 | `below` | `none`, a tier below the gift's (Bronze), paid or manual | one row: "**Friends Pass** — gifts for friends — is available on <tier> and higher.", the manage button |
-| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | one row: "**Friends Pass** opens after your first payment: you'll be able to give friends <term> of <tier>." (`profile.gift.trial.weeks/days`), no button |
+| `trial` | `none`, not paying, but the claims carry a tier that is not a gift (`claims.PassExpiresAt` nil): a Patreon trial | one row: "**Friends Pass** unlocks after your first payment: you'll be able to give friends <term> of <tier>." (`profile.gift.trial.weeks/days`), no button |
 
 The `below` and `paused` copy points at Patreon ("Change tier on Patreon",
 "Membership on Patreon"); for a manual holder that is still the way to a
@@ -130,6 +130,14 @@ lead to); the quota line moved above the block; "this month · new ones from
 <date>" instead of a month name (none of the 12 locales gets its case right
 from a date); `below` keeps its sentence without per-tier limits (`none`
 carries only the tier).
+
+Calls made on top of the mockup: the next month's date keeps its time
+("from 1 January at 3:00" in Moscow) — the month turns at 00:00 UTC, and a
+date alone is a day off west of UTC; on a touch screen the address is 16 px,
+not 13 — the site-wide no-zoom rule for inputs (`style.css`, `pointer:
+coarse`) covers it, as it does the profile's other readonly fields; the row
+of a link just created is not tinted cyan — `Giver` does not say which link
+is new.
 
 `active`, top to bottom:
 
@@ -146,12 +154,18 @@ carries only the tier).
   "this month · new ones from <the 1st of the next UTC month>"; all sent —
   "All {Limit} gifts for this month are sent" (plural by `Limit`) and "New
   links from <date>"; a test giver — "No limit: test account" alone. On the
-  right the create form (`btn-soft`), or the same button `disabled` when all
-  are sent. On a phone the box stacks and the button takes the full width.
+  right the create form (`btn-soft`, `shrink-0` so the label stays on one
+  line beside a wide counter), or the same button `disabled` when all are
+  sent (`btn-soft:disabled`: the mockup's grey with a readable label). On a
+  phone the box stacks and the button takes the full width.
 - "Your links": flat rows. An active one: its address (`DOMAIN` +
   `/gift/<code>`) in a borderless readonly field, monospace, one line with an
   ellipsis; the cyan "Waiting for a friend · until <date>" pill; a copy
-  button. On a phone the address takes its own line. Redeemed (a green pill
+  button, which after a copy turns cyan with a check and "Copied"
+  (`lib/giftCopied.js`). The pill and the button wrap as a pair, so the
+  button never sits alone on a line; on a phone the address takes its own
+  line. A pill grows with its text (`badge-sm` alone is a fixed 20 px), so a
+  long translation wraps inside its border on a narrow phone. Redeemed (a green pill
   with a check and when), expired (a grey one with when), revoked (grey, "No
   longer valid"): a pill only — the webhook gives the code only for an active
   link, and a dead one is no use to the giver.
