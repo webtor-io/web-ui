@@ -2864,7 +2864,7 @@
     "gift.refused.self.title": "Это ваша ссылка",
     "gift.refused.self.text": "Отправьте её другу — она сработает у того, кто впервые на webtor.",
     "gift.refused.unavailable.title": "Подарки временно недоступны",
-    "gift.refused.unavailable.text": "Попробуйте позже — ссылка продолжает действовать.",
+    "gift.refused.unavailable.text": "Попробуйте открыть ссылку позже.",
     "gift.og.imageAlt": "Friends Pass — подарок на webtor.io",
     "gift.signInCard.intro": "После входа вы вернётесь на страницу подарка и включите его одним нажатием. Подойдёт любой способ ниже, карта не нужна."
 }

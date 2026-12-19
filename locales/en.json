@@ -3082,7 +3082,7 @@
     "gift.refused.self.title": "This is your own link",
     "gift.refused.self.text": "Send it to a friend — it works for someone new to webtor.",
     "gift.refused.unavailable.title": "Gifts are temporarily unavailable",
-    "gift.refused.unavailable.text": "Try again later — the link is still valid.",
+    "gift.refused.unavailable.text": "Try opening the link again later.",
     "gift.og.imageAlt": "Friends Pass — a gift on webtor.io",
     "gift.signInCard.intro": "After signing in you'll come back to the gift page and turn it on with one click. Any option below works, no card needed."
 }

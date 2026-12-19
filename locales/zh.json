@@ -2747,7 +2747,7 @@
     "gift.refused.self.title": "这是你自己的链接",
     "gift.refused.self.text": "把它发给朋友——首次使用 webtor 的人才能领取。",
     "gift.refused.unavailable.title": "礼物暂时不可用",
-    "gift.refused.unavailable.text": "请稍后再试——链接仍然有效。",
+    "gift.refused.unavailable.text": "请稍后重新打开链接。",
     "gift.og.imageAlt": "Friends Pass——webtor.io 上的礼物",
     "gift.signInCard.intro": "登录后你会回到礼物页面，一键即可领取。下面任一方式都可以，无需银行卡。"
 }
