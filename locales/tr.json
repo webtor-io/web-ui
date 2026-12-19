@@ -2700,8 +2700,13 @@
         "one": "Bir arkadaşına {{.Count}} gün {{.Tier}} hediye et — kart yok, abonelik yok. Hediye, webtor'u henüz kullanmamış kişiler için geçerli. Bir bağlantı, bir arkadaş.",
         "other": "Bir arkadaşına {{.Count}} gün {{.Tier}} hediye et — kart yok, abonelik yok. Hediye, webtor'u henüz kullanmamış kişiler için geçerli. Bir bağlantı, bir arkadaş."
     },
-    "profile.gift.left": "Bu ay {{.Limit}} bağlantıdan {{.Left}} tane kaldı",
-    "profile.gift.allSent": "Bu ayın tüm hediyeleri gönderildi. Yeni bağlantılar {{.Date}} tarihinden itibaren",
+    "profile.gift.left": "{{.Limit}} bağlantıdan {{.Left}} tane kaldı",
+    "profile.gift.leftNext": "bu ay · yenileri {{.Date}} tarihinden itibaren",
+    "profile.gift.allSent": {
+        "one": "Bu ayın {{.Count}} hediyesi gönderildi",
+        "other": "Bu ayın {{.Count}} hediyesinin hepsi gönderildi"
+    },
+    "profile.gift.allSentNext": "Yeni bağlantılar {{.Date}} tarihinden itibaren",
     "profile.gift.unlimited": "Limit yok: test hesabı",
     "profile.gift.create": "Bağlantı oluştur",
     "profile.gift.links": "Bağlantıların",
@@ -2712,12 +2717,20 @@
     "profile.gift.copy": "Kopyala",
     "profile.gift.copied": "Kopyalandı",
     "profile.gift.sendHint": "Herhangi bir mesajlaşma uygulamasıyla arkadaşına gönder. Bağlantı yalnızca bir kez çalışır.",
-    "profile.gift.expiryHint": "Bağlantı 30 gün geçerlidir. Kullanılmasa da oluşturulduğu ayın hediyesi sayılır.",
+    "profile.gift.expiryHint": "Bağlantı 30 gün geçerlidir. Hediye, bağlantı oluşturulduğu anda gönderilmiş sayılır; arkadaşın hiç kullanmasa bile.",
     "profile.gift.paused.badge": "Duraklatıldı",
     "profile.gift.paused.text": "Hediyeler, {{.Tier}} veya daha üst bir üyeliğin etkin olduğu sürece çalışır. Şu an yok: yeni bağlantı oluşturulmaz, gönderdiklerin de üyeliğin yeniden başlayana kadar çalışmaz.",
     "profile.gift.paused.cta": "Patreon'da üyelik",
-    "profile.gift.below": "Friends Pass — arkadaşlara hediye — {{.Tier}} ve üzeri planlarda kullanılabilir",
+    "profile.gift.below": "— arkadaşlara hediye — {{.Tier}} ve üzeri planlarda kullanılabilir.",
     "profile.gift.below.cta": "Patreon'da planı değiştir",
+    "profile.gift.trial.weeks": {
+        "one": "ilk ödemenden sonra açılır: arkadaşlarına {{.Count}} hafta {{.Tier}} hediye edebileceksin.",
+        "other": "ilk ödemenden sonra açılır: arkadaşlarına {{.Count}} hafta {{.Tier}} hediye edebileceksin."
+    },
+    "profile.gift.trial.days": {
+        "one": "ilk ödemenden sonra açılır: arkadaşlarına {{.Count}} gün {{.Tier}} hediye edebileceksin.",
+        "other": "ilk ödemenden sonra açılır: arkadaşlarına {{.Count}} gün {{.Tier}} hediye edebileceksin."
+    },
     "profile.gift.unavailable": "Friends Pass geçici olarak kullanılamıyor — daha sonra tekrar dene",
     "profile.gift.refused.limit": "Bu ayın bağlantıları bitti",
     "profile.gift.refused.notPaying": "Bağlantılar {{.Tier}} ve üzeri planlarda oluşturulabilir",

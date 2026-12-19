@@ -81,6 +81,10 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 	pausedLinks := other("paused")
 	pausedLinks.Links = giftGiver(0, 3).Links[:3]
 	pausedLinks.Links[0].URL = ""
+	noURL := giftGiver(2, 3)
+	noURL.Links = noURL.Links[1:]
+	noLinks := giftGiver(5, 5)
+	noLinks.Links = nil
 	cases := []struct {
 		name   string
 		d      *Data
@@ -96,44 +100,62 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 			`data-umami-impression="gift-block-shown" data-umami-impression-state="active"`,
 			`data-gift-copy="` + giftURL + `"`,
 			`data-copied-text="Скопировано"`,
-			"Осталось 2 из 3 в этом месяце",
+			"Осталось 2 из 3",
+			"в этом месяце · новые — с",
+			"Отправьте её другу",
+			"Подарок считается отправленным, как только создана ссылка, — даже если друг ей не воспользуется.",
+			`!border-w-pink/30`,
 			"Подарите другу 2\u00a0недели Silver", // a no-break space in the term
 			"Ждёт друга · до",
 			"Друг получил",
 			"Истекла",
 			"Больше не действует",
 			"[asset:profile/gift.js]",
-		}, []string{"Все подарки этого месяца"}},
+		}, []string{"отправлены", "disabled"}},
 		{"all sent", &Data{Billing: patreonBilling, GiftGiver: giftGiver(0, 3)}, []string{
-			"Все подарки этого месяца отправлены",
+			"Все 3\u00a0подарка этого месяца отправлены",
+			"Новые ссылки — с",
 			`datetime="2027-01-01T00:00:00Z"`,
-		}, []string{`name="link_id"`, "gift-link-create"}},
+			`<button type="button" class="btn gap-1.5 w-full sm:w-auto disabled:border-w-line" disabled>`,
+		}, []string{`name="link_id"`, "gift-link-create", "Осталось", "в этом месяце", "!border-w-pink"}},
+		{"all sent, Gold", &Data{Billing: patreonBilling, GiftGiver: giftGiver(0, 5)}, []string{
+			"Все 5\u00a0подарков этого месяца отправлены",
+		}, nil},
 		{"unlimited", &Data{Billing: patreonBilling, GiftGiver: unlimited}, []string{
 			`name="link_id" value="` + giftLinkID + `"`,
 			"Без лимита: тестовый аккаунт",
-		}, []string{"Все подарки", "Осталось"}},
+			`!border-w-pink/30`,
+		}, []string{"отправлены", "Осталось", "data-gift-slot", "в этом месяце", "Новые ссылки"}},
+		{"no link to send", &Data{Billing: patreonBilling, GiftGiver: noURL}, []string{
+			"Друг получил",
+			"Подарок считается отправленным",
+		}, []string{"Отправьте её другу", "webtor.example/gift/", "data-gift-copy"}},
+		{"no links", &Data{Billing: patreonBilling, GiftGiver: noLinks}, []string{
+			"Подарок считается отправленным",
+		}, []string{"Отправьте её другу", "Ваши ссылки"}},
 		{"paused", &Data{Billing: patreonBilling, GiftGiver: other("paused")}, []string{
 			"Подарки работают, пока у вас активна подписка Silver или выше",
 			`href="` + patreonBilling.ManageURL + `"`,
 			`data-umami-impression-state="paused"`,
-		}, []string{`name="link_id"`, "Ваши ссылки"}},
+			"На паузе",
+		}, []string{`name="link_id"`, "Ваши ссылки", "btn-soft", "!border-w-pink"}},
 		{"paused with links", &Data{Billing: patreonBilling, GiftGiver: pausedLinks}, []string{
 			"Подарки работают",
 			"Ваши ссылки",
 			"Ждёт друга · до",
 			"Друг получил",
 			"Истекла",
-		}, []string{`name="link_id"`, "data-gift-copy", "/gift/", "Больше не действует"}},
+		}, []string{`name="link_id"`, "data-gift-copy", "/gift/", "Больше не действует", "Отправьте её другу", "btn-soft"}},
 		{"paused without a provider", &Data{GiftGiver: other("paused")}, []string{
 			"Подарки работают",
 		}, []string{"patreon.com"}},
 		{"below", &Data{Billing: patreonBilling, GiftGiver: other("below")}, []string{
-			"Friends Pass — подарки друзьям — доступен на Silver и выше",
+			"Friends Pass</strong> — подарки друзьям — доступен на Silver и выше.",
 			`href="` + patreonBilling.ManageURL + `"`,
-		}, []string{`name="link_id"`}},
+		}, []string{`name="link_id"`, "откроется"}},
 		{"trial", &Data{Billing: patreonBilling, GiftGiver: other("trial")}, []string{
-			"Friends Pass — подарки друзьям — доступен на Silver и выше",
-		}, []string{"patreon.com", `name="link_id"`}},
+			"Friends Pass</strong> откроется после первого платежа: вы сможете дарить друзьям 2\u00a0недели Silver.",
+		}, []string{"patreon.com", `name="link_id"`, "доступен на"}},
 		{"unavailable", &Data{Billing: patreonBilling, GiftGiver: &gift.GiftGiver{State: "unavailable"}, ErrKey: "profile.gift.unavailable"}, []string{
 			"Friends Pass временно недоступен",
 		}, []string{`name="link_id"`, "Подарите"}},
@@ -166,6 +188,11 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 		if c.name == "unavailable" && strings.Count(out, "временно недоступен") != 1 {
 			t.Errorf("unavailable said %d times:\n%s", strings.Count(out, "временно недоступен"), out)
 		}
+		// No pink buttons in the profile (docs/uikit.html: btn-pink is for
+		// the homepage and the tools).
+		if strings.Contains(out, "btn-pink") {
+			t.Errorf("%s: btn-pink in the profile:\n%s", c.name, out)
+		}
 		for _, lang := range i18n.SupportedLangs {
 			out := renderGift(t, tmpl, lang, c.d)
 			for _, bad := range []string{"{{", "<no value>", "profile.gift."} {
@@ -174,5 +201,60 @@ func TestGiftBlockRendersEveryState(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The quota squares: one a link of the month, the sent ones filled, the rest
+// dashed; none without a limit to draw (unlimited, or more than 10).
+func TestGiftBlockQuotaSquares(t *testing.T) {
+	unlimited := giftGiver(0, 0)
+	unlimited.Unlimited = true
+	tmpl := newGiftRenderer(t)
+	for _, c := range []struct {
+		name       string
+		g          *gift.GiftGiver
+		sent, left int
+	}{
+		{"1 of 3 left", giftGiver(1, 3), 2, 1},
+		{"4 of 5 left", giftGiver(4, 5), 1, 4},
+		{"all sent", giftGiver(0, 3), 3, 0},
+		{"none sent", giftGiver(5, 5), 0, 5},
+		{"a limit of 10", giftGiver(3, 10), 7, 3},
+		{"past 10", giftGiver(3, 11), 0, 0},
+		{"unlimited", unlimited, 0, 0},
+	} {
+		out := renderGift(t, tmpl, "ru", &Data{GiftGiver: c.g})
+		sent, left := strings.Count(out, `data-gift-slot="sent"`), strings.Count(out, `data-gift-slot="left"`)
+		if sent != c.sent || left != c.left {
+			t.Errorf("%s: %d sent, %d left, want %d, %d", c.name, sent, left, c.sent, c.left)
+		}
+		if c.sent+c.left > 0 && !strings.Contains(out, `aria-hidden="true" data-gift-squares`) {
+			t.Errorf("%s: the squares are not hidden from screen readers:\n%s", c.name, out)
+		}
+		// Sent first on screen: the dashed ones lead the markup of a row
+		// drawn reversed (templates cannot subtract).
+		if c.sent > 0 && c.left > 0 {
+			if !strings.Contains(out, `class="flex flex-row-reverse gap-1.5" aria-hidden="true" data-gift-squares`) ||
+				strings.LastIndex(out, `data-gift-slot="left"`) > strings.Index(out, `data-gift-slot="sent"`) {
+				t.Errorf("%s: the sent squares do not come first:\n%s", c.name, out)
+			}
+		}
+	}
+}
+
+// A redeemed, expired or revoked link shows no address, even if one came:
+// the webhook gives the code only for an active link, and a dead one is no
+// use to the giver.
+func TestGiftBlockDeadLinksShowNoAddress(t *testing.T) {
+	g := giftGiver(2, 3)
+	for i := range g.Links[1:] {
+		g.Links[i+1].URL = "https://webtor.example/gift/DEAD" + g.Links[i+1].State
+	}
+	out := renderGift(t, newGiftRenderer(t), "ru", &Data{GiftGiver: g})
+	if strings.Contains(out, "/gift/DEAD") {
+		t.Errorf("a dead link with its address:\n%s", out)
+	}
+	if strings.Count(out, "data-gift-copy=") != 1 || strings.Count(out, "<input readonly") != 1 {
+		t.Errorf("want one address and one copy button, the active link's:\n%s", out)
 	}
 }
