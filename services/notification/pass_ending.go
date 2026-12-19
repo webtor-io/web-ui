@@ -34,8 +34,9 @@ type PassEndingLetter struct {
 // gift ends: what stops working, how to keep the plan, and what happens to
 // their files and Vault. Once per account, ever (sendOnce, migration 82): the
 // daily run sees a pass on three runs, the first one mails, and a letter
-// whose send failed is not tried again -- its entry is in the feed.
-func (s *Service) SendPassEnding(to string, userID uuid.UUID, l PassEndingLetter) error {
+// whose send failed is not tried again -- its entry is in the feed. written:
+// this call wrote the entry; false when an earlier one owns the letter.
+func (s *Service) SendPassEnding(to string, userID uuid.UUID, l PassEndingLetter) (written bool, err error) {
 	return s.sendOnce(to, userID, passEndingKey, passEndingTemplate, func(lang string) (string, any) {
 		return s.passEndingSubject(lang, l), s.passEndingData(l)
 	})

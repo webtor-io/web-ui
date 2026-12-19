@@ -44,8 +44,8 @@ func TestSendPassEnding_Letter(t *testing.T) {
 	mail := &mockMailer{}
 	svc := newPassEndingService(t, store, mail)
 
-	if err := svc.SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
-		t.Fatal(err)
+	if written, err := svc.SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil || !written {
+		t.Fatal(written, err)
 	}
 	if store.created == nil || store.created.Key != "pass-ending" {
 		t.Fatalf("expected a pass-ending entry, got %+v", store.created)
@@ -78,7 +78,7 @@ func TestSendPassEnding_WithoutCatalog(t *testing.T) {
 	mail := &mockMailer{}
 	svc := newPassEndingService(t, store, mail)
 
-	if err := svc.SendPassEnding("r@example.com", testUserID, PassEndingLetter{Tier: "silver", ExpiresAt: passEndsAt}); err != nil {
+	if _, err := svc.SendPassEnding("r@example.com", testUserID, PassEndingLetter{Tier: "silver", ExpiresAt: passEndsAt}); err != nil {
 		t.Fatal(err)
 	}
 	assertBody(t, store.created.Body, []string{
@@ -99,7 +99,7 @@ func TestSendPassEnding_PromoWithoutTrial(t *testing.T) {
 	l := fullLetter()
 	l.Promo.TrialDays = 0
 
-	if err := svc.SendPassEnding("r@example.com", testUserID, l); err != nil {
+	if _, err := svc.SendPassEnding("r@example.com", testUserID, l); err != nil {
 		t.Fatal(err)
 	}
 	assertBody(t, store.created.Body, []string{"/donate?utm_source=webtor", "5\u00a0Mbps"}, []string{"/trial", "free on Patreon"})
@@ -108,8 +108,8 @@ func TestSendPassEnding_PromoWithoutTrial(t *testing.T) {
 func TestSendPassEnding_OncePerAccount(t *testing.T) {
 	store := &mockStore{last: &models.Notification{Key: "pass-ending"}}
 	mail := &mockMailer{}
-	if err := newPassEndingService(t, store, mail).SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
-		t.Fatal(err)
+	if written, err := newPassEndingService(t, store, mail).SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil || written {
+		t.Fatal(written, err)
 	}
 	if store.createCalls != 0 || len(mail.calls) != 0 {
 		t.Errorf("an earlier entry ends it: creates=%d mails=%d", store.createCalls, len(mail.calls))
@@ -118,8 +118,8 @@ func TestSendPassEnding_OncePerAccount(t *testing.T) {
 	// Another pod's insert got there first: the index says so, the letter is theirs.
 	store = &mockStore{createErr: uniqueViolation{}}
 	mail = &mockMailer{}
-	if err := newPassEndingService(t, store, mail).SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
-		t.Errorf("a lost claim is not an error: %v", err)
+	if written, err := newPassEndingService(t, store, mail).SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil || written {
+		t.Errorf("a lost claim is not an error, and not this call's letter: %v, %v", written, err)
 	}
 	if len(mail.calls) != 0 {
 		t.Errorf("a lost claim must not mail: %d", len(mail.calls))
@@ -127,7 +127,7 @@ func TestSendPassEnding_OncePerAccount(t *testing.T) {
 
 	// Any other insert error is one.
 	store = &mockStore{createErr: errors.New("db down")}
-	if err := newPassEndingService(t, store, &mockMailer{}).SendPassEnding("r@example.com", testUserID, fullLetter()); err == nil {
+	if _, err := newPassEndingService(t, store, &mockMailer{}).SendPassEnding("r@example.com", testUserID, fullLetter()); err == nil {
 		t.Error("a failed insert must be an error")
 	}
 }
@@ -139,7 +139,7 @@ func TestSendPassEnding_MailFailureKeepsClaim(t *testing.T) {
 	mail := &mockMailer{sendErr: errors.New("smtp down")}
 	svc := newPassEndingService(t, store, mail)
 
-	if err := svc.SendPassEnding("r@example.com", testUserID, fullLetter()); err == nil {
+	if _, err := svc.SendPassEnding("r@example.com", testUserID, fullLetter()); err == nil {
 		t.Fatal("a failed send must be reported")
 	}
 	if store.createCalls != 1 || store.markMailedCalled {
@@ -148,7 +148,7 @@ func TestSendPassEnding_MailFailureKeepsClaim(t *testing.T) {
 
 	store.last = store.created
 	mail.sendErr = nil
-	if err := svc.SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
+	if _, err := svc.SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
 		t.Errorf("second run: %v", err)
 	}
 	if len(mail.calls) != 1 || store.createCalls != 1 {
@@ -160,7 +160,7 @@ func TestSendPassEnding_MailFailureKeepsClaim(t *testing.T) {
 func TestSendPassEnding_UndeliverableKeepsTheFeedEntry(t *testing.T) {
 	store := &mockStore{}
 	mail := &mockMailer{}
-	if err := newPassEndingService(t, store, mail).SendPassEnding("admin", testUserID, fullLetter()); err != nil {
+	if _, err := newPassEndingService(t, store, mail).SendPassEnding("admin", testUserID, fullLetter()); err != nil {
 		t.Fatal(err)
 	}
 	if store.created == nil || store.created.To != nil || len(mail.calls) != 0 {
@@ -173,7 +173,7 @@ func TestSendPassEnding_AllLocales(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			for _, l := range []PassEndingLetter{fullLetter(), {Tier: "silver", ExpiresAt: passEndsAt}} {
 				store := &mockStore{accountLang: lang}
-				if err := newPassEndingService(t, store, &mockMailer{}).SendPassEnding("r@example.com", testUserID, l); err != nil {
+				if _, err := newPassEndingService(t, store, &mockMailer{}).SendPassEnding("r@example.com", testUserID, l); err != nil {
 					t.Fatal(err)
 				}
 				body, title := store.created.Body, store.created.Title
@@ -199,7 +199,7 @@ func TestSendPassEnding_AllLocales(t *testing.T) {
 			}
 			if lang == "ru" {
 				store := &mockStore{accountLang: lang}
-				if err := newPassEndingService(t, store, &mockMailer{}).SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
+				if _, err := newPassEndingService(t, store, &mockMailer{}).SendPassEnding("r@example.com", testUserID, fullLetter()); err != nil {
 					t.Fatal(err)
 				}
 				assertBody(t, store.created.Body, []string{

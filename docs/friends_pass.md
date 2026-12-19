@@ -416,6 +416,57 @@ The Vault page's legend for "Expiring" (`vault.pledges.expiringDesc`) says
 the plan ended or went down, not that a subscription expired: a recipient
 never had one (`services/i18n` `TestExpiringDescSaysPlanNotSubscription`).
 
+### The ending letter
+
+One letter a few days before the gift ends, the email side of the end strip
+(`templates/notification/pass-ending.html`, `notification.Service.SendPassEnding`,
+key `pass-ending`). Subject "Your Silver gift from a friend ends soon"
+(`email.passEnding.subject`): "soon", not "in 3 days", since a run can be late.
+The body: the tier and the gift's end (`giftUntil`, as the welcome letter: ISO
+UTC, the reader's zone is unknown in mail); what happens after it — "your speed
+goes back to 5 Mbps" from the catalog's free tier (`offer.FreeRateMbps`; no
+catalog, no number) and API, WebDAV, S3 and devices stop working; how to keep
+the tier — the promo plan's trial through `/trial?from=pass-ending-email` with
+"Try 7 days free" (`email.passEnding.trial`/`trialCta`, plural by the trial's
+days), only when `offer.StartsTrial`; without a trial or a catalog, "Choose a
+plan" to `/donate`; files — uploads outside Vault stay, but over the free
+limit no new ones (`email.passEnding.files`) — and the Vault line, the same
+three keys as the strip (`gift.vault.*`, nil `VaultSaved` — no line). Every link carries
+`utm_campaign=pass-ending`.
+
+Who gets it: the daily cron `notification send` asks the webhook for the
+passes that end in `[now, now+72h)` (`POST /pass/ending`,
+`payments.PassClient.Ending`) and, for each, reads the account
+(`models.GetUserByID`; gone — skipped) and its claims past both caches
+(`claims.Fetch`). It mails only when the claims still show the gift
+(`PassExpiresAt`) and the account pays for no tier under it (`PaidTierID == 0`)
+— the rule of `EndNoticeFor`, so a recipient who started paying during the gift
+gets neither the strip nor the letter. The address is `RecipientEmail`
+(the notification address when confirmed). A failure for one recipient (bad
+id, account read, claims, Vault, the send) is a Warn and a skip; only the
+list failing is an Error for the step. The loop is `runPassEndings` in the
+root `notification.go`, `sendPassEndings` its wiring.
+
+Once per account, not once per pass: a pass is in the 72 h window on three
+daily runs, and the first run to write its row wins. The notification row is the claim
+and migration 82's partial unique index
+(`notification_pass_ending_once_idx`, `user_id` where `key = 'pass-ending'`)
+stops a second row from a run racing it; an earlier row of the key, mailed or
+not, ends it (`sendOnce`, shared with winback). A send that fails after the row
+is written is not retried — the entry is in the feed. A second gift to the same
+account later gets no second letter.
+
+Needs: the webhook pass client (`WEBHOOK_SERVICE_HOST`) and a claims provider;
+without either the step logs it at Info and writes nothing. The catalog
+(`USE_PAYMENTS`) and Vault are optional: the letter goes without the speed and
+the trial, or without the Vault line. `FRIENDS_PASS` does not gate it, as it
+gates no recipient's view (§ «What the flag does not gate»): gifts already
+given still end where giving is off. A webhook without the pass config
+answers 503: the step logs an Error that day.
+
+Dev preview: `GET /notifications/preview/pass-ending?lang=ru` (`tier=`,
+`catalog=0`, `vault=0`), not registered under `GIN_MODE=release`.
+
 ## Where things are
 
 | File | What |
@@ -429,7 +480,10 @@ never had one (`services/i18n` `TestExpiringDescSaysPlanNotSubscription`).
 | `templates/partials/profile/tier.html`, `app/profile/tier.js` | the recipient's branch of the tier card; local dates |
 | `services/vault/saved.go`, `templates/partials/gift/vault_saved.html` | `VaultSaved`, `SavedOf`, `LoadSaved` (read only); the Vault line of the gift's end |
 | `templates/partials/gift/strips.html`, `app/gift/strip.js` | the end strips and the announce (home, profile); dismissed for good, local dates |
-| `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem` |
+| `services/payments/pass.go` | `PassClient`: `/pass/giver`, `/pass/link/{id}`, `/pass/peek`, `/pass/redeem`, `/pass/ending` (`Ending`) |
+| `services/notification/pass_ending.go`, `templates/notification/pass-ending.html` | the ending letter: `SendPassEnding`, `PreviewPassEnding` |
+| `notification.go` (root) `runPassEndings`, `sendPassEndings` | the letter's step in the daily `notification send` |
+| `migrations/82_notification_pass_ending_once.up.sql` | one `pass-ending` row per account |
 | `services/offer/pass_term.go` | `DisplayTierName` ("silver" → "Silver"), `PassTerm` (weeks when the days divide by 7, else days) |
 | `services/auth/first_seen.go` | `SharedAccount` (the gate's per-user check: `OVERRIDE_USER_EMAIL`); `AccountFirstSeen` — `account_first_seen_at` for `/pass/redeem`: the earliest of the account row and every SuperTokens third-party and passwordless user with that email; a core error means unavailable, never "no other users" |
 | `services/claims/context.go` | the only readers of `Context.pass`: `PaidTierID`, `RealTierName`, `PassExpiresAt`, `PassEndedAt`, `PassUnknown` |

@@ -16,12 +16,15 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/handlers/donate"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/notification"
+	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/payments"
 	vService "github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -60,6 +63,10 @@ func configureNotificationSend(c *cli.Command) {
 	c.Flags = claims.RegisterClientFlags(c.Flags)
 	c.Flags = vService.RegisterApiFlags(c.Flags)
 	c.Flags = vService.RegisterFlags(c.Flags)
+	// The pass-ending letters: the webhook host for /pass/ending and the
+	// catalog, the Patreon toggle for the trial's checkout.
+	c.Flags = payments.RegisterFlags(c.Flags)
+	c.Flags = donate.RegisterFlags(c.Flags)
 }
 
 func sendExpiringNotifications(c *cli.Context) error {
@@ -98,6 +105,8 @@ func sendExpiringNotifications(c *cli.Context) error {
 	} else if sent > 0 {
 		log.WithField("sent", sent).Info("owed winback letters sent")
 	}
+
+	sendPassEndings(ctx, c, pg, db, ns, expirePeriod)
 
 	// Pruning runs after the sending work above, not before: pruning first
 	// could delete rows this run still needed (e.g. for the mailed-recently
@@ -224,6 +233,132 @@ func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePerio
 		}
 	}
 	return nil
+}
+
+// passEndingLead: a gift ending within this much of a run gets its letter.
+// The run is daily, so a pass is in the window on three runs: a missed run or
+// a failed claims read is caught up the next day, and the unique index keeps
+// it to one letter. Hence "ends soon" in the subject, not "in 3 days".
+const passEndingLead = 72 * time.Hour
+
+type passEndingDeps struct {
+	ending func(ctx context.Context, from, to time.Time) ([]payments.PassEnding, error)
+	user   func(ctx context.Context, id uuid.UUID) (*models.User, error) // nil, nil: no such account
+	claims func(u *models.User) (*claims.Data, error)
+	saved  func(ctx context.Context, id uuid.UUID) (*vService.VaultSaved, error)
+	send   func(to string, id uuid.UUID, l notification.PassEndingLetter) (bool, error)
+	// letter carries what is the same for the whole run: FreeRateMbps, Promo.
+	letter notification.PassEndingLetter
+}
+
+// runPassEndings writes the letter for every gift that ends within
+// passEndingLead of now, and returns how many letters this run wrote. Only
+// the list can fail the run; a failure for one recipient is a Warn and a
+// skip, and the window brings the pass back tomorrow.
+func runPassEndings(ctx context.Context, now time.Time, d passEndingDeps) (int, error) {
+	passes, err := d.ending(ctx, now, now.Add(passEndingLead))
+	if err != nil {
+		return 0, err
+	}
+	sent := 0
+	for _, p := range passes {
+		lg := log.WithField("user_id", p.RecipientUserID)
+		id, err := uuid.FromString(p.RecipientUserID)
+		if err != nil {
+			lg.WithError(err).Warn("pass-ending letter: bad recipient id")
+			continue
+		}
+		u, err := d.user(ctx, id)
+		if err != nil {
+			lg.WithError(err).Warn("pass-ending letter: failed to load the account")
+			continue
+		}
+		if u == nil {
+			continue // the account is gone: nobody to tell
+		}
+		cl, err := d.claims(u)
+		if err != nil {
+			lg.WithError(err).Warn("pass-ending letter: failed to read claims")
+			continue
+		}
+		// As the end strip (gift.EndNoticeFor): the gift still gives the
+		// tier and the recipient pays for none under it. Patreon on the
+		// gift's tier takes the pass's place (no expires_at); a lower paid
+		// tier under it is paid_tier_id > 0.
+		if claims.PassExpiresAt(cl) == nil || claims.PaidTierID(cl) != 0 {
+			continue
+		}
+		saved, err := d.saved(ctx, id)
+		if err != nil {
+			lg.WithError(err).Warn("pass-ending letter: failed to read Vault")
+			continue
+		}
+		l := d.letter
+		l.Tier, l.ExpiresAt, l.Vault = p.TierName, p.PassExpiresAt, saved
+		written, err := d.send(notification.RecipientEmail(u.Email, u.NotificationEmail), id, l)
+		if err != nil {
+			lg.WithError(err).Warn("pass-ending letter: failed to send")
+			continue
+		}
+		if written {
+			sent++
+		}
+	}
+	return sent, nil
+}
+
+// sendPassEndings is the letter step of the daily run. It needs the webhook's
+// pass API (the list) and a claims provider (who still has the gift and pays
+// for nothing): without either it says so and writes nothing. The catalog and
+// Vault are optional: without the catalog the letters go without the speed
+// and the trial, without Vault without its line. FRIENDS_PASS does not gate
+// it: with giving turned off, the gifts already given still end.
+func sendPassEndings(ctx context.Context, c *cli.Context, pgc *cs.PG, db *pg.DB, ns *notification.Service, expirePeriod time.Duration) {
+	passCl := payments.NewPass(c)
+	if passCl == nil {
+		log.Info("pass-ending letters: webhook pass client is not configured (WEBHOOK_SERVICE_HOST)")
+		return
+	}
+	claimsCl := claims.NewClient(c)
+	defer claimsCl.Close()
+	claimsSvc := claims.New(c, claimsCl, pgc)
+	if !claimsSvc.HasProvider() {
+		log.Info("pass-ending letters: claims provider is not configured (CLAIMS_PROVIDER_SERVICE_HOST)")
+		return
+	}
+	// As serve.go: a nil *payments.Client in the interface would not be nil.
+	var src offer.Source
+	if pc := payments.New(c); pc != nil {
+		src = pc
+	}
+	offers := offer.New(src, donate.Checkout(c))
+	if !offers.Refresh(ctx) {
+		log.Info("pass-ending letters: no catalog (USE_PAYMENTS, webhook), the letters go without the speed and the trial")
+	}
+	saved := func(context.Context, uuid.UUID) (*vService.VaultSaved, error) { return nil, nil }
+	if vService.Configured(c) {
+		saved = func(ctx context.Context, id uuid.UUID) (*vService.VaultSaved, error) {
+			return vService.LoadSaved(ctx, db, id, expirePeriod)
+		}
+	}
+	sent, err := runPassEndings(ctx, time.Now(), passEndingDeps{
+		ending: passCl.Ending,
+		user: func(ctx context.Context, id uuid.UUID) (*models.User, error) {
+			return models.GetUserByID(ctx, db, id)
+		},
+		// Fetch, past both caches: the letter goes by today's claims.
+		claims: func(u *models.User) (*claims.Data, error) {
+			return claimsSvc.Fetch(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
+		},
+		saved:  saved,
+		send:   ns.SendPassEnding,
+		letter: notification.PassEndingLetter{FreeRateMbps: offers.FreeRateMbps(), Promo: offers.Promo()},
+	})
+	if err != nil {
+		log.WithError(err).Error("failed to send pass-ending letters")
+		return
+	}
+	log.WithField("sent", sent).Info("pass-ending letters sent")
 }
 
 const patreonLinkHintSendFlag = "send"
