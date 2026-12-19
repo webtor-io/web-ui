@@ -182,7 +182,7 @@ Always syncs balance first via `UpdateUserVP`. Pledges are loaded with their res
 
 #### VaultSaved, SavedOf, LoadSaved — `services/vault/saved.go`
 
-What a Friends Pass recipient has saved, for the line about what goes once the gift ends (`docs/friends_pass.md`, «Vault at the gift's end»). `VaultSaved{Count, Bytes, DeleteAfter}`: the pledges that have a resource, their `amount` as bytes (1 VP = 1 GiB), and `DeleteAfter` = `GetExpirePeriod()` (`VAULT_RESOURCE_EXPIRE_PERIOD`); `Size()` is `helpers.Bytes`, `Days()` rounds up. `SavedOf(pledges, deleteAfter)` is nil when no pledge has a resource. `LoadSaved(ctx, db, userID, deleteAfter)` only reads (`GetUserPledgesWithResources`); unlike `GetUserStats` it never writes the balance. The profile takes the pledges `GetUserStats` already returned instead.
+What a Friends Pass recipient has saved, for the line about what goes once the gift ends (`docs/friends_pass.md`, «Vault at the gift's end»). `VaultSaved{Count, Bytes, DeleteAfter}`: the pledges that have a resource, their `amount` as bytes (1 VP = 1 GiB), and `DeleteAfter` = `GetExpirePeriod()` (`VAULT_RESOURCE_EXPIRE_PERIOD`); `Size()` is `helpers.Bytes`, `Days()` rounds up. `SavedOf(pledges, deleteAfter)` is nil when no pledge has a resource. `LoadSaved(ctx, db, userID, deleteAfter)` only reads (`GetUserPledgesWithResources`); unlike `GetUserStats` it never writes the balance. The profile takes the pledges `GetUserStats` already returned instead; the gift's end strip calls `LoadSaved` (`handlers/gift` `GiftVaultSaved`).
 
 #### CreatePledge
 

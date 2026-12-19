@@ -395,13 +395,29 @@ no line anywhere.
   line sits under the gift's end and only when the recipient does not pay
   (`Paying` false): "deleted unless you subscribe" is not true of a
   subscriber, and the end strip and the letter skip payers too.
+- **End strip** (Ending and Ended, not the announce): `giftVaultSaved $.User`
+  (`(*gift.Helper).GiftVaultSaved`), the last line of the strip's text, a
+  `<span class="block">` inside the title's `<p>`: the strip is
+  `flex-wrap`, and a block of its own would stand between the text and the
+  button. `giftStrip` has no user, database or Vault, so the line is its own
+  template function: `vault.LoadSaved` (read only, never `GetUserStats`,
+  which writes the balance first) under `renderTimeout`, called only where an
+  end strip is due — the recipient within 3 days before the end or 14 after.
+  nil for an anonymous visitor (`&auth.User{}`, no ID), without Vault, or when
+  the read fails (Warn with `user_id`; the strip goes without the line).
+  Vault comes late: the template manager is built before `vault.New`, so
+  `serve.go` calls `(*gift.Gifts).SetVault(v)` right after it — on `Gifts`,
+  not the helper: `WithHelper` registers every method of the helper as a
+  template function, and one without a result would panic `Funcs` at start.
+  After the reap (`VAULT_RESOURCE_EXPIRE_PERIOD` past the end) the pledges
+  are gone and so is the line.
 
 ## Where things are
 
 | File | What |
 |---|---|
-| `handlers/gift/gifts.go` | the flag, the gate, the start log, the catalog read |
-| `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper |
+| `handlers/gift/gifts.go` | the flag, the gate, the start log, the catalog read, `SetVault` |
+| `handlers/gift/claims.go` | `RecipientFor`, `EndNoticeFor`, `Announce`, the template helper (`giftAnnounce`, `giftStrip`, `giftVaultSaved`) |
 | `handlers/gift/handler.go` | `/gift/<code>`: GET peek, POST redeem, refusal groups |
 | `templates/views/gift/get.html`, `app/gift/page.js` | the gift page and its preview tags; local dates and impressions |
 | `handlers/gift/giver.go` | `Giver` (the giver block's state), `POST /profile/gift/link`, its limiter |

@@ -16,6 +16,7 @@ import (
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 const flag = "friends-pass"
@@ -30,10 +31,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 
 // Gifts is the Friends Pass gate, settled at start from the configuration:
 // pass is nil whenever any dependency is missing, offers is nil without a
-// catalog client.
+// catalog client, vault is nil without Vault.
 type Gifts struct {
 	pass   *payments.PassClient
 	offers *offer.Service
+	vault  *vault.Vault
 	domain string
 	now    func() time.Time
 	noKey  sync.Once
@@ -58,6 +60,11 @@ func New(c *cli.Context, pass *payments.PassClient, offers *offer.Service) *Gift
 	}
 	return g
 }
+
+// SetVault gives the end strip its Vault line (nil: no line). Vault is built
+// after the template manager, so it comes late; called before the servers
+// start, hence no lock.
+func (g *Gifts) SetVault(v *vault.Vault) { g.vault = v }
 
 // missing names the gate's dependencies this instance lacks, by
 // configuration.
