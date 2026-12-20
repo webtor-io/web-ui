@@ -40,3 +40,19 @@ func TestBannerCacheIDFollowsTheFile(t *testing.T) {
 		t.Errorf("an unreadable banner gives %q, want the plain default", got)
 	}
 }
+
+// A provider changes a title's main poster and the metadata follows: the
+// rendered widths are cached on S3 by source, so the key must change with the
+// poster URL, or each width stays as first drawn and the library card and the
+// page show different posters (2026-12-20).
+func TestPosterCacheIDFollowsTheURL(t *testing.T) {
+	a := posterSource(SourceIMDbSeries, "tt1", "https://p/a.jpg", nil).CacheID
+	b := posterSource(SourceIMDbSeries, "tt1", "https://p/b.jpg", nil).CacheID
+	c := posterSource(SourceIMDbSeries, "tt1", "https://p/a.jpg", nil).CacheID
+	if a == b {
+		t.Errorf("a new poster URL kept the cache id %q", a)
+	}
+	if a != c {
+		t.Errorf("the same poster URL got two cache ids: %q, %q", a, c)
+	}
+}

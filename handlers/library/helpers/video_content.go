@@ -118,11 +118,11 @@ func (s *VideoContentHelper) GetCachedPoster240(m models.VideoContentWithMetadat
 	if a, ok := m.(interface{ IsAdult() bool }); ok {
 		isAdult = a.IsAdult()
 	}
-	videoID := ""
+	videoID, posterURL := "", ""
 	if md := m.GetMetadata(); md != nil {
-		videoID = md.VideoID
+		videoID, posterURL = md.VideoID, md.PosterURL
 	}
-	return web.WithPosterVersion(web.PosterURL(m.GetContent().ResourceID, 240, isAdult, ctx), videoID)
+	return web.WithPosterVersion(web.PosterURL(m.GetContent().ResourceID, 240, isAdult, ctx), videoID, posterURL)
 }
 
 func (s *VideoContentHelper) HasEpisodeStill(ep *models.Episode) bool {
