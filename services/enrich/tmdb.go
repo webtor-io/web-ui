@@ -945,6 +945,45 @@ func (s *TMDB) BackfillCredits(ctx context.Context, limit int) (int, error) {
 // handles: one read of them, one indexed read of tmdb.info, one UPDATE.
 const genresBackfillBatch = 500
 
+// airingRefreshAge is how old a cached series the cache calls airing may get
+// before RefreshAiring fetches it again, its next episode not yet aired: a
+// season announced, renewed or ended in the meantime.
+const airingRefreshAge = 7 * 24 * time.Hour
+
+// RefreshAiring implements AiringRefresher: re-fetches up to limit cached
+// series that tmdb.info calls airing and may be wrong about (ListStaleAiring).
+// tmdb.info was written once, at the first match, and never again: a series
+// cached on its second episode's week kept asking to subscribe to a season
+// that had long finished (tt6773088, cached 2026-09-29, seen 2026-12-20).
+func (s *TMDB) RefreshAiring(ctx context.Context, limit int) (int, error) {
+	db := s.pg.Get()
+	if db == nil {
+		return 0, errors.New("db is nil")
+	}
+	rows, err := tm.ListStaleAiring(ctx, db, time.Now().Add(-airingRefreshAge), limit)
+	if err != nil {
+		return 0, err
+	}
+	done, failed := 0, 0
+	for _, r := range rows {
+		cctx, cancel := context.WithTimeout(ctx, backfillCallTimeout)
+		// ponytail: a series TMDB has since deleted answers nil and stays
+		// "airing", asked again every run; mark it if such rows pile up.
+		_, err := s.ensureByTmdbID(cctx, db, r.TmdbID, r.Type, tmdb.TmdbTypeTV)
+		cancel()
+		if err != nil {
+			log.WithError(err).WithField("tmdb_id", r.TmdbID).Warn("airing refresh: refetch failed")
+			if failed++; failed == backfillMaxFailuresInARow {
+				return done, errors.Errorf("%d failures in a row, stopping", failed)
+			}
+			continue
+		}
+		failed = 0
+		done++
+	}
+	return done, nil
+}
+
 // BackfillGenres implements GenresBackfiller: derives genres for up to limit
 // movie_metadata / series_metadata rows that have none yet (NULL) from the
 // cached tmdb.info rows. No TMDB call: a row with nothing cached gets '{}'.
@@ -1271,3 +1310,4 @@ var _ ReviewsProvider = (*TMDB)(nil)
 var _ CreditsProvider = (*TMDB)(nil)
 var _ CreditsBackfiller = (*TMDB)(nil)
 var _ GenresBackfiller = (*TMDB)(nil)
+var _ AiringRefresher = (*TMDB)(nil)
