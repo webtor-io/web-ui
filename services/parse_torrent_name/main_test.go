@@ -368,3 +368,89 @@ func TestSkiplist20261106(t *testing.T) {
 		}
 	}
 }
+
+// Mainstream releases flagged adult by words that are not markers there
+// (2026-12-20): R1 — an episode title after SxxEyy, R2 — 中文字幕 next
+// to a resolution or source tag. See adultOutsideReleaseTags.
+func TestAdultReleaseTags(t *testing.T) {
+	cases := []struct {
+		name  string
+		adult bool
+	}{
+		// R1: episode titles.
+		{"Show.Name.S04E17.Episode.with.Free.Porn.mkv", false},
+		{"Show Name (1997) - S01E01 - Somebody Gets an Anal Exam (1080p BluRay x265).mkv", false},
+		{"Show.Name.S31E04.Episode.Name.XXX.1080p.mkv", false},
+		{"Show Name S06E13 Episode Gone 1080p WEBRip.mkv", false},
+		{"Show Name - S00E45 - Family Therapy.mkv", false},
+		// No title before the marker: the words are the scene name.
+		{"S01E13.Name Is a Dirty Slut", true},
+		// No season: numbered clips.
+		{"Bonus E04 Glory Hole Solo Cam - Busty MILF.mp4", true},
+		{"spe352.urban.sexy.and.anal.loving.mp4", true},
+		{"E01 Pinhole.XXX Name_1080p.mp4", true},
+		{"Studio - Gold 81 - Porn Name.avi", true},
+		// Brazzers is parsed as the studio, so no title precedes the
+		// marker and R1 does not apply.
+		{"Brazzers.S01E01.Stepmom.Name.mp4", true},
+		// A season and an episode match apart from each other are loose
+		// hits on a date or a hash, not a marker: the studio and the CN
+		// word behind them still count.
+		{"01.02.2026 Name Name 3 Evil Angel 1080p.mp4", true},
+		{"2963 - 5C336D8E-7FE0-4AE6 - 名字 淫妻.mp4", true},
+		// R2: the subtitle note of a CN release.
+		{"【高清剧集网发布 www.EXAMPLE.com】片名[第01-10集][国语配音+中文字幕].Show.Name.S01.2026.2160p.WEB-DL.H265.DDP5.1-GRP", false},
+		{"【高清剧集网发布 www.EXAMPLE.com】片名[中文字幕].Movie.Name.2016.2160p.WEB-DL.AAC2.0.H.265-GRP", false},
+		// No release tags, or another CN marker beside it.
+		{"PPPD-350-中文字幕", true},
+		{"ROE-298-中文字幕", true},
+		{"[中文字幕]Studio.26.01.02.Name.And.Name", true},
+		{"无码中文字幕.Movie.2016.1080p", true},
+		{"片名.中出.中文字幕.2016.1080p.WEB-DL", true},
+		// Every occurrence counts, the one after 中文字幕 too.
+		{"片名.中文字幕.无码.2016.1080p.WEB-DL", true},
+		// A scene date: a scene release with CN subtitles, "4K" or not.
+		{"[中文字幕]Studio.26.01.02.Name.And.Name.4K-C", true},
+	}
+	for _, c := range cases {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Adult != c.adult {
+			t.Errorf("%q: Adult = %v, want %v", c.name, ti.Adult, c.adult)
+		}
+	}
+}
+
+// adultMatcher keeps the first pattern that matches. In these names that
+// is the keyword in the episode title (R1 discounts it), while a later
+// pattern — a studio or a CN marker — sits in front of the marker and
+// must keep the flag.
+func TestAdultReleaseTagsAllPatterns(t *testing.T) {
+	for _, name := range []string{
+		"Brazzers - Show Name S01E01 Stepmom.mp4",
+		"Show.Name.Brazzers.S01E01.Stepmom.mp4",
+		"巨乳.Show.Name.S01E01.Stepmom.mp4",
+	} {
+		ti, err := Parse(&TorrentInfo{}, name)
+		if err != nil {
+			t.Fatalf("%q: %v", name, err)
+		}
+		if !ti.Adult {
+			t.Errorf("%q: Adult = false, want true", name)
+		}
+	}
+}
+
+// Parse merges into the caller's struct (Map only sets fields), so the
+// rules clear only a flag this parse set, never one the caller brought.
+func TestAdultReleaseTagsKeepsCallerFlag(t *testing.T) {
+	ti, err := Parse(&TorrentInfo{Adult: true}, "Show.Name.S04E17.Episode.with.Free.Porn.mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ti.Adult {
+		t.Error("Adult = false, want the caller's true kept")
+	}
+}

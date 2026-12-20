@@ -59,6 +59,15 @@ Both `torrentInfos` AND `samples` are scanned — adult releases often ship with
 
 **Non-video sidecar scan.** `is_adult` / `is_sport` also OR in `scanSidecarFlags(items)` — the parser run over every NON-video item's path. Scene releases frequently carry the only marker in a sidecar file (`00 -XXX- 00.nfo`, `art-of-zoo.txt`) while the video file (`01.mp4`) and its parent folder (`__HD____540_2026`) are completely clean. The video-only aggregation above never sees those filenames, so without the sidecar scan such a release classifies as non-adult and (pre-guard) even fuzzy-matched a real film. Both `enrichMediaInfo` and the `--metadata-only` backfill (`EnsureResourceMetadata`) run the scan, so a re-classification pass picks up already-stored resources.
 
+**Words that do not count (2026-12-20).** Two places in a mainstream release name carry words the adult patterns match, so `ptn.Parse` drops a hit found there (`adultOutsideReleaseTags`; every consumer, the path scan included, gets the result):
+
+- **R1, the episode title.** A hit that starts at or after the end of the season/episode marker does not count when the name has one contiguous marker (`S04E17`, `S01.E01`, `1x05`, `Season 1 Episode 3`) and a title in front of it: `Show.Name.S04E17.<episode title>.mkv`. Without the title in front the words are the scene name (`S01E13.<scene>`); without a season it is a numbered clip (`Bonus E04 <scene>`); a season and an episode match apart from each other are loose hits on a date or a hash (`DD.MM.YYYY <names> 3 <Studio>` reads a season from `3 E` and an episode from `.02.2026`). All three stay adult.
+- **R2, `中文字幕`** ("Chinese subtitles") does not count in a name with a resolution or source tag: it is the note every mainstream CN release carries (`【<site banner>】<title>[国语配音+中文字幕].Show.Name.S01.2026.2160p.WEB-DL...`). Alone or after a JAV code (`PPPD-350-中文字幕`) it still flags, so does any other CN marker anywhere in the name, and so does a name with a scene date: `[中文字幕]<Studio>.YY.MM.DD.<names>.4k` is a scene release with CN subtitles, and `4k` is a resolution.
+
+The parser records only the first pattern that matches, so the check runs every pattern over the whole name again, every occurrence, and keeps the flag if any hit lies outside these spans: in `Show Name Brazzers S01E01 <word>` the recorded hit is the keyword in the episode title, but the studio in front of the marker keeps the flag. A name that meets neither rule's preconditions (no contiguous marker after a title, no `中文字幕` next to a release tag) is not scanned again. A flag the caller set on the `TorrentInfo` before `Parse` is never cleared.
+
+Measured on exports of prod resources (2026-12-20), OR over every segment of every exported path as `isAdultPath` does: of 2,524 adult resources matched to a series, 1,462 clear (732 by R1, 730 by R2, no overlap); of 2,281 adult resources with `中文字幕` in a path, 986 clear, all by R2. No resource turns adult. The contiguous-marker guard keeps 4 releases of a listed studio adult and costs 4 mainstream ones whose marker the parser misreads anyway (an anime episode numbered `S10E03 - 192 -`, two copies; a short numbered `1999x44`; one stream). The date guard keeps 15 CN-subtitled scene-release names adult and loses no mainstream clear; it changes no resource in these exports only because every file of that releaser also carries a site prefix that flags. Known wrong clears in those samples: 3 scene releases of adult studios that are not on the list, named like `<Studio>.YY.MM.DD.S01E02.<names>.XXX.2160p`; 2 resources of an adult web series released like a show (`<Series> – s04e03 – <scene>`), which R1 cannot tell from a sitcom by the name and is its inherent limit; 2 JAV releases with a code not on the list whose `4K` comes from a site tag. Borderline: ecchi TV anime, and Korean erotic films among the CN clears (2 in a sample of 30). Rejected alternatives: "a title matched to a film or series is never adult" (about 70% of a sample of what still flags after R1 and R2 is adult scenes matched to some mainstream title), and turning R1 off when a scene date is present (it kept the 3 scene releases but also 4 talk-show episodes named with their air date). Stored rows change only after `enrich run --metadata-only --adult` (see Backfill): both rules only clear the flag, so the 171k resources now flagged are the whole set that can change.
+
 `models.UpsertResourceMetadata` is `INSERT ... ON CONFLICT (resource_id) DO UPDATE`, so re-running enrichment (after a parser change, `--force`, etc.) overwrites the row in place.
 
 ## Backfill
@@ -77,6 +86,10 @@ Both `torrentInfos` AND `samples` are scanned — adult releases often ship with
 # Force re-classification of every media_info row (use after a
 # parse_torrent_name change, e.g. new adult-studio prefix).
 ./server enrich run --metadata-only --force
+
+# Re-classify only resources now flagged adult: enough after a change
+# that can only clear the flag (171k rows against 1.2M, 2026-12-20).
+./server enrich run --metadata-only --adult
 
 # Target a single hash
 ./server enrich run --metadata-only --id <hash>

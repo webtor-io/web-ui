@@ -50,6 +50,10 @@ func configureEnrich(c *cli.Command) {
 			Name:  "metadata-only",
 			Usage: "only populate resource_metadata (classification + parsed-name) for resources missing it; skip mapper/AI work",
 		},
+		cli.BoolFlag{
+			Name:  "adult",
+			Usage: "with --metadata-only: re-classify only resources now flagged adult (after a parser change that can only clear the flag)",
+		},
 		cli.IntFlag{
 			Name:  "workers",
 			Usage: "concurrent workers for --metadata-only backfill (default 4 — safe under in-cluster 2Gi pod limit; bump to 20+ locally where memory is unconstrained)",
@@ -387,6 +391,8 @@ func enrich(c *cli.Context) error {
 	// Metadata-only backfill — populates resource_metadata without
 	// rerunning the full mapper/AI pipeline. Selection logic:
 	//   --id          → just that one hash (re-classifies regardless)
+	//   --adult       → every resource now flagged adult (after a
+	//                   parser change that can only clear the flag)
 	//   --force       → every media_info row (re-classifies all, used
 	//                   after a parse_torrent_name change)
 	//   default       → only rows missing a resource_metadata entry
@@ -396,6 +402,8 @@ func enrich(c *cli.Context) error {
 		switch {
 		case id != "":
 			hashes = []string{id}
+		case c.Bool("adult"):
+			hashes, err = models.GetAdultResourceIDs(ctx, db)
 		case force:
 			hashes, err = models.GetAllResourceIDsFromMediaInfo(ctx, db)
 		default:
