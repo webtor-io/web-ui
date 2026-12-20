@@ -638,9 +638,10 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 //     through to the AI resolver.
 //
 // Step 0, before all of the above: a FOLDER whose Title is a container
-// name ("Videos", "~Videos", "Movies", see isContainerFolderName) loses
-// its Title, so it is never a title through steps 2, 3 or 4. The file
-// segment keeps its own Title whatever it is.
+// name ("Videos", "~Videos", "Movies", "Videos 1", an "Extras" without
+// its own year or season; see isContainerFolderName) loses its Title,
+// so it is never a title through steps 2, 3 or 4. The file segment
+// keeps its own Title whatever it is.
 //
 // Test fixture: services/enrich/parse_item_test.go.
 func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
@@ -666,7 +667,7 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 	// file's own name can be a real title.
 	rootIdx := 0
 	for i, seg := range segments[:len(segments)-1] {
-		if isContainerFolderName(seg.Title) {
+		if isContainerFolderName(seg.Title, seg.Year > 0 || seg.Season > 0) {
 			seg.Title = ""
 			if i == rootIdx {
 				rootIdx++
@@ -697,19 +698,38 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 }
 
 // containerFolderNames are words a folder is named by for what it holds.
-// Matched as the folder's whole Title, so a longer title that merely
-// contains one of them stays a title.
+// Matched as the folder's whole Title, alone or followed by one digit
+// (isContainerFolderName), so a longer title that merely contains one
+// of them stays a title.
 var containerFolderNames = map[string]bool{
 	"video": true, "videos": true, "movie": true, "movies": true,
 	"film": true, "films": true, "clip": true, "clips": true,
 	"media": true, "download": true, "downloads": true,
 }
 
-// isContainerFolderName reports whether a title is one container word,
-// case and punctuation aside ("~Videos" is one too).
-func isContainerFolderName(title string) bool {
+// extrasFolderNames name a folder of bonus material. Unlike the words
+// above they also title real works, so a folder with its own year or
+// season is such a work.
+var extrasFolderNames = map[string]bool{"extra": true, "extras": true}
+
+// isContainerFolderName reports whether a title names what a folder
+// holds, case and punctuation aside ("~Videos" is one too): a container
+// word alone or with one digit ("Videos 1"), or an extras word unless
+// the folder has its own year or season (yearOrSeason).
+//
+// Prod 2026-12-20: "Videos 1".."Videos 5" linked 186 files of one
+// resource to 10 unrelated films and "Extra" 117 files of another to 3;
+// two tokens pass acceptableTMDBMatch. One digit only: "<word> NN" is
+// the commoner real-film shape (6 of the 8 numbered cached keys whose
+// result bears exactly that title are two-digit), and the prod folders
+// were single-digit.
+func isContainerFolderName(title string, yearOrSeason bool) bool {
 	toks := titleTokens(title)
-	return len(toks) == 1 && containerFolderNames[toks[0]]
+	if len(toks) == 2 && len(toks[1]) == 1 && toks[1][0] >= '0' && toks[1][0] <= '9' {
+		return containerFolderNames[toks[0]]
+	}
+	return len(toks) == 1 && (containerFolderNames[toks[0]] ||
+		extrasFolderNames[toks[0]] && !yearOrSeason)
 }
 
 // mergeKeepFirstNonZero copies fields from `src` into `dst` only
@@ -1834,7 +1854,7 @@ func (s *Enricher) runCandidates(ctx context.Context, vc *models.VideoContent, t
 		// The resolver is told to read the parent folder, so it can hand
 		// back a container name parseItem dropped ("Videos"), and its
 		// cached answers would replay that on every re-enrich (2026-12-20).
-		if isContainerFolderName(cand.Title) {
+		if isContainerFolderName(cand.Title, cand.Year != nil && *cand.Year > 0) {
 			continue
 		}
 		candVC := &models.VideoContent{

@@ -142,18 +142,23 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 
 // A file under a container folder must not resolve to a film found by
 // the folder's name, neither as a path title nor as the primary title
-// (prod 2026-12-20: 2254 rows linked to one unrelated film).
+// (prod 2026-12-20: 2254 rows linked to one unrelated film; later that
+// day 186 rows by "Videos 1".."Videos 5" and 117 by "Extra").
 func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 	wrong := &models.VideoMetadata{VideoID: "tt9000100", Title: "Movie A"}
 	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
-		"Videos":  wrong,
-		"~Videos": wrong,
+		"Videos":   wrong,
+		"~Videos":  wrong,
+		"Videos 1": wrong,
+		"Extra":    wrong,
 	}}
 	en := &Enricher{mappers: []MetadataMapper{mapper}}
 	for _, p := range []string{
 		"/user/Videos/311972403792060416.mp4",
 		"/x/~Videos/311972403792060416.mp4",
 		"/Videos/2028.mp4",
+		"/user/Videos/Videos 1/001_2018-09-12.mp4",
+		"/Some Archive/Videos/Extra/Topic/1.mp4",
 	} {
 		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: p})
 		if err != nil {
@@ -177,17 +182,26 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 // naming the container folder is skipped, and the next one is tried.
 func TestRunCandidates_SkipsContainerFolderName(t *testing.T) {
 	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
-		"Videos":  {VideoID: "tt9000100", Title: "Movie A"},
-		"Movie B": {VideoID: "tt9000101", Title: "Movie B"},
+		"Videos":   {VideoID: "tt9000100", Title: "Movie A"},
+		"Videos 1": {VideoID: "tt9000100", Title: "Movie A"},
+		"Extras":   {VideoID: "tt9000102", Title: "Show C"},
+		"Movie B":  {VideoID: "tt9000101", Title: "Movie B"},
 	}}
 	en := &Enricher{mappers: []MetadataMapper{mapper}}
 	vc := &models.VideoContent{Title: "311972403792060416"}
-	if md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{{Title: "Videos"}}); md != nil {
-		t.Errorf("candidate Videos resolved to %q", md.Title)
+	for _, c := range []string{"Videos", "Videos 1", "Extras"} {
+		if md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{{Title: c}}); md != nil {
+			t.Errorf("candidate %s resolved to %q", c, md.Title)
+		}
 	}
 	md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{{Title: "Videos"}, {Title: "Movie B"}})
 	if md == nil || md.VideoID != "tt9000101" {
 		t.Errorf("got %+v, want the next candidate Movie B", md)
+	}
+	// With a year the candidate names a work of that title.
+	y := int16(2031)
+	if md := en.runCandidates(context.Background(), vc, models.ContentTypeSeries, false, []TitleCandidate{{Title: "Extras", Year: &y}}); md == nil {
+		t.Error("dated candidate Extras was skipped")
 	}
 }
 
@@ -354,6 +368,63 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantTitle:      "Show Name",
 			wantEpisode:    5,
 			wantPathTitles: []string{"Disc 1", "Show Name"},
+		},
+		{
+			// Prod shape 2026-12-20: "Videos 1".."Videos 5" were search
+			// keys, two tokens that pass acceptableTMDBMatch.
+			name:           "numbered container folder",
+			path:           "/x/Videos 1/clip.mp4",
+			wantTitle:      "clip",
+			wantPathTitles: []string{"x", "clip"},
+		},
+		{
+			// Two digits stay a title: "<word> NN" is a real film shape.
+			name:           "container word with two digits",
+			path:           "/x/Videos 12/clip.mp4",
+			wantTitle:      "clip",
+			wantPathTitles: []string{"x", "Videos 12", "clip"},
+		},
+		{
+			// Prod shape 2026-12-20: a bonus-material folder.
+			name:           "extras folder under a container folder",
+			path:           "/Movie/Extras/Featurette.mkv",
+			wantTitle:      "Featurette",
+			wantPathTitles: []string{"Featurette"},
+		},
+		{
+			// A leading "Extras" moves the series root like "Videos".
+			name:           "series episode under an extras root",
+			path:           "/Extras/Show Name - 05.mkv",
+			wantTitle:      "Show Name",
+			wantEpisode:    5,
+			wantPathTitles: []string{"Show Name"},
+		},
+		{
+			// A folder with its own year or season names a work of
+			// that title, not bonus material.
+			name:           "extras folder with its own year",
+			path:           "/Extras (2031)/Season 1/Episode 01.mkv",
+			wantTitle:      "Extras",
+			wantYear:       2031,
+			wantEpisode:    1,
+			wantPathTitles: []string{"Extras"},
+		},
+		{
+			name:           "extras folder with its own season",
+			path:           "/Extras S01/Episode 01.mkv",
+			wantTitle:      "Extras",
+			wantSeason:     1,
+			wantEpisode:    1,
+			wantPathTitles: []string{"Extras"},
+		},
+		{
+			// The file keeps its own title whatever the folder is.
+			name:           "file titled Extras under an extras folder",
+			path:           "/Extras/Extras.S01E01.mkv",
+			wantTitle:      "Extras",
+			wantSeason:     1,
+			wantEpisode:    1,
+			wantPathTitles: []string{"Extras"},
 		},
 		{
 			// A container BELOW the series root leaves the root alone.
