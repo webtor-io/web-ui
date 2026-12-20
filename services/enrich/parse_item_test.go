@@ -140,6 +140,57 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 	}
 }
 
+// A file under a container folder must not resolve to a film found by
+// the folder's name, neither as a path title nor as the primary title
+// (prod 2026-12-20: 2254 rows linked to one unrelated film).
+func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
+	wrong := &models.VideoMetadata{VideoID: "tt9000100", Title: "Movie A"}
+	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
+		"Videos":  wrong,
+		"~Videos": wrong,
+	}}
+	en := &Enricher{mappers: []MetadataMapper{mapper}}
+	for _, p := range []string{
+		"/user/Videos/311972403792060416.mp4",
+		"/x/~Videos/311972403792060416.mp4",
+		"/Videos/2028.mp4",
+	} {
+		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := en.makeMovie([]*TorrentInfo{ti}, "h")
+		if err != nil {
+			t.Fatal(err)
+		}
+		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", p, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if md != nil {
+			t.Errorf("%s resolved to %q via the folder name", p, md.Title)
+		}
+	}
+}
+
+// AI candidates go through the same rule: a fresh or cached answer
+// naming the container folder is skipped, and the next one is tried.
+func TestRunCandidates_SkipsContainerFolderName(t *testing.T) {
+	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
+		"Videos":  {VideoID: "tt9000100", Title: "Movie A"},
+		"Movie B": {VideoID: "tt9000101", Title: "Movie B"},
+	}}
+	en := &Enricher{mappers: []MetadataMapper{mapper}}
+	vc := &models.VideoContent{Title: "311972403792060416"}
+	if md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{{Title: "Videos"}}); md != nil {
+		t.Errorf("candidate Videos resolved to %q", md.Title)
+	}
+	md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{{Title: "Videos"}, {Title: "Movie B"}})
+	if md == nil || md.VideoID != "tt9000101" {
+		t.Errorf("got %+v, want the next candidate Movie B", md)
+	}
+}
+
 // Sanity: when the primary Title already hits, the path-title loop
 // must NOT run (we don't want to overwrite a primary mapper hit
 // with a candidate match from a different title).
@@ -243,10 +294,12 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantPathTitles: []string{"Glass Orchard"},
 		},
 		{
-			// Movie in a GENERIC parent folder ("Movies" / "Downloads"
-			// / "TV Shows"). The root-title-wins rule must NOT trigger
-			// here — the file segment has no Episode marker, so the
-			// file-level Title is the canonical movie title.
+			// Movie in a GENERIC parent folder ("Movies" / "Downloads").
+			// The root-title-wins rule must NOT trigger here — the file
+			// segment has no Episode marker, so the file-level Title is
+			// the canonical movie title. A one-word container folder is
+			// no title at all, so it is not a path title either
+			// (isContainerFolderName).
 			name:           "movie in generic parent folder",
 			path:           "/Movies/Halvard (2014) 1080p BluRay x264.mkv",
 			wantTitle:      "Halvard",
@@ -254,7 +307,61 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantResolution: "1080p",
 			wantQuality:    "BluRay",
 			wantContainer:  "mkv",
-			wantPathTitles: []string{"Movies", "Halvard"},
+			wantPathTitles: []string{"Halvard"},
+		},
+		{
+			// Prod shape 2026-12-20: files named by a number under a
+			// "Videos" folder. "Videos" was a path-title search key and
+			// every file matched one unrelated film.
+			name:           "numbered file under a Videos folder",
+			path:           "/user/Videos/311972403792060416.mp4",
+			wantTitle:      "311972403792060416",
+			wantContainer:  "mp4",
+			wantPathTitles: []string{"user", "311972403792060416"},
+		},
+		{
+			name:           "tilde-prefixed container folder",
+			path:           "/x/~Videos/clip 2030.mp4",
+			wantTitle:      "clip",
+			wantYear:       2030,
+			wantPathTitles: []string{"x", "clip"},
+		},
+		{
+			// The folder was the only title: no title beats a wrong one
+			// (the folder used to gap-fill the primary Title).
+			name:      "container folder is the only title source",
+			path:      "/Videos/2028.mp4",
+			wantTitle: "",
+			wantYear:  2028,
+		},
+		{
+			// A container ROOT must not switch the series-shape override
+			// off: the root moves past the leading container folders.
+			name:           "series episode under a container root",
+			path:           "/Videos/Show Name/Episode 18 - Some Subtitle.mkv",
+			wantTitle:      "Show Name",
+			wantEpisode:    18,
+			wantContainer:  "mkv",
+			wantPathTitles: []string{"Show Name", "Some Subtitle"},
+		},
+		{
+			// Only LEADING containers move the root. An untitled root
+			// that is not a container ("Season 2") keeps the override
+			// off, so the subfolder ("Disc 1") does not replace the
+			// series name the file already has.
+			name:           "untitled non-container root over a subfolder",
+			path:           "/Season 2/Disc 1/Show Name - 05.mkv",
+			wantTitle:      "Show Name",
+			wantEpisode:    5,
+			wantPathTitles: []string{"Disc 1", "Show Name"},
+		},
+		{
+			// A container BELOW the series root leaves the root alone.
+			name:           "container folder under the series root",
+			path:           "/Show Name/Videos/Episode 18 - Some Subtitle.mkv",
+			wantTitle:      "Show Name",
+			wantEpisode:    18,
+			wantPathTitles: []string{"Show Name", "Some Subtitle"},
 		},
 		{
 			// Series with SxxExx in filename inside a generic parent.

@@ -628,13 +628,19 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 //     Season, the file's Title is almost certainly an episode
 //     subtitle ("Episode 18 - Kites and Kettles"), not the series
 //     name. In that case adopt the ROOT segment's Title instead so
-//     metadata lookup keys on the series. The S01E01-style file
-//     form, where Season is set, leaves Title alone — the parser
-//     already extracted the series name as Title.
+//     metadata lookup keys on the series. The ROOT is the first
+//     segment after any leading container folders (step 0). The
+//     S01E01-style file form, where Season is set, leaves Title
+//     alone — the parser already extracted the series name as Title.
 //  4. PathTitles — every segment's non-empty parsed Title, deduped
 //     and root-first. Downstream enrichment can iterate the list as
 //     additional TMDB/OMDB/KPU search candidates before falling
 //     through to the AI resolver.
+//
+// Step 0, before all of the above: a FOLDER whose Title is a container
+// name ("Videos", "~Videos", "Movies", see isContainerFolderName) loses
+// its Title, so it is never a title through steps 2, 3 or 4. The file
+// segment keeps its own Title whatever it is.
 //
 // Test fixture: services/enrich/parse_item_test.go.
 func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
@@ -653,12 +659,31 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 	if len(segments) == 0 {
 		return &ptn.TorrentInfo{}, nil
 	}
+	// A folder named for what it holds names no work, yet its Title was
+	// a search key: in prod (2026-12-20) 2254 files under "Videos" /
+	// "~Videos" folders in 26 resources were matched to one unrelated
+	// film with the word in its title. The file segment is exempt: a
+	// file's own name can be a real title.
+	rootIdx := 0
+	for i, seg := range segments[:len(segments)-1] {
+		if isContainerFolderName(seg.Title) {
+			seg.Title = ""
+			if i == rootIdx {
+				rootIdx++
+			}
+		}
+	}
 	merged := *segments[len(segments)-1] // copy file segment as base
 	for i := 0; i < len(segments)-1; i++ {
 		mergeKeepFirstNonZero(&merged, segments[i])
 	}
-	root := segments[0]
 	file := segments[len(segments)-1]
+	// The series root is the first segment after the LEADING container
+	// folders, so "/Videos/Show Name/Episode 18 - ….mkv" hands the
+	// override to "Show Name" instead of switching it off. Only leading
+	// containers are skipped: skipping every untitled folder would move
+	// "/Season 2/Disc 1/Show Name - 05.mkv" from "Show Name" to "Disc 1".
+	root := segments[rootIdx]
 	if len(segments) > 1 && file.Episode > 0 && file.Season == 0 &&
 		root.Title != "" && root.Title != file.Title {
 		merged.Title = root.Title
@@ -669,6 +694,22 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 		}
 	}
 	return &merged, nil
+}
+
+// containerFolderNames are words a folder is named by for what it holds.
+// Matched as the folder's whole Title, so a longer title that merely
+// contains one of them stays a title.
+var containerFolderNames = map[string]bool{
+	"video": true, "videos": true, "movie": true, "movies": true,
+	"film": true, "films": true, "clip": true, "clips": true,
+	"media": true, "download": true, "downloads": true,
+}
+
+// isContainerFolderName reports whether a title is one container word,
+// case and punctuation aside ("~Videos" is one too).
+func isContainerFolderName(title string) bool {
+	toks := titleTokens(title)
+	return len(toks) == 1 && containerFolderNames[toks[0]]
 }
 
 // mergeKeepFirstNonZero copies fields from `src` into `dst` only
@@ -1790,6 +1831,12 @@ func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t
 // regular post-Claude path so both behave identically downstream.
 func (s *Enricher) runCandidates(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, cands []TitleCandidate) *models.VideoMetadata {
 	for _, cand := range cands {
+		// The resolver is told to read the parent folder, so it can hand
+		// back a container name parseItem dropped ("Videos"), and its
+		// cached answers would replay that on every re-enrich (2026-12-20).
+		if isContainerFolderName(cand.Title) {
+			continue
+		}
 		candVC := &models.VideoContent{
 			ResourceID: vc.ResourceID,
 			Title:      cand.Title,

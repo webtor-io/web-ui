@@ -94,7 +94,9 @@ type TorrentInfo struct {
 	// ["Nerds and Knaves", "Season 1", "Kites and Kettles"] — the
 	// canonical Title field stores just the root entry, but downstream
 	// enrichment can iterate this slice as additional TMDB/OMDB/KPU
-	// search candidates before reaching for AI.
+	// search candidates before reaching for AI. A folder whose Title is
+	// a container name ("Videos", "~Videos", "Movies") is left out: it
+	// names no work (enrich.isContainerFolderName, 2026-12-20).
 	//
 	// Populated only by enrich.parseItem on multi-segment paths;
 	// direct callers of ptn.Parse leave it nil.
