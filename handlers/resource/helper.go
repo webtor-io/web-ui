@@ -325,7 +325,15 @@ func (s *Helper) GetOGImageURL(gd *GetData) string {
 	if gd == nil || gd.Resource == nil {
 		return ""
 	}
-	return fmt.Sprintf("/lib/poster/%s/og.jpg", gd.Resource.ID)
+	return w.WithPosterVersion(fmt.Sprintf("/lib/poster/%s/og.jpg", gd.Resource.ID), s.posterVersion(gd))
+}
+
+// posterVersion is the video id of the resource's match, "" without one.
+func (s *Helper) posterVersion(gd *GetData) string {
+	if md := s.getMetadata(gd); md != nil {
+		return md.VideoID
+	}
+	return ""
 }
 
 // GetResourcePosterURL returns the path of the unified poster endpoint
@@ -346,7 +354,7 @@ func (s *Helper) GetResourcePosterURL(gd *GetData, width int, ctx *w.Context) st
 	if gd.Demo != nil && gd.Demo.Poster != "" {
 		return gd.Demo.Poster
 	}
-	return w.PosterURL(gd.Resource.ID, width, s.IsAdult(gd), ctx)
+	return w.WithPosterVersion(w.PosterURL(gd.Resource.ID, width, s.IsAdult(gd), ctx), s.posterVersion(gd))
 }
 
 // IsAdult reports whether the torrent's name/paths tripped the adult

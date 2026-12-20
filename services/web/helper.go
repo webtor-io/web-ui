@@ -838,6 +838,18 @@ func (s *Helper) PosterURL(resourceID string, width int, isAdult bool, ctx *Cont
 	return PosterURL(resourceID, width, isAdult, ctx)
 }
 
+// WithPosterVersion adds the matched title's video id to a /lib/poster/ URL.
+// The picture follows the resource's match, but the URL names the resource
+// and is cached for a day (browsers, and Cloudflare, whose key has the
+// query): a re-enrichment that matched another title left the old poster up
+// for that day. Without a match there is nothing to add.
+func WithPosterVersion(u, videoID string) string {
+	if u == "" || videoID == "" {
+		return u
+	}
+	return u + "?v=" + url.QueryEscape(videoID)
+}
+
 // PersonPhotoWidth is the cast photo the strip draws: a 72×108 portrait at 2x.
 const PersonPhotoWidth = 144
 
