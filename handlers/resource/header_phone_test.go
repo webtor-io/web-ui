@@ -314,11 +314,11 @@ func TestHeaderHeadKeepsTheLastMarginRule(t *testing.T) {
 }
 
 // From sm the poster's width is a tier the template picks from what stands
-// beside it (owner, 2026-12-20, "Column"): credits 192px, a description only
-// 152px, neither 124px (style.css .w-hdr). The same data that renders those
-// blocks picks it -- credits are a signed-in viewer's and never an adult
-// torrent's, so one title's tier differs between viewers -- and each tier
-// class is one style.css declares.
+// beside it (owner, 2026-12-20, "Column"): credits 228px, a description only
+// 192px (both 152px below 960px), neither 124px (style.css .w-hdr). The same
+// data that renders those blocks picks it -- credits are a signed-in viewer's
+// and never an adult torrent's, so one title's tier differs between viewers --
+// and each tier class is one style.css declares.
 func TestHeaderPosterTier(t *testing.T) {
 	tpl := resourceTemplates(t)
 	enriched := func(plot string, cr *enrich.Credits) *GetData {
