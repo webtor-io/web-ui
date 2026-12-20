@@ -57,6 +57,13 @@ type CreditsBackfiller interface {
 	BackfillCredits(ctx context.Context, limit int) (int, error)
 }
 
+// AiringRefresher is an optional capability of a MetadataMapper: re-fetch
+// the cached series it calls airing that may have changed since, up to
+// limit. Today only TMDB.
+type AiringRefresher interface {
+	RefreshAiring(ctx context.Context, limit int) (int, error)
+}
+
 // GenresBackfiller is an optional capability of a MetadataMapper: derive
 // genres for movie_metadata / series_metadata rows stored without them, from
 // the mapper's own cache. Today only TMDB.
@@ -184,6 +191,24 @@ func (s *Enricher) BackfillCredits(ctx context.Context, limit int) {
 			continue
 		}
 		l.Info("credits backfilled")
+	}
+}
+
+// RefreshAiring runs AiringRefresher on every mapper that has it, up to
+// limit rows each. Errors are logged, not returned, like BackfillCredits.
+func (s *Enricher) RefreshAiring(ctx context.Context, limit int) {
+	for _, m := range s.mappers {
+		ar, ok := m.(AiringRefresher)
+		if !ok {
+			continue
+		}
+		count, err := ar.RefreshAiring(ctx, limit)
+		l := log.WithFields(log.Fields{"mapper": m.GetName(), "count": count})
+		if err != nil {
+			l.WithError(err).Error("airing refresh failed")
+			continue
+		}
+		l.Info("airing series refreshed")
 	}
 }
 

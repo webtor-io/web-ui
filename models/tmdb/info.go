@@ -115,6 +115,26 @@ func ListWithoutCredits(ctx context.Context, db *pg.DB, before time.Time, limit 
 	return infos, err
 }
 
+// ListStaleAiring returns up to limit series rows (tmdb_id and type only)
+// the cache still calls airing — what the release-subscribe banner and the
+// season sweep read — and that may be out of date: the next episode it
+// names has aired, or the row was written before `before`. Rows past their
+// next episode first, then the oldest. jsonb_to_record unpacks the metadata
+// once per row, the -> operators each once more.
+func ListStaleAiring(ctx context.Context, db *pg.DB, before time.Time, limit int) ([]Info, error) {
+	var infos []Info
+	_, err := db.QueryContext(ctx, &infos, `
+		SELECT i.tmdb_id, i.type
+		FROM tmdb.info i,
+			jsonb_to_record(i.metadata) AS m(status text, in_production boolean, next_episode_to_air jsonb)
+		WHERE i.type = ?
+			AND (m.status = 'Returning Series' OR m.in_production)
+			AND (m.next_episode_to_air->>'air_date' < to_char(current_date, 'YYYY-MM-DD') OR i.updated_at < ?)
+		ORDER BY (m.next_episode_to_air->>'air_date' < to_char(current_date, 'YYYY-MM-DD')) IS TRUE DESC, i.updated_at
+		LIMIT ?`, TmdbTypeSeries, before, limit)
+	return infos, err
+}
+
 // MarkNoCredits records an empty credits block on a row TMDB no longer
 // has details for (a deleted entry answers 404); the write also moves its
 // updated_at past any cutoff, so ListWithoutCredits stops returning it.
