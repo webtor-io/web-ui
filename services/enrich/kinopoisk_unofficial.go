@@ -77,6 +77,21 @@ func (s *KinopoiskUnofficial) makeVideoMetadata(mi *km.Info) *models.VideoMetada
 	}
 }
 
+// quotaMiss turns a spent KPU quota into a miss with a Warn (2026-12-20). As
+// an error it ended the resource in Error, retried only by hand; as a miss the
+// resource ends Done and is enriched again on its first visit a day or more
+// later, which finds KPU answering only if that day's quota is not spent yet. It
+// returns before any cache write: the title went unanswered, it was not found
+// absent, and a NULL kp_id row in kinopoisk_unofficial.query would keep it
+// from being searched again until --force.
+func quotaMiss(err error, l *log.Entry) bool {
+	if !errors.Is(err, ku.ErrQuota) {
+		return false
+	}
+	l.WithError(err).Warn("kinopoisk unofficial quota exhausted, counted as a miss")
+	return true
+}
+
 func (s *KinopoiskUnofficial) Map(ctx context.Context, m *models.VideoContent, ct models.ContentType, force bool) (*models.VideoMetadata, error) {
 	db := s.pg.Get()
 	if db == nil {
@@ -100,7 +115,14 @@ func (s *KinopoiskUnofficial) Map(ctx context.Context, m *models.VideoContent, c
 
 		return s.makeVideoMetadata(mi), nil
 	}
+	ql := log.WithField("title", m.Title)
+	if m.Year != nil {
+		ql = ql.WithField("year", *m.Year)
+	}
 	res, err := s.api.SearchByTitleAndYear(ctx, m.Title, m.Year)
+	if quotaMiss(err, ql) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -113,6 +135,9 @@ func (s *KinopoiskUnofficial) Map(ctx context.Context, m *models.VideoContent, c
 		return nil, nil
 	}
 	data, err := s.api.GetByKpID(ctx, res.Films[0].FilmID)
+	if quotaMiss(err, ql.WithField("kp_id", res.Films[0].FilmID)) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -149,6 +174,9 @@ func (s *KinopoiskUnofficial) MapByID(ctx context.Context, videoID string, ct mo
 	}
 
 	data, err := s.api.GetByKpID(ctx, kpID)
+	if quotaMiss(err, log.WithField("kp_id", kpID)) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

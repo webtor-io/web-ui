@@ -104,6 +104,8 @@ The non-torrent flow `LookupByTitleYear` passes `nil` (no path → no AI → bud
 
 The mapper loop is fault-tolerant: a single mapper returning an error (e.g. OMDB "Request limit reached!" on a free key) is logged and skipped instead of aborting the chain. Only when **every** path fails does the pipeline surface an error so `enrich --force-error` can retry later.
 
+A spent Kinopoisk Unofficial quota (HTTP 402, also 429; resets daily) is not such an error (2026-12-20): the mapper logs a Warn (`kinopoisk unofficial quota exhausted, counted as a miss`, with the title/year or kp_id and the status in `error`) and returns a miss without writing `kinopoisk_unofficial.query`. The resource ends `Done`, so it is enriched again on its first visit at least a day later; it resolves once such a retry lands before that day's quota runs out, which nothing guarantees while the quota is spent daily. As an error it left resources in `Error`, which nothing retries on its own. Every other upstream failure, KPU 5xx included, is still a mapper error as above.
+
 ## Why candidates instead of an IMDB id
 
 | Approach            | Pros                                | Cons                                                     |
