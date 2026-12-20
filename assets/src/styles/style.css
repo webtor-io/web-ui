@@ -84,27 +84,28 @@ html {
     rgb(11 15 26 / 0) 70%, rgb(11 15 26 / .18) 100%);
 }
 
-/* From sm the poster is a column (owner, 2026-12-20, "Column"): the title
-   block beside it at the top, the status and the actions (.w-hdr-tail) on
-   its bottom edge -- the grid's 1fr row takes what the poster is taller
-   by -- so neither leaves an empty strip under it. No hairline over the
-   pair: the status block draws its own under its badge, and two striped
-   the badge. 12px before it, as under the floated poster before. Its
-   width is a tier the template picks from what stands beside it (one
-   poster size has holes either way: 64-305px of text measured): credits
-   228px, a description only 192px, neither (no plot and no credits: a bare
-   torrent, a link, a title with neither) 124px; below 960px the next block.
-   Sized so the poster ends level with the actions (owner, 2026-12-20,
-   "variant B"): the description is clamped, so the text column barely
-   varies. On the 73 of 76 live pages with credits, at 1280, text, status
-   and actions took 341px on 58 (296-385 on the other 15) against 228px's
-   2:3 of 342; a description alone took 288, 192px's 2:3; 124px's 186
-   already met a bare one. A shorter column (an anonymous visitor's plot,
-   a clip's post) leaves the slack over the status: 26-77px in a probe at
-   192px. Its height
-   is always its width's 2:3, never the text's: stretched with the text,
-   opening the cast strip re-cropped it live. Where the text is the taller
-   the actions follow the text, a strip under the poster. */
+/* From sm one layout at every width (owner, 2026-12-20: the 640-959px one,
+   chosen over the 228/192px tiers beside the tail after comparing them
+   live). Two columns 28px apart, the poster and the title block. The
+   poster's width is a tier the template picks from what stands beside it
+   (one poster size has holes either way: 64-305px of text measured):
+   - credits (.w-hdr--credits) 152px, the first row only; the status and
+     the actions (.w-hdr-tail) run under both columns at the card's width.
+     Its 2:3 height, 228px, is about the clamped text column's (~231px on
+     58 of the 73 live credits pages sampled 2026-12-20), so poster and
+     text end level. And the status growing with the stream (its hint, the
+     plan box) pushes the actions down under both columns, never off a
+     poster edge they were meant to sit level with.
+   - a description only (.w-hdr--plot) 152px, the tail beside it in the
+     text column, on the poster's bottom edge: the grid's 1fr row takes
+     what the poster is taller by, so no empty strip under it.
+   - neither (no plot and no credits: a bare torrent, a link, a title with
+     neither) 124px, the tail beside it as for a description.
+   12px before the tail, as under the floated poster before. No hairline
+   over it: the status block draws its own under its badge, and two
+   striped the badge. The poster's height is always its width's 2:3, never
+   the text's: stretched with the text, opening the cast strip re-cropped
+   it live. Where the text is the taller the tail follows the text. */
 @media (width >= 40rem) {
   .w-hdr {
     --w-hdr-poster: 124px;
@@ -112,11 +113,9 @@ html {
     grid-template-rows: 1fr auto;
     column-gap: 28px;
   }
-  .w-hdr--plot {
-    --w-hdr-poster: 192px;
-  }
+  .w-hdr--plot,
   .w-hdr--credits {
-    --w-hdr-poster: 228px;
+    --w-hdr-poster: 152px;
   }
   .w-hdr-poster {
     grid-row-end: 3;
@@ -125,23 +124,6 @@ html {
     grid-column: 2;
     grid-row: 2;
     margin-top: 12px;
-  }
-}
-/* Below 960px a film's credits make the text column too narrow for the
-   tail beside the credits poster (192px then, 228 now): the actions
-   wrapped to two rows and the tail ran 82-150px under the poster
-   (640-768px, review 2026-12-20). There
-   the credits tier takes the 152px poster and the tail goes under both
-   columns, as under the floated poster before: the card 4-8px taller than
-   that one's at 640-900 (388 against 380-384), a long text's the same
-   height, the actions one row, the status the card's width. A description
-   alone keeps 152px here: 192 was sized on the 850px-wide card only.
-   min/max-width, not a range: the build wrote `width < 60rem` as a Level 4
-   `not (...)` inside the condition, and iOS 15 is in browserslist. */
-@media (min-width: 40rem) and (max-width: 59.98rem) {
-  .w-hdr--plot,
-  .w-hdr--credits {
-    --w-hdr-poster: 152px;
   }
   .w-hdr--credits .w-hdr-poster {
     grid-row-end: 2;
@@ -1127,11 +1109,12 @@ body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[d
    de). It was 670 (665 needed, 2026-09-25); at the older 600 the chain ran up
    to 64px past its row, the viewer's node cut off by the card or past the
    sticky bar's edge. Beside a desktop's poster column (2026-12-20), at the
-   card's full 900px (a 948px viewport and up), the block is 630, 670 or
-   698px by the poster's tier (credits, a description, neither): the compact
-   chain beside the first two, in the card only -- the sticky bar is 900px
-   there, the full chain. Below 960px a film's credits put the block under
-   both columns, the card's width (the full chain from a ~783px viewport). */
+   card's full 900px (a 948px viewport and up), the block is 670 or 698px by
+   the poster's tier (a description, neither): the compact chain beside a
+   description, in the card only -- the sticky bar is 900px there, the full
+   chain. A film's credits put the block under both columns at every width
+   from sm, the card's width (the full chain from a ~783px viewport, 850px
+   wide from 948). */
 @container (max-width: 684px) {
   .tx-chain {
     align-items: flex-start;
