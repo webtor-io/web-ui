@@ -92,8 +92,16 @@ html {
    the badge. 12px before it, as under the floated poster before. Its
    width is a tier the template picks from what stands beside it (one
    poster size has holes either way: 64-305px of text measured): credits
-   192px, a description only 152px, neither (no plot and no credits: a bare
-   torrent, a link, a title with neither) 124px. Its height
+   228px, a description only 192px, neither (no plot and no credits: a bare
+   torrent, a link, a title with neither) 124px; below 960px the next block.
+   Sized so the poster ends level with the actions (owner, 2026-12-20,
+   "variant B"): the description is clamped, so the text column barely
+   varies. On the 73 of 76 live pages with credits, at 1280, text, status
+   and actions took 341px on 58 (296-385 on the other 15) against 228px's
+   2:3 of 342; a description alone took 288, 192px's 2:3; 124px's 186
+   already met a bare one. A shorter column (an anonymous visitor's plot,
+   a clip's post) leaves the slack over the status: 26-77px in a probe at
+   192px. Its height
    is always its width's 2:3, never the text's: stretched with the text,
    opening the cast strip re-cropped it live. Where the text is the taller
    the actions follow the text, a strip under the poster. */
@@ -105,10 +113,10 @@ html {
     column-gap: 28px;
   }
   .w-hdr--plot {
-    --w-hdr-poster: 152px;
+    --w-hdr-poster: 192px;
   }
   .w-hdr--credits {
-    --w-hdr-poster: 192px;
+    --w-hdr-poster: 228px;
   }
   .w-hdr-poster {
     grid-row-end: 3;
@@ -120,15 +128,18 @@ html {
   }
 }
 /* Below 960px a film's credits make the text column too narrow for the
-   tail beside a 192px poster: the actions wrapped to two rows and the
-   tail ran 82-150px under the poster (640-768px, review 2026-12-20). There
+   tail beside the credits poster (192px then, 228 now): the actions
+   wrapped to two rows and the tail ran 82-150px under the poster
+   (640-768px, review 2026-12-20). There
    the credits tier takes the 152px poster and the tail goes under both
    columns, as under the floated poster before: the card 4-8px taller than
    that one's at 640-900 (388 against 380-384), a long text's the same
-   height, the actions one row, the status the card's width. min/max-width,
-   not a range: the build wrote `width < 60rem` as a Level 4 `not (...)`
-   inside the condition, and iOS 15 is in browserslist. */
+   height, the actions one row, the status the card's width. A description
+   alone keeps 152px here: 192 was sized on the 850px-wide card only.
+   min/max-width, not a range: the build wrote `width < 60rem` as a Level 4
+   `not (...)` inside the condition, and iOS 15 is in browserslist. */
 @media (min-width: 40rem) and (max-width: 59.98rem) {
+  .w-hdr--plot,
   .w-hdr--credits {
     --w-hdr-poster: 152px;
   }
