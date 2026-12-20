@@ -76,7 +76,7 @@ Migration 75 adds a nullable `genres text[]` with no default to `public.movie_me
 - **Rounds:** it takes 500 NULL rows at a time from `movie_metadata`, then from `series_metadata`. It stops once no NULL row is left, at the limit, or when a round writes nothing.
 - **Matching rows to `tmdb.info`** (`genresFor`, which is pure and unit-tested):
   - `tt…` matches by `imdb_id`. That column is not unique in `tmdb.info`, so a row of the table's type wins (`movie_metadata` → type 1, `series_metadata` → type 2). If there is only a row of the other type, it is used: an IMDb id names one title, and `MapByID` would have stored the same one.
-  - `tmdb<N>` matches by `tmdb_id`, and only a row of the table's type counts. TMDB numbers films and series separately and `tmdb.info` keys on the number alone, so a row of the other type is a different title. Such a row gets `'{}'`, the same rule as credits (`creditsFor`).
+  - `tmdb<N>` matches by `tmdb_id`, and only a row of the table's type counts. TMDB numbers films and series separately, so a row of the other type is a different title. `tmdb.info` keys on the number and the type (migration 83, 2026-12); with no row of the table's type the metadata row gets `'{}'`.
   - `kp…`, anything else, or no row gets `'{}'`.
 - **The write** is one `UPDATE … FROM (VALUES …)` per round, and only to rows that are still NULL. A row that an enrichment filled between the read and the write keeps the newer value.
 - **Cost per round:**

@@ -171,9 +171,9 @@ func seedInfo(t *testing.T, db *pg.DB, id int, typ tm.TmdbType, md map[string]an
 
 // insertOldLocalized writes a tmdb.localized row as it was before the names
 // column: NULL names.
-func insertOldLocalized(t *testing.T, db *pg.DB, id int, lang, title string) {
+func insertOldLocalized(t *testing.T, db *pg.DB, id int, typ tm.TmdbType, lang, title string) {
 	t.Helper()
-	if _, err := db.Exec(`INSERT INTO tmdb.localized (tmdb_id, lang, title, plot) VALUES (?, ?, ?, 'old plot')`, id, lang, title); err != nil {
+	if _, err := db.Exec(`INSERT INTO tmdb.localized (tmdb_id, type, lang, title, plot) VALUES (?, ?, ?, ?, 'old plot')`, id, typ, lang, title); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -198,14 +198,14 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 	seedInfo(t, db, 3, tm.TmdbTypeMovie, movie("tt3"))
 	seedInfo(t, db, 5, tm.TmdbTypeMovie, movie("tt5"))
 	seedInfo(t, db, 6, tm.TmdbTypeMovie, map[string]any{"title": "Movie F", "imdb_id": "tt6", "credits": map[string]any{}})
-	if _, err := tm.UpsertLocalized(ctx, db, 1, "ru", "Фильм А", "", map[string]string{"10": "Режиссёр А", "20": "Актёр А", "21": "Актёр Б"}); err != nil {
+	if _, err := tm.UpsertLocalized(ctx, db, 1, tm.TmdbTypeMovie, "ru", "Фильм А", "", map[string]string{"10": "Режиссёр А", "20": "Актёр А", "21": "Актёр Б"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tm.UpsertLocalized(ctx, db, 1, "pt-BR", "Filme A", "", map[string]string{"20": "Ator A"}); err != nil {
+	if _, err := tm.UpsertLocalized(ctx, db, 1, tm.TmdbTypeMovie, "pt-BR", "Filme A", "", map[string]string{"20": "Ator A"}); err != nil {
 		t.Fatal(err)
 	}
-	insertOldLocalized(t, db, 2, "ru", "Сериал А")
-	if _, err := tm.UpsertLocalized(ctx, db, 5, "ru", "Фильм Д", "", map[string]string{}); err != nil {
+	insertOldLocalized(t, db, 2, tm.TmdbTypeSeries, "ru", "Сериал А")
+	if _, err := tm.UpsertLocalized(ctx, db, 5, tm.TmdbTypeMovie, "ru", "Фильм Д", "", map[string]string{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -229,7 +229,9 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 			[]locKey{{id: 2, typ: tmdb.TmdbTypeTV, lang: "ru"}}},
 		{"no row: English, one refresh", "tt3", "ru", models.ContentTypeMovie, english,
 			[]locKey{{id: 3, typ: tmdb.TmdbTypeMovie, lang: "ru"}}},
-		{"tmdbN of the other type: nothing, no refresh", "tmdb3", "ru", models.ContentTypeSeries, &Credits{}, nil},
+		// tmdb3 is cached as a film; the series with that number is another
+		// title, not cached: no row (CreditsByID then resolves it), no refresh.
+		{"tmdbN of a type not cached: no row, no refresh", "tmdb3", "ru", models.ContentTypeSeries, nil, nil},
 		{"row with names '{}': fetched, English, no refresh", "tt5", "ru", models.ContentTypeMovie, english, nil},
 		{"nobody to rename: nothing read, no refresh", "tt6", "ru", models.ContentTypeMovie, &Credits{}, nil},
 	}
@@ -278,8 +280,8 @@ func TestLocalizeStoresNames(t *testing.T) {
 	for id := 1; id <= 5; id++ {
 		seedInfo(t, db, id, tm.TmdbTypeMovie, map[string]any{"title": "Movie", "imdb_id": "tt" + strconv.Itoa(id)})
 	}
-	insertOldLocalized(t, db, 2, "ru", "Старый А")
-	insertOldLocalized(t, db, 3, "ru", "Старый Б")
+	insertOldLocalized(t, db, 2, tm.TmdbTypeMovie, "ru", "Старый А")
+	insertOldLocalized(t, db, 3, tm.TmdbTypeMovie, "ru", "Старый Б")
 
 	// A miss: one call, asking for credits, and the row stored with names.
 	title, plot, err := s.Localize(ctx, "tt1", "ru")
@@ -289,7 +291,7 @@ func TestLocalizeStoresNames(t *testing.T) {
 	if calls := fake.calls(); len(calls) != 1 || calls[0] != "/3/movie/1?api_key=k&append_to_response=credits&language=ru" {
 		t.Errorf("calls %v", calls)
 	}
-	row, err := tm.GetLocalized(ctx, db, 1, "ru")
+	row, err := tm.GetLocalized(ctx, db, 1, tm.TmdbTypeMovie, "ru")
 	if err != nil || row == nil {
 		t.Fatal(row, err)
 	}
@@ -300,11 +302,11 @@ func TestLocalizeStoresNames(t *testing.T) {
 	if _, _, err := s.Localize(ctx, "tt4", "ru"); err != nil {
 		t.Fatal(err)
 	}
-	if row, err := tm.GetLocalized(ctx, db, 4, "ru"); err != nil || row == nil || row.Names == nil || len(row.Names) != 0 {
+	if row, err := tm.GetLocalized(ctx, db, 4, tm.TmdbTypeMovie, "ru"); err != nil || row == nil || row.Names == nil || len(row.Names) != 0 {
 		t.Errorf("no credits stored %+v, %v; want names '{}'", row, err)
 	}
 	// Read back from the DB, '{}' is fetched: nothing queued, no call.
-	s.locCache.Drop(locCacheKey(4, "ru"))
+	s.locCache.Drop(locCacheKey(4, tmdb.TmdbTypeMovie, "ru"))
 	if title, _, err := s.Localize(ctx, "tt4", "ru"); err != nil || title != "Фильм Б" {
 		t.Fatalf("got %q, %v", title, err)
 	}
@@ -314,7 +316,7 @@ func TestLocalizeStoresNames(t *testing.T) {
 	// The in-memory copy keeps title and plot only: Credits reads the names
 	// from the DB.
 	for _, id := range []int{1, 4} {
-		v, _ := s.locCache.Get(locCacheKey(id, "ru"), func() (*localizedText, error) {
+		v, _ := s.locCache.Get(locCacheKey(id, tmdb.TmdbTypeMovie, "ru"), func() (*localizedText, error) {
 			t.Errorf("%d: not cached", id)
 			return nil, nil
 		})
@@ -331,19 +333,19 @@ func TestLocalizeStoresNames(t *testing.T) {
 	if _, _, err := s.Localize(ctx, "tt5", "ru"); err == nil {
 		t.Error("a failed call answered")
 	}
-	if row, _ := tm.GetLocalized(ctx, db, 5, "ru"); row != nil {
+	if row, _ := tm.GetLocalized(ctx, db, 5, tm.TmdbTypeMovie, "ru"); row != nil {
 		t.Errorf("a failed call stored %+v", row)
 	}
 	fake.mu.Lock()
 	fake.fail = false
 	fake.mu.Unlock()
 	for range 2 {
-		s.locCache.Drop(locCacheKey(5, "ru"))
+		s.locCache.Drop(locCacheKey(5, tmdb.TmdbTypeMovie, "ru"))
 		if title, plot, err := s.Localize(ctx, "tt5", "ru"); err != nil || title != "" || plot != "" {
 			t.Errorf("a 404: got %q, %q, %v", title, plot, err)
 		}
 	}
-	if row, err := tm.GetLocalized(ctx, db, 5, "ru"); err != nil || row == nil || row.Title != "" || row.Plot != "" || row.Names == nil || len(row.Names) != 0 {
+	if row, err := tm.GetLocalized(ctx, db, 5, tm.TmdbTypeMovie, "ru"); err != nil || row == nil || row.Title != "" || row.Plot != "" || row.Names == nil || len(row.Names) != 0 {
 		t.Errorf("a 404 stored %+v, %v; want an empty row with names '{}'", row, err)
 	}
 	if q := queued(s); len(q) != 0 {
@@ -391,12 +393,12 @@ func TestRefreshLocalized(t *testing.T) {
 	s, db := tmdbOnPostgres(t, fake)
 	ctx := context.Background()
 	seedInfo(t, db, 2, tm.TmdbTypeSeries, map[string]any{"name": "Series", "imdb_id": "tt2"})
-	insertOldLocalized(t, db, 2, "ru", "Старый А")
+	insertOldLocalized(t, db, 2, tm.TmdbTypeSeries, "ru", "Старый А")
 	for id := 3; id <= 4; id++ {
 		seedInfo(t, db, id, tm.TmdbTypeMovie, map[string]any{"title": "Movie", "imdb_id": "tt" + strconv.Itoa(id),
 			"credits": map[string]any{"cast": []any{withID(20, person("Actor A"))}}})
 	}
-	insertOldLocalized(t, db, 4, "ru", "Старый Б")
+	insertOldLocalized(t, db, 4, tm.TmdbTypeMovie, "ru", "Старый Б")
 
 	// Cached in memory as the old row.
 	if title, _, _ := s.Localize(ctx, "tt2", "ru"); title != "Старый А" {
@@ -406,10 +408,10 @@ func TestRefreshLocalized(t *testing.T) {
 
 	// A failed call leaves the row as it was.
 	s.refreshLocalized(locKey{id: 2, typ: tmdb.TmdbTypeTV, lang: "ru"})
-	if row, _ := tm.GetLocalized(ctx, db, 2, "ru"); row.Names != nil || row.Title != "Старый А" {
+	if row, _ := tm.GetLocalized(ctx, db, 2, tm.TmdbTypeSeries, "ru"); row.Names != nil || row.Title != "Старый А" {
 		t.Errorf("after a failure: %+v", row)
 	}
-	if _, ok := s.locCache.Status(locCacheKey(2, "ru")); !ok {
+	if _, ok := s.locCache.Status(locCacheKey(2, tmdb.TmdbTypeTV, "ru")); !ok {
 		t.Error("a failure dropped the in-memory copy")
 	}
 
@@ -417,7 +419,7 @@ func TestRefreshLocalized(t *testing.T) {
 	fake.fail = false
 	fake.mu.Unlock()
 	s.refreshLocalized(locKey{id: 2, typ: tmdb.TmdbTypeTV, lang: "ru"})
-	row, err := tm.GetLocalized(ctx, db, 2, "ru")
+	row, err := tm.GetLocalized(ctx, db, 2, tm.TmdbTypeSeries, "ru")
 	if err != nil || row.Title != "Новый А" || row.Plot != "Новое описание" || row.Names["66633"] != "Винс Гиллиган" || len(row.Names) != 9 {
 		t.Errorf("after the refresh: %+v, %v", row, err)
 	}
@@ -436,7 +438,7 @@ func TestRefreshLocalized(t *testing.T) {
 		s.refreshLocalized(locKey{id: id, typ: tmdb.TmdbTypeMovie, lang: "ru"})
 	}
 	for id, want := range map[int]string{3: "", 4: "Старый Б"} {
-		if row, err := tm.GetLocalized(ctx, db, id, "ru"); err != nil || row == nil || row.Title != want || row.Names == nil || len(row.Names) != 0 {
+		if row, err := tm.GetLocalized(ctx, db, id, tm.TmdbTypeMovie, "ru"); err != nil || row == nil || row.Title != want || row.Names == nil || len(row.Names) != 0 {
 			t.Errorf("%d after a 404: %+v, %v; want title %q, names '{}'", id, row, err, want)
 		}
 		if _, err := s.Credits(ctx, "tt"+strconv.Itoa(id), models.ContentTypeMovie, "ru"); err != nil {

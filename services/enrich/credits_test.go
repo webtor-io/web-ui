@@ -7,9 +7,6 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
-
-	"github.com/webtor-io/web-ui/models"
-	tm "github.com/webtor-io/web-ui/models/tmdb"
 )
 
 func person(name string, kv ...string) map[string]any {
@@ -63,25 +60,6 @@ func TestCreditsFromMetadata(t *testing.T) {
 	for _, c := range cases {
 		if got := creditsFromMetadata(c.md, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
-		}
-	}
-}
-
-func TestOtherTitle(t *testing.T) {
-	film := &tm.Info{Type: tm.TmdbTypeMovie}
-	cases := []struct {
-		name    string
-		videoID string
-		ct      models.ContentType
-		want    bool
-	}{
-		{"tmdbN film row for a film", "tmdb7", models.ContentTypeMovie, false},
-		{"tmdbN film row for a series is another title", "tmdb7", models.ContentTypeSeries, true},
-		{"an IMDB id names one title, type hint ignored", "tt7", models.ContentTypeSeries, false},
-	}
-	for _, c := range cases {
-		if got := otherTitle(film, c.videoID, c.ct); got != c.want {
-			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
 }
