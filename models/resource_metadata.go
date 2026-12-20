@@ -99,6 +99,25 @@ func GetAllResourceIDsFromMediaInfo(ctx context.Context, db *pg.DB) ([]string, e
 	return out, nil
 }
 
+// GetAdultResourceIDs returns the hashes now classified adult. Used by
+// `enrich run --metadata-only --adult` after a parser change that can only
+// clear the flag (2026-12-20, episode titles and the CN subtitle tag):
+// 171k such rows against 1.2M media_info rows for --force.
+func GetAdultResourceIDs(ctx context.Context, db *pg.DB) ([]string, error) {
+	var rows []struct {
+		ResourceID string `pg:"resource_id"`
+	}
+	_, err := db.QueryContext(ctx, &rows, `SELECT resource_id FROM resource_metadata WHERE is_adult`)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.ResourceID
+	}
+	return out, nil
+}
+
 // UpsertResourceMetadata writes (or replaces) the row keyed by
 // resource_id. Re-running classification is idempotent — same parse
 // + same flags = same row, the trigger bumps updated_at.

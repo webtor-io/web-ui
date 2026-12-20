@@ -508,7 +508,9 @@ var fieldParsers = FieldParsers{
 // adultMatcher carries the FieldTypePorn detection regexes. Each pattern
 // is a separate regex so the matcher's "first hit wins" semantic still
 // works; only the bool flag matters — the captured content itself is
-// discarded.
+// discarded. Parse runs every pattern again when the flag is set
+// (adultOutsideReleaseTags) and takes the start of group 2 as the
+// position of the hit, so group 2 must stay the marker word itself.
 //
 // Cyrillic and CJK patterns use a non-capturing `(?:^|[^...])` prefix
 // guard instead of `\b` because Go's RE2 `\b` only recognizes ASCII
@@ -601,6 +603,8 @@ var adultMatcher = NewRegexpMatcher(
 	// Weekly skiplist mining 2026-09-07 added 做爱/做愛, 少妇/少婦, 爆乳,
 	// 美乳, 口交, 人妻 (each ≥3 rows/week, 0 FP). 偷情 was seen too but is
 	// deliberately absent — it is the CN release title of a mainstream 2004 drama.
+	// 中文字幕 does not count next to a resolution or source tag (R2 in
+	// adultOutsideReleaseTags, 2026-12-20).
 	`((无码|無碼|中文字幕|流出|探花|美穴|馒头|内射|中出|偷拍|啪啪|淫|网黄|網黃|巨乳|自慰|性爱|肉棒|耳舐め|做爱|做愛|少妇|少婦|爆乳|美乳|口交|人妻))`,
 	// Chinese / paywall-rip filename prefix: `<prefix>.<tld><sep>` —
 	// signature shape of paywall-scraped adult content from CN
@@ -796,7 +800,12 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 		return nil, err
 	}
 
+	adultBefore := tor.Adult // Map only sets fields: a caller's flag stays
 	tor.Map(ms)
+
+	if tor.Adult && !adultBefore {
+		tor.Adult = adultOutsideReleaseTags(cleanName, ms)
+	}
 
 	// Promote `[<adult-studio>]` from Website to Studio. The Website
 	// parser at line 64 is permissive — it claims ANY `[...]` prefix —
@@ -827,6 +836,74 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 	}
 
 	return tor, nil
+}
+
+// adultOutsideReleaseTags reports whether some adultMatcher hit in name
+// lies outside the two places where a mainstream release carries such
+// words (2026-12-20, docs/adult_classification.md has the numbers):
+//
+//   - R1, the episode title: a hit that starts at or after the end of the
+//     season/episode marker, when the name has one contiguous marker
+//     (S01E02, 1x05, S01.E01) and a title before it
+//     ("Show.Name.S04E17.<episode title>"). Without the title in front
+//     the words are the scene name itself ("S01E13.<scene>"), without a
+//     season it is a numbered clip. A season and an episode match apart
+//     from each other are loose hits on a date or a hash ("3 E", ".02.2026")
+//     in adult names, not a marker, and cleared a listed studio behind them.
+//   - R2, 中文字幕 ("Chinese subtitles") in a name with a resolution or
+//     source tag: the note every mainstream CN release carries. Alone or
+//     after a JAV code ("PPPD-350-中文字幕") it stays a marker, and so in
+//     a name with a scene date: "[中文字幕]<Studio>.YY.MM.DD.<names>.4k" is
+//     a scene release with CN subtitles.
+//
+// Every pattern and every occurrence is evaluated again: adultMatcher
+// records only the first pattern that matches, so for "Show Name Brazzers
+// S01E01 Stepmom" it keeps the keyword in the episode title and would
+// lose the studio in front of the marker.
+func adultOutsideReleaseTags(name string, ms Matches) bool {
+	var season, episode *Match
+	var hasRelease, hasDate bool
+	titleStart := -1
+	for _, m := range ms {
+		if m.Transient {
+			continue
+		}
+		switch m.FieldType {
+		case FieldTypeSeason:
+			season = m
+		case FieldTypeEpisode:
+			episode = m
+		case FieldTypeTitle:
+			titleStart = m.Start
+		case FieldTypeResolution, FieldTypeQuality:
+			hasRelease = true
+		case FieldTypeDate:
+			hasDate = true
+		}
+	}
+	tailFrom := len(name) + 1 // no hit starts here: R1 off
+	// SeparatorExpander has grown the season span over the separator, so
+	// a contiguous episode starts inside it or right at its end.
+	if season != nil && episode != nil &&
+		episode.Start >= season.Start && episode.Start <= season.End &&
+		titleStart >= 0 && titleStart < season.Start {
+		tailFrom = max(season.End, episode.End)
+	}
+	zhNote := hasRelease && !hasDate && strings.Contains(name, "中文字幕")
+	if tailFrom > len(name) && !zhNote {
+		return true
+	}
+	for _, re := range adultMatcher.reArr {
+		// Group 2 is the marker word in every pattern; group 1 of the
+		// Cyrillic one also holds the non-letter guard in front of it.
+		for _, ix := range re.FindAllStringSubmatchIndex(name, -1) {
+			if ix[4] >= tailFrom || (zhNote && name[ix[4]:ix[5]] == "中文字幕") {
+				continue
+			}
+			return true
+		}
+	}
+	return false
 }
 
 func GetFieldParser(fielType FieldType) *FieldParser {
