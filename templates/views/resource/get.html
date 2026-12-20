@@ -311,16 +311,25 @@
     {{ end }}
 
     {{ with .Data }}
+    {{- /* The poster's glare cap, both headers (style.css .w-hdr-poster img):
+         min(pixel, cap) per channel, rgb(230 224 214) -- each pair of
+         slopes is 255/cap then cap/255, and the first one's clamp at 1 is
+         the cap. A filter on the picture, not a `darken` layer over it:
+         the layer lit a hairline round the rounded corners (2026-12-20). */}}
+    <svg class="absolute w-0 h-0" aria-hidden="true" focusable="false"><filter id="w-hdr-cap" color-interpolation-filters="sRGB">
+        <feComponentTransfer><feFuncR type="linear" slope="1.108696"/><feFuncG type="linear" slope="1.138393"/><feFuncB type="linear" slope="1.191589"/></feComponentTransfer>
+        <feComponentTransfer><feFuncR type="linear" slope=".901961"/><feFuncG type="linear" slope=".878431"/><feFuncB type="linear" slope=".839216"/></feComponentTransfer>
+    </filter></svg>
     <!-- Torrent header card -->
     {{ if . | hasEnrichment }}
-    {{- /* Clipped across only, the glow in its own layer: the link source's info
-         panel (resource/link_source) and the library menu open past the
-         card's bottom edge. The clip is on a box inside, with the padding
-         and no radius: where either axis clips, WebKit cuts both to the
-         rounded border (iOS Safari, 2026-12-18: the library menu ended at
-         the card). */}}
+    {{- /* Clipped across only: the link source's info panel
+         (resource/link_source) and the library menu open past the card's
+         bottom edge. The clip is on a box inside, with the padding and no
+         radius: where either axis clips, WebKit cuts both to the rounded
+         border (iOS Safari, 2026-12-18: the library menu ended at the card).
+         No pink disc in the corner since the poster column (2026-12-20): one
+         accent in the card, the poster. */}}
     <div class="relative rounded-2xl mb-4 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
-        <div class="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none"><div class="absolute top-0 right-0 w-40 h-40 bg-w-pink/5 rounded-full -translate-y-1/2 translate-x-1/2"></div></div>
         <div class="overflow-x-clip p-4 sm:p-6">
         <dialog id="share-dialog" class="modal" data-link-copied-text="{{ t $.Lang "resource.linkCopied" }}">
             <div class="modal-box max-w-sm bg-w-card border border-w-line">
@@ -353,26 +362,25 @@
              and the description are grid items, placed in turn under the
              poster row (no empty row when there is no description); the status
              is order-last.
-             From sm no grid (owner, 2026-12-11: no empty space under the poster
-             on a desktop): the header is flow-root and the poster floats left,
-             140 px with 20 px right and 12 px bottom margin. The title block's
-             boxes -- the flex rows, the clamped plot, the credits lines, each a
-             formatting context of its own -- stand beside the poster when they
-             start beside it, and take the full width under it after.
-             The status and the actions are one such box (their wrapper; no box
-             on a phone, where they stay grid items): the status grows and
-             shrinks with the stream (its hint, the plan box), and as two boxes
-             the actions jumped from beside the poster to under it and back. As
-             one, where the pair starts decides -- the title block's end, which
-             only a click moves. The 12 px before it is the title block's bottom
-             padding, not a margin: a margin collapsed with the source row's
-             mb-2 (a link's status went 8 px up). The actions' bottom padding
-             and the header's -mb-3 cancel out, so a header the poster outgrows
-             ends at the poster, not 12 px under it at the end of its margin. */}}
-        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-3.5 sm:flow-root sm:-mb-3">
-            <div class="col-[1/2] row-start-1 sm:float-left sm:w-[140px] sm:mr-5 sm:mb-3 self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
-                <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
-                    <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ . | getEnrichedTitle }}</div>
+             From sm the poster is a column (owner, 2026-12-20, "Column"):
+             the title block beside it at the top, the status and the actions
+             (w-hdr-tail, one box: as two the actions jumped whenever the status
+             grew) at its bottom edge -- style.css "Resource page header". The
+             poster's width is a tier the template picks from what the title
+             block holds: w-hdr--credits, w-hdr--plot, neither. The phone's
+             grid classes are max-sm:, so no utility sets what style.css sets
+             from sm. */}}
+        {{ $plot := . | getEnrichedPlot }}{{ $cr := .Credits }}
+        {{ $credits := and $cr (or $cr.Directors $cr.Creators $cr.Cast) }}
+        <div class="w-hdr{{ if $credits }} w-hdr--credits{{ else if $plot }} w-hdr--plot{{ end }} relative grid max-sm:grid-cols-[100px_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-3.5">
+            <div class="w-hdr-poster col-[1/2] row-start-1 self-start w-full aspect-[2/3] rounded-xl overflow-hidden relative">
+                {{/* A title card until the picture paints over it, and for
+                     good when there is none (onerror below). The padding is
+                     the wrapper's: on the clamped line itself WebKit drew
+                     the next line into it, half cut (2026-12-20). */}}
+                <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 flex flex-col items-start justify-end p-2.5 sm:p-4">
+                    <span class="w-4.5 h-0.5 mb-2 rounded-full bg-w-pink/60 sm:w-6 sm:mb-2.5" aria-hidden="true"></span>
+                    <div class="font-bold text-[13px] leading-[1.22] w-full text-w-purpleL/80 break-words line-clamp-4 sm:text-[17px] sm:line-clamp-5">{{ . | getEnrichedTitle }}</div>
                 </div>
                 {{/* Same unified endpoint as the fallback header and
                      library cards — resolves IMDb → thumbnail → 404.
@@ -383,12 +391,12 @@
                 <img src="{{ getResourcePosterURL . 480 $ }}" alt="{{ . | getEnrichedTitle }}" class="absolute inset-0 w-full h-full object-cover" loading="lazy"
                      onerror="this.remove()">
                 {{ if showAdultBadge (isAdult .) $ }}
-                <div class="w-adult-badge absolute inset-0 grid place-items-center pointer-events-none" data-resource-id="{{ .Resource.ID }}">
+                <div class="w-adult-badge absolute inset-0 z-2 grid place-items-center pointer-events-none" data-resource-id="{{ .Resource.ID }}">
                     <span class="badge bg-transparent text-white/90 border-2 border-white/70 font-semibold tracking-wide backdrop-blur-sm leading-none flex items-center justify-center cursor-pointer pointer-events-auto select-none">18+</span>
                 </div>
                 {{ end }}
             </div>
-            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 [&>*:last-child]:mb-0 sm:pb-3">
+            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 [&>*:last-child]:mb-0">
                 <div class="col-[2/3] row-start-1 min-w-0 max-sm:[&>*:last-child]:mb-0 [&:last-child>*:last-child]:mb-0">
                     <div class="flex items-center gap-2">
                         <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ . | getEnrichedTitle }}">{{ . | getEnrichedTitle }}</h1>
@@ -436,8 +444,7 @@
                     </div>
                     {{ end }}
                 </div>
-                {{ $plot := . | getEnrichedPlot }}{{ $cr := .Credits }}
-                {{ if or $plot (and $cr (or $cr.Directors $cr.Creators $cr.Cast)) }}
+                {{ if or $plot $credits }}
                 {{/* The plot and the credits lines are one text block: 4px between its lines, 16px after it, as in the Discover modal. */}}
                 <div class="col-[1/-1] mb-4 space-y-1 text-sm text-w-sub leading-relaxed">
                     {{ if $plot }}
@@ -449,7 +456,7 @@
                     {{ with .Directors }}<p class="line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.director" }}:</span> {{ range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n }}{{ end }}</p>{{ end }}
                     {{ with .Creators }}<p class="line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.creator" }}:</span> {{ range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n }}{{ end }}</p>{{ end }}
                     {{ with .Cast }}
-                    {{/* The first four names, two lines at most so a phone header stays short; the photo strip opens in place (owner, 2026-10-23). A closed <details> is not rendered, so its lazy photos are not fetched until it opens. A portrait grows upward on hover (the name stays); the strip's top and side padding is that growth, so the scroll box does not clip it. No negative margin to take the side padding back (2026-12): beside the floated poster it did nothing, and under it the strip ran 8 px past the poster's edge into the card's padding -- the portraits now start 12 px in from the text in both places (docs/uikit.html §15). */}}
+                    {{/* The first four names, two lines at most so a phone header stays short; the photo strip opens in place (owner, 2026-10-23). A closed <details> is not rendered, so its lazy photos are not fetched until it opens. A portrait grows upward on hover (the name stays); the strip's top and side padding is that growth, so the scroll box does not clip it. No negative margin to take the side padding back (2026-12): beside the floated poster of the time it did nothing, and at the card's full width the strip ran 8 px past the text's edge into the card's padding -- the portraits start 12 px in from the text (docs/uikit.html §15). */}}
                     <details class="group">
                         <summary class="flex items-end gap-1 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span class="min-w-0 line-clamp-2"><span class="text-w-muted">{{ t $.Lang "resource.credits.cast" }}:</span> <span class="group-open:hidden">{{ range $i, $m := . }}{{ if lt $i 4 }}{{ if $i }}, {{ end }}{{ $m.Name }}{{ end }}{{ end }}</span></span><span class="shrink-0 text-w-cyan transition-transform group-open:rotate-90" aria-hidden="true">▸</span></summary>
                         <div class="flex gap-3 overflow-x-auto pt-4 pb-1 px-2">
@@ -469,13 +476,13 @@
                 </div>
                 {{ end }}
             </div>
-            <div class="max-sm:contents sm:flow-root sm:space-y-3">
+            <div class="w-hdr-tail max-sm:contents sm:flow-root sm:space-y-3">
                 {{ if .TorrentStatus }}
                 <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
                     {{ template "resource/status_container" $ }}
                 </div>
                 {{ end }}
-                <div class="col-[1/-1] min-w-0 sm:pb-3">
+                <div class="col-[1/-1] min-w-0">
                     <div class="flex flex-wrap items-center gap-2 max-sm:relative max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}
@@ -497,14 +504,14 @@
     </div>
     {{ else }}
     <!-- Fallback: plain torrent header card -->
-    {{- /* Clipped across only, the glow in its own layer: the link source's info
-         panel (resource/link_source) and the library menu open past the
-         card's bottom edge. The clip is on a box inside, with the padding
-         and no radius: where either axis clips, WebKit cuts both to the
-         rounded border (iOS Safari, 2026-12-18: the library menu ended at
-         the card). */}}
+    {{- /* Clipped across only: the link source's info panel
+         (resource/link_source) and the library menu open past the card's
+         bottom edge. The clip is on a box inside, with the padding and no
+         radius: where either axis clips, WebKit cuts both to the rounded
+         border (iOS Safari, 2026-12-18: the library menu ended at the card).
+         No pink disc in the corner since the poster column (2026-12-20): one
+         accent in the card, the poster. */}}
     <div class="relative rounded-2xl mb-4 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
-        <div class="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none"><div class="absolute top-0 right-0 w-40 h-40 bg-w-pink/5 rounded-full -translate-y-1/2 translate-x-1/2"></div></div>
         <div class="overflow-x-clip p-4 sm:p-6">
         <dialog id="share-dialog" class="modal" data-link-copied-text="{{ t $.Lang "resource.linkCopied" }}">
             <div class="modal-box max-w-sm bg-w-card border border-w-line">
@@ -522,27 +529,29 @@
         {{/* The same grid as the enriched header's: the status block between
              the title and the actions; on a phone the title and the source row
              beside the poster, a clip's description, the actions and the
-             status under it at full width; from sm the floated poster. */}}
-        <div class="relative grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-3.5 sm:flow-root sm:-mb-3">
+             status under it at full width; from sm the poster column, its
+             width's tier a clip's description or nothing. */}}
+        <div class="w-hdr{{ if .Resource.ClipDesc }} w-hdr--plot{{ end }} relative grid max-sm:grid-cols-[100px_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-3.5">
             <!-- Poster slot: shows the per-resource thumbnail when one
                  exists (generated during stream/download), otherwise the
                  onerror handler hides the <img> and the gradient
                  placeholder underneath shows through. Same picture as
                  the OG share preview, so a visitor arriving via a
                  shared link sees consistent artwork. -->
-            <div class="col-[1/2] row-start-1 sm:float-left sm:w-[140px] sm:mr-5 sm:mb-3 self-start w-full aspect-[2/3] rounded-xl overflow-hidden border border-w-line/30 shadow-lg relative">
-                <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 text-w-purpleL/60 flex items-center justify-center">
-                    <div class="text-center font-bold text-sm p-3 line-clamp-3 drop-shadow-sm">{{ .ShownName }}</div>
+            <div class="w-hdr-poster col-[1/2] row-start-1 self-start w-full aspect-[2/3] rounded-xl overflow-hidden relative">
+                <div class="absolute inset-0 bg-gradient-to-br from-w-purple/20 via-w-pink/10 to-w-cyan/15 flex flex-col items-start justify-end p-2.5 sm:p-4">
+                    <span class="w-4.5 h-0.5 mb-2 rounded-full bg-w-pink/60 sm:w-6 sm:mb-2.5" aria-hidden="true"></span>
+                    <div class="font-bold text-[13px] leading-[1.22] w-full text-w-purpleL/80 break-words line-clamp-4 sm:text-[17px] sm:line-clamp-5">{{ .ShownName }}</div>
                 </div>
                 <img src="{{ getResourcePosterURL . 480 $ }}" alt="{{ .ShownName }}" class="absolute inset-0 w-full h-full object-cover" loading="lazy"
                      onerror="this.remove()">
                 {{ if showAdultBadge (isAdult .) $ }}
-                <div class="w-adult-badge absolute inset-0 grid place-items-center pointer-events-none" data-resource-id="{{ .Resource.ID }}">
+                <div class="w-adult-badge absolute inset-0 z-2 grid place-items-center pointer-events-none" data-resource-id="{{ .Resource.ID }}">
                     <span class="badge bg-transparent text-white/90 border-2 border-white/70 font-semibold tracking-wide backdrop-blur-sm leading-none flex items-center justify-center cursor-pointer pointer-events-auto select-none">18+</span>
                 </div>
                 {{ end }}
             </div>
-            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0 sm:pb-3">
+            <div class="max-sm:contents col-[2/3] row-start-1 min-w-0">
                 <div class="col-[2/3] row-start-1 min-w-0">
                     <div class="flex items-center gap-2">
                         <h1 class="text-[clamp(1.5rem,3.5vw,2rem)] font-bold tracking-tight leading-snug break-words line-clamp-2 max-sm:line-clamp-3 text-balance" title="{{ .ShownName }}">{{ .ShownName }}</h1>
@@ -560,13 +569,13 @@
                 {{- /* A clip's post description: the author's text, escaped, no links made of its addresses; its own line breaks, clamped as the plot is (resource/get.js). */}}
                 {{ with .Resource.ClipDesc }}<p data-plot-clamp class="col-[1/-1] text-sm text-w-sub leading-relaxed whitespace-pre-line overflow-hidden max-h-[4.875em]">{{ . }}</p>{{ end }}
             </div>
-            <div class="max-sm:contents sm:flow-root sm:space-y-3">
+            <div class="w-hdr-tail max-sm:contents sm:flow-root sm:space-y-3">
                 {{ if .TorrentStatus }}
                 <div class="col-[1/-1] max-sm:order-last min-w-0 pt-3 border-t border-white/[.06] sm:pt-0 sm:border-t-0">
                     {{ template "resource/status_container" $ }}
                 </div>
                 {{ end }}
-                <div class="col-[1/-1] min-w-0 sm:pb-3">
+                <div class="col-[1/-1] min-w-0">
                     <div class="flex flex-wrap items-center gap-2 max-sm:relative max-sm:[&_.btn]:min-h-11">
                         {{- /* A link's pledge needs LINK_VAULT; a link no copy is made of says why instead (vault.LinkRefusal, url-import Э3). */}}
                         {{- if or (not .Resource.Link) linkVaultEnabled }}

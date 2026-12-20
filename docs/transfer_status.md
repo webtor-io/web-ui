@@ -151,10 +151,14 @@ sweep of every chain state in all 12 languages (2026-12) for the width at
 which every node's name and value and every segment's speed show whole — a
 note may give way with its ellipsis, as it always could — found 621px the
 longest before the rename (es, "missing" with three-digit peers) and 685px
-after it (es; pt 682, fr 673, de 664, en 656). The column beside a desktop's
-floated poster is 690px: the full chain stays there. Narrower blocks between
-685 and 670 (a 768px tablet's card under the poster, 672px) get the compact
-chain now. Notes are not part of the measure: with them whole "missing"
+after it (es; pt 682, fr 673, de 664, en 656). Beside a desktop's poster
+column (owner, 2026-12-20, docs/uikit.html "Resource Page Header"), at the
+card's full 900px (a 948px viewport and up), the block is 630px next to a
+film's credits, 670 next to a description alone and 698 next to a bare
+poster, so the card shows the compact chain in the first two; the sticky
+bar, 900px there, keeps the full one. Below 960px a film's credits put the
+block under both columns at the card's width: the full chain from a ~783px
+viewport. Notes are not part of the measure: with them whole "missing"
 needs 800–930px in every language, before the rename too.
 
 A link nothing moves for (`idle_torrent` of a link) shows "Idle"
