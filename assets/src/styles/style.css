@@ -44,6 +44,102 @@ html {
   @apply bg-base-300/50 border border-w-line rounded-2xl p-4 sm:p-6 mb-6;
 }
 
+/* ===== Resource page header: the poster (views/resource/get.html) =====
+   Both headers, the enriched one and the plain one. The phone keeps the
+   2026-12-11 layout (the template's max-sm: grid classes); nothing here sets
+   a property a utility on the same element sets, so no rule depends on the
+   unlayered-over-utilities order.
+
+   The poster is seated, not pasted on: a soft shadow in the page's navy and
+   no border. A glare cap on the picture: the template's #w-hdr-cap filter
+   keeps min(pixel, cap) per channel, so a near-white poster lands on warm
+   paper instead of glowing like a lightbox and a dark one is untouched
+   (multiply took 9-15% off every poster, owner review 2026-12-20). A filter
+   on the <img>, not a `darken` layer over it: inside the poster's isolated
+   group the layer showed its own pale colour wherever the rounded clip left
+   the picture partly transparent -- a light hairline round the corners, up
+   to +42 luma in WebKit (review, 2026-12-20). isolation keeps the seat
+   shade's z-index inside the poster: unisolated it joined the page's
+   stacking context, level with the library menu. The 18+ badge is z-2,
+   above it. */
+.w-hdr-poster {
+  isolation: isolate;
+  box-shadow:
+    0 1px 2px rgb(4 6 14 / .55),
+    0 8px 14px -6px rgb(4 6 14 / .55),
+    0 22px 36px -14px rgb(4 6 14 / .7);
+}
+.w-hdr-poster img {
+  filter: url(#w-hdr-cap);
+}
+/* A seat shade toward the card at the bottom edge. */
+.w-hdr-poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgb(11 15 26 / .05) 0%, rgb(11 15 26 / 0) 25%,
+    rgb(11 15 26 / 0) 70%, rgb(11 15 26 / .18) 100%);
+}
+
+/* From sm the poster is a column (owner, 2026-12-20, "Column"): the title
+   block beside it at the top, the status and the actions (.w-hdr-tail) on
+   its bottom edge -- the grid's 1fr row takes what the poster is taller
+   by -- so neither leaves an empty strip under it. No hairline over the
+   pair: the status block draws its own under its badge, and two striped
+   the badge. 12px before it, as under the floated poster before. Its
+   width is a tier the template picks from what stands beside it (one
+   poster size has holes either way: 64-305px of text measured): credits
+   192px, a description only 152px, neither (no plot and no credits: a bare
+   torrent, a link, a title with neither) 124px. Its height
+   is always its width's 2:3, never the text's: stretched with the text,
+   opening the cast strip re-cropped it live. Where the text is the taller
+   the actions follow the text, a strip under the poster. */
+@media (width >= 40rem) {
+  .w-hdr {
+    --w-hdr-poster: 124px;
+    grid-template-columns: var(--w-hdr-poster) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    column-gap: 28px;
+  }
+  .w-hdr--plot {
+    --w-hdr-poster: 152px;
+  }
+  .w-hdr--credits {
+    --w-hdr-poster: 192px;
+  }
+  .w-hdr-poster {
+    grid-row-end: 3;
+  }
+  .w-hdr-tail {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 12px;
+  }
+}
+/* Below 960px a film's credits make the text column too narrow for the
+   tail beside a 192px poster: the actions wrapped to two rows and the
+   tail ran 82-150px under the poster (640-768px, review 2026-12-20). There
+   the credits tier takes the 152px poster and the tail goes under both
+   columns, as under the floated poster before: the card 4-8px taller than
+   that one's at 640-900 (388 against 380-384), a long text's the same
+   height, the actions one row, the status the card's width. min/max-width,
+   not a range: the build wrote `width < 60rem` as a Level 4 `not (...)`
+   inside the condition, and iOS 15 is in browserslist. */
+@media (min-width: 40rem) and (max-width: 59.98rem) {
+  .w-hdr--credits {
+    --w-hdr-poster: 152px;
+  }
+  .w-hdr--credits .w-hdr-poster {
+    grid-row-end: 2;
+  }
+  .w-hdr--credits .w-hdr-tail {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ===== Transfer status (resource page): swarm ▸ cache ▸ you =====
    Where the viewer's bytes come from and what caps them: the chain while
    something moves (only who takes part), the old badge while nothing does,
@@ -1019,8 +1115,12 @@ body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[d
    "Torrent cache": 621 before it, the longest 685 es, 682 pt, 673 fr, 664
    de). It was 670 (665 needed, 2026-09-25); at the older 600 the chain ran up
    to 64px past its row, the viewer's node cut off by the card or past the
-   sticky bar's edge. The block beside a desktop's floated poster is 690px:
-   still the full chain. */
+   sticky bar's edge. Beside a desktop's poster column (2026-12-20), at the
+   card's full 900px (a 948px viewport and up), the block is 630, 670 or
+   698px by the poster's tier (credits, a description, neither): the compact
+   chain beside the first two, in the card only -- the sticky bar is 900px
+   there, the full chain. Below 960px a film's credits put the block under
+   both columns, the card's width (the full chain from a ~783px viewport). */
 @container (max-width: 684px) {
   .tx-chain {
     align-items: flex-start;
