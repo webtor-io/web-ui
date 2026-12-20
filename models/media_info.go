@@ -100,14 +100,28 @@ func TryInsertOrLockMediaInfo(ctx context.Context, db *pg.DB, resourceID string,
 
 	var existing MediaInfo
 
+	// A row older than expire is taken again unless it is NoMedia or Error
+	// (2026-12-20):
+	//   - Done: the daily refresh.
+	//   - Processing: its updated_at is the run's start (the column default on
+	//     insert, the trigger on the claim below), and nothing writes the row
+	//     during a run, so one older than expire is a run that died (pod
+	//     replaced, OOM, a deadline or panic before the final write). Web runs
+	//     end at 30 min; the longest CLI run seen took 24 min. Until then the
+	//     fresh updated_at alone keeps a second claimant out: the row lock
+	//     below lasts only this transaction.
+	//   - Forbidden: a lifted ban or stoplisting sends no event, so it is
+	//     retried like Done. While the ban holds the run stops at rest-api's
+	//     403 on the listing, before any mapper.
+	// Error waits for enrich run --force-error (docs/ai_enrichment.md):
+	// usually every mapper and the AI fallback failed, and an automatic retry
+	// would pay for them again each day.
 	err = tx.Model(&existing).
 		Context(ctx).
 		Where("resource_id = ?", resourceID).
 		Where("status NOT IN (?)", pg.In([]int16{
-			int16(MediaInfoStatusProcessing),
 			int16(MediaInfoStatusNoMedia),
 			int16(MediaInfoStatusError),
-			int16(MediaInfoStatusForbidden),
 		})).
 		Where("updated_at < now() - INTERVAL ?", fmt.Sprintf("%d seconds", int(expire.Seconds()))).
 		For("UPDATE SKIP LOCKED").

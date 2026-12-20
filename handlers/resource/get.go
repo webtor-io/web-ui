@@ -556,7 +556,7 @@ func (s *Handler) keepUpload(ctx context.Context, db *pg.DB, args *GetArgs, res 
 			close(done)
 		}()
 		// Not the request's context: a run cut at the page's deadline would
-		// leave the row Processing, and no later call takes such a row.
+		// leave the row Processing, and no call takes such a row for a day.
 		ectx, cancel := context.WithTimeout(context.Background(), uploadEnrichTimeout)
 		defer cancel()
 		if err := s.enricher.Enrich(ectx, args.ID, false, ""); err != nil {

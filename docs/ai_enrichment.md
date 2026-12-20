@@ -115,10 +115,10 @@ The pivot to candidates lifts the cutoff barrier entirely. Claude's job becomes 
 
 Earlier iterations stored every AI outcome in `public.ai_enrich_resolution`. We dropped it because the table didn't carry its weight:
 
-- **`TryInsertOrLockMediaInfo` already gates re-runs.** A `Status=Done/NoMedia/Error/Forbidden` resource is filtered out before `mapMetadata` is even called, so without `--force` Claude is never re-asked.
+- **`TryInsertOrLockMediaInfo` already gates re-runs.** A `Status=NoMedia/Error` resource is filtered out before `mapMetadata` is even called, so without `--force` (`--force-error` for Error) Claude is never re-asked for it. `Done`, `Forbidden` and `Processing` rows are taken again once their `updated_at` is a day old: the daily refresh, a lifted ban (no event announces one; while the ban holds the run stops at rest-api's 403 before any mapper), and a run that died before its final write.
 - **`--force` should re-ask Claude.** The whole point of force is "ignore caches and re-fetch". A negative-cache row that says "Claude said no last time" defeats this — a film that wasn't on TMDB last week might be there today, and the user invoking `--force` expects a fresh round-trip.
 - **TMDB.query and KPU.query already cache the per-(title, year) miss/hit.** Once Claude's `"Медный кит"` candidate hits TMDB and resolves to `tt9000005`, that result lands in `tmdb.query` automatically. The next torrent with the same parsed title pays one Haiku call (memoised in `ai_enrich.query`) and zero TMDB API calls, because the candidate-search piggy-backs on the existing cache.
-- **Race protection lives in `media_info`'s `FOR UPDATE SKIP LOCKED`.** Two parallel enrichers on the same hash never both reach AI.
+- **Race protection lives in `media_info`.** The claim takes the row `FOR UPDATE SKIP LOCKED`, but that lock lasts only the claim's transaction; for the run itself a second claimant is kept out by the claimed row's fresh `updated_at` (set on insert and by the trigger on the claim, untouched until the final write) for the 24 h `expire` Enrich passes. Web runs end at 30 min and the longest CLI run seen took 24 min, so two parallel enrichers on the same hash never both reach AI. `--force` on an existing row skips the claim and is not covered.
 
 What we'd lose in audit (which model resolved which torrent) is recoverable from logs.
 

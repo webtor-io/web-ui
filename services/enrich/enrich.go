@@ -1013,8 +1013,9 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 
 	// A clip's name is its post's title, never a film's: classified above, it
 	// goes to no mapper and no AI. Asked after the classification: a failed
-	// lookup ends in an Error row, not enriched again without force, and
-	// must not leave the link unblurred for good.
+	// lookup ends in an Error row, not enriched again without force (a 403 in
+	// a Forbidden one, taken again a day later), and must not leave the link
+	// unblurred for good.
 	if links.Is(hash) {
 		r, err := s.api.LookupResource(ctx, api.InternalClaims(), hash)
 		if err != nil {
@@ -1410,14 +1411,20 @@ func (s *Enricher) Enrich(ctx context.Context, hash string, force bool, hintVide
 
 	mt, err := s.enrichMediaInfo(ctx, db, hash, force, hintVideoID)
 	if err != nil {
-		if strings.Contains(err.Error(), "PermissionDenied") {
+		// rest-api answers a banned or stoplisted hash with a 403, which the
+		// client reads as api.ErrForbidden and drops the body: the
+		// "PermissionDenied" text matched here before never arrives with it,
+		// and such rows landed as Error (2026-12-20). A ban is a decision, not
+		// a failure: Warn, as services/job logs it.
+		if errors.Is(err, api.ErrForbidden) {
 			mi.Status = int16(models.MediaInfoStatusForbidden)
+			log.WithError(err).Warn("failed to enrich media info")
 		} else {
 			errStr := err.Error()
 			mi.Error = &errStr
 			mi.Status = int16(models.MediaInfoStatusError)
+			log.WithError(err).Error("failed to enrich media info")
 		}
-		log.WithError(err).Error("failed to enrich media info")
 	} else if mt == nil {
 		mi.Status = int16(models.MediaInfoStatusNoMedia)
 	} else {
