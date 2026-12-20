@@ -15,6 +15,8 @@ package poster_resolver
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"image"
 	"io"
 	"net/http"
@@ -108,9 +110,15 @@ func Resolve(ctx context.Context, db *pg.DB, thumb *thumbnail.Service, cl *http.
 }
 
 func posterSource(kind SourceKind, videoID, posterURL string, cl *http.Client) *Source {
+	sum := sha256.Sum256([]byte(posterURL))
 	return &Source{
-		Kind:    kind,
-		CacheID: string(kind) + "-" + videoID,
+		Kind: kind,
+		// The poster URL is in the key: the provider changes a title's main
+		// poster, the metadata follows, and a key of the video id alone kept
+		// each width as first rendered, so widths drawn before and after the
+		// change showed different posters (2026-12-20, a series' library card
+		// and its page).
+		CacheID: fmt.Sprintf("%s-%s-%x", kind, videoID, sum[:8]),
 		Fetch: func(ctx context.Context) (image.Image, error) {
 			req, err := http.NewRequestWithContext(ctx, "GET", posterURL, nil)
 			if err != nil {

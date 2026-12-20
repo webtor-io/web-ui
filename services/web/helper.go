@@ -1,6 +1,7 @@
 package web
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -838,16 +839,23 @@ func (s *Helper) PosterURL(resourceID string, width int, isAdult bool, ctx *Cont
 	return PosterURL(resourceID, width, isAdult, ctx)
 }
 
-// WithPosterVersion adds the matched title's video id to a /lib/poster/ URL.
-// The picture follows the resource's match, but the URL names the resource
-// and is cached for a day (browsers, and Cloudflare, whose key has the
-// query): a re-enrichment that matched another title left the old poster up
-// for that day. Without a match there is nothing to add.
-func WithPosterVersion(u, videoID string) string {
+// WithPosterVersion adds the matched title's video id, and a digest of its
+// poster URL, to a /lib/poster/ URL. The picture follows the resource's match
+// and the title's current poster, but the URL names the resource and is
+// cached for a day (browsers, and Cloudflare, whose key has the query): a
+// re-enrichment that matched another title, or a provider that changed the
+// title's poster, left the old picture up for that day. Without a match there
+// is nothing to add.
+func WithPosterVersion(u, videoID, posterURL string) string {
 	if u == "" || videoID == "" {
 		return u
 	}
-	return u + "?v=" + url.QueryEscape(videoID)
+	v := videoID
+	if posterURL != "" {
+		sum := sha256.Sum256([]byte(posterURL))
+		v += fmt.Sprintf("-%x", sum[:4])
+	}
+	return u + "?v=" + url.QueryEscape(v)
 }
 
 // PersonPhotoWidth is the cast photo the strip draws: a 72×108 portrait at 2x.
