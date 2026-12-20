@@ -361,9 +361,12 @@ var fieldParsers = FieldParsers{
 	// Both word forms are anchored to the start of the segment: the gap
 	// they close is the folder, and mid-name the word is as often a title
 	// ("Quiet Season 2 (2008)" parsed as the show "Quiet", season 2).
+	// The `x` of the "01x05" form needs the episode digit after it: the
+	// Russian audio-track count "2xRus" / "3xUkr" is a digit and an `x`
+	// too, and read as season 2 it turned a film into a series.
 	{FieldTypeSeason, NewRegexpMatcher(
 		`(?i)\b(s(\d{1,2})\s*[-–—]\s*s\d{1,2})\b`,
-		`(?i)(s?([0-9]{1,2}))[ex]`,
+		`(?i)(s?([0-9]{1,2}))(?:e|x[0-9])`,
 		`(?i)(s?([0-9]{1,2}))\se`,
 		`(?i)\b(s([0-9]{1,2}))\b`,
 		`(?i)^\s*(season[\s._-]*([0-9]{1,2}))\b`,

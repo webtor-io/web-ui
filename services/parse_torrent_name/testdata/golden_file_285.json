@@ -1,0 +1,11 @@
+{
+  "input": "Quiet.Harbor.Days.1997.1080p.BluRay.2xRus.Eng.HDCLUB.mkv",
+  "want": {
+    "title": "Quiet Harbor Days",
+    "year": 1997,
+    "resolution": "1080p",
+    "quality": "BluRay",
+    "container": "mkv",
+    "extra": "2xRus Eng HDCLUB"
+  }
+}
