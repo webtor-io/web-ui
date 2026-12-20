@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-pg/migrations/v8"
+	"github.com/go-pg/pg/v10"
 	"github.com/webtor-io/web-ui/models/pgtest"
 )
 
@@ -103,4 +104,66 @@ func giveUpOnALock(t *testing.T, version int64, blocker string) {
 	if _, _, err := col.Run(db, "up", target); err != nil {
 		t.Errorf("up to %d without the blocker: %v", version, err)
 	}
+}
+
+// Migrations 83 and 84 rebuild the primary keys of tmdb.info, which the hash
+// page reads, and tmdb.localized. They give up on a reader the same way.
+func TestTmdbKeysGiveUpOnALock(t *testing.T) {
+	giveUpOnALock(t, 83, "SELECT 1 FROM tmdb.info LIMIT 1")
+	giveUpOnALock(t, 84, "SELECT 1 FROM tmdb.localized LIMIT 1")
+}
+
+// Migration 84 types the stored localized rows from tmdb.info and drops the
+// rows of a number some cached search reads as the other type; the downs
+// keep the row written last of a number both types hold.
+func TestTmdbKeysData(t *testing.T) {
+	db := pgtest.Empty(t)
+	col := migrations.NewCollection()
+	PopulateTorrentSizeBytes(col, nil)
+	PopulateUserTiers(col, nil)
+	if err := col.DiscoverSQLMigrations("."); err != nil {
+		t.Fatal(err)
+	}
+	run := func(a ...string) {
+		t.Helper()
+		if _, _, err := col.Run(db, a...); err != nil {
+			t.Fatalf("%v: %v", a, err)
+		}
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := func(q string) string {
+		t.Helper()
+		var s string
+		if _, err := db.QueryOne(pg.Scan(&s), `SELECT coalesce(string_agg(r, ' ' ORDER BY r), '') FROM (`+q+`) x(r)`); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	run("init")
+	run("up", "82")
+	// 1 a film, 2 a series, 3 a film some series search was cached for (its
+	// series row overwritten by the film).
+	exec(`INSERT INTO tmdb.info (tmdb_id, title, type, metadata) VALUES (1, 'f', 1, '{}'), (2, 's', 2, '{}'), (3, 'f', 1, '{}')`)
+	exec(`INSERT INTO tmdb.query (title, type, tmdb_id) VALUES ('f', 1, 1), ('s', 2, 2), ('x', 2, 3)`)
+	exec(`INSERT INTO tmdb.localized (tmdb_id, lang, title) VALUES (1, 'ru', 'ф'), (2, 'ru', 'с'), (3, 'ru', '?')`)
+	run("up", "84")
+	if got := rows(`SELECT tmdb_id || ':' || type FROM tmdb.localized`); got != "1:1 2:2" {
+		t.Errorf("localized after up: %q, want 1:1 2:2", got)
+	}
+	exec(`INSERT INTO tmdb.info (tmdb_id, title, type, metadata, updated_at) VALUES (1, 's', 2, '{}', now() + interval '1 hour')`)
+	exec(`INSERT INTO tmdb.localized (tmdb_id, type, lang, title, updated_at) VALUES (2, 1, 'ru', 'ф', now() - interval '1 hour')`)
+	run("down")
+	run("down")
+	if got := rows(`SELECT tmdb_id || ':' || type FROM tmdb.info`); got != "1:2 2:2 3:1" {
+		t.Errorf("info after down: %q, want 1:2 2:2 3:1", got)
+	}
+	if got := rows(`SELECT tmdb_id || ':' || title FROM tmdb.localized`); got != "1:ф 2:с" {
+		t.Errorf("localized after down: %q, want 1:ф 2:с", got)
+	}
+	run("up", "84")
 }

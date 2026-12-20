@@ -18,23 +18,24 @@ const (
 type Info struct {
 	tableName struct{} `pg:"tmdb.info"`
 
+	// TMDB numbers films and series independently: a row is the pair.
 	TmdbID    int            `pg:"tmdb_id,pk"`
+	Type      TmdbType       `pg:"type,pk"`
 	ImdbID    *string        `pg:"imdb_id"`
 	Title     string         `pg:"title,notnull"`
 	Year      *int16         `pg:"year"`
-	Type      TmdbType       `pg:"type,notnull"`
 	Metadata  map[string]any `pg:"metadata,type:jsonb"`
 	CreatedAt time.Time      `pg:"created_at,default:now()"`
 	UpdatedAt time.Time      `pg:"updated_at,default:now()"`
 }
 
-func GetInfoByID(ctx context.Context, db *pg.DB, tmdbID int) (*Info, error) {
+func GetInfoByID(ctx context.Context, db *pg.DB, tmdbID int, tmdbType TmdbType) (*Info, error) {
 	var info Info
 
 	err := db.Model(&info).
 		Context(ctx).
 		Where("tmdb_id = ?", tmdbID).
-		Limit(1).
+		Where("type = ?", tmdbType).
 		Select()
 
 	if errors.Is(err, pg.ErrNoRows) {
@@ -84,16 +85,14 @@ func UpsertInfo(ctx context.Context, db *pg.DB, tmdbID int, tmdbType TmdbType, m
 		Metadata: metadata,
 	}
 
-	// imdb_id keeps the stored value when a re-fetch of the same title
-	// carries none: TV details never do, and ensureByTmdbID adds it only when
-	// the follow-up external_ids call succeeds, so a failed external_ids must
-	// not erase a known id. Only for the same type: tmdb_id numbers films and
-	// series independently, and a row taken over by the other type is another
-	// title, whose IMDB id the old one is not.
+	// imdb_id keeps the stored value when a re-fetch carries none: TV
+	// details never do, and ensureByTmdbID adds it only when the follow-up
+	// external_ids call succeeds, so a failed external_ids must not erase a
+	// known id.
 	_, err := db.Model(m).
 		Context(ctx).
-		OnConflict("(tmdb_id) DO UPDATE").
-		Set("type = EXCLUDED.type, metadata = EXCLUDED.metadata, title = EXCLUDED.title, year = EXCLUDED.year, imdb_id = CASE WHEN info.type = EXCLUDED.type THEN COALESCE(EXCLUDED.imdb_id, info.imdb_id) ELSE EXCLUDED.imdb_id END").
+		OnConflict("(tmdb_id, type) DO UPDATE").
+		Set("metadata = EXCLUDED.metadata, title = EXCLUDED.title, year = EXCLUDED.year, imdb_id = COALESCE(EXCLUDED.imdb_id, info.imdb_id)").
 		Insert()
 
 	return m, err
@@ -119,9 +118,9 @@ func ListWithoutCredits(ctx context.Context, db *pg.DB, before time.Time, limit 
 // MarkNoCredits records an empty credits block on a row TMDB no longer
 // has details for (a deleted entry answers 404); the write also moves its
 // updated_at past any cutoff, so ListWithoutCredits stops returning it.
-func MarkNoCredits(ctx context.Context, db *pg.DB, tmdbID int) error {
+func MarkNoCredits(ctx context.Context, db *pg.DB, tmdbID int, tmdbType TmdbType) error {
 	_, err := db.ExecContext(ctx,
-		`UPDATE tmdb.info SET metadata = metadata || '{"credits": {}}'::jsonb WHERE tmdb_id = ?`, tmdbID)
+		`UPDATE tmdb.info SET metadata = metadata || '{"credits": {}}'::jsonb WHERE tmdb_id = ? AND type = ?`, tmdbID, tmdbType)
 	return err
 }
 

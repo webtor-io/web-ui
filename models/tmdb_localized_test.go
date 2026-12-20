@@ -18,14 +18,14 @@ func TestTmdbLocalizedNamesSQL(t *testing.T) {
 	stored := func(id int) *string {
 		t.Helper()
 		var v *string
-		if _, err := db.QueryOneContext(ctx, pg.Scan(&v), `SELECT names::text FROM tmdb.localized WHERE tmdb_id = ? AND lang = 'ru'`, id); err != nil {
+		if _, err := db.QueryOneContext(ctx, pg.Scan(&v), `SELECT names::text FROM tmdb.localized WHERE tmdb_id = ? AND type = 1 AND lang = 'ru'`, id); err != nil {
 			t.Fatal(err)
 		}
 		return v
 	}
 	read := func(id int) map[string]string {
 		t.Helper()
-		loc, err := tm.GetLocalized(ctx, db, id, "ru")
+		loc, err := tm.GetLocalized(ctx, db, id, tm.TmdbTypeMovie, "ru")
 		if err != nil || loc == nil {
 			t.Fatalf("GetLocalized(%d): %+v, %v", id, loc, err)
 		}
@@ -33,13 +33,13 @@ func TestTmdbLocalizedNamesSQL(t *testing.T) {
 	}
 	upsert := func(id int, names map[string]string) {
 		t.Helper()
-		if _, err := tm.UpsertLocalized(ctx, db, id, "ru", "Название", "Описание", names); err != nil {
+		if _, err := tm.UpsertLocalized(ctx, db, id, tm.TmdbTypeMovie, "ru", "Название", "Описание", names); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	// A row written before the column existed.
-	if _, err := db.ExecContext(ctx, `INSERT INTO tmdb.localized (tmdb_id, lang, title) VALUES (1, 'ru', 'Название')`); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO tmdb.localized (tmdb_id, type, lang, title) VALUES (1, 1, 'ru', 'Название')`); err != nil {
 		t.Fatal(err)
 	}
 	if v := stored(1); v != nil {
@@ -61,6 +61,24 @@ func TestTmdbLocalizedNamesSQL(t *testing.T) {
 	upsert(1, want)
 	if n := read(1); !reflect.DeepEqual(n, want) {
 		t.Errorf("names read back as %#v", n)
+	}
+
+	// The series with the same number is another title: its own row, and
+	// the film's stays.
+	if _, err := tm.UpsertLocalized(ctx, db, 1, tm.TmdbTypeSeries, "ru", "Сериал", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if loc, err := tm.GetLocalized(ctx, db, 1, tm.TmdbTypeSeries, "ru"); err != nil || loc == nil || loc.Title != "Сериал" {
+		t.Errorf("the series' row: %+v, %v", loc, err)
+	}
+	if n := read(1); !reflect.DeepEqual(n, want) {
+		t.Errorf("the series' upsert changed the film's row: %#v", n)
+	}
+	if err := tm.MarkLocalizedEmpty(ctx, db, 1, tm.TmdbTypeSeries, "pl"); err != nil {
+		t.Fatal(err)
+	}
+	if loc, _ := tm.GetLocalized(ctx, db, 1, tm.TmdbTypeMovie, "pl"); loc != nil {
+		t.Errorf("the series' empty mark made a film row: %+v", loc)
 	}
 
 	// nil is NULL on the way in too.

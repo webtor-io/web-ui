@@ -146,12 +146,20 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 		if q.TmdbID == nil {
 			return nil, nil
 		}
-		mi, err := tm.GetInfoByID(ctx, db, *q.TmdbID)
+		mi, err := tm.GetInfoByID(ctx, db, *q.TmdbID, ttype)
 		if err != nil {
 			return nil, err
 		}
 		if mi == nil {
-			return nil, nil
+			// Before tmdb.info keyed on the type too, a fetch of the other
+			// type with this number overwrote the row: fetched again.
+			mi, err = s.ensureByTmdbID(ctx, db, *q.TmdbID, ttype, searchType)
+			if err != nil {
+				return nil, err
+			}
+			if mi == nil {
+				return nil, nil
+			}
 		}
 		// Re-validate cached matches against the current title guard.
 		// Rows cached before the guard existed ("01" → "0187 Comet") must
@@ -336,21 +344,21 @@ func (s *TMDB) MapByID(ctx context.Context, videoID string, ct models.ContentTyp
 		return nil, nil
 	}
 
+	ttype := tm.TmdbTypeMovie
+	searchType := tmdb.TmdbTypeMovie
+	if ct == models.ContentTypeSeries {
+		ttype = tm.TmdbTypeSeries
+		searchType = tmdb.TmdbTypeTV
+	}
+
 	if !force {
-		mi, err := tm.GetInfoByID(ctx, db, tmdbID)
+		mi, err := tm.GetInfoByID(ctx, db, tmdbID, ttype)
 		if err != nil {
 			return nil, err
 		}
 		if mi != nil {
 			return s.makeVideoMetadata(mi), nil
 		}
-	}
-
-	ttype := tm.TmdbTypeMovie
-	searchType := tmdb.TmdbTypeMovie
-	if ct == models.ContentTypeSeries {
-		ttype = tm.TmdbTypeSeries
-		searchType = tmdb.TmdbTypeTV
 	}
 
 	info, err := s.ensureByTmdbID(ctx, db, tmdbID, ttype, searchType)
@@ -419,7 +427,7 @@ func (s *TMDB) RefreshPopular(ctx context.Context, releaseDateGte string, limit 
 			seen++
 
 			if !force {
-				existing, err := tm.GetInfoByID(ctx, db, r.ID)
+				existing, err := tm.GetInfoByID(ctx, db, r.ID, tm.TmdbTypeMovie)
 				if err != nil {
 					log.WithError(err).WithField("tmdb_id", r.ID).Warn("popular: db check failed")
 					continue
@@ -470,7 +478,7 @@ func (s *TMDB) Localize(ctx context.Context, videoID string, lang string) (strin
 
 	tl := tmdbLang(lang)
 
-	text, err := s.locCache.Get(locCacheKey(tmdbID, tl), func() (*localizedText, error) {
+	text, err := s.locCache.Get(locCacheKey(tmdbID, tmdbType, tl), func() (*localizedText, error) {
 		t, err := s.localizeFromDBOrAPI(ctx, tmdbID, tmdbType, tl)
 		if t != nil {
 			t.Names = nil // stored by now; Credits reads names from the DB, the cache keeps title and plot
@@ -486,8 +494,16 @@ func (s *TMDB) Localize(ctx context.Context, videoID string, lang string) (strin
 	return text.Title, text.Plot, nil
 }
 
-func locCacheKey(tmdbID int, lang string) string {
-	return fmt.Sprintf("%d:%s", tmdbID, lang)
+func locCacheKey(tmdbID int, tmdbType tmdb.TmdbType, lang string) string {
+	return fmt.Sprintf("%d:%s:%s", tmdbID, tmdbType, lang)
+}
+
+// infoType is the tmdb.info type of an API namespace.
+func infoType(t tmdb.TmdbType) tm.TmdbType {
+	if t == tmdb.TmdbTypeTV {
+		return tm.TmdbTypeSeries
+	}
+	return tm.TmdbTypeMovie
 }
 
 func (s *TMDB) resolveLocalizeIDs(ctx context.Context, videoID string) (int, tmdb.TmdbType, error) {
@@ -500,12 +516,15 @@ func (s *TMDB) resolveLocalizeIDs(ctx context.Context, videoID string) (int, tmd
 		if db != nil {
 			// A failed read must not guess "movie": a series asked for as a
 			// movie answers 404, and that is now stored as a permanent empty
-			// row for (id, lang).
-			info, err := tm.GetInfoByID(ctx, db, id)
+			// row for (id, type, lang).
+			// ponytail: no content type here, so a number cached as both a
+			// film and a series reads as the series; pass the type through
+			// Localize and Reviews if such a tmdbN id ever shows.
+			info, err := tm.GetInfoByID(ctx, db, id, tm.TmdbTypeSeries)
 			if err != nil {
 				return 0, "", err
 			}
-			if info != nil && info.Type == tm.TmdbTypeSeries {
+			if info != nil {
 				return id, tmdb.TmdbTypeTV, nil
 			}
 		}
@@ -545,7 +564,7 @@ func (s *TMDB) localizeFromDBOrAPI(ctx context.Context, tmdbID int, tmdbType tmd
 		return nil, errors.New("db is nil")
 	}
 
-	cached, err := tm.GetLocalized(ctx, db, tmdbID, lang)
+	cached, err := tm.GetLocalized(ctx, db, tmdbID, infoType(tmdbType), lang)
 	if err != nil {
 		return nil, errors.Wrap(err, "localize: db lookup failed")
 	}
@@ -564,9 +583,9 @@ func (s *TMDB) localizeFromDBOrAPI(ctx context.Context, tmdbID int, tmdbType tmd
 	}
 	text := localizedFromDetails(raw)
 	if text == nil {
-		err = tm.MarkLocalizedEmpty(ctx, db, tmdbID, lang)
+		err = tm.MarkLocalizedEmpty(ctx, db, tmdbID, infoType(tmdbType), lang)
 	} else {
-		_, err = tm.UpsertLocalized(ctx, db, tmdbID, lang, text.Title, text.Plot, text.Names)
+		_, err = tm.UpsertLocalized(ctx, db, tmdbID, infoType(tmdbType), lang, text.Title, text.Plot, text.Names)
 	}
 	if err != nil {
 		log.WithError(err).WithField("tmdb_id", tmdbID).WithField("lang", lang).Warn("localize: failed to persist cache")
@@ -728,16 +747,16 @@ func (s *TMDB) refreshLocalized(k locKey) {
 	raw, err := s.api.GetLocalizedDetails(ctx, k.id, k.typ, k.lang)
 	if err == nil {
 		if text := localizedFromDetails(raw); text != nil {
-			_, err = tm.UpsertLocalized(ctx, db, k.id, k.lang, text.Title, text.Plot, text.Names)
+			_, err = tm.UpsertLocalized(ctx, db, k.id, infoType(k.typ), k.lang, text.Title, text.Plot, text.Names)
 		} else {
-			err = tm.MarkLocalizedEmpty(ctx, db, k.id, k.lang)
+			err = tm.MarkLocalizedEmpty(ctx, db, k.id, infoType(k.typ), k.lang)
 		}
 	}
 	if err != nil {
 		log.WithError(err).WithField("tmdb_id", k.id).WithField("lang", k.lang).Warn("localize: background refresh failed")
 		return
 	}
-	s.locCache.Drop(locCacheKey(k.id, k.lang))
+	s.locCache.Drop(locCacheKey(k.id, k.typ, k.lang))
 }
 
 // Reviews implements ReviewsProvider. Resolves the id against tmdb.info
@@ -806,6 +825,10 @@ const (
 // for credits (c3ef013e, in prod by ~2026-04-15) have none and answer empty.
 // Person names are in lang where tmdb.localized has them (creditNames).
 func (s *TMDB) Credits(ctx context.Context, videoID string, ct models.ContentType, lang string) (*Credits, error) {
+	want := tm.TmdbTypeMovie
+	if ct == models.ContentTypeSeries {
+		want = tm.TmdbTypeSeries
+	}
 	db := s.pg.Get()
 	if db == nil {
 		return nil, errors.New("db is nil")
@@ -820,15 +843,13 @@ func (s *TMDB) Credits(ctx context.Context, videoID string, ct models.ContentTyp
 		if aerr != nil {
 			return nil, nil
 		}
-		info, err = tm.GetInfoByID(ctx, db, id)
+		// The number alone names a film and a series: the asked type's.
+		info, err = tm.GetInfoByID(ctx, db, id, want)
 	default:
 		return nil, nil
 	}
 	if err != nil || info == nil {
 		return nil, err
-	}
-	if otherTitle(info, videoID, ct) {
-		return &Credits{}, nil
 	}
 	// Nobody to rename (no credits, MarkNoCredits, adult): no names read,
 	// nothing queued.
@@ -855,7 +876,7 @@ func (s *TMDB) creditNames(ctx context.Context, db *pg.DB, info *tm.Info, lang s
 	if info.Type == tm.TmdbTypeSeries {
 		k.typ = tmdb.TmdbTypeTV
 	}
-	loc, err := tm.GetLocalized(ctx, db, k.id, k.lang)
+	loc, err := tm.GetLocalized(ctx, db, k.id, info.Type, k.lang)
 	if err != nil {
 		return nil, errors.Wrap(err, "credits: localized names lookup failed")
 	}
@@ -911,7 +932,7 @@ func (s *TMDB) BackfillCredits(ctx context.Context, limit int) (int, error) {
 		}
 		failed = 0
 		if info == nil {
-			if err := tm.MarkNoCredits(ctx, db, r.TmdbID); err != nil {
+			if err := tm.MarkNoCredits(ctx, db, r.TmdbID, r.Type); err != nil {
 				return done, err
 			}
 		}
@@ -992,7 +1013,9 @@ func genresFor(rows []models.MetadataGenres, ct models.ContentType, infos []tm.G
 				byImdb[*in.ImdbID] = in
 			}
 		}
-		byTmdb[in.TmdbID] = in
+		if in.Type == want {
+			byTmdb[in.TmdbID] = in
+		}
 	}
 	out := make([]models.MetadataGenres, len(rows))
 	for i, r := range rows {
@@ -1002,7 +1025,6 @@ func genresFor(rows []models.MetadataGenres, ct models.ContentType, infos []tm.G
 			in, ok = byImdb[r.VideoID]
 		} else if id, isTmdb := tmdbNumber(r.VideoID); isTmdb {
 			in, ok = byTmdb[id]
-			ok = ok && in.Type == want
 		}
 		r.Genres = []string{}
 		if ok {
@@ -1021,18 +1043,6 @@ func tmdbNumber(videoID string) (int, bool) {
 	}
 	id, err := strconv.Atoi(n)
 	return id, err == nil
-}
-
-// otherTitle reports whether the row a video id resolved to is another
-// title. TMDB numbers films and series independently and tmdb.info keys on
-// the number alone, so for a tmdbN id a row of the other type is another
-// title: checked, nothing shown.
-func otherTitle(info *tm.Info, videoID string, ct models.ContentType) bool {
-	want := tm.TmdbTypeMovie
-	if ct == models.ContentTypeSeries {
-		want = tm.TmdbTypeSeries
-	}
-	return strings.HasPrefix(videoID, "tmdb") && info.Type != want
 }
 
 // creditsFromMetadata reads the people line off a TMDB details response:

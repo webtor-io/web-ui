@@ -21,10 +21,10 @@ func TestTmdbInfoCreditsBackfillSQL(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	imdbOf := func(id int) any {
+	imdbOf := func(id int, typ tm.TmdbType) any {
 		t.Helper()
 		var v *string
-		if _, err := db.QueryOneContext(ctx, pg.Scan(&v), `SELECT imdb_id FROM tmdb.info WHERE tmdb_id = ?`, id); err != nil {
+		if _, err := db.QueryOneContext(ctx, pg.Scan(&v), `SELECT imdb_id FROM tmdb.info WHERE tmdb_id = ? AND type = ?`, id, typ); err != nil {
 			t.Fatal(err)
 		}
 		if v == nil {
@@ -37,25 +37,36 @@ func TestTmdbInfoCreditsBackfillSQL(t *testing.T) {
 	// stored one stays. A new one still replaces it.
 	upsert(1, tm.TmdbTypeSeries, map[string]any{"name": "Series A", "imdb_id": "tt1"})
 	upsert(1, tm.TmdbTypeSeries, map[string]any{"name": "Series A", "credits": map[string]any{}})
-	if got := imdbOf(1); got != "tt1" {
+	if got := imdbOf(1, tm.TmdbTypeSeries); got != "tt1" {
 		t.Fatalf("imdb_id erased by a same-title upsert without one: %v", got)
 	}
 	upsert(1, tm.TmdbTypeSeries, map[string]any{"name": "Series A", "imdb_id": "tt2", "credits": map[string]any{}})
-	if got := imdbOf(1); got != "tt2" {
+	if got := imdbOf(1, tm.TmdbTypeSeries); got != "tt2" {
 		t.Fatalf("a new imdb_id did not replace the stored one: %v", got)
 	}
-	// The number taken over by the other type is another title: the old
-	// IMDB id must not stay on it, either way round.
+	// TMDB numbers films and series independently: a film and a series with
+	// one number are two rows, and writing one leaves the other as it was
+	// (it used to take the row over, and every cached search of the other
+	// type then read the wrong title).
 	upsert(5, tm.TmdbTypeMovie, map[string]any{"title": "Movie M", "imdb_id": "ttM"})
+	upsert(5, tm.TmdbTypeSeries, map[string]any{"name": "Series S", "imdb_id": "ttS"})
 	upsert(5, tm.TmdbTypeSeries, map[string]any{"name": "Series S"})
-	if got := imdbOf(5); got != nil {
-		t.Fatalf("a series took over a film's number and kept its imdb_id %v", got)
+	for typ, want := range map[tm.TmdbType]string{tm.TmdbTypeMovie: "Movie M", tm.TmdbTypeSeries: "Series S"} {
+		got, err := tm.GetInfoByID(ctx, db, 5, typ)
+		if err != nil || got == nil || got.Title != want || got.Type != typ {
+			t.Fatalf("number 5 as type %d: %+v, %v; want %q", typ, got, err, want)
+		}
 	}
-	upsert(6, tm.TmdbTypeSeries, map[string]any{"name": "Series S", "imdb_id": "ttS"})
-	upsert(6, tm.TmdbTypeMovie, map[string]any{"title": "Movie M", "imdb_id": nil})
-	if got := imdbOf(6); got != nil {
-		t.Fatalf("a film took over a series' number and kept its imdb_id %v", got)
+	if got := imdbOf(5, tm.TmdbTypeMovie); got != "ttM" {
+		t.Fatalf("the series' upsert changed the film's imdb_id: %v", got)
 	}
+	if got := imdbOf(5, tm.TmdbTypeSeries); got != "ttS" {
+		t.Fatalf("the series' imdb_id: %v", got)
+	}
+	if got, err := tm.GetInfoByID(ctx, db, 6, tm.TmdbTypeSeries); err != nil || got != nil {
+		t.Fatalf("a number never stored: %+v, %v", got, err)
+	}
+	upsert(6, tm.TmdbTypeMovie, map[string]any{"title": "Movie F", "credits": map[string]any{}})
 
 	for id, md := range map[int]map[string]any{
 		2: {"title": "Movie B"},
@@ -78,20 +89,24 @@ func TestTmdbInfoCreditsBackfillSQL(t *testing.T) {
 	}
 	later := time.Now().Add(time.Hour)
 	// A JSON null under "credits" is a key that is there: of the rows without
-	// credits (2, 4, and 5 and 6 from above) 3 is not one.
-	if got := ids(later); !reflect.DeepEqual(got, []int{2, 4, 5, 6}) {
-		t.Fatalf("without credits = %v, want [2 4 5 6]", got)
+	// credits (2, 4, and both 5s from above) 3 is not one.
+	if got := ids(later); !reflect.DeepEqual(got, []int{2, 4, 5, 5}) {
+		t.Fatalf("without credits = %v, want [2 4 5 5]", got)
 	}
 	if got := ids(time.Now().Add(-time.Hour)); got != nil {
 		t.Fatalf("rows written after the cutoff were returned: %v", got)
 	}
-	if err := tm.MarkNoCredits(ctx, db, 2); err != nil {
+	if err := tm.MarkNoCredits(ctx, db, 2, tm.TmdbTypeMovie); err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(later); !reflect.DeepEqual(got, []int{4, 5, 6}) {
-		t.Fatalf("after marking 2: %v, want [4 5 6]", got)
+	// Marks the row of its type only.
+	if err := tm.MarkNoCredits(ctx, db, 5, tm.TmdbTypeSeries); err != nil {
+		t.Fatal(err)
 	}
-	got, _ := tm.GetInfoByID(ctx, db, 2)
+	if got := ids(later); !reflect.DeepEqual(got, []int{4, 5}) {
+		t.Fatalf("after marking 2 and series 5: %v, want [4 5]", got)
+	}
+	got, _ := tm.GetInfoByID(ctx, db, 2, tm.TmdbTypeMovie)
 	if got == nil || got.Metadata["title"] != "Movie B" || got.Metadata["credits"] == nil {
 		t.Fatalf("marking lost the row's metadata or set no credits: %+v", got)
 	}

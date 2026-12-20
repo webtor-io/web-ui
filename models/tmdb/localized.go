@@ -11,8 +11,9 @@ import (
 type Localized struct {
 	tableName struct{} `pg:"tmdb.localized"`
 
-	TmdbID int    `pg:"tmdb_id,pk"`
-	Lang   string `pg:"lang,pk"`
+	TmdbID int      `pg:"tmdb_id,pk"`
+	Type   TmdbType `pg:"type,pk"` // the number names a film and a series: see Info
+	Lang   string   `pg:"lang,pk"`
 	Title  string `pg:"title,notnull"`
 	Plot   string `pg:"plot,notnull"`
 	// Names maps a TMDB person id (decimal string) to the person's name in
@@ -24,12 +25,13 @@ type Localized struct {
 	UpdatedAt time.Time         `pg:"updated_at,default:now()"`
 }
 
-func GetLocalized(ctx context.Context, db *pg.DB, tmdbID int, lang string) (*Localized, error) {
+func GetLocalized(ctx context.Context, db *pg.DB, tmdbID int, tmdbType TmdbType, lang string) (*Localized, error) {
 	var loc Localized
 
 	err := db.Model(&loc).
 		Context(ctx).
 		Where("tmdb_id = ?", tmdbID).
+		Where("type = ?", tmdbType).
 		Where("lang = ?", lang).
 		Limit(1).
 		Select()
@@ -44,9 +46,10 @@ func GetLocalized(ctx context.Context, db *pg.DB, tmdbID int, lang string) (*Loc
 	return &loc, nil
 }
 
-func UpsertLocalized(ctx context.Context, db *pg.DB, tmdbID int, lang string, title string, plot string, names map[string]string) (*Localized, error) {
+func UpsertLocalized(ctx context.Context, db *pg.DB, tmdbID int, tmdbType TmdbType, lang string, title string, plot string, names map[string]string) (*Localized, error) {
 	m := &Localized{
 		TmdbID: tmdbID,
+		Type:   tmdbType,
 		Lang:   lang,
 		Title:  title,
 		Plot:   plot,
@@ -55,7 +58,7 @@ func UpsertLocalized(ctx context.Context, db *pg.DB, tmdbID int, lang string, ti
 
 	_, err := db.Model(m).
 		Context(ctx).
-		OnConflict("(tmdb_id, lang) DO UPDATE").
+		OnConflict("(tmdb_id, type, lang) DO UPDATE").
 		Set("title = EXCLUDED.title, plot = EXCLUDED.plot, names = EXCLUDED.names").
 		Insert()
 
@@ -68,10 +71,10 @@ func UpsertLocalized(ctx context.Context, db *pg.DB, tmdbID int, lang string, ti
 // already there keeps its title, plot and names; only NULL names become
 // '{}'. Raw SQL because go-pg writes an empty title as DEFAULT, and title
 // has none.
-func MarkLocalizedEmpty(ctx context.Context, db *pg.DB, tmdbID int, lang string) error {
+func MarkLocalizedEmpty(ctx context.Context, db *pg.DB, tmdbID int, tmdbType TmdbType, lang string) error {
 	_, err := db.ExecContext(ctx, `
-		INSERT INTO tmdb.localized (tmdb_id, lang, title, names) VALUES (?, ?, '', '{}')
-		ON CONFLICT (tmdb_id, lang) DO UPDATE SET names = '{}' WHERE tmdb.localized.names IS NULL`,
-		tmdbID, lang)
+		INSERT INTO tmdb.localized (tmdb_id, type, lang, title, names) VALUES (?, ?, ?, '', '{}')
+		ON CONFLICT (tmdb_id, type, lang) DO UPDATE SET names = '{}' WHERE tmdb.localized.names IS NULL`,
+		tmdbID, tmdbType, lang)
 	return err
 }
