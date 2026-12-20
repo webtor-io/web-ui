@@ -70,6 +70,22 @@ type FilmByIDResponse struct {
 	Raw         map[string]any `json:"-"`
 }
 
+// ErrQuota is the daily request quota running out (2026-12-20): KPU answers
+// 402 once it is spent, 429 is seen too, and it comes back at the reset. The
+// mapper reads it as a miss -- a fatal error left 5,485 resources in Error,
+// which is never retried on its own. Any other status is still an error.
+var ErrQuota = errors.New("kinopoisk unofficial quota exhausted")
+
+func checkStatus(code int) error {
+	switch code {
+	case http.StatusOK:
+		return nil
+	case http.StatusPaymentRequired, http.StatusTooManyRequests:
+		return errors.Wrapf(ErrQuota, "status code %d", code)
+	}
+	return errors.Errorf("unexpected status code: %d", code)
+}
+
 func New(c *cli.Context, cl *http.Client) *Api {
 	host := c.String(hostFlag)
 	port := c.Int(portFlag)
@@ -130,8 +146,8 @@ func (api *Api) SearchByTitleAndYear(ctx context.Context, title string, year *in
 		_ = Body.Close()
 	}(resp.Body)
 
-	if resp.StatusCode != http.StatusOK {
-		return nil, errors.Errorf("unexpected status code: %d", resp.StatusCode)
+	if err := checkStatus(resp.StatusCode); err != nil {
+		return nil, err
 	}
 
 	var raw SearchResponse
@@ -163,8 +179,8 @@ func (api *Api) GetByKpID(ctx context.Context, kpID int) (*FilmByIDResponse, err
 		_ = Body.Close()
 	}(resp.Body)
 
-	if resp.StatusCode != http.StatusOK {
-		return nil, errors.Errorf("unexpected status code: %d", resp.StatusCode)
+	if err := checkStatus(resp.StatusCode); err != nil {
+		return nil, err
 	}
 
 	var result FilmByIDResponse
