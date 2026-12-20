@@ -314,11 +314,12 @@ func TestHeaderHeadKeepsTheLastMarginRule(t *testing.T) {
 }
 
 // From sm the poster's width is a tier the template picks from what stands
-// beside it (owner, 2026-12-20, "Column"): credits 228px, a description only
-// 192px (both 152px below 960px), neither 124px (style.css .w-hdr). The same
-// data that renders those blocks picks it -- credits are a signed-in viewer's
-// and never an adult torrent's, so one title's tier differs between viewers --
-// and each tier class is one style.css declares.
+// beside it (owner, 2026-12-20, "Column"): credits 152px with the status and
+// actions under both columns, a description only 152px with them beside it,
+// neither 124px (style.css .w-hdr, one layout at every width from sm). The
+// same data that renders those blocks picks it -- credits are a signed-in
+// viewer's and never an adult torrent's, so one title's tier differs between
+// viewers -- and each tier class is one style.css declares.
 func TestHeaderPosterTier(t *testing.T) {
 	tpl := resourceTemplates(t)
 	enriched := func(plot string, cr *enrich.Credits) *GetData {
@@ -360,9 +361,9 @@ func TestHeaderPosterTier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tier := range []string{".w-hdr--credits {", ".w-hdr--plot {"} {
-		if !strings.Contains(string(css), tier) {
-			t.Errorf("style.css declares no %s }", tier)
+	for _, tier := range []string{"w-hdr--credits", "w-hdr--plot"} {
+		if !regexp.MustCompile(`\.` + tier + `\s*[,{]`).Match(css) {
+			t.Errorf("style.css declares no .%s rule", tier)
 		}
 	}
 }
