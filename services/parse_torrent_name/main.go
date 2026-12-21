@@ -400,9 +400,10 @@ var fieldParsers = FieldParsers{
 	// on the 1/16 prod sample of paths with a season word, anchored →
 	// anywhere: 4,477 rows gain the season their nearest SxxEyy or
 	// season folder names and 253 lose it (111 S00 specials that enrich
-	// now fills from a "Season 01" folder, 127 of one pack whose root
-	// "Series 1" beats its "Season 2" folder, 14 where the reference
-	// itself is wrong). 96 resources turn from movie to series: 6 are
+	// filled from a "Season 01" folder until parseItem kept an explicit
+	// S00, 127 of one pack whose root "Series 1" beats its "Season 2"
+	// folder, 14 where the reference itself is wrong). 96 resources turn
+	// from movie to series: 6 are
 	// films (4 of one film titled "<Word> Season 3" with its year, a
 	// "<Word> Season 2.mkv" sequel, a "Season 1 the Movie"), 23 adult,
 	// promo, sport or course clips, 67 series or episodes stored as
@@ -410,9 +411,13 @@ var fieldParsers = FieldParsers{
 	// lose 99 episode rows of 6 "<Show> - Season 04 (2011)" folders.
 	//
 	// A list or range ("Seasons 1-3", "Season 1 to 6", "Series 1 & 2",
-	// a truncated "Seasons 20-") names no one season: its content is not
-	// a number, so MapField leaves Season 0 while the words still leave
-	// the Title; a deeper "Season 2" folder then supplies the season.
+	// "Season 1 – 3", a truncated "Seasons 20-") names no one season: its
+	// content is not a number, so MapField leaves Season 0 while the
+	// words still leave the Title; a deeper "Season 2" folder then
+	// supplies the season. A hyphen with spaces around it is a range only
+	// after the plural or inside brackets ("Seasons 1 - 5",
+	// "[Season 1 - 4]"): unbracketed, "Series 1 - 10" is season 1
+	// episode 10.
 	// Between the word and the number only one run of spaces, a dot or a
 	// hyphen: "2nd Season - 03" is episode 3 of season 2, not season 3,
 	// and "17 сезон. 22 выпуск" not season 22. Neither a digit nor a "-"
@@ -441,7 +446,9 @@ var fieldParsers = FieldParsers{
 		`(?i)(s([0-9]{1,2}))(?:e|x[0-9])`,
 		`(?i)(?:^|[^\p{L}\p{N}])(?:s?(?:19|20))?(([0-9]{1,2}))(?:e[0-9]|x[0-9])`,
 		`(?i)\b(s([0-9]{1,2}))\b`,
-		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|сезон)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
+		`(?i)(?:^|[^\p{L}\p{N}])(seasons(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))(?:[^0-9-]|$)`,
+		`(?i)[\[(]\s*((?:seasons?|series|сезон)(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))\s*[\])]`,
+		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|сезон)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+–—]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
 		`(?i)\b(([0-9]{1,2})(?:st|nd|rd|th)[\s.]+season)\b`,
 	), nil},
 	{FieldTypeScene, NewRegexpMatcher(`(?i)(^S([0-9]{2}))`, `(?i)(Scene([0-9]{2}))`), nil},
@@ -874,6 +881,12 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 
 	adultBefore := tor.Adult // Map only sets fields: a caller's flag stays
 	tor.Map(ms)
+	// "1995 - <Title> (1995)": a film collection sorted by year. Year
+	// takes the last year, so the leading one reads as the "NN - <Title>"
+	// episode, and enrich would then name the film after its folder.
+	if tor.Episode != 0 && tor.Episode == tor.Year {
+		tor.Episode = 0
+	}
 
 	if tor.Adult && !adultBefore {
 		tor.Adult = adultOutsideReleaseTags(cleanName, ms)
@@ -922,6 +935,10 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 //     season it is a numbered clip. A season and an episode match apart
 //     from each other are loose hits on a date or a hash ("3 E", ".02.2026")
 //     in adult names, not a marker, and cleared a listed studio behind them.
+//     A scene date in front of the marker makes it a scene release
+//     ("<Studio>.YY.MM.DD.<names>.<series>.Season.2.Episode.10.<scene>.XXX"),
+//     whose marker is part of the scene name; a mainstream air date
+//     follows the marker ("<Show> - S10E22 - 2005-02-16 - <guest>").
 //   - R2, 中文字幕 ("Chinese subtitles") in a name with a resolution or
 //     source tag: the note every mainstream CN release carries. Alone or
 //     after a JAV code ("PPPD-350-中文字幕") it stays a marker, and so in
@@ -933,8 +950,8 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 // S01E01 Stepmom" it keeps the keyword in the episode title and would
 // lose the studio in front of the marker.
 func adultOutsideReleaseTags(name string, ms Matches) bool {
-	var season, episode *Match
-	var hasRelease, hasDate bool
+	var season, episode, date *Match
+	var hasRelease bool
 	titleStart := -1
 	for _, m := range ms {
 		if m.Transient {
@@ -950,7 +967,7 @@ func adultOutsideReleaseTags(name string, ms Matches) bool {
 		case FieldTypeResolution, FieldTypeQuality:
 			hasRelease = true
 		case FieldTypeDate:
-			hasDate = true
+			date = m
 		}
 	}
 	tailFrom := len(name) + 1 // no hit starts here: R1 off
@@ -958,10 +975,11 @@ func adultOutsideReleaseTags(name string, ms Matches) bool {
 	// a contiguous episode starts inside it or right at its end.
 	if season != nil && episode != nil &&
 		episode.Start >= season.Start && episode.Start <= season.End &&
-		titleStart >= 0 && titleStart < season.Start {
+		titleStart >= 0 && titleStart < season.Start &&
+		(date == nil || date.Start > season.Start) {
 		tailFrom = max(season.End, episode.End)
 	}
-	zhNote := hasRelease && !hasDate && strings.Contains(name, "中文字幕")
+	zhNote := hasRelease && date == nil && strings.Contains(name, "中文字幕")
 	if tailFrom > len(name) && !zhNote {
 		return true
 	}

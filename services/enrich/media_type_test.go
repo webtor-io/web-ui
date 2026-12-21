@@ -108,6 +108,26 @@ func TestGetMediaType(t *testing.T) {
 			models.MediaInfoMediaTypeSeriesSingleSeason,
 		},
 		{
+			"season-less batch, the episodes under one title and an NCOP named apart",
+			[]*TorrentInfo{
+				mkInfo("Saltmarrow Batch", 0, 1, 0),
+				mkInfo("Saltmarrow Batch", 0, 2, 0),
+				mkInfo("Saltmarrow Batch", 0, 3, 0),
+				mkInfo("Saltmarrow", 0, 0, 0),
+			},
+			models.MediaInfoMediaTypeSeriesSingleSeason,
+		},
+		{
+			"half the files under one title is no series",
+			[]*TorrentInfo{
+				mkInfo("Saltmarrow", 0, 1, 0),
+				mkInfo("Saltmarrow", 0, 2, 0),
+				mkInfo("Quiet Harbor Days", 0, 0, 0),
+				mkInfo("The Harbour Clerk", 0, 0, 0),
+			},
+			models.MediaInfoMediaTypeMovieMultiple,
+		},
+		{
 			"split-scenes torrent",
 			[]*TorrentInfo{
 				mkInfo("Some Adult Pack", 0, 0, 1),
@@ -191,5 +211,27 @@ func TestMakeMovies_DeduplicatesByTitle(t *testing.T) {
 	}
 	if movies[0].Title != "The Movie" || movies[1].Title != "Bonus Feature" {
 		t.Fatalf("unexpected dedup order: %v / %v", movies[0].Title, movies[1].Title)
+	}
+}
+
+// A fansub batch whose CRCs no longer read as seasons, from the paths
+// through the parser: the episodes take the root's title, the NCOP keeps
+// its own, and the pack stays one series rather than two films.
+func TestGetMediaType_SeasonlessBatchWithNCOP(t *testing.T) {
+	var infos []*TorrentInfo
+	for _, f := range []string{
+		"[Grp] Saltmarrow - 01 [1080p][2E0F5096].mkv",
+		"[Grp] Saltmarrow - 02 [1080p][A1B2C3D4].mkv",
+		"[Grp] Saltmarrow - 03 [1080p][1E34D08D].mkv",
+		"[Grp] Saltmarrow - NCOP [1080p][9C09B7B9].mkv",
+	} {
+		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: "/[Grp] Saltmarrow Batch/" + f})
+		if err != nil {
+			t.Fatal(err)
+		}
+		infos = append(infos, ti)
+	}
+	if got := (&Enricher{}).getMediaType(infos); got != models.MediaInfoMediaTypeSeriesSingleSeason {
+		t.Fatalf("getMediaType = %v, want SeriesSingleSeason", got)
 	}
 }

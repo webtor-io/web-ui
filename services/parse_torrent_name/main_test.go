@@ -386,6 +386,11 @@ func TestAdultReleaseTags(t *testing.T) {
 		// A season numbered by its year keeps a marker (read as season
 		// 50 since long before R1).
 		{"Show Name - S1950E43 - Free Porn.mkv", false},
+		// An air date after the marker is the episode's.
+		{"Show Name - S10E22 - 2005-02-16 - Free Porn SDTV.avi", false},
+		// A scene date in front of it makes a scene release, whose
+		// marker is part of the scene name.
+		{"Studio.24.06.07.Jane.Doe.Harbour.Hotel.Season.2.Episode.10.Low.Tide.XXX.1080p.mp4", true},
 		// No title before the marker: the words are the scene name.
 		{"S01E13.Name Is a Dirty Slut", true},
 		// No season: numbered clips.
@@ -489,6 +494,8 @@ func TestResolutionFrameSize(t *testing.T) {
 		{"Saltmarrow 1440x1080i - 04.ts", "Saltmarrow", 0, 4, 0, "1080p"},
 		// The label wins and the size beside it is claimed too.
 		{"Saltmarrow 1080p 1920x1080 - 03.mkv", "Saltmarrow", 0, 3, 0, "1080p"},
+		{"Saltmarrow 1080p 1920x1080p - 03.mkv", "Saltmarrow", 0, 3, 0, "1080p"},
+		{"Saltmarrow BD1080p 1920x1080i - 03.mkv", "Saltmarrow", 0, 3, 0, "1080p"},
 		// A VR field of view is claimed, but is no resolution.
 		{"Saltmarrow 180x180 3dh LR.mp4", "Saltmarrow", 0, 0, 0, ""},
 		// A bare trailing number is no episode marker; before the fix it
@@ -584,6 +591,15 @@ func TestSeasonMarkers(t *testing.T) {
 		{"Saltmarrow Season 1 to 6 720p", "Saltmarrow", 0, 0},
 		{"Saltmarrow Series 1 & 2", "Saltmarrow", 0, 0},
 		{"Saltmarrow Сезон 1-4 SATRip", "Saltmarrow", 0, 0},
+		{"Saltmarrow Seasons 20-", "Saltmarrow", 0, 0},
+		// A spaced range after the plural, in brackets, or with a dash.
+		// The singular with " - " unbracketed is season and episode
+		// (the "Series 1 - 10" name above).
+		{"Saltmarrow Seasons 1 - 5 1080p", "Saltmarrow", 0, 0},
+		{"Saltmarrow Animated TV Series [Season 1 - 4] [DVD+WEBrip] 480p", "Saltmarrow Animated TV Series", 0, 0},
+		{"Saltmarrow (Season 1 - 3) Complete", "Saltmarrow", 0, 0},
+		{"Saltmarrow Season 1 – 3", "Saltmarrow", 0, 0},
+		{"Saltmarrow Season 1—3", "Saltmarrow", 0, 0},
 		// The ordinal form, and " - " is no separator of the word form:
 		// the 03 is the episode.
 		{"Saltmarrow 2nd Season - 03 [1080p].mkv", "Saltmarrow", 2, 3},
@@ -604,6 +620,11 @@ func TestSeasonMarkers(t *testing.T) {
 		{"Saltmarrow S04X01 Low Tide.mp4", "Saltmarrow", 4, 1},
 		{"Saltmarrow S02EP01.mkv", "Saltmarrow", 2, 1},
 		{"Saltmarrow_3x05_Low_Tide.avi", "Saltmarrow", 3, 5},
+		// A film collection sorted by year: the leading year is no
+		// "NN - <Title>" episode once Year has taken the trailing one.
+		{"1995 - The Harbour Clerk (1995).mkv", "The Harbour Clerk", 0, 0},
+		{"2009 - The Harbour Clerk[2009]DvDrip[Eng].avi", "The Harbour Clerk", 0, 0},
+		{"2000 - Saltmarrow 2000.AVI", "Saltmarrow", 0, 0},
 	}
 	for _, c := range cases {
 		ti, err := Parse(&TorrentInfo{}, c.name)

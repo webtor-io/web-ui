@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -747,6 +748,13 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 		mergeKeepFirstNonZero(&merged, segments[i])
 	}
 	file := segments[len(segments)-1]
+	// A special's "S00E01" parses to Season 0, the zero value, so it took
+	// the season of a "Season 1" or "<Show>.S01" folder above it and
+	// became a second S01E01 (1/16 prod sample 2026-12-21: 192 rows of 17
+	// resources, 98 of them on a pair the pack already had).
+	if file.Season == 0 && seasonZeroRe.MatchString(rawParts[len(rawParts)-1]) {
+		merged.Season = 0
+	}
 	// The series root is the first segment after the LEADING container
 	// folders, so "/Videos/Show Name/Episode 18 - ….mkv" hands the
 	// override to "Show Name" instead of switching it off. Only leading
@@ -765,6 +773,10 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 	}
 	return &merged, episodeFolder, nil
 }
+
+// seasonZeroRe is an explicit season-0 marker: "S00E01", "S0E3", "S00 E01",
+// "S00SP01" (the shapes in the samples: 247, 2, 11, 12).
+var seasonZeroRe = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s0+[ ._-]?(?:e|sp)\d`)
 
 // rootRepeatsFileTitle reports whether the file's own title is the
 // series name and the root's parsed Title only a stub before it: the
@@ -2165,11 +2177,12 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 	}
 	// SeriesSingleSeason fires when EITHER an explicit season tag is
 	// present, OR the pack looks like a season-less anime/fansub release
-	// (consistent title across >=3 files, all parsed as episodes). This
+	// (>=3 files with episodes, under one title or mostly so). This
 	// blocks Le-Lanternier-style multi-movie compilations (sameTitle=false
 	// because each movie has a different title) from being mislabelled as
 	// a series and falling through to KPU.
-	hasSequentialEpisodes := sameTitle && len(infos) >= 3 && hasEpisodes && !hasDifferentSeasones
+	hasSequentialEpisodes := (sameTitle || episodesMostlyUnderOneTitle(infos)) &&
+		len(infos) >= 3 && hasEpisodes && !hasDifferentSeasones
 	if (hasSeasones || hasSequentialEpisodes) && hasEpisodes && !hasDifferentSeasones {
 		return models.MediaInfoMediaTypeSeriesSingleSeason
 	}
@@ -2185,6 +2198,27 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 		return models.MediaInfoMediaTypeMovieMultiple
 	}
 	return models.MediaInfoMediaTypeSeriesCompilation
+}
+
+// episodesMostlyUnderOneTitle reports whether more than half of the files
+// carry an episode under one title. A season-less fansub batch names its
+// NCOP, its movie or a "057-058" double apart from the episodes, and one
+// such file turned sameTitle off and the pack into MovieMultiple, which
+// keeps one row per title. In the 1/256 prod sample (2026-12-21) that
+// left 7 anime packs, 797 files, with 42 movie rows once their CRCs no
+// longer read as seasons; the rule also makes series of 4 course packs
+// and a game's asset folder. An even split ("Le Lanternier") stays films.
+func episodesMostlyUnderOneTitle(infos []*TorrentInfo) bool {
+	n := map[string]int{}
+	for _, info := range infos {
+		if info.Episode != 0 {
+			n[info.Title]++
+			if 2*n[info.Title] > len(infos) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, error) {
