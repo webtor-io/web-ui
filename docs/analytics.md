@@ -389,6 +389,7 @@ The access log, the error handler and the panic log mask the code too
 | `gift-refused-shown` | the page's refusal | `reason`: the refusal code, or `unavailable` |
 | `gift-ending-shown` / `gift-ending-click` | the strip shown before the gift ends, its button | click: `target` (`trial`, `checkout`, `donate`) |
 | `gift-ended-shown` / `gift-ended-click` | the strip after it ended, its button | click: `target` |
+| `gift-announce-shown` / `gift-announce-click` | the announce to paying givers on the home page and the profile ("You can now give friends…"), once it is not dismissed; its button to the profile's giver block | — |
 
 The `-shown` events are impressions (`data-umami-impression`, once per page
 load per data); the announce strip sends none. Where each is drawn and when:

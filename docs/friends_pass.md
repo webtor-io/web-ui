@@ -348,7 +348,9 @@ a strip. At most one strip, the gift's end first, else the announce:
   offer CTA, `docs/offers.md`);
 - **Announce** (`giftAnnounce`): "You can now give friends 2 weeks of Silver"
   (`gift.announce.<unit>`, the term and tier from the catalog) and "Give a
-  gift" to `/profile#gift`; no event.
+  gift" to `/profile#gift`. Umami `gift-announce-shown` (the strip, once it
+  is not dismissed) and `gift-announce-click` (its button): without them the
+  announce's reach could not be told from the giver block's.
 
 The strips' buttons are `btn btn-soft btn-sm` on the home page too, although
 the web-ui CLAUDE.md gives `btn-pink` to homepage CTAs: the owner's decision of

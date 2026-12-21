@@ -27,10 +27,10 @@
     {{ "gift/strip.js" | asset }}
 </div>
 {{- else }}{{ with giftAnnounce $.Claims }}
-<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-dismiss-key="gift-announce-dismissed">
+<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-dismiss-key="gift-announce-dismissed" data-umami-impression="gift-announce-shown">
     {{ template "gift/strip-icon" }}
     <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">{{ tn $.Lang (print "gift.announce." .Unit) .N "Tier" .Tier }}</p>
-    <a class="btn btn-soft btn-sm" href="{{ langPath $.Lang "/profile" }}#gift">{{ t $.Lang "gift.announce.cta" }}</a>
+    <a class="btn btn-soft btn-sm" href="{{ langPath $.Lang "/profile" }}#gift" data-umami-event="gift-announce-click">{{ t $.Lang "gift.announce.cta" }}</a>
     {{ template "gift/strip-dismiss" $ }}
     {{ "gift/strip.js" | asset }}
 </div>
