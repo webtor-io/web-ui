@@ -454,3 +454,67 @@ func TestAdultReleaseTagsKeepsCallerFlag(t *testing.T) {
 		t.Error("Adult = false, want the caller's true kept")
 	}
 }
+
+// A WxH frame size is a resolution, not a season and episode (2026-12-21):
+// "05 (1920x1080)" read as season 20, "(1280x720)" as season 80 episode
+// 720 — about 219k episode rows from ~10.6k resources in production.
+func TestResolutionFrameSize(t *testing.T) {
+	cases := []struct {
+		name            string
+		title           string
+		season, episode int
+		year            int
+		resolution      string
+	}{
+		{"The Harbour Clerk - 05 (1920x1080).mkv", "The Harbour Clerk", 0, 5, 0, "1080p"},
+		{"Lantern Row 1280x720 - 07.mp4", "Lantern Row", 0, 7, 0, "720p"},
+		{"Lantern Row 1280X720 - 07.mp4", "Lantern Row", 0, 7, 0, "720p"},
+		// "Season 2" mid-name stays in the title: the season word arm is
+		// anchored to the start of a segment.
+		{"Wedding Island NZ Season 2 (1280x720)", "Wedding Island NZ Season 2", 0, 0, 0, "720p"},
+		// A bare trailing number is no episode marker; before the fix it
+		// was season 40, episode 480.
+		{"Paper Kites [640x480] 12.avi", "Paper Kites", 0, 0, 0, "480p"},
+		{"Copper Gate (1920x1080)", "Copper Gate", 0, 0, 0, "1080p"},
+		// The width also stops reading as a year past the multiplication sign.
+		{"Copper Gate (1920×1080)", "Copper Gate", 0, 0, 0, "1080p"},
+		{"Copper Gate 720x576 - 03.avi", "Copper Gate", 0, 3, 0, "576p"},
+		{"Copper Gate 3840x2160 - 02.mkv", "Copper Gate", 0, 2, 0, "2160p"},
+		{"The.Harbour.Clerk.S03E05.1920x1080.mkv", "The Harbour Clerk", 3, 5, 0, "1080p"},
+		// Forms next to it that must not become a resolution.
+		{"The Harbour Clerk 01x05 HDTV x264", "The Harbour Clerk", 1, 5, 0, ""},
+		{"The.Harbour.Clerk.S01E01.720p.x265.mkv", "The Harbour Clerk", 1, 1, 0, "720p"},
+		{"Quiet.Harbor.Days.1997.1080p.BluRay.2xRus.Eng.mkv", "Quiet Harbor Days", 0, 0, 1997, "1080p"},
+		{"Quiet.Harbor.Days.1997.BDRip.3xUkr.1.4GB.mkv", "Quiet Harbor Days", 0, 0, 1997, ""},
+	}
+	for _, c := range cases {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Title != c.title || ti.Season != c.season || ti.Episode != c.episode ||
+			ti.Year != c.year || ti.Resolution != c.resolution {
+			t.Errorf("%q: Title, Season, Episode, Year, Resolution = %q, %d, %d, %d, %q, want %q, %d, %d, %d, %q",
+				c.name, ti.Title, ti.Season, ti.Episode, ti.Year, ti.Resolution,
+				c.title, c.season, c.episode, c.year, c.resolution)
+		}
+	}
+	// Codec and size keep their own fields beside a frame size.
+	ti, err := Parse(&TorrentInfo{}, "Copper.Gate.S02E04.1280x720.x264.1.4GB.mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ti.Resolution != "720p" || ti.Codec != "x264" || ti.Size != "1.4GB" || ti.Season != 2 || ti.Episode != 4 {
+		t.Errorf("Resolution, Codec, Size, Season, Episode = %q, %q, %q, %d, %d, want 720p, x264, 1.4GB, 2, 4",
+			ti.Resolution, ti.Codec, ti.Size, ti.Season, ti.Episode)
+	}
+	// "2026x29" has a two-digit right side: no resolution, and its parse
+	// stays what it was before the frame-size arm.
+	ti, err = Parse(&TorrentInfo{}, "Copper.Gate.2026x29.WEB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ti.Resolution != "" || ti.Season != 26 || ti.Episode != 29 {
+		t.Errorf("2026x29: Resolution, Season, Episode = %q, %d, %d, want \"\", 26, 29", ti.Resolution, ti.Season, ti.Episode)
+	}
+}

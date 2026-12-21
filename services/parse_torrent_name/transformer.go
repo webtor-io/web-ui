@@ -56,14 +56,22 @@ var titleTransformer = NewReplaceTransformer(map[string]string{
 	"---",
 })
 
-type LowercaseTransformer struct{}
+// ResolutionTransformer lowercases "1080P" / "4K" and writes the bare
+// frame height the WxH form captures ("1920x1080" → "1080") as "1080p":
+// the Stremio buckets (services/stremio/resolution.go) and the stream
+// label the Discover client files by both speak "<height>p", so a raw
+// "1920x1080" would land in "other" next to a "1080p" release.
+type ResolutionTransformer struct{}
 
-func (t *LowercaseTransformer) Transform(val string) (string, error) {
+func (t *ResolutionTransformer) Transform(val string) (string, error) {
+	if _, err := strconv.Atoi(val); err == nil {
+		return val + "p", nil
+	}
 	return strings.ToLower(val), nil
 }
 
-func NewLowercaseTransformer() *LowercaseTransformer {
-	return &LowercaseTransformer{}
+func NewResolutionTransformer() *ResolutionTransformer {
+	return &ResolutionTransformer{}
 }
 
 // MapTransformer rewrites an exact-match input value through a lookup

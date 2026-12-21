@@ -241,10 +241,28 @@ var fieldParsers = FieldParsers{
 	// "BD1080p" leaks. Inner capture stays "1080p" so Resolution.Content
 	// is consistent regardless of source prefix; the outer span eats
 	// the "BD"/"UHD" prefix too, keeping it out of Title/Extra.
+	//
+	// Third alternative is the frame size "1920x1080" / "1280X720" /
+	// "720×576". Left unclaimed it reached Season, whose `01x05` arm reads
+	// the last two digits of the width and the first of the height:
+	// "Show - 05 (1920x1080)" was season 20, "Show (1280x720)" season 80
+	// episode 720 — about 219k episode rows from ~10.6k resources in
+	// production sat on seasons 20/80/40/60/68, with wrong season pages
+	// and no episode metadata. Resolution runs before Year, Season and
+	// Episode, so the claimed span is gone for all three (past "×" the
+	// width also read as year 1920). Group 2 is the height;
+	// ResolutionTransformer writes it as "1080p". Both sides are 3-4
+	// digits so "01x05", "2026x29" and the audio-track count "2xRus"
+	// never match.
+	// ponytail: one match per field, so a name with "1080p" AND
+	// "1920x1080" and no SxxEyy keeps the season-20 read; a cropped
+	// "1920x800" says "800p" (bucket "other", as before). Snap by width
+	// or a second claim pass if either shows up in numbers.
 	{FieldTypeResolution, NewRegexpMatcher(
 		`(?i)\b((?:BD|UHD|HD)([0-9]{3,4}p|[248][Kk]))\b`,
 		`\b(([0-9]{3,4}p|[248][Kk]))\b`,
-	), NewLowercaseTransformer()},
+		`\b([0-9]{3,4}[xX×]([0-9]{3,4}))\b`,
+	), NewResolutionTransformer()},
 	{FieldTypeBitrate, NewRegexpMatcher(`(?i)\b(([0-9]+[KMGT]bps))\b`), nil},
 	// ColorDepth covers SDR/HDR variants plus the "N-bit" / "Nbit"
 	// suffix common on anime encodes ("10bit", "10-bit", "8-bit").
