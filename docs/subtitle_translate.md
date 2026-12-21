@@ -35,7 +35,7 @@ season folder (`Season 1/`, `Сезон 1/`), the layout that used to lose the s
 whole hint. Since 2026-12-21 it reads them anywhere in a segment, `Series 1` too
 (`<Show> - Season 2 - 07.mkv`), and the same word in the corpora's other languages (`Staffel 14/`,
 `<Show> kausi 01/`, `Temporada 2`); a film titled with the word and its year (`Quiet Season 2
-(2008)`) keeps it in its title (`filmSeasonGuard`). The measured trade is in the Season comment
+(2008)`) keeps it in its title (`seasonWordGuard`). The measured trade is in the Season comment
 of `services/parse_torrent_name/main.go`.
 An **adult resource sends no derived hint at all** — the same `resource_metadata.is_adult` bit
 that hides the AI track and blurs the poster also stops the stream page from naming the title to

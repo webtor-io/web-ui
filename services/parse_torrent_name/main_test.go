@@ -611,6 +611,24 @@ func TestSeasonMarkers(t *testing.T) {
 		// A season word between a title and its year names a film.
 		{"Saltmarrow Season 3 (2010) 720p", "Saltmarrow Season 3", 0, 0},
 		{"Saltmarrow.Series.2.2008.1080p", "Saltmarrow Series 2", 0, 0},
+		{"Saltmarrow.Season.3.XviD.2010.CAM.mp4", "Saltmarrow Season 3", 0, 0},
+		// The number in front of the word is the season, and the one
+		// after it the episode when it is numbered in front of its own
+		// word; numbered after it, the one after the season word stays
+		// the season.
+		{"Saltmarrow - 1 сезон 4 серия.mp4", "Saltmarrow", 1, 4},
+		{"Saltmarrow 1. Sezon 4. Bölüm.mp4", "Saltmarrow", 1, 4},
+		{"Saltmarrow.2011.(8.sezon.14.seriya.iz.24).avi", "Saltmarrow", 8, 14},
+		{"Saltmarrow.sezon.01.ser.2014.Rus.avi", "Saltmarrow sezon", 0, 1},
+		{"Saltmarrow. Сезон 1. Серия 10.mp4", "Saltmarrow", 1, 10},
+		{"4 Season", "", 4, 0},
+		{"Saltmarrow.1994-2009.WEB-DLRip_1-15.season_[Grp]", "Saltmarrow", 0, 0},
+		{"Saltmarrow Book 3 Season 1 720p", "Saltmarrow Book 3", 1, 0},
+		{"Saltmarrow (Season 1 series 1-14).2002", "Saltmarrow", 1, 0},
+		{"Saltmarrow Book 3 Season 1 (2021)", "Saltmarrow Book 3 Season 1", 0, 0},
+		// "épisode", and the "[Cap.202]" of Spanish packs.
+		{"Saltmarrow saison 10 épisode 07.mp4", "Saltmarrow", 10, 7},
+		{"Saltmarrow - Temporada 2 [HDTV 720p][Cap.202][AC3 5.1].mkv", "Saltmarrow", 2, 2},
 		// The word in other languages.
 		{"Saltmarrow kausi 01 Low Tide", "Saltmarrow", 1, 0},
 		{"Staffel 14", "", 14, 0},

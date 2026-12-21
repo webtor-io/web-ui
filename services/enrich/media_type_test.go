@@ -216,6 +216,79 @@ func TestMakeMovies_DeduplicatesByTitle(t *testing.T) {
 	}
 }
 
+// Films the parser leaves one title differ by the episode it read: the
+// "Chapter 2" of a sequel, a numbered OVA beside an unnumbered one.
+func TestMakeMovies_KeepsEpisodesApart(t *testing.T) {
+	infos := mkPathInfos(t,
+		"/Saltmarrow Collection 2001-2009/Saltmarrow 2001 1080p.mkv",
+		"/Saltmarrow Collection 2001-2009/Saltmarrow Chapter 2 2004 1080p.mkv",
+		"/Saltmarrow Collection 2001-2009/The Harbour Clerk 2009 1080p.mkv",
+	)
+	en := &Enricher{}
+	if got := en.getMediaType(infos); got != models.MediaInfoMediaTypeMovieMultiple {
+		t.Fatalf("getMediaType = %v, want MovieMultiple", got)
+	}
+	movies, err := en.makeMovies(infos, "h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(movies) != 3 {
+		t.Fatalf("makeMovies: %d movies, want 3", len(movies))
+	}
+}
+
+// "<Show> NN <episode title>.mkv" numbered 1..N over 10 or more files,
+// more than half the pack, reads as episodes; fewer files, numbered
+// extras of a larger pack, repeated or sparse numbers do not.
+func TestNumberSiblings(t *testing.T) {
+	pack := func(dir string, nums ...int) []string {
+		var ps []string
+		for _, n := range nums {
+			ps = append(ps, fmt.Sprintf("/%s/Saltmarrow %02d Low Tide at Noon.mkv", dir, n))
+		}
+		return ps
+	}
+	seq := func(from, to int) []int {
+		var ns []int
+		for n := from; n <= to; n++ {
+			ns = append(ns, n)
+		}
+		return ns
+	}
+	episodes := func(infos []*TorrentInfo) []int {
+		var es []int
+		for _, ti := range infos {
+			es = append(es, ti.Episode)
+		}
+		return es
+	}
+	infos := mkPathInfos(t, pack("Saltmarrow 1080p", seq(1, 12)...)...)
+	numberSiblings(infos)
+	if !slices.Equal(episodes(infos), seq(1, 12)) || infos[0].Title != "Saltmarrow" {
+		t.Fatalf("12 files: episodes %v, title %q", episodes(infos), infos[0].Title)
+	}
+	if got := (&Enricher{}).getMediaType(infos); got != models.MediaInfoMediaTypeSeriesSingleSeason {
+		t.Fatalf("12 files: getMediaType = %v, want SeriesSingleSeason", got)
+	}
+	extras := pack("Quiet Harbor Days/Extra", seq(1, 12)...)
+	for i := 1; i <= 13; i++ {
+		extras = append(extras, fmt.Sprintf("/Quiet Harbor Days/Quiet Harbor Days S01E%02d.mkv", i))
+	}
+	for name, paths := range map[string][]string{
+		"9 files":         pack("Saltmarrow", seq(1, 9)...),
+		"extras":          extras,
+		"repeated":        pack("Saltmarrow", append(seq(1, 6), seq(1, 6)...)...),
+		"a fifth missing": pack("Saltmarrow", append(seq(1, 10), 13, 14, 15)...),
+	} {
+		infos := mkPathInfos(t, paths...)
+		before := episodes(infos)
+		numberSiblings(infos)
+		if got := episodes(infos); !slices.Equal(got, before) {
+			t.Errorf("%s: episodes %v, want %v", name, got, before)
+		}
+	}
+}
+
 // A fansub batch whose CRCs no longer read as seasons, from the paths
 // through the parser: the episodes take the root's title, the NCOP keeps
 // its own, and the pack stays one series rather than two films.

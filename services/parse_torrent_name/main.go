@@ -137,6 +137,11 @@ const (
 	// 1,600 (one 1,328-file linked pack read no season at all), sezon
 	// 398, temporada 165, stagione 97, staffel 77, saison 25, säsong 21.
 	seasonWordAlternation = `сезон|kausi|sezon|temporada|stagione|staffel|saison|säsong`
+	// episodeWordAfterNumberAlternation — the episode words numbered in
+	// front: "5 серия", "(01.seriya)", "18. Bölüm", "01 выпуск",
+	// "01.ser". On the replay corpora (2026-12-21) file names carry them
+	// 73 (серия), 83 (seriya), 63 (выпуск), 40 (ser) and 9 (bölüm) times.
+	episodeWordAfterNumberAlternation = `серия|seriya|bölüm|выпуск|ser`
 
 	// javPrefixAlternation — JAV studio-code prefixes for the
 	// "<prefix><sep><3-5 digit serial>" release convention. Curated
@@ -409,7 +414,7 @@ var fieldParsers = FieldParsers{
 	// season) and "Сезон 1" anywhere in a segment, and takes the words
 	// out of the Title. Until 2026-12-21 it was anchored to the start of
 	// a segment, because mid-name the word can be a film's title
-	// ("Quiet Season 2 (2008)"); filmSeasonGuard now keeps that one, the
+	// ("Quiet Season 2 (2008)"); seasonWordGuard now keeps that one, the
 	// word and its number followed by a year, in the title. Measured
 	// on the 1/16 prod sample of paths with a season word, anchored →
 	// anywhere: 4,477 rows gain the season their nearest SxxEyy or
@@ -465,7 +470,7 @@ var fieldParsers = FieldParsers{
 	// of the bare-digit arm leaves 71 (577), the claim 1 (14).
 	// TorrentInfo has no field for it.
 	{FieldTypeCRC, NewRegexpMatcher(`(\[([0-9A-Fa-f]{8})\])`, `(\(([0-9A-Fa-f]{8})\))`), nil},
-	{FieldTypeSeason, &filmSeasonGuard{NewRegexpMatcher(
+	{FieldTypeSeason, &seasonWordGuard{NewRegexpMatcher(
 		`(?i)\b(s(\d{1,2})\s*[-–—]\s*s\d{1,2})\b`,
 		`(?i)(s([0-9]{1,2}))(?:e|x[0-9])`,
 		`(?i)(?:^|[^\p{L}\p{N}])(t([0-9]{1,2}))ep?[0-9]`,
@@ -478,6 +483,9 @@ var fieldParsers = FieldParsers{
 		`(?i)\b(([0-9]{1,2})(?:st|nd|rd|th)[\s.]+season)\b`,
 		`(?i)\b((`+ordinalAlternation+`)[\s.]+season)\b`,
 		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|`+seasonWordAlternation+`)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+–—]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
+		// The number in front of the word: "2 сезон", "1. Sezon", "4 Season";
+		// not the end of a range ("1-15.season").
+		`(?i)(?:^|[^\p{L}\p{N}-])(([0-9]{1,2})(?:\.\s?|\s)(?:season|`+seasonWordAlternation+`))(?:[^\p{L}]|$)`,
 	)}, ordinalTransformer},
 	{FieldTypeScene, NewRegexpMatcher(`(?i)(^S([0-9]{2}))`, `(?i)(Scene([0-9]{2}))`), nil},
 	// Anime release-segment kind tag — runs BEFORE Episode so the Kind
@@ -523,7 +531,11 @@ var fieldParsers = FieldParsers{
 		// "NN-dash-Letter" arm so a release like "ep 07 - Escape from
 		// Dock 1" consumes the full "ep 07 " span (leaving title clean)
 		// instead of bottom-up "07 - E" leaving "ep" attached to title.
-		`(?i)((?:episode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
+		`(?i)((?:episode|épisode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
+		// "[Cap.509]": season 5 episode 09 in names of Spanish packs;
+		// the season comes from their "Temporada 5". 36 names of the
+		// replay corpora (2026-12-21) carry one, each a series episode.
+		`(?i)\[cap\.?\s?[0-9]{1,2}(([0-9]{2}))\]`,
 		`(?i)(?:[0-9](?:st|nd|rd|th)|`+ordinalAlternation+`)[\s.]+season[\s.]+(([0-9]{1,3}))(?:[^0-9]|$)`,
 		// Outer capture deliberately STOPS at the trailing dash —
 		// the `\p{L}` letter requirement stays in the overall regex
@@ -538,7 +550,7 @@ var fieldParsers = FieldParsers{
 		// the word "серия" (= "episode"). Pattern matches the digit run
 		// + separator + "серия"; the trailing word is consumed so the
 		// title parser doesn't keep "серия" attached to the show name.
-		`(?i)(\b([0-9]{1,3})[\s._]+серия)`,
+		`(?i)(\b([0-9]{1,3})\.?[\s._]+(?:`+episodeWordAfterNumberAlternation+`))(?:[^\p{L}]|$)`,
 		// Show.NN.<Quality> dotted Russian DVDRip convention without a
 		// year anchor — "Медные ворота.01.DVDRip-SVAT.avi". The
 		// trailing token must be a rip-form quality keyword
@@ -1062,24 +1074,52 @@ var ordinalTransformer = NewMapTransformer(map[string]string{
 	"sixth": "6", "seventh": "7", "eighth": "8", "ninth": "9", "tenth": "10",
 })
 
-// filmSeasonGuard drops a season word between a title and a year:
-// "Quiet.Season.2.2008.1080p" and "Quiet Season 3 (2010)" are films.
-// What it costs on the replay corpora (2026-12-21): 4 series packs, 74
-// rows, named "<Show> Season 1 (2002-2003)" or "... Season 3 (2018)",
-// whose files carry no season of their own keep main's season 0.
-type filmSeasonGuard struct{ *RegexpMatcher }
+// seasonWordGuard checks the Season arms' match against two regexes,
+// each of which places a match by where its group 1 starts.
+//
+// filmSeasonRe: a season word between a title and a year names a film,
+// "Quiet.Season.2.2008.1080p", "Quiet Season 3 (2010)", "Quiet.Season.3
+// .XviD.2010" (the one with a tag between, a film linked in prod), and
+// no arm reads a season then. What it costs on the replay corpora
+// (2026-12-21): 4 series packs, 74 rows, named "<Show> Season 1
+// (2002-2003)" or "... Season 3 (2018)", whose files carry no season of
+// their own keep main's season 0.
+//
+// episodeAfterSeasonRe: in "1 сезон 4 серия", "1. Sezon 18. Bölüm",
+// "(8.sezon.14.seriya.iz.24)" the number after the season word is the
+// episode, numbered in front of its own word, so the next arm reads
+// the number in front of the season word. "Сезон 1. Серия 10" numbers
+// the episode after its word and keeps season 1. On the replay corpora
+// (2026-12-21) the guard moves the season of 114 rows of 5 resources
+// off the episode number the word arm took (main read no season there);
+// with the arm for the number in front, 140 rows of 7 resources change
+// season, the "4 Season" folders among them.
+type seasonWordGuard struct{ *RegexpMatcher }
 
-var filmSeasonRe = regexp.MustCompile(`(?i)[\p{L}\p{N}][\s.]+((?:season|series)[\s.]+[0-9]{1,2})[\s.]*[\[(]?(?:19|20)[0-9]{2}(?:[^0-9]|$)`)
+var (
+	filmSeasonRe         = regexp.MustCompile(`(?i)[\p{L}\p{N}][\s.]+((?:season|series)[\s.]+[0-9]{1,2})(?:[\s.]+(?:xvid|divx|dvdrip|bdrip|cam|hdrip|webrip|web-?dl|[0-9]{3,4}p))*[\s.]*[\[(]?(?:19|20)[0-9]{2}(?:[^0-9]|$)`)
+	episodeAfterSeasonRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|` + seasonWordAlternation + `)(?:\s+|[.-])?[0-9]{1,2})\.?[\s._]+(?:` + episodeWordAfterNumberAlternation + `)(?:$|[^\p{L}\p{N}][\s._]*(?:$|[^\s._0-9]|[0-9]{4}))`)
+)
 
-func (g *filmSeasonGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
-	m, err := g.RegexpMatcher.Match(ftype, input, matches)
-	if m == nil || err != nil {
-		return m, err
-	}
-	for _, ix := range filmSeasonRe.FindAllStringSubmatchIndex(input, -1) {
-		if ix[2] == m.Start {
+func (g *seasonWordGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
+	for _, re := range g.reArr {
+		m := g.matchRe(ftype, re, input, matches)
+		switch {
+		case m == nil || startsAt(episodeAfterSeasonRe, input, m.Start):
+		case startsAt(filmSeasonRe, input, m.Start):
 			return nil, nil
+		default:
+			return m, nil
 		}
 	}
-	return m, nil
+	return nil, nil
+}
+
+func startsAt(re *regexp.Regexp, input string, start int) bool {
+	for _, ix := range re.FindAllStringSubmatchIndex(input, -1) {
+		if ix[2] == start {
+			return true
+		}
+	}
+	return false
 }

@@ -777,6 +777,8 @@ func TestParseItem_RootExtendsFileTitle(t *testing.T) {
 		{"/Saltmarrow - TV + SP/[Grp] Saltmarrow - 05 [1080p].mkv", "Saltmarrow"},
 		// The episode title still gives way to the root.
 		{"/Saltmarrow/Episode 18 - Kites and Kettles.mkv", "Saltmarrow"},
+		// A film's number read as an episode: the root is the film.
+		{"/Saltmarrow 17 (2025) [1080p]/Saltmarrow.17.2025.1080p.BluRay.mkv", "Saltmarrow 17"},
 	} {
 		ti, _, err := parseItem(&ra.ListItem{PathStr: c.path})
 		if err != nil {
