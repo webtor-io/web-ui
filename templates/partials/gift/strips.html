@@ -6,32 +6,40 @@
      keeps (giftVaultSaved, a read only where the strip is due), inside the
      title's <p>: the strip wraps, and a block of its own would stand
      between the text and the button. */}}
-{{ define "gift/strips" }}
-{{- with giftStrip $.Claims }}{{ $n := . }}{{ $o := promoOffer }}
+{{/* The home page: {{ template "gift/strips" $ }}. The profile:
+     {{ template "gift/strips-profile" $ }} — there the tier card right below
+     says what Vault keeps for as long as the gift lasts (Data.Gift.VaultSaved,
+     the same non-paying recipient), so the ending strip does not say it again
+     and does not read it; once the gift has ended the card has no gift block
+     and the ended strip keeps the line (owner, 21.12). */}}
+{{ define "gift/strips" }}{{ template "gift/strips-on" (withContext $ "home") }}{{ end }}
+{{ define "gift/strips-profile" }}{{ template "gift/strips-on" (withContext $ "profile") }}{{ end }}
+{{ define "gift/strips-on" }}{{ $profile := eq $.Data "profile" }}
+{{- with giftStrip $.Ctx.Claims }}{{ $n := . }}{{ $o := promoOffer }}
 <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left"
      {{ if $n.Ended }}data-dismiss-key="gift-ended-dismissed" data-umami-impression="gift-ended-shown"{{ else }}data-dismiss-key="gift-ending-dismissed" data-umami-impression="gift-ending-shown"{{ end }}>
     {{ if $n.Ended }}{{ template "gift/strip-icon" }}{{ else }}<svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>{{ end }}
     <p class="flex-[1_1_20rem] text-sm leading-relaxed">
-        <strong class="font-semibold">{{ if $n.Ended }}{{ t $.Lang "gift.ended.title" }}{{ else }}{{ tpHTML $.Lang "gift.ending.title" "Tier" $n.Tier "Date" $n.AtHTML }}{{ end }}</strong>
-        {{- with $o }}{{ if .TrialDays }} <span class="block text-w-sub">{{ tn $.Lang "donate.patreon.trial" .TrialDays "Tier" (displayTierName .Tier) }}</span>{{ end }}{{ end }}
-        {{- with giftVaultSaved $.User }} <span class="block text-w-sub">{{ template "gift/vault_saved" (withContext $ .) }}</span>{{ end }}
+        <strong class="font-semibold">{{ if $n.Ended }}{{ t $.Ctx.Lang "gift.ended.title" }}{{ else }}{{ tpHTML $.Ctx.Lang "gift.ending.title" "Tier" $n.Tier "Date" $n.AtHTML }}{{ end }}</strong>
+        {{- with $o }}{{ if .TrialDays }} <span class="block text-w-sub">{{ tn $.Ctx.Lang "donate.patreon.trial" .TrialDays "Tier" (displayTierName .Tier) }}</span>{{ end }}{{ end }}
+        {{- if or $n.Ended (not $profile) }}{{ with giftVaultSaved $.Ctx.User }} <span class="block text-w-sub">{{ template "gift/vault_saved" (withContext $.Ctx .) }}</span>{{ end }}{{ end }}
     </p>
     {{ with $o }}
-    <a class="btn btn-soft btn-sm" href="{{ or (trialURL $.Lang "friends-pass-end" $o) $o.URL (langPath $.Lang "/donate") }}"
+    <a class="btn btn-soft btn-sm" href="{{ or (trialURL $.Ctx.Lang "friends-pass-end" $o) $o.URL (langPath $.Ctx.Lang "/donate") }}"
        data-umami-event="{{ if $n.Ended }}gift-ended-click{{ else }}gift-ending-click{{ end }}"
        data-umami-event-target="{{ if .TrialDays }}trial{{ else if .URL }}checkout{{ else }}donate{{ end }}">
-        {{- if not .TrialDays }}{{ t $.Lang "gift.plans" }}{{ else if $n.Ended }}{{ t $.Lang "gift.ended.cta" }}{{ else }}{{ tp $.Lang "gift.ending.cta" "Tier" (displayTierName .Tier) }}{{ end -}}
+        {{- if not .TrialDays }}{{ t $.Ctx.Lang "gift.plans" }}{{ else if $n.Ended }}{{ t $.Ctx.Lang "gift.ended.cta" }}{{ else }}{{ tp $.Ctx.Lang "gift.ending.cta" "Tier" (displayTierName .Tier) }}{{ end -}}
     </a>
     {{ end }}
-    {{ template "gift/strip-dismiss" $ }}
+    {{ template "gift/strip-dismiss" $.Ctx }}
     {{ "gift/strip.js" | asset }}
 </div>
-{{- else }}{{ with giftAnnounce $.Claims }}
+{{- else }}{{ with giftAnnounce $.Ctx.Claims }}
 <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-dismiss-key="gift-announce-dismissed" data-umami-impression="gift-announce-shown">
     {{ template "gift/strip-icon" }}
-    <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">{{ tn $.Lang (print "gift.announce." .Unit) .N "Tier" .Tier }}</p>
-    <a class="btn btn-soft btn-sm" href="{{ langPath $.Lang "/profile" }}#gift" data-umami-event="gift-announce-click">{{ t $.Lang "gift.announce.cta" }}</a>
-    {{ template "gift/strip-dismiss" $ }}
+    <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">{{ tn $.Ctx.Lang (print "gift.announce." .Unit) .N "Tier" .Tier }}</p>
+    <a class="btn btn-soft btn-sm" href="{{ langPath $.Ctx.Lang "/profile" }}#gift" data-umami-event="gift-announce-click">{{ t $.Ctx.Lang "gift.announce.cta" }}</a>
+    {{ template "gift/strip-dismiss" $.Ctx }}
     {{ "gift/strip.js" | asset }}
 </div>
 {{- end }}{{ end }}

@@ -56,11 +56,12 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 		t.Fatalf("locales %q, want all 12", i18n.SupportedLangs)
 	}
 	user := &auth.User{ID: uuid.NewV4()}
+	entry := "gift/strips" // the home page's; the profile's at the end
 	render := func(lang string) string {
 		t.Helper()
 		savedFor = nil
 		var buf bytes.Buffer
-		if err := tpl.ExecuteTemplate(&buf, "gift/strips", &web.Context{Lang: lang, User: user}); err != nil {
+		if err := tpl.ExecuteTemplate(&buf, entry, &web.Context{Lang: lang, User: user}); err != nil {
 			t.Fatalf("%s: %v", lang, err)
 		}
 		out := buf.String()
@@ -206,5 +207,48 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 	strip, ann = nil, announce
 	if out := render("ru"); !strings.Contains(out, "Теперь вы можете дарить друзьям 2\u00a0недели Silver") {
 		t.Errorf("ru announce: %s", out)
+	}
+
+	// The profile (gift/strips-profile): the tier card under the strip says
+	// what Vault keeps while the gift lasts, so the ending strip neither says
+	// nor reads it; the ended strip, with no gift block in the card, does.
+	entry = "gift/strips-profile"
+	for _, lang := range i18n.SupportedLangs {
+		line := `<span class="block text-w-sub">` + esc(h.Tp(lang, "gift.vault.saved", "Count", 2, "Size", "12\u00a0GB"))
+		strip, ann, promo, saved = &EndNotice{Tier: "Silver", AtHTML: at}, nil, trial, kept
+		out := render(lang)
+		if savedFor != nil || strings.Contains(out, "12\u00a0GB") {
+			t.Errorf("%s profile ending: a Vault line or a Vault read:\n%s", lang, out)
+		}
+		if !strings.Contains(out, `data-dismiss-key="gift-ending-dismissed"`) || !strings.Contains(out, esc(h.T(lang, "gift.dismiss"))) {
+			t.Errorf("%s profile ending: not the ending strip:\n%s", lang, out)
+		}
+		strip = &EndNotice{Ended: true}
+		out = render(lang)
+		if savedFor != user || !strings.Contains(out, line) {
+			t.Errorf("%s profile ended: no Vault line %q:\n%s", lang, line, out)
+		}
+		strip, ann, saved = nil, announce, nil
+		if out := render(lang); !strings.Contains(out, `data-dismiss-key="gift-announce-dismissed"`) {
+			t.Errorf("%s profile announce: %s", lang, out)
+		}
+	}
+}
+
+// The profile draws its strips through gift/strips-profile, the home page
+// through gift/strips: which one decides whether the ending strip repeats
+// the tier card's Vault line.
+func TestStripEntryPerPage(t *testing.T) {
+	for file, want := range map[string]string{
+		"../../templates/views/profile/get.html": `{{ template "gift/strips-profile" $ }}`,
+		"../../templates/views/index.html":       `{{ template "gift/strips" $ }}`,
+	} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s: no %s", file, want)
+		}
 	}
 }
