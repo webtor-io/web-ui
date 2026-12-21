@@ -767,3 +767,23 @@ func TestParseItem_SeasonZeroSpecial(t *testing.T) {
 		}
 	}
 }
+
+// A root Title that is the file's title with the pack's description
+// after it ("<Show> 1-13 Complete") is no better series name: the file
+// keeps its own.
+func TestParseItem_RootExtendsFileTitle(t *testing.T) {
+	for _, c := range []struct{ path, want string }{
+		{"/Saltmarrow 1-13 Complete/[Grp] Saltmarrow - 01 [1080p][3197EF9D].mkv", "Saltmarrow"},
+		{"/Saltmarrow - TV + SP/[Grp] Saltmarrow - 05 [1080p].mkv", "Saltmarrow"},
+		// The episode title still gives way to the root.
+		{"/Saltmarrow/Episode 18 - Kites and Kettles.mkv", "Saltmarrow"},
+	} {
+		ti, _, err := parseItem(&ra.ListItem{PathStr: c.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ti.Title != c.want {
+			t.Errorf("%q: Title = %q, want %q", c.path, ti.Title, c.want)
+		}
+	}
+}
