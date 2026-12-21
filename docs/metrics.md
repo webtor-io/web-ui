@@ -67,11 +67,11 @@ value would be a series kept for the life of the process.
   So is `from`: the surfaces the site's own trial links name
   (`offer.TrialFroms`: `promo-banner`, `download-nudge`, `limit-modal`,
   `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`,
-  `friends-pass-end`, `friends-pass-refused`) keep their name, a visit
-  without the parameter is
-  `none`, anything else `other`. Both are bounded inside
+  `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`) keep
+  their name, a visit without the parameter is `none`, anything else
+  `other`. Both are bounded inside
   `metrics.TrialShortlink`, which takes the raw query values — at most
-  3 × 3 × 13 = 117 series. A new surface is a new
+  3 × 3 × 14 = 126 series. A new surface is a new
   entry in `offer.TrialFroms`, never a value passed through.
 - `rejected` is a torrent-store stoplist block, or rest-api's refusal of a
   private torrent (403 or 422 with a code) — working as intended, so an

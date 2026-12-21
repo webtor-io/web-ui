@@ -45,6 +45,8 @@ func TestGateNamesWhatIsMissing(t *testing.T) {
 		{[]string{"--friends-pass", "--claims-provider-host", "cp"}, false, []string{"webhook host (WEBHOOK_SERVICE_HOST)"}},
 		{[]string{"--friends-pass"}, true, []string{"claims provider"}},
 		{[]string{"--friends-pass", "--claims-provider-host", "cp", "--override-user-email", "x@example.com"}, true, []string{"per-user accounts (OVERRIDE_USER_EMAIL is set)"}},
+		// Nothing there: every gap is named, none hides another, in this order.
+		{[]string{"--override-user-email", "x@example.com"}, false, []string{"FRIENDS_PASS", "webhook host (WEBHOOK_SERVICE_HOST)", "claims provider", "per-user accounts (OVERRIDE_USER_EMAIL is set)"}},
 	} {
 		var pass *payments.PassClient
 		if c.pass {
@@ -78,6 +80,12 @@ func TestClosedGateIsSaidAtStart(t *testing.T) {
 	}
 	if g.On() || g.Giving() {
 		t.Errorf("closed gate: On=%v Giving=%v", g.On(), g.Giving())
+	}
+
+	// Several gaps: one log line, the names joined with ", ".
+	newGifts(nil, offer.New(nil, nil))
+	if e := hook.AllEntries(); len(e) != 1 || e[0].Data["missing"] != "FRIENDS_PASS, claims provider" {
+		t.Errorf("several gaps log: %+v", e)
 	}
 
 	open := []string{"--friends-pass", "--claims-provider-host", "cp"}
