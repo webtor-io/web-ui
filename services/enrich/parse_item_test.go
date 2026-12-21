@@ -512,6 +512,47 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantPathTitles: []string{"TV Shows", "Glass Orchard"},
 		},
 		{
+			// The nearest folder's season beats the root's range: the
+			// root-first fill read "S01-S03" as season 1 for every file.
+			name:        "season folder under a season-range root",
+			path:        "/Saltmarrow S01-S03/Season 2/Episode 5.mkv",
+			wantTitle:   "Saltmarrow",
+			wantSeason:  2,
+			wantEpisode: 5,
+		},
+		{
+			name:        "S folder under a season-range root",
+			path:        "/Saltmarrow S01-S03/S02/Saltmarrow - 05.mkv",
+			wantTitle:   "Saltmarrow",
+			wantSeason:  2,
+			wantEpisode: 5,
+		},
+		{
+			// Episode too: the folder over the file is the episode, the
+			// root's "- 6" a count.
+			name:        "episode folder under a count root",
+			path:        "/Saltmarrow - 6 (720p)/Saltmarrow - Episode 5/video.mkv",
+			wantTitle:   "video",
+			wantEpisode: 5,
+		},
+		{
+			// Title stays the root's: the folder above the file is a
+			// disc, not the work.
+			name:      "untitled file under a disc folder",
+			path:      "/Show Name (2010)/Disc 1/1080p.mkv",
+			wantTitle: "Show Name",
+			wantYear:  2010,
+		},
+		{
+			// Year stays the root's: the show's year, not a season's.
+			name:        "dated season folder under a dated root",
+			path:        "/Saltmarrow (2009)/Saltmarrow S02 (2010)/Saltmarrow - 05.mkv",
+			wantTitle:   "Saltmarrow",
+			wantYear:    2009,
+			wantSeason:  2,
+			wantEpisode: 5,
+		},
+		{
 			// Anime fansub structure: group tag in root, episode in file.
 			// PathTitles should expose both "Ignis Fatuus" (file Title)
 			// and the fansub root if it parses to anything.
@@ -529,7 +570,7 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			item := &ra.ListItem{PathStr: c.path}
-			ti, err := parseItem(item)
+			ti, _, err := parseItem(item)
 			if err != nil {
 				t.Fatalf("parseItem(%q): %v", c.path, err)
 			}
@@ -557,6 +598,114 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			if c.wantPathTitles != nil {
 				if !reflect.DeepEqual(ti.PathTitles, c.wantPathTitles) {
 					t.Errorf("PathTitles = %q, want %q", ti.PathTitles, c.wantPathTitles)
+				}
+			}
+		})
+	}
+}
+
+// packInfos parses paths as one resource's video files, as
+// enrichMediaInfo does before it picks the media type.
+func packInfos(t *testing.T, paths ...string) []*TorrentInfo {
+	t.Helper()
+	var infos []*TorrentInfo
+	for _, p := range paths {
+		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: p, MediaFormat: ra.Video})
+		if err != nil {
+			t.Fatal(err)
+		}
+		infos = append(infos, ti)
+	}
+	dropSharedFolderEpisodes(infos)
+	return infos
+}
+
+// A folder's episode reaches a file only when the folder holds that one
+// video: then the folder is the episode. Over more files it is a count
+// or noise every file would share.
+func TestDropSharedFolderEpisodes(t *testing.T) {
+	type ep struct{ season, episode int } // 0: nil
+	for _, c := range []struct {
+		name  string
+		paths []string
+		mt    models.MediaInfoMediaType
+		title string
+		want  []ep
+	}{
+		{
+			// Prod shape: the root's "- 6" gave each dated file episode 6.
+			// With no episodes the pack is a compilation, titled like
+			// parseItem's step 3 by the file, not the fragment "UK".
+			name: "count in the folder over dated files",
+			paths: []string{
+				"/UK - 2015 - The Harbour Clerk - Series 1 - 6 (1280x720) Episodes/2015-11-16 - The Harbour Clerk.mp4",
+				"/UK - 2015 - The Harbour Clerk - Series 1 - 6 (1280x720) Episodes/2015-11-23 - The Harbour Clerk.mp4",
+				"/UK - 2015 - The Harbour Clerk - Series 1 - 6 (1280x720) Episodes/2015-11-30 - The Harbour Clerk.mp4",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesCompilation,
+			title: "The Harbour Clerk",
+			want:  []ep{{0, 0}, {0, 0}, {0, 0}},
+		},
+		{
+			name: "one video in each episode folder",
+			paths: []string{
+				"/Saltmarrow/Saltmarrow - Episode 5/Saltmarrow.mkv",
+				"/Saltmarrow/Saltmarrow - Episode 6/Saltmarrow.mkv",
+				"/Saltmarrow/Saltmarrow - Episode 7/Saltmarrow.mkv",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesSingleSeason,
+			title: "Saltmarrow",
+			want:  []ep{{0, 5}, {0, 6}, {0, 7}},
+		},
+		{
+			// A video with its own episode counts too: the promo beside
+			// the episode is not episode 4.
+			name: "promo next to the episode in its folder",
+			paths: []string{
+				"/Saltmarrow.S01E04.1080p/Saltmarrow.S01E04.1080p.mkv",
+				"/Saltmarrow.S01E04.1080p/promo.mp4",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesSingleSeason,
+			title: "Saltmarrow",
+			want:  []ep{{1, 4}, {1, 0}},
+		},
+		{
+			// Prod shape: three seasons of "- 01" files were three S1E1.
+			name: "season folders under a season-range root",
+			paths: []string{
+				"/Saltmarrow S01-S03/S01/Saltmarrow - 01.mkv",
+				"/Saltmarrow S01-S03/S02/Saltmarrow - 01.mkv",
+				"/Saltmarrow S01-S03/S03/Saltmarrow - 01.mkv",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesMultipleSeasons,
+			title: "Saltmarrow",
+			want:  []ep{{1, 1}, {2, 1}, {3, 1}},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			en := &Enricher{}
+			infos := packInfos(t, c.paths...)
+			mt := en.getMediaType(infos)
+			if mt != c.mt {
+				t.Fatalf("media type = %v, want %v", mt, c.mt)
+			}
+			ser, err := en.makeSeriesWithEpisodes(infos, "h", mt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ser.Title != c.title {
+				t.Errorf("series title = %q, want %q", ser.Title, c.title)
+			}
+			for i, e := range ser.Episodes {
+				var got ep
+				if e.Season != nil {
+					got.season = int(*e.Season)
+				}
+				if e.Episode != nil {
+					got.episode = int(*e.Episode)
+				}
+				if got != c.want[i] {
+					t.Errorf("%s: S%dE%d, want S%dE%d", *e.Path, got.season, got.episode, c.want[i].season, c.want[i].episode)
 				}
 			}
 		})
