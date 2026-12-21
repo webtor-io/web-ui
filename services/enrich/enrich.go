@@ -632,6 +632,9 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 //     segment after any leading container folders (step 0). The
 //     S01E01-style file form, where Season is set, leaves Title
 //     alone — the parser already extracted the series name as Title.
+//     So does a low-signal root Title whose raw folder name repeats
+//     the file's title (rootRepeatsFileTitle): there the file names
+//     the series and the root Title is a fragment ("NZ - 2016 - ...").
 //  4. PathTitles — every segment's non-empty parsed Title, deduped
 //     and root-first. Downstream enrichment can iterate the list as
 //     additional TMDB/OMDB/KPU search candidates before falling
@@ -647,6 +650,7 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 	pathParts := strings.Split(item.PathStr, "/")
 	segments := make([]*ptn.TorrentInfo, 0, len(pathParts))
+	rawParts := make([]string, 0, len(pathParts)) // rawParts[i] parsed to segments[i]
 	for _, part := range pathParts {
 		if part == "" {
 			continue
@@ -656,6 +660,7 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 			return nil, err
 		}
 		segments = append(segments, seg)
+		rawParts = append(rawParts, part)
 	}
 	if len(segments) == 0 {
 		return &ptn.TorrentInfo{}, nil
@@ -686,7 +691,8 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 	// "/Season 2/Disc 1/Show Name - 05.mkv" from "Show Name" to "Disc 1".
 	root := segments[rootIdx]
 	if len(segments) > 1 && file.Episode > 0 && file.Season == 0 &&
-		root.Title != "" && root.Title != file.Title {
+		root.Title != "" && root.Title != file.Title &&
+		!rootRepeatsFileTitle(root.Title, file.Title, rawParts[rootIdx]) {
 		merged.Title = root.Title
 	}
 	for _, seg := range segments {
@@ -695,6 +701,24 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 		}
 	}
 	return &merged, nil
+}
+
+// rootRepeatsFileTitle reports whether the file's own title is the
+// series name and the root's parsed Title only a stub before it: the
+// root Title is low-signal, the file's is not, and the file's title
+// words run unbroken through the raw root folder name. Prod shape: in
+// "/NZ - 2016 - The Harbour Clerk - Series 1 - 8 (1280x720) Episodes/
+// 2016-03-01 - The Harbour Clerk - 01 - Low Tide.mp4" the parser cuts
+// the root at the year to "NZ", which matched an unrelated reality
+// series ending in that country code. A short real series name in the
+// root ("/Ko/Episode 18 - Kites and Kettles.mkv") still wins: the
+// episode subtitle is not in the root.
+func rootRepeatsFileTitle(rootTitle, fileTitle, rootRaw string) bool {
+	if !isLowSignalQuery(rootTitle) || isLowSignalQuery(fileTitle) {
+		return false
+	}
+	words := func(s string) string { return " " + strings.Join(titleTokens(s), " ") + " " }
+	return strings.Contains(words(rootRaw), words(fileTitle))
 }
 
 // containerFolderNames are words a folder is named by for what it holds.
