@@ -81,7 +81,7 @@ hint just are not there.
 | Outcome | Key | Link saved |
 |---|---|---|
 | Paid tier | `profile.patreon.linkedPaid` | yes |
-| Tier is `free` (no active membership on this Patreon account; a Friends Pass gift counts as free) | `profile.patreon.linkedFree` (also says Patreon sign-in now opens this account, and that a membership started a minute ago may take a few minutes to show: the webhook DB's member view lags each Patreon event by one full refresh, and most links come right after paying) | yes |
+| Tier is `free` (no active membership on this Patreon account; a Friends Pass gift counts as free) | `profile.patreon.linkedFree` (also says Patreon sign-in now opens this account, and that a membership started a minute ago may take a few minutes to show: the webhook DB's member view lags each Patreon event by one full refresh, and most links come right after paying). Not shown beside the payment declined notice (`Data.Declined`): "refresh in a few minutes, relink" is wrong for a declined card | yes |
 | claims-provider did not answer | `profile.patreon.linkedPending` | yes; the next page asks again (claims cache is 1 min, and the key with the new id is fresh). The error is logged as a warning (`patreon link: linked, tier not read`) |
 | Token exchange or identity call failed, state mismatch (including a state saved for another account), no code | `profile.patreon.failed` | no |
 | Denied on Patreon's screen | none | no |
@@ -110,7 +110,8 @@ Impressions (`data-umami-impression` on the result banner in
 `templates/partials/profile/tier.html`), one per result shown:
 
 - `patreon-link-paid` — `profile.patreon.linkedPaid`.
-- `patreon-link-free` — `profile.patreon.linkedFree`.
+- `patreon-link-free` — `profile.patreon.linkedFree`; not sent beside the
+  payment declined notice, which hides that flash (`docs/analytics.md`).
 - `patreon-link-failed` — `profile.patreon.failed`.
 
 `linkedPending` and `unlinked` have none. Nothing sends an impression on its
@@ -269,12 +270,17 @@ whenever the flow is mounted (`templates/partials/profile/tier.html`, from
 
 | Account | Shown |
 |---|---|
-| Linked with the button (`patreon_linked_at` set) | "Patreon linked on <date>" (UTC, ISO) and "Signing in with Patreon opens this account"; on the free tier also "no active membership yet, your plan appears once you subscribe". An Unlink button. No "Link Patreon", here or in the `/donate` hint: unlink first to link another |
+| Linked with the button (`patreon_linked_at` set) | "Patreon linked on <date>" (UTC, ISO) and "Signing in with Patreon opens this account"; on the free tier also "no active membership yet, your plan appears once you subscribe", except beside the payment declined notice (`Data.Declined`), where it is not true. An Unlink button. No "Link Patreon", here or in the `/donate` hint: unlink first to link another |
 | Patreon id from a Patreon sign-in (`patreon_linked_at` null) | "Signing in with Patreon opens this account". No Unlink: the next Patreon sign-in would attach the id again by email. "Link Patreon" stays on the free tier |
 | No Patreon id | "Link Patreon" on the free tier, as before |
 
 The card never says the tier comes from Patreon: it may come from the email
 (a manual tier).
+
+Beside the payment declined notice (a patron whose card Patreon declined,
+`Data.Declined`, `docs/analytics.md`) "Link Patreon" is not offered either:
+the notice's button to Patreon is the right step, and the plan comes back
+by itself once a payment goes through.
 
 Unlink follows the link's pattern:
 

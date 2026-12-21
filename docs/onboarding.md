@@ -216,7 +216,10 @@ and the winback letter».
 (`templates/partials/profile/tier.html`): «оплата проходит через <провайдер>,
 это имя в выписке» + кнопка «Управлять или отменить» (`profile-billing-manage`).
 Тот же `donate.Billing` через `profile.Data.Billing`; на free и без провайдера
-строки нет. Рендер по 11 локалям закреплён `handlers/profile/tier_section_test.go`.
+строки нет. Нет его и когда тариф оплачен не через Patreon
+(`Data.BillingElsewhere`: крипта или ручной тариф без строки `patreon.member`,
+по `tier_period` из claims); без этого поля в ответе — блок как раньше.
+Рендер по 11 локалям закреплён `handlers/profile/tier_section_test.go`.
 
 **Приветствие подарка.** Получатель Friends Pass (`docs/friends_pass.md`)
 получает своё письмо на `user.updated` с `event: "pass.redeemed"`: webhook

@@ -14,6 +14,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/vault"
+	web "github.com/webtor-io/web-ui/services/web"
 )
 
 // The partial reads claims through two field paths and two helpers; the test
@@ -403,5 +404,117 @@ func TestProfileHasNoPinkButton(t *testing.T) {
 		if strings.Contains(string(b), "btn-pink") {
 			t.Errorf("%s: btn-pink in the profile", f)
 		}
+	}
+}
+
+var periodStates = []string{"renewing", "cancelled", "trial", "prepaid", "fixed"}
+
+// The line under the tier's name (tierCard): in every language and state the
+// moment is a <time> the browser rewrites, with the UTC ISO text left for a
+// page without JS, no raw key, and the card's one profile/tier.js that does
+// the rewrite.
+func TestTierPeriodRowInEveryLanguage(t *testing.T) {
+	tmpl := newTierRenderer(t)
+	at := time.Date(2027, 1, 12, 0, 0, 0, 0, time.UTC)
+	for _, lang := range i18n.SupportedLangs {
+		for _, st := range periodStates {
+			out := renderTier(t, tmpl, lang, "silver", &Data{TierPeriod: &TierPeriod{
+				Key: "profile.period." + st, AtHTML: web.LocalTimeHTML(at, st != "renewing")}})
+			for _, want := range []string{`<time datetime="2027-01-12T00:00:00Z"`, "2027-01-12"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("%s %s: missing %q:\n%s", lang, st, want, out)
+				}
+			}
+			for _, bad := range []string{"profile.period.", "{{", "<no value>"} {
+				if strings.Contains(out, bad) {
+					t.Errorf("%s %s: %q in output:\n%s", lang, st, bad, out)
+				}
+			}
+			if n := strings.Count(out, "[asset:profile/tier.js]"); n != 1 {
+				t.Errorf("%s %s: profile/tier.js %d times", lang, st, n)
+			}
+			// Under the heading, above the tier's badges.
+			if h2, line, badge := strings.Index(out, "</h2>"), strings.Index(out, "<time"), strings.Index(out, "badge-sm"); !(h2 < line && line < badge) {
+				t.Errorf("%s %s: the line is not between the heading and the badges:\n%s", lang, st, out)
+			}
+		}
+	}
+}
+
+// ru Intl ends a date with a year in "г.": a dot right after it would double.
+func TestPeriodKeysPutNoDotAfterDate(t *testing.T) {
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	for _, lang := range i18n.SupportedLangs {
+		for _, st := range periodStates {
+			if s := h.Tp(lang, "profile.period."+st, "Date", "§"); !strings.Contains(s, "§") || strings.Contains(s, "§.") {
+				t.Errorf("%s %s: %q", lang, st, s)
+			}
+		}
+	}
+}
+
+// A tier paid outside Patreon (crypto, manual, no patreon.member row) has
+// nothing to manage there; without the field the block stays as before.
+func TestTierBillingElsewhereHidesPatreonBlock(t *testing.T) {
+	tmpl := newTierRenderer(t)
+	for elsewhere, want := range map[bool]bool{false: true, true: false} {
+		out := renderTier(t, tmpl, "en", "silver", &Data{Billing: patreonBilling, BillingElsewhere: elsewhere})
+		if got := strings.Contains(out, `data-umami-event="profile-billing-manage"`); got != want {
+			t.Errorf("BillingElsewhere=%v: billing block %v, want %v", elsewhere, got, want)
+		}
+	}
+}
+
+// A patron whose card was declined is on the free card: the yellow notice
+// with the way to fix it on Patreon, and none of the texts that would be
+// wrong for them — "no membership yet", "link Patreon", the linkedFree
+// flash's "refresh in a few minutes, relink".
+func TestTierDeclinedBanner(t *testing.T) {
+	tmpl := newTierRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	d := &Data{Billing: patreonBilling, Declined: &Declined{Charge: "renewal"}, PatreonLinkEnabled: true}
+	for _, lang := range i18n.SupportedLangs {
+		out := renderTier(t, tmpl, lang, "free", d)
+		for _, want := range []string{
+			`data-umami-impression="profile-payment-declined-shown" data-umami-impression-kind="renewal"`,
+			`<a href="https://www.patreon.com/settings/memberships" target="_blank" rel="noopener" data-umami-event="profile-payment-declined-fix" data-umami-event-kind="renewal"`,
+			template.HTMLEscapeString(h.T(lang, "profile.declined.title")),
+			template.HTMLEscapeString(h.T(lang, "profile.declined.text")),
+			template.HTMLEscapeString(h.T(lang, "profile.declined.cta")),
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: missing %q:\n%s", lang, want, out)
+			}
+		}
+		for _, bad := range []string{"profile.declined.", `role="alert"`, "<no value>"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("%s: %q in output:\n%s", lang, bad, out)
+			}
+		}
+		if n := strings.Count(out, "[asset:profile/tier.js]"); n != 1 {
+			t.Errorf("%s: profile/tier.js %d times", lang, n)
+		}
+		// Right under the heading, above the tier's badges.
+		if h2, b, badge := strings.Index(out, "</h2>"), strings.Index(out, "profile-payment-declined-shown"), strings.Index(out, "badge-sm"); !(h2 < b && b < badge) {
+			t.Errorf("%s: the notice is not between the heading and the badges:\n%s", lang, out)
+		}
+	}
+
+	id := "777"
+	at := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	out := renderTierAs(t, tmpl, "en", "free", d, &auth.User{PatreonUserID: &id, PatreonLinkedAt: &at})
+	if strings.Contains(out, "no active membership yet") || !strings.Contains(out, `href="[en]/profile/patreon/unlink"`) {
+		t.Errorf("linked: \"no membership yet\" must go, Unlink must stay:\n%s", out)
+	}
+	if out := renderTier(t, tmpl, "en", "free", d); strings.Contains(out, template.HTMLEscapeString(h.T("en", "profile.patreon.linkQuestion"))) {
+		t.Errorf("not linked: no link question beside the notice:\n%s", out)
+	}
+	flash := *d
+	flash.PatreonResult = "profile.patreon.linkedFree"
+	if out := renderTier(t, tmpl, "en", "free", &flash); strings.Contains(out, "patreon-link-free") {
+		t.Errorf("the linkedFree flash beside the notice:\n%s", out)
+	}
+	if out := renderTier(t, tmpl, "en", "free", &Data{Billing: patreonBilling, PatreonLinkEnabled: true}); strings.Contains(out, "[asset:profile/tier.js]") || strings.Contains(out, "profile-payment-declined") {
+		t.Errorf("no notice and no line: no notice and no script:\n%s", out)
 	}
 }

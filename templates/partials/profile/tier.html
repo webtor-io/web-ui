@@ -2,15 +2,36 @@
     <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 mb-6 bg-gradient-to-br from-w-pink/10 via-base-300/50 to-base-300/50 border border-w-pink/20">
         <div class="absolute top-0 right-0 w-40 h-40 bg-w-pink/5 rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
         <div class="relative">
-            {{/* Puts the card's <time data-localize-date> into the browser's
-                 zone. A direct child of the card root: av binds the script's
-                 parent. Once per card. */}}
-            {{ if $.Data.Gift }}{{ "profile/tier.js" | asset }}{{ end }}
+            {{/* Puts the card's <time data-localize-date> (the gift's end, the
+                 period line) into the browser's zone and counts the declined
+                 notice's impression. A direct child of the card root: av binds
+                 the script's parent. Once per card. */}}
+            {{ if or $.Data.Gift $.Data.TierPeriod $.Data.Declined }}{{ "profile/tier.js" | asset }}{{ end }}
             <h2 class="text-[1.6rem] font-extrabold tracking-tight capitalize text-w-pinkL flex items-center gap-2 mb-5">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                 {{ .Claims.Context.Tier.Name }}
                 {{ if $.Data.Gift }}<span class="badge badge-sm bg-w-pink/10 border-w-pink/30 text-w-pinkL font-semibold tracking-normal normal-case">{{ t $.Lang "profile.gift.badge" }}</span>{{ end }}
             </h2>
+            {{/* The next charge or the end of access (tierCard): claims-provider
+                 checked the moment, this only picks the text by its state. */}}
+            {{ with $.Data.TierPeriod }}<p class="text-sm text-w-sub -mt-3 mb-5">{{ tpHTML $.Lang .Key "Date" .AtHTML }}</p>{{ end }}
+            {{/* A patron's card was declined, so the card is free: the way to
+                 fix it on Patreon. Yellow, not red: red in this card means a
+                 failure on our side. No role="alert": the content is static.
+                 The impression is sent by profile/tier.js, on this element
+                 only (private_refusal.js counts the flashes below). With it,
+                 the texts that would be wrong for a declined card stay off:
+                 the linkedFree flash, "no membership yet", "link Patreon". */}}
+            {{ with $.Data.Declined }}
+            <div class="bg-warning/10 border border-warning/30 rounded-2xl p-3 mb-4" data-umami-impression="profile-payment-declined-shown" data-umami-impression-kind="{{ .Charge }}">
+                <h3 class="text-sm font-semibold text-warning">{{ t $.Lang "profile.declined.title" }}</h3>
+                <p class="text-sm text-w-sub mt-1 mb-3">{{ t $.Lang "profile.declined.text" }}</p>
+                <a href="{{ $.Data.Billing.ManageURL }}" target="_blank" rel="noopener" data-umami-event="profile-payment-declined-fix" data-umami-event-kind="{{ .Charge }}" class="btn btn-sm gap-1.5 w-full sm:w-auto">
+                    {{ t $.Lang "profile.declined.cta" }}
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                </a>
+            </div>
+            {{ end }}
             {{/* Result of /profile/patreon/callback (?err=profile.patreon.*). Not
                  an error unless it failed; the plan itself is in the heading.
                  The impressions are sent by private_refusal.js, the generic av
@@ -25,7 +46,7 @@
             <div class="bg-success/10 border border-success/30 rounded-2xl p-3 mb-4">
                 <p class="text-sm text-success">{{ t $.Lang "profile.patreon.linkedPending" }}</p>
             </div>
-            {{ else if eq $.Data.PatreonResult "profile.patreon.linkedFree" }}
+            {{ else if and (eq $.Data.PatreonResult "profile.patreon.linkedFree") (not $.Data.Declined) }}
             <div class="bg-base-300/60 border border-w-line/50 rounded-2xl p-3 mb-4" data-umami-impression="patreon-link-free">
                 <p class="text-sm text-w-sub">{{ t $.Lang "profile.patreon.linkedFree" }}</p>
                 {{ "private_refusal.js" | asset }}
@@ -104,8 +125,10 @@
                  footnote + button row mirrors the Vault card below (question-style
                  link left, action right); on phones the button spans the card and
                  the footnote sits under it. Under a gift only when a lower
-                 tier is paid for beneath it: the way to cancel stays. */}}
-            {{ if and $.Data.Billing.ManageURL (ne (.Claims | tierName) "free") (or (not $.Data.Gift) $.Data.Gift.Paying) }}
+                 tier is paid for beneath it: the way to cancel stays. Not
+                 when the tier is paid elsewhere (crypto, manual, no Patreon
+                 member row); without that field, as before. */}}
+            {{ if and $.Data.Billing.ManageURL (ne (.Claims | tierName) "free") (or (not $.Data.Gift) $.Data.Gift.Paying) (not $.Data.BillingElsewhere) }}
             <div class="mt-5 pt-4 border-t border-w-line/40">
                 <p class="text-xs text-w-sub leading-relaxed mb-4">{{ tp $.Lang "profile.billing.text" "Provider" $.Data.Billing.Provider }}</p>
                 <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -132,7 +155,7 @@
                 <div>
                     <p class="text-sm font-semibold">{{ tp $.Lang "profile.patreon.linkedOn" "Date" ($.User.PatreonLinkedAt.UTC.Format "2006-01-02") }}</p>
                     <p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.signInHere" }}</p>
-                    {{ if $free }}<p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.noMembershipYet" }}</p>{{ end }}
+                    {{ if and $free (not $.Data.Declined) }}<p class="text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.noMembershipYet" }}</p>{{ end }}
                 </div>
                 <a href="{{ langPath $.Lang "/profile/patreon/unlink" }}" data-async-target="main" data-umami-event="profile-patreon-unlink" class="btn btn-soft btn-sm w-full sm:w-auto">{{ t $.Lang "profile.patreon.unlinkCta" }}</a>
             </div>
@@ -140,7 +163,7 @@
             {{ if $.User.PatreonUserID }}
             <p class="mt-5 pt-4 border-t border-w-line/40 text-xs text-w-sub leading-relaxed">{{ t $.Lang "profile.patreon.signInHere" }}</p>
             {{ end }}
-            {{ if $free }}
+            {{ if and $free (not $.Data.Declined) }}
             <div class="{{ if $.User.PatreonUserID }}mt-3{{ else }}mt-5 pt-4 border-t border-w-line/40{{ end }} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <p class="text-sm font-semibold">{{ t $.Lang "profile.patreon.linkQuestion" }}</p>
