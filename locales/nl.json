@@ -262,6 +262,7 @@
     "profile.period.trial": "Gratis proefperiode tot {{.Date}}: zeg je lidmaatschap op Patreon vóór die tijd op, anders beginnen de afschrijvingen.",
     "profile.period.prepaid": "Betaald met crypto tot {{.Date}}, geen automatische verlenging",
     "profile.period.fixed": "Actief tot {{.Date}}",
+    "profile.period.perpetual": "Actief zonder einddatum",
     "profile.declined.title": "Je betaling via Patreon is niet gelukt",
     "profile.declined.text": "Werk je betaalmethode bij op Patreon — je abonnement gaat vanzelf weer aan zodra een betaling lukt. Wil je niet verder? Zeg je lidmaatschap daar ook op.",
     "profile.declined.cta": "Betaalmethode bijwerken op Patreon",

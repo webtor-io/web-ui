@@ -262,6 +262,7 @@
     "profile.period.trial": "Ücretsiz deneme {{.Date}} tarihine kadar: o zamana kadar Patreon'da iptal etmezsen ödemeler başlar.",
     "profile.period.prepaid": "Kripto parayla {{.Date}} tarihine kadar ödendi, otomatik yenileme yok",
     "profile.period.fixed": "{{.Date}} tarihine kadar etkin",
+    "profile.period.perpetual": "Süresiz olarak etkin",
     "profile.declined.title": "Patreon ödemen gerçekleşmedi",
     "profile.declined.text": "Patreon'da ödeme yöntemini güncelle — bir ödeme geçer geçmez planın kendiliğinden yeniden açılır. Devam etmek istemiyor musun? Üyeliğini aynı yerden iptal et.",
     "profile.declined.cta": "Patreon'da ödeme yöntemini güncelle",

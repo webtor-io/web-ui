@@ -7,9 +7,10 @@ import (
 	"github.com/webtor-io/web-ui/services/web"
 )
 
-// TierPeriod is the line under the tier name: the next charge or the end of
-// access. Key is "profile.period."+state, AtHTML the moment as a <time> tag
-// that the browser rewrites into its own zone (web.LocalTimeHTML).
+// TierPeriod is the line under the tier name: the next charge, the end of
+// access, or that a manual tier has none. Key is "profile.period."+state (or
+// profile.period.perpetual), AtHTML the moment as a <time> tag that the
+// browser rewrites into its own zone (web.LocalTimeHTML); empty without one.
 type TierPeriod struct {
 	Key    string
 	AtHTML template.HTML
@@ -29,6 +30,8 @@ type Declined struct {
 //   - the pass gave the tier → no period line (the gift branch shows its end);
 //   - a period line only for a known state with a moment; any other state,
 //     including one a newer provider adds, means no line;
+//   - a manual tier without an end (source manual, no state, no moment) says
+//     it has no end date; a Patreon period without an honest date says nothing;
 //   - BillingElsewhere: the tier is paid outside Patreon (a known source and
 //     no patreon.member row), so the "billed through Patreon" block hides;
 //   - Declined only on a free tier and only where there is a page to fix the
@@ -43,6 +46,10 @@ func tierCard(cl *claims.Data, manageURL string) (tp *TierPeriod, dec *Declined,
 			if at := p.GetAt(); at != nil && claims.PassExpiresAt(cl) == nil {
 				// The charge date goes without the time, every end of access with it.
 				tp = &TierPeriod{Key: "profile.period." + st, AtHTML: web.LocalTimeHTML(at.AsTime(), st != "renewing")}
+			}
+		case "":
+			if p.GetSource() == "manual" && p.GetAt() == nil && claims.PassExpiresAt(cl) == nil {
+				tp = &TierPeriod{Key: "profile.period.perpetual"}
 			}
 		}
 	}

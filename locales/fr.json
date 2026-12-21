@@ -262,6 +262,7 @@
     "profile.period.trial": "Essai gratuit jusqu'au {{.Date}} : annulez sur Patreon avant cette date, sinon les prélèvements commenceront.",
     "profile.period.prepaid": "Payé en cryptomonnaie jusqu'au {{.Date}}, sans renouvellement automatique",
     "profile.period.fixed": "Offre active jusqu'au {{.Date}}",
+    "profile.period.perpetual": "Offre active sans date de fin",
     "profile.declined.title": "Votre paiement sur Patreon n'est pas passé",
     "profile.declined.text": "Mettez à jour votre moyen de paiement sur Patreon — votre offre se réactivera d'elle-même dès qu'un paiement passera. Vous ne souhaitez pas continuer ? Annulez votre abonnement au même endroit.",
     "profile.declined.cta": "Mettre à jour le moyen de paiement sur Patreon",

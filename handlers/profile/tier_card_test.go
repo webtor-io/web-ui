@@ -31,6 +31,7 @@ func TestTierCard(t *testing.T) {
 		manageURL     string
 		wantKey       string // "" = no TierPeriod
 		wantWithTime  bool
+		wantNoDate    bool // a line without a moment
 		wantDeclined  *Declined
 		wantElsewhere bool
 	}{
@@ -60,8 +61,16 @@ func TestTierCard(t *testing.T) {
 			cl: answer(2, nil, period("crypto", "prepaid", true), nil), wantKey: "profile.period.prepaid", wantWithTime: true},
 		{name: "unknown source keeps the patreon block",
 			cl: answer(2, nil, &proto.TierPeriod{}, nil)},
-		{name: "manual without a date, no patreon row: no line, no patreon block",
-			cl: answer(2, nil, &proto.TierPeriod{Source: "manual"}, nil), wantElsewhere: true},
+		{name: "manual without a date, no patreon row: no end, no patreon block",
+			cl:      answer(2, nil, &proto.TierPeriod{Source: "manual"}, nil),
+			wantKey: "profile.period.perpetual", wantNoDate: true, wantElsewhere: true},
+		{name: "manual without a date beside a patreon row",
+			cl:      answer(2, nil, &proto.TierPeriod{Source: "manual", PatreonMember: true}, nil),
+			wantKey: "profile.period.perpetual", wantNoDate: true},
+		{name: "manual without a date, but a moment came: not the no-end line",
+			cl: answer(2, nil, &proto.TierPeriod{Source: "manual", At: timestamppb.New(at)}, nil), wantElsewhere: true},
+		{name: "the pass gave the tier over a manual without a date",
+			cl: answer(2, pass, &proto.TierPeriod{Source: "manual"}, nil), wantElsewhere: true},
 
 		{name: "declined on free", cl: answer(0, nil, nil, declined), manageURL: manage,
 			wantDeclined: &Declined{Charge: "first"}},
@@ -79,7 +88,11 @@ func TestTierCard(t *testing.T) {
 				if tp.Key != c.wantKey {
 					t.Errorf("Key = %q, want %q", tp.Key, c.wantKey)
 				}
-				if want := web.LocalTimeHTML(at, c.wantWithTime); tp.AtHTML != want {
+				want := web.LocalTimeHTML(at, c.wantWithTime)
+				if c.wantNoDate {
+					want = ""
+				}
+				if tp.AtHTML != want {
 					t.Errorf("AtHTML = %s, want %s", tp.AtHTML, want)
 				}
 			}

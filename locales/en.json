@@ -298,6 +298,8 @@
     "@profile.period.prepaid": "{{.Date}} is a local month-and-day date, with the year only when far; put it after a colon/dash or a word that does not agree with it; no dot right after it",
     "profile.period.fixed": "Active until {{.Date}}",
     "@profile.period.fixed": "{{.Date}} is a local month-and-day date, with the year only when far; put it after a colon/dash or a word that does not agree with it; no dot right after it",
+    "profile.period.perpetual": "Active with no end date",
+    "@profile.period.perpetual": "A manual plan with no end date: no date in the line",
     "profile.declined.title": "Your Patreon payment didn't go through",
     "profile.declined.text": "Update your payment method on Patreon — your plan turns back on by itself once a payment goes through. Don't want to continue? Cancel your membership there.",
     "profile.declined.cta": "Update payment method on Patreon",
