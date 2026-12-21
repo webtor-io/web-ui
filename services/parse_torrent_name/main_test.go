@@ -393,6 +393,10 @@ func TestAdultReleaseTags(t *testing.T) {
 		// Brazzers is parsed as the studio, so no title precedes the
 		// marker and R1 does not apply.
 		{"Brazzers.S01E01.Stepmom.Name.mp4", true},
+		// A frame size is no marker: "1280x720" misread as season 80
+		// episode 720 cleared 11 clips of a tube-site rip in the
+		// 2026-12-20 export.
+		{"Name Name - 1280x720 Stepmom.mp4", true},
 		// A season and an episode match apart from each other are loose
 		// hits on a date or a hash, not a marker: the studio and the CN
 		// word behind them still count.
@@ -401,6 +405,8 @@ func TestAdultReleaseTags(t *testing.T) {
 		// R2: the subtitle note of a CN release.
 		{"【高清剧集网发布 www.EXAMPLE.com】片名[第01-10集][国语配音+中文字幕].Show.Name.S01.2026.2160p.WEB-DL.H265.DDP5.1-GRP", false},
 		{"【高清剧集网发布 www.EXAMPLE.com】片名[中文字幕].Movie.Name.2016.2160p.WEB-DL.AAC2.0.H.265-GRP", false},
+		// A frame size is a resolution tag like "1080p".
+		{"片名 中文字幕 (1920x1080).mp4", false},
 		// No release tags, or another CN marker beside it.
 		{"PPPD-350-中文字幕", true},
 		{"ROE-298-中文字幕", true},
@@ -481,6 +487,19 @@ func TestResolutionFrameSize(t *testing.T) {
 		{"Copper Gate 720x576 - 03.avi", "Copper Gate", 0, 3, 0, "576p"},
 		{"Copper Gate 3840x2160 - 02.mkv", "Copper Gate", 0, 2, 0, "2160p"},
 		{"The.Harbour.Clerk.S03E05.1920x1080.mkv", "The Harbour Clerk", 3, 5, 0, "1080p"},
+		// Narrower than 16:9 still carries its height, and so do the
+		// panel sizes 1% past it.
+		{"Copper Gate 1440x1080 - 04.mp4", "Copper Gate", 0, 4, 0, "1080p"},
+		{"Copper Gate 1368x768 - 04.mp4", "Copper Gate", 0, 4, 0, "768p"},
+		// A cropped or portrait frame keeps its size: "800p" would sell a
+		// scope 1080p encode short, "1920p" a phone clip long.
+		{"Copper.Gate.2019.1920x800.BDRip.mkv", "Copper Gate", 0, 0, 2019, "1920x800"},
+		{"Copper Gate (1920×800)", "Copper Gate", 0, 0, 0, "1920x800"},
+		{"Copper Gate Clip 1080x1920.mp4", "Copper Gate Clip", 0, 0, 0, "1080x1920"},
+		// The frame size goes first and the real marker beside it still
+		// wins; before the fix both names read season 80 / 20.
+		{"The Harbour Clerk 1280x720 01x05.mkv", "The Harbour Clerk", 1, 5, 0, "720p"},
+		{"Quiet.Harbor.Days.1920x1080.2xRus.mkv", "Quiet Harbor Days", 0, 0, 0, "1080p"},
 		// Forms next to it that must not become a resolution.
 		{"The Harbour Clerk 01x05 HDTV x264", "The Harbour Clerk", 1, 5, 0, ""},
 		{"The.Harbour.Clerk.S01E01.720p.x265.mkv", "The Harbour Clerk", 1, 1, 0, "720p"},
@@ -508,13 +527,23 @@ func TestResolutionFrameSize(t *testing.T) {
 		t.Errorf("Resolution, Codec, Size, Season, Episode = %q, %q, %q, %d, %d, want 720p, x264, 1.4GB, 2, 4",
 			ti.Resolution, ti.Codec, ti.Size, ti.Season, ti.Episode)
 	}
-	// "2026x29" has a two-digit right side: no resolution, and its parse
-	// stays what it was before the frame-size arm.
-	ti, err = Parse(&TorrentInfo{}, "Copper.Gate.2026x29.WEB")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ti.Resolution != "" || ti.Season != 26 || ti.Episode != 29 {
-		t.Errorf("2026x29: Resolution, Season, Episode = %q, %d, %d, want \"\", 26, 29", ti.Resolution, ti.Season, ti.Episode)
+	// No frame is under 200 lines: "2026x29" and a daily show's
+	// "2025x150" are year×episode, and their parse stays what it was
+	// before the frame-size arm.
+	for _, c := range []struct {
+		name            string
+		season, episode int
+	}{
+		{"Copper.Gate.2026x29.WEB", 26, 29},
+		{"Copper.Gate.2025x150.HDTV.mkv", 25, 150},
+	} {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ti.Resolution != "" || ti.Season != c.season || ti.Episode != c.episode {
+			t.Errorf("%q: Resolution, Season, Episode = %q, %d, %d, want \"\", %d, %d",
+				c.name, ti.Resolution, ti.Season, ti.Episode, c.season, c.episode)
+		}
 	}
 }

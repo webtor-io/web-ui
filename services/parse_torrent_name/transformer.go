@@ -56,18 +56,30 @@ var titleTransformer = NewReplaceTransformer(map[string]string{
 	"---",
 })
 
-// ResolutionTransformer lowercases "1080P" / "4K" and writes the bare
-// frame height the WxH form captures ("1920x1080" → "1080") as "1080p":
-// the Stremio buckets (services/stremio/resolution.go) and the stream
-// label the Discover client files by both speak "<height>p", so a raw
-// "1920x1080" would land in "other" next to a "1080p" release.
+// ResolutionTransformer lowercases "1080P" / "4K". A frame size becomes
+// "<height>p" when that is the label its release would carry: landscape
+// and no wider than 16:9 ("1920x1080", "1440x1080", "640x480"). The Stremio
+// buckets (services/stremio/resolution.go) and the stream label the
+// Discover client files by both speak "<height>p", so a raw "1920x1080"
+// would land in "other" next to a "1080p" release. A cropped "1920x800"
+// or a portrait "1080x1920" would be labelled "800p" / "1920p" — a scope
+// 1080p encode passed off as 800 lines, a phone clip as more than 1080p —
+// so those keep the size itself, with "×" written as "x".
 type ResolutionTransformer struct{}
 
 func (t *ResolutionTransformer) Transform(val string) (string, error) {
-	if _, err := strconv.Atoi(val); err == nil {
-		return val + "p", nil
+	val = strings.ReplaceAll(strings.ToLower(val), "×", "x")
+	w, h, ok := strings.Cut(val, "x")
+	if !ok {
+		return val, nil
 	}
-	return strings.ToLower(val), nil
+	wi, _ := strconv.Atoi(w)
+	hi, _ := strconv.Atoi(h)
+	// w/h <= 16/9 with 1% slack, for the 854x480 and 1366/1368x768 sizes.
+	if wi >= hi && wi*900 <= hi*1616 {
+		return h + "p", nil
+	}
+	return val, nil
 }
 
 func NewResolutionTransformer() *ResolutionTransformer {

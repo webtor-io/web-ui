@@ -250,18 +250,19 @@ var fieldParsers = FieldParsers{
 	// production sat on seasons 20/80/40/60/68, with wrong season pages
 	// and no episode metadata. Resolution runs before Year, Season and
 	// Episode, so the claimed span is gone for all three (past "×" the
-	// width also read as year 1920). Group 2 is the height;
-	// ResolutionTransformer writes it as "1080p". Both sides are 3-4
-	// digits so "01x05", "2026x29" and the audio-track count "2xRus"
-	// never match.
+	// width also read as year 1920). ResolutionTransformer decides the
+	// label. Both sides are 3-4 digits so "01x05", "2026x29" and the
+	// audio-track count "2xRus" never match; the height starts at 200
+	// because no frame is 100-199 lines tall while a daily show's
+	// year×episode is ("Show.2025x150" keeps season 25 episode 150).
 	// ponytail: one match per field, so a name with "1080p" AND
-	// "1920x1080" and no SxxEyy keeps the season-20 read; a cropped
-	// "1920x800" says "800p" (bucket "other", as before). Snap by width
-	// or a second claim pass if either shows up in numbers.
+	// "1920x1080" and no SxxEyy keeps the season-20 read, and a
+	// year×episode past 199 ("2025x215") reads as a frame size. A second
+	// claim pass or a width list if either shows up in numbers.
 	{FieldTypeResolution, NewRegexpMatcher(
 		`(?i)\b((?:BD|UHD|HD)([0-9]{3,4}p|[248][Kk]))\b`,
 		`\b(([0-9]{3,4}p|[248][Kk]))\b`,
-		`\b([0-9]{3,4}[xX×]([0-9]{3,4}))\b`,
+		`\b(([0-9]{3,4}[xX×](?:[2-9][0-9]{2}|[0-9]{4})))\b`,
 	), NewResolutionTransformer()},
 	{FieldTypeBitrate, NewRegexpMatcher(`(?i)\b(([0-9]+[KMGT]bps))\b`), nil},
 	// ColorDepth covers SDR/HDR variants plus the "N-bit" / "Nbit"
