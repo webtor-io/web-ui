@@ -184,7 +184,7 @@ func TestRunCandidates_SkipsContainerFolderName(t *testing.T) {
 	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
 		"Videos":   {VideoID: "tt9000100", Title: "Movie A"},
 		"Videos 1": {VideoID: "tt9000100", Title: "Movie A"},
-		"Extras":   {VideoID: "tt9000102", Title: "Show C"},
+		"Extras":   {VideoID: "tt9000102", Title: "Extras: Saltmarrow"},
 		"Movie B":  {VideoID: "tt9000101", Title: "Movie B"},
 	}}
 	en := &Enricher{mappers: []MetadataMapper{mapper}}

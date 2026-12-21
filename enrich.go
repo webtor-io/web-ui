@@ -245,7 +245,7 @@ func enrichCleanupMatches(c *cli.Context) error {
 		var rejectIDs []uuid.UUID
 		var shown int
 		for _, r := range rows {
-			if !enr.IsRejectableMatch(r.QueryTitle, r.ResultTitle) {
+			if !enr.IsRejectableMatch(r.QueryTitle, r.ResultTitle, r.OriginalTitle) {
 				continue
 			}
 			rejectIDs = append(rejectIDs, r.ID)

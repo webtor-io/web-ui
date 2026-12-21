@@ -25,6 +25,14 @@ import (
 //     TMDB's /search returns substring / prefix fuzzy matches and the
 //     mapper takes results[0] blindly; "01" prefix-matches "0187 Comet".
 //
+// A third shape came from folder names (2026-12-21): a single word was
+// trusted as a confident query, so a one-word folder over numbered files
+// matched a film that only contains the word ("On the <Word>"); on a
+// 1/16 sample of prod 1,657 movie links went through a cached one-word
+// query the rule below now rejects.
+// A single word is now judged too (singleWordMatch), leniently enough to
+// keep its subtitle forms and original-language titles.
+//
 // The acceptance test is title-similarity ONLY. Popularity / vote_count
 // is deliberately NOT consulted: a legitimately rare or brand-new film
 // has few or zero votes, and gating on votes would suppress those real
@@ -59,12 +67,14 @@ func isWeakSearchTitle(title string) bool {
 // weak-title pre-filter (searchAllMappers) plus the fuzzy-match
 // post-filter (TMDB.Map) — so the cleanup command detaches precisely
 // the pre-guard false positives the live pipeline would now reject and
-// nothing more. resultTitle is the matched movie/series title.
-func IsRejectableMatch(parsedTitle, resultTitle string) bool {
+// nothing more. resultTitle is the matched movie/series title,
+// originalTitle its original-language title ("" when unknown; the cleanup
+// command reads it from tmdb.info, see models.ListMovieMetadataMatches).
+func IsRejectableMatch(parsedTitle, resultTitle, originalTitle string) bool {
 	if isWeakSearchTitle(parsedTitle) {
 		return true
 	}
-	return !acceptableTMDBMatch(parsedTitle, &tmdb.SearchResult{Title: resultTitle})
+	return !acceptableTitleMatch(parsedTitle, resultTitle, originalTitle)
 }
 
 // acceptableTMDBMatch reports whether a TMDB search result is a plausible
@@ -73,11 +83,9 @@ func IsRejectableMatch(parsedTitle, resultTitle string) bool {
 // "0187 Comet" collision). See the file header for why vote_count is not
 // part of the decision.
 //
-// CRITICAL: the title-alignment check fires ONLY for low-signal queries
-// (see isLowSignalQuery). A confident query — a real multi-token or
-// word-like title — is trusted even when the matched title shares no
-// tokens with it. That is how legitimate localized / alternate-title
-// matches resolve and MUST keep resolving:
+// CRITICAL: a query of two or more tokens is trusted even when the
+// matched title shares no tokens with it. That is how legitimate
+// localized / alternate-title matches resolve and MUST keep resolving:
 //
 //	"A Pescadora"                 -> "The Fisherwoman"          (PT -> EN)
 //	"La guerre des cerfs-volants" -> "War of the Kites"         (FR -> EN)
@@ -86,36 +94,52 @@ func IsRejectableMatch(parsedTitle, resultTitle string) bool {
 //
 // Gating these on title similarity would detach ~50% of all foreign /
 // aka matches in the catalogue — the exact "don't hurt rare legit
-// content" failure mode. The narrow win we want is rejecting the
-// fuzzy-numeric / short-garbage collisions, nothing more.
+// content" failure mode. A single token is judged: strictly when it is
+// low-signal (isLowSignalQuery), by singleWordMatch otherwise.
 func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 	if sr == nil {
 		return false
 	}
+	return acceptableTitleMatch(query, sr.Title, tmdbOriginalTitle(sr.Raw))
+}
+
+// tmdbOriginalTitle reads the original-language title off a TMDB search
+// result or details payload: original_title for a film, original_name
+// for a series.
+func tmdbOriginalTitle(raw map[string]any) string {
+	if t, _ := raw["original_title"].(string); t != "" {
+		return t
+	}
+	t, _ := raw["original_name"].(string)
+	return t
+}
+
+// acceptableTitleMatch is acceptableTMDBMatch for any mapper: title is
+// the matched title, original its original-language title or "" when
+// the mapper has none (OMDB). Only a single word reads original.
+func acceptableTitleMatch(query, title, original string) bool {
 	// Non-Latin queries / results (CJK, Cyrillic, Arabic, ...) use
 	// different matching semantics (Kinopoisk, AI fallback) and are not
 	// part of the fuzzy-numeric FP class. Leave them untouched — the
 	// Latin-token heuristic below doesn't translate.
-	if hasNonLatinLetter(query) || hasNonLatinLetter(sr.Title) {
+	if hasNonLatinLetter(query) || hasNonLatinLetter(title) {
 		return true
 	}
-	// Confident query — trust the mapper's match regardless of how
-	// differently it's titled (localized / aka / translated).
 	if !isLowSignalQuery(query) {
-		return true
+		if len(titleTokens(query)) > 1 {
+			// Confident query — trust the mapper's match regardless of
+			// how differently it's titled (localized / aka / translated).
+			return true
+		}
+		return singleWordMatch(query, title, original)
 	}
 
-	q := significantTitleTokens(query)
-	if len(q) == 0 {
-		q = titleTokens(query)
-	}
-	rFull := titleTokens(sr.Title)
-	if len(q) == 0 || len(rFull) == 0 {
+	q, r := squashTitle(query), squashTitle(title)
+	if q == "" || r == "" {
 		// Nothing comparable (e.g. punctuation-only). Be permissive —
 		// isWeakSearchTitle already blocks the pure-number class.
 		return true
 	}
-
 	// The result must equal the query once both are squashed: articles,
 	// bare years and punctuation dropped ("Zib" -> "The Zib", "UK" ->
 	// "U.K."). Nothing short of that: a low-signal query is a single token, and
@@ -124,21 +148,18 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 	// cache 7,272 movie and 456 series rows had a 1-3 character query
 	// resolved to a title it does not equal ("s" -> a title with a
 	// possessive "'s"); 626 series links used them.
-	rSig := significantTitleTokens(sr.Title)
-	if len(rSig) == 0 {
-		rSig = rFull
-	}
-	return strings.Join(q, "") == strings.Join(rSig, "")
+	return q == r
 }
 
-// isLowSignalQuery reports whether a query title is weak enough that a
-// non-aligning TMDB match should be distrusted. Only these queries are
-// subject to the title-alignment check in acceptableTMDBMatch.
+// isLowSignalQuery reports whether a query title is weak enough that only
+// an equal TMDB match is trusted (acceptableTitleMatch).
 //
 // Low-signal == a single token that is either pure-numeric ("01", "9"),
 // very short ("R", "v34", "Up"), or shaped like release-group salt /
 // hash (isGarbageTitle). Anything with two or more tokens, or a single
-// real, unusual word ("Labyrinthine", "Kaleidoscope"), is a confident query and trusted.
+// real, unusual word ("Labyrinthine", "Kaleidoscope"), is not; such a word
+// is still judged, by singleWordMatch, and rootRepeatsFileTitle reads this
+// predicate as "a stub, not a name".
 // Note a low-signal query that genuinely matches still passes the
 // alignment check ("9" -> "9", "Up" -> "Up", "Zib" -> "The Zib"); any
 // other result is rejected ("01" -> "0187 Comet", "R" -> "Rookwood
@@ -186,6 +207,17 @@ func titleTokens(s string) []string {
 	return strings.Fields(b.String())
 }
 
+// foldLetters spells the lowercase Latin letters NFKD leaves whole, a
+// stroke or a ligature rather than a combining mark, the way a title is
+// typed without them ("Skjørvik" -> "skjorvik", "Tarlık" -> "tarlik").
+// Only squashed titles are folded: titleTokens keeps the letters, so a
+// token's length, which isLowSignalQuery reads, is the one typed ("Vaß" is
+// three characters, not four).
+var foldLetters = strings.NewReplacer(
+	"ø", "o", "ł", "l", "ı", "i", "đ", "d", "ð", "d", "þ", "th",
+	"æ", "ae", "œ", "oe", "ß", "ss",
+)
+
 // significantTitleTokens drops leading articles and bare year tokens so
 // "The Harbor" compares as {harbor} and "Harbor 2015" as {harbor}.
 func significantTitleTokens(s string) []string {
@@ -223,4 +255,65 @@ func hasNonLatinLetter(s string) bool {
 		}
 	}
 	return false
+}
+
+// singleWordMatch decides a query of one word that isLowSignalQuery lets
+// through ("Labyrinthine": one Latin token of 4+ characters, digits
+// inside allowed): the matched title, or its original-language title, must
+// be that word once squashed (squashTitle), alone or followed by a
+// subtitle ("Labyrinthine: Rising", "Labyrinthine - Rising"). The original
+// title is how a one-word foreign title resolves to its English one.
+//
+// Prod 2026-12-21, cached TMDB queries of one such word: 35,312 movie and
+// 5,382 series rows; this rejects 16,955 and 1,522 the old trust accepted.
+// On 600 labelled pairs, the 435 in scope: false matches rejected 203 of
+// 224, legit ones kept 85 of 132. Weighted by the prod size of each
+// sampled stratum, the rejected rows are ~11.5 false per legit one for
+// movies but ~1.5 for series (~750 false, ~500 legit). The legit losses are
+// translations and romanizations whose original title is non-Latin or
+// another word ("<Word>" for a series whose original is in Japanese, a
+// Spanish word for an English film): squashing cannot tell them from a
+// word collision. Out of
+// scope and trusted as before: a hyphenated or apostrophe word (two or
+// more tokens; of 40 such labelled pairs judged as one word, 17 false ones
+// would go but so would 8 of the 11 legit, so the rule was not widened),
+// and non-Latin queries or results.
+func singleWordMatch(query, title, original string) bool {
+	q := squashTitle(query)
+	for _, t := range []string{title, original, subtitleHead(title), subtitleHead(original)} {
+		// The second form keeps the articles: a query typed without
+		// spaces glues them on ("theharbourclerk" is "The Harbour Clerk").
+		if squashTitle(t) == q || foldLetters.Replace(strings.Join(titleTokens(t), "")) == q {
+			return true
+		}
+	}
+	return false
+}
+
+// subtitleHead returns the title before its first subtitle separator, a
+// colon or a spaced dash ("Labyrinthine: Rising" -> "Labyrinthine"), or ""
+// when it has none: "Labyrinthine 2" and "Labyrinthine Returns" are other
+// titles, not the word with a subtitle.
+func subtitleHead(t string) string {
+	i := -1
+	for _, sep := range []string{":", " - ", " – ", " — "} {
+		if j := strings.Index(t, sep); j >= 0 && (i < 0 || j < i) {
+			i = j
+		}
+	}
+	if i < 0 {
+		return ""
+	}
+	return t[:i]
+}
+
+// squashTitle folds a title to one string with articles, bare years,
+// case, diacritics, punctuation and spaces dropped ("The Lantern-Man
+// 2015" -> "lanternman"). A title of only articles and years keeps them.
+func squashTitle(s string) string {
+	toks := significantTitleTokens(s)
+	if len(toks) == 0 {
+		toks = titleTokens(s)
+	}
+	return foldLetters.Replace(strings.Join(toks, ""))
 }
