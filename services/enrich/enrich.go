@@ -601,18 +601,60 @@ type TorrentInfo struct {
 	// so it never re-derives the index from the list at /stream time. It is
 	// the value consumed by /export/<idx>.
 	FileIdx int
+	// episodeFolder is the path prefix, through the trailing "/", of the
+	// folder the Episode came from; empty when the file has its own.
+	// dropSharedFolderEpisodes reads it.
+	episodeFolder string
 }
 
 func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
-	ti, err := parseItem(item)
+	ti, episodeFolder, err := parseItem(item)
 	if err != nil {
 		return nil, err
 	}
 
 	return &TorrentInfo{
-		TorrentInfo: ti,
-		ListItem:    item,
+		TorrentInfo:   ti,
+		ListItem:      item,
+		episodeFolder: episodeFolder,
 	}, nil
+}
+
+// dropSharedFolderEpisodes clears an Episode a file took from a folder
+// that holds another of the resource's video files too. Such a folder is
+// not one episode, and its number is a count or noise that every file
+// under it would share: "UK - 2015 - <Title> - Series 1 - 6 (1280x720)
+// Episodes/" gave each of its files episode 6, "strange10/" gave episode
+// 10 to a folder of differently named clips and so kept them out of
+// sectionFolders. A folder over one video ("<Title> - Episode 5/
+// <Title>.mkv") keeps it. The folder is the nearest one with an episode
+// (parseItem), and a folder above it holds at least as many files, so no
+// farther folder's episode could pass either.
+//
+// On 1/256 of prod (2026-12-21) 12,247 rows in 20 resources took their
+// episode from a folder over other videos, 82 rows in 20 from a folder
+// over one (mostly numbered lesson folders).
+//
+// Known miss, accepted: "<Title>.S02E05.1080p/" over an obfuscated main
+// file and a Promo.mp4 loses episode 5 on both, and the pack becomes an
+// unmapped compilation. On that sample no shared folder carrying both a
+// season and an episode passed its episode to a file at all (0 of 3,193
+// resources); keeping it there would give every generic file of a range
+// folder ("<Title>.S01E01-10/video1.mkv", ...) episode 1 again. See
+// docs/ai_enrichment.md.
+func dropSharedFolderEpisodes(infos []*TorrentInfo) {
+	videos := map[string]int{}
+	for _, ti := range infos {
+		parts := strings.Split(ti.PathStr, "/")
+		for j := 1; j < len(parts); j++ {
+			videos[strings.Join(parts[:j], "/")+"/"]++
+		}
+	}
+	for _, ti := range infos {
+		if ti.episodeFolder != "" && videos[ti.episodeFolder] > 1 {
+			ti.Episode = 0
+		}
+	}
 }
 
 // parseItem walks each non-empty segment of the torrent's file path
@@ -623,8 +665,14 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 //  1. Take the FILE segment (last non-empty part) as the base — the
 //     filename normally carries the most fields (Episode, Codec,
 //     Quality, Year, Container, ...).
-//  2. Fill gaps from earlier segments — anything the file didn't set
-//     gets the first non-zero value seen from root → file-1.
+//  2. Fill gaps from the folders. Season and Episode come from the
+//     NEAREST folder that has one ("/<Show> S01-S03/Season 2/…" is
+//     season 2), and episodeFolder names the folder the Episode came
+//     from, for dropSharedFolderEpisodes. Every other field gets the
+//     first non-zero value seen from root → file-1: the root names the
+//     work, so Title and Year stay its (on 1/256 of prod, 2026-12-21,
+//     a nearest Year would have moved 136 rows of 2 correctly linked
+//     series from the show's year to a season's).
 //  3. Series-shape override: when the file has an Episode but NO
 //     Season, the file's Title is almost certainly an episode
 //     subtitle ("Episode 18 - Kites and Kettles"), not the series
@@ -648,23 +696,25 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 // keeps its own Title whatever it is.
 //
 // Test fixture: services/enrich/parse_item_test.go.
-func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
+func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, err error) {
 	pathParts := strings.Split(item.PathStr, "/")
 	segments := make([]*ptn.TorrentInfo, 0, len(pathParts))
 	rawParts := make([]string, 0, len(pathParts)) // rawParts[i] parsed to segments[i]
-	for _, part := range pathParts {
+	ends := make([]int, 0, len(pathParts))        // segments[i] is pathParts[ends[i]-1]
+	for j, part := range pathParts {
 		if part == "" {
 			continue
 		}
 		seg, err := ptn.Parse(&ptn.TorrentInfo{}, part)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		segments = append(segments, seg)
 		rawParts = append(rawParts, part)
+		ends = append(ends, j+1)
 	}
 	if len(segments) == 0 {
-		return &ptn.TorrentInfo{}, nil
+		return &ptn.TorrentInfo{}, "", nil
 	}
 	// A folder named for what it holds names no work, yet its Title was
 	// a search key: in prod (2026-12-20) 2254 files under "Videos" /
@@ -681,6 +731,18 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 		}
 	}
 	merged := *segments[len(segments)-1] // copy file segment as base
+	// Step 2, Season and Episode: nearest folder first. In "/Saltmarrow
+	// S01-S03/Season 2/Episode 5.mkv" the root names the range and the
+	// root-first fill below would read it as S01.
+	for i := len(segments) - 2; i >= 0; i-- {
+		if merged.Season == 0 {
+			merged.Season = segments[i].Season
+		}
+		if merged.Episode == 0 && segments[i].Episode > 0 {
+			merged.Episode = segments[i].Episode
+			episodeFolder = strings.Join(pathParts[:ends[i]], "/") + "/"
+		}
+	}
 	for i := 0; i < len(segments)-1; i++ {
 		mergeKeepFirstNonZero(&merged, segments[i])
 	}
@@ -701,7 +763,7 @@ func parseItem(item *ra.ListItem) (*ptn.TorrentInfo, error) {
 			merged.PathTitles = append(merged.PathTitles, seg.Title)
 		}
 	}
-	return &merged, nil
+	return &merged, episodeFolder, nil
 }
 
 // rootRepeatsFileTitle reports whether the file's own title is the
@@ -1117,6 +1179,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	} else if len(samples) > 0 {
 		log.WithFields(log.Fields{"hash": hash, "dropped": len(samples)}).Info("dropped sample/preview files from enrichment")
 	}
+	dropSharedFolderEpisodes(torrentInfos)
 
 	if len(torrentInfos) == 0 {
 		log.Infof("no media info acquired for hash %s", hash)
@@ -2240,6 +2303,13 @@ func (s *Enricher) makeCompilationTorrentInfo(infos []*TorrentInfo) (*TorrentInf
 	ti, err := ptn.Parse(ti, pathParts[0])
 	if err != nil {
 		return nil, err
+	}
+	// The fragment root of parseItem's step 3 ("UK" of "UK - 2015 -
+	// <Title> - Series 1 - 6 (1280x720) Episodes"): such a pack lands here
+	// once dropSharedFolderEpisodes takes the folder's 6 off its dated
+	// files, and the file's title names the series.
+	if rootRepeatsFileTitle(ti.Title, infos[0].Title, pathParts[0]) {
+		ti.Title = infos[0].Title
 	}
 	return &TorrentInfo{
 		ListItem:    infos[0].ListItem,

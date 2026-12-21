@@ -108,6 +108,7 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 		releaseID = "2e1ea5e2e1ea5e2e1ea5e2e1ea5e2e1ea5e2e1ea"
 		twoID     = "7a07a07a07a07a07a07a07a07a07a07a07a07a07"
 		nextID    = "4e7a4e7a4e7a4e7a4e7a4e7a4e7a4e7a4e7a4e7a"
+		countID   = "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
 	)
 	release := "/The Harbour Clerk (2010) (1080p BluRay x265)/Featurettes/"
 	files := map[string][]string{
@@ -135,6 +136,14 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 			"/Saltmarrow/How Estuaries Breathe.mp4",
 			"/Saltmarrow/Mapping the Brine Flats.mp4",
 			"/Saltmarrow/The Harbour Clerk (2010)/Making the Harbour Fog.mkv",
+		},
+		// Prod shape: "strange10" parses as the title "strang" and
+		// episode 10. Every file took the episode, so none was counted as
+		// a work and the folder was never refused (dropSharedFolderEpisodes).
+		countID: {
+			"/Harbour Archive/videos/strange10/harbour_lights_hi.mp4",
+			"/Harbour Archive/videos/strange10/salt_marsh_walk_hi.mp4",
+			"/Harbour Archive/videos/strange10/quiet_tide_pool_hi.mp4",
 		},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -168,6 +177,7 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
 		"Saltmarrow":        {VideoID: "tt9000201", Title: "Saltmarrow", Year: &y2019},
 		"The Harbour Clerk": {VideoID: "tt9000202", Title: "The Harbour Clerk", Year: &y2010},
+		"strang":            {VideoID: "tt9000203", Title: "Strang", Year: &y2019},
 	}}
 	db := pgtest.Start(t)
 	e := &Enricher{pg: pgtest.CS(t, db), api: api.New(cli.NewContext(cli.NewApp(), fs, nil), srv.Client()),
@@ -201,6 +211,8 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 			files[twoID][0]: true, files[twoID][1]: true, files[twoID][2]: true, files[twoID][3]: false}},
 		{"next candidate after a refusal", nextID, map[string]bool{
 			files[nextID][0]: false, files[nextID][1]: false, files[nextID][2]: true}},
+		{"numbered section folder", countID, map[string]bool{
+			files[countID][0]: false, files[countID][1]: false, files[countID][2]: false}},
 	} {
 		got := linked(tc.id)
 		if len(got) != len(tc.want) {
