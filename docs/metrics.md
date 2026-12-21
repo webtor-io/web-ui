@@ -68,9 +68,8 @@ value would be a series kept for the life of the process.
   (`offer.TrialFroms`: `promo-banner`, `download-nudge`, `limit-modal`,
   `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`,
   `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`) keep
-  their name, a visit
-  without the parameter is
-  `none`, anything else `other`. Both are bounded inside
+  their name, a visit without the parameter is `none`, anything else
+  `other`. Both are bounded inside
   `metrics.TrialShortlink`, which takes the raw query values — at most
   3 × 3 × 14 = 126 series. A new surface is a new
   entry in `offer.TrialFroms`, never a value passed through.

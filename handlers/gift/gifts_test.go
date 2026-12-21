@@ -82,6 +82,12 @@ func TestClosedGateIsSaidAtStart(t *testing.T) {
 		t.Errorf("closed gate: On=%v Giving=%v", g.On(), g.Giving())
 	}
 
+	// Several gaps: one log line, the names joined with ", ".
+	newGifts(nil, offer.New(nil, nil))
+	if e := hook.AllEntries(); len(e) != 1 || e[0].Data["missing"] != "FRIENDS_PASS, claims provider" {
+		t.Errorf("several gaps log: %+v", e)
+	}
+
 	open := []string{"--friends-pass", "--claims-provider-host", "cp"}
 	g = newGifts(open, nil)
 	if e := hook.AllEntries(); len(e) != 1 || e[0].Level != log.InfoLevel ||
