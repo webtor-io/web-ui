@@ -199,12 +199,7 @@ func titleTokens(s string) []string {
 			// Combining mark (diacritic) left over from NFKD — drop it.
 			continue
 		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			r = unicode.ToLower(r)
-			if f, ok := foldedLetters[r]; ok {
-				b.WriteString(f)
-			} else {
-				b.WriteRune(r)
-			}
+			b.WriteRune(unicode.ToLower(r))
 		default:
 			b.WriteByte(' ')
 		}
@@ -212,13 +207,16 @@ func titleTokens(s string) []string {
 	return strings.Fields(b.String())
 }
 
-// foldedLetters spells the Latin letters NFKD leaves whole, a stroke or a
-// ligature rather than a combining mark, the way a title is typed without
-// them ("Skjørvik" -> "skjorvik", "Tarlık" -> "tarlik").
-var foldedLetters = map[rune]string{
-	'ø': "o", 'ł': "l", 'ı': "i", 'đ': "d", 'ð': "d", 'þ': "th",
-	'æ': "ae", 'œ': "oe", 'ß': "ss",
-}
+// foldLetters spells the lowercase Latin letters NFKD leaves whole, a
+// stroke or a ligature rather than a combining mark, the way a title is
+// typed without them ("Skjørvik" -> "skjorvik", "Tarlık" -> "tarlik").
+// Only squashed titles are folded: titleTokens keeps the letters, so a
+// token's length, which isLowSignalQuery reads, is the one typed ("Vaß" is
+// three characters, not four).
+var foldLetters = strings.NewReplacer(
+	"ø", "o", "ł", "l", "ı", "i", "đ", "d", "ð", "d", "þ", "th",
+	"æ", "ae", "œ", "oe", "ß", "ss",
+)
 
 // significantTitleTokens drops leading articles and bare year tokens so
 // "The Harbor" compares as {harbor} and "Harbor 2015" as {harbor}.
@@ -269,10 +267,13 @@ func hasNonLatinLetter(s string) bool {
 // Prod 2026-12-21, cached TMDB queries of one such word: 35,312 movie and
 // 5,382 series rows; this rejects 16,955 and 1,522 the old trust accepted.
 // On 600 labelled pairs, the 435 in scope: false matches rejected 203 of
-// 224, legit ones kept 85 of 132. The legit losses are translations and
-// romanizations whose original title is non-Latin or another word ("<Word>"
-// for a series whose original is in Japanese, a Spanish word for an
-// English film): squashing cannot tell them from a word collision. Out of
+// 224, legit ones kept 85 of 132. Weighted by the prod size of each
+// sampled stratum, the rejected rows are ~11.5 false per legit one for
+// movies but ~1.5 for series (~750 false, ~500 legit). The legit losses are
+// translations and romanizations whose original title is non-Latin or
+// another word ("<Word>" for a series whose original is in Japanese, a
+// Spanish word for an English film): squashing cannot tell them from a
+// word collision. Out of
 // scope and trusted as before: a hyphenated or apostrophe word (two or
 // more tokens; of 40 such labelled pairs judged as one word, 17 false ones
 // would go but so would 8 of the 11 legit, so the rule was not widened),
@@ -282,7 +283,7 @@ func singleWordMatch(query, title, original string) bool {
 	for _, t := range []string{title, original, subtitleHead(title), subtitleHead(original)} {
 		// The second form keeps the articles: a query typed without
 		// spaces glues them on ("theharbourclerk" is "The Harbour Clerk").
-		if squashTitle(t) == q || strings.Join(titleTokens(t), "") == q {
+		if squashTitle(t) == q || foldLetters.Replace(strings.Join(titleTokens(t), "")) == q {
 			return true
 		}
 	}
@@ -314,5 +315,5 @@ func squashTitle(s string) string {
 	if len(toks) == 0 {
 		toks = titleTokens(s)
 	}
-	return strings.Join(toks, "")
+	return foldLetters.Replace(strings.Join(toks, ""))
 }

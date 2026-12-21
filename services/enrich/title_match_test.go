@@ -153,6 +153,8 @@ func TestSingleWordQuery(t *testing.T) {
 		{"theharbourclerk", "The Harbour Clerk", "", true, "query typed without spaces keeps its article"},
 		{"skjorvik", "Skjørvik", "", true, "a stroke letter NFKD keeps whole, folded"},
 		{"tarlik", "Tarlık", "", true, "dotless i folded"},
+		{"Grossmarrow", "Großmarrow", "", true, "sharp s folded to two letters"},
+		{"Laerkmarrow", "LÆRKMARROW", "", true, "a capital ligature folded"},
 		{"Pescadóra", "Pescadora", "", true, "accented Latin folded"},
 
 		// The original-language title explains a translation.
@@ -166,6 +168,7 @@ func TestSingleWordQuery(t *testing.T) {
 		{"Saltmarrow", "Saltmarrow: Rising", "", true, "colon"},
 		{"Saltmarrow", "Saltmarrow - Rising", "", true, "spaced hyphen"},
 		{"Saltmarrow", "Saltmarrow – Rising", "", true, "spaced en dash"},
+		{"Saltmarrow", "Saltmarrow — Rising", "", true, "spaced em dash"},
 		{"Saltmarrow", "The Saltmarrow: Rising", "", true, "article before the subtitle"},
 		{"Saltmarrow", "Saltmarrow 2", "", false, "a sequel number is no subtitle"},
 		{"Saltmarrow", "Saltmarrow Returns", "", false, "a longer title starting with the word"},
@@ -178,6 +181,7 @@ func TestSingleWordQuery(t *testing.T) {
 		{"Zib", "Zib: Rising", "", false, "three characters: no subtitle form"},
 		{"Zib", "The Coast Light", "Zib", false, "three characters: no original title"},
 		{"Zibo", "Zibo: Rising", "", true, "four characters: subtitle form"},
+		{"Vaß", "Vaß: Rising", "", false, "three characters as typed, though ß folds to two"},
 
 		// Out of scope, trusted as before.
 		{"Labyrinthine Saltmarrow", "The Coast Light", "", true, "two words"},
@@ -267,5 +271,46 @@ func TestTMDBMap_SingleWordOriginalTitle(t *testing.T) {
 	}
 	if md, err := s.Map(ctx, &models.VideoContent{Title: "Layout"}, models.ContentTypeMovie, false); err != nil || md != nil {
 		t.Errorf("cached Layout: got %+v, %v", md, err)
+	}
+}
+
+// A rejected search result is cached with its id, not as a miss, and the
+// cache-hit path judges it again on every read: a later verdict (a relaxed
+// rule, or tmdb.info data that now explains the match) applies to it with
+// no new search. A miss cached for a rejection never came back.
+func TestTMDBMap_RejectedMatchJudgedAgain(t *testing.T) {
+	result := map[string]any{"id": 9000901, "imdb_id": "tt9000901", "title": "The Harbour Clerk", "original_title": "港の書記"}
+	fake := &fakeTMDB{details: func(path string) map[string]any {
+		switch {
+		case strings.HasPrefix(path, "/3/search/movie?"):
+			return map[string]any{"results": []any{result}}
+		case strings.HasPrefix(path, "/3/movie/9000901?"):
+			return result
+		}
+		return nil
+	}}
+	s, db := tmdbOnPostgres(t, fake)
+	ctx := context.Background()
+	vc := &models.VideoContent{Title: "Havlys"}
+	for _, pass := range []string{"searched", "cached"} {
+		if md, err := s.Map(ctx, vc, models.ContentTypeMovie, false); err != nil || md != nil {
+			t.Fatalf("%s: got %+v, %v", pass, md, err)
+		}
+	}
+	if _, err := tm.UpsertInfo(ctx, db, 9000901, tm.TmdbTypeMovie, map[string]any{
+		"imdb_id": "tt9000901", "title": "The Harbour Clerk", "original_title": "Havlys"}); err != nil {
+		t.Fatal(err)
+	}
+	if md, err := s.Map(ctx, vc, models.ContentTypeMovie, false); err != nil || md == nil || md.VideoID != "tt9000901" {
+		t.Errorf("judged again: got %+v, %v", md, err)
+	}
+	searches := 0
+	for _, c := range fake.calls() {
+		if strings.HasPrefix(c, "/3/search/") {
+			searches++
+		}
+	}
+	if searches != 1 {
+		t.Errorf("TMDB calls %v, want one search", fake.calls())
 	}
 }
