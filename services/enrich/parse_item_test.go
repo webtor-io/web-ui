@@ -477,6 +477,25 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantTitle: "NZ",
 		},
 		{
+			// The file's words must run unbroken through the root.
+			name:      "file title words scattered in the root",
+			path:      "/NZ - 2016 - Clerk the Harbour - Series 1/Harbour Clerk - 01.mp4",
+			wantTitle: "NZ",
+		},
+		{
+			// Whole words only: "clerk" is not found inside "clerkenwell".
+			name:      "file title only a prefix of a root word",
+			path:      "/NZ - 2016 - The Harbour Clerkenwell - Series 1/The Harbour Clerk - 01.mp4",
+			wantTitle: "NZ",
+		},
+		{
+			// The root is the first segment after leading containers, so
+			// the check reads that folder's raw name, not the container's.
+			name:      "fragment root under a container folder",
+			path:      "/Videos/NZ - 2016 - The Harbour Clerk - Series 1/2016-03-01 - The Harbour Clerk - 01 - Low Tide.mp4",
+			wantTitle: "The Harbour Clerk",
+		},
+		{
 			// Series with SxxExx in filename inside a generic parent.
 			// Title comes from the FILE segment (it parsed Season=1
 			// AND Episode=1 alongside the series Title), so the
