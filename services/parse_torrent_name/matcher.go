@@ -110,6 +110,16 @@ func (s *RegexpMatcher) matchRe(ftype FieldType, re *regexp.Regexp, input string
 	matchIdx := 0
 	if s.last {
 		matchIdx = len(mms) - 1
+		// A value that repeats is claimed where it first occurs, as it was
+		// when spans came from strings.Index: from the last "2014" of
+		// "<Title>.2014.2014.720p" the Title ran on to "<Title> 2014", and
+		// "2000 - <Title> 2000.AVI" left its leading year to Episode.
+		for i, m := range mms {
+			if m.Content == mms[matchIdx].Content {
+				matchIdx = i
+				break
+			}
+		}
 	}
 	return mms[matchIdx]
 }

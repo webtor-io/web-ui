@@ -1,8 +1,7 @@
 {
   "input": "Quiet Season 3 (2010) 720p",
   "want": {
-    "title": "Quiet",
-    "season": 3,
+    "title": "Quiet Season 3",
     "year": 2010,
     "resolution": "720p"
   }

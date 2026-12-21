@@ -128,6 +128,16 @@ const (
 	// reuse pattern as qualityAlternation.
 	kindAlternation = `ONA|OVA|OAD|NCOP|NCED`
 
+	// ordinalAlternation — the spelled ordinals of "Second Season".
+	// ordinalTransformer turns them into the season number.
+	ordinalAlternation = `first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth`
+	// seasonWordAlternation — "season" in the other languages the corpora
+	// name season folders in, Russian before this list. Counted on the
+	// five replay corpora (2026-12-21), files under such a word: kausi
+	// 1,600 (one 1,328-file linked pack read no season at all), sezon
+	// 398, temporada 165, stagione 97, staffel 77, saison 25, säsong 21.
+	seasonWordAlternation = `сезон|kausi|sezon|temporada|stagione|staffel|saison|säsong`
+
 	// javPrefixAlternation — JAV studio-code prefixes for the
 	// "<prefix><sep><3-5 digit serial>" release convention. Curated
 	// from ai_enrich.query telemetry and grouped by studio so it's
@@ -266,7 +276,9 @@ var fieldParsers = FieldParsers{
 	// no year×episode, but no resolution either). TorrentInfo has no
 	// field for it, so the size only leaves Season, Episode and Title.
 	// ponytail: a year×episode past 199 ("2025x215") reads as a frame
-	// size; a width list if it shows up in numbers.
+	// size; a width list if it shows up in numbers. The aspect ratios
+	// "4x3" and "16x9" are claimed too: they read as season 16 episode 9
+	// and turned a 62-file clip pack into a series.
 	{FieldTypeResolution, NewRegexpMatcher(
 		`(?i)\b((?:BD|UHD|HD)([0-9]{3,4}p|[248][Kk]))\b`,
 		`\b(([0-9]{3,4}p|[248][Kk]))\b`,
@@ -274,6 +286,7 @@ var fieldParsers = FieldParsers{
 	), NewResolutionTransformer()},
 	{FieldTypeFrameSize, NewRegexpMatcher(
 		`(?:^|[^0-9])(([0-9]{3}[xX×][0-9]{3,4}|[0-9]{4}[xX×](?:[2-9][0-9]{2}|[0-9]{4}))[pPiI]?)\b`,
+		`(?:^|[^0-9])((4[xX]3|16[xX]9))(?:[^0-9]|$)`,
 	), nil},
 	{FieldTypeBitrate, NewRegexpMatcher(`(?i)\b(([0-9]+[KMGT]bps))\b`), nil},
 	// ColorDepth covers SDR/HDR variants plus the "N-bit" / "Nbit"
@@ -396,7 +409,8 @@ var fieldParsers = FieldParsers{
 	// season) and "Сезон 1" anywhere in a segment, and takes the words
 	// out of the Title. Until 2026-12-21 it was anchored to the start of
 	// a segment, because mid-name the word can be a film's title
-	// ("Quiet Season 2 (2008)" now parses as "Quiet", season 2). Measured
+	// ("Quiet Season 2 (2008)"); filmSeasonGuard now keeps that one, the
+	// word and its number followed by a year, in the title. Measured
 	// on the 1/16 prod sample of paths with a season word, anchored →
 	// anywhere: 4,477 rows gain the season their nearest SxxEyy or
 	// season folder names and 253 lose it (111 S00 specials that enrich
@@ -423,7 +437,17 @@ var fieldParsers = FieldParsers{
 	// and "17 сезон. 22 выпуск" not season 22. Neither a digit nor a "-"
 	// may follow, so "SERIES 1-110" (an episode range) gives nothing. The
 	// Cyrillic word needs no \b of its own: the letter class in front
-	// covers it. The ordinal arm reads "2nd Season" as season 2.
+	// covers it. The ordinal arms read "2nd Season" and "Second Season"
+	// as season 2, and run before the word arm, which would otherwise
+	// take "Season 05" out of "2nd Season 05" as season 5.
+	//
+	// Further arms the 2026-12-21 replay of the branch against main asked
+	// for, each where its marker used to be read only by luck of a seam:
+	// "T01E02" / "T08EP06" (Spanish and Portuguese "temporada"),
+	// "<Word>1x02" glued to a word (Spanish packs; a letter or digit
+	// after it is a hash, 34 of the 52 glued shapes in the corpora),
+	// "Chapter1 EP04" (the chapter is the season), and the season word
+	// in the corpora's other languages (seasonWordAlternation).
 	//
 	// The `\se` arm ("1 E") went with it. Of the 327 rows it set in the
 	// 1/256 sample, 189 were "Season 1 Episode 3" seams that the word arm
@@ -441,16 +465,20 @@ var fieldParsers = FieldParsers{
 	// of the bare-digit arm leaves 71 (577), the claim 1 (14).
 	// TorrentInfo has no field for it.
 	{FieldTypeCRC, NewRegexpMatcher(`(\[([0-9A-Fa-f]{8})\])`, `(\(([0-9A-Fa-f]{8})\))`), nil},
-	{FieldTypeSeason, NewRegexpMatcher(
+	{FieldTypeSeason, &filmSeasonGuard{NewRegexpMatcher(
 		`(?i)\b(s(\d{1,2})\s*[-–—]\s*s\d{1,2})\b`,
 		`(?i)(s([0-9]{1,2}))(?:e|x[0-9])`,
+		`(?i)(?:^|[^\p{L}\p{N}])(t([0-9]{1,2}))ep?[0-9]`,
 		`(?i)(?:^|[^\p{L}\p{N}])(?:s?(?:19|20))?(([0-9]{1,2}))(?:e[0-9]|x[0-9])`,
+		`\p{L}(([0-9]{1,2}))[xX][0-9]{2}(?:[^\p{L}\p{N}]|$)`,
 		`(?i)\b(s([0-9]{1,2}))\b`,
+		`(?i)\b(chapter[\s.]?([0-9]{1,2}))[\s.-]*ep[\s.]?[0-9]`,
 		`(?i)(?:^|[^\p{L}\p{N}])(seasons(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))(?:[^0-9-]|$)`,
-		`(?i)[\[(]\s*((?:seasons?|series|сезон)(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))\s*[\])]`,
-		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|сезон)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+–—]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
+		`(?i)[\[(]\s*((?:seasons?|series|`+seasonWordAlternation+`)(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))\s*[\])]`,
 		`(?i)\b(([0-9]{1,2})(?:st|nd|rd|th)[\s.]+season)\b`,
-	), nil},
+		`(?i)\b((`+ordinalAlternation+`)[\s.]+season)\b`,
+		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|`+seasonWordAlternation+`)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+–—]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
+	)}, ordinalTransformer},
 	{FieldTypeScene, NewRegexpMatcher(`(?i)(^S([0-9]{2}))`, `(?i)(Scene([0-9]{2}))`), nil},
 	// Anime release-segment kind tag — runs BEFORE Episode so the Kind
 	// word gets its own short span. Episode pattern then sees the Kind
@@ -496,6 +524,7 @@ var fieldParsers = FieldParsers{
 		// Dock 1" consumes the full "ep 07 " span (leaving title clean)
 		// instead of bottom-up "07 - E" leaving "ep" attached to title.
 		`(?i)((?:episode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
+		`(?i)(?:[0-9](?:st|nd|rd|th)|`+ordinalAlternation+`)[\s.]+season[\s.]+(([0-9]{1,3}))(?:[^0-9]|$)`,
 		// Outer capture deliberately STOPS at the trailing dash —
 		// the `\p{L}` letter requirement stays in the overall regex
 		// to anchor "NN - <Letter>" form but does NOT get consumed
@@ -555,6 +584,36 @@ var fieldParsers = FieldParsers{
 		// dotted-only filenames ("12.Years.a.Sailor.2013") have NO space
 		// after the leading-digit dot and stay immune.
 		`(^([0-9]{2})\.\s+)`,
+		// Fansub names that carry no "- NN" and no episode word, last so
+		// every marker above wins. Before them a CRC tag gave such a pack
+		// a season ("[9E3EE516]" read S9E3) and it stayed a series; once
+		// CRCs stopped reading as seasons it became MovieMultiple. Counted
+		// on the five replay corpora (2026-12-21), files gaining an episode
+		// per arm, in order: 1,308 in 102 resources, 123 in 9, 1,092 in
+		// 23, 338 in 16, 104 in 15. No film among the 100 of them read,
+		// though a single "[Grp] <Film> 13 [1080p].mkv" would lose its 13
+		// to the first.
+		//
+		// "[Grp] <Show> NN (BD 1080p...)", "[Grp] <Show> 01v2 [CRC]",
+		// "[Grp].<Show>.01.[1280x720]": two or three digits after a
+		// leading [Grp], before a bracket that opens on release tags, a
+		// frame size or a CRC.
+		`^[\[【][^\]】]*[\]】][^\[\]()]*?[\s.](([0-9]{2,3}))(?:v[0-9])?[\s.]*[\[(](?:[^0-9\])]|[0-9]{3,4}[xXpP×]|[0-9A-Fa-f]{8}[\])])`,
+		// "[Grp] <Show> 10 SD", "(site)<Show> 08 WEBDL 1080p", "[Grp] <Show>
+		// 40 HD1080": the same number before a release word (79 files in
+		// 12 resources of the corpora, all episodes).
+		`(?i)^[\[【(][^\]】)]*[\]】)][^\[\]()]*?[\s.](([0-9]{2,3}))(?:v[0-9])?[\s.]+(?:SD|HD|HD[0-9]{3,4}|WEB-?DL|WEBRip|BD|BDRip|DVDRip|[0-9]{3,4}p)(?:[^a-z]|$)`,
+		// "[Grp] <Show> #01 (...)". Only after a leading [Grp]: a clip pack
+		// numbers its files "#10 <Name>, <Name>.mp4" (923 files of one).
+		`^[\[【][^\]】]*[\]】][^#]*(#([0-9]{1,3}))(?:[^0-9]|$)`,
+		// "第01話", "第01话", "第01集", "第85回".
+		`(第\s*([0-9]{1,4})\s*[話话集回])`,
+		// "[Grp][<Show>][01][DVDRip]...".
+		`\]\s*(\[([0-9]{2,3})(?:v[0-9])?\])`,
+		// "[Grp] <Show> - 1086 [1080p]": four digits, beyond the cap above,
+		// after " - " and before a bracket; a year there is Year's already,
+		// and "<Title> ... - 1046" at the end is a release group.
+		`(-\s+([0-9]{4}))\s*[\[(]`,
 	), nil},
 	{FieldTypeRegion, NewRegexpMatcher(`(?i)\b(R([0-9]))\b`), nil},
 	{FieldTypeLanguage, NewRegexpMatcher(`(?i)\b((rus\.eng|ita\.eng))\b`), nil},
@@ -881,13 +940,6 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 
 	adultBefore := tor.Adult // Map only sets fields: a caller's flag stays
 	tor.Map(ms)
-	// "1995 - <Title> (1995)": a film collection sorted by year. Year
-	// takes the last year, so the leading one reads as the "NN - <Title>"
-	// episode, and enrich would then name the film after its folder.
-	if tor.Episode != 0 && tor.Episode == tor.Year {
-		tor.Episode = 0
-	}
-
 	if tor.Adult && !adultBefore {
 		tor.Adult = adultOutsideReleaseTags(cleanName, ms)
 	}
@@ -1003,4 +1055,31 @@ func GetFieldParser(fielType FieldType) *FieldParser {
 		}
 	}
 	return nil
+}
+
+var ordinalTransformer = NewMapTransformer(map[string]string{
+	"first": "1", "second": "2", "third": "3", "fourth": "4", "fifth": "5",
+	"sixth": "6", "seventh": "7", "eighth": "8", "ninth": "9", "tenth": "10",
+})
+
+// filmSeasonGuard drops a season word between a title and a year:
+// "Quiet.Season.2.2008.1080p" and "Quiet Season 3 (2010)" are films.
+// What it costs on the replay corpora (2026-12-21): 4 series packs, 74
+// rows, named "<Show> Season 1 (2002-2003)" or "... Season 3 (2018)",
+// whose files carry no season of their own keep main's season 0.
+type filmSeasonGuard struct{ *RegexpMatcher }
+
+var filmSeasonRe = regexp.MustCompile(`(?i)[\p{L}\p{N}][\s.]+((?:season|series)[\s.]+[0-9]{1,2})[\s.]*[\[(]?(?:19|20)[0-9]{2}(?:[^0-9]|$)`)
+
+func (g *filmSeasonGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
+	m, err := g.RegexpMatcher.Match(ftype, input, matches)
+	if m == nil || err != nil {
+		return m, err
+	}
+	for _, ix := range filmSeasonRe.FindAllStringSubmatchIndex(input, -1) {
+		if ix[2] == m.Start {
+			return nil, nil
+		}
+	}
+	return m, nil
 }

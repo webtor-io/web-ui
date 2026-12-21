@@ -603,6 +603,31 @@ func TestSeasonMarkers(t *testing.T) {
 		// The ordinal form, and " - " is no separator of the word form:
 		// the 03 is the episode.
 		{"Saltmarrow 2nd Season - 03 [1080p].mkv", "Saltmarrow", 2, 3},
+		// The ordinal before the word form, which would take "Season 05"
+		// out of "<ordinal> Season 05"; the ordinal spelled out.
+		{"Saltmarrow 2nd Season 05.mkv", "Saltmarrow", 2, 5},
+		{"Saltmarrow Second Season - 04.mkv", "Saltmarrow", 2, 4},
+		{"Saltmarrow Third Season", "Saltmarrow", 3, 0},
+		// A season word between a title and its year names a film.
+		{"Saltmarrow Season 3 (2010) 720p", "Saltmarrow Season 3", 0, 0},
+		{"Saltmarrow.Series.2.2008.1080p", "Saltmarrow Series 2", 0, 0},
+		// The word in other languages.
+		{"Saltmarrow kausi 01 Low Tide", "Saltmarrow", 1, 0},
+		{"Staffel 14", "", 14, 0},
+		{"Saltmarrow - Temporada 2 [HDTV 720p]", "Saltmarrow", 2, 0},
+		{"Saltmarrow säsong 1", "Saltmarrow", 1, 0},
+		// "T01E02" and "T08EP06": the Spanish and Portuguese season letter.
+		{"Saltmarrow T01E02 - Low Tide.mkv", "Saltmarrow", 1, 2},
+		{"Saltmarrow.T08EP06.mp4", "Saltmarrow", 8, 6},
+		// "NxNN" glued to a word is a season, unless a letter or digit
+		// follows, as in a hash (its "x45" episode is older than this).
+		{"Saltmarrow1x02.avi", "Saltmarrow", 1, 2},
+		{"Low Tide b3x45c.mp4", "Low Tide b3", 0, 45},
+		// "Chapter1 EP04": the chapter is the season.
+		{"Saltmarrow Chapter1 EP04.mp4", "Saltmarrow", 1, 4},
+		// An aspect ratio is no "16x9" season and episode.
+		{"Saltmarrow 16x9 PAL.avi", "Saltmarrow", 0, 0},
+		{"Saltmarrow 4x3.avi", "Saltmarrow", 0, 0},
 		// No digit or "-" after the number: an episode range, a year.
 		{"Saltmarrow SERIES 1-110", "Saltmarrow SERIES 1-110", 0, 0},
 		{"Saltmarrow Season 2024", "Saltmarrow Season", 0, 0},
@@ -624,7 +649,9 @@ func TestSeasonMarkers(t *testing.T) {
 		// "NN - <Title>" episode once Year has taken the trailing one.
 		{"1995 - The Harbour Clerk (1995).mkv", "The Harbour Clerk", 0, 0},
 		{"2009 - The Harbour Clerk[2009]DvDrip[Eng].avi", "The Harbour Clerk", 0, 0},
-		{"2000 - Saltmarrow 2000.AVI", "Saltmarrow", 0, 0},
+		{"2000 - Saltmarrow 2000.AVI", "Saltmarrow 2000", 0, 0},
+		// A year given twice is claimed where it first stands.
+		{"Saltmarrow.2014.2014.720p.mkv", "Saltmarrow", 0, 0},
 	}
 	for _, c := range cases {
 		ti, err := Parse(&TorrentInfo{}, c.name)
@@ -634,6 +661,50 @@ func TestSeasonMarkers(t *testing.T) {
 		if ti.Title != c.title || ti.Season != c.season || ti.Episode != c.episode {
 			t.Errorf("%q: Title, Season, Episode = %q, %d, %d, want %q, %d, %d",
 				c.name, ti.Title, ti.Season, ti.Episode, c.title, c.season, c.episode)
+		}
+	}
+}
+
+// TestFansubEpisodeNumbers covers the episode numbers of fansub names
+// that carry no "- NN" and no "Episode": a CRC used to give them a
+// season, and with it the pack stayed a series.
+func TestFansubEpisodeNumbers(t *testing.T) {
+	cases := []struct {
+		name    string
+		title   string
+		episode int
+	}{
+		// "[Grp] <Show> NN" before a bracket of release tags or a CRC.
+		{"[Grp] Saltmarrow 05 (BD 1280x720 x264 AAC) [801B0885].mp4", "Saltmarrow", 5},
+		{"[Grp] Saltmarrow 01v2 (BD 1280x720 x264 AAC).mkv", "Saltmarrow", 1},
+		{"[Grp].Saltmarrow.01.[1280x720].[979152CB].mkv", "Saltmarrow", 1},
+		{"[Grp] Saltmarrow - Mini 04 [89A3C55B] (720p).mp4", "Saltmarrow - Mini", 4},
+		// The number before a release word.
+		{"[Grp] Saltmarrow 10 SD.avi", "Saltmarrow", 10},
+		{"[Grp]Saltmarrow - Low Tide 08 WEBDL 1080p h264 [19E48EF4].mp4", "Saltmarrow - Low Tide", 8},
+		// "#NN" after a leading [Grp] only: a clip pack numbers its
+		// files "#10 <Name>, <Name>.mp4".
+		{"[Grp] Saltmarrow #07 (BD 1440x1080 FLAC).mkv", "Saltmarrow", 7},
+		{"#10 Low Tide, High Tide.mp4", "#10 Low Tide, High Tide", 0},
+		// "第NN話".
+		{"[Grp] Saltmarrow 第03話 (BD 1920x1080).mkv", "Saltmarrow", 3},
+		// "[Grp][<Show>][NN][...]".
+		{"[Grp][Saltmarrow][04][DVDRip][640x480][4DBF77A1].mp4", "", 4},
+		// Four digits after " - " before a bracket; a trailing group is
+		// no episode.
+		{"[Grp] Saltmarrow - 1086 [1080p][6AC1FAC7].mp4", "Saltmarrow", 1086},
+		{"Saltmarrow (2014) 1080p BrRip - 1046", "Saltmarrow", 0},
+		// A year there stays a year.
+		{"[Grp] Saltmarrow - 2019 [1080p].mkv", "Saltmarrow", 0},
+	}
+	for _, c := range cases {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Title != c.title || ti.Season != 0 || ti.Episode != c.episode {
+			t.Errorf("%q: Title, Season, Episode = %q, %d, %d, want %q, 0, %d",
+				c.name, ti.Title, ti.Season, ti.Episode, c.title, c.episode)
 		}
 	}
 }
