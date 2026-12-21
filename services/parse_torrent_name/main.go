@@ -231,7 +231,7 @@ var fieldParsers = FieldParsers{
 	// ises every Quality value to a stable token so downstream
 	// consumers don't have to handle case/format variants.
 	{FieldTypeQuality, NewRegexpMatcher(
-		`(?i)\b((` + qualityAlternation + `))\b`,
+		`(?i)\b((`+qualityAlternation+`))\b`,
 		`(?i)\b((BD))(?:[0-9]{3,4}p|[248][Kk])\b`,
 	), qualityTransformer},
 	// Resolution. First alternative handles the BD/UHD-prefix anime
@@ -519,13 +519,13 @@ var fieldParsers = FieldParsers{
 		// event id right before the broadcast marker, which would
 		// false-fire episode=179. Two-digit minimum keeps single-digit
 		// movie sequels ("Hinge.7.BluRay") from matching.
-		`(?i)(\.([0-9]{2,3})\.(?:` + qualityRipForms + `)\b)`,
+		`(?i)(\.([0-9]{2,3})\.(?:`+qualityRipForms+`)\b)`,
 		// Anime sub-episode types: digit AFTER a Kind tag (ONA/OVA/etc.).
 		// Kind word itself is captured by FieldTypeKind below — this just
 		// extracts the trailing index. Shape of a real torrent:
 		// "[Cleo]Ignis_Fatuus_-_ONA_01_(Dual Audio…).mkv" (underscores → spaces
 		// before parsing, so matcher sees "Ignis Fatuus - ONA 01 …").
-		`(?i)(\b(?:` + kindAlternation + `)[\s.]+([0-9]{1,3})(?:[^0-9]|$))`,
+		`(?i)(\b(?:`+kindAlternation+`)[\s.]+([0-9]{1,3})(?:[^0-9]|$))`,
 		// Title-trailing 3-digit episode index. Catches the
 		// "<Show> NNN [<Quality>]" convention used by Brazilian-PT
 		// anime fansub releases — a real 153-file torrent had files of
@@ -572,7 +572,7 @@ var fieldParsers = FieldParsers{
 	{FieldTypeStudio, NewRegexpMatcher(
 		`(?i)\b((AMZN|NF))\b`,
 		`(\[ ?([^\]]+?)[\s.]?[0-9]{4}\])`,
-		`(?i)\b((` + adultStudioAlternation + `)(?:x[a-z]+)?)\b`,
+		`(?i)\b((`+adultStudioAlternation+`)(?:x[a-z]+)?)\b`,
 	), titleTransformer},
 	// "rip by <Name>" Russian release attribution. Aleksan55 SATRip and
 	// similar fan-encoded packs trail every filename with "rip by X",
@@ -639,7 +639,7 @@ var adultMatcher = NewRegexpMatcher(
 	// lives in `adultStudioAlternation` so FieldTypeStudio can
 	// extract the matched name into Studio without duplicating
 	// the alternation.
-	`(?i)\b((` + adultStudioAlternation + `)(?:x[a-z]+)?)\b`,
+	`(?i)\b((`+adultStudioAlternation+`)(?:x[a-z]+)?)\b`,
 	// Bestiality phrases — explicit "dog/zoo/horse + sex/fuck/porn"
 	// and the "art of zoo" series of bestiality torrents.
 	`(?i)\b((art\s+of\s+zoo|(?:dog|zoo|horse|animal)\s+(?:sex|fuck|porn|cum)))\b`,
@@ -665,7 +665,7 @@ var adultMatcher = NewRegexpMatcher(
 	// `javPrefixAlternation` (grouped by studio for readability;
 	// also documents which prefixes were pruned to avoid English-word
 	// collisions).
-	`(?i)\b((` + javPrefixAlternation + `)[\s\-_.]*\d{2,5}(?:-?[a-z]{1,3})?)\b`,
+	`(?i)\b((`+javPrefixAlternation+`)[\s\-_.]*\d{2,5}(?:-?[a-z]{1,3})?)\b`,
 	// Russian explicit markers. (?i) lets uppercase forms ("Трахаю")
 	// match the lowercase alternation. Non-Cyrillic prefix guard
 	// prevents false matches like "страх" (fear) → "трах".
@@ -722,22 +722,22 @@ var adultMatcher = NewRegexpMatcher(
 //
 // Four pattern groups:
 //
-//   1. League abbreviations as standalone tokens (NBA, NHL, WWE, ...).
-//      The `\b...\b` word boundary keeps "Mr. NBA" / "NBA documentary"
-//      flagged but skips substrings like "NB" inside "NBNA".
-//   2. Multi-word competition names ("Premier League", "Champions
-//      League", "World Cup"). The inter-token separator is `[\s._-]+`
-//      (not bare `\s+`): the parser only rewrites underscores to
-//      spaces, so the dotted scene form "Premier.League.2026" and the
-//      hyphenated "Formula-One-2026" were slipping past — weekly
-//      skiplist mining 2026-09-07.
-//   3. Russian Cyrillic markers (НХЛ, КХЛ, РПЛ, хоккей, футбол).
-//      Non-Cyrillic prefix guard prevents false matches inside
-//      compound words.
-//   4. Football fixtures "<Team> vs|at <Team> DD.MM.YYYY" (48 rows over
-//      4 weeks, 0 FP — weekly skiplist mining 2026-09-07). The dotted
-//      broadcast date is the anchor: "Harlow vs Harlow 1979" and
-//      "Robot vs Kraken 2004" carry a bare year and stay clean.
+//  1. League abbreviations as standalone tokens (NBA, NHL, WWE, ...).
+//     The `\b...\b` word boundary keeps "Mr. NBA" / "NBA documentary"
+//     flagged but skips substrings like "NB" inside "NBNA".
+//  2. Multi-word competition names ("Premier League", "Champions
+//     League", "World Cup"). The inter-token separator is `[\s._-]+`
+//     (not bare `\s+`): the parser only rewrites underscores to
+//     spaces, so the dotted scene form "Premier.League.2026" and the
+//     hyphenated "Formula-One-2026" were slipping past — weekly
+//     skiplist mining 2026-09-07.
+//  3. Russian Cyrillic markers (НХЛ, КХЛ, РПЛ, хоккей, футбол).
+//     Non-Cyrillic prefix guard prevents false matches inside
+//     compound words.
+//  4. Football fixtures "<Team> vs|at <Team> DD.MM.YYYY" (48 rows over
+//     4 weeks, 0 FP — weekly skiplist mining 2026-09-07). The dotted
+//     broadcast date is the anchor: "Harlow vs Harlow 1979" and
+//     "Robot vs Kraken 2004" carry a bare year and stay clean.
 //
 // Wrestling-specific show names (Monday Night Raw, SmackDown, NXT,
 // Dynamite, Collision, Rampage) are included because they're 1:1
@@ -772,36 +772,36 @@ var sportMatcher = NewRegexpMatcher(
 //
 // Six pattern groups, all high-confidence:
 //
-//   1. Mainstream e-learning platforms ("Udemy", "Coursera",
-//      "Pluralsight", "MasterClass", ...). These names are
-//      essentially never used as movie / TV titles.
-//   2. Pirate-aggregator bracket prefixes that pirate-course
-//      torrents universally carry — "[FreeCourseSite.com]",
-//      "[TutsNode]", "[DevCourseWeb]", etc. The bracket-with-domain
-//      shape itself is the marker, paired with one of the known
-//      aggregator domains.
-//   3. Bracketless aggregator suffix — "-Paracourse.webm" filename
-//      convention used by some course-rip aggregators (the bracket
-//      shape is absent, the marker is the brand name attached as a
-//      file-name suffix).
-//   4. ".courses" TLD — Russian / niche course platforms
-//      ("karpov.courses", "geekbrains.courses"). Treating the TLD
-//      itself as the marker covers future-proof additions without
-//      maintaining a brand list.
-//   5. Game DLC tutorials and storefront-rip indicators — game
-//      vendor-rip releases ("Ubisoft.Connect.Rip", "GOG.Rip",
-//      "Steam.Rip") or DLC-tutorial file conventions
-//      ("DLC_AbilityTutorial_..."). Per-user request, these are
-//      treated as courses since they are interactive-software
-//      tutorials with no movie/TV metadata.
-//   6. The Teaching Company / The Great Courses (18 rows, 0 FP —
-//      weekly skiplist mining 2026-09-07). Anchored forms ONLY: the
-//      dash-prefixed "TTC - <course>" / "TTC-Video-<course>", the
-//      "TGC_NNNN_LectNN" lecture filenames and the spelled-out brand.
-//      Bare "TTC" as a word is never a marker (Toronto Transit
-//      Commission documentaries, "TTC 2019"). Note the parser rewrites
-//      `_` to a space before matching, so the lecture form is
-//      `[\s_]`-separated here.
+//  1. Mainstream e-learning platforms ("Udemy", "Coursera",
+//     "Pluralsight", "MasterClass", ...). These names are
+//     essentially never used as movie / TV titles.
+//  2. Pirate-aggregator bracket prefixes that pirate-course
+//     torrents universally carry — "[FreeCourseSite.com]",
+//     "[TutsNode]", "[DevCourseWeb]", etc. The bracket-with-domain
+//     shape itself is the marker, paired with one of the known
+//     aggregator domains.
+//  3. Bracketless aggregator suffix — "-Paracourse.webm" filename
+//     convention used by some course-rip aggregators (the bracket
+//     shape is absent, the marker is the brand name attached as a
+//     file-name suffix).
+//  4. ".courses" TLD — Russian / niche course platforms
+//     ("karpov.courses", "geekbrains.courses"). Treating the TLD
+//     itself as the marker covers future-proof additions without
+//     maintaining a brand list.
+//  5. Game DLC tutorials and storefront-rip indicators — game
+//     vendor-rip releases ("Ubisoft.Connect.Rip", "GOG.Rip",
+//     "Steam.Rip") or DLC-tutorial file conventions
+//     ("DLC_AbilityTutorial_..."). Per-user request, these are
+//     treated as courses since they are interactive-software
+//     tutorials with no movie/TV metadata.
+//  6. The Teaching Company / The Great Courses (18 rows, 0 FP —
+//     weekly skiplist mining 2026-09-07). Anchored forms ONLY: the
+//     dash-prefixed "TTC - <course>" / "TTC-Video-<course>", the
+//     "TGC_NNNN_LectNN" lecture filenames and the spelled-out brand.
+//     Bare "TTC" as a word is never a marker (Toronto Transit
+//     Commission documentaries, "TTC 2019"). Note the parser rewrites
+//     `_` to a space before matching, so the lecture form is
+//     `[\s_]`-separated here.
 var courseMatcher = NewRegexpMatcher(
 	`(?i)\b((udemy|coursera|pluralsight|udacity|skillshare|linkedin\s*learning|lynda\.com|edx\.org|teamtreehouse|frontendmasters|datacamp|codecademy|egghead\.io|tutsplus|packt|oreilly|safari\s*books|master[\s.-]?class|medcurso|paracourse|gnomon[\s.-]?(?:workshop|school|series|bob[\s.-]?kato|drawing|tutorial|cgi|vfx|3d)|gnomonbobkato\w*|cerebellum[\s.-]?(?:academy|btr|tnd)?|slerm[\s.-]?(?:io|courses?)?|bc-[a-z]+course|metal[\s.-]?method|rachana[\s.-]?ranade|doublejump[\s.-]?academy|gumroad|mixwiththemasters|io[\s.-]+music[\s.-]+academy|john[\s.-]?danaher|master[\s.-]?toddy|chael[\s.-]?sonnen|henry[\s.-]?akins|evenant|flux[\s.-]?academy|zerotomastery|ross[\s.-]?jeffries|rsd[\s.-](?:julien|max|tyler|luke)))\b`,
 	`(?i)(\[\s*(freecoursesite|freecoursesonline|fcsnew|tutsnode|devcourseweb|webtooltip|freecourselab|freeallcourse|coursehunters|coursedrive|tutslet|udemyking|freetutorials|gigacourse|getfreecourses|freecoursenet)\.[a-z]{2,4}\s*\])`,
