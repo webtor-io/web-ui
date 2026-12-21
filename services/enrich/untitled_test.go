@@ -72,6 +72,13 @@ func TestEnrichUntitledRow(t *testing.T) {
 		{"compilation", "0e1f0e1f0e1f0e1f0e1f0e1f0e1f0e1f0e1f0e1f",
 			[]string{"/1080p/2160p.mkv", "/1080p/720p.mkv", "/1080p/480p.mkv"}, true, "1080p", ""},
 		{"hint", "0e200e200e200e200e200e200e200e200e200e20", []string{"/HDRip.avi"}, false, "HDRip", "tt9000401"},
+		// Stand-ins short enough to be low-signal queries: judged by them,
+		// cleanup-matches would detach the hint link.
+		{"hint, short stand-in", "0e210e210e210e210e210e210e210e210e210e21", []string{"/E01.mkv"}, false, "E01", "tt9000402"},
+		{"hint, short series root", "0e220e220e220e220e220e220e220e220e220e22",
+			[]string{"/S01/E01.mkv", "/S01/E02.mkv", "/S01/E03.mkv"}, true, "S01", "tt9000403"},
+		// Control: a titled row is still judged by its title.
+		{"titled, hint", "0e230e230e230e230e230e230e230e230e230e23", []string{"/Saltmarrow.2019.mkv"}, false, "Saltmarrow", "tt9000404"},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, tc := range cases {
@@ -149,5 +156,22 @@ func TestEnrichUntitledRow(t *testing.T) {
 		if linked != (tc.hint != "") || len(mapper.searched) > 0 {
 			t.Errorf("%s: searched %q, linked %v", tc.name, mapper.searched, linked)
 		}
+	}
+	// cleanup-matches judges what these list: every titled link, no
+	// untitled one.
+	mm, err := models.ListMovieMetadataMatches(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sm, err := models.ListSeriesMetadataMatches(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed []string
+	for _, r := range append(mm, sm...) {
+		listed = append(listed, r.QueryTitle)
+	}
+	if len(listed) != 1 || listed[0] != "Saltmarrow" {
+		t.Errorf("cleanup-matches lists %q, want [\"Saltmarrow\"]", listed)
 	}
 }

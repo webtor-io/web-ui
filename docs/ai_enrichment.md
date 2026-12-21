@@ -67,6 +67,8 @@ kubectl exec -n webtor deployment/web-ui -- sh -c \
   "nohup ./server enrich cleanup-matches --apply > /tmp/cleanup.log 2>&1 & echo PID=\$!"
 ```
 
+Rows whose path parsed to no title are not scanned. Such a row stores a stand-in title (its file or root folder name) and carries `metadata.untitled = true`. It was never searched by title, so only a hint video id can have linked it, and a short stand-in (`E01`, `4K`, `S01`) would read as a low-signal query and get the hint link detached.
+
 Estimated scope (2026-06-20): ~9 964 movie matches + ~377 series matches (≈3.4 % of all linked matches; of those 4 316 are leading-zero numerics). Detached resources show as un-enriched and re-resolve correctly on the next `enrich run` since the cache-hit guard now rejects the poisoned `tmdb.query` rows.
 
 ## Adult-content prefilter
