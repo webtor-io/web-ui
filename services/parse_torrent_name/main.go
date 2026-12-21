@@ -255,15 +255,26 @@ var fieldParsers = FieldParsers{
 	// audio-track count "2xRus" never match; the height starts at 200
 	// because no frame is 100-199 lines tall while a daily show's
 	// year×episode is ("Show.2025x150" keeps season 25 episode 150).
-	// ponytail: one match per field, so a name with "1080p" AND
-	// "1920x1080" and no SxxEyy keeps the season-20 read, and a
-	// year×episode past 199 ("2025x215") reads as a frame size. A second
-	// claim pass or a width list if either shows up in numbers.
+	// No `\b` on the left, and a "p" or "i" on the right: "HD1920x1080",
+	// "1920x1080p", "1440x1080i" kept the season read (2026-12-21, 1/16
+	// sample of names with a frame size: 54 glued on the left, 598 with
+	// the "p").
+	//
+	// FieldTypeFrameSize claims what Resolution leaves: the size beside a
+	// label ("1080p 1920x1080", one match per field), and a 3-digit width
+	// over a height under 200 ("180x180", a VR field of view: no year, so
+	// no year×episode, but no resolution either). TorrentInfo has no
+	// field for it, so the size only leaves Season, Episode and Title.
+	// ponytail: a year×episode past 199 ("2025x215") reads as a frame
+	// size; a width list if it shows up in numbers.
 	{FieldTypeResolution, NewRegexpMatcher(
 		`(?i)\b((?:BD|UHD|HD)([0-9]{3,4}p|[248][Kk]))\b`,
 		`\b(([0-9]{3,4}p|[248][Kk]))\b`,
-		`\b(([0-9]{3,4}[xX×](?:[2-9][0-9]{2}|[0-9]{4})))\b`,
+		`(?:^|[^0-9])(([0-9]{3,4}[xX×](?:[2-9][0-9]{2}|[0-9]{4}))[pPiI]?)\b`,
 	), NewResolutionTransformer()},
+	{FieldTypeFrameSize, NewRegexpMatcher(
+		`(?:^|[^0-9])(([0-9]{3}[xX×][0-9]{3,4}|[0-9]{4}[xX×](?:[2-9][0-9]{2}|[0-9]{4}))[pPiI]?)\b`,
+	), nil},
 	{FieldTypeBitrate, NewRegexpMatcher(`(?i)\b(([0-9]+[KMGT]bps))\b`), nil},
 	// ColorDepth covers SDR/HDR variants plus the "N-bit" / "Nbit"
 	// suffix common on anime encodes ("10bit", "10-bit", "8-bit").
@@ -356,40 +367,82 @@ var fieldParsers = FieldParsers{
 	// the range into the title ("The Tin Lamp Society S01-S12") and
 	// TMDB Search is run on garbage. Group 2 is the FIRST season number.
 	//
-	// Last alternative is the "bare season tag" form: a release like
+	// "S01E02" / "S04x01" and the bare-digit "01x05" / "1e05" are two
+	// arms, so the bare one can need a non-letter, non-digit in front
+	// (Go's \b is ASCII-only; "Saltm4r1e5" is no season 1) and a digit
+	// after the "e" (a hash's "65EK84" is no season 65). It lets
+	// "19"/"20" or "s19"/"s20" stand in front, so a daily show's
+	// "2026x29" keeps season 26 and "S1948E21" season 48 as before (both
+	// out of scope here; without it the guard turned 11 cartoon
+	// resources of the 2026-12-20 adult export adult again: no season,
+	// no marker for R1 to clear behind). The `x` needs the episode digit
+	// after it: the Russian audio-track count "2xRus" / "3xUkr" is a
+	// digit and an `x` too, and read as season 2 it turned a film into a
+	// series. The same guard on the "S" arm changed 46 rows of the
+	// samples, glued "<Name>S02E01" titles one way and 2 hashes the
+	// other, so it has none.
+	//
+	// The "bare season tag" form: a release like
 	// "Kawaraita.No.Hoshi.S3.WEB-DL.1080p.mkv" carries the season as
 	// just "S3" with no following episode marker. Without this pattern,
 	// "S3" would leak into the title (TMDB then misses because the show
 	// is indexed as "Kawaraita no Hoshi", not "Kawaraita No Hoshi S3"),
 	// AND the missing season trip hasSeasones=false → media-type
 	// classifier falls into MovieMultiple for what is really one season
-	// per torrent. The `\b` boundaries on both sides prevent matching
-	// codec tags like "x264-S0E5" mid-word; the rule lives LAST so the
-	// existing S01E01 / 01x05 forms still win when an episode marker
-	// is present.
-	// The word forms close the "season folder" gap: a pack laid out as
-	// /Show/Season 1/Episode 03.mkv parses the folder as its own segment,
-	// and "Season 1" matched nothing here — the season stayed 0, the
-	// media-type classifier saw an episode with no season, and the
-	// OpenSubtitles hint (which refuses an episode without a season) was
-	// suppressed for the whole layout. "Season 1 Episode 3" inline already
-	// worked by luck: the `\se` arm read the "1 E" seam. The Cyrillic arm
-	// has no \b — Go's \b is ASCII, and а word boundary before "С"
-	// never fires; digits after the word keep it from eating prose, and
-	// the trailing non-digit keeps "сезон 2024" from reading as season 20.
-	// Both word forms are anchored to the start of the segment: the gap
-	// they close is the folder, and mid-name the word is as often a title
-	// ("Quiet Season 2 (2008)" parsed as the show "Quiet", season 2).
-	// The `x` of the "01x05" form needs the episode digit after it: the
-	// Russian audio-track count "2xRus" / "3xUkr" is a digit and an `x`
-	// too, and read as season 2 it turned a film into a series.
+	// per torrent. It runs after the S01E01 / 01x05 forms so they still
+	// win when an episode marker is present.
+	//
+	// The word arm reads "Season 2", "Season.03", "Series 1" (British for
+	// season) and "Сезон 1" anywhere in a segment, and takes the words
+	// out of the Title. Until 2026-12-21 it was anchored to the start of
+	// a segment, because mid-name the word can be a film's title
+	// ("Quiet Season 2 (2008)" now parses as "Quiet", season 2). Measured
+	// on the 1/16 prod sample of paths with a season word, anchored →
+	// anywhere: 4,477 rows gain the season their nearest SxxEyy or
+	// season folder names and 253 lose it (111 S00 specials that enrich
+	// now fills from a "Season 01" folder, 127 of one pack whose root
+	// "Series 1" beats its "Season 2" folder, 14 where the reference
+	// itself is wrong). 96 resources turn from movie to series: 6 are
+	// films (4 of one film titled "<Word> Season 3" with its year, a
+	// "<Word> Season 2.mkv" sequel, a "Season 1 the Movie"), 23 adult,
+	// promo, sport or course clips, 67 series or episodes stored as
+	// films. Leaving "<word> N <year>" anchored would save those 4 and
+	// lose 99 episode rows of 6 "<Show> - Season 04 (2011)" folders.
+	//
+	// A list or range ("Seasons 1-3", "Season 1 to 6", "Series 1 & 2",
+	// a truncated "Seasons 20-") names no one season: its content is not
+	// a number, so MapField leaves Season 0 while the words still leave
+	// the Title; a deeper "Season 2" folder then supplies the season.
+	// Between the word and the number only one run of spaces, a dot or a
+	// hyphen: "2nd Season - 03" is episode 3 of season 2, not season 3,
+	// and "17 сезон. 22 выпуск" not season 22. Neither a digit nor a "-"
+	// may follow, so "SERIES 1-110" (an episode range) gives nothing. The
+	// Cyrillic word needs no \b of its own: the letter class in front
+	// covers it. The ordinal arm reads "2nd Season" as season 2.
+	//
+	// The `\se` arm ("1 E") went with it. Of the 327 rows it set in the
+	// 1/256 sample, 189 were "Season 1 Episode 3" seams that the word arm
+	// now reads, and of the other 138 all but one were misreads: "DDP 5 1
+	// English", "02_EMX125", "<clip> 11 exp", "- 14 END". ponytail: a
+	// season number glued in front of "EP" ("<Title> 2 Ep01", "<Title>5
+	// EP28") goes with it; across the samples that seam set 63 rows, 27
+	// right and 36 not ("Week 21 Ep121", "Mk5 EP03", "NCED01_EP02",
+	// "CASOS 1, 2 e 3"). An arm for it if the right ones matter.
+	//
+	// The CRC claim runs first: an 8-hex fansub CRC ("[2E0F5096]",
+	// "(1EB90D92)") held the "2E0" / "1E" the arms above read as a
+	// season. 260 episode rows of the 1/256 sample took their season
+	// from one (1,947 of the 1/16 sample's CRC-tagged rows); the guard
+	// of the bare-digit arm leaves 71 (577), the claim 1 (14).
+	// TorrentInfo has no field for it.
+	{FieldTypeCRC, NewRegexpMatcher(`(\[([0-9A-Fa-f]{8})\])`, `(\(([0-9A-Fa-f]{8})\))`), nil},
 	{FieldTypeSeason, NewRegexpMatcher(
 		`(?i)\b(s(\d{1,2})\s*[-–—]\s*s\d{1,2})\b`,
-		`(?i)(s?([0-9]{1,2}))(?:e|x[0-9])`,
-		`(?i)(s?([0-9]{1,2}))\se`,
+		`(?i)(s([0-9]{1,2}))(?:e|x[0-9])`,
+		`(?i)(?:^|[^\p{L}\p{N}])(?:s?(?:19|20))?(([0-9]{1,2}))(?:e[0-9]|x[0-9])`,
 		`(?i)\b(s([0-9]{1,2}))\b`,
-		`(?i)^\s*(season[\s._-]*([0-9]{1,2}))\b`,
-		`(?i)^\s*(сезон[\s._-]*([0-9]{1,2}))(?:[^0-9]|$)`,
+		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|сезон)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
+		`(?i)\b(([0-9]{1,2})(?:st|nd|rd|th)[\s.]+season)\b`,
 	), nil},
 	{FieldTypeScene, NewRegexpMatcher(`(?i)(^S([0-9]{2}))`, `(?i)(Scene([0-9]{2}))`), nil},
 	// Anime release-segment kind tag — runs BEFORE Episode so the Kind

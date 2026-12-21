@@ -383,6 +383,9 @@ func TestAdultReleaseTags(t *testing.T) {
 		{"Show.Name.S31E04.Episode.Name.XXX.1080p.mkv", false},
 		{"Show Name S06E13 Episode Gone 1080p WEBRip.mkv", false},
 		{"Show Name - S00E45 - Family Therapy.mkv", false},
+		// A season numbered by its year keeps a marker (read as season
+		// 50 since long before R1).
+		{"Show Name - S1950E43 - Free Porn.mkv", false},
 		// No title before the marker: the words are the scene name.
 		{"S01E13.Name Is a Dirty Slut", true},
 		// No season: numbered clips.
@@ -475,9 +478,19 @@ func TestResolutionFrameSize(t *testing.T) {
 		{"The Harbour Clerk - 05 (1920x1080).mkv", "The Harbour Clerk", 0, 5, 0, "1080p"},
 		{"Lantern Row 1280x720 - 07.mp4", "Lantern Row", 0, 7, 0, "720p"},
 		{"Lantern Row 1280X720 - 07.mp4", "Lantern Row", 0, 7, 0, "720p"},
-		// "Season 2" mid-name stays in the title: the season word arm is
-		// anchored to the start of a segment.
-		{"Wedding Island NZ Season 2 (1280x720)", "Wedding Island NZ Season 2", 0, 0, 0, "720p"},
+		{"Wedding Island NZ Season 2 (1280x720)", "Wedding Island NZ", 2, 0, 0, "720p"},
+		// A match sits where it was found, not where its text first
+		// occurs: the "20" of "1920x1080" used to land on the episode
+		// number and read as season 20.
+		{"Saltmarrow - 20 [1920x1080].mkv", "Saltmarrow", 0, 20, 0, "1080p"},
+		// Glued on the left, or with a scan suffix.
+		{"Saltmarrow HD1280x720 - 03.mkv", "Saltmarrow HD", 0, 3, 0, "720p"},
+		{"Saltmarrow 1920x1080p - 04.mkv", "Saltmarrow", 0, 4, 0, "1080p"},
+		{"Saltmarrow 1440x1080i - 04.ts", "Saltmarrow", 0, 4, 0, "1080p"},
+		// The label wins and the size beside it is claimed too.
+		{"Saltmarrow 1080p 1920x1080 - 03.mkv", "Saltmarrow", 0, 3, 0, "1080p"},
+		// A VR field of view is claimed, but is no resolution.
+		{"Saltmarrow 180x180 3dh LR.mp4", "Saltmarrow", 0, 0, 0, ""},
 		// A bare trailing number is no episode marker; before the fix it
 		// was season 40, episode 480.
 		{"Paper Kites [640x480] 12.avi", "Paper Kites", 0, 0, 0, "480p"},
@@ -544,6 +557,62 @@ func TestResolutionFrameSize(t *testing.T) {
 		if ti.Resolution != "" || ti.Season != c.season || ti.Episode != c.episode {
 			t.Errorf("%q: Resolution, Season, Episode = %q, %d, %d, want \"\", %d, %d",
 				c.name, ti.Resolution, ti.Season, ti.Episode, c.season, c.episode)
+		}
+	}
+}
+
+func TestSeasonMarkers(t *testing.T) {
+	cases := []struct {
+		name            string
+		title           string
+		season, episode int
+	}{
+		// The season word anywhere in a segment, and its words leave the
+		// title. A film named that way pays for it (see the Season arms).
+		{"Saltmarrow Season 2", "Saltmarrow", 2, 0},
+		{"Saltmarrow - Season 2", "Saltmarrow", 2, 0},
+		{"Saltmarrow.Season.03.1080p.WEB", "Saltmarrow", 3, 0},
+		{"Saltmarrow Season2 - 01 (1440x1080 AAC).ts", "Saltmarrow", 2, 1},
+		{"Saltmarrow Season 1 EP01 Low Tide.mp4", "Saltmarrow", 1, 1},
+		{"Saltmarrow Сезон 1", "Saltmarrow", 1, 0},
+		{"Season 1", "", 1, 0},
+		// "Series" is the British season.
+		{"Series 1", "", 1, 0},
+		{"UK - 2015 - The Harbour Clerk - Series 1 - 10 (1280x720) Episodes", "UK", 1, 10},
+		// A list or a range names no one season, and leaves the title.
+		{"Saltmarrow Seasons 1-3", "Saltmarrow", 0, 0},
+		{"Saltmarrow Season 1 to 6 720p", "Saltmarrow", 0, 0},
+		{"Saltmarrow Series 1 & 2", "Saltmarrow", 0, 0},
+		{"Saltmarrow Сезон 1-4 SATRip", "Saltmarrow", 0, 0},
+		// The ordinal form, and " - " is no separator of the word form:
+		// the 03 is the episode.
+		{"Saltmarrow 2nd Season - 03 [1080p].mkv", "Saltmarrow", 2, 3},
+		// No digit or "-" after the number: an episode range, a year.
+		{"Saltmarrow SERIES 1-110", "Saltmarrow SERIES 1-110", 0, 0},
+		{"Saltmarrow Season 2024", "Saltmarrow Season", 0, 0},
+		// The word only as a whole word.
+		{"Saltmarrow Offseason 2.mkv", "Saltmarrow Offseason 2", 0, 0},
+		// An 8-hex CRC is no "2E0" season marker.
+		{"[Group] Saltmarrow - 05 [1080p][2E0F5096].mkv", "Saltmarrow", 0, 5},
+		{"[Group] Saltmarrow - 05 (1080p) (1E34D08D).mkv", "Saltmarrow", 0, 5},
+		// Nor "5 1 E" of an audio track, nor a marker inside a word or a
+		// hash.
+		{"Saltmarrow DDP Atmos 5 1 English - GRP.mkv", "Saltmarrow", 0, 0},
+		{"Saltm4r1e5 Low Tide.mp4", "Saltm4r1e5 Low Tide", 0, 0},
+		{"Low Tide 65EKA4.mp4", "Low Tide 65EKA4", 0, 0},
+		// The marker forms beside them.
+		{"Saltmarrow S04X01 Low Tide.mp4", "Saltmarrow", 4, 1},
+		{"Saltmarrow S02EP01.mkv", "Saltmarrow", 2, 1},
+		{"Saltmarrow_3x05_Low_Tide.avi", "Saltmarrow", 3, 5},
+	}
+	for _, c := range cases {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Title != c.title || ti.Season != c.season || ti.Episode != c.episode {
+			t.Errorf("%q: Title, Season, Episode = %q, %d, %d, want %q, %d, %d",
+				c.name, ti.Title, ti.Season, ti.Episode, c.title, c.season, c.episode)
 		}
 	}
 }

@@ -1,7 +1,8 @@
 {
   "input": "Quiet.Season.2.2008.1080p.BluRay.x264",
   "want": {
-    "title": "Quiet Season 2",
+    "title": "Quiet",
+    "season": 2,
     "year": 2008,
     "resolution": "1080p",
     "quality": "BluRay",
