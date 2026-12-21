@@ -262,6 +262,7 @@
     "profile.period.trial": "Okres próbny do {{.Date}}: jeśli wcześniej nie anulujesz subskrypcji na Patreon, zaczną się płatności.",
     "profile.period.prepaid": "Opłacono kryptowalutą do {{.Date}}, bez automatycznego odnowienia",
     "profile.period.fixed": "Plan aktywny do {{.Date}}",
+    "profile.period.perpetual": "Plan aktywny bezterminowo",
     "profile.declined.title": "Płatność na Patreon nie przeszła",
     "profile.declined.text": "Zaktualizuj metodę płatności na Patreon — plan włączy się sam, gdy tylko płatność przejdzie. Nie chcesz kontynuować? Anuluj subskrypcję w tym samym miejscu.",
     "profile.declined.cta": "Zaktualizuj metodę płatności na Patreon",

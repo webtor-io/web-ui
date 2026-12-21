@@ -262,6 +262,7 @@
     "profile.period.trial": "免费试用至 {{.Date}}：如果在此之前未在 Patreon 取消订阅，将开始扣款。",
     "profile.period.prepaid": "已用加密货币支付，有效期至 {{.Date}}，不会自动续订",
     "profile.period.fixed": "有效期至 {{.Date}}",
+    "profile.period.perpetual": "长期有效，无到期日",
     "profile.declined.title": "Patreon 付款未成功",
     "profile.declined.text": "请在 Patreon 上更新付款方式——付款成功后，套餐会自动恢复。不想继续？也可以在那里取消订阅。",
     "profile.declined.cta": "在 Patreon 上更新付款方式",

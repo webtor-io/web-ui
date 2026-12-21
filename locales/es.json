@@ -262,6 +262,7 @@
     "profile.period.trial": "Prueba gratuita hasta el {{.Date}}: cancela en Patreon antes de esa fecha o empezarán los cobros.",
     "profile.period.prepaid": "Pagado con criptomonedas hasta el {{.Date}}, sin renovación automática",
     "profile.period.fixed": "Activo hasta el {{.Date}}",
+    "profile.period.perpetual": "Activo sin fecha de fin",
     "profile.declined.title": "Tu pago en Patreon no se completó",
     "profile.declined.text": "Actualiza tu método de pago en Patreon: tu plan se reactivará solo en cuanto se complete un pago. ¿No quieres continuar? Cancela tu suscripción allí mismo.",
     "profile.declined.cta": "Actualizar método de pago en Patreon",

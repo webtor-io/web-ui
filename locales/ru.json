@@ -262,6 +262,7 @@
     "profile.period.trial": "Пробный период — до {{.Date}}: если не отменить подписку на Patreon раньше, начнутся списания.",
     "profile.period.prepaid": "Оплачено криптовалютой до {{.Date}}, автопродления нет",
     "profile.period.fixed": "Тариф действует до {{.Date}}",
+    "profile.period.perpetual": "Тариф действует бессрочно",
     "profile.declined.title": "Оплата на Patreon не прошла",
     "profile.declined.text": "Обновите способ оплаты на Patreon — тариф включится сам, как только платёж пройдёт. Не хотите продолжать — отмените подписку там же.",
     "profile.declined.cta": "Обновить способ оплаты на Patreon",

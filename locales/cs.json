@@ -262,6 +262,7 @@
     "profile.period.trial": "Zkušební období do {{.Date}}: pokud předplatné na Patreonu do té doby nezrušíš, začnou platby.",
     "profile.period.prepaid": "Zaplaceno kryptoměnou do {{.Date}}, bez automatického obnovení",
     "profile.period.fixed": "Tarif platí do {{.Date}}",
+    "profile.period.perpetual": "Tarif platí bez časového omezení",
     "profile.declined.title": "Platba na Patreonu neprošla",
     "profile.declined.text": "Aktualizuj způsob platby na Patreonu — tarif se zapne sám, jakmile platba projde. Nechceš pokračovat? Předplatné zruš tamtéž.",
     "profile.declined.cta": "Aktualizovat způsob platby na Patreonu",

@@ -262,6 +262,7 @@
     "profile.period.trial": "Kostenloser Testzeitraum bis {{.Date}}: Kündige vorher auf Patreon, sonst beginnen die Abbuchungen.",
     "profile.period.prepaid": "Mit Kryptowährung bezahlt bis {{.Date}}, keine automatische Verlängerung",
     "profile.period.fixed": "Aktiv bis {{.Date}}",
+    "profile.period.perpetual": "Aktiv ohne Enddatum",
     "profile.declined.title": "Deine Zahlung auf Patreon ist nicht durchgegangen",
     "profile.declined.text": "Aktualisiere deine Zahlungsmethode auf Patreon – dein Tarif wird von selbst wieder aktiv, sobald eine Zahlung durchgeht. Du möchtest nicht weitermachen? Dann kündige dein Abo dort.",
     "profile.declined.cta": "Zahlungsmethode auf Patreon aktualisieren",

@@ -441,6 +441,27 @@ func TestTierPeriodRowInEveryLanguage(t *testing.T) {
 	}
 }
 
+// A manual tier without an end: the line says so, with no date in it.
+func TestTierPerpetualRowInEveryLanguage(t *testing.T) {
+	tmpl := newTierRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	for _, lang := range i18n.SupportedLangs {
+		out := renderTier(t, tmpl, lang, "gold", &Data{TierPeriod: &TierPeriod{Key: "profile.period.perpetual"}})
+		text := template.HTMLEscapeString(h.T(lang, "profile.period.perpetual"))
+		if text == "" || text == "profile.period.perpetual" || !strings.Contains(out, text) {
+			t.Errorf("%s: missing the no-end line %q:\n%s", lang, text, out)
+		}
+		for _, bad := range []string{"<time", "profile.period.", "{{", "<no value>"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("%s: %q in output:\n%s", lang, bad, out)
+			}
+		}
+		if h2, line, badge := strings.Index(out, "</h2>"), strings.Index(out, text), strings.Index(out, "badge-sm"); !(h2 < line && line < badge) {
+			t.Errorf("%s: the line is not between the heading and the badges:\n%s", lang, out)
+		}
+	}
+}
+
 // ru Intl ends a date with a year in "г.": a dot right after it would double.
 func TestPeriodKeysPutNoDotAfterDate(t *testing.T) {
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
