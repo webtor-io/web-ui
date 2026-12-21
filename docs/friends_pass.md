@@ -318,7 +318,9 @@ accessor reads "no passes" and the tier card is as before.
 - the "Link Patreon" block counts the gift as free when the account is free
   without it (`RealFree`);
 - `app/profile/tier.js` is included once, as the card root's first child (av
-  binds the script's parent), and puts the date into the browser's zone.
+  binds the script's parent), when the card has the gift's end, the period
+  line or the payment declined notice (`Data.Gift`, `Data.TierPeriod`,
+  `Data.Declined`), and puts the dates into the browser's zone.
 
 After the gift, `Data.GiftUploadsOver` — the end strip's `Ended` and
 uploads over the quota (`giftUploadsOver`, `handlers/profile`) — adds

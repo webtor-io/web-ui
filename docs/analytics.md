@@ -399,6 +399,32 @@ load per data); the announce strip sends none. Where each is drawn and when:
 `tier` is the gift's tier, whether or not the account pays for a lower one
 under it.
 
+## Payment declined notice (profile)
+
+A patron whose card Patreon declined is on the free card, and the profile's
+tier card shows the yellow notice with a button to Patreon's payment page
+(`Data.Declined`, `handlers/profile/tier_card.go`; the rule is
+claims-provider's `payment_declined`). The period line under a tier's name
+sends nothing.
+
+- `profile-payment-declined-shown` `{kind: renewal|first}`: an impression
+  (`data-umami-impression` on the notice), sent by `app/profile/tier.js`
+  through `av` on the notice alone: the card's link flashes are counted by
+  `app/private_refusal.js`, and the card root would count them twice.
+  `renewal`: the patron paid before; `first`: nothing paid yet, mostly the
+  first charge after a trial.
+- `profile-payment-declined-fix` `{kind}`: a click on its button.
+
+Count the reach as `count(DISTINCT session_id)`, not as events: an
+impression is deduped per page load, not per person. Umami follows a person
+by the session cookie, so "saw it → recovered" cannot be joined there: use
+the web-ui Info log `profile: payment declined notice shown` (`user_id`,
+`patreon_user_id`, `charge`; no email), written when the notice renders.
+
+Beside the notice the `linkedFree` flash is not shown, so
+`patreon-link-free` no longer counts people with the notice.
+`TestTierDeclinedBanner` pins the markup.
+
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and
