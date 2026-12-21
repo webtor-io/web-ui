@@ -3,6 +3,7 @@ package enrich
 import (
 	"context"
 	"encoding/json"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -799,6 +800,47 @@ func seriesAIPathHint(fullPath string) string {
 	return torrentRoot(fullPath)
 }
 
+// untitledName is the stand-in title of a row whose path parsed to no
+// title: the name the file list shows for it, which the library card and
+// the Stremio entry show until a match names the row. A movie row is one
+// file, so its file name; a series row is the whole torrent, so its root
+// folder, or the file in a single-file torrent. A file loses its
+// extension, a folder keeps its whole name ("Season.1" has no ".1"). No
+// folder title is left to take: the segments it could come from parsed
+// to none.
+func untitledName(p string, root bool) string {
+	parts := strings.FieldsFunc(p, func(r rune) bool { return r == '/' })
+	if len(parts) == 0 {
+		return p
+	}
+	if root && len(parts) > 1 {
+		return parts[0]
+	}
+	name := parts[len(parts)-1]
+	if n := strings.TrimSuffix(name, path.Ext(name)); n != "" {
+		return n
+	}
+	return name
+}
+
+// searchedUntitled is what an untitled row is searched as: no title, so
+// isWeakSearchTitle skips the mappers and isGarbageTitle the AI (the
+// row's path titles are empty too), while a hint video id still applies.
+func searchedUntitled(vc *models.VideoContent) *models.VideoContent {
+	c := *vc
+	c.Title = ""
+	return &c
+}
+
+// markUntitled records models.MetadataUntitled on a row. A series row has
+// no Metadata of its own.
+func markUntitled(vc *models.VideoContent) {
+	if vc.Metadata == nil {
+		vc.Metadata = map[string]any{}
+	}
+	vc.Metadata[models.MetadataUntitled] = true
+}
+
 func torrentRoot(path string) string {
 	for _, part := range strings.Split(path, "/") {
 		if part != "" {
@@ -1143,6 +1185,30 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		}
 	}
 
+	// A row whose path parsed to no title gets a stand-in (untitledName).
+	// go-pg writes an empty string as NULL into the NOT NULL title column,
+	// and that one file failed the whole resource: 1,170 movie and 153
+	// series resources sat in Error in prod (2026-12-21, ~6 a day), never
+	// retried without --force-error. The row is still searched untitled:
+	// the stand-in is a tag, date or season marker ("1080p", "2019-03-01",
+	// "S01E01") that a mapper would trust as a confident query. The row is
+	// marked (models.MetadataUntitled) so cleanup-matches does not judge a
+	// hint link by the stand-in: a short one ("E01", "4K", "S01") is a
+	// low-signal query and the link would be detached.
+	untitled := map[string]bool{}
+	for _, m := range movies {
+		if m.Title == "" {
+			m.Title = untitledName(*m.Path, false)
+			markUntitled(m.VideoContent)
+			untitled[*m.Path] = true
+		}
+	}
+	seriesUntitled := series != nil && series.Title == ""
+	if seriesUntitled {
+		series.Title = untitledName(*series.Episodes[0].Path, true)
+		markUntitled(series.VideoContent)
+	}
+
 	err = models.ReplaceMoviesForResource(ctx, db, hash, movies)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to replace movie for hash %s", hash)
@@ -1176,7 +1242,11 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		if m.Path != nil {
 			moviePath = *m.Path
 		}
-		md, err := s.mapMetadata(ctx, m.VideoContent, m.GetContentType(), force, hintVideoID, moviePath, budget, folders)
+		vc := m.VideoContent
+		if untitled[moviePath] {
+			vc = searchedUntitled(vc)
+		}
+		md, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, hintVideoID, moviePath, budget, folders)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for movie %+v hash %s", m, hash)
 		}
@@ -1214,7 +1284,11 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			// needs from "Show.Name.S13.Complete". Top-level torrents
 			// (single-file series, unusual) keep the full path as-is.
 			seriesPath = seriesAIPathHint(seriesPath)
-			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath, budget, nil)
+			vc := ser.VideoContent
+			if seriesUntitled {
+				vc = searchedUntitled(vc)
+			}
+			md, err = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, budget, nil)
 		}
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for hash %s", hash)

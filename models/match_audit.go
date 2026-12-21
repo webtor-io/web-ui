@@ -22,7 +22,10 @@ type MetadataMatchRow struct {
 }
 
 // ListMovieMetadataMatches returns every movie row that carries a
-// metadata link, joined to the matched movie_metadata title.
+// metadata link, joined to the matched movie_metadata title. An untitled
+// row (MetadataUntitled) is left out: its title was never the query, so
+// the title guards have nothing to judge, and a short stand-in ("E01",
+// "4K") would get its hint link detached.
 func ListMovieMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchRow, error) {
 	var rows []MetadataMatchRow
 	err := db.ModelContext(ctx, (*Movie)(nil)).
@@ -33,6 +36,7 @@ func ListMovieMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchRo
 		ColumnExpr("mm.title AS result_title").
 		ColumnExpr("mm.video_id AS video_id").
 		Join("JOIN movie_metadata AS mm ON mm.movie_metadata_id = movie.movie_metadata_id").
+		Where("movie.metadata->? IS NULL", MetadataUntitled).
 		Select(&rows)
 	if err != nil {
 		return nil, err
@@ -41,7 +45,8 @@ func ListMovieMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchRo
 }
 
 // ListSeriesMetadataMatches returns every series row that carries a
-// metadata link, joined to the matched series_metadata title.
+// metadata link, joined to the matched series_metadata title. An untitled
+// row is left out, as in ListMovieMetadataMatches.
 func ListSeriesMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchRow, error) {
 	var rows []MetadataMatchRow
 	err := db.ModelContext(ctx, (*Series)(nil)).
@@ -52,6 +57,7 @@ func ListSeriesMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchR
 		ColumnExpr("sm.title AS result_title").
 		ColumnExpr("sm.video_id AS video_id").
 		Join("JOIN series_metadata AS sm ON sm.series_metadata_id = series.series_metadata_id").
+		Where("series.metadata->? IS NULL", MetadataUntitled).
 		Select(&rows)
 	if err != nil {
 		return nil, err
