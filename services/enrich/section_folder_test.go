@@ -79,6 +79,22 @@ func TestSectionFoldersSkipEpisodes(t *testing.T) {
 	if sf.rejects("/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4", "Saltmarrow", md) {
 		t.Error("an episode counted as a third work")
 	}
+	sf = newSectionFolders([]*models.Movie{
+		movie("/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4", "How Estuaries Breathe", nil),
+		movie("/Evening Talks/Saltmarrow/Mapping the Brine Flats.mp4", "Mapping the Brine Flats", nil),
+		movie("/Evening Talks/Saltmarrow/Ferries After Midnight S01.mp4", "Ferries After Midnight", map[string]any{"season": 1.0}),
+	})
+	if sf.rejects("/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4", "Saltmarrow", md) {
+		t.Error("a season counted as a third work")
+	}
+	sf = newSectionFolders([]*models.Movie{
+		movie("/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4", "How Estuaries Breathe", nil),
+		movie("/Evening Talks/Saltmarrow/how estuaries breathe 2.mp4", " how estuaries BREATHE ", nil),
+		movie("/Evening Talks/Saltmarrow/Mapping the Brine Flats.mp4", "Mapping the Brine Flats", nil),
+	})
+	if sf.rejects("/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4", "Saltmarrow", md) {
+		t.Error("titles differing only in case and spaces counted as two works")
+	}
 }
 
 // A file whose own title misses must not take the film a section
@@ -91,6 +107,7 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 		sectionID = "5ec7105ec7105ec7105ec7105ec7105ec7105ec7"
 		releaseID = "2e1ea5e2e1ea5e2e1ea5e2e1ea5e2e1ea5e2e1ea"
 		twoID     = "7a07a07a07a07a07a07a07a07a07a07a07a07a07"
+		nextID    = "4e7a4e7a4e7a4e7a4e7a4e7a4e7a4e7a4e7a4e7a"
 	)
 	release := "/The Harbour Clerk (2010) (1080p BluRay x265)/Featurettes/"
 	files := map[string][]string{
@@ -111,6 +128,13 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 			"/Evening Talks/Saltmarrow/Mapping the Brine Flats.mp4",
 			"/Evening Talks/Saltmarrow/DSC 0042.mp4",
 			"/Evening Talks/Saltmarrowfen/Lamps of Gullhaven.mp4",
+		},
+		// A refused section folder hands over to the next candidate:
+		// the dated release folder deeper on the third file's path.
+		nextID: {
+			"/Saltmarrow/How Estuaries Breathe.mp4",
+			"/Saltmarrow/Mapping the Brine Flats.mp4",
+			"/Saltmarrow/The Harbour Clerk (2010)/Making the Harbour Fog.mkv",
 		},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -175,6 +199,8 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 			files[releaseID][0]: true, files[releaseID][1]: true, files[releaseID][2]: true}},
 		{"two works", twoID, map[string]bool{
 			files[twoID][0]: true, files[twoID][1]: true, files[twoID][2]: true, files[twoID][3]: false}},
+		{"next candidate after a refusal", nextID, map[string]bool{
+			files[nextID][0]: false, files[nextID][1]: false, files[nextID][2]: true}},
 	} {
 		got := linked(tc.id)
 		if len(got) != len(tc.want) {

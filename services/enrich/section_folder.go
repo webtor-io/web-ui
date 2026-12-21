@@ -24,6 +24,8 @@ import (
 // Featurettes/…". Refusing a folder match when the folder holds >= 3
 // distinct readable titles and carries no year within ±1 of the match's
 // removes ~67% of the wrong folder links and ~2% of the right ones.
+// The sample counted the titles linked through the folder; this index
+// counts every readable movie under it, so it refuses at least as often.
 //
 // Each entry is a movie's path and its lowercased title, kept only for a
 // movie whose title is readable (readableMovieTitle) and that has no
