@@ -221,7 +221,7 @@ and the winback letter».
 по `tier_period` из claims); без этого поля в ответе — блок как раньше.
 Под названием тарифа — строка периода (`Data.TierPeriod`, `profile.period.*`,
 `handlers/profile/tier_card.go`): следующее списание, конец доступа или, у
-ручного тарифа без даты конца, «Тариф действует бессрочно»
+ручного тарифа без даты конца, «Тариф действует вечно»
 (`profile.period.perpetual`, без даты). У Patreon без надёжной даты и пока
 действует подарок строки нет.
 Рендер по 11 локалям закреплён `handlers/profile/tier_section_test.go`.
