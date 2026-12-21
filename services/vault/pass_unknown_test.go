@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
 
@@ -75,8 +77,20 @@ func TestPassUnknownNeverLowersTheBalance(t *testing.T) {
 	// CreatePledge reads no claims: UpdateUserVP is the only reader.
 	e.pledge(t, e.u, publicHash)
 
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
 	e.answer(t, 0, true)
 	e.update(t, "unread pass, claims lower", 250, true)
+	// The one trace of a kept balance is this line.
+	var kept []*log.Entry
+	for _, en := range hook.AllEntries() {
+		if en.Message == "vault balance kept: claims could not read the gift pass" {
+			kept = append(kept, en)
+		}
+	}
+	if len(kept) != 1 || kept[0].Level != log.InfoLevel || kept[0].Data["user_id"] != e.u.ID {
+		t.Errorf("balance kept logs %+v, want one Info line with user_id %s", kept, e.u.ID)
+	}
 
 	e.answer(t, 1000, true)
 	e.update(t, "unread pass, claims higher", 1000, true)

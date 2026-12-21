@@ -418,6 +418,47 @@ func TestPassRedeemedSendsGiftWelcomeOnce(t *testing.T) {
 	}
 }
 
+// A pass.redeemed without the gift's end or its tier greets nobody:
+// SendGiftWelcome takes a nil end and would mail the paid heading under the
+// gift subject. The event is still acknowledged and syncs the tier. The
+// webhook always sends both, so this pins the guard in userUpdatedByID.
+func TestMalformedPassRedeemedSendsNoWelcome(t *testing.T) {
+	db := pgtest.Start(t)
+	for i, c := range []struct{ name, field string }{
+		{"no pass_expires_at", `"tier_name":"silver"`},
+		{"no tier_name", `"pass_expires_at":"2027-01-08T01:00:00Z"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			email := fmt.Sprintf("r%d@example.com", i)
+			id := newUser(t, db, email)
+			setTier(t, db, id, "bronze") // stale: the claims' real tier is free
+			p := &fakeClaimsProvider{ids: map[string]string{}}
+			p.set("silver", email, "")
+			p.setEdit(giftOver("free"))
+			journal := &memJournal{}
+			h := &Handler{
+				pg:     pgtest.CS(t, db),
+				claims: claimstest.Serve(t, p, &cs.PG{}),
+				ns:     newTestNotificationService(t, journal, &recordingMailer{}),
+				offers: loadedOffers(),
+			}
+
+			msg := `{"email":"` + email + `","user_id":"` + id.String() + `","source":"pass","event":"pass.redeemed",` + c.field + `}`
+			if err := h.userUpdated([]byte(msg)); err != nil {
+				t.Fatal(err)
+			}
+			journal.mu.Lock()
+			for _, n := range journal.rows {
+				t.Errorf("malformed pass.redeemed wrote %q", n.Key)
+			}
+			journal.mu.Unlock()
+			if got := reloadUser(t, db, id).Tier; got != "free" {
+				t.Errorf("tier %q, want free", got)
+			}
+		})
+	}
+}
+
 // A cancelled trial earns the winback letter ("your speed is capped
 // again") only when no gift wins in the claims: under a gift the speed is
 // not capped.

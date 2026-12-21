@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +36,13 @@ func fakeWebhook(t *testing.T, status int, body string) (*PassClient, *seenReque
 // Gifts need the webhook host and nothing else: a deployment that sells no
 // plans (USE_PAYMENTS off) can still give and redeem passes.
 func TestNewPassNeedsOnlyTheHost(t *testing.T) {
-	t.Setenv("WEBHOOK_SERVICE_HOST", "")
+	// The runner's env for every flag of RegisterFlags cleared: the URL and
+	// the nil payments client below are the flags' defaults. Unset, not
+	// empty: an empty WEBHOOK_SERVICE_PORT does not parse as an int.
+	for _, e := range []string{"WEBHOOK_SERVICE_HOST", "WEBHOOK_SERVICE_PORT", "WEBHOOK_SECURE", "USE_PAYMENTS"} {
+		t.Setenv(e, "") // restores the runner's value after the test
+		os.Unsetenv(e)
+	}
 	run := func(args ...string) (pass *PassClient, pay *Client) {
 		t.Helper()
 		app := cli.NewApp()
