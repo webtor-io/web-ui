@@ -468,7 +468,11 @@ Limits:
   any session data. Read it as "tracker bug", not "first touch useless".
   A re-check takes its payers from "First touch of paying accounts" below,
   not from `subscription-started` sessions as the old plan did: since
-  2026-12-12 that event finds almost no one.
+  2026-12-12 that event finds almost no one. That query gives no paying
+  visit, and most payers have none: the membership event made their
+  account, so no browser was logged into it before the payment. Compare
+  against the session the account was last seen in before its welcome,
+  for the accounts that have one.
 - Per browser, not per person: another device or a cleared storage is a new
   first touch.
 - Nothing is recorded when the analytics chunk does not load (blocked,
@@ -512,7 +516,7 @@ WITH s AS MATERIALIZED (
     ON e.event_id = d.website_event_id AND e.created_at = d.created_at
   WHERE d.website_id = '<website>' AND d.data_key = 'user_id'
     AND d.string_value = ANY (:'ids'::text[])
-    -- both tables are hypertables indexed by created_at only: bound both
+    -- both are hypertables: bound both by created_at, or every chunk is probed
     AND d.created_at >= timestamptz '<start>' - interval '30 days'
     AND d.created_at < '<end>'
     AND e.created_at >= timestamptz '<start>' - interval '30 days'
@@ -539,13 +543,15 @@ GROUP BY ROLLUP (ft_source)
 ORDER BY users DESC;
 ```
 
-The `total` row's `pct_of_started` is the coverage. Shares of a source are
-shares of the attributed accounts, not of all starts.
+The `total` row's `pct_of_started` is the coverage. A source's
+`pct_of_started` is its share of all starts; its share of the attributed
+accounts is its `users` over the `total` row's `users`.
 
 Why the tier welcome and not `subscription-started`: the event fires only
-when a page request itself rewrites `"user".tier` (`TierUpdated`,
-`services/claims`), that is when the browser wins the race against the
-membership event handler (`handlers/event/user.go`). Since 2026-12-12 the
+when a page request itself rewrites `"user".tier` to a paid one
+(`TierUpdated`, `services/claims`; an upgrade fires it too), that is when
+the browser wins the race against the membership event handler
+(`handlers/event/user.go`). Since 2026-12-12 the
 handler writes the tier first, and the event catches about 1.4% of starts
 (10.5% before). It never counted payments either: a trial starts a tier too,
 and 84% of starts are trials.
@@ -553,13 +559,22 @@ and 84% of starts are trials.
 The welcome (`services/notification/tier_welcome.go`, key
 `tier-welcome-<tier>`) is written by that handler on the step from free to a
 paid tier (`welcomeNeeded`); its `created_at` is the start. From 2026-12-12 it
-matches the provider's membership starts; before, a stale claims cache lost
-about one start in six, so do not compare across that date. It counts trials
-and charges alike (telling them apart needs the payment provider's data) and
-accounts the event itself makes for a payer who has none, about 70% of starts
-in the week measured. It misses:
+follows the provider's membership starts; before, a stale claims cache lost
+about one start in six, so do not compare across that date. It counts
+trials and charges alike (telling them apart needs the payment provider's
+data). It also counts accounts the event itself made for a payer who had
+none, about 70% of starts in the week measured: such an account gets a
+first touch only once the payer logs in from a browser. Not every welcome
+is a start: a declined charge drops the tier to free, and the charge that
+finally goes through steps it back up and writes a welcome again. In the
+week measured 9% of the welcomed accounts had no new membership behind
+them, mostly such recoveries; telling them apart needs the provider's
+events, as with trials. It misses:
 - Friends Pass gifts (`gift-welcome`; a gift is never `"user".tier`) and
   paid-to-paid changes, neither of which is a start;
+- a start a page request saw first, the very case `subscription-started`
+  catches: the handler then finds the tier already paid and writes no
+  welcome (at most 1% of starts in the week measured);
 - a second start of the same tier within 24 hours (the notification dedupe
   window);
 - a start on an account whose `"user".tier` still says paid from a membership
@@ -570,8 +585,9 @@ in the week measured. It misses:
 
 Sessions are found through `event_data`, not `session_data`'s `user_id`: for
 2026-12-13..20 the same query through `session_data` attributed 47% of starts
-(58% with no time bound) against 70% here. Why `session_data` lacks the id on
-so many logged-in sessions was not looked into.
+(58% with no time bound) against 70% here. On 28% of the sessions this query
+finds for that week, `session_data`'s `user_id` is empty rather than absent;
+why was not looked into.
 
 The 30-day look-back finds browsers an account used before it paid but not
 in `[start, end)`: +4 points of coverage, spread over the whole 30 days.
