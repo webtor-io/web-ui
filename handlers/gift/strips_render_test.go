@@ -178,8 +178,8 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 			t.Errorf("%s announce: a Vault line or a Vault read:\n%s", lang, out)
 		}
 		for _, want := range []string{
-			`data-dismiss-key="gift-announce-dismissed"`,
-			`href="[` + lang + `]/profile#gift"`,
+			`data-dismiss-key="gift-announce-dismissed" data-umami-impression="gift-announce-shown"`,
+			`href="[` + lang + `]/profile#gift" data-umami-event="gift-announce-click"`,
 			esc(h.Tn(lang, "gift.announce.weeks", 2, "Tier", "Silver")),
 			esc(h.T(lang, "gift.announce.cta")),
 			"[asset:gift/strip.js]",
@@ -187,9 +187,6 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s announce: no %s:\n%s", lang, want, out)
 			}
-		}
-		if strings.Contains(out, "data-umami-impression") {
-			t.Errorf("%s announce: an impression", lang)
 		}
 
 		strip, ann = nil, nil
