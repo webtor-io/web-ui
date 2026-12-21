@@ -66,7 +66,7 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 			},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", "", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", "", nil, nil)
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestMapMetadata_PathTitleAdultGate(t *testing.T) {
 	// Adult-flagged path — must NOT resolve via path-title candidates.
 	// "Brazzers" is in the adult-studio alternation so isAdultPath
 	// unambiguously fires on the path segment.
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/Brazzers/some-scene.mp4", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/Brazzers/some-scene.mp4", nil, nil)
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 			"path_titles": []interface{}{"D", "Drama"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/some/path.mkv", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/some/path.mkv", nil, nil)
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", p, nil)
+		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", p, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +224,7 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 			"path_titles": []interface{}{"Some Other", "Meridian 13"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil, nil)
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}

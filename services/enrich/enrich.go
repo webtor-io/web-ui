@@ -1167,13 +1167,16 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	// below. Stops a MovieMultiple pack of N unenrichable titles from
 	// firing N Claude calls — see resourceAIBudget.
 	budget := &resourceAIBudget{}
+	// Built once for the whole resource: whether a folder is a section
+	// depends on every movie under it. See sectionFolders.
+	folders := newSectionFolders(movies)
 
 	for _, m := range movies {
 		moviePath := ""
 		if m.Path != nil {
 			moviePath = *m.Path
 		}
-		md, err := s.mapMetadata(ctx, m.VideoContent, m.GetContentType(), force, hintVideoID, moviePath, budget)
+		md, err := s.mapMetadata(ctx, m.VideoContent, m.GetContentType(), force, hintVideoID, moviePath, budget, folders)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for movie %+v hash %s", m, hash)
 		}
@@ -1211,7 +1214,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			// needs from "Show.Name.S13.Complete". Top-level torrents
 			// (single-file series, unusual) keep the full path as-is.
 			seriesPath = seriesAIPathHint(seriesPath)
-			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath, budget)
+			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath, budget, nil)
 		}
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for hash %s", hash)
@@ -1370,7 +1373,7 @@ func (s *Enricher) LookupByTitleYear(ctx context.Context, title string, year *in
 	}
 	// nil budget — LookupByTitleYear has no pathHint, so AI fallback
 	// is never triggered anyway. Pass nil to keep the call site clean.
-	return s.mapMetadata(ctx, vc, ct, false, "", "", nil)
+	return s.mapMetadata(ctx, vc, ct, false, "", "", nil, nil)
 }
 
 // EnsureResourceMetadata runs only the classification + parsed-name
@@ -1609,7 +1612,11 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 //
 // budget is a per-resource cap on AI fallback misses; nil disables it.
 // See resourceAIBudget for the rationale.
-func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, pathHint string, budget *resourceAIBudget) (*models.VideoMetadata, error) {
+//
+// folders refuses a path-title match found through a section folder,
+// pathHint being the movie's path; nil turns that off (a series hint is
+// only the torrent root). See sectionFolders.
+func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, pathHint string, budget *resourceAIBudget, folders sectionFolders) (*models.VideoMetadata, error) {
 	if hintVideoID != "" {
 		if md := s.lookupByHint(ctx, hintVideoID, t, f); md != nil {
 			return md, nil
@@ -1644,6 +1651,13 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 				Year:       vc.Year,
 			}
 			if cmd, _ := s.searchAllMappers(ctx, candVC, t, f); cmd != nil {
+				if folders.rejects(pathHint, pt, cmd) {
+					log.WithFields(log.Fields{
+						"candidate":   pt,
+						"resolved_id": cmd.VideoID,
+					}).Info("rejected a path-title candidate: a section folder of distinct works without the match's year")
+					continue
+				}
 				log.WithFields(log.Fields{
 					"candidate":   pt,
 					"resolved_id": cmd.VideoID,
