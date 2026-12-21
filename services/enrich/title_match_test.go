@@ -53,6 +53,11 @@ func TestAcceptableTMDBMatch(t *testing.T) {
 		{"00", "Paper Songs That Shaped the 00s", false, "numeric query, no shared token"},
 		{"R", "Rookwood Vale: The Return", false, "single short query, no shared token"},
 		{"v34", "Drift", false, "single short query, no shared token"},
+		// A shared token is not enough for a single-token query: the
+		// result must be the query, apart from articles and a year.
+		{"UK", "Wedding Island UK", false, "country code cut from a root folder vs a title ending with it"},
+		{"s", "The Ferryman's Lantern", false, "one letter vs a possessive 's"},
+		{"Mad", "Mad Larkspur", false, "short word vs a longer title starting with it"},
 
 		// === Accept: confident (multi-token) query — localized / aka
 		// matches MUST survive even with zero token overlap ===
@@ -66,6 +71,9 @@ func TestAcceptableTMDBMatch(t *testing.T) {
 		{"1917", "1917", true, "exact numeric"},
 		{"300", "300", true, "exact numeric"},
 		{"Up", "Up", true, "exact short title"},
+		{"Zib", "The Zib", true, "short title apart from a leading article"},
+		{"Zib", "Zib 2031", true, "short title apart from a year"},
+		{"UK", "U.K.", true, "short title apart from punctuation"},
 		{"Lattice", "The Lattice", true, "query token subset of result"},
 		{"The Lattice", "The Lattice", true, "exact with article"},
 		{"Night Choir", "Night Choir", true, "exact two-word"},
@@ -104,8 +112,10 @@ func TestIsRejectableMatch(t *testing.T) {
 		{"01", "0187 Comet", true, "leading-zero numeric + no overlap"},
 		{"0006", "Six Cousins To Wed, Or Not?", true, "leading-zero numeric"},
 		{"v34", "Drift", true, "short single-token query, no overlap"},
+		{"UK", "Wedding Island UK", true, "short query, result only contains it"},
 		// Legit matches must be kept.
 		{"1917", "1917", false, "exact numeric"},
+		{"Zib", "The Zib", false, "short title apart from a leading article"},
 		{"The Lattice", "The Lattice", false, "exact"},
 		{"Lanternman", "Lantern-Man", false, "confident single-word query"},
 		{"A Pescadora", "The Fisherwoman", false, "confident multi-token query — localized match kept"},

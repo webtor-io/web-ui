@@ -122,23 +122,13 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 	if len(rSig) == 0 {
 		rSig = rFull
 	}
-	if strings.Join(q, "") == strings.Join(rSig, "") {
-		return true
-	}
-
-	rset := make(map[string]struct{}, len(rFull))
-	for _, t := range rFull {
-		rset[t] = struct{}{}
-	}
-	shared := 0
-	for _, t := range q {
-		if _, ok := rset[t]; ok {
-			shared++
-		}
-	}
-	// At least half of the query's significant tokens must appear
-	// verbatim in the result title. "01" vs {0187, comet} shares none.
-	return float64(shared)/float64(len(q)) >= 0.5
+	// Nothing short of that: a low-signal query is a single token, and
+	// "the token appears somewhere in the result" let "UK" (a root folder
+	// cut at the year) match "Wedding Island UK". In the prod TMDB query
+	// cache 7,272 movie and 456 series rows had a 1-3 character query
+	// resolved to a title it does not equal ("s" -> a title with a
+	// possessive "'s"); 626 series links used them.
+	return strings.Join(q, "") == strings.Join(rSig, "")
 }
 
 // isLowSignalQuery reports whether a query title is weak enough that a
@@ -150,8 +140,9 @@ func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 // hash (isGarbageTitle). Anything with two or more tokens, or a single
 // real, unusual word ("Labyrinthine", "Kaleidoscope"), is a confident query and trusted.
 // Note a low-signal query that genuinely matches still passes the
-// alignment check ("9" -> "9", "Up" -> "Up"); only fuzzy collisions
-// ("01" -> "0187 Comet", "R" -> "Rookwood Vale") are rejected.
+// alignment check ("9" -> "9", "Up" -> "Up", "Zib" -> "The Zib"); only
+// a result that is more than the query ("01" -> "0187 Comet",
+// "R" -> "Rookwood Vale", "UK" -> "Wedding Island UK") is rejected.
 func isLowSignalQuery(query string) bool {
 	toks := titleTokens(query)
 	if len(toks) == 0 {

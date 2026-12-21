@@ -435,6 +435,48 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantPathTitles: []string{"Show Name", "Some Subtitle"},
 		},
 		{
+			// Prod shape: the parser cuts the root at the year to the
+			// country code, and that title matched an unrelated reality
+			// series ending in it. The file repeats the series name the
+			// root carries after the year, so the file's title stays.
+			// Season is not asserted: "1280x720" is read as a season.
+			name:      "country and year before the series name in the root",
+			path:      "/NZ - 2016 - The Harbour Clerk - Series 1 - 8 (1280x720) Episodes/2016-03-01 - The Harbour Clerk - 01 - Low Tide.mp4",
+			wantTitle: "The Harbour Clerk",
+		},
+		{
+			// A short real series name in the root still wins over the
+			// episode subtitle, which the root does not contain.
+			name:           "two-letter series name in the root",
+			path:           "/Ko/Episode 18 - Kites and Kettles.mkv",
+			wantTitle:      "Ko",
+			wantEpisode:    18,
+			wantPathTitles: []string{"Ko", "Kites and Kettles"},
+		},
+		{
+			name:           "numeric series name in the root",
+			path:           "/31/Episode 18 - Kites and Kettles.mkv",
+			wantTitle:      "31",
+			wantEpisode:    18,
+			wantPathTitles: []string{"31", "Kites and Kettles"},
+		},
+		{
+			// The root contains the subtitle, but its own title is no
+			// fragment: the series name wins.
+			name:        "episode subtitle repeating a word of the root",
+			path:        "/Nerds and Knaves/Episode 18 - Knaves.mkv",
+			wantTitle:   "Nerds and Knaves",
+			wantEpisode: 18,
+		},
+		{
+			// Neither title is a good key, but a short file title turns
+			// up in a folder name by chance, so finding it there says
+			// nothing about the series: the override stays as before.
+			name:      "short file title found in a fragment root",
+			path:      "/NZ - 2016 - The Harbour Clerk - Series 1 - 8 Episodes/The - 01.mp4",
+			wantTitle: "NZ",
+		},
+		{
 			// Series with SxxExx in filename inside a generic parent.
 			// Title comes from the FILE segment (it parsed Season=1
 			// AND Episode=1 alongside the series Title), so the
