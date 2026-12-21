@@ -633,6 +633,14 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 // On 1/256 of prod (2026-12-21) 12,247 rows in 20 resources took their
 // episode from a folder over other videos, 82 rows in 20 from a folder
 // over one (mostly numbered lesson folders).
+//
+// Known miss, accepted: "<Title>.S02E05.1080p/" over an obfuscated main
+// file and a Promo.mp4 loses episode 5 on both, and the pack becomes an
+// unmapped compilation. On that sample no shared folder carrying both a
+// season and an episode passed its episode to a file at all (0 of 3,193
+// resources); keeping it there would give every generic file of a range
+// folder ("<Title>.S01E01-10/video1.mkv", ...) episode 1 again. See
+// docs/ai_enrichment.md.
 func dropSharedFolderEpisodes(infos []*TorrentInfo) {
 	videos := map[string]int{}
 	for _, ti := range infos {
