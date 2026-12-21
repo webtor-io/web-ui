@@ -1907,7 +1907,7 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		// TMDB's: OMDB and Kinopoisk take their first result too, so a
 		// weak title TMDB refused would come back from them unchecked.
 		// See acceptableTMDBMatch for what is weak and what is trusted.
-		if IsRejectableMatch(vc.Title, md.Title) {
+		if IsRejectableMatch(vc.Title, md.Title, md.OriginalTitle) {
 			log.WithField("mapper", m.GetName()).WithField("title", vc.Title).Info("rejected a match unrelated to a weak title")
 			continue
 		}

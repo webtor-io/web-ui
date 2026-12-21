@@ -10,4 +10,8 @@ type VideoMetadata struct {
 	// Genres are services/genre slugs. nil is written as NULL, "not derived"
 	// (a mapper without genre data); an empty slice as '{}', "derived, none".
 	Genres []string `pg:"genres,array"`
+	// OriginalTitle is the original-language title, where the mapper has
+	// one (TMDB, Kinopoisk). Only the enrich title guard reads it; it is
+	// not stored.
+	OriginalTitle string `pg:"-"`
 }

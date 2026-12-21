@@ -115,6 +115,8 @@ func (s *TMDB) makeVideoMetadata(info *tm.Info) *models.VideoMetadata {
 		PosterURL: posterURL,
 		Rating:    rating,
 		Genres:    genre.FromTMDB(info.Metadata["genres"]),
+
+		OriginalTitle: tmdbOriginalTitle(info.Metadata),
 	}
 }
 
@@ -164,7 +166,7 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 		// Re-validate cached matches against the current title guard.
 		// Rows cached before the guard existed ("01" → "0187 Comet") must
 		// stop resolving on a plain re-enrich, not only under --force.
-		if !acceptableTMDBMatch(m.Title, &tmdb.SearchResult{Title: mi.Title}) {
+		if !acceptableTMDBMatch(m.Title, &tmdb.SearchResult{Title: mi.Title, Raw: mi.Metadata}) {
 			log.WithFields(log.Fields{
 				"query":   m.Title,
 				"result":  mi.Title,
