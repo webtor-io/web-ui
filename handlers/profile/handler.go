@@ -94,6 +94,14 @@ type Data struct {
 	GiftGiver             *gift.GiftGiver // Friends Pass giver block, nil for none
 	// Gift: the gift branch of the tier card, nil when no pass gave the tier.
 	Gift *gift.GiftRecipient
+	// TierPeriod: the next charge or the end of access under the tier name,
+	// nil for no line. Declined: the "payment declined" notice on a free
+	// card, nil for none. BillingElsewhere: the tier is paid outside Patreon,
+	// so the Patreon billing block hides. All three come from the claims
+	// (tierCard); without the fields the card is as before.
+	TierPeriod       *TierPeriod
+	Declined         *Declined
+	BillingElsewhere bool
 	// GiftUploadsOver: the gift has ended and the files take more than the
 	// quota now allows (giftUploadsOver).
 	GiftUploadsOver bool
@@ -655,6 +663,15 @@ func (s *Handler) get(c *gin.Context) {
 		}
 		giftRec.VaultSaved = vault.SavedOf(ps, s.vault.GetExpirePeriod())
 	}
+	tierPeriod, declined, billingElsewhere := tierCard(cl, s.billing.ManageURL)
+	if declined != nil {
+		// Who saw the notice, to tell later whether they paid. No email here.
+		log.WithFields(log.Fields{
+			"user_id":         u.ID,
+			"patreon_user_id": cl.GetContext().GetPaymentDeclined().GetPatreonUserId(),
+			"charge":          declined.Charge,
+		}).Info("profile: payment declined notice shown")
+	}
 	uploadQuota := s.uploads.Usage(c.Request.Context(), u, cl)
 
 	// Per-user preferences (adult-content visibility, etc). Missing row
@@ -723,6 +740,9 @@ func (s *Handler) get(c *gin.Context) {
 		VaultStats:            vaultStats,
 		GiftGiver:             s.gifts.Giver(c.Request.Context(), u, cl),
 		Gift:                  giftRec,
+		TierPeriod:            tierPeriod,
+		Declined:              declined,
+		BillingElsewhere:      billingElsewhere,
 		GiftUploadsOver:       giftUploadsOver(cl, uploadQuota, time.Now()),
 		UploadQuota:           uploadQuota,
 		UserSettings:          userSettings,
