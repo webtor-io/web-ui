@@ -149,7 +149,7 @@ func TestSingleWordQuery(t *testing.T) {
 		{"Saltmarrow", "Saltmarrow", "", true, "same word"},
 		{"saltmarrow", "The Saltmarrow", "", true, "article dropped"},
 		{"Saltmarrow", "Saltmarrow 2031", "", true, "bare year dropped"},
-		{"Sector7", "Sector 7", "", true, "digits inside the word"},
+		{"Saltmarrow7", "Saltmarrow 7", "", true, "digits inside the word"},
 		{"theharbourclerk", "The Harbour Clerk", "", true, "query typed without spaces keeps its article"},
 		{"skjorvik", "Skjørvik", "", true, "a stroke letter NFKD keeps whole, folded"},
 		{"tarlik", "Tarlık", "", true, "dotless i folded"},
@@ -186,8 +186,8 @@ func TestSingleWordQuery(t *testing.T) {
 		// Out of scope, trusted as before.
 		{"Labyrinthine Saltmarrow", "The Coast Light", "", true, "two words"},
 		{"Salt-Marrow", "The Coast Light", "", true, "a hyphen makes two tokens"},
-		{"Лабиринт", "The Coast Light", "", true, "Cyrillic word"},
-		{"Saltmarrow", "Лабиринт", "", true, "Cyrillic result"},
+		{"Сольмарров", "The Coast Light", "", true, "Cyrillic word"},
+		{"Saltmarrow", "Сольмарров", "", true, "Cyrillic result"},
 	}
 	for _, c := range cases {
 		if got := acceptableTitleMatch(c.query, c.result, c.original); got != c.want {
@@ -312,5 +312,33 @@ func TestTMDBMap_RejectedMatchJudgedAgain(t *testing.T) {
 	}
 	if searches != 1 {
 		t.Errorf("TMDB calls %v, want one search", fake.calls())
+	}
+}
+
+// A low-signal query's rejected result is cached as a miss, as before the
+// one-word rule: its id never reaches tmdb.info.
+func TestTMDBMap_LowSignalRejectionStaysMiss(t *testing.T) {
+	fake := &fakeTMDB{details: func(path string) map[string]any {
+		if strings.HasPrefix(path, "/3/search/movie?") {
+			return map[string]any{"results": []any{map[string]any{"id": 9000903, "title": "Rising Zib"}}}
+		}
+		return map[string]any{"id": 9000903, "imdb_id": "tt9000903", "title": "Rising Zib"}
+	}}
+	s, db := tmdbOnPostgres(t, fake)
+	ctx := context.Background()
+	vc := &models.VideoContent{Title: "Zib"}
+	for _, pass := range []string{"searched", "cached"} {
+		if md, err := s.Map(ctx, vc, models.ContentTypeMovie, false); err != nil || md != nil {
+			t.Fatalf("%s: got %+v, %v", pass, md, err)
+		}
+	}
+	q, err := tm.GetQuery(ctx, db, "Zib", nil, tm.TmdbTypeMovie)
+	if err != nil || q == nil || q.TmdbID != nil {
+		t.Fatalf("cached query %+v, %v: want a miss", q, err)
+	}
+	for _, c := range fake.calls() {
+		if strings.HasPrefix(c, "/3/movie/") {
+			t.Errorf("details fetched for a low-signal rejection: %v", fake.calls())
+		}
 	}
 }

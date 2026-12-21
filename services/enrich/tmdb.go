@@ -208,11 +208,14 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 	// TMDB /search returns substring / prefix fuzzy matches and we take
 	// results[0]. Reject a result whose title doesn't actually resemble
 	// the query — a weak query ("01") otherwise resolves to an arbitrary
-	// obscure entry ("0187 Comet"). The rejected result's id is cached, not
-	// a miss: the cache-hit path above judges it again on every read, so a
-	// later change of the rule applies to it without a search or a purge
-	// (a nil id would stay a miss for good). Its first repeat fetches its
-	// details once, as for any cached id tmdb.info lacks.
+	// obscure entry ("0187 Comet"). A rejected one-word match keeps its id,
+	// not a miss: the cache-hit path above judges it again on every read,
+	// so a later change of that rule applies to it without a search or a
+	// purge (a nil id would stay a miss for good); its first repeat fetches
+	// its details once, as for any cached id tmdb.info lacks. A low-signal
+	// query's rejection stays a miss: its results are the obscure entries
+	// that tmdb.info should not collect (ListRecentPopular reads it, with
+	// no vote-count floor), and that rule is not under review.
 	// See services/enrich/title_match.go for the title-similarity rule.
 	if !acceptableTMDBMatch(m.Title, sr) {
 		log.WithFields(log.Fields{
@@ -220,7 +223,11 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 			"result":  sr.Title,
 			"tmdb_id": sr.ID,
 		}).Info("rejecting low-confidence tmdb title match")
-		_, err = tm.InsertQueryIgnoreConflict(ctx, db, m.Title, m.Year, ttype, &sr.ID)
+		cached := &sr.ID
+		if isLowSignalQuery(m.Title) {
+			cached = nil
+		}
+		_, err = tm.InsertQueryIgnoreConflict(ctx, db, m.Title, m.Year, ttype, cached)
 		if err != nil {
 			return nil, err
 		}
