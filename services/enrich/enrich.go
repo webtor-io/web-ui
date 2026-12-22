@@ -623,28 +623,6 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 	}, nil
 }
 
-// dropSharedFolderEpisodes clears an Episode a file took from a folder
-// that holds another of the resource's video files too. Such a folder is
-// not one episode, and its number is a count or noise that every file
-// under it would share: "UK - 2015 - <Title> - Series 1 - 6 (1280x720)
-// Episodes/" gave each of its files episode 6, "strange10/" gave episode
-// 10 to a folder of differently named clips and so kept them out of
-// sectionFolders. A folder over one video ("<Title> - Episode 5/
-// <Title>.mkv") keeps it. The folder is the nearest one with an episode
-// (parseItem), and a folder above it holds at least as many files, so no
-// farther folder's episode could pass either.
-//
-// On 1/256 of prod (2026-12-21) 12,247 rows in 20 resources took their
-// episode from a folder over other videos, 82 rows in 20 from a folder
-// over one (mostly numbered lesson folders).
-//
-// Known miss, accepted: "<Title>.S02E05.1080p/" over an obfuscated main
-// file and a Promo.mp4 loses episode 5 on both, and the pack becomes an
-// unmapped compilation. On that sample no shared folder carrying both a
-// season and an episode passed its episode to a file at all (0 of 3,193
-// resources); keeping it there would give every generic file of a range
-// folder ("<Title>.S01E01-10/video1.mkv", ...) episode 1 again. See
-// docs/ai_enrichment.md.
 // dropCreditlessOnEpisodes clears the episode of a creditless opening or
 // ending ("<Show> - NCED 03 [CRC].mkv") that a real episode of the pack
 // also has: under an "S01" folder the extra took S01E03 from it. An
@@ -720,6 +698,28 @@ func numberSiblings(infos []*TorrentInfo) {
 
 var siblingNumberRe = regexp.MustCompile(`^(.*?\S)\s+([0-9]{1,3})(?:\s|$)`)
 
+// dropSharedFolderEpisodes clears an Episode a file took from a folder
+// that holds another of the resource's video files too. Such a folder is
+// not one episode, and its number is a count or noise that every file
+// under it would share: "UK - 2015 - <Title> - Series 1 - 6 (1280x720)
+// Episodes/" gave each of its files episode 6, "strange10/" gave episode
+// 10 to a folder of differently named clips and so kept them out of
+// sectionFolders. A folder over one video ("<Title> - Episode 5/
+// <Title>.mkv") keeps it. The folder is the nearest one with an episode
+// (parseItem), and a folder above it holds at least as many files, so no
+// farther folder's episode could pass either.
+//
+// On 1/256 of prod (2026-12-21) 12,247 rows in 20 resources took their
+// episode from a folder over other videos, 82 rows in 20 from a folder
+// over one (mostly numbered lesson folders).
+//
+// Known miss, accepted: "<Title>.S02E05.1080p/" over an obfuscated main
+// file and a Promo.mp4 loses episode 5 on both, and the pack becomes an
+// unmapped compilation. On that sample no shared folder carrying both a
+// season and an episode passed its episode to a file at all (0 of 3,193
+// resources); keeping it there would give every generic file of a range
+// folder ("<Title>.S01E01-10/video1.mkv", ...) episode 1 again. See
+// docs/ai_enrichment.md.
 func dropSharedFolderEpisodes(infos []*TorrentInfo) {
 	videos := map[string]int{}
 	for _, ti := range infos {
