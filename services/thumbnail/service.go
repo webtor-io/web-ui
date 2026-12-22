@@ -33,7 +33,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -376,9 +375,9 @@ func (s *Service) generate(ctx context.Context, claims *api.Claims, resourceID s
 		if px := framePixels(mp); px > maxFramePixels {
 			return nil, errors.Wrapf(ErrNoSource, "video frames of %d px, over %d", px, maxFramePixels)
 		}
-		offset := pickFFmpegOffset(durationSec(mp))
+		offset := pickFFmpegOffset(int(mp.DurationSec()))
 		if clip {
-			offset = clipFrameOffset(durationSec(mp))
+			offset = clipFrameOffset(int(mp.DurationSec()))
 		}
 		t, gErr := s.generateFromFFmpegFrame(ctx, db, resourceID, vid, dlURL, offset)
 		if gErr == nil {
@@ -792,18 +791,6 @@ func framePixels(mp *api.MediaProbe) int {
 		}
 	}
 	return px
-}
-
-// durationSec is mp's duration in whole seconds (0 when unknown).
-func durationSec(mp *api.MediaProbe) int {
-	if mp == nil || mp.Format.Duration == "" {
-		return 0
-	}
-	d, err := strconv.ParseFloat(mp.Format.Duration, 64)
-	if err != nil || d <= 0 {
-		return 0
-	}
-	return int(d)
 }
 
 // contentProbeURL injects the ~cp suffix between path and query so the

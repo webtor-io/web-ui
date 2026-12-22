@@ -32,7 +32,7 @@ type Enricher struct {
 	mappers        []MetadataMapper
 	episodeMappers []EpisodeMapper
 	aiResolver     *AIResolver
-	background     sync.WaitGroup // judgeLinks past judgeWait; see Wait
+	background     sync.WaitGroup // judgeLinks past judgeWait, CheckDuration; see Wait
 }
 
 type MetadataMapper interface {
@@ -1106,8 +1106,8 @@ type resourceRun struct {
 	aiAllowed func() bool
 	// force: ask the judge again about links with a stored verdict.
 	force bool
-	// verdicts reads the judge's stored answers at most once.
-	verdicts func() map[aem.LinkKey]aem.Verdict
+	// verdicts reads the stored verdicts at most once.
+	verdicts func() map[aem.LinkKey]aem.StoredVerdict
 	// doubtful are the links left to the judge once every row is mapped.
 	doubtful []foundLink
 }
@@ -1395,10 +1395,10 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		folders:   newSectionFolders(movies),
 		aiAllowed: sync.OnceValue(func() bool { return aiAllowed(hash, lookup) }),
 		force:     force,
-		verdicts: sync.OnceValue(func() map[aem.LinkKey]aem.Verdict {
+		verdicts: sync.OnceValue(func() map[aem.LinkKey]aem.StoredVerdict {
 			v, err := aem.GetVerdicts(ctx, db, hash)
 			if err != nil {
-				log.WithError(err).WithField("hash", hash).Warn("ai_enrich: verdicts read failed, asking the judge again")
+				log.WithError(err).WithField("hash", hash).Warn("ai_enrich: verdicts read failed, going on without them")
 			}
 			return v
 		}),

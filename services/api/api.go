@@ -301,6 +301,18 @@ type MediaProbe struct {
 	} `json:"streams"`
 }
 
+// DurationSec is the file's length in seconds, 0 when the probe does not say.
+func (mp *MediaProbe) DurationSec() float64 {
+	if mp == nil {
+		return 0
+	}
+	d, err := strconv.ParseFloat(mp.Format.Duration, 64)
+	if err != nil || d <= 0 {
+		return 0
+	}
+	return d
+}
+
 type Claims struct {
 	jwt.RegisteredClaims
 	Rate          string `json:"rate,omitempty"`

@@ -12,6 +12,8 @@ The AI enrichment fallback asks the configured AI provider (Anthropic or OpenAI)
 
 The same provider has a second, shorter job: the **judge** says whether an entry the mappers found is the work in the file, before the row is linked to it. See [The judge](#the-judge).
 
+The last check needs no AI: a film whose runtime is not the length of the video file loses its link. See [The length check](#the-length-check).
+
 ## Pipeline
 
 ```
@@ -32,6 +34,7 @@ mapMetadata(title, year, ct, filePath)
         → all missed → nil
 
 link(row, entry)                      every row mapMetadata found an entry for
+  → refused by the length check earlier ─→ no link, sure or not, --force or not
   → sure match, or no AI resolver ─→ link written
   → verdict stored, no --force ── right ─→ link written
                                ── wrong / unsure ─→ no link
@@ -43,6 +46,10 @@ judgeLinks                            once all rows are mapped, 8 calls at a tim
                          ── wrong / unsure ─→ verdict stored, no link
                          ── call failed ─→ link written, no verdict (a stored one decides)
   → Enrich returns when all are settled or after 3 s, the rest goes on in the background
+
+CheckDuration                         a file is played and content-prober told its length
+  → the length fits the linked film's runtime, or either is unknown ─→ nothing
+  → it does not ─→ verdict stored (model "duration"), link removed
 ```
 
 For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Show.Name.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Show.Name.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
@@ -164,7 +171,7 @@ A found entry can still be another work: a film that shares the folder's title, 
 
 **What is sure.** A hint (the visitor named the work), or a TMDB match for the file's own key: two or more words that are the entry's title once squashed (`squashTitle`), both years known and at most 1 apart (`matchCase.sure`). On the labelled links those were right 82 of 82, 14 of them series, and 38% of the searched links (weighted) are sure. A movie's own key is what its file name parses to: `parseItem` titles a numbered or untitled file by its folder ("Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv" is searched as "Quiet Ferry"), and such a match is doubtful (`namedByFile`). A series is the whole torrent, so its root folder's title is its own. Everything else is doubtful too: a folder title, an AI candidate, OMDB, Kinopoisk (upgraded to TMDB or not), one word, a part of the name, no year.
 
-**What is sent.** The file's path (a series: its first episode's; the last 1,024 bytes of a longer one, which is also what the verdict is stored under; line breaks become spaces), film or series, the entry's title, original title and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found unless a verdict is stored, and so is every link without an AI resolver, which reads no verdicts.
+**What is sent.** The file's path (a series: its first episode's; the last 1,024 bytes of a longer one, which is also what the verdict is stored under; line breaks become spaces), film or series, the entry's title, original title and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found unless a verdict is stored. Without an AI resolver every link is written, a judge's stored verdict or not; the length check's still holds.
 
 | Answer | Link | Stored |
 |---|---|---|
@@ -181,11 +188,35 @@ A picture asked for before a late link is written (the thumbnail, or the brand b
 
 **Bound.** At most 64 calls per enrichment. Rows beyond that get no link and one Warn says how many; the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about the same 64 again, and beyond them the stored verdicts decide.
 
-**Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it. A stored verdict is used without a call; `--force` asks again and falls back to it. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
+**Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it: the AI model, or `duration` for [the length check](#the-length-check). A judge's stored verdict is used without a call; `--force` asks again and falls back to it. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
 
 Measured on the 1,057 labelled prod links of "What is searched at all", weighted, with `claude-haiku-5-5` and thinking disabled, as prod runs it: precision 99.0% (90% interval 98.4–99.5) against 95.7% without the judge, and 92% of the originally right links kept against 94%. With adaptive thinking 99.1%. An independent check on playback durations: of 166 links the judge called right, 162 match the film's runtime. A link costs $0.0001 and takes 0.8 s in the median, 0.9 s at p90. Not measured with other models, the default `claude-haiku-4-5` and OpenAI included; the prompt (`judgeSystemPrompt`) is the measured one, so a change of its wording needs a new measurement.
 
 Tests: `services/enrich/judge_test.go`.
+
+## The length check
+
+A film's runtime is known (TMDB's `runtime`, stored in `tmdb.info.metadata` for practically every film), and so is a video file's length once content-prober has read it. When the two do not agree the link is wrong, whatever found it, the judge included (`services/enrich/duration.go`, 2026-12-22).
+
+**The rule**, d the file's minutes and r the film's. The link fits when any holds:
+
+| | |
+|---|---|
+| 0.85 ≤ d/r ≤ 1.4 | the film, or an extended cut |
+| 0.45 ≤ d/r ≤ 0.6 | one file of a film in two |
+| \|d − r\| ≤ 3 | a short |
+
+Measured on 192 real plays of linked films: of 162 links from reliable classes 160 fit, of 30 from unreliable ones 3. So it costs about 1% of the right links it looks at. A fit is weak evidence, films are often equally long: it confirms nothing and is not stored.
+
+**No opinion**, and the link stays: an unknown length or runtime, an entry without a `tmdb.info` film row (a Kinopoisk id, a film nobody fetched from TMDB; the check asks TMDB nothing), a file inside a disc folder (`VIDEO_TS`, `BDMV`), which is a slice of the film, and a file without a movie row of exactly its path: a trailer played beside the film must not cost the film its link. Series are not checked: 3 of 10 right ones fail the rule.
+
+**When.** A stream's start probes the file anyway (`jobs/scripts/action.go`, `streamContent`); after a successful probe `CheckDuration` runs in the background and neither delays nor fails the start. The page being opened still shows the old title. It holds for every resource, uploads and private torrents too: nothing leaves the service.
+
+**Storage.** A mismatch is a row in `ai_enrich.verdict`, `wrong` with `model = 'duration'`, over the judge's if there was one; then the link of that file goes, if it still points to the same entry. From then on the verdict alone decides: the file is not linked to that entry again, for a sure match, a hint, under `--force` or without an AI resolver, and the judge is not asked. `link` logs it as a judged link with `stored`. Another entry for the same file is a new question. Nothing takes the verdict back but the end of the `media_info` row: after a corrected runtime on TMDB, delete the row by hand and enrich again.
+
+A removal logs one Info (`enrich: unlinked a film the file's length does not fit`, with `resource_id`, `video_id`, `minutes`, `runtime`), a failure one Warn (`enrich: length check failed`). The file then has no video id (`models.ResolveVideoFromResourcePath`), so finishing it marks no film as watched; see [user_video_status.md](user_video_status.md).
+
+Tests: `services/enrich/duration_test.go`, `jobs/scripts/duration_check_test.go`.
 
 ## AI privacy
 
@@ -313,5 +344,6 @@ movie_metadata: "The Copper Whale" / 2026 / poster / plot / rating 7.0
 
 - `services/ai_client/` — shared provider selection, API-key flags and SDK adapters.
 - `services/enrich/ai_resolver.go` — `AIResolver`, `RegisterFlags`, `New(c, client, _)`, `SuggestCandidates`, the fallback's system prompt — all in one file (mirrors the pattern in `services/tmdb/api.go` and `services/kinopoisk_unofficial/api.go`).
-- `services/enrich/judge.go` — the judge: `link`, `judgeLinks`, `JudgeLink`, its system prompt, `Wait`. `models/ai_enrich/verdict.go` — its storage.
+- `services/enrich/judge.go` — the judge: `link`, `judgeLinks`, `JudgeLink`, its system prompt, `Wait`. `models/ai_enrich/verdict.go` — its storage, the length check's too.
+- `services/enrich/duration.go` — the length check: `durationFits`, `CheckDuration`.
 - `services/enrich/enrich.go` — `mapMetadata` is fault-tolerant (per-mapper errors → log + skip) and calls `tryAIFallback` after the loop. `tryAIFallback` iterates candidates through the mapper chain.

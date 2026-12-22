@@ -59,13 +59,17 @@ type foundLink struct {
 
 // link writes a found link or leaves it to the judge (judgeLinks). A sure
 // one is written at once, and so is any without an AI resolver; for a
-// resource that may not go to the AI see unanswered.
+// resource that may not go to the AI see unanswered. An entry the file's
+// length refused (CheckDuration) is not linked again, however it was found.
 func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) error {
+	l.path = judgedPath(l.path)
+	v, stored := run.verdicts()[l.key()]
+	if v.Model == aem.ModelDuration {
+		return l.apply(ctx, v.Verdict, true)
+	}
 	if l.sure || s.aiResolver == nil {
 		return l.write(ctx)
 	}
-	l.path = judgedPath(l.path)
-	_, stored := run.verdicts()[l.key()]
 	// aiAllowed asks rest-api, so it comes after the stored verdict: a
 	// refresh with every verdict stored asks nobody. A stored one past the
 	// cap is force's: it would only be dropped there.
@@ -93,7 +97,7 @@ func judgedPath(p string) string {
 // written, as without a judge.
 func (l foundLink) unanswered(ctx context.Context, run *resourceRun) error {
 	if v, ok := run.verdicts()[l.key()]; ok {
-		return l.apply(ctx, v, true)
+		return l.apply(ctx, v.Verdict, true)
 	}
 	return l.write(ctx)
 }
@@ -151,12 +155,7 @@ func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *
 // judgeLink judges one link. A failed call stores no verdict, so a link
 // without an earlier one is asked about again by the next enrichment.
 func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink) error {
-	// No gin above: a panic here would take the process down.
-	defer func() {
-		if r := recover(); r != nil {
-			log.WithField("stack", string(debug.Stack())).Errorf("ai_enrich: judge panic: %v", r)
-		}
-	}()
+	defer logPanic("ai_enrich: judge")
 	v, err := s.aiResolver.JudgeLink(ctx, l.path, l.ct, l.md)
 	// judgeDeadline is the calls': a link whose call it cut off is written.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
@@ -172,6 +171,14 @@ func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l
 		return err
 	}
 	return errors.Wrap(serr, "failed to store a verdict")
+}
+
+// logPanic is deferred by the background work: no gin above it, a panic
+// there would take the process down.
+func logPanic(what string) {
+	if r := recover(); r != nil {
+		log.WithField("stack", string(debug.Stack())).Errorf("%s panic: %v", what, r)
+	}
 }
 
 // Wait returns when the links left to the judge by every Enrich so far are

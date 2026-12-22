@@ -121,7 +121,8 @@ fact about the account than an explicit language choice.
 - Private tracker URLs and the keys (passkeys) in them — encrypted in
   torrent-store and never rendered back; `private_trackers[].hosts` instead.
 - `ai_enrich.query` — global title-normalisation cache, not user-keyed.
-- `ai_enrich.verdict` — the judge's answers per torrent file, not user-keyed.
+- `ai_enrich.verdict` — the judge's and the length check's answers per
+  torrent file, not user-keyed.
 - AI recommendation quota counters — ephemeral Redis state that rolls over
   daily (`services/recommendations/quota.go`). Not "data we hold about the
   user" in the GDPR sense.

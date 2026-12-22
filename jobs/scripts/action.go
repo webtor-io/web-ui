@@ -866,6 +866,9 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 		sc.CreditsAt = creditsFromChapters(mp)
 		s.setStatusMarks(sc, c, mp, transcode)
 		log.Infof("got media probe %+v", mp)
+		if s.enricher != nil {
+			s.enricher.CheckDuration(resourceID, exportResponse.Source.PathStr, mp.DurationSec())
+		}
 	}
 	j.Done()
 

@@ -442,17 +442,23 @@ func TestEnrichJudgeDeadline(t *testing.T) {
 	}
 }
 
+// longFolder is a name too long for the verdict table's index: random, for
+// Postgres compresses what it indexes.
+func longFolder() string {
+	folder := make([]rune, 5000)
+	for i := range folder {
+		folder[i] = 'а' + rune(rand.Intn(32))
+	}
+	return string(folder)
+}
+
 // Whoever makes the torrent chooses the path: the judge gets its end, and
 // the verdict fits the table's index, so the link is not paid for twice.
 func TestEnrichJudgeLongPath(t *testing.T) {
 	const id = "00000000000000000000000000000000000000b3"
-	folder := make([]rune, 5000) // random, for Postgres compresses what it indexes
-	for i := range folder {
-		folder[i] = 'а' + rune(rand.Intn(32))
-	}
 	const tail = "x" + judgedMovie // an odd length: the cut falls inside a letter
 	ai := &judgeAI{answer: says("wrong")}
-	enrich, e := judgeFixture(t, map[string][]string{id: {"/" + string(folder) + tail}}, ai, noYear{})
+	enrich, e := judgeFixture(t, map[string][]string{id: {"/" + longFolder() + tail}}, ai, noYear{})
 	enrich(id, "")
 	again(t, e, id, false)
 	if ai.calls() != 1 {
