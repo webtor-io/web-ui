@@ -364,9 +364,19 @@ func newMatchCase(vc *models.VideoContent, md *models.VideoMetadata, mapper stri
 }
 
 // yearConfirms: both years known and at most 1 apart.
-func (c matchCase) yearConfirms() bool {
+func (c matchCase) yearConfirms() bool { return c.yearsWithin(1) }
+
+// yearsWithin: both years known and at most n apart.
+func (c matchCase) yearsWithin(n int) bool {
 	d := c.queryYear - c.year
-	return c.queryYear > 0 && c.year > 0 && d >= -1 && d <= 1
+	return c.queryYear > 0 && c.year > 0 && d >= -n && d <= n
+}
+
+// namesQuery: a query of two or more words equals the match's title or
+// original title once squashed (squashTitle).
+func (c matchCase) namesQuery() bool {
+	q := squashTitle(c.query)
+	return len(titleTokens(c.query)) >= 2 && (q == squashTitle(c.title) || q == squashTitle(c.original))
 }
 
 var precisionRules = []struct {
@@ -404,8 +414,14 @@ var precisionRules = []struct {
 	// the year. ~10.9k false prod links beyond the other rules, ~2.4k legit
 	// lost (a festival year against the release year, a year read out of a
 	// number in the title). An AI candidate is judged by its own year. A
-	// series is left alone: its year is often a season's.
-	{"Y", func(c matchCase) bool { return c.movie && c.queryYear > 0 && c.year > 0 && !c.yearConfirms() }},
+	// series is left alone: its year is often a season's. A title of two or
+	// more words equal to the match's may be 2 years off, a festival year
+	// against the release date: on a holdout labelling of the removed pairs
+	// those were 5 legit, 0 false (and 8 unlabelled on the slice), while Y
+	// on equal titles at 3 years and more removed 18 false, 5 legit.
+	{"Y", func(c matchCase) bool {
+		return c.movie && c.queryYear > 0 && c.year > 0 && !c.yearConfirms() && !(c.yearsWithin(2) && c.namesQuery())
+	}},
 	// E: the match is the query with more words, judged on the closer of
 	// its title and original title: an episode file's show name to a film
 	// or special of the show ("<Show>" -> "<Show>: The Movie"), a part to
