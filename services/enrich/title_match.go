@@ -406,6 +406,81 @@ var precisionRules = []struct {
 	// number in the title). An AI candidate is judged by its own year. A
 	// series is left alone: its year is often a season's.
 	{"Y", func(c matchCase) bool { return c.movie && c.queryYear > 0 && c.year > 0 && !c.yearConfirms() }},
+	// E: the match is the query with more words, judged on the closer of
+	// its title and original title: an episode file's show name to a film
+	// or special of the show ("<Show>" -> "<Show>: The Movie"), a part to
+	// the whole. ~21k false prod links beyond the other rules (Latin) and
+	// ~11.8k (non-Latin), ~4.8k legit lost, about half of which the AI
+	// should name in full. Keeping "<Show>: <Subtitle>" for "<Show>" would
+	// have kept 8 of those legit pairs and 6 false ones, and 3 more false
+	// AI answers of 173.
+	{"E", extendsQuery},
+}
+
+// extendsQuery is rule E. In scope: a Latin query of 2 or more words with
+// a Latin match (one word is singleWordMatch's) and a non-Latin query that
+// is not low-signal. The match is the query with more words when the closer
+// of its names holds every significant word of the query and more, unless
+// the query is the part after a name's first subtitle separator
+// ("<Brand> - <Part>" for "<Part>").
+func extendsQuery(c matchCase) bool {
+	if hasNonLatinLetter(c.query) {
+		if isLowSignalQuery(c.query) {
+			return false
+		}
+	} else if hasNonLatinLetter(c.title) || len(titleTokens(c.query)) < 2 {
+		return false
+	}
+	q := squashTitle(c.query)
+	extends := false
+	for _, name := range []string{c.title, c.original} {
+		covers, within := tokenCover(c.query, name)
+		if tail := subtitleTail(name); within || tail != "" && squashTitle(tail) == q {
+			return false
+		}
+		extends = extends || covers
+	}
+	return extends
+}
+
+// tokenCover compares the significant words of a query and a name: covers,
+// the name holds every word of the query; within, the query holds every
+// word of the name. Equal names do both, an empty one neither.
+func tokenCover(query, name string) (covers, within bool) {
+	if strings.TrimSpace(name) == "" {
+		return false, false
+	}
+	if squashTitle(query) == squashTitle(name) {
+		return true, true
+	}
+	set := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, t := range significantTitleTokens(s) {
+			m[t] = true
+		}
+		return m
+	}
+	qs, ns := set(query), set(name)
+	if len(qs) == 0 || len(ns) == 0 {
+		return false, false
+	}
+	shared := 0
+	for t := range qs {
+		if ns[t] {
+			shared++
+		}
+	}
+	return shared == len(qs), shared == len(ns)
+}
+
+// subtitleTail returns the title after its first subtitle separator
+// ("<Brand> - <Part>" -> "<Part>"), or "" when it has none.
+func subtitleTail(t string) string {
+	h := subtitleHead(t)
+	if h == "" {
+		return ""
+	}
+	return strings.TrimLeft(t[len(h):], ":-–— ")
 }
 
 // precisionRule returns the id of the first precision rule that rejects

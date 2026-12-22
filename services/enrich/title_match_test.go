@@ -375,6 +375,16 @@ func TestPrecisionRule(t *testing.T) {
 		{"Y: no query year", matchCase{query: "The Harbour Clerk", title: "The Harbour Clerk", year: 2015, movie: movie}, ""},
 		{"Y: no match year", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", movie: movie}, ""},
 		{"Y: a series is left alone", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2015, movie: series}, ""},
+		{"E: more words", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide Rising", movie: series}, "E"},
+		{"E: the query with a subtitle", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide: The Harbour Clerk", movie: movie}, "E"},
+		{"E: the original title equals", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide Rising", original: "Saltmarrow Tide", movie: movie}, ""},
+		{"E: an article and a year are not words", matchCase{query: "The Saltmarrow Tide 2010", title: "Saltmarrow Tide", movie: movie}, ""},
+		{"E: the query is the part after the separator", matchCase{query: "Quiet Ferry", title: "Saltmarrow Tide - Quiet Ferry", movie: movie}, ""},
+		{"E: the query has more words", matchCase{query: "Saltmarrow Tide Rising", title: "Saltmarrow Tide", movie: movie}, ""},
+		{"E: one Latin word is singleWordMatch's", matchCase{query: "Saltmarrow", title: "Saltmarrow Tide", movie: series}, ""},
+		{"E: a Latin query, a non-Latin match", matchCase{query: "Saltmarrow Tide", title: "Сольмарров берег", movie: movie}, ""},
+		{"E: a non-Latin query", matchCase{query: "Сольмарров берег", title: "Сольмарров берег: фильм", movie: movie}, "E"},
+		{"E: a low-signal non-Latin query", matchCase{query: "港の灯", title: "港の灯 物語", movie: movie}, ""},
 	} {
 		if got := precisionRule(tc.c); got != tc.want {
 			t.Errorf("%s: rule %q, want %q", tc.name, got, tc.want)
@@ -413,6 +423,7 @@ func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
 		{"LS", "TMDB", "Vyr", nil, models.VideoMetadata{VideoID: "tt9000611", Title: "Vyr", Year: &y2001}},
 		{"O", omdbName, "港の灯 物語", nil, models.VideoMetadata{VideoID: "tt9000612", Title: "Harbour Lamp Story"}},
 		{"Y", "TMDB", "The Harbour Clerk", &y2010, models.VideoMetadata{VideoID: "tt9000613", Title: "The Harbour Clerk", Year: &y2015}},
+		{"E", "TMDB", "Saltmarrow: The Harbour Clerk", nil, models.VideoMetadata{VideoID: "tt9000614", Title: "Saltmarrow: The Harbour Clerk Part One"}},
 	} {
 		md := tc.md
 		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: tc.mapper, mapResult: &md}}}
