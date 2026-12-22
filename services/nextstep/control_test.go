@@ -159,8 +159,10 @@ func TestNewControlSaysWhyAtStart(t *testing.T) {
 		{"on with switch", with(gate, "NEXT_STEP_CONTROL_PCT", "40", "NEXT_STEP_CONTROL_PCT_AFTER", "15", "NEXT_STEP_CONTROL_SWITCH_AT", sw), true, "next steps control", "",
 			map[string]any{"pct": 40, "pct_after": 15, "switch_at": sw}, nil},
 		{"no pct", gate, false, "next steps control is off", "NEXT_STEP_CONTROL_PCT", nil, nil},
-		{"no umami id", without(with(gate, "NEXT_STEP_CONTROL_PCT", "40"), "UMAMI_WEBSITE_ID"), false, "next steps control is off", umamiMiss, nil, nil},
-		{"no redis", without(with(gate, "NEXT_STEP_CONTROL_PCT", "40"), "REDIS_MASTER_SERVICE_HOST", "REDIS_MASTER_SERVICE_PORT"), false, "next steps control is off", redisMiss, nil, nil},
+		{"no umami id", without(with(gate, "NEXT_STEP_CONTROL_PCT", "40"), "UMAMI_WEBSITE_ID"), false, "next steps control is off", umamiMiss, map[string]any{"pct": 40}, nil},
+		{"no redis", without(with(gate, "NEXT_STEP_CONTROL_PCT", "40"), "REDIS_MASTER_SERVICE_HOST", "REDIS_MASTER_SERVICE_PORT"), false, "next steps control is off", redisMiss, map[string]any{"pct": 40}, nil},
+		{"off with switch", without(with(gate, "NEXT_STEP_CONTROL_PCT", "40", "NEXT_STEP_CONTROL_PCT_AFTER", "15", "NEXT_STEP_CONTROL_SWITCH_AT", sw), "REDIS_MASTER_SERVICE_HOST", "REDIS_MASTER_SERVICE_PORT"), false, "next steps control is off", redisMiss,
+			map[string]any{"pct": 40, "pct_after": 15, "switch_at": sw}, nil},
 		{"nothing", nil, false, "next steps control is off", "NEXT_STEP_CONTROL_PCT, " + umamiMiss + ", " + redisMiss, nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {

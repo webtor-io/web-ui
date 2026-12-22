@@ -57,6 +57,11 @@ func NewControl(c *cli.Context) (*Control, error) {
 			return nil, fmt.Errorf("NEXT_STEP_CONTROL_PCT_AFTER must be 0-%d (not above NEXT_STEP_CONTROL_PCT), got %d", pct, k.pctAfter)
 		}
 	}
+	f := log.Fields{"pct": pct}
+	if !k.switchAt.IsZero() {
+		f["pct_after"] = k.pctAfter
+		f["switch_at"] = k.switchAt.Format(time.RFC3339)
+	}
 	var missing []string
 	if pct == 0 {
 		missing = append(missing, "NEXT_STEP_CONTROL_PCT")
@@ -68,13 +73,8 @@ func NewControl(c *cli.Context) (*Control, error) {
 		missing = append(missing, "redis session store (REDIS_MASTER_SERVICE_HOST)")
 	}
 	if len(missing) > 0 {
-		log.WithField("missing", strings.Join(missing, ", ")).Info("next steps control is off")
+		log.WithFields(f).WithField("missing", strings.Join(missing, ", ")).Info("next steps control is off")
 		return nil, nil
-	}
-	f := log.Fields{"pct": pct}
-	if !k.switchAt.IsZero() {
-		f["pct_after"] = k.pctAfter
-		f["switch_at"] = k.switchAt.Format(time.RFC3339)
 	}
 	log.WithFields(f).Info("next steps control")
 	return k, nil
