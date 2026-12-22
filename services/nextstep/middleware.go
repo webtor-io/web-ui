@@ -24,9 +24,13 @@ func WithAssignment(ctx context.Context, a Assignment) context.Context {
 }
 
 // FromContext is the request's assignment; nothing assigned reads as
-// {-1, ArmTreatment}, never an empty arm. Pass c.Request.Context(): a
-// *gin.Context reads as unassigned (ContextWithFallback is off).
+// {-1, ArmTreatment}, never an empty arm. A *gin.Context is read through its
+// request: its own Value misses the key (ContextWithFallback is off), and
+// passing c compiles.
 func FromContext(ctx context.Context) Assignment {
+	if gc, ok := ctx.(*gin.Context); ok && gc.Request != nil {
+		ctx = gc.Request.Context()
+	}
 	if a, ok := ctx.Value(assignmentKey{}).(Assignment); ok {
 		return a
 	}

@@ -80,4 +80,13 @@ func TestNothingAssignedIsTreatment(t *testing.T) {
 	if a := FromContext(WithAssignment(context.Background(), Assignment{0, ArmControl})); a != (Assignment{0, ArmControl}) {
 		t.Errorf("an assignment does not come back: %+v", a)
 	}
+	// Passing c instead of c.Request.Context() compiles; it reads the same.
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	gc := &gin.Context{Request: req.WithContext(WithAssignment(req.Context(), Assignment{0, ArmControl}))}
+	if a := FromContext(gc); a != (Assignment{0, ArmControl}) {
+		t.Errorf("a *gin.Context: %+v", a)
+	}
+	if a := FromContext(&gin.Context{}); a != (Assignment{-1, ArmTreatment}) {
+		t.Errorf("a *gin.Context without a request: %+v", a)
+	}
 }

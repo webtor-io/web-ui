@@ -125,6 +125,8 @@ func TestNewControlRefusesABadConfig(t *testing.T) {
 		{[]string{"NEXT_STEP_CONTROL_PCT", "40", "NEXT_STEP_CONTROL_PCT_AFTER", "41", "NEXT_STEP_CONTROL_SWITCH_AT", sw}, "NEXT_STEP_CONTROL_PCT_AFTER"},
 		{[]string{"NEXT_STEP_CONTROL_PCT", "40", "NEXT_STEP_CONTROL_PCT_AFTER", "-1", "NEXT_STEP_CONTROL_SWITCH_AT", sw}, "NEXT_STEP_CONTROL_PCT_AFTER"},
 		{[]string{"NEXT_STEP_CONTROL_PCT", "40", "NEXT_STEP_CONTROL_PCT_AFTER", "41"}, ""},
+		// The stop with a switch set: everyone in control before and after it.
+		{[]string{"NEXT_STEP_CONTROL_PCT", "100", "NEXT_STEP_CONTROL_PCT_AFTER", "100", "NEXT_STEP_CONTROL_SWITCH_AT", sw}, ""},
 		{[]string{"NEXT_STEP_CONTROL_PCT", "100"}, ""},
 		{[]string{"NEXT_STEP_CONTROL_PCT", "0"}, ""},
 	} {
