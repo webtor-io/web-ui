@@ -85,9 +85,9 @@ func TestReleaseSubscribeBannerRenders(t *testing.T) {
 			banner: &banner{SeriesTitle: "The Kettles", SeriesVideoID: "tt9000001", Season: 3, Anonymous: true},
 			// The path is escaped by html/template in a query context — the
 			// login page decodes it back.
-			want:      []string{"/login?return-url=%2Fabc123%3Frelease_sub%3D1", "Notify me"},
+			want:      []string{"/login?from=release-sub&return-url=%2Fabc123%3Frelease_sub%3D1", "Notify me"},
 			notWant:   []string{"<form", "/subscription/add"},
-			asyncLink: "/login?return-url=",
+			asyncLink: "/login?from=release-sub&return-url=",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

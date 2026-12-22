@@ -425,6 +425,70 @@ Beside the notice the `linkedFree` flash is not shown, so
 `patreon-link-free` no longer counts people with the notice.
 `TestTierDeclinedBanner` pins the markup.
 
+## Retention: impressions, sign-in sources, denominators
+
+### Sign-in sources
+
+Every sign-in link names where it was clicked: `/login?from=<source>`. Umami
+keeps `from` in the `url_query` of the `/login` pageview and drops
+`return-url` (`lib/umami.js`). A signup's source is the `from` of the last
+`/login` pageview before `signup` in the same session.
+
+New links are built with `signInURL` (`web.SignInURL`): `return-url` in the
+page's language, up to 1024 bytes, and no way back to a sign-in page.
+`TestSignInLinksNameTheirSource` fails on any `<a>` to `/login` outside
+`templates/views/auth/` and `templates/partials/auth/` that carries no
+`?from=`.
+
+| `from` | Where |
+|---|---|
+| `nav` | the navbar sign-in link (`partials/nav.html`) |
+| `upload` | the guest's invitation to sign in for their own files (`views/index.html`) |
+| `release-sub` | the release-subscribe banner (`partials/resource/release_subscribe_banner.html`) |
+| `demo-end` | the end-of-demo card (`partials/file.html`) |
+| `private` | the private torrent refusal (`partials/private/refusal.html`) |
+| `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
+| `library` | add to library (`partials/library/button.html`) |
+| `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
+| `discover` | the discover page (`handlers/discover`) |
+| `donate` | the donate page (`handlers/donate`) |
+| `resource` | a resource page for a guest when resource links need sign-in (`handlers/resource/get.go`) |
+| `magnet` | magnet links for a guest (`handlers/resource/handler.go`, `handlers/ext`) |
+| `gift` | a gift link (`handlers/gift`) |
+| `stremio-configure` | the Stremio configure page (`handlers/stremio`) |
+| `session-ended` | the refresh interstitial found the session gone (`views/auth/login.html`) |
+
+The share of sign-in pageviews without `from` falls on its own from the
+deploy day: compare windows only after it.
+
+### Denominators
+
+Left out of the denominators of retention metrics:
+
+- WebView sessions: `session.browser IN ('chromium-webview', 'ios-webview')`.
+  Umami has no raw UA; its parser yields these two names (Android `; wv)` and
+  iOS), and both occur in our data. The rule also catches in-app browsers;
+  that cost is accepted.
+- Only in descriptive cuts without groups: sessions with a `/login` pageview
+  whose `url_query` has `from=magnet` (mostly a third-party WebView app that
+  opens magnet pages). Group comparisons are not cleaned by it: `from=magnet`
+  depends on the sign-in buttons, which a treatment changes.
+
+Playback shares, such as "watched to the end", are counted over sessions with
+`stream-start` (5 s of playback, `docs/player.md`), not over `stream` clicks:
+a WebView app plays in its own player and sends no `stream-start`. This is a
+query rule; no event code applies it.
+
+```sql
+-- sessions left out of every retention denominator (group comparisons too)
+SELECT s.session_id FROM session s
+WHERE s.website_id = '<website>' AND s.browser IN ('chromium-webview', 'ios-webview');
+-- descriptive cuts without groups only: also the magnet-page app
+SELECT DISTINCT e.session_id FROM website_event e
+WHERE e.website_id = '<website>' AND e.created_at >= '<start>' AND e.event_type = 1
+  AND e.url_path ~ '^(/[a-z]{2})?/login$' AND e.url_query ~ '(^|&)from=magnet(&|$)';
+```
+
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and

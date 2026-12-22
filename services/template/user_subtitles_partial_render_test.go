@@ -726,7 +726,7 @@ func TestUserSubtitlesGuestSignInIsAsync(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("failed to render: %v", err)
 	}
-	if tag := linkTag(t, buf.String(), "/login?return-url="); !strings.Contains(tag, `data-async-target="main"`) {
+	if tag := linkTag(t, buf.String(), "/login?from=subtitles&return-url="); !strings.Contains(tag, `data-async-target="main"`) {
 		t.Errorf("the guest's sign-in link is a page load: %s", tag)
 	}
 }
