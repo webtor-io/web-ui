@@ -2430,7 +2430,7 @@
     "error.subscriptionNotEligible": "There is nothing to wait for here — this season has finished airing.",
     "error.subscriptionNoSources": "Add a Stremio addon or an indexer first — subscriptions search your own sources.",
     "vault.signInCard.intro": "Vault is a storage system in Webtor that allows you to:",
-    "@vault.signInCard.intro": "Lead-in line shown above the 4-bullet feature list. Used in two places: (1) the dedicated /instructions/vault explainer page, (2) the contextual info card on /login when ?from=vault. Single source of truth — update both consumers if the copy changes.",
+    "@vault.signInCard.intro": "Lead-in line shown above the 4-bullet feature list. Used in two places: (1) the dedicated /instructions/vault explainer page, (2) the contextual info card on /login when ?from=vault. The login card takes its third bullet from feature3Next, the explainer page from feature3; the rest is shared, so check both if the copy changes.",
     "vault.signInCard.feature1": "save torrents for a long time,",
     "vault.signInCard.feature2": "watch content without waiting for seeders,",
     "vault.signInCard.feature3": "support needed torrents with points,",

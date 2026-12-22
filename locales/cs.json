@@ -2771,7 +2771,7 @@
         "many": "{{.Count}} torrentu je jen v tomto prohlížeči",
         "other": "{{.Count}} torrentů je jen v tomto prohlížeči"
     },
-    "guestLibrary.banner.text": "Dokud se nepřihlásíš, je knihovna uložená v tomto prohlížeči a může zmizet: na jiných zařízeních ji nemáš a vymazání dat prohlížeče ji smaže. Přihlas se a přesune se do tvého účtu i s místem, kde jsi skončil, a otevře se na libovolném zařízení.",
+    "guestLibrary.banner.text": "Dokud se nepřihlásíš, je knihovna uložená v tomto prohlížeči a může zmizet: na jiných zařízeních ji nemáš a vymazání dat prohlížeče ji smaže. Přihlas se a knihovna se přesune do tvého účtu i s místem, kde jsi skončil, a otevře se na libovolném zařízení.",
     "guestLibrary.banner.compact": "Dokud se nepřihlásíš, je tato knihovna jen v tomto prohlížeči a může zmizet.",
     "guestLibrary.merged": {
         "one": "Hotovo: {{.Count}} torrent z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil.",

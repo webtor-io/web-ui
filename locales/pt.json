@@ -173,7 +173,7 @@
     "auth.login.title": "Entrar",
     "auth.login.subtitle": "Escolha um método para acessar sua conta",
     "auth.login.libraryNote": "É necessário autenticar para acessar sua biblioteca.",
-    "auth.login.libraryNoteNext": "Depois de entrar, sua biblioteca fica em todos os seus dispositivos.",
+    "auth.login.libraryNoteNext": "Depois que você entrar, sua biblioteca estará em todos os seus dispositivos.",
     "auth.login.stremioNote": "É necessário autenticar para acessar o addon Stremio.",
     "auth.login.vaultNote": "É necessário autenticar para salvar torrents no Vault.",
     "auth.login.discoverNote": "É necessário autenticar para acessar o Discover.",
@@ -2716,11 +2716,11 @@
     "library.collections.err.limit": "Você já tem 100 coleções, o máximo. Exclua uma para criar outra.",
     "library.collections.err.taken": "Outra coleção já tem esse nome.",
     "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent está só neste navegador",
-        "many": "{{.Count}} torrents estão só neste navegador",
-        "other": "{{.Count}} torrents estão só neste navegador"
+        "one": "{{.Count}} torrent está apenas neste navegador",
+        "many": "{{.Count}} torrents estão apenas neste navegador",
+        "other": "{{.Count}} torrents estão apenas neste navegador"
     },
-    "guestLibrary.banner.text": "Até você entrar, a biblioteca fica neste navegador e pode sumir: seus outros dispositivos não a têm, e limpar os dados do navegador a apaga. Entre e ela vai para a sua conta, junto com o ponto onde você parou, e abre em qualquer dispositivo.",
+    "guestLibrary.banner.text": "Até você entrar, a biblioteca fica neste navegador e pode sumir: ela não está nos seus outros dispositivos e, se você limpar os dados do navegador, ela é apagada. Entre e ela vai para a sua conta, junto com o ponto onde você parou, e abre em qualquer dispositivo.",
     "guestLibrary.banner.compact": "Até você entrar, esta biblioteca fica só neste navegador e pode sumir.",
     "guestLibrary.merged": {
         "one": "Pronto: {{.Count}} torrent deste navegador agora está na sua conta, junto com o ponto onde você parou.",

@@ -173,7 +173,7 @@
     "auth.login.title": "Giriş yap",
     "auth.login.subtitle": "Hesabına erişmek için bir yöntem seç",
     "auth.login.libraryNote": "Kütüphaneye erişim için yetkilendirme gerekli.",
-    "auth.login.libraryNoteNext": "Giriş yaptıktan sonra kütüphanen tüm cihazlarında olur.",
+    "auth.login.libraryNoteNext": "Giriş yaptıktan sonra kütüphaneye tüm cihazlardan erişilebilir.",
     "auth.login.stremioNote": "Stremio addon'una erişim için yetkilendirme gerekli.",
     "auth.login.vaultNote": "Torrentleri Vault'a kaydetmek için yetkilendirme gerekli.",
     "auth.login.discoverNote": "Discover'a erişmek için yetkilendirme gerekli.",
@@ -2709,11 +2709,11 @@
         "one": "{{.Count}} torrent yalnızca bu tarayıcıda",
         "other": "{{.Count}} torrent yalnızca bu tarayıcıda"
     },
-    "guestLibrary.banner.text": "Giriş yapana kadar kütüphane bu tarayıcıda saklanır ve kaybolabilir: diğer cihazlarında yoktur, tarayıcı verilerini temizlersen de silinir. Giriş yap; kaldığın yerle birlikte hesabına taşınsın ve her cihazda açılsın.",
+    "guestLibrary.banner.text": "Giriş yapana kadar kütüphane bu tarayıcıda saklanır ve kaybolabilir: diğer cihazlarında yoktur ve tarayıcı verilerini temizlediğinde silinir. Giriş yap; kaldığın yerle birlikte hesabına taşınsın ve her cihazda açılsın.",
     "guestLibrary.banner.compact": "Giriş yapana kadar bu kütüphane yalnızca bu tarayıcıda durur ve kaybolabilir.",
     "guestLibrary.merged": {
-        "one": "Tamam: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında.",
-        "other": "Tamam: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında."
+        "one": "Tamamlandı: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında.",
+        "other": "Tamamlandı: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında."
     },
     "toast.addedToCollection": "Koleksiyona eklendi",
     "toast.removedFromCollection": "Koleksiyondan çıkarıldı",

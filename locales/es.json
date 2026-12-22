@@ -2708,9 +2708,9 @@
     "library.collections.err.limit": "Ya tienes 100 colecciones, el máximo. Elimina una para crear otra.",
     "library.collections.err.taken": "Otra colección ya tiene este nombre.",
     "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent está solo en este navegador",
-        "many": "{{.Count}} torrents están solo en este navegador",
-        "other": "{{.Count}} torrents están solo en este navegador"
+        "one": "{{.Count}} torrent solo está en este navegador",
+        "many": "{{.Count}} torrents solo están en este navegador",
+        "other": "{{.Count}} torrents solo están en este navegador"
     },
     "guestLibrary.banner.text": "Hasta que inicies sesión, la biblioteca se guarda en este navegador y puede perderse: tus otros dispositivos no la tienen y, si borras los datos del navegador, desaparece. Inicia sesión y pasará a tu cuenta, junto con el punto donde lo dejaste, y se abrirá en cualquier dispositivo.",
     "guestLibrary.banner.compact": "Hasta que inicies sesión, esta biblioteca solo está en este navegador y puede perderse.",

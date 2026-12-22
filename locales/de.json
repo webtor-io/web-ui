@@ -2706,8 +2706,8 @@
     "library.collections.err.limit": "Du hast 100 Sammlungen, mehr geht nicht. Lösche eine, um eine neue anzulegen.",
     "library.collections.err.taken": "Eine andere Sammlung heißt schon so.",
     "guestLibrary.banner.title": {
-        "one": "{{.Count}} Torrent ist nur in diesem Browser",
-        "other": "{{.Count}} Torrents sind nur in diesem Browser"
+        "one": "{{.Count}} Torrent liegt nur in diesem Browser",
+        "other": "{{.Count}} Torrents liegen nur in diesem Browser"
     },
     "guestLibrary.banner.text": "Bis du dich anmeldest, liegt die Bibliothek in diesem Browser und kann verloren gehen: Deine anderen Geräte haben sie nicht, und wenn du die Browserdaten löschst, ist sie weg. Melde dich an – dann zieht sie in dein Konto um, samt der Stelle, an der du aufgehört hast, und lässt sich auf jedem Gerät öffnen.",
     "guestLibrary.banner.compact": "Bis du dich anmeldest, liegt diese Bibliothek nur in diesem Browser und kann verloren gehen.",

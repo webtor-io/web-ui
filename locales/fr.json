@@ -2716,9 +2716,9 @@
     "library.collections.err.limit": "Vous avez 100 collections, le maximum. Supprimez-en une pour en créer une autre.",
     "library.collections.err.taken": "Une autre collection porte déjà ce nom.",
     "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent n'est que dans ce navigateur",
-        "many": "{{.Count}} torrents ne sont que dans ce navigateur",
-        "other": "{{.Count}} torrents ne sont que dans ce navigateur"
+        "one": "{{.Count}} torrent se trouve uniquement dans ce navigateur",
+        "many": "{{.Count}} torrents se trouvent uniquement dans ce navigateur",
+        "other": "{{.Count}} torrents se trouvent uniquement dans ce navigateur"
     },
     "guestLibrary.banner.text": "Tant que vous n'êtes pas connecté, la bibliothèque reste dans ce navigateur et peut disparaître : vos autres appareils ne l'ont pas, et effacer les données du navigateur la supprime. Connectez-vous : elle passera dans votre compte, avec l'endroit où vous vous étiez arrêté, et s'ouvrira sur n'importe quel appareil.",
     "guestLibrary.banner.compact": "Tant que vous n'êtes pas connecté, cette bibliothèque n'existe que dans ce navigateur et peut disparaître.",

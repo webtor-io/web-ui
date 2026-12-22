@@ -2720,12 +2720,12 @@
         "many": "{{.Count}} torrent sono solo in questo browser",
         "other": "{{.Count}} torrent sono solo in questo browser"
     },
-    "guestLibrary.banner.text": "Finché non accedi, la libreria resta in questo browser e può andare persa: gli altri tuoi dispositivi non ce l'hanno e, se cancelli i dati del browser, sparisce. Accedi e passerà nel tuo account, insieme al punto in cui ti sei interrotto, e si aprirà su qualsiasi dispositivo.",
+    "guestLibrary.banner.text": "Finché non accedi, la libreria resta in questo browser e può andare persa: gli altri tuoi dispositivi non ce l'hanno e, se cancelli i dati del browser, sparisce. Accedi e passerà nel tuo account, insieme al punto in cui hai interrotto la visione, e si aprirà su qualsiasi dispositivo.",
     "guestLibrary.banner.compact": "Finché non accedi, questa libreria è solo in questo browser e può andare persa.",
     "guestLibrary.merged": {
-        "one": "Fatto: {{.Count}} torrent di questo browser ora è nel tuo account, insieme al punto in cui ti sei interrotto.",
-        "many": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui ti sei interrotto.",
-        "other": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui ti sei interrotto."
+        "one": "Fatto: {{.Count}} torrent di questo browser ora è nel tuo account, insieme al punto in cui hai interrotto la visione.",
+        "many": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui hai interrotto la visione.",
+        "other": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui hai interrotto la visione."
     },
     "toast.addedToCollection": "Aggiunto alla raccolta",
     "toast.removedFromCollection": "Tolto dalla raccolta",

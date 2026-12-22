@@ -2709,11 +2709,11 @@
         "one": "{{.Count}} torrent staat alleen in deze browser",
         "other": "{{.Count}} torrents staan alleen in deze browser"
     },
-    "guestLibrary.banner.text": "Tot je inlogt, staat de bibliotheek in deze browser en kan die verdwijnen: op je andere apparaten staat die niet, en als je de browsergegevens wist, is die weg. Log in en de bibliotheek verhuist naar je account, samen met waar je gebleven was, en opent op elk apparaat.",
+    "guestLibrary.banner.text": "Tot je inlogt, staat de bibliotheek in deze browser en kan die verdwijnen: op je andere apparaten staat die niet, en als je de browsergegevens wist, is die weg. Log in en de bibliotheek verhuist naar je account, inclusief de plek waar je gebleven was, en opent op elk apparaat.",
     "guestLibrary.banner.compact": "Tot je inlogt, staat deze bibliotheek alleen in deze browser en kan die verdwijnen.",
     "guestLibrary.merged": {
-        "one": "Klaar: {{.Count}} torrent uit deze browser staat nu in je account, samen met waar je gebleven was.",
-        "other": "Klaar: {{.Count}} torrents uit deze browser staan nu in je account, samen met waar je gebleven was."
+        "one": "Klaar: {{.Count}} torrent uit deze browser staat nu in je account, inclusief de plek waar je gebleven was.",
+        "other": "Klaar: {{.Count}} torrents uit deze browser staan nu in je account, inclusief de plek waar je gebleven was."
     },
     "toast.addedToCollection": "Aan collectie toegevoegd",
     "toast.removedFromCollection": "Uit collectie gehaald",

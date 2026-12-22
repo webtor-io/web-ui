@@ -2280,7 +2280,7 @@
     "vault.signInCard.feature1": "zapisywać torrenty na długo,",
     "vault.signInCard.feature2": "oglądać zawartość bez czekania na seederów,",
     "vault.signInCard.feature3": "wspierać wybrane torrenty punktami,",
-    "vault.signInCard.feature3Next": "utrzymywać potrzebne torrenty dostępne,",
+    "vault.signInCard.feature3Next": "utrzymywać dostępność potrzebnych torrentów,",
     "vault.signInCard.feature4": "mieć gwarantowany dostęp do plików.",
     "discover.allAddonsDown": "Dodatki niedostępne",
     "discover.addonsPartialDown": "%v z %v dodatków niedostępnych",
@@ -2771,7 +2771,7 @@
         "many": "{{.Count}} torrentów jest tylko w tej przeglądarce",
         "other": "{{.Count}} torrenta jest tylko w tej przeglądarce"
     },
-    "guestLibrary.banner.text": "Dopóki się nie zalogujesz, biblioteka jest przechowywana w tej przeglądarce i może przepaść: na innych urządzeniach jej nie ma, a wyczyszczenie danych przeglądarki ją usunie. Zaloguj się, a przeniesie się na Twoje konto razem z miejscem, w którym przerwałeś, i otworzy się na każdym urządzeniu.",
+    "guestLibrary.banner.text": "Dopóki się nie zalogujesz, biblioteka jest przechowywana w tej przeglądarce i może przepaść: na innych urządzeniach jej nie ma, a wyczyszczenie danych przeglądarki ją usunie. Zaloguj się, a biblioteka przeniesie się na Twoje konto razem z miejscem, w którym przerwałeś, i otworzy się na każdym urządzeniu.",
     "guestLibrary.banner.compact": "Dopóki się nie zalogujesz, ta biblioteka jest tylko w tej przeglądarce i może przepaść.",
     "guestLibrary.merged": {
         "one": "Gotowe: {{.Count}} torrent z tej przeglądarki jest już na Twoim koncie — razem z miejscem, w którym przerwałeś.",
