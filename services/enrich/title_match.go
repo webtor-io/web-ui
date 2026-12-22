@@ -384,7 +384,7 @@ func (c matchCase) namesQuery() bool {
 // squashed, with the year to confirm it. Of the labelled links such ones
 // were right 77 of 77; a match through a borrowed key, another mapper
 // (upgraded to TMDB or not), one word, a part of the name or no year is
-// doubtful.
+// doubtful. A movie row can also bear a folder's title: mapMetadata.
 func (c matchCase) sure() bool {
 	return c.mapper == tmdbName && !c.key.borrowed && len(titleTokens(c.query)) >= 2 &&
 		squashTitle(c.query) == squashTitle(c.title) && c.yearConfirms()

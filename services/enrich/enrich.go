@@ -1104,8 +1104,9 @@ type resourceRun struct {
 	// aiAllowed is asked right before the first AI call and looks the
 	// resource up at most once. See aiAllowed.
 	aiAllowed func() bool
-	// verdicts reads the judge's stored answers at most once; none under
-	// force, which asks again.
+	// force: ask the judge again about links with a stored verdict.
+	force bool
+	// verdicts reads the judge's stored answers at most once.
 	verdicts func() map[aem.LinkKey]aem.Verdict
 	// doubtful are the links left to the judge once every row is mapped.
 	doubtful []foundLink
@@ -1393,10 +1394,8 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		noSearch:  rm.IsAdult || rm.IsSport || course,
 		folders:   newSectionFolders(movies),
 		aiAllowed: sync.OnceValue(func() bool { return aiAllowed(hash, lookup) }),
+		force:     force,
 		verdicts: sync.OnceValue(func() map[aem.LinkKey]aem.Verdict {
-			if force {
-				return nil
-			}
 			v, err := aem.GetVerdicts(ctx, db, hash)
 			if err != nil {
 				log.WithError(err).WithField("hash", hash).Warn("ai_enrich: verdicts read failed, asking the judge again")
@@ -1888,8 +1887,8 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 // supplies search keys. A series sends the torrent ROOT folder: a
 // per-episode filename has no series title.
 //
-// sure: the match needs no judge, because the visitor named the work or
-// matchCase.sure holds.
+// sure: the match needs no judge, because the visitor named the work, or
+// matchCase.sure holds and a movie's title is its file's.
 func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, filePath string, run *resourceRun) (*models.VideoMetadata, bool, error) {
 	if hintVideoID != "" {
 		if md := s.lookupByHint(ctx, hintVideoID, t, f); md != nil {
@@ -1905,7 +1904,10 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 	}
 	md, sure, firstErr := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
 	if md != nil {
-		return md, sure, nil
+		// A series row is the whole torrent, which its root folder names; a
+		// movie is one file, and parseItem gives a numbered or untitled one
+		// its folder's title.
+		return md, sure && (t == models.ContentTypeSeries || namedByFile(vc.Title, filePath)), nil
 	}
 	// Path-title candidates: parseItem harvested the Title from every
 	// segment of the source torrent path into Metadata["path_titles"].
@@ -1955,6 +1957,13 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 	// the original error so the resource lands in Status=Error and
 	// `enrich --force-error` can retry it once the upstream API recovers.
 	return nil, false, firstErr
+}
+
+// namedByFile reports whether the title is what the file's own name parses
+// to, and not a folder's.
+func namedByFile(title, filePath string) bool {
+	ti, err := ptn.Parse(&ptn.TorrentInfo{}, path.Base(filePath))
+	return err == nil && ti.Title == title
 }
 
 // extractPathTitles pulls the parser-harvested per-segment Title

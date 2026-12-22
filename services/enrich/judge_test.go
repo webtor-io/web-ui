@@ -2,17 +2,24 @@ package enrich
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
+
+	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/models"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
@@ -47,26 +54,39 @@ func TestMatchSure(t *testing.T) {
 }
 
 // How mapMetadata's ways to a match differ: the entry always bears the
-// searched title and year, so only the way decides.
+// searched title and year, so only the way decides. A row is what its path
+// parses to.
 func TestMapMetadata_Sure(t *testing.T) {
+	const movie, series = models.ContentTypeMovie, models.ContentTypeSeries
 	y := int16(2001)
 	md := &models.VideoMetadata{VideoID: "tt9000801", Title: "Quiet Ferry", Year: &y, PosterURL: "https://image.example/p.jpg"}
-	byT := map[string]*models.VideoMetadata{"Quiet Ferry": md}
-	byID := map[string]*models.VideoMetadata{md.VideoID: md}
+	tmdb := &titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{"Quiet Ferry": md}}
+	byID := &titleAwareMapper{name: tmdbName, byID: map[string]*models.VideoMetadata{md.VideoID: md}}
 	for _, tc := range []struct {
-		name, title, hint string
-		mappers           []MetadataMapper
-		want              bool
+		name, path, hint string
+		ct               models.ContentType
+		mappers          []MetadataMapper
+		want             bool
 	}{
-		{"the hint", "Lamps of Gullhaven", md.VideoID, []MetadataMapper{&titleAwareMapper{name: tmdbName, byID: byID}}, true},
-		{"the own key", "Quiet Ferry", "", []MetadataMapper{&titleAwareMapper{name: tmdbName, byT: byT}}, true},
-		{"a folder title", "Lamps of Gullhaven", "", []MetadataMapper{&titleAwareMapper{name: tmdbName, byT: byT}}, false},
-		{"Kinopoisk upgraded to TMDB", "Quiet Ferry", "", []MetadataMapper{&titleAwareMapper{name: tmdbName, byID: byID},
-			&titleAwareMapper{name: kpuName, byT: byT}}, false},
+		{"the hint", "/Lamps of Gullhaven 2001.mkv", md.VideoID, movie, []MetadataMapper{byID}, true},
+		{"the own key", "/Harbour Shorts/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{tmdb}, true},
+		{"a folder title", "/Quiet Ferry/Lamps of Gullhaven 2001.mkv", "", movie, []MetadataMapper{tmdb}, false},
+		{"a numbered file titled by its folder", "/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv", "", movie, []MetadataMapper{tmdb}, false},
+		{"an untitled file titled by its folder", "/Quiet Ferry (2001)/1080p.mkv", "", movie, []MetadataMapper{tmdb}, false},
+		{"a series, which its folder names", "/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv", "", series, []MetadataMapper{tmdb}, true},
+		{"Kinopoisk upgraded to TMDB", "/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{byID,
+			&titleAwareMapper{name: kpuName, byT: tmdb.byT}}, false},
 	} {
-		vc := &models.VideoContent{Title: tc.title, Year: &y, Metadata: map[string]any{"path_titles": []any{"Quiet Ferry"}}}
+		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: tc.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := (&Enricher{}).makeMovie([]*TorrentInfo{ti}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
 		en := &Enricher{mappers: tc.mappers}
-		got, sure, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, tc.hint, filmPath, &resourceRun{})
+		got, sure, err := en.mapMetadata(context.Background(), row.VideoContent, tc.ct, false, tc.hint, tc.path, &resourceRun{})
 		if err != nil || got == nil || sure != tc.want {
 			t.Errorf("%s: %+v, sure %v, %v; want sure %v", tc.name, got, sure, err, tc.want)
 		}
@@ -80,15 +100,22 @@ type judgeAI struct {
 
 	mu            sync.Mutex
 	prompts       []string
+	request       ac.Request // the last call's
+	tool          ac.Tool
 	running, most int
+
+	// rest-api, asked whether the resource may go to the AI
+	lookups atomic.Int32
+	apiDown atomic.Bool
 }
 
 func (*judgeAI) Provider() ac.Provider { return ac.Anthropic }
 
-func (c *judgeAI) CallTool(_ context.Context, r ac.Request, _ ac.Tool) (ac.ToolResponse, error) {
+func (c *judgeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
 	p := r.Messages[0].Content
 	c.mu.Lock()
 	c.prompts = append(c.prompts, p)
+	c.request, c.tool = r, tool
 	c.running++
 	c.most = max(c.most, c.running)
 	c.mu.Unlock()
@@ -135,6 +162,11 @@ func seriesFiles() (out []string) {
 func judgeFixture(t *testing.T, files map[string][]string, ai *judgeAI, mappers ...MetadataMapper) (func(id, hint string) map[string]string, *Enricher) {
 	t.Helper()
 	enrich, e := enrichFixtureLookup(t, files, func(w http.ResponseWriter, id string) {
+		ai.lookups.Add(1)
+		if ai.apiDown.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 		_, _ = fmt.Fprintf(w, `{"id":%q,"private":%v}`, id, strings.HasPrefix(id, "aa"))
 	}, mappers...)
 	e.aiResolver = &AIResolver{client: ai, pg: e.pg, model: "judge-model", timeout: time.Minute}
@@ -223,7 +255,8 @@ func TestEnrichJudge(t *testing.T) {
 	}
 }
 
-// The user message is the one the numbers were measured with.
+// The prompts and the answers offered are those the numbers were measured
+// with: a red system prompt means a new measurement, not a new digest.
 func TestJudgePrompt(t *testing.T) {
 	y := int16(2001)
 	ai := &judgeAI{answer: says("right")}
@@ -246,10 +279,19 @@ func TestJudgePrompt(t *testing.T) {
 			t.Errorf("asked %q, want %q", ai.prompts[0], tc.want)
 		}
 	}
+	const measured = "ff3a3bc12ad20bd9fd782f1221f7a8c8936196b7e664b729667dc34e9867cdd4"
+	if sys := ai.request.System; len(sys) != 1 || fmt.Sprintf("%x", sha256.Sum256([]byte(sys[0].Text))) != measured {
+		t.Errorf("not the measured system prompt: %+v", sys)
+	}
+	verdict := map[string]any{"verdict": map[string]any{"type": "string", "enum": []string{"right", "wrong", "unsure"}}}
+	if tl := ai.tool; tl.Name != "report" || !reflect.DeepEqual(tl.Properties, verdict) || !reflect.DeepEqual(tl.Required, []string{"verdict"}) {
+		t.Errorf("not the measured tool: %+v", tl)
+	}
 }
 
-// A sure link is not judged. A stored verdict is used without a call until
-// force asks again, and goes with the resource.
+// A sure link is not judged. A stored verdict is used without a call, not
+// even to rest-api, until force asks again; it still decides when force gets
+// no answer. It goes with the resource.
 func TestEnrichJudgeStored(t *testing.T) {
 	const (
 		movieID  = "00000000000000000000000000000000000000a1"
@@ -270,19 +312,25 @@ func TestEnrichJudgeStored(t *testing.T) {
 	}
 	for id, c := range map[string]struct{ row, videoID string }{movieID: {judgedMovie, "tt9000811"}, seriesID: {"series", "tt9000812"}} {
 		ai.prompts = nil
-		step := func(name, link string, calls int, got map[string]string) {
+		step := func(name, link string, calls int, lookups int32, got map[string]string) {
 			t.Helper()
-			if got[c.row] != link || ai.calls() != calls {
-				t.Errorf("%s %s: %v after %d calls, want %q after %d", c.row, name, got, ai.calls(), link, calls)
+			if asked := ai.lookups.Swap(0); got[c.row] != link || ai.calls() != calls || asked != lookups {
+				t.Errorf("%s %s: %v after %d calls, %d lookups; want %q after %d, %d", c.row, name, got, ai.calls(), asked, link, calls, lookups)
 			}
 		}
 		ai.answer = says("wrong")
-		step("first", "", 1, enrich(id, ""))
+		step("first", "", 1, 1, enrich(id, ""))
 		ai.answer = says("right")
-		step("stored wrong", "", 1, again(t, e, id, false))
-		step("force", c.videoID, 2, again(t, e, id, true))
+		step("stored wrong", "", 1, 0, again(t, e, id, false))
+		ai.apiDown.Store(true)
+		step("force without rest-api", "", 1, 1, again(t, e, id, true))
+		ai.apiDown.Store(false)
+		ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
+		step("force, failed call", "", 2, 1, again(t, e, id, true))
+		ai.answer = says("right")
+		step("force", c.videoID, 3, 1, again(t, e, id, true))
 		ai.answer = says("wrong")
-		step("stored right", c.videoID, 2, again(t, e, id, false))
+		step("stored right", c.videoID, 3, 0, again(t, e, id, false))
 	}
 
 	ctx, db := context.Background(), e.pg.Get()
@@ -357,6 +405,62 @@ func TestEnrichJudgeSlow(t *testing.T) {
 	}
 }
 
+// A caller that is gone does not wait for the judge.
+func TestJudgeLinksCallerGone(t *testing.T) {
+	ai, release := slowJudge(t)
+	defer release()
+	_, e := judgeFixture(t, nil, ai)
+	judgeWait = time.Hour // slowJudge restores it
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		e.judgeLinks(ctx, e.pg.Get(), "", &resourceRun{doubtful: []foundLink{{row: &models.VideoContent{}, md: &models.VideoMetadata{},
+			write: func(context.Context) error { return nil }}}})
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Error("still waiting")
+	}
+}
+
+// Calls that outlast the deadline are failed calls: their links are written.
+func TestEnrichJudgeDeadline(t *testing.T) {
+	const id = "00000000000000000000000000000000000000b2"
+	was := judgeDeadline
+	judgeDeadline = 20 * time.Millisecond
+	t.Cleanup(func() { judgeDeadline = was })
+	ai := &judgeAI{answer: func(string) (string, error) { time.Sleep(50 * time.Millisecond); return "", errors.New("timeout") }}
+	enrich, _ := judgeFixture(t, map[string][]string{id: shorts(judgeWorkers + 1)}, ai, noYear{})
+	if got := enrich(id, ""); countLinked(got) != judgeWorkers+1 {
+		t.Errorf("%d of %d linked", countLinked(got), judgeWorkers+1)
+	}
+}
+
+// Whoever makes the torrent chooses the path: the judge gets its end, and
+// the verdict fits the table's index, so the link is not paid for twice.
+func TestEnrichJudgeLongPath(t *testing.T) {
+	const id = "00000000000000000000000000000000000000b3"
+	folder := make([]rune, 5000) // random, for Postgres compresses what it indexes
+	for i := range folder {
+		folder[i] = 'а' + rune(rand.Intn(32))
+	}
+	const tail = "x" + judgedMovie // an odd length: the cut falls inside a letter
+	ai := &judgeAI{answer: says("wrong")}
+	enrich, e := judgeFixture(t, map[string][]string{id: {"/" + string(folder) + tail}}, ai, noYear{})
+	enrich(id, "")
+	again(t, e, id, false)
+	if ai.calls() != 1 {
+		t.Fatalf("%d calls, want one", ai.calls())
+	}
+	file, _, _ := strings.Cut(strings.TrimPrefix(ai.prompts[0], "File: "), "\n")
+	if len(file) != aiResolveMaxFilenameLen-1 || !strings.HasSuffix(file, tail) || !utf8.ValidString(file) {
+		t.Errorf("asked about %d bytes: %q", len(file), file)
+	}
+}
+
 // The rows a late answer is about may be gone: replaced by a newer
 // enrichment, whose own rows it must not touch, or purged with the
 // resource. Neither is worth a warning.
@@ -427,7 +531,8 @@ func countLinked(rows map[string]string) (n int) {
 }
 
 // A pack is judged maxJudgeCalls links at most, judgeWorkers at a time and
-// each once; the rest have no link until the next enrichment asks.
+// each once; the rest have no link until the next enrichment asks. Force
+// asks about the first ones again, and a stored verdict decides on the rest.
 func TestEnrichJudgeCap(t *testing.T) {
 	const id = "00000000000000000000000000000000000000d1"
 	const over = 2
@@ -461,17 +566,22 @@ func TestEnrichJudgeCap(t *testing.T) {
 		}
 		asked[p] = true
 	}
+	ai.prompts = nil
+	if got := again(t, e, id, true); countLinked(got) != maxJudgeCalls+over || ai.calls() != maxJudgeCalls {
+		t.Errorf("force: %d linked, %d calls; want %d, %d", countLinked(got), ai.calls(), maxJudgeCalls+over, maxJudgeCalls)
+	}
 }
 
-// A panic in one call costs its own link and not the process; a provider
-// that is down is one line per resource.
+// A panic in one call costs its own link and not the process; a provider or
+// a table that fails is one line per resource, which names what failed.
 func TestEnrichJudgePanicAndOutage(t *testing.T) {
 	const (
 		panicID  = "00000000000000000000000000000000000000e1"
 		outageID = "00000000000000000000000000000000000000e2"
+		writeID  = "00000000000000000000000000000000000000e3"
 	)
 	ai := &judgeAI{}
-	enrich, _ := judgeFixture(t, map[string][]string{panicID: shorts(4), outageID: shorts(4)}, ai, noYear{})
+	enrich, e := judgeFixture(t, map[string][]string{panicID: shorts(4), outageID: shorts(4), writeID: shorts(4)}, ai, noYear{})
 	hook := logtest.NewGlobal()
 	defer log.StandardLogger().ReplaceHooks(log.LevelHooks{})
 	lines := func(msg string) (n int) {
@@ -498,13 +608,33 @@ func TestEnrichJudgePanicAndOutage(t *testing.T) {
 		}
 	}
 	if lines("judged a link") != 3 || l.Level != log.InfoLevel || l.Data["verdict"] != "right" || l.Data["video_id"] != judgedID ||
-		l.Data["resource_id"] != panicID || !strings.HasPrefix(l.Data["title"].(string), "Quiet Wharf") {
+		l.Data["resource_id"] != panicID || !strings.HasPrefix(l.Data["title"].(string), "Quiet Wharf") || l.Data["entry"] != l.Data["title"] {
 		t.Errorf("%d links logged, the last as %+v; want 3 with what was judged", lines("judged a link"), l)
 	}
-	ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
-	if got := enrich(outageID, ""); countLinked(got) != 4 || lines("judging failed") != 1 {
-		t.Errorf("%v with %d failures logged, want 4 linked and one", got, lines("judging failed"))
+	failure := func(step string) {
+		t.Helper()
+		var said []string
+		for _, l := range hook.AllEntries() {
+			if l.Message == "ai_enrich: judging failed for some links" {
+				said = append(said, fmt.Sprint(l.Data[log.ErrorKey]))
+			}
+		}
+		if len(said) != 1 || !strings.Contains(said[0], step) {
+			t.Errorf("failures logged: %q, want one of %q", said, step)
+		}
+		hook.Reset()
 	}
+	ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
+	if got := enrich(outageID, ""); countLinked(got) != 4 {
+		t.Errorf("%v, want 4 linked", got)
+	}
+	failure("overloaded")
+	ai.answer = says("right")
+	if _, err := e.pg.Get().Exec(`ALTER TABLE movie_metadata ADD CHECK (false) NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	enrich(writeID, "")
+	failure("failed to upsert metadata")
 }
 
 // failOn answers like noYear until the title it fails on.

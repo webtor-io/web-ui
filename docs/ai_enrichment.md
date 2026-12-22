@@ -33,15 +33,15 @@ mapMetadata(title, year, ct, filePath)
 
 link(row, entry)                      every row mapMetadata found an entry for
   → sure match, or no AI resolver ─→ link written
-  → verdict stored ── right ─→ link written
-                   ── wrong / unsure ─→ no link
-  → upload or private torrent ─→ link written
+  → verdict stored, no --force ── right ─→ link written
+                               ── wrong / unsure ─→ no link
+  → upload or private torrent ─→ link written (a stored verdict decides)
   → queued
 
 judgeLinks                            once all rows are mapped, 8 calls at a time
   → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
                          ── wrong / unsure ─→ verdict stored, no link
-                         ── call failed ─→ link written, no verdict
+                         ── call failed ─→ link written, no verdict (a stored one decides)
   → Enrich returns when all are settled or after 3 s, the rest goes on in the background
 ```
 
@@ -162,23 +162,26 @@ Not done yet:
 
 A found entry can still be another work: a film that shares the folder's title, another part of the franchise, a film for an episode. So a match that is not sure goes to a short AI call that says whether the entry is the work in the file, and only "right" links the row (`services/enrich/judge.go`, 2026-12-22).
 
-**What is sure.** A hint (the visitor named the work), or a TMDB match for the file's own key: two or more words that are the entry's title once squashed (`squashTitle`), both years known and at most 1 apart (`matchCase.sure`). On the labelled links those were right 77 of 77. Everything else is doubtful: a folder title, an AI candidate, OMDB, Kinopoisk (upgraded to TMDB or not), one word, a part of the name, no year.
+**What is sure.** A hint (the visitor named the work), or a TMDB match for the file's own key: two or more words that are the entry's title once squashed (`squashTitle`), both years known and at most 1 apart (`matchCase.sure`). On the labelled links those were right 77 of 77. A movie's own key is what its file name parses to: `parseItem` titles a numbered or untitled file by its folder ("Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv" is searched as "Quiet Ferry"), and such a match is doubtful (`namedByFile`). A series is the whole torrent, so its root folder's title is its own. Everything else is doubtful too: a folder title, an AI candidate, OMDB, Kinopoisk (upgraded to TMDB or not), one word, a part of the name, no year.
 
-**What is sent.** The file's path (a series: its first episode's), film or series, the entry's title, original title and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found, and so is every link without an AI resolver.
+**What is sent.** The file's path (a series: its first episode's; the last 1,024 bytes of a longer one, which is also what the verdict is stored under), film or series, the entry's title, original title and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found unless a verdict is stored, and so is every link without an AI resolver, which reads no verdicts.
 
 | Answer | Link | Stored |
 |---|---|---|
 | `right` | written | yes |
 | `wrong`, `unsure` | none: the row stays without metadata | yes |
 | no answer (timeout, provider error, spent credit, a word that is none of the three) | written, as without a judge | no: the next enrichment asks again |
+| no answer under `--force`, with a verdict stored earlier | what that verdict says | the earlier one stays |
 
-There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the call count at one per row. A failure logs one Warn per resource (`ai_enrich: judging failed`), a judged link one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title` and `stored`). An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
+There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the call count at one per row. Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
 
-**When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background for up to 5 minutes and writes each link as its answer comes, a series' episodes after it. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: links are written by row id, and a verdict needs the `media_info` row. `enrich run` waits for the background (`Enricher.Wait`) before it exits.
+**When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background and writes each link as its answer comes, a series' episodes after it. The calls have 5 minutes in all; one cut off by that is a failed call. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: links are written by row id, and a verdict needs the `media_info` row. `enrich run` waits for the background (`Enricher.Wait`) before it exits.
 
-**Bound.** At most 64 calls per enrichment. Rows beyond that get no link and one Warn says how many; the next enrichment takes the stored verdicts and asks about the next 64 (under `--force` it asks about the same ones again).
+A picture asked for before a late link is written (the thumbnail, or the brand banner on the share card) stays in the poster service's memory for 5 minutes under a key without the match. A pod that served it in that time also serves it under the new `?v=<match>` URL, and browsers and the edge then keep it there for a day. Accepted: it takes a judge slower than 3 s and both requests on one pod within those minutes, and the picture is the resource's own frame or the banner.
 
-**Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it. A stored verdict is used without a call; `--force` asks again. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
+**Bound.** At most 64 calls per enrichment. Rows beyond that get no link and one Warn says how many; the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about the same 64 again, and beyond them the stored verdicts decide.
+
+**Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it. A stored verdict is used without a call; `--force` asks again and falls back to it. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
 
 Measured on the 1,057 labelled prod links of "What is searched at all", weighted, with `claude-haiku-5-5` and thinking disabled, as prod runs it: precision 99.0% (90% interval 98.4–99.5) against 95.7% without the judge, and 92% of the originally right links kept against 94%. With adaptive thinking 99.1%. An independent check on playback durations: of 166 links the judge called right, 162 match the film's runtime. A link costs $0.0001 and takes 0.8 s in the median, 0.9 s at p90. Not measured with other models, the default `claude-haiku-4-5` and OpenAI included; the prompt (`judgeSystemPrompt`) is the measured one, so a change of its wording needs a new measurement.
 
