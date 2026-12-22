@@ -88,6 +88,14 @@ func TestMergeGuestKeepsAccountRowsAndLaterPositionWins(t *testing.T) {
 	if n, err := MergeGuest(ctx, db, user, nil, nil); n != 0 || err != nil {
 		t.Errorf("nothing: %d, %v", n, err)
 	}
+
+	// Positions that fail take the library with them, so nothing was moved.
+	if _, err := db.Exec(`ALTER TABLE watch_history RENAME TO gone`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := MergeGuest(ctx, db, user, []*Library{{ResourceID: b, CreatedAt: t0}}, []*WatchHistory{{ResourceID: b, Path: "/d.mkv", Position: 5, Duration: 100, UpdatedAt: t0}}); n != 0 || err == nil {
+		t.Errorf("positions failed: %d, %v", n, err)
+	}
 }
 
 func TestAddResourceWritesNoLibraryRow(t *testing.T) {

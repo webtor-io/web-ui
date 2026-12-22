@@ -82,9 +82,10 @@ func (s *Store) saved(ctx context.Context, sid string) ([]redis.Z, map[string]st
 	return zs.Val(), all.Val(), nil
 }
 
-// forget deletes exactly what saved read: what another tab saved since stays for
-// the next request. It answers whether a torrent went, which of two requests
-// racing after a sign-in only one hears.
+// forget deletes the torrents and the files saved read: another one saved since
+// stays for the next request, but a newer position of a file that was read goes
+// with it. It answers whether a torrent went, which of two requests racing after
+// a sign-in only one hears.
 func (s *Store) forget(ctx context.Context, sid string, members []redis.Z, fields map[string]string) (bool, error) {
 	ctx, cancel := bound(ctx)
 	defer cancel()

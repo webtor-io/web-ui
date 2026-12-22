@@ -132,6 +132,31 @@ func TestMergeRepeatsHarmlessly(t *testing.T) {
 	}
 }
 
+// JSON keeps a byte that is not UTF-8 as U+FFFD, so two files may come back with
+// one path. An error over them would repeat on every request, and the library
+// would never move.
+func TestMergeTakesTwoPathsThatBecomeOne(t *testing.T) {
+	s, mr, db, user := mergeEnv(t)
+	ctx := context.Background()
+	at := s.now()
+	for i, path := range []string{"/x\x80y", "/x\x81y"} {
+		s.now = func() time.Time { return at.Add(time.Duration(i) * time.Minute) }
+		if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: path, Position: float32(10 + i), Duration: 100}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
+		t.Fatalf("merge: %d, %v", n, err)
+	}
+	inAccount(t, db, user)
+	if wh, err := models.GetWatchPosition(ctx, db, user, a, "/x\uFFFDy"); err != nil || wh == nil || wh.Position != 11 {
+		t.Errorf("want the later position, 11: %+v, %v", wh, err)
+	}
+	if mr.Exists(libSid) || mr.Exists(posSid) {
+		t.Error("the guest keys stayed")
+	}
+}
+
 // sends calls itself before everything a client sends: a command or a pipeline.
 type sends func()
 
