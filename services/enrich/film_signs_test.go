@@ -23,6 +23,10 @@ func TestHasFilmSigns(t *testing.T) {
 		"/Saltmarrow Tide/Episode 5/Low Water.mkv":        true,
 		"/Quiet Ferry BDRip.avi":                          true, // release source only
 		"/Quiet.Ferry.WEB-DL.mkv":                         true,
+		"/Quiet.Ferry.TS.avi":                             true,  // a telesync
+		"/Quiet Ferry.ts":                                 false, // an MPEG-TS file is none
+		"/Quiet Ferry.TS":                                 false,
+		"/Quiet Ferry 2001.ts":                            true,
 		"/Quiet Ferry.mkv":                                false,
 		"/Harbour Archive/Quiet Ferry.mkv":                false,
 		"/Quiet Ferry 1080p x264.mkv":                     false, // resolution and codec
@@ -86,6 +90,9 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		want     want
 	}{
 		{name: "clean", files: []string{"/Quiet Ferry 2001.mkv", "/Quiet Ferry.nfo"}, resource: `{}`, want: searchedAI},
+		// Nothing is looked up until a call to the AI is due.
+		{name: "a mapper hit", files: []string{"/Lamps of Gullhaven 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, aiHit}},
+		{name: "garbage title", files: []string{"/9mjau4u3wwg5rq9s 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, ""}},
 
 		// Resource gate: the marker is not in the searched file's path.
 		{name: "adult sidecar", files: []string{"/Rowan Quay 2002.mkv", "/00 -XXX- 00.nfo"}, resource: `{}`},
@@ -95,6 +102,7 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 			"/Fen Watch/porn - season 1/E02.mkv", "/Fen Watch/porn - season 1/E03.mkv"}, resource: `{}`},
 		{name: "sport sidecar", files: []string{"/Reed Bank 2004.mkv", "/NHL.nfo"}, resource: `{}`},
 		{name: "course other video", files: []string{"/Mill Race 2005.mkv", "/Udemy lesson 2005.mkv"}, resource: `{}`},
+		{name: "course sample", files: []string{"/Mill Pond 2005.mkv", "/Udemy.sample.mkv"}, resource: `{}`},
 		{name: "adult sidecar, hint", files: []string{"/Slack Tide 2006.mkv", "/00 -XXX- 00.nfo"}, resource: `{}`,
 			hint: hint, want: want{linked: hint}},
 
@@ -179,10 +187,12 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 // A pack logs one line per refusal, not one per file.
 func TestEnrichRefusalLogsOnce(t *testing.T) {
 	const (
+		adultID   = "00000000000000000000000000000000000000fd"
 		noSignsID = "00000000000000000000000000000000000000fe"
 		privateID = "00000000000000000000000000000000000000ff"
 	)
 	enrich, e := enrichFixtureLookup(t, map[string][]string{
+		adultID:   {"/Quiet Ferry 2001.mkv", "/Lamps of Gullhaven 2003.mkv", "/00 -XXX- 00.nfo"},
 		noSignsID: {"/Harbour Shorts/Quiet Ferry.mkv", "/Harbour Shorts/Lamps of Gullhaven.mkv", "/Harbour Shorts/Brine Flats Walk.mkv"},
 		privateID: {"/Quiet Ferry 2001.mkv", "/Lamps of Gullhaven 2003.mkv", "/Brine Flats Walk 2004.mkv"},
 	}, func(w http.ResponseWriter, id string) {
@@ -195,6 +205,7 @@ func TestEnrichRefusalLogsOnce(t *testing.T) {
 		id, prefix, field string
 		want              any
 	}{
+		{adultID, "no title search", "adult", true},
 		{noSignsID, "no title search", "rows", 3},
 		{privateID, "ai_enrich: the resource does not go", "reason", "private"},
 	} {

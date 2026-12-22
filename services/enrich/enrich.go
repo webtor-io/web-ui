@@ -1130,6 +1130,10 @@ func aiAllowed(hash string, lookup func() (*api.Resource, error)) bool {
 // ("23.08.22", a dated clip). A resolution or a codec is no sign: any clip
 // has one. Numbers in docs/ai_enrichment.md, "What is searched at all".
 func hasFilmSigns(filePath string) bool {
+	// The parser reads the ".ts" of any stream recording as a telesync.
+	if ext := path.Ext(filePath); strings.EqualFold(ext, ".ts") {
+		filePath = strings.TrimSuffix(filePath, ext)
+	}
 	signs := false
 	for _, part := range strings.Split(filePath, "/") {
 		ti, err := ptn.Parse(&ptn.TorrentInfo{}, part)
