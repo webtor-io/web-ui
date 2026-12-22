@@ -432,7 +432,8 @@ Beside the notice the `linkedFree` flash is not shown, so
 Every sign-in link names where it was clicked: `/login?from=<source>`. Umami
 keeps `from` in the `url_query` of the `/login` pageview and drops
 `return-url` (`lib/umami.js`). A signup's source is the `from` of the last
-`/login` pageview before `signup` in the same session.
+`/login` pageview before `signup` in the same session whose `from` is not
+`retry`: `retry` continues the same attempt, so it never takes the credit.
 
 New links are built with `signInURL` (`web.SignInURL`): `return-url` in the
 page's language, up to 1024 bytes, and no way back to a sign-in page.
@@ -542,7 +543,7 @@ session, not on every event:
 | `ft_medium` | `utm_medium`, or empty |
 | `ft_path` | the landing path, an info hash written as `:hash` (`/ru/:hash`), a gift link as `/gift` (`/ru/gift`) |
 | `ft_day` | the day it was recorded, `YYYY-MM-DD` |
-| `nx_bucket` | the next-steps split bucket, an integer from 0 (`window._nxBucket`, rendered by `layouts/main.html`); absent when the page has none (`-1`: no session id). Sent by the first identify only (`sessionData`); the post-auth identify omits it and the upsert keeps it |
+| `nx_bucket` | the next-steps split bucket, an integer from 0 (`window._nxBucket`, rendered by `layouts/main.html`); absent when the page has none (`-1`: no session id). Sent with the layout's identify on every full page load (`sessionData`); the post-auth identify omits it and the upsert keeps it |
 
 Why: a visitor who finds Webtor in search, leaves and comes back directly to
 pay shows up as "direct" in the paying session. The first touch keeps the
@@ -584,7 +585,7 @@ is offered follows the browser; what a reward state is follows the account.
 `md5("nextstep-v1:" + sid)` as a number, modulo 100; `-1` without a session id.
 It cannot be recomputed from Umami, which keeps a UUID v5 of the session, so it
 is sent as data (below). The salt is this experiment's own: winback splits by
-`user_id` with another salt, and the two stay independent.
+`user_id`, unsalted, so the two stay independent.
 
 **The share and the gate.** A browser is in control when its bucket is below
 the share in force. Flags (`serve`): `NEXT_STEP_CONTROL_PCT` (0-100, default 0,
@@ -603,17 +604,16 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 
 | where | what |
 |---|---|
-| Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent by the first identify, kept by the upsert |
+| Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent with the layout's identify on every full page load, kept by the upsert |
 | log line `trial shortlink` | `nx_bucket` |
 | `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
-| reward events | `reward.nx_bucket` |
 | a "what next" surface in the browser | `window._nxArm`; the events do not carry it yet |
 
 **How to branch.** The arm of a request is in its context, never recomputed.
 
 | in | write |
 |---|---|
-| Go | `nextstep.FromContext(c.Request.Context()).Arm == nextstep.ArmControl` (not the `*gin.Context`: it reads as unassigned) |
+| Go | `nextstep.FromContext(c.Request.Context()).Arm == nextstep.ArmControl` (a `*gin.Context` is read through its request too) |
 | a template | `eq .Arm "control"`, or `eq $.Ctx.Arm "control"` inside a partial |
 | JS | `window._nxArm === "control"` |
 
