@@ -2473,7 +2473,14 @@ func mainFile(infos []*TorrentInfo) *TorrentInfo {
 	for _, ti := range infos {
 		largest = max(largest, ti.ListItem.Size)
 	}
-	return infos[slices.IndexFunc(infos, func(ti *TorrentInfo) bool { return 2*ti.ListItem.Size >= largest })]
+	// Whoever makes the torrent declares the sizes: twice one may overflow,
+	// and a negative one is none.
+	for _, ti := range infos {
+		if ti.ListItem.Size >= largest/2 {
+			return ti
+		}
+	}
+	return infos[0]
 }
 
 func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, error) {
@@ -2506,8 +2513,8 @@ func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, 
 // variants of the same film share both and collapse into a single Movie
 // (mainFile's path and metadata). The episode keeps apart files the
 // parser left one title for: "<Film> 2010" and "<Film> Chapter 2 2013"
-// (the "Chapter 2" is Episode), "<Show> - 02" and "<Show> OVA". The output preserves the input order of first
-// occurrences so subsequent enrichment is deterministic.
+// (the "Chapter 2" is Episode), "<Show> - 02" and "<Show> OVA". The output preserves the input order of
+// first occurrences so subsequent enrichment is deterministic.
 func (s *Enricher) makeMovies(infos []*TorrentInfo, hash string) ([]*models.Movie, error) {
 	type key struct {
 		title   string
