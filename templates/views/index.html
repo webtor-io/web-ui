@@ -147,7 +147,7 @@
     {{ if uploadsEnabled }}{{ if $.User | hasAuth }}{{ template "upload/log" (withContext $ "mb-10 max-w-[680px]") }}{{ else }}<div class="upload-sign-in-slot relative z-10 w-full max-w-[680px]"></div>
     <template id="upload-sign-in"><div class="mb-10 p-4 rounded-xl bg-base-300/20 border border-w-line/40 text-center" data-umami-impression="private-refused-shown" data-umami-impression-code="upload" data-umami-impression-reason="sign_in">
         <p class="mb-4 text-w-sub">{{ t $.Lang "upload.signIn" }}</p>
-        <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="btn btn-soft" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>
+        <a href="{{ langPath $.Lang "/login" }}?from=upload&return-url={{ langPath $.Lang $.Path }}" class="btn btn-soft" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>
     </div></template>{{ end }}{{ end }}
 
     {{ if $.ErrKey }}

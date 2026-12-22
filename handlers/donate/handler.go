@@ -580,7 +580,7 @@ func (h *Handler) payments(c *gin.Context) {
 	}
 	u := auth.GetUserFromContext(c)
 	if !u.HasAuth() {
-		c.Redirect(http.StatusFound, "/login")
+		web.RedirectToSignIn(c, "payments")
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)

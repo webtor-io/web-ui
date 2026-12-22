@@ -46,7 +46,7 @@
                      the subscribe form on the visitor's behalf. Without it, 81 of the
                      first month's anonymous clicks came back to a banner that asked
                      them to click again — and most did not. */}}
-                <a href="{{ langPath $.Lang "/login" }}?return-url={{ printf "%s?release_sub=1" (langPath $.Lang (printf "/%s" .Data.Resource.ID)) | urlquery }}"
+                <a href="{{ langPath $.Lang "/login" }}?from=release-sub&return-url={{ printf "%s?release_sub=1" (langPath $.Lang (printf "/%s" .Data.Resource.ID)) | urlquery }}"
                    class="btn btn-sm btn-soft-cyan" data-umami-event="release-sub-login-click" data-umami-event-source="resource_banner" data-async-target="main">
                     {{ t .Lang "release_sub.btn_subscribe" }}
                 </a>

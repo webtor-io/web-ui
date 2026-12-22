@@ -90,7 +90,7 @@ func TestDemoEndCard(t *testing.T) {
 	guest.Path = "/" + intentHash
 	out := between(execute(t, tpl, "file", guest), "<template data-demo-end", "</template>")
 	for _, want := range []string{`href="/ru/"`, `>Попробуйте свою ссылку</a>`, `data-demo-replay`, `data-umami-event-action="replay">Посмотреть ещё раз</button>`,
-		`href="/ru/login?return-url=%2fru%2f` + intentHash + `"`, `>Войти</a>`} {
+		`href="/ru/login?from=demo-end&return-url=%2fru%2f` + intentHash + `"`, `>Войти</a>`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("guest: no %q in\n%s", want, out)
 		}

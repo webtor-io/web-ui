@@ -121,7 +121,7 @@ checkout the button used to link to. The hop is a measurement on our side of the
 provider, which drops utm parameters: the server records the visit whatever blocks
 analytics in the browser, and a signed-in one carries `user_hash`, so it joins the
 account that later shows up with a plan. Each visit logs `trial shortlink` with `from`
-and counts `webui_trial_shortlink_total{target,campaign,from}`; the Umami click
+and counts `webui_trial_shortlink_total{target,campaign,from,arm}`; the Umami click
 events stay as they were.
 
 Only the promo plan's trial goes through `/trial`, because `/trial` always sends to the

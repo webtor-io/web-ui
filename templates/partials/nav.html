@@ -213,7 +213,7 @@
                     <li><a href="{{ langPath $.Lang "/" }}#features" class="text-w-sub hover:text-base-content">{{ t $.Lang "nav.features" }}</a></li>
                     <li><a href="{{ langPath $.Lang "/" }}#faq" class="text-w-sub hover:text-base-content">{{ t $.Lang "nav.faq" }}</a></li>
                     <li><a href="https://blog.webtor.io/{{ blogLang $.Lang }}/post/" target="_blank" class="text-w-sub hover:text-base-content">{{ t $.Lang "nav.blog" }}</a></li>
-                    <li><a href="{{ langPath $.Lang "/login" }}" data-async-target="main" class="text-w-sub hover:text-base-content">{{ t $.Lang "nav.login" }}</a></li>
+                    <li><a href="{{ signInURL $.Lang "nav" $.Path }}" data-async-target="main" class="text-w-sub hover:text-base-content">{{ t $.Lang "nav.login" }}</a></li>
                     {{ end }}
                 </ul>
                 <div class="divider my-1 before:bg-w-line after:bg-w-line"></div>
@@ -233,7 +233,8 @@
                 <span class="hidden lg:inline-block max-w-[180px] truncate align-middle">{{ .User | profileName }}</span>
             </a>
             {{ else }}
-            <a class="hidden lg:inline-flex btn btn-ghost btn-sm px-3 border border-w-line text-w-sub hover:border-w-pink hover:text-base-content join-item" href="{{ langPath $.Lang "/login" }}" data-async-target="main">{{ t $.Lang "nav.login" }}</a>
+            {{/* Back to this page; on a sign-in page without it (web.SignInURL). */}}
+            <a class="hidden lg:inline-flex btn btn-ghost btn-sm px-3 border border-w-line text-w-sub hover:border-w-pink hover:text-base-content join-item" href="{{ signInURL $.Lang "nav" $.Path }}" data-async-target="main">{{ t $.Lang "nav.login" }}</a>
             {{ end }}
             {{/* max-lg:rounded: the join sibling (Profile/Login) is hidden
                  below lg, but DaisyUI's :first/:last-child radius logic

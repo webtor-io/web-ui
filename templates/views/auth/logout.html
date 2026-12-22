@@ -41,7 +41,7 @@
     <form class="progress-alert progress-alert-block hidden closeable">
       {{ template "job/log" $.Lang }}
       <div class="pt-3 flex justify-end hidden alert-close-wrapper">
-        <a data-async-target="main" class="close" href="{{ langPath $.Lang "/login" }}">{{ t $.Lang "auth.logout.loginAgain" }}</a>
+        <a data-async-target="main" class="close" href="{{ langPath $.Lang "/login" }}?from=logout">{{ t $.Lang "auth.logout.loginAgain" }}</a>
         <a data-async-target="main" class="close closeable-close" href="{{ langPath $.Lang "/" }}">{{ t $.Lang "auth.logout.goHome" }}</a>
       </div>
     </form>

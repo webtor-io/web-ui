@@ -425,6 +425,101 @@ Beside the notice the `linkedFree` flash is not shown, so
 `patreon-link-free` no longer counts people with the notice.
 `TestTierDeclinedBanner` pins the markup.
 
+## Retention: impressions, sign-in sources, denominators
+
+### Sign-in sources
+
+Every sign-in link names where it was clicked: `/login?from=<source>`. Umami
+keeps `from` in the `url_query` of the `/login` pageview and drops
+`return-url` (`lib/umami.js`). A signup's source is the `from` of the last
+`/login` pageview before `signup` in the same session whose `from` is not
+`retry`: `retry` continues the same attempt, so it never takes the credit.
+
+New links are built with `signInURL` (`web.SignInURL`): `return-url` in the
+page's language, up to 1024 bytes, and no way back to a sign-in page.
+`TestSignInLinksNameTheirSource` fails on any `<a>` to `/login`, the
+sign-in pages' own included, that carries no `?from=`. A link back to `/login`
+from a failed sign-in is `retry`: it adds `from` only and sends no
+`return-url`.
+
+| `from` | Where |
+|---|---|
+| `nav` | the navbar sign-in link (`partials/nav.html`) |
+| `upload` | the guest's invitation to sign in for their own files (`views/index.html`) |
+| `release-sub` | the release-subscribe banner (`partials/resource/release_subscribe_banner.html`) |
+| `demo-end` | the end-of-demo card (`partials/file.html`) |
+| `private` | the private torrent refusal (`partials/private/refusal.html`) |
+| `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
+| `library` | add to library (`partials/library/button.html`) |
+| `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
+| `discover` | the discover page (`handlers/discover`) |
+| `donate` | the donate page (`handlers/donate`) |
+| `resource` | a resource page for a guest when resource links need sign-in (`handlers/resource/get.go`) |
+| `magnet` | magnet links for a guest (`handlers/resource/handler.go`, `handlers/ext`) |
+| `gift` | a gift link (`handlers/gift`) |
+| `stremio-configure` | the Stremio configure page (`handlers/stremio`) |
+| `session-ended` | the refresh interstitial found the session gone (`views/auth/login.html`) |
+| `protected` | a browser navigation to a page behind sign-in (`auth.HasAuth`) |
+| `device` | the device confirmation page for a guest (`handlers/device`) |
+| `profile` | the profile page for a guest (`handlers/profile`) |
+| `payments` | the payments page for a guest (`handlers/donate`) |
+| `upload-expired` | the upload token expired mid-upload (`lib/upload.js`) |
+| `retry` | "log in again" after a failed sign-in (`partials/auth/form.html`) |
+| `logout` | "log in again" after signing out (`views/auth/logout.html`) |
+
+No sign-in entry is left without `from`; compare windows only from the deploy day.
+
+### Impressions
+
+A block that declares `data-umami-impression="<event>"` sends the event when
+`trackImpressions` sees it (`lib/impression.js`). Old blocks count once per
+page load. Retention blocks also declare `data-impression-scope="visit"`,
+which is not an event property:
+
+1. The block, or an ancestor, with the attribute `hidden` is not counted and
+   not remembered; the same call after it is shown counts it.
+2. If `sessionStorage` has `imp:<event>|<sorted props>`, there is no event.
+3. Otherwise the event is sent and the key is written with the value `1`.
+4. Any exception on `sessionStorage` means "no storage": once per page load.
+
+"Hidden" is the attribute only. The Tailwind class `hidden` and CSS
+`display: none` are not recognised, so a candidate waiting to be shown keeps
+the attribute or sits in a `<template>`. "Visit" is the tab's
+`sessionStorage`: a new tab counts afresh; it is not Umami's `visit_id`.
+
+The retention blocks all declare the scope; blocks that predate it still count
+once per page load. Who calls `trackImpressions` for the hint candidates is
+set by the page that renders them. Reach is `count(DISTINCT session_id)`, not the number of
+events.
+
+### Denominators
+
+Left out of the denominators of retention metrics:
+
+- WebView sessions: `session.browser IN ('chromium-webview', 'ios-webview')`.
+  Umami has no raw UA; its parser yields these two names (Android `; wv)` and
+  iOS), and both occur in our data. The rule also catches in-app browsers;
+  that cost is accepted.
+- Only in descriptive cuts without groups: sessions with a `/login` pageview
+  whose `url_query` has `from=magnet` (mostly a third-party WebView app that
+  opens magnet pages). Group comparisons are not cleaned by it: `from=magnet`
+  depends on the sign-in buttons, which a treatment changes.
+
+Playback shares, such as "watched to the end", are counted over sessions with
+`stream-start` (5 s of playback, `docs/player.md`), not over `stream` clicks:
+a WebView app plays in its own player and sends no `stream-start`. This is a
+query rule; no event code applies it.
+
+```sql
+-- sessions left out of every retention denominator (group comparisons too)
+SELECT s.session_id FROM session s
+WHERE s.website_id = '<website>' AND s.browser IN ('chromium-webview', 'ios-webview');
+-- descriptive cuts without groups only: also the magnet-page app
+SELECT DISTINCT e.session_id FROM website_event e
+WHERE e.website_id = '<website>' AND e.created_at >= '<start>' AND e.event_type = 1
+  AND e.url_path ~ '^(/[a-z]{2})?/login$' AND e.url_query ~ '(^|&)from=magnet(&|$)';
+```
+
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and
@@ -448,6 +543,7 @@ session, not on every event:
 | `ft_medium` | `utm_medium`, or empty |
 | `ft_path` | the landing path, an info hash written as `:hash` (`/ru/:hash`), a gift link as `/gift` (`/ru/gift`) |
 | `ft_day` | the day it was recorded, `YYYY-MM-DD` |
+| `nx_bucket` | the next-steps split bucket, an integer from 0 (`window._nxBucket`, rendered by `layouts/main.html`); absent when the page has none (`-1`: no session id). Sent with the layout's identify on every full page load (`sessionData`); the post-auth identify omits it and the upsert keeps it |
 
 Why: a visitor who finds Webtor in search, leaves and comes back directly to
 pay shows up as "direct" in the paying session. The first touch keeps the
@@ -473,6 +569,75 @@ Limits:
   first touch.
 - Nothing is recorded when the analytics chunk does not load (blocked,
   `umami.disabled`).
+
+## Next-steps control group
+
+A share of browsers gets today's "what next" surfaces instead of the new ones,
+so the new ones can be measured against something. Everything below is about
+how a browser lands in a group and how the group travels into the data.
+
+**The unit is the browser.** The bucket is computed from the gin session id
+(`sid`), which survives sign-in: a visitor who signs in does not jump from one
+group to the other. A person on two devices can be in different groups. What
+is offered follows the browser; what a reward state is follows the account.
+
+**The bucket** is `nextstep.Bucket(sid)`: the first 7 hex digits of
+`md5("nextstep-v1:" + sid)` as a number, modulo 100; `-1` without a session id.
+It cannot be recomputed from Umami, which keeps a UUID v5 of the session, so it
+is sent as data (below). The salt is this experiment's own: winback splits by
+`user_id`, unsalted, so the two stay independent.
+
+**The share and the gate.** A browser is in control when its bucket is below
+the share in force. Flags (`serve`): `NEXT_STEP_CONTROL_PCT` (0-100, default 0,
+0 is off), `NEXT_STEP_CONTROL_PCT_AFTER` and `NEXT_STEP_CONTROL_SWITCH_AT`
+(RFC 3339): from that moment the share is the `_AFTER` one. The share only goes
+down: an `_AFTER` above `NEXT_STEP_CONTROL_PCT`, or a date that is not RFC 3339,
+refuses the start. The switch is by the clock and needs no deploy. The
+control exists only where it can be measured: Umami fully configured
+(`USE_UMAMI`, `UMAMI_WEBSITE_ID`, `UMAMI_HOST_URL`) and sessions in Redis.
+Otherwise nobody is in control, and one Info line at start says why:
+`next steps control is off` with `missing`. With it on, the line is
+`next steps control` with `pct` (and `pct_after`, `switch_at`). The bucket
+itself is counted whenever there is a `sid`, whatever the gate and the share.
+
+**Where the bucket and the arm go.**
+
+| where | what |
+|---|---|
+| Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent with the layout's identify on every full page load, kept by the upsert |
+| log line `trial shortlink` | `nx_bucket` |
+| `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
+| a "what next" surface in the browser | `window._nxArm`; the events do not carry it yet |
+
+**How to branch.** The arm of a request is in its context, never recomputed.
+
+| in | write |
+|---|---|
+| Go | `nextstep.FromContext(c.Request.Context()).Arm == nextstep.ArmControl` (a `*gin.Context` is read through its request too) |
+| a template | `eq .Arm "control"`, or `eq $.Ctx.Arm "control"` inside a partial |
+| JS | `window._nxArm === "control"` |
+
+Every new "what next" surface keeps its control branch in the code, in a test
+with `Arm = "control"` (`nextstep.WithAssignment` builds such a request) and in
+the strings of all 12 locales; the old keys stay as they are, and nobody edits
+them.
+
+**Analysis.** The main metric is by the bucket from session data (intention to
+treat), not by the `arm` of the events: a browser's group is `nx_bucket` below
+the share in force on its `ft_day`. The denominator follows the WebView rule
+("Retention: impressions, sign-in sources, denominators").
+
+**Checking the split.** The first week is A/A: the groups are compared by the
+number of new browsers (chi-squared against the configured share, an alarm at
+p < 0.001) and by the share that came back. A mismatch of the new-browser
+shares (SRM) in any week is a defect: some surface in one group breaks
+`identify` or the cookie. Read nothing from the group comparison until the
+cause is found. The count of active browsers is a fair SRM check in the A/A
+week only: coming back is what the treatment changes.
+
+A browser without cookies gets a new bucket on every page, evenly into both
+groups, so it blurs the difference and does not tilt it. The weekly watch
+queries live with the experiment's records, not in this repository.
 
 ## Querying
 

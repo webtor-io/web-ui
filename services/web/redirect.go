@@ -164,3 +164,22 @@ func hostOnly(s string) string {
 	}
 	return strings.ToLower(s)
 }
+
+// SignInURL is the /login link for a template: from names the source (the
+// login page's card), returnPath is where to come back to, in lang. No way
+// back is sent for an empty path, a sign-in page (/login has its own way
+// back; /logout and /auth/ would loop), or a value over maxReturnURL (the
+// session save would fail: see maxReturnURL).
+// ponytail: returnPath is the decoded path without query, so a sign-in from
+// /<hash>?file=… returns to the torrent root, and a '#' inside a magnet name
+// is not escaped as signInReturnURL does; both are accepted ceilings.
+func SignInURL(lang, from, returnPath string) string {
+	v := url.Values{"from": {from}}
+	p, _, _ := strings.Cut(returnPath, "?")
+	if ret := i18n.LangPath(lang, returnPath); returnPath != "" &&
+		p != "/login" && p != "/logout" && !strings.HasPrefix(p, "/auth/") &&
+		len(ret) <= maxReturnURL {
+		v.Set("return-url", ret)
+	}
+	return i18n.LangPath(lang, "/login") + "?" + v.Encode()
+}

@@ -127,3 +127,15 @@ func callPositions(t *testing.T, file, fn string) map[string]token.Pos {
 	}
 	return pos
 }
+
+// The bucket is read from the session's id: mounted before the session
+// middleware, every new browser's first page has none. Right after it, ahead
+// of everything that renders a page.
+func TestNextStepControlComesRightAfterTheSession(t *testing.T) {
+	pos := callPositions(t, "serve.go", "serve")
+	mw := pos["nsc.Middleware"]
+	if mw == 0 || mw < pos["sess.RegisterHandler"] || mw > pos["a.RegisterHandler"] {
+		t.Errorf("nsc.Middleware at %v; want after sess.RegisterHandler (%v), before a.RegisterHandler (%v)",
+			mw, pos["sess.RegisterHandler"], pos["a.RegisterHandler"])
+	}
+}

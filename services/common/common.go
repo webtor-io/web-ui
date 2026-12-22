@@ -677,3 +677,17 @@ func EscapePath(path string) string {
 	}
 	return strings.Join(parts, "/")
 }
+
+// Session store flags: the Redis behind the session cookie. Registered by
+// handlers/session; kept here so other packages can ask whether it is set.
+const (
+	SessionRedisHostFlag = "session-redis-host"
+	SessionRedisPortFlag = "session-redis-port"
+	SessionRedisPassFlag = "session-redis-pass"
+)
+
+// SessionRedisConfigured answers whether sessions live in Redis -- the one
+// condition that also picks the Redis store in handlers/session.
+func SessionRedisConfigured(c *cli.Context) bool {
+	return c.String(SessionRedisHostFlag) != "" && c.Int(SessionRedisPortFlag) != 0
+}

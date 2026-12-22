@@ -119,7 +119,7 @@
         <div class="wt-page-card-row">
             <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-action="replay">{{ t $.Lang "home.demo.endReplay" }}</button>
             {{- if not ($.User | hasAuth) }}
-            <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
+            <a href="{{ langPath $.Lang "/login" }}?from=demo-end&return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
             {{- end }}
         </div>
     </template>
