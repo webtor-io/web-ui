@@ -1046,8 +1046,7 @@ const maxUniqueAICalls = 5
 //     Claude calls per resource we always skip.
 //
 // Passed as a pointer through mapMetadata → tryAIFallback. nil is the
-// "no budget tracking" signal used by non-torrent flows like
-// LookupByTitleYear (which has no pathHint and thus never runs AI).
+// "no budget tracking" signal.
 type resourceAIBudget struct {
 	failed         bool
 	uniqueCalls    int
@@ -1609,15 +1608,12 @@ func (s *Enricher) ResolveVideoRef(ctx context.Context, resourceID string, pathS
 // enrichment.
 //
 // AI fallback is NOT triggered here: this path is for non-torrent
-// identifiers and has no filename to feed Claude.
+// identifiers and has no filename to feed Claude. Nor are the precision
+// rules (nil key): they are measured on torrent files, and a recommended
+// title is a work's full name, which some of them would refuse ("<Saga>:
+// <Part>" against "<Saga>: <Part> Part One").
 func (s *Enricher) LookupByTitleYear(ctx context.Context, title string, year *int16, ct models.ContentType) (*models.VideoMetadata, error) {
-	vc := &models.VideoContent{
-		Title: title,
-		Year:  year,
-	}
-	// nil budget — LookupByTitleYear has no pathHint, so AI fallback
-	// is never triggered anyway. Pass nil to keep the call site clean.
-	return s.mapMetadata(ctx, vc, ct, false, "", "", nil, nil)
+	return s.searchAllMappers(ctx, &models.VideoContent{Title: title, Year: year}, ct, false, nil)
 }
 
 // EnsureResourceMetadata runs only the classification + parsed-name
@@ -1866,7 +1862,7 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 			return md, nil
 		}
 	}
-	md, firstErr := s.searchAllMappers(ctx, vc, t, f)
+	md, firstErr := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
 	if md != nil {
 		return md, nil
 	}
@@ -1894,7 +1890,7 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 				Title:      pt,
 				Year:       vc.Year,
 			}
-			if cmd, _ := s.searchAllMappers(ctx, candVC, t, f); cmd != nil {
+			if cmd, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc)); cmd != nil {
 				if folders.rejects(pathHint, pt, cmd) {
 					log.WithFields(log.Fields{
 						"candidate":   pt,
@@ -1988,7 +1984,10 @@ func (s *Enricher) lookupByHint(ctx context.Context, hintVideoID string, t model
 // every later mapper AND the AI fallback. The first error is surfaced
 // only when every path ultimately fails so retry semantics
 // (`enrich --force-error`) stay intact.
-func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool) (*models.VideoMetadata, error) {
+//
+// key is the torrent file's search key the precision rules judge
+// (precisionRule); nil for a title lookup that is no file's.
+func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, key *fileKey) (*models.VideoMetadata, error) {
 	// Part / episode / disc numbers harvested from filenames ("01.mp4"
 	// -> "01") are not real titles. They fuzzy-resolve to an arbitrary
 	// obscure film per year on TMDB and only pollute the query cache.
@@ -2017,6 +2016,13 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		if IsRejectableMatch(vc.Title, md.Title, md.OriginalTitle) {
 			log.WithField("mapper", m.GetName()).WithField("title", vc.Title).Info("rejected a match unrelated to a weak title")
 			continue
+		}
+		if key != nil {
+			if rule := precisionRule(newMatchCase(vc, md, m.GetName(), t, *key)); rule != "" {
+				log.WithFields(log.Fields{"mapper": m.GetName(), "title": vc.Title, "rule": rule,
+					"resolved_id": md.VideoID}).Info("rejected a match by a precision rule")
+				continue
+			}
 		}
 		// Try to upgrade through higher-priority mappers using the
 		// videoID just resolved. The most common payoff is the
@@ -2144,7 +2150,7 @@ func (s *Enricher) runCandidates(ctx context.Context, vc *models.VideoContent, t
 			Title:      cand.Title,
 			Year:       cand.Year,
 		}
-		md, _ := s.searchAllMappers(ctx, candVC, t, f)
+		md, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc))
 		if md != nil {
 			log.WithFields(log.Fields{
 				"candidate":   cand.Title,

@@ -212,7 +212,7 @@ func TestSearchAllMappers_OriginalTitle(t *testing.T) {
 		m := &fakeMapper{name: "TMDB", mapResult: &models.VideoMetadata{
 			VideoID: "tt9000500", Title: "The Coast Light", OriginalTitle: original}}
 		en := &Enricher{mappers: []MetadataMapper{m}}
-		md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Kystlys"}, models.ContentTypeMovie, false)
+		md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Kystlys"}, models.ContentTypeMovie, false, &fileKey{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -339,6 +339,74 @@ func TestTMDBMap_LowSignalRejectionStaysMiss(t *testing.T) {
 	for _, c := range fake.calls() {
 		if strings.HasPrefix(c, "/3/movie/") {
 			t.Errorf("details fetched for a low-signal rejection: %v", fake.calls())
+		}
+	}
+}
+
+// Each precision rule against matches it must reject and the nearest ones
+// it must keep. Years are 0 when unknown.
+func TestPrecisionRule(t *testing.T) {
+	movie, series := true, false
+	own := fileKey{}
+	for _, tc := range []struct {
+		name string
+		c    matchCase
+		want string
+	}{
+		{"LS: a short word, no query year", matchCase{query: "Vyr", title: "Vyr", year: 2001, movie: movie}, "LS"},
+		{"LS: digits, year 2 off", matchCase{query: "4417", queryYear: 2003, title: "4417", year: 2001, movie: movie}, "LS"},
+		{"LS: the year confirms", matchCase{query: "Vyr", queryYear: 2002, title: "Vyr", year: 2001, movie: movie}, ""},
+		{"LS: a series is left alone", matchCase{query: "Vyr", title: "Vyr", year: 2001, movie: series}, ""},
+		{"LS: a non-Latin match is out of scope", matchCase{query: "Vyr", title: "Выр", year: 2001, movie: movie}, ""},
+		{"LS: two words are not low-signal", matchCase{query: "Vyr Qelto", title: "Vyr Qelto", year: 2001, movie: movie}, ""},
+	} {
+		tc.c.key = own
+		if got := precisionRule(tc.c); got != tc.want {
+			t.Errorf("%s: rule %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A match a precision rule rejects is a miss for that mapper only: the
+// chain goes on to the next one.
+func TestSearchAllMappers_PrecisionRuleContinuesChain(t *testing.T) {
+	y2001, y2015 := int16(2001), int16(2015)
+	tm := &fakeMapper{name: "TMDB", mapResult: &models.VideoMetadata{VideoID: "tt9000601", Title: "Vyr", Year: &y2001}}
+	kpu := &fakeMapper{name: "Kinopoisk Unofficial", mapResult: &models.VideoMetadata{VideoID: "tt9000602", Title: "Vyr", Year: &y2015}}
+	en := &Enricher{mappers: []MetadataMapper{tm, kpu}}
+	md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Vyr", Year: &y2015}, models.ContentTypeMovie, false, &fileKey{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md == nil || md.VideoID != "tt9000602" {
+		t.Fatalf("got %+v, want the second mapper's match", md)
+	}
+}
+
+// The precision rules judge a torrent file's keys only. A title lookup
+// (LookupByTitleYear, the LLM recommendation titles) keeps a match each
+// rule rejects for a file's own title.
+func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
+	y2001 := int16(2001)
+	for _, tc := range []struct {
+		rule   string
+		mapper string
+		query  string
+		year   *int16
+		md     models.VideoMetadata
+	}{
+		{"LS", "TMDB", "Vyr", nil, models.VideoMetadata{VideoID: "tt9000611", Title: "Vyr", Year: &y2001}},
+	} {
+		md := tc.md
+		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: tc.mapper, mapResult: &md}}}
+		ctx := context.Background()
+		got, err := en.LookupByTitleYear(ctx, tc.query, tc.year, models.ContentTypeMovie)
+		if err != nil || got == nil || got.VideoID != md.VideoID {
+			t.Errorf("%s: LookupByTitleYear = %+v, %v; want the match", tc.rule, got, err)
+		}
+		vc := &models.VideoContent{Title: tc.query, Year: tc.year}
+		if got, _ := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", "", nil, nil); got != nil {
+			t.Errorf("%s: a file's own title took %+v, want the rule to reject it", tc.rule, got)
 		}
 	}
 }

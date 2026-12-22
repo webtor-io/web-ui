@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/tmdb"
 )
 
@@ -316,4 +317,80 @@ func squashTitle(s string) string {
 		toks = titleTokens(s)
 	}
 	return foldLetters.Replace(strings.Join(toks, ""))
+}
+
+// Precision rules (2026-12-22). The owner's rule for matching a torrent
+// file: cut false matches as far as possible, the AI fallback picks up the
+// rest at the end. Each rule rejects one mapper's match for a search key of
+// a torrent file; searchAllMappers then asks the next mapper, mapMetadata
+// the next key and the AI, as for any miss. A title lookup that is no
+// file's (LookupByTitleYear: LLM recommendation titles) is not judged by
+// them. Numbers are a 1/64 slice of prod links ×64, labelled by two judges
+// who were not independent; see docs/ai_enrichment.md, "Precision first".
+
+// fileKey marks a search key of a torrent file. borrowed: the key is not
+// the file's own title but a folder title on its path or an AI candidate.
+// episode: the file's stored parse (Metadata, after
+// dropSharedFolderEpisodes and numberSiblings) has an episode number.
+type fileKey struct {
+	borrowed bool
+	episode  bool
+}
+
+// borrowedKey is the key a file lends to a folder title or an AI candidate.
+func borrowedKey(file *models.VideoContent) *fileKey {
+	return &fileKey{borrowed: true, episode: file.Metadata["episode"] != nil}
+}
+
+// matchCase is what a precision rule reads: the search key, the mapper's
+// match and the key's origin. Years are 0 when unknown.
+type matchCase struct {
+	query, title, original string
+	queryYear, year        int
+	mapper                 string
+	movie                  bool
+	key                    fileKey
+}
+
+func newMatchCase(vc *models.VideoContent, md *models.VideoMetadata, mapper string, t models.ContentType, key fileKey) matchCase {
+	year := func(y *int16) int {
+		if y == nil {
+			return 0
+		}
+		return int(*y)
+	}
+	return matchCase{query: vc.Title, title: md.Title, original: md.OriginalTitle, queryYear: year(vc.Year),
+		year: year(md.Year), mapper: mapper, movie: t == models.ContentTypeMovie, key: key}
+}
+
+// yearConfirms: both years known and at most 1 apart.
+func (c matchCase) yearConfirms() bool {
+	d := c.queryYear - c.year
+	return c.queryYear > 0 && c.year > 0 && d >= -1 && d <= 1
+}
+
+var precisionRules = []struct {
+	id      string
+	rejects func(c matchCase) bool
+}{
+	// LS: a low-signal Latin query ("4417", "Vyr", a code) for a movie needs
+	// its year to confirm the match; equality alone (acceptableTitleMatch)
+	// let one short word or number take whatever film carries it. Removes
+	// ~19k false prod links, 0 legit seen. A series is left alone: 5 legit
+	// series pairs (short titles of SxxExx packs) would have gone.
+	{"LS", func(c matchCase) bool {
+		return c.movie && isLowSignalQuery(c.query) && !hasNonLatinLetter(c.query) &&
+			!hasNonLatinLetter(c.title) && !c.yearConfirms()
+	}},
+}
+
+// precisionRule returns the id of the first precision rule that rejects
+// the match, or "".
+func precisionRule(c matchCase) string {
+	for _, r := range precisionRules {
+		if r.rejects(c) {
+			return r.id
+		}
+	}
+	return ""
 }
