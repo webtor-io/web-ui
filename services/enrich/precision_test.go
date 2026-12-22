@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/urfave/cli"
@@ -33,7 +34,7 @@ func TestPrecisionEPy_BorrowedKeys(t *testing.T) {
 			meta["episode"] = float64(5) // as read back from the stored JSON
 		}
 		vc := &models.VideoContent{Title: "Quiet Ferry", Metadata: meta}
-		folder, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", "", nil, nil)
+		folder, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,15 +56,33 @@ func TestPrecisionEPy_BorrowedKeys(t *testing.T) {
 // the video id linked to each movie path and to "series" ("" unlinked).
 func enrichFixture(t *testing.T, files map[string][]string, mappers ...MetadataMapper) func(id, hint string) map[string]string {
 	t.Helper()
+	enrich, _ := enrichFixtureLookup(t, files, func(w http.ResponseWriter, id string) {
+		t.Errorf("unexpected lookup of %s", id)
+	}, mappers...)
+	return enrich
+}
+
+// enrichFixtureLookup is enrichFixture with an answer to GET /resource/<id>
+// and the Enricher itself. A .nfo path is a sidecar, the rest are videos.
+func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w http.ResponseWriter, id string), mappers ...MetadataMapper) (func(id, hint string) map[string]string, *Enricher) {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for id, paths := range files {
+			if r.URL.Path == "/resource/"+id {
+				lookup(w, id)
+				return
+			}
 			if r.URL.Path != "/resource/"+id+"/list" {
 				continue
 			}
 			resp := ra.ListResponse{Count: len(paths)}
 			for i, p := range paths {
+				mf := ra.Video
+				if strings.HasSuffix(p, ".nfo") {
+					mf = ra.Unknown
+				}
 				resp.Items = append(resp.Items, ra.ListItem{Type: ra.ListTypeFile, Index: i, PathStr: p,
-					MediaFormat: ra.Video, Size: 1 << 30})
+					MediaFormat: mf, Size: 1 << 30})
 			}
 			b, _ := json.Marshal(resp)
 			_, _ = w.Write(b)
@@ -109,7 +128,7 @@ func enrichFixture(t *testing.T, files map[string][]string, mappers ...MetadataM
 			got[r.Path] = r.VideoID
 		}
 		return got
-	}
+	}, e
 }
 
 // EPy reads the episode the file is stored with, after
@@ -125,12 +144,12 @@ func TestEnrichPrecisionEPy_StoredParse(t *testing.T) {
 		sharedID: {
 			"/Harbour Archive/Saltmarrow Tide/Episode 5/Quiet Ferry.mkv",
 			"/Harbour Archive/Saltmarrow Tide/Episode 5/Lamps of Gullhaven.mkv",
-			"/Harbour Archive/Brine Flats Walk.mkv",
+			"/Harbour Archive/Brine Flats Walk WEB-DL.mkv",
 		},
 		ownID: {
 			"/Harbour Archive/Saltmarrow Tide/Episode 5/Quiet Ferry.mkv",
-			"/Harbour Archive/Saltmarrow Tide/Lamps of Gullhaven.mkv",
-			"/Harbour Archive/Brine Flats Walk.mkv",
+			"/Harbour Archive/Saltmarrow Tide/Lamps of Gullhaven WEB-DL.mkv",
+			"/Harbour Archive/Brine Flats Walk WEB-DL.mkv",
 		},
 	}
 	y2001 := int16(2001)
@@ -165,8 +184,8 @@ func TestEnrichPrecisionH_HintForOneWork(t *testing.T) {
 		hint     = "tt9000631"
 	)
 	files := map[string][]string{
-		packID: {"/Harbour Shorts/Quiet Ferry.mkv", "/Harbour Shorts/Lamps of Gullhaven.mkv",
-			"/Harbour Shorts/Brine Flats Walk.mkv"},
+		packID: {"/Harbour Shorts WEB-DL/Quiet Ferry.mkv", "/Harbour Shorts WEB-DL/Lamps of Gullhaven.mkv",
+			"/Harbour Shorts WEB-DL/Brine Flats Walk.mkv"},
 		singleID: {"/Quiet Ferry (2001)/Quiet Ferry (2001).mkv"},
 		seriesID: {"/Saltmarrow Tide S01/Saltmarrow Tide S01E01.mkv", "/Saltmarrow Tide S01/Saltmarrow Tide S01E02.mkv",
 			"/Saltmarrow Tide S01/Saltmarrow Tide S01E03.mkv"},

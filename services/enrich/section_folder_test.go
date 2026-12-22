@@ -113,9 +113,9 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 	release := "/The Harbour Clerk (2010) (1080p BluRay x265)/Featurettes/"
 	files := map[string][]string{
 		sectionID: {
-			"/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4",
-			"/Evening Talks/Saltmarrow/Mapping the Brine Flats.mp4",
-			"/Evening Talks/Saltmarrow/Ferries After Midnight.mp4",
+			"/Evening Talks WEB-DL/Saltmarrow/How Estuaries Breathe.mp4",
+			"/Evening Talks WEB-DL/Saltmarrow/Mapping the Brine Flats.mp4",
+			"/Evening Talks WEB-DL/Saltmarrow/Ferries After Midnight.mp4",
 		},
 		releaseID: {
 			release + "Building the Quay.mkv",
@@ -125,17 +125,17 @@ func TestEnrichSectionFolderMatch(t *testing.T) {
 		// Two works under the folder: an unreadable name does not count,
 		// nor does the sibling folder that only starts with its name.
 		twoID: {
-			"/Evening Talks/Saltmarrow/How Estuaries Breathe.mp4",
-			"/Evening Talks/Saltmarrow/Mapping the Brine Flats.mp4",
-			"/Evening Talks/Saltmarrow/DSC 0042.mp4",
-			"/Evening Talks/Saltmarrowfen/Lamps of Gullhaven.mp4",
+			"/Evening Talks WEB-DL/Saltmarrow/How Estuaries Breathe.mp4",
+			"/Evening Talks WEB-DL/Saltmarrow/Mapping the Brine Flats.mp4",
+			"/Evening Talks WEB-DL/Saltmarrow/DSC 0042.mp4",
+			"/Evening Talks WEB-DL/Saltmarrowfen/Lamps of Gullhaven.mp4",
 		},
 		// A refused section folder hands over to the next candidate:
 		// the dated release folder deeper on the third file's path.
 		nextID: {
-			"/Saltmarrow/How Estuaries Breathe.mp4",
-			"/Saltmarrow/Mapping the Brine Flats.mp4",
-			"/Saltmarrow/The Harbour Clerk (2010)/Making the Harbour Fog.mkv",
+			"/Saltmarrow WEB-DL/How Estuaries Breathe.mp4",
+			"/Saltmarrow WEB-DL/Mapping the Brine Flats.mp4",
+			"/Saltmarrow WEB-DL/The Harbour Clerk (2010)/Making the Harbour Fog.mkv",
 		},
 		// Prod shape: "strange10" parses as the title "strang" and
 		// episode 10. Every file took the episode, so none was counted as

@@ -432,7 +432,7 @@ func TestMapMetadata_RefusalIsNoMapperError(t *testing.T) {
 		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: "TMDB", mapResult: tc.tmdb},
 			&fakeMapper{name: omdbName, mapErr: quota}, &fakeMapper{name: kpuName}}}
 		vc := &models.VideoContent{Title: "The Harbour Clerk", Year: &y2010}
-		md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil, nil)
+		md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if md != nil || (err != nil) != tc.wantErr {
 			t.Errorf("%s: got %+v, %v; want no match, error %v", tc.name, md, err, tc.wantErr)
 		}
@@ -464,7 +464,7 @@ func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
 			t.Errorf("%s: LookupByTitleYear = %+v, %v; want the match", tc.rule, got, err)
 		}
 		vc := &models.VideoContent{Title: tc.query, Year: tc.year}
-		if got, _ := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", "", nil, nil); got != nil {
+		if got, _ := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{}); got != nil {
 			t.Errorf("%s: a file's own title took %+v, want the rule to reject it", tc.rule, got)
 		}
 	}

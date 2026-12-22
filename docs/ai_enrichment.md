@@ -13,12 +13,15 @@ The AI enrichment fallback asks the configured AI provider (Anthropic or OpenAI)
 ## Pipeline
 
 ```
-mapMetadata(title, year, ct, pathHint)
+mapMetadata(title, year, ct, filePath)
+  → hint video id (the title the visitor opened)  ── hit ─→ done
+  → adult / sport / course torrent, or no film sign in filePath ─→ nil (not searched)
   → TMDB.Map      (parsed title + year)           ── hit ─→ done
   → OMDB.Map      (parsed title + year)           ── hit ─→ done   ← errors logged + skipped
   → KPU.Map       (parsed title + year)           ── hit ─→ done
+  → path titles (each folder's title) through the same mappers  ── hit ─→ done
   → tryAIFallback(pathHint, parsed title, year, ct)
-        → isAdultPath(pathHint) ── true ─→ nil (no AI call, no cache write)
+        → upload or private torrent ─→ nil (no AI call, no cache read or write)
         → AIResolver.SuggestCandidates → []TitleCandidate{title, year, language}
         → for each candidate:
               for each mapper (TMDB, OMDB, KPU):
@@ -28,6 +31,17 @@ mapMetadata(title, year, ct, pathHint)
 ```
 
 For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Show.Name.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Show.Name.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
+
+## What is searched at all
+
+Two local rules decide, before any request, whether a row of a torrent is searched by title: by its own key, by its folder titles and by the AI (2026-12-22). They hold for the torrent path only (`enrichMediaInfo` → `mapMetadata`), not for `LookupByTitleYear` / `LookupByVideoID`.
+
+- **Resource gate.** When the torrent as a whole is adult or sport (the `resource_metadata` answer: any video, sample or sidecar with a marker) or any of its videos is a course, no row is searched. The gates used to look at one row's path, and 904 of 7,527 AI calls in 15 days (12%) were for torrents `resource_metadata` itself flagged adult: the marker was in another file.
+- **Film signs** (`hasFilmSigns`). A row is searched only when some segment of its file's path (a series: of its first episode's), parsed on its own, has a year, a season, an episode or a release source (BDRip, WEB-DL), and no segment has a date (`23.08.22`, a dated clip). A resolution or a codec is no sign.
+
+Measured on 1,057 labelled prod links of all types, weighted: precision 89.1% before, 95.7% with both rules, 94% of the right links kept. The 204 links whose playback duration is known agree: the cut ones matched the film's runtime 2 times of 12.
+
+A hint is not subject to either rule: the visitor named the work. A refused row is an ordinary miss: it stays without metadata, the resource ends `Done`, and one Info line per resource (`no title search: …`) says why. Known cost: a dated release of a daily show (`<Show> 2026-03-01 …`) is refused with the dated clips. Links stored before the rules go when their resource is enriched again.
 
 ## Weak-title and fuzzy-match guards
 
@@ -129,13 +143,17 @@ Not done yet:
 - The extra lookups. A refused match sends its key on to OMDB and Kinopoisk, which TMDB's match used to spare; the cost to their daily quotas is not measured. A spent Kinopoisk quota is a silent miss, so it can starve Kinopoisk-only matches of other resources.
 - Labelling by a person. Both label rounds were by one model; the holdout saw the rule ids.
 
+## AI privacy
+
+An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider; the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, so nothing is asked without a resolver or when a mapper hits. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
+
 ## Adult-content prefilter
 
 Adult releases (porn studio sites, JAV codes, explicit keywords, Chinese uncensored markers, Russian explicit verbs) are never enrichable through TMDB/OMDB/KPU and were filling the `ai_enrich.query` negative cache with ~30% pure waste (2026-05-11 telemetry: 693 of 2333 cache rows match by `parsed_title` alone, with the full-path Go-side check catching more).
 
-`enrich.isAdultPath` re-runs the torrent-name parser over each path segment and short-circuits `tryAIFallback` when `TorrentInfo.Porn` fires on any segment. This skips **both** the Claude call **and** the `ai_enrich.query` write — the cache stays clean, and a re-run on the same path is just a microsecond-scale regex pass.
+The resource gate (`resourceRun.noSearch`, "What is searched at all" above) stops them when `TorrentInfo.Adult` fires on any path segment of any file of the torrent. This skips the mappers, the Claude call **and** the `ai_enrich.query` write.
 
-The `Porn` flag is set by patterns in `services/parse_torrent_name/main.go`:
+The `Adult` flag is set by patterns in `services/parse_torrent_name/main.go`:
 - Adult studios / sites (Blacked, Brazzers, MyLF, OnlyFans, Manyvids, Hegre, JulesJordan, NubilesPorn, Stickam, Voyeur-russian, etc.)
 - Explicit English keywords (porn, hentai, gangbang, stepmom/sis, creampie, hotwife, gloryhole, etc.)
 - JAV studio code + numeric serial (`ABP-123`, `IPVR-00265`, `FC2PPV-1311003`, `SSIS-xxx`)
@@ -157,7 +175,7 @@ A single `enrichMediaInfo` call can iterate dozens of files (`MovieMultiple` pac
 `resourceAIBudget` is a one-shot exhaustion flag scoped to the enrichMediaInfo run:
 
 - Created once, shared by the movies loop AND the series block.
-- Threaded through `mapMetadata` → `tryAIFallback`.
+- Lives in `resourceRun`, what the rows of one run share.
 - `tryAIFallback` checks `budget.available()` at entry and short-circuits when exhausted.
 - A successful AI hit returns early and never reaches the exhaustion branch (so legitimate multi-resolve packs still get full AI on each file).
 - A miss — empty candidates OR candidates that produced no mapper hit — calls `markExhausted()` so all subsequent files in the same resource skip AI.

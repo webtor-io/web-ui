@@ -9,6 +9,10 @@ import (
 	"github.com/webtor-io/web-ui/models"
 )
 
+// filmPath is a path with a film sign, for tests of what comes after
+// hasFilmSigns.
+const filmPath = "/Release.WEB-DL.mkv"
+
 // titleAwareMapper returns metadata keyed on the VideoContent.Title
 // it's asked about. Used by TestMapMetadata_PathTitleFallback to
 // verify that mapMetadata walks each parser-harvested path-segment
@@ -67,7 +71,7 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 			},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", "", nil, nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", filmPath, &resourceRun{})
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -76,40 +80,6 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 	}
 	if md.Title != "Nerds and Knaves" {
 		t.Errorf("Title = %q, want %q", md.Title, "Nerds and Knaves")
-	}
-}
-
-// TestMapMetadata_PathTitleAdultGate locks in the safety net that
-// adult-flagged paths skip the path-title fallback. Without the gate,
-// short site-tokens like "FC2" / "SLR" / "Brazzers" can accidentally
-// hit obscure same-name films in TMDB and stamp wrong metadata onto
-// an adult torrent (observed in prod 2026-05-13: candidate=FC2 →
-// tmdb24376, a 2007 Japanese film unrelated to the JAV resource).
-func TestMapMetadata_PathTitleAdultGate(t *testing.T) {
-	mapper := &titleAwareMapper{
-		name: "TMDB",
-		byT: map[string]*models.VideoMetadata{
-			"FC2":  {VideoID: "tmdb24376", Title: "FC2"},
-			"PPV":  {VideoID: "tmdbXXXX", Title: "Some other film"},
-			"Test": {VideoID: "tmdbYYYY", Title: "Test"},
-		},
-	}
-	en := &Enricher{mappers: []MetadataMapper{mapper}}
-	vc := &models.VideoContent{
-		Title: "nonexistent",
-		Metadata: map[string]any{
-			"path_titles": []interface{}{"FC2", "PPV", "Test"},
-		},
-	}
-	// Adult-flagged path — must NOT resolve via path-title candidates.
-	// "Brazzers" is in the adult-studio alternation so isAdultPath
-	// unambiguously fires on the path segment.
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/Brazzers/some-scene.mp4", nil, nil)
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
-	if md != nil {
-		t.Fatalf("expected nil (path-title fallback gated by Adult); got %+v", md)
 	}
 }
 
@@ -132,7 +102,7 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 			"path_titles": []interface{}{"D", "Drama"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/some/path.mkv", nil, nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -169,7 +139,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", p, nil, nil)
+		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -225,7 +195,7 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 			"path_titles": []interface{}{"Some Other", "Meridian 13"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil, nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -710,37 +680,6 @@ func TestDropSharedFolderEpisodes(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// seriesAIPathHint — the AI/path-title skip gate in mapMetadata only
-// sees pathHint. For series that used to be the torrent ROOT alone, so
-// a clean root over a flagged episode folder ("Murrsuit/drunk furs
-// trying to make porn - season 1/…") slipped past every skip check and
-// still spent a Claude call (skiplist-weekly 2026-08-17..09-07).
-func TestSeriesAIPathHint(t *testing.T) {
-	cases := []struct {
-		path string
-		want string
-	}{
-		// Clean series: root folder only, as before.
-		{"Stand.Up.S13.Complete/01 - haunt in inn.mkv", "Stand.Up.S13.Complete"},
-		{"/Stand.Up.S13.Complete/S01/01.mkv", "Stand.Up.S13.Complete"},
-		// Single-file series: nothing to cut.
-		{"Some.Show.S01E01.mkv", "Some.Show.S01E01.mkv"},
-		// Marker below the root: keep the full path so the gate sees it.
-		{"Murrsuit/drunk furs trying to make porn - season 1/ep01.mp4", "Murrsuit/drunk furs trying to make porn - season 1/ep01.mp4"},
-		{"Packs/Premier League 2026 S01/E01.mkv", "Packs/Premier League 2026 S01/E01.mkv"},
-		{"Misc/Udemy - Go Bootcamp S01/01.mp4", "Misc/Udemy - Go Bootcamp S01/01.mp4"},
-		// Marker in the root: still the full path — one rule ("flagged
-		// anywhere → full path"), and a flagged hint never reaches Claude.
-		{"Brazzers.S01/e01.mp4", "Brazzers.S01/e01.mp4"},
-		{"", ""},
-	}
-	for _, c := range cases {
-		if got := seriesAIPathHint(c.path); got != c.want {
-			t.Errorf("seriesAIPathHint(%q) = %q, want %q", c.path, got, c.want)
-		}
 	}
 }
 
