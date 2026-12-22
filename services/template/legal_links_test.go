@@ -119,7 +119,7 @@ func TestPrivacySaysClipPicture(t *testing.T) {
 	if strings.Contains(off, "a post without one gets a frame") {
 		t.Error("links off: privacy speaks of a post's picture")
 	}
-	if !strings.Contains(on, "Last updated: December 13, 2026") {
+	if !strings.Contains(on, "Last updated: December 22, 2026") {
 		t.Error("privacy's Last updated is not the release day")
 	}
 }
