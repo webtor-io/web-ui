@@ -51,13 +51,13 @@ func loginCardFor(from string) *LoginCard {
 			FeatureKeys: []string{
 				"vault.signInCard.feature1",
 				"vault.signInCard.feature2",
-				"vault.signInCard.feature3",
+				"vault.signInCard.feature3Next",
 				"vault.signInCard.feature4",
 			},
 		}
 	case "library":
 		return &LoginCard{
-			NoteKey:  "auth.login.libraryNote",
+			NoteKey:  "auth.login.libraryNoteNext",
 			IntroKey: "library.signInCard.intro",
 			FeatureKeys: []string{
 				"library.signInCard.feature1",

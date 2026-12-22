@@ -173,6 +173,7 @@
     "auth.login.title": "Connexion",
     "auth.login.subtitle": "Choisissez une méthode pour accéder à votre compte",
     "auth.login.libraryNote": "L'authentification est requise pour accéder à votre bibliothèque.",
+    "auth.login.libraryNoteNext": "Une fois connecté, vous retrouverez votre bibliothèque sur tous vos appareils.",
     "auth.login.stremioNote": "L'authentification est requise pour accéder à l'addon Stremio.",
     "auth.login.vaultNote": "L'authentification est requise pour enregistrer des torrents dans Vault.",
     "auth.login.discoverNote": "L'authentification est requise pour accéder à Discover.",
@@ -2237,6 +2238,7 @@
     "vault.signInCard.feature1": "sauvegarder des torrents sur la durée,",
     "vault.signInCard.feature2": "regarder du contenu sans attendre les seeders,",
     "vault.signInCard.feature3": "soutenir les torrents voulus avec des points,",
+    "vault.signInCard.feature3Next": "garder disponibles les torrents dont vous avez besoin,",
     "vault.signInCard.feature4": "garantir l'accès à vos fichiers.",
     "discover.allAddonsDown": "Addons indisponibles",
     "discover.addonsPartialDown": "%v addons sur %v indisponibles",
@@ -2713,6 +2715,18 @@
     "library.collections.err.edge": "Le nom d'une collection ne peut pas commencer par un point ni se terminer par un point ou une espace.",
     "library.collections.err.limit": "Vous avez 100 collections, le maximum. Supprimez-en une pour en créer une autre.",
     "library.collections.err.taken": "Une autre collection porte déjà ce nom.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent n'est que dans ce navigateur",
+        "many": "{{.Count}} torrents ne sont que dans ce navigateur",
+        "other": "{{.Count}} torrents ne sont que dans ce navigateur"
+    },
+    "guestLibrary.banner.text": "Tant que vous n'êtes pas connecté, la bibliothèque reste dans ce navigateur et peut disparaître : vos autres appareils ne l'ont pas, et effacer les données du navigateur la supprime. Connectez-vous : elle passera dans votre compte, avec l'endroit où vous vous étiez arrêté, et s'ouvrira sur n'importe quel appareil.",
+    "guestLibrary.banner.compact": "Tant que vous n'êtes pas connecté, cette bibliothèque n'existe que dans ce navigateur et peut disparaître.",
+    "guestLibrary.merged": {
+        "one": "C'est fait : {{.Count}} torrent de ce navigateur est maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté.",
+        "many": "C'est fait : {{.Count}} torrents de ce navigateur sont maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté.",
+        "other": "C'est fait : {{.Count}} torrents de ce navigateur sont maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté."
+    },
     "toast.addedToCollection": "Ajouté à la collection",
     "toast.removedFromCollection": "Retiré de la collection",
     "gift.announce.weeks": {

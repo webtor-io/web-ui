@@ -173,6 +173,7 @@
     "auth.login.title": "Accedi",
     "auth.login.subtitle": "Scegli un metodo per accedere al tuo account",
     "auth.login.libraryNote": "È necessario autenticarsi per accedere alla libreria.",
+    "auth.login.libraryNoteNext": "Dopo l'accesso avrai la libreria su tutti i tuoi dispositivi.",
     "auth.login.stremioNote": "È necessario autenticarsi per accedere all'addon Stremio.",
     "auth.login.vaultNote": "È necessario autenticarsi per salvare torrent in Vault.",
     "auth.login.discoverNote": "È necessario autenticarsi per accedere a Discover.",
@@ -2237,6 +2238,7 @@
     "vault.signInCard.feature1": "salvare i torrent a lungo,",
     "vault.signInCard.feature2": "guardare contenuti senza aspettare i seeder,",
     "vault.signInCard.feature3": "sostenere i torrent che ti interessano con dei punti,",
+    "vault.signInCard.feature3Next": "mantenere disponibili i torrent che ti servono,",
     "vault.signInCard.feature4": "avere accesso garantito ai file.",
     "discover.allAddonsDown": "Addon non disponibili",
     "discover.addonsPartialDown": "%v di %v addon non disponibili",
@@ -2713,6 +2715,18 @@
     "library.collections.err.edge": "Il nome di una raccolta non può iniziare con un punto né finire con un punto o uno spazio.",
     "library.collections.err.limit": "Hai già 100 raccolte, il massimo. Eliminane una per crearne un'altra.",
     "library.collections.err.taken": "Un'altra raccolta ha già questo nome.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent è solo in questo browser",
+        "many": "{{.Count}} torrent sono solo in questo browser",
+        "other": "{{.Count}} torrent sono solo in questo browser"
+    },
+    "guestLibrary.banner.text": "Finché non accedi, la libreria resta in questo browser e può andare persa: gli altri tuoi dispositivi non ce l'hanno e, se cancelli i dati del browser, sparisce. Accedi e passerà nel tuo account, insieme al punto in cui ti sei interrotto, e si aprirà su qualsiasi dispositivo.",
+    "guestLibrary.banner.compact": "Finché non accedi, questa libreria è solo in questo browser e può andare persa.",
+    "guestLibrary.merged": {
+        "one": "Fatto: {{.Count}} torrent di questo browser ora è nel tuo account, insieme al punto in cui ti sei interrotto.",
+        "many": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui ti sei interrotto.",
+        "other": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui ti sei interrotto."
+    },
     "toast.addedToCollection": "Aggiunto alla raccolta",
     "toast.removedFromCollection": "Tolto dalla raccolta",
     "gift.announce.weeks": {

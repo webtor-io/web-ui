@@ -173,6 +173,7 @@
     "auth.login.title": "Giriş yap",
     "auth.login.subtitle": "Hesabına erişmek için bir yöntem seç",
     "auth.login.libraryNote": "Kütüphaneye erişim için yetkilendirme gerekli.",
+    "auth.login.libraryNoteNext": "Giriş yaptıktan sonra kütüphanen tüm cihazlarında olur.",
     "auth.login.stremioNote": "Stremio addon'una erişim için yetkilendirme gerekli.",
     "auth.login.vaultNote": "Torrentleri Vault'a kaydetmek için yetkilendirme gerekli.",
     "auth.login.discoverNote": "Discover'a erişmek için yetkilendirme gerekli.",
@@ -2233,6 +2234,7 @@
     "vault.signInCard.feature1": "torrentleri uzun süre kaydet,",
     "vault.signInCard.feature2": "seederları beklemeden içerik izle,",
     "vault.signInCard.feature3": "ihtiyaç duyulan torrentleri puanlarla destekle,",
+    "vault.signInCard.feature3Next": "ihtiyaç duyduğun torrentleri erişilebilir tut,",
     "vault.signInCard.feature4": "dosyalara garantili erişime sahip ol.",
     "discover.allAddonsDown": "Eklentiler kullanılamıyor",
     "discover.addonsPartialDown": "%v / %v eklenti kullanılamıyor",
@@ -2703,6 +2705,16 @@
     "library.collections.err.edge": "Koleksiyon adı noktayla başlayamaz, nokta ya da boşlukla bitemez.",
     "library.collections.err.limit": "100 koleksiyonun var, bu en fazlası. Yenisini oluşturmak için birini sil.",
     "library.collections.err.taken": "Bu adda başka bir koleksiyon zaten var.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent yalnızca bu tarayıcıda",
+        "other": "{{.Count}} torrent yalnızca bu tarayıcıda"
+    },
+    "guestLibrary.banner.text": "Giriş yapana kadar kütüphane bu tarayıcıda saklanır ve kaybolabilir: diğer cihazlarında yoktur, tarayıcı verilerini temizlersen de silinir. Giriş yap; kaldığın yerle birlikte hesabına taşınsın ve her cihazda açılsın.",
+    "guestLibrary.banner.compact": "Giriş yapana kadar bu kütüphane yalnızca bu tarayıcıda durur ve kaybolabilir.",
+    "guestLibrary.merged": {
+        "one": "Tamam: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında.",
+        "other": "Tamam: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında."
+    },
     "toast.addedToCollection": "Koleksiyona eklendi",
     "toast.removedFromCollection": "Koleksiyondan çıkarıldı",
     "gift.announce.weeks": {

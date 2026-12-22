@@ -173,6 +173,7 @@
     "auth.login.title": "登录",
     "auth.login.subtitle": "选择登录方式",
     "auth.login.libraryNote": "请先登录，再访问媒体库。",
+    "auth.login.libraryNoteNext": "登录后，你的所有设备上都能使用媒体库。",
     "auth.login.stremioNote": "请先登录，再访问 Stremio 插件。",
     "auth.login.vaultNote": "请先登录，再将种子保存到 Vault。",
     "auth.login.discoverNote": "请先登录，再访问 Discover。",
@@ -2210,6 +2211,7 @@
     "vault.signInCard.feature1": "长期保存种子内容；",
     "vault.signInCard.feature2": "无需等待做种者即可观看；",
     "vault.signInCard.feature3": "投入积分保留需要的资源；",
+    "vault.signInCard.feature3Next": "让需要的资源持续可用；",
     "vault.signInCard.feature4": "保证文件可访问。",
     "discover.allAddonsDown": "插件不可用",
     "discover.addonsPartialDown": "%v / %v 个插件不可用",
@@ -2673,6 +2675,14 @@
     "library.collections.err.edge": "合集名称不能以点开头，也不能以点或空格结尾。",
     "library.collections.err.limit": "你已有 100 个合集，已达上限。删除一个后才能新建。",
     "library.collections.err.taken": "已有其他合集使用此名称。",
+    "guestLibrary.banner.title": {
+        "other": "{{.Count}} 个种子仅保存在此浏览器中"
+    },
+    "guestLibrary.banner.text": "登录前，媒体库保存在此浏览器中，有可能丢失：你的其他设备上看不到它，清除浏览器数据也会将其删除。登录后，它会连同你上次的观看进度一起转入你的账号，在任何设备上都能打开。",
+    "guestLibrary.banner.compact": "登录前，此媒体库仅保存在此浏览器中，有可能丢失。",
+    "guestLibrary.merged": {
+        "other": "完成：此浏览器中的 {{.Count}} 个种子已连同观看进度一起转入你的账号。"
+    },
     "toast.addedToCollection": "已加入合集",
     "toast.removedFromCollection": "已移出合集",
     "gift.announce.weeks": {

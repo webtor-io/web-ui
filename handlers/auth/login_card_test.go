@@ -120,3 +120,23 @@ func TestLoginCardForMagnetLink(t *testing.T) {
 		}
 	}
 }
+
+// /login?from=library no longer says the library needs an account, and the
+// Vault card no longer offers points.
+func TestLoginCardForLibrarySaysWhatSignInGives(t *testing.T) {
+	for lang, c := range map[string]struct{ want, gone, vaultWant, vaultGone string }{
+		"en": {"After you sign in, your library is on all your devices.", "Authorization is required to access your library",
+			"keep the torrents you need available,", "with points"},
+		"ru": {"После входа библиотека будет на всех ваших устройствах.", "Для доступа к библиотеке необходима авторизация",
+			"сохранять доступными нужные торренты,", "с помощью очков"},
+	} {
+		out := renderLoginCard(t, "library", lang)
+		if !strings.Contains(out, c.want) || strings.Contains(out, c.gone) {
+			t.Errorf("%s library card:\n%s", lang, out)
+		}
+		// feature3 of loginCardFor("vault"): the new line is there, so the absence below is not vacuous.
+		if v := renderLoginCard(t, "vault", lang); !strings.Contains(v, c.vaultWant) || strings.Contains(v, c.vaultGone) {
+			t.Errorf("%s: the Vault card:\n%s", lang, v)
+		}
+	}
+}

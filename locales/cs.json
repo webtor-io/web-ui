@@ -173,6 +173,7 @@
     "auth.login.title": "Přihlášení",
     "auth.login.subtitle": "Vyber metodu pro přístup ke svému účtu",
     "auth.login.libraryNote": "Pro přístup ke knihovně je vyžadována autorizace.",
+    "auth.login.libraryNoteNext": "Po přihlášení budeš mít knihovnu na všech svých zařízeních.",
     "auth.login.stremioNote": "Pro přístup ke Stremio addonu je vyžadována autorizace.",
     "auth.login.vaultNote": "Pro uložení torrentů do Vault je vyžadována autorizace.",
     "auth.login.discoverNote": "Pro přístup k Discover je vyžadována autorizace.",
@@ -2279,6 +2280,7 @@
     "vault.signInCard.feature1": "ukládat torrenty na dlouhou dobu,",
     "vault.signInCard.feature2": "sledovat obsah bez čekání na seedery,",
     "vault.signInCard.feature3": "podporovat potřebné torrenty body,",
+    "vault.signInCard.feature3Next": "udržovat potřebné torrenty dostupné,",
     "vault.signInCard.feature4": "mít zaručený přístup k souborům.",
     "discover.allAddonsDown": "Doplňky nedostupné",
     "discover.addonsPartialDown": "%v z %v doplňků nedostupných",
@@ -2763,6 +2765,20 @@
     "library.collections.err.edge": "Název kolekce nesmí začínat tečkou ani končit tečkou nebo mezerou.",
     "library.collections.err.limit": "Máš už 100 kolekcí, víc není možné. Smaž jednu a vytvoř novou.",
     "library.collections.err.taken": "Jiná kolekce už má tento název.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent je jen v tomto prohlížeči",
+        "few": "{{.Count}} torrenty jsou jen v tomto prohlížeči",
+        "many": "{{.Count}} torrentu je jen v tomto prohlížeči",
+        "other": "{{.Count}} torrentů je jen v tomto prohlížeči"
+    },
+    "guestLibrary.banner.text": "Dokud se nepřihlásíš, je knihovna uložená v tomto prohlížeči a může zmizet: na jiných zařízeních ji nemáš a vymazání dat prohlížeče ji smaže. Přihlas se a přesune se do tvého účtu i s místem, kde jsi skončil, a otevře se na libovolném zařízení.",
+    "guestLibrary.banner.compact": "Dokud se nepřihlásíš, je tato knihovna jen v tomto prohlížeči a může zmizet.",
+    "guestLibrary.merged": {
+        "one": "Hotovo: {{.Count}} torrent z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil.",
+        "few": "Hotovo: {{.Count}} torrenty z tohoto prohlížeče jsou teď v tvém účtu — i s místem, kde jsi skončil.",
+        "many": "Hotovo: {{.Count}} torrentu z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil.",
+        "other": "Hotovo: {{.Count}} torrentů z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil."
+    },
     "toast.addedToCollection": "Přidáno do kolekce",
     "toast.removedFromCollection": "Odebráno z kolekce",
     "gift.announce.weeks": {
