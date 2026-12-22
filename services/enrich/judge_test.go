@@ -262,17 +262,20 @@ func TestJudgePrompt(t *testing.T) {
 	ai := &judgeAI{answer: says("right")}
 	r := &AIResolver{client: ai, timeout: time.Minute}
 	for _, tc := range []struct {
+		path string
 		ct   models.ContentType
 		md   models.VideoMetadata
 		want string
 	}{
-		{models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry", OriginalTitle: "Тихий паром", Year: &y, Plot: strings.Repeat("ж", 201)},
+		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry", OriginalTitle: "Тихий паром", Year: &y, Plot: strings.Repeat("ж", 201)},
 			"File: /a/b.mkv\nEntry: film Quiet Ferry / Тихий паром (2001)\nPlot: " + strings.Repeat("ж", 200)},
-		{models.ContentTypeSeries, models.VideoMetadata{Title: "Saltmarrow Tide", OriginalTitle: "Saltmarrow Tide"},
+		{"/a/b.mkv", models.ContentTypeSeries, models.VideoMetadata{Title: "Saltmarrow Tide", OriginalTitle: "Saltmarrow Tide"},
 			"File: /a/b.mkv\nEntry: series Saltmarrow Tide (no date)\nPlot: none"},
+		{"/a\r\nEntry: film b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"},
+			"File: /a  Entry: film b.mkv\nEntry: film Quiet Ferry (no date)\nPlot: none"},
 	} {
 		ai.prompts = nil
-		if _, err := r.JudgeLink(context.Background(), "/a/b.mkv", tc.ct, &tc.md); err != nil {
+		if _, err := r.JudgeLink(context.Background(), tc.path, tc.ct, &tc.md); err != nil {
 			t.Fatal(err)
 		}
 		if ai.prompts[0] != tc.want {

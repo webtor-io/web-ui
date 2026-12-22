@@ -382,7 +382,7 @@ func (c matchCase) namesQuery() bool {
 // sure: the match needs no judge (judge.go). TMDB itself found it for the
 // file's own key, two or more words that are the entry's title once
 // squashed, with the year to confirm it. Of the labelled links such ones
-// were right 77 of 77; a match through a borrowed key, another mapper
+// were right 82 of 82; a match through a borrowed key, another mapper
 // (upgraded to TMDB or not), one word, a part of the name or no year is
 // doubtful. A movie row can also bear a folder's title: mapMetadata.
 func (c matchCase) sure() bool {

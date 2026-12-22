@@ -200,6 +200,8 @@ func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.C
 	if plot == "" {
 		plot = "none"
 	}
+	// A line break in a file name must not pass for the lines below it.
+	filePath = strings.NewReplacer("\n", " ", "\r", " ").Replace(filePath)
 	raw, err := r.call(ctx, judgeSystemPrompt,
 		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\nPlot: %s", filePath, kind, title, year, plot),
 		ac.Tool{
