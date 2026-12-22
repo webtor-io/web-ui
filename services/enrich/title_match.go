@@ -382,6 +382,10 @@ var precisionRules = []struct {
 		return c.movie && isLowSignalQuery(c.query) && !hasNonLatinLetter(c.query) &&
 			!hasNonLatinLetter(c.title) && !c.yearConfirms()
 	}},
+	// O: OMDB for a query with a non-Latin letter. OMDB indexes Latin
+	// titles, and its first result for such a query was another work:
+	// 9 false pairs, ~0.6k prod links, 0-1 legit pair.
+	{"O", func(c matchCase) bool { return c.mapper == omdbName && hasNonLatinLetter(c.query) }},
 }
 
 // precisionRule returns the id of the first precision rule that rejects

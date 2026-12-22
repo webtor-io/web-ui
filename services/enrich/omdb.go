@@ -18,8 +18,11 @@ type OMDB struct {
 	pg  *cs.PG
 }
 
+// omdbName is the OMDB mapper's name; the precision rules read it.
+const omdbName = "OMDB"
+
 func (s *OMDB) GetName() string {
-	return "OMDB"
+	return omdbName
 }
 
 func NewOMDB(pg *cs.PG, api *omdb.Api) *OMDB {

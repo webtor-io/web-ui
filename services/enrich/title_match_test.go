@@ -359,6 +359,9 @@ func TestPrecisionRule(t *testing.T) {
 		{"LS: a series is left alone", matchCase{query: "Vyr", title: "Vyr", year: 2001, movie: series}, ""},
 		{"LS: a non-Latin match is out of scope", matchCase{query: "Vyr", title: "Выр", year: 2001, movie: movie}, ""},
 		{"LS: two words are not low-signal", matchCase{query: "Vyr Qelto", title: "Vyr Qelto", year: 2001, movie: movie}, ""},
+		{"O: OMDB for a non-Latin query", matchCase{query: "港の灯 物語", title: "Harbour Lamp Story", mapper: omdbName, movie: series}, "O"},
+		{"O: TMDB for a non-Latin query", matchCase{query: "港の灯 物語", title: "Harbour Lamp Story", mapper: "TMDB", movie: movie}, ""},
+		{"O: OMDB for a Latin query", matchCase{query: "Harbour Lamp Story", title: "Harbour Lamp Story", mapper: omdbName, movie: movie}, ""},
 	} {
 		tc.c.key = own
 		if got := precisionRule(tc.c); got != tc.want {
@@ -396,6 +399,7 @@ func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
 		md     models.VideoMetadata
 	}{
 		{"LS", "TMDB", "Vyr", nil, models.VideoMetadata{VideoID: "tt9000611", Title: "Vyr", Year: &y2001}},
+		{"O", omdbName, "港の灯 物語", nil, models.VideoMetadata{VideoID: "tt9000612", Title: "Harbour Lamp Story"}},
 	} {
 		md := tc.md
 		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: tc.mapper, mapResult: &md}}}
