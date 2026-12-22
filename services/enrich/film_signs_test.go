@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	log "github.com/sirupsen/logrus"
@@ -52,16 +53,22 @@ func (m *searchLog) Map(ctx context.Context, vc *models.VideoContent, t models.C
 	return m.titleAwareMapper.Map(ctx, vc, t, f)
 }
 
-// fakeAI answers every call with one candidate title and keeps the prompts.
+// fakeAI answers every fallback call with one candidate title and keeps the
+// prompts; as the judge it finds every link right.
 type fakeAI struct {
 	ac.Client
 	title   string
 	prompts []string
+	judged  atomic.Int32
 }
 
 func (*fakeAI) Provider() ac.Provider { return ac.Anthropic }
 
-func (c *fakeAI) CallTool(_ context.Context, r ac.Request, _ ac.Tool) (ac.ToolResponse, error) {
+func (c *fakeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
+	if tool.Name == "report" {
+		c.judged.Add(1)
+		return ac.ToolResponse{Input: json.RawMessage(`{"verdict":"right"}`)}, nil
+	}
 	c.prompts = append(c.prompts, r.Messages[0].Content)
 	return ac.ToolResponse{Input: json.RawMessage(`{"candidates":[{"title":"` + c.title + `"}]}`)}, nil
 }
@@ -90,8 +97,8 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		want     want
 	}{
 		{name: "clean", files: []string{"/Quiet Ferry 2001.mkv", "/Quiet Ferry.nfo"}, resource: `{}`, want: searchedAI},
-		// Nothing is looked up until a call to the AI is due.
-		{name: "a mapper hit", files: []string{"/Lamps of Gullhaven 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, aiHit}},
+		// Nothing is looked up until a call to the AI is due, the judge's too.
+		{name: "a sure mapper hit", files: []string{"/Lamps of Gullhaven 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, aiHit}},
 		{name: "garbage title", files: []string{"/9mjau4u3wwg5rq9s 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, ""}},
 
 		// Resource gate: the marker is not in the searched file's path.
@@ -142,9 +149,9 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		}
 		resources[c.id] = c.resource
 	}
-	lookups := 0
+	lookups, y2001 := 0, int16(2001)
 	mapper := &searchLog{titleAwareMapper: titleAwareMapper{name: "TMDB",
-		byT:  map[string]*models.VideoMetadata{"Lamps of Gullhaven": {VideoID: aiHit, Title: "Lamps of Gullhaven"}},
+		byT:  map[string]*models.VideoMetadata{"Lamps of Gullhaven": {VideoID: aiHit, Title: "Lamps of Gullhaven", Year: &y2001}},
 		byID: map[string]*models.VideoMetadata{hint: {VideoID: hint, Title: "Brine Flats"}}}}
 	enrich, e := enrichFixtureLookup(t, files, func(w http.ResponseWriter, id string) {
 		lookups++
@@ -176,6 +183,10 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 			got := want{len(mapper.searched) > 0, len(ai.prompts), lookups, first}
 			if got != c.want {
 				t.Errorf("got %+v, want %+v (searched %q)", got, c.want, mapper.searched)
+			}
+			// What the AI named is a doubtful match.
+			if judged := ai.judged.Load() > 0; judged != (c.want.ai > 0) {
+				t.Errorf("judged %v after %d fallback calls", judged, c.want.ai)
 			}
 			if _, ok := rows["series"]; ok && len(ai.prompts) > 0 && !strings.Contains(ai.prompts[0], "Torrent path: Tern Island\n") {
 				t.Errorf("the AI read %q, want the root folder", ai.prompts[0])

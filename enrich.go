@@ -385,6 +385,8 @@ func enrich(c *cli.Context) error {
 
 	// Setting Enricher (with optional AI fallback wired from --ai-enrich-* flags)
 	en := makeEnricher(c, cl, pg, sapi, ac.New(c))
+	// Before pg closes, on every way out: links the judge has not answered yet.
+	defer en.Wait()
 
 	ctx := context.Background()
 

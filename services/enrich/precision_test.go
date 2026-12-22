@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-pg/pg/v10"
 	"github.com/urfave/cli"
 	ra "github.com/webtor-io/rest-api/services"
 
@@ -34,7 +35,7 @@ func TestPrecisionEPy_BorrowedKeys(t *testing.T) {
 			meta["episode"] = float64(5) // as read back from the stored JSON
 		}
 		vc := &models.VideoContent{Title: "Quiet Ferry", Metadata: meta}
-		folder, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
+		folder, _, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,13 +109,6 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 		if err := e.Enrich(context.Background(), id, false, hint); err != nil {
 			t.Fatal(err)
 		}
-		var rows []struct{ Path, VideoID string }
-		if _, err := db.Query(&rows, `SELECT m.path, coalesce(mm.video_id, '') video_id FROM movie m
-			LEFT JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id WHERE m.resource_id = ?
-			UNION ALL SELECT 'series', coalesce(sm.video_id, '') FROM series s
-			LEFT JOIN series_metadata sm ON sm.series_metadata_id = s.series_metadata_id WHERE s.resource_id = ?`, id, id); err != nil {
-			t.Fatal(err)
-		}
 		var failed []string
 		if _, err := db.Query(&failed, `SELECT coalesce(error, '') FROM media_info WHERE resource_id = ? AND status = ?`,
 			id, models.MediaInfoStatusError); err != nil {
@@ -123,12 +117,26 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 		if len(failed) > 0 {
 			t.Errorf("%s: media_info in Error: %s", id, failed[0])
 		}
-		got := map[string]string{}
-		for _, r := range rows {
-			got[r.Path] = r.VideoID
-		}
-		return got
+		return linkedRows(t, db, id)
 	}, e
+}
+
+// linkedRows is the video id linked to each movie path and to "series" of a
+// resource ("" unlinked).
+func linkedRows(t *testing.T, db *pg.DB, id string) map[string]string {
+	t.Helper()
+	var rows []struct{ Path, VideoID string }
+	if _, err := db.Query(&rows, `SELECT m.path, coalesce(mm.video_id, '') video_id FROM movie m
+		LEFT JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id WHERE m.resource_id = ?
+		UNION ALL SELECT 'series', coalesce(sm.video_id, '') FROM series s
+		LEFT JOIN series_metadata sm ON sm.series_metadata_id = s.series_metadata_id WHERE s.resource_id = ?`, id, id); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Path] = r.VideoID
+	}
+	return got
 }
 
 // EPy reads the episode the file is stored with, after
