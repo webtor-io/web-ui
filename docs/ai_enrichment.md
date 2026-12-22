@@ -10,6 +10,8 @@ For some releases every mapper misses. The most common causes:
 
 The AI enrichment fallback asks the configured AI provider (Anthropic or OpenAI) to **normalize** the parsed title — translate Latin transliterations back to the native script, suggest the canonical English title, expand abbreviations — and re-runs the same TMDB/OMDB/KPU mappers against each candidate. The model does **not** identify the IMDB id directly: that would force it to recall facts past its training cutoff (newer films wouldn't be known). Pattern-recognising "Mednyy kit" as Russian transliteration of "Медный кит" is on-the-other-hand cutoff-free.
 
+The same provider has a second, shorter job: the **judge** says whether an entry the mappers found is the work in the file, before the row is linked to it. See [The judge](#the-judge).
+
 ## Pipeline
 
 ```
@@ -28,6 +30,19 @@ mapMetadata(title, year, ct, filePath)
                   candVC = {Title: cand.Title, Year: cand.Year}
                   m.Map(candVC) ── hit ─→ tryUpgrade ─→ done
         → all missed → nil
+
+link(row, entry)                      every row mapMetadata found an entry for
+  → sure match, or no AI resolver ─→ link written
+  → verdict stored ── right ─→ link written
+                   ── wrong / unsure ─→ no link
+  → upload or private torrent ─→ link written
+  → queued
+
+judgeLinks                            once all rows are mapped, 8 calls at a time
+  → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
+                         ── wrong / unsure ─→ verdict stored, no link
+                         ── call failed ─→ link written, no verdict
+  → Enrich returns when all are settled or after 3 s, the rest goes on in the background
 ```
 
 For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Show.Name.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Show.Name.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
@@ -143,9 +158,35 @@ Not done yet:
 - The extra lookups. A refused match sends its key on to OMDB and Kinopoisk, which TMDB's match used to spare; the cost to their daily quotas is not measured. A spent Kinopoisk quota is a silent miss, so it can starve Kinopoisk-only matches of other resources.
 - Labelling by a person. Both label rounds were by one model; the holdout saw the rule ids.
 
+## The judge
+
+A found entry can still be another work: a film that shares the folder's title, another part of the franchise, a film for an episode. So a match that is not sure goes to a short AI call that says whether the entry is the work in the file, and only "right" links the row (`services/enrich/judge.go`, 2026-12-22).
+
+**What is sure.** A hint (the visitor named the work), or a TMDB match for the file's own key: two or more words that are the entry's title once squashed (`squashTitle`), both years known and at most 1 apart (`matchCase.sure`). On the labelled links those were right 77 of 77. Everything else is doubtful: a folder title, an AI candidate, OMDB, Kinopoisk (upgraded to TMDB or not), one word, a part of the name, no year.
+
+**What is sent.** The file's path (a series: its first episode's), film or series, the entry's title, original title and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found, and so is every link without an AI resolver.
+
+| Answer | Link | Stored |
+|---|---|---|
+| `right` | written | yes |
+| `wrong`, `unsure` | none: the row stays without metadata | yes |
+| no answer (timeout, provider error, spent credit, a word that is none of the three) | written, as without a judge | no: the next enrichment asks again |
+
+There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the call count at one per row. A failure logs one Warn per resource (`ai_enrich: judging failed`), a judged link one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title` and `stored`). An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
+
+**When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background for up to 5 minutes and writes each link as its answer comes, a series' episodes after it. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: links are written by row id, and a verdict needs the `media_info` row. `enrich run` waits for the background (`Enricher.Wait`) before it exits.
+
+**Bound.** At most 64 calls per enrichment. Rows beyond that get no link and one Warn says how many; the next enrichment takes the stored verdicts and asks about the next 64 (under `--force` it asks about the same ones again).
+
+**Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it. A stored verdict is used without a call; `--force` asks again. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
+
+Measured on the 1,057 labelled prod links of "What is searched at all", weighted, with `claude-haiku-5-5` and thinking disabled, as prod runs it: precision 99.0% (90% interval 98.4–99.5) against 95.7% without the judge, and 92% of the originally right links kept against 94%. With adaptive thinking 99.1%. An independent check on playback durations: of 166 links the judge called right, 162 match the film's runtime. A link costs $0.0001 and takes 0.8 s in the median, 0.9 s at p90. Not measured with other models, the default `claude-haiku-4-5` and OpenAI included; the prompt (`judgeSystemPrompt`) is the measured one, so a change of its wording needs a new measurement.
+
+Tests: `services/enrich/judge_test.go`.
+
 ## AI privacy
 
-An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider; the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, so nothing is asked without a resolver or when a mapper hits. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
+An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider; the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, the judge's included, so nothing is asked without a resolver or when every match is sure or has a stored verdict. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
 
 ## Adult-content prefilter
 
@@ -172,7 +213,7 @@ The system prompt carries a duplicate "adult is out of scope" rule (`services/en
 
 A single `enrichMediaInfo` call can iterate dozens of files (`MovieMultiple` packs, mis-classified episode packs with sameTitle=false). Without a cap, each file with a unique parsed_title fires its own Claude call — for a uniformly-unenrichable pack (5 JAV files in `ipvr00265-1..5`, 17 cartoon episodes mis-classified as movies) that is N tokens spent learning the same negative answer N times.
 
-`resourceAIBudget` is a one-shot exhaustion flag scoped to the enrichMediaInfo run:
+`resourceAIBudget` is a one-shot exhaustion flag for the fallback (the judge has its own cap, above), scoped to the enrichMediaInfo run:
 
 - Created once, shared by the movies loop AND the series block.
 - Lives in `resourceRun`, what the rows of one run share.
@@ -215,7 +256,7 @@ not switch providers. See [AI provider selection](ai_recommendations.md#ai-provi
 
 | Flag                          | Env                          | Default                      | Meaning                                                  |
 | ----------------------------- | ---------------------------- | ---------------------------- | -------------------------------------------------------- |
-| `--ai-enrich-enabled`         | `AI_ENRICH_ENABLED`          | `false`                      | Master switch for the fallback                           |
+| `--ai-enrich-enabled`         | `AI_ENRICH_ENABLED`          | `false`                      | Master switch for the fallback and the judge             |
 | `--ai-enrich-model`           | `AI_ENRICH_MODEL`            | (provider default)          | AI model id                                           |
 | `--ai-enrich-max-candidates`  | `AI_ENRICH_MAX_CANDIDATES`   | `3`                          | Cap on (title, year) suggestions per call                |
 | `--ai-enrich-timeout-seconds` | `AI_ENRICH_TIMEOUT_SECONDS`  | `30`                         | Per-call timeout                                         |
@@ -227,7 +268,7 @@ not switch providers. See [AI provider selection](ai_recommendations.md#ai-provi
 
 The shared `ai_client.Client` is constructed by `services/ai_client.New`.
 Both recommendations and enrichment use it. Enrichment calls a forced tool
-(`return_candidates`), translated by the adapters into Anthropic `tool_use` or
+(`return_candidates`, the judge `report`), translated by the adapters into Anthropic `tool_use` or
 OpenAI Responses `function_call`. Candidate validation, mapper lookup and DB
 cache semantics stay shared. The default model is `claude-haiku-4-5-20251001`
 for Anthropic and `gpt-4.1-mini` for OpenAI; an explicit `AI_ENRICH_MODEL`
@@ -241,7 +282,7 @@ The latency and token measurements below describe Anthropic, not OpenAI.
 
 ## Cost & latency
 
-Latency is paid only on the miss path: ~95% of releases resolve via TMDB/OMDB/KPU and never touch Claude. Haiku 4.5 returns in roughly 0.5–2 s for this single-shot, low-output prompt. Each AI hit then triggers up to `max_candidates × len(mappers)` extra mapper search calls, but TMDB and KPU cache misses internally so the second torrent of the same parsed title re-uses those caches.
+The judge's cost and latency are in [its section](#the-judge). The fallback's latency is paid only on the miss path: ~95% of releases resolve via TMDB/OMDB/KPU and never reach it. Haiku 4.5 returns in roughly 0.5–2 s for this single-shot, low-output prompt. Each AI hit then triggers up to `max_candidates × len(mappers)` extra mapper search calls, but TMDB and KPU cache misses internally so the second torrent of the same parsed title re-uses those caches.
 
 Token cost per call is dominated by the system prompt (~1.6k tokens, identical across calls — caches well) plus the filename (~30 tokens) and ~100 tokens of output.
 
@@ -263,8 +304,11 @@ movie_metadata: "The Copper Whale" / 2026 / poster / plot / rating 7.0
 
 `ai_enrich.query` rows that were first triggered by a now-banned resource are purged from the `resource.banned` NATS handler (`handlers/event/banned.go`). The `resource_id` column is a non-unique diagnostic field — PK is `(parsed_title, parsed_year, content_type)` — so deletion is best-effort: if the same title arrives later from a legitimate hash, the memo gets re-populated on next lookup. Without this cleanup the diagnostic trace of a CSAM title persists in the table indefinitely (no `force` path otherwise removes it).
 
+`ai_enrich.verdict` rows go with the resource's `media_info` row, by cascade.
+
 ## Files of interest
 
 - `services/ai_client/` — shared provider selection, API-key flags and SDK adapters.
-- `services/enrich/ai_resolver.go` — `AIResolver`, `RegisterFlags`, `New(c, client, _)`, `SuggestCandidates`, system prompt — all in one file (mirrors the pattern in `services/tmdb/api.go` and `services/kinopoisk_unofficial/api.go`).
+- `services/enrich/ai_resolver.go` — `AIResolver`, `RegisterFlags`, `New(c, client, _)`, `SuggestCandidates`, the fallback's system prompt — all in one file (mirrors the pattern in `services/tmdb/api.go` and `services/kinopoisk_unofficial/api.go`).
+- `services/enrich/judge.go` — the judge: `link`, `judgeLinks`, `JudgeLink`, its system prompt, `Wait`. `models/ai_enrich/verdict.go` — its storage.
 - `services/enrich/enrich.go` — `mapMetadata` is fault-tolerant (per-mapper errors → log + skip) and calls `tryAIFallback` after the loop. `tryAIFallback` iterates candidates through the mapper chain.
