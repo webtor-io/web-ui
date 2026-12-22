@@ -88,7 +88,7 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 }
 
 // restAPI is the fake rest-api of enrichFixtureLookup. A file's id is "f" and
-// its index.
+// its index; one with "trailer" in its name is small.
 func restAPI(t *testing.T, files map[string][]string, lookup func(w http.ResponseWriter, id string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		for id, paths := range files {
@@ -105,8 +105,12 @@ func restAPI(t *testing.T, files map[string][]string, lookup func(w http.Respons
 				if strings.HasSuffix(p, ".nfo") {
 					mf = ra.Unknown
 				}
+				size := int64(1 << 30)
+				if strings.Contains(p, "trailer") {
+					size = 1 << 20
+				}
 				resp.Items = append(resp.Items, ra.ListItem{ID: fmt.Sprintf("f%d", i), Type: ra.ListTypeFile, Index: i,
-					PathStr: p, MediaFormat: mf, Size: 1 << 30})
+					PathStr: p, MediaFormat: mf, Size: size})
 			}
 			b, _ := json.Marshal(resp)
 			_, _ = w.Write(b)

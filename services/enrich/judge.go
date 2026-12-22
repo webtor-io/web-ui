@@ -71,8 +71,9 @@ func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) erro
 		return l.write(ctx)
 	}
 	// public asks rest-api, so it comes after the stored verdict: a refresh
-	// with every verdict stored asks nobody. A stored one past the cap is
-	// force's: it would only be dropped there.
+	// with every verdict stored asks nobody, but for the length probe of a
+	// weak link (write). A stored one past the cap is force's: it would only
+	// be dropped there.
 	if stored && (!run.force || len(run.doubtful) >= maxJudgeCalls) || !run.public() {
 		return l.unanswered(ctx, run)
 	}
@@ -168,7 +169,10 @@ func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l
 		}
 		return err
 	}
-	serr := aem.PutVerdict(ctx, db, l.row.ResourceID, l.key(), v, s.aiResolver.model)
+	stored, serr := aem.PutVerdict(ctx, db, l.row.ResourceID, l.key(), v, s.aiResolver.model)
+	if serr == nil && !stored {
+		return nil // the file's length refused the link meanwhile, or the resource is gone
+	}
 	if err := l.apply(ctx, v, false); err != nil {
 		return err
 	}

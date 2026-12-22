@@ -48,12 +48,17 @@ func GetVerdicts(ctx context.Context, db *pg.DB, resourceID string) (map[LinkKey
 	return out, nil
 }
 
-// PutVerdict stores a verdict, over an earlier one. A resource purged in the
-// meantime has no media_info row to hang it on: nothing is stored.
-func PutVerdict(ctx context.Context, db *pg.DB, resourceID string, k LinkKey, v Verdict, model string) error {
-	_, err := db.ExecContext(ctx, `INSERT INTO ai_enrich.verdict (resource_id, path, video_id, verdict, model)
+// PutVerdict stores a verdict, over an earlier one, and reports whether it
+// did. A judge's does not replace the length check's, and a resource purged
+// in the meantime has no media_info row to hang it on.
+func PutVerdict(ctx context.Context, db *pg.DB, resourceID string, k LinkKey, v Verdict, model string) (bool, error) {
+	res, err := db.ExecContext(ctx, `INSERT INTO ai_enrich.verdict AS old (resource_id, path, video_id, verdict, model)
 SELECT resource_id, ?, ?, ?, ? FROM media_info WHERE resource_id = ?
 ON CONFLICT (resource_id, path, video_id) DO UPDATE
-SET verdict = EXCLUDED.verdict, model = EXCLUDED.model, created_at = now()`, k.Path, k.VideoID, v, model, resourceID)
-	return err
+SET verdict = EXCLUDED.verdict, model = EXCLUDED.model, created_at = now()
+WHERE old.model <> ? OR EXCLUDED.model = ?`, k.Path, k.VideoID, v, model, resourceID, ModelDuration, ModelDuration)
+	if err != nil {
+		return false, err
+	}
+	return res.RowsAffected() > 0, nil
 }

@@ -216,6 +216,26 @@ func TestMakeMovies_DeduplicatesByTitle(t *testing.T) {
 	}
 }
 
+// The row stands for the film, not for a trailer before it; of a film in two
+// parts it is the first, the larger second one or not.
+func TestMainFile(t *testing.T) {
+	for _, tc := range []struct {
+		sizes []int64
+		want  int
+	}{
+		{[]int64{700}, 0}, {[]int64{0, 0}, 0}, {[]int64{50, 700}, 1}, {[]int64{700, 50}, 0},
+		{[]int64{700, 720}, 0}, {[]int64{50, 700, 720}, 1},
+	} {
+		var infos []*TorrentInfo
+		for _, s := range tc.sizes {
+			infos = append(infos, &TorrentInfo{ListItem: &ra.ListItem{Size: s}})
+		}
+		if got := mainFile(infos); got != infos[tc.want] {
+			t.Errorf("%v: picked %d, want %d", tc.sizes, got.ListItem.Size, tc.sizes[tc.want])
+		}
+	}
+}
+
 // Films the parser leaves one title differ by the episode it read: the
 // "Chapter 2" of a sequel, a numbered OVA beside an unnumbered one.
 func TestMakeMovies_KeepsEpisodesApart(t *testing.T) {

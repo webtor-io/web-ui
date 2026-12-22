@@ -2465,8 +2465,19 @@ func episodesMostlyUnderOneTitle(infos []*TorrentInfo) bool {
 	return false
 }
 
+// mainFile picks the file a film's row stands for: the first one at least
+// half as large as the largest. A trailer or an extra before the film is not
+// it, the first part of a film in two is.
+func mainFile(infos []*TorrentInfo) *TorrentInfo {
+	var largest int64
+	for _, ti := range infos {
+		largest = max(largest, ti.ListItem.Size)
+	}
+	return infos[slices.IndexFunc(infos, func(ti *TorrentInfo) bool { return 2*ti.ListItem.Size >= largest })]
+}
+
 func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, error) {
-	ti := infos[0]
+	ti := mainFile(infos)
 	movie := &models.Movie{
 		VideoContent: &models.VideoContent{
 			ResourceID: hash,
@@ -2493,25 +2504,30 @@ func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, 
 // makeMovies builds one Movie per distinct parsed title and episode
 // number from a multi-movie torrent pack. Multi-disc / multi-audio
 // variants of the same film share both and collapse into a single Movie
-// (the first occurrence wins for path/metadata). The episode keeps apart
-// files the parser left one title for: "<Film> 2010" and "<Film>
-// Chapter 2 2013" (the "Chapter 2" is Episode), "<Show> - 02" and
-// "<Show> OVA". The output preserves the input order of first
+// (mainFile's path and metadata). The episode keeps apart files the
+// parser left one title for: "<Film> 2010" and "<Film> Chapter 2 2013"
+// (the "Chapter 2" is Episode), "<Show> - 02" and "<Show> OVA". The output preserves the input order of first
 // occurrences so subsequent enrichment is deterministic.
 func (s *Enricher) makeMovies(infos []*TorrentInfo, hash string) ([]*models.Movie, error) {
 	type key struct {
 		title   string
 		episode int
 	}
-	seen := make(map[key]bool, len(infos))
-	var movies []*models.Movie
+	files := make(map[key][]*TorrentInfo, len(infos))
+	var order []key
 	for _, ti := range infos {
-		key := key{ti.Title, ti.Episode}
-		if key.title == "" || seen[key] {
+		k := key{ti.Title, ti.Episode}
+		if k.title == "" {
 			continue
 		}
-		seen[key] = true
-		movie, err := s.makeMovie([]*TorrentInfo{ti}, hash)
+		if files[k] == nil {
+			order = append(order, k)
+		}
+		files[k] = append(files[k], ti)
+	}
+	var movies []*models.Movie
+	for _, k := range order {
+		movie, err := s.makeMovie(files[k], hash)
 		if err != nil {
 			return nil, err
 		}

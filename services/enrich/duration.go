@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 
@@ -22,9 +21,10 @@ import (
 // not the film in the file. Numbers and limits: docs/ai_enrichment.md, "The
 // length check".
 
-// discFolderRe finds a file inside a disc folder: a slice of the film, its
-// length says nothing.
-var discFolderRe = regexp.MustCompile(`(?i)(^|/)(VIDEO_TS|BDMV)/`)
+// noLengthRe finds the files whose length says nothing: a disc's, in its
+// folder or without it, is a slice of the film, and ffprobe misreads an MPEG
+// stream joined from parts, whose timestamps start again.
+var noLengthRe = regexp.MustCompile(`(?i)(^|/)(VIDEO_TS|BDMV)/|\.(vob|(m2?)?ts|mpe?g)$`)
 
 // durationFits reports whether a file of d minutes can be a film of r: the
 // film or a longer cut, one of its two halves, or a short a few minutes off.
@@ -39,20 +39,23 @@ func durationFits(d, r float64) bool {
 
 // CheckDuration takes a movie file's link away when the file's length does
 // not fit the linked film's runtime, for good: see link. In the background:
-// the caller is a stream's start.
-func (s *Enricher) CheckDuration(resourceID, path string, seconds float64) {
+// the caller is a stream's start. The channel closes when the check is done.
+func (s *Enricher) CheckDuration(resourceID, path string, seconds float64) <-chan struct{} {
+	done := make(chan struct{})
 	s.background.Go(func() {
+		defer close(done)
 		defer logPanic("enrich: length check")
 		if err := s.checkDuration(resourceID, path, func() (float64, error) { return seconds, nil }); err != nil {
 			log.WithError(err).WithField("resource_id", resourceID).Warn("enrich: length check failed")
 		}
 	})
+	return done
 }
 
 // checkDuration is CheckDuration with the length asked for, in seconds, only
 // when there is a runtime to hold it against.
 func (s *Enricher) checkDuration(resourceID, path string, length func() (float64, error)) error {
-	if discFolderRe.MatchString(path) {
+	if noLengthRe.MatchString(path) {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout+time.Minute)
@@ -71,7 +74,8 @@ func (s *Enricher) checkDuration(resourceID, path string, length func() (float64
 		return nil
 	}
 	videoID := m.GetMetadata().VideoID
-	runtime, err := movieRuntime(ctx, db, videoID)
+	tmdbID, _ := tmdbNumber(videoID)
+	runtime, err := tm.MovieRuntime(ctx, db, tmdbID, videoID)
 	if err != nil {
 		return errors.Wrap(err, "failed to get the film's runtime")
 	}
@@ -88,7 +92,7 @@ func (s *Enricher) checkDuration(resourceID, path string, length func() (float64
 	}
 	// The verdict first: a link removed without one is back with the next
 	// enrichment.
-	if err := aem.PutVerdict(ctx, db, resourceID, aem.LinkKey{Path: judgedPath(path), VideoID: videoID},
+	if _, err := aem.PutVerdict(ctx, db, resourceID, aem.LinkKey{Path: judgedPath(path), VideoID: videoID},
 		aem.VerdictWrong, aem.ModelDuration); err != nil {
 		return errors.Wrap(err, "failed to store a verdict")
 	}
@@ -100,25 +104,9 @@ func (s *Enricher) checkDuration(resourceID, path string, length func() (float64
 	return nil
 }
 
-// movieRuntime is a film's runtime in minutes off the stored TMDB details,
-// 0 when unknown.
-func movieRuntime(ctx context.Context, db *pg.DB, videoID string) (float64, error) {
-	var info *tm.Info
-	var err error
-	if id, ok := tmdbNumber(videoID); ok {
-		info, err = tm.GetInfoByID(ctx, db, id, tm.TmdbTypeMovie)
-	} else {
-		info, err = tm.GetInfoByIMDBID(ctx, db, videoID)
-	}
-	if err != nil || info == nil || info.Type != tm.TmdbTypeMovie {
-		return 0, err
-	}
-	runtime, _ := info.Metadata["runtime"].(float64)
-	return runtime, nil
-}
-
-// maxProbes bounds the files probed after one enrichment. A torrent nobody
-// opened may have no peers: every probe of it takes its whole time.
+// maxProbes bounds the files looked at after one enrichment, with or without
+// a runtime to probe them for. A torrent nobody opened may have no peers:
+// every probe of it takes its whole time.
 const maxProbes = 8
 
 // probeTimeout is a var for the tests.
@@ -145,14 +133,15 @@ func (s *Enricher) probeLinks(hash string, run *resourceRun) {
 		l.Info("enrich: no slot to probe a weak link's file")
 		return
 	}
-	probes := 0
+	files, probes := 0, 0
 	for _, it := range run.items {
-		if probes == maxProbes {
+		if files == maxProbes {
 			break
 		}
 		if !slices.Contains(run.unprobed, it.PathStr) {
 			continue
 		}
+		files++
 		if err := s.checkDuration(hash, it.PathStr, func() (float64, error) {
 			probes++
 			return s.probeLength(hash, it.ID)

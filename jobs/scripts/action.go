@@ -851,6 +851,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 			}
 		}
 	}
+	var checked <-chan struct{}
 	if probeErr != nil {
 		log.WithError(probeErr).Warn("failed to get content probe")
 	} else {
@@ -859,7 +860,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 		s.setStatusMarks(sc, c, mp, transcode)
 		log.Infof("got media probe %+v", mp)
 		if s.enricher != nil {
-			s.enricher.CheckDuration(resourceID, exportResponse.Source.PathStr, mp.DurationSec())
+			checked = s.enricher.CheckDuration(resourceID, exportResponse.Source.PathStr, mp.DurationSec())
 		}
 	}
 	j.Done()
@@ -868,7 +869,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// blocked. The service probes the picked video itself for the
 	// ffmpeg seek offset; consumed later by the OG-image endpoint when
 	// the user shares.
-	s.generateThumbnailAsync(c.ApiClaims, resourceID)
+	s.generateThumbnailAsync(c.ApiClaims, resourceID, checked)
 
 	// Step 3: Bandwidth check.
 	//
@@ -1078,14 +1079,20 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 // itself probes the picked video for duration before seeking. Callers
 // don't need to feed in probe results or pre-loaded enrichment.
 //
+// checked, unless nil, closes when the film's length check is done: it may
+// take away the link the poster comes from.
+//
 // Detached from the request context with a 2-minute budget so a cold
 // torrent + ffmpeg seek can finish even after the player template has
 // already rendered and the job has closed.
-func (s *ActionScript) generateThumbnailAsync(claims *api.Claims, resourceID string) {
+func (s *ActionScript) generateThumbnailAsync(claims *api.Claims, resourceID string, checked <-chan struct{}) {
 	if !s.thumbnail.Enabled() {
 		return
 	}
 	go func() {
+		if checked != nil {
+			<-checked
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if s.enricher != nil {
@@ -1200,7 +1207,7 @@ func (s *ActionScript) download(ctx context.Context, j *job.Job, c *web.Context,
 	// Fire-and-forget poster generation so a shared download link has
 	// artwork on Telegram/iMessage. The service handles duration probing
 	// internally.
-	s.generateThumbnailAsync(c.ApiClaims, resourceID)
+	s.generateThumbnailAsync(c.ApiClaims, resourceID, nil)
 	tpl := s.tb.Build("action/download_file").WithLayoutBody(`{{ template "main" . }}`)
 	tierName := "free"
 	rate := 0

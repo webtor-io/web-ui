@@ -56,4 +56,14 @@ func TestResolveVideoFromResourcePath_OwnRowDecides(t *testing.T) {
 			t.Errorf("%s: %q, want %q", id, got, tc.want)
 		}
 	}
+
+	// Two rows of one kind: a linked one wins.
+	insertTestMovie(t, db, "two", "no path", nil)
+	insertTestMovie(t, db, "two", "no path, linked", nil)
+	if _, err := db.Exec(`UPDATE movie SET movie_metadata_id = ? WHERE title = 'no path, linked'`, entry("tt9000912")); err != nil {
+		t.Fatal(err)
+	}
+	if ref, err := ResolveVideoFromResourcePath(ctx, db, "two", played); err != nil || ref == nil || ref.VideoID != "tt9000912" {
+		t.Errorf("two rows without a path: %+v, %v; want the linked one's", ref, err)
+	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-pg/pg/v10"
+	"github.com/golang-jwt/jwt/v5"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	ra "github.com/webtor-io/rest-api/services"
@@ -19,6 +21,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	aem "github.com/webtor-io/web-ui/models/ai_enrich"
 	"github.com/webtor-io/web-ui/models/pgtest"
+	"github.com/webtor-io/web-ui/services/api"
 )
 
 func TestDurationFits(t *testing.T) {
@@ -74,20 +77,22 @@ func linkFile(t *testing.T, db *pg.DB, id string, path *string, videoID string) 
 func TestCheckDuration(t *testing.T) {
 	db := pgtest.Start(t)
 	e := &Enricher{pg: pgtest.CS(t, db)}
+	storeRuntime(t, db, 900, 2, checkedEntry, `{"runtime": 30}`) // a series with the film's IMDb id
 	storeRuntime(t, db, 901, 1, checkedEntry, `{"runtime": 100}`)
 	storeRuntime(t, db, 902, 1, "", `{"runtime": 100}`)
 	storeRuntime(t, db, 902, 2, "", `{"runtime": 30}`) // a series of the same number
 	storeRuntime(t, db, 903, 1, "tt9000903", `{"runtime": 0}`)
 	storeRuntime(t, db, 904, 1, "tt9000904", `{}`)
 	storeRuntime(t, db, 905, 2, "tt9000905", `{"runtime": 100}`)
-	const trailer, disc = "/Quiet Ferry 2001/Trailer.mkv", "/Quiet Ferry 2001/%s/a.vob"
-	for i, tc := range []struct {
+	const trailer, disc = "/Quiet Ferry 2001/Trailer.mkv", "/Quiet Ferry 2001/%s/a.mkv"
+	type check struct {
 		name, entry string
 		links       []string // the resource's linked files
 		played      string
 		minutes     float64
 		unlinked    bool // the played file's
-	}{
+	}
+	cases := []check{
 		{"IMDb id", checkedEntry, []string{checkedFilm}, checkedFilm, 30, true},
 		{"TMDB-only id", "tmdb902", []string{checkedFilm}, checkedFilm, 30, true},
 		{"the length fits", checkedEntry, []string{checkedFilm}, checkedFilm, 95, false},
@@ -102,7 +107,13 @@ func TestCheckDuration(t *testing.T) {
 		{"a folder that only sounds like a disc", checkedEntry, []string{fmt.Sprintf(disc, "Not BDMV")}, fmt.Sprintf(disc, "Not BDMV"), 30, true},
 		{"a trailer without a row", checkedEntry, []string{checkedFilm}, trailer, 2, false},
 		{"a trailer linked to its film", checkedEntry, []string{checkedFilm, trailer}, trailer, 2, true},
-	} {
+	}
+	// A disc's file without its folder, and streams joined from parts.
+	for _, f := range []string{"VTS_01_1.VOB", "STREAM/00001.m2ts", "a.mts", "a.ts", "a.mpg", "a.mpeg"} {
+		f = "/Quiet Ferry 2001/" + f
+		cases = append(cases, check{f, checkedEntry, []string{f}, f, 30, false})
+	}
+	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			id := fmt.Sprintf("%040d", i)
 			for _, p := range tc.links {
@@ -160,8 +171,8 @@ func TestUnlinkMovieFromMetadata_OtherEntry(t *testing.T) {
 }
 
 // Without the verdict the next enrichment would bring the link back, so a
-// verdict that is not stored removes nothing. A failure and a panic are one
-// line each and end there.
+// verdict that is not stored removes nothing. A removal, a failure and a
+// panic are one line each.
 func TestCheckDurationFailures(t *testing.T) {
 	hook := logtest.NewGlobal()
 	defer log.StandardLogger().ReplaceHooks(log.LevelHooks{})
@@ -178,9 +189,16 @@ func TestCheckDurationFailures(t *testing.T) {
 	db := pgtest.Start(t)
 	e := &Enricher{pg: pgtest.CS(t, db)}
 	storeRuntime(t, db, 901, 1, checkedEntry, `{"runtime": 100}`)
+	const other = "00000000000000000000000000000000000001a2"
 	p := checkedFilm
 	linkFile(t, db, checkedID, &p, checkedEntry)
-	if _, err := db.Exec(`ALTER TABLE ai_enrich.verdict ADD CHECK (false)`); err != nil {
+	linkFile(t, db, other, &p, checkedEntry)
+	e.CheckDuration(other, checkedFilm, 30*60)
+	e.Wait()
+	if got, want := said(log.InfoLevel, "enrich: unlinked").Data, (log.Fields{"resource_id": other, "video_id": checkedEntry, "minutes": 30., "runtime": 100.}); !reflect.DeepEqual(got, want) {
+		t.Errorf("logged %v, want %v", got, want)
+	}
+	if _, err := db.Exec(`ALTER TABLE ai_enrich.verdict ADD CHECK (false) NOT VALID`); err != nil {
 		t.Fatal(err)
 	}
 	e.CheckDuration(checkedID, checkedFilm, 30*60)
@@ -231,9 +249,7 @@ func TestEnrichDurationVerdict(t *testing.T) {
 				if force && !linked && model != aem.ModelDuration {
 					continue // the judge is asked again: TestEnrichJudgeStored
 				}
-				if err := aem.PutVerdict(context.Background(), db, id, aem.LinkKey{Path: checkedFilm, VideoID: md.VideoID}, aem.VerdictWrong, model); err != nil {
-					t.Fatal(err)
-				}
+				putVerdict(t, db, id, model)
 				if _, err := e.enrichMediaInfo(context.Background(), db, id, force, tc.hint); err != nil {
 					t.Fatal(err)
 				}
@@ -250,11 +266,87 @@ func TestEnrichDurationVerdict(t *testing.T) {
 	ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
 	e.aiResolver = resolver
 	e.mappers = []MetadataMapper{noYear{}}
-	if err := aem.PutVerdict(context.Background(), db, id, aem.LinkKey{Path: checkedFilm, VideoID: md.VideoID}, aem.VerdictWrong, aem.ModelDuration); err != nil {
-		t.Fatal(err)
-	}
+	putVerdict(t, db, id, aem.ModelDuration)
 	if got := again(t, e, id, false); got[checkedFilm] != judgedID {
 		t.Errorf("another entry: %v, want %s", got, judgedID)
+	}
+}
+
+// putVerdict stores a "wrong" on checkedFilm and its entry, and nothing else.
+func putVerdict(t *testing.T, db *pg.DB, id, model string) {
+	t.Helper()
+	if _, err := db.Exec(`DELETE FROM ai_enrich.verdict`); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := aem.PutVerdict(context.Background(), db, id, aem.LinkKey{Path: checkedFilm, VideoID: checkedEntry}, aem.VerdictWrong, model); err != nil || !stored {
+		t.Fatal(stored, err)
+	}
+}
+
+// A judge that answers after the length refused the link neither replaces
+// the verdict nor writes the link.
+func TestEnrichDurationBeforeJudge(t *testing.T) {
+	asked, answer := make(chan struct{}), make(chan struct{})
+	ai := &judgeAI{answer: func(string) (string, error) { close(asked); <-answer; return "right", nil }}
+	y := int16(2001)
+	enrich, e := judgeFixture(t, map[string][]string{checkedID: {checkedFilm}}, ai, &titleAwareMapper{name: omdbName,
+		byT: map[string]*models.VideoMetadata{"Quiet Ferry": {VideoID: checkedEntry, Title: "Quiet Ferry", Year: &y}}})
+	wait := judgeWait
+	judgeWait = 0
+	defer func() { judgeWait = wait }()
+	enrich(checkedID, "")
+	<-asked
+	putVerdict(t, e.pg.Get(), checkedID, aem.ModelDuration)
+	close(answer)
+	e.Wait()
+	if got, want := storedVerdicts(t, e, checkedID), checkedFilm+" "+checkedEntry+" 2 duration"; got != want {
+		t.Errorf("stored %q, want %q", got, want)
+	}
+	if got := linkedRows(t, e.pg.Get(), checkedID); got[checkedFilm] != "" {
+		t.Errorf("linked %v, want none", got)
+	}
+}
+
+// A trailer that comes first and shares the film's title costs the film
+// nothing: the row is the film's, played or probed. One written on the
+// trailer before that rule is the film's after the next enrichment.
+func TestCheckDurationTrailerFirst(t *testing.T) {
+	const (
+		sureID = "00000000000000000000000000000000000004a1"
+		packID = "00000000000000000000000000000000000004a2"
+		weakID = "00000000000000000000000000000000000004a3"
+	)
+	files := map[string][]string{
+		sureID: {"/Quiet.Ferry.2001/Quiet.Ferry.2001.1080p-trailer.mkv", "/Quiet.Ferry.2001/Quiet.Ferry.2001.1080p.mkv"},
+		packID: {"/Harbour/Quiet.Ferry.2001.1080p-trailer.mkv", "/Harbour/Quiet.Ferry.2001.1080p.mkv", "/Harbour/Marsh.Lantern.1999.1080p.mkv"},
+		weakID: {"/Quiet.Ferry.WEB-DL/Quiet.Ferry.WEB-DL-trailer.mkv", "/Quiet.Ferry.WEB-DL/Quiet.Ferry.WEB-DL.mkv"},
+	}
+	enrich, e, _, p := probeFixture(t, files, weakMapper(tmdbName))
+	db := e.pg.Get()
+	for id, fs := range files {
+		enrich(id, "")
+		e.Wait()
+		e.CheckDuration(id, fs[0], 2*60)
+		e.CheckDuration(id, fs[1], 100*60)
+		e.Wait()
+		if got := linkedRows(t, db, id); got[fs[1]] != weakEntry || countLinked(got) != 1 || strings.Contains(storedVerdicts(t, e, id), aem.ModelDuration) {
+			t.Errorf("%s: linked %v, stored %q", fs[1], got, storedVerdicts(t, e, id))
+		}
+	}
+	if want := files[weakID][1:]; !slices.Equal(p.asked, want) {
+		t.Errorf("probed %q, want %q", p.asked, want)
+	}
+
+	if _, err := db.Exec(`UPDATE movie SET path = ? WHERE resource_id = ?`, files[sureID][0], sureID); err != nil {
+		t.Fatal(err)
+	}
+	e.CheckDuration(sureID, files[sureID][0], 2*60)
+	e.Wait()
+	if got := linkedRows(t, db, sureID); countLinked(got) != 0 {
+		t.Errorf("an earlier row: %v, want it unlinked", got)
+	}
+	if got := again(t, e, sureID, false); got[files[sureID][1]] != weakEntry {
+		t.Errorf("an earlier row, enriched again: %v", got)
 	}
 }
 
@@ -335,6 +427,10 @@ func probeFixture(t *testing.T, files map[string][]string, mappers ...MetadataMa
 		var id, file string
 		var i int
 		if n, _ := fmt.Sscanf(strings.ReplaceAll(r.URL.Path, "/", " "), " resource %s export f%d", &id, &i); n == 2 {
+			var claims api.Claims
+			if _, err := jwt.ParseWithClaims(r.Header.Get("X-Token"), &claims, func(*jwt.Token) (any, error) { return []byte("test"), nil }); err != nil || !claims.Internal {
+				t.Errorf("exported as %+v, %v; want internal", claims, err)
+			}
 			_, _ = fmt.Fprintf(w, `{"exports":{"download":{"url":"http://%s/dl/%s/f%d?token=t"}}}`, r.Host, id, i)
 			return
 		}
@@ -496,6 +592,39 @@ func TestEnrichProbeLimits(t *testing.T) {
 	}
 }
 
+// A pack's other files are not asked for, and a file with nothing to compare
+// counts too: eight without a row leave none for the ninth.
+func TestEnrichProbesOnlyWeakFiles(t *testing.T) {
+	const mixedID, lastID = "00000000000000000000000000000000000005a1", "00000000000000000000000000000000000005a2"
+	pack, mixed := weakPack(9), []string{"/Harbour/Marsh Lantern 1999.mkv", "/Harbour/Quiet Ferry WEB-DL.mkv"}
+	y, mapper := int16(1999), weakMapper(tmdbName)
+	mapper.byT["Marsh Lantern"] = &models.VideoMetadata{VideoID: "tt9000933", Title: "Marsh Lantern", Year: &y}
+	enrich, e, _, p := probeFixture(t, map[string][]string{mixedID: mixed, lastID: pack}, mapper)
+	db := e.pg.Get()
+	storeRuntime(t, db, 933, 1, "tt9000933", `{"runtime": 100}`)
+	p.answer = lasts(30)
+	enrich(mixedID, "")
+	e.Wait()
+	if got := linkedRows(t, db, mixedID); !slices.Equal(p.asked, mixed[1:]) || got[mixed[0]] == "" || got[mixed[1]] != "" {
+		t.Errorf("probed %q, linked %v; want the weak link's file alone", p.asked, got)
+	}
+
+	p.asked = nil
+	linkFile(t, db, lastID, &pack[8], weakEntry)
+	var items []ra.ListItem
+	for i, f := range pack {
+		items = append(items, ra.ListItem{ID: fmt.Sprintf("f%d", i), PathStr: f})
+	}
+	e.probeLinks(lastID, &resourceRun{items: items, unprobed: pack})
+	if len(p.asked) != 0 {
+		t.Errorf("probed %q, the ninth", p.asked)
+	}
+	e.probeLinks(lastID, &resourceRun{items: items[1:], unprobed: pack})
+	if !slices.Equal(p.asked, pack[8:]) {
+		t.Errorf("probed %q, want the eighth", p.asked)
+	}
+}
+
 // Four resources are probed at a time; one more is not, nor queued. A slot
 // comes back after a panic too.
 func TestEnrichProbeSlots(t *testing.T) {
@@ -519,6 +648,8 @@ func TestEnrichProbeSlots(t *testing.T) {
 			t.Fatal("four resources are not probed at a time")
 		}
 	}
+	hook := logtest.NewGlobal()
+	defer log.StandardLogger().ReplaceHooks(log.LevelHooks{})
 	enrich(id(4), "")
 	time.Sleep(200 * time.Millisecond) // a queued one would start below, an extra one here
 	release()
@@ -529,8 +660,6 @@ func TestEnrichProbeSlots(t *testing.T) {
 		}
 	}
 
-	hook := logtest.NewGlobal()
-	defer log.StandardLogger().ReplaceHooks(log.LevelHooks{})
 	enrichAPI := e.api
 	e.api = nil // probeLength's first step
 	for range 5 {
@@ -538,13 +667,20 @@ func TestEnrichProbeSlots(t *testing.T) {
 		e.probeLinks(id(6), &resourceRun{items: []ra.ListItem{{PathStr: weakFile}}, unprobed: []string{weakFile}})
 	}
 	panics := 0
+	var skipped []any
 	for _, l := range hook.AllEntries() {
+		if l.Message == "enrich: no slot to probe a weak link's file" {
+			skipped = append(skipped, l.Data["resource_id"])
+		}
 		if strings.HasPrefix(l.Message, "enrich: length probe panic") {
 			panics++
 		}
 	}
 	if panics != 5 || len(probeSlots) != 0 {
 		t.Errorf("%d panics logged, %d slots taken; want 5 and none", panics, len(probeSlots))
+	}
+	if !slices.Equal(skipped, []any{id(4)}) {
+		t.Errorf("said to be skipped: %v, want %s", skipped, id(4))
 	}
 	e.api = enrichAPI
 	enrich(id(5), "")
