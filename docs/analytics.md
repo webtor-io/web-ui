@@ -461,6 +461,28 @@ page's language, up to 1024 bytes, and no way back to a sign-in page.
 The share of sign-in pageviews without `from` falls on its own from the
 deploy day: compare windows only after it.
 
+### Impressions
+
+A block that declares `data-umami-impression="<event>"` sends the event when
+`trackImpressions` sees it (`lib/impression.js`). Old blocks count once per
+page load. Retention blocks also declare `data-impression-scope="visit"`,
+which is not an event property:
+
+1. The block, or an ancestor, with the attribute `hidden` is not counted and
+   not remembered; the same call after it is shown counts it.
+2. If `sessionStorage` has `imp:<event>|<sorted props>`, there is no event.
+3. Otherwise the event is sent and the key is written with the value `1`.
+4. Any exception on `sessionStorage` means "no storage": once per page load.
+
+"Hidden" is the attribute only. The Tailwind class `hidden` and CSS
+`display: none` are not recognised, so a candidate waiting to be shown keeps
+the attribute or sits in a `<template>`. "Visit" is the tab's
+`sessionStorage`: a new tab counts afresh; it is not Umami's `visit_id`.
+
+The retention blocks all declare the scope; blocks that predate it still count
+once per page load. Reach is `count(DISTINCT session_id)`, not the number of
+events.
+
 ### Denominators
 
 Left out of the denominators of retention metrics:
