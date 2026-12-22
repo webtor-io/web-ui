@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -405,6 +406,32 @@ func TestSearchAllMappers_PrecisionRuleContinuesChain(t *testing.T) {
 	}
 	if md == nil || md.VideoID != "tt9000602" {
 		t.Fatalf("got %+v, want the second mapper's match", md)
+	}
+}
+
+// A match a precision rule refused was an answer, not a failure. Before the
+// rules it returned at once and no later mapper was asked; now OMDB is, and
+// its spent quota is an error. That error must not come back for the key:
+// mapMetadata's error puts the whole resource in Error. A real miss still
+// surfaces it, so --force-error retries what a mapper failed to answer.
+func TestMapMetadata_RefusalIsNoMapperError(t *testing.T) {
+	y2010, y2015 := int16(2010), int16(2015)
+	quota := errors.New("omdb error: Request limit reached!")
+	for _, tc := range []struct {
+		name    string
+		tmdb    *models.VideoMetadata
+		wantErr bool
+	}{
+		{"Y refused the match", &models.VideoMetadata{VideoID: "tt9000651", Title: "The Harbour Clerk", Year: &y2015}, false},
+		{"no match", nil, true},
+	} {
+		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: "TMDB", mapResult: tc.tmdb},
+			&fakeMapper{name: omdbName, mapErr: quota}, &fakeMapper{name: kpuName}}}
+		vc := &models.VideoContent{Title: "The Harbour Clerk", Year: &y2010}
+		md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil, nil)
+		if md != nil || (err != nil) != tc.wantErr {
+			t.Errorf("%s: got %+v, %v; want no match, error %v", tc.name, md, err, tc.wantErr)
+		}
 	}
 }
 

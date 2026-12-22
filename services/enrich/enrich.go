@@ -1998,7 +1998,11 @@ func (s *Enricher) lookupByHint(ctx context.Context, hintVideoID string, t model
 // (`enrich --force-error`) stay intact.
 //
 // key is the torrent file's search key the precision rules judge
-// (precisionRule); nil for a title lookup that is no file's.
+// (precisionRule); nil for a title lookup that is no file's. A match a
+// rule refused was an answer, so the key then ends as a miss, never with
+// a mapper's error: without the refusal that match returned and the later
+// mappers were not asked, and an error here puts the whole resource in
+// Error (an OMDB quota spent on the fall-through did that).
 func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, key *fileKey) (*models.VideoMetadata, error) {
 	// Part / episode / disc numbers harvested from filenames ("01.mp4"
 	// -> "01") are not real titles. They fuzzy-resolve to an arbitrary
@@ -2009,6 +2013,7 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		return nil, nil
 	}
 	var firstErr error
+	refused := false
 	for i, m := range s.mappers {
 		md, err := m.Map(ctx, vc, t, f)
 		if err != nil {
@@ -2033,6 +2038,7 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 			if rule := precisionRule(newMatchCase(vc, md, m.GetName(), t, *key)); rule != "" {
 				log.WithFields(log.Fields{"mapper": m.GetName(), "title": vc.Title, "rule": rule,
 					"resolved_id": md.VideoID}).Info("rejected a match by a precision rule")
+				refused = true
 				continue
 			}
 		}
@@ -2048,6 +2054,9 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 			return upgraded, nil
 		}
 		return md, nil
+	}
+	if refused {
+		return nil, nil
 	}
 	return nil, firstErr
 }

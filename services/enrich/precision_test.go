@@ -3,6 +3,7 @@ package enrich
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"net/http"
 	"net/http/httptest"
@@ -94,6 +95,14 @@ func enrichFixture(t *testing.T, files map[string][]string, mappers ...MetadataM
 			UNION ALL SELECT 'series', coalesce(sm.video_id, '') FROM series s
 			LEFT JOIN series_metadata sm ON sm.series_metadata_id = s.series_metadata_id WHERE s.resource_id = ?`, id, id); err != nil {
 			t.Fatal(err)
+		}
+		var failed []string
+		if _, err := db.Query(&failed, `SELECT coalesce(error, '') FROM media_info WHERE resource_id = ? AND status = ?`,
+			id, models.MediaInfoStatusError); err != nil {
+			t.Fatal(err)
+		}
+		if len(failed) > 0 {
+			t.Errorf("%s: media_info in Error: %s", id, failed[0])
 		}
 		got := map[string]string{}
 		for _, r := range rows {
@@ -200,6 +209,32 @@ func TestPrecisionY_CandidateYear(t *testing.T) {
 		md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{cand})
 		if (md != nil) != want {
 			t.Errorf("candidate year %d: got %+v, want matched %v", year, md, want)
+		}
+	}
+}
+
+// A refused match plus a later mapper's error (OMDB's spent quota) leaves
+// the resource Done: the other films of the pack keep their matches.
+func TestEnrichPrecision_RefusalKeepsPack(t *testing.T) {
+	const id = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+	files := map[string][]string{id: {"/Harbour Shorts/The Harbour Clerk (2010).mkv",
+		"/Harbour Shorts/Quiet Ferry (2001).mkv", "/Harbour Shorts/Lamps of Gullhaven (2003).mkv"}}
+	y2001, y2003, y2015 := int16(2001), int16(2003), int16(2015)
+	enrich := enrichFixture(t, files,
+		&titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
+			"The Harbour Clerk":  {VideoID: "tt9000661", Title: "The Harbour Clerk", Year: &y2015}, // Y
+			"Quiet Ferry":        {VideoID: "tt9000662", Title: "Quiet Ferry", Year: &y2001},
+			"Lamps of Gullhaven": {VideoID: "tt9000663", Title: "Lamps of Gullhaven", Year: &y2003}}},
+		&fakeMapper{name: omdbName, mapErr: errors.New("omdb error: Request limit reached!")},
+		&fakeMapper{name: kpuName})
+	want := map[string]string{files[id][0]: "", files[id][1]: "tt9000662", files[id][2]: "tt9000663"}
+	got := enrich(id, "")
+	if len(got) != len(want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s linked to %q, want %q", p, got[p], w)
 		}
 	}
 }
