@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,7 +59,7 @@ type Position struct {
 
 // Store is nil-safe: without it every method answers zeros and no error, and so
 // does an empty session id. Only Add and PutPosition ask Writes; reading,
-// removing and taking what was saved earlier work whatever the flag says.
+// removing and merging what was saved earlier work whatever the flag says.
 type Store struct {
 	rdb    redis.UniversalClient
 	writes bool
@@ -104,7 +106,8 @@ func NewForTest(rdb redis.UniversalClient, writes bool) *Store {
 func open(rdb redis.UniversalClient, writes bool) *Store {
 	// A context deadline does not interrupt a socket read unless the client was
 	// built with ContextTimeoutEnabled, and the shared one is not: take a view of
-	// it (same pool) with short socket timeouts.
+	// it (same pool) with short socket timeouts. Hooks added to the shared client
+	// after this do not reach the view.
 	if c, ok := rdb.(*redis.Client); ok {
 		rdb = c.WithTimeout(opTimeout)
 	}
@@ -228,7 +231,8 @@ func items(zs []redis.Z) (res []Item) {
 }
 
 // PutPosition saves where a file was left; UpdatedAt is set here. Past
-// MaxPositions the least recently updated goes.
+// MaxPositions the least recently updated go, all of them: parallel writes can
+// overshoot by more than one.
 func (s *Store) PutPosition(ctx context.Context, sid string, p Position) error {
 	if s.off(sid) || !s.writes {
 		return nil
@@ -261,16 +265,17 @@ func (s *Store) PutPosition(ctx context.Context, sid string, p Position) error {
 	if err != nil {
 		return pkgerrors.Wrap(err, "failed to read guest positions")
 	}
-	var oldest string
-	var at time.Time
+	at := make(map[string]time.Time, len(all))
 	for field, v := range all {
 		var q Position
 		_ = json.Unmarshal([]byte(v), &q) // an unreadable one has no time and goes first
-		if oldest == "" || q.UpdatedAt.Before(at) {
-			oldest, at = field, q.UpdatedAt
-		}
+		at[field] = q.UpdatedAt
 	}
-	return pkgerrors.Wrap(s.rdb.HDel(ctx, posKey(sid), oldest).Err(), "failed to evict a guest position")
+	fields := slices.SortedFunc(maps.Keys(at), func(x, y string) int { return at[x].Compare(at[y]) })
+	if len(fields) <= MaxPositions { // a parallel write evicted already
+		return nil
+	}
+	return pkgerrors.Wrap(s.rdb.HDel(ctx, posKey(sid), fields[:len(fields)-MaxPositions]...).Err(), "failed to evict guest positions")
 }
 
 // GetPosition returns nil and no error when nothing was saved for the file.
@@ -292,36 +297,4 @@ func (s *Store) GetPosition(ctx context.Context, sid, resourceID, path string) (
 		return nil, pkgerrors.Wrap(err, "failed to decode guest position")
 	}
 	return &p, nil
-}
-
-// Take reads everything and deletes it in one transaction, so that of two
-// requests right after a sign-in only one gets it.
-func (s *Store) Take(ctx context.Context, sid string) ([]Item, []Position, error) {
-	if s.off(sid) {
-		return nil, nil, nil
-	}
-	ctx, cancel := bound(ctx)
-	defer cancel()
-	var zs *redis.ZSliceCmd
-	var all *redis.MapStringStringCmd
-	_, err := s.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
-		zs = p.ZRevRangeWithScores(ctx, libKey(sid), 0, -1)
-		all = p.HGetAll(ctx, posKey(sid))
-		p.Del(ctx, libKey(sid), posKey(sid))
-		return nil
-	})
-	if err != nil {
-		return nil, nil, pkgerrors.Wrap(err, "failed to take guest library")
-	}
-	var positions []Position
-	for _, v := range all.Val() {
-		var q Position
-		// The keys are gone by now: skip an unreadable entry, keep the rest.
-		if err := json.Unmarshal([]byte(v), &q); err != nil {
-			log.WithError(err).Warn("failed to decode guest position")
-			continue
-		}
-		positions = append(positions, q)
-	}
-	return items(zs.Val()), positions, nil
 }

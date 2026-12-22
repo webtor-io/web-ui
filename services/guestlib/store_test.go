@@ -2,6 +2,7 @@ package guestlib
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,7 +12,9 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/go-pg/pg/v10"
 	"github.com/redis/go-redis/v9"
+	uuid "github.com/satori/go.uuid"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 	"github.com/webtor-io/web-ui/services/common"
@@ -84,8 +87,7 @@ func TestNewGate(t *testing.T) {
 // gives its positions and merges after it is turned off: turning the flag off must
 // not make anybody's saved torrents disappear.
 func TestWritesOffKeepsReads(t *testing.T) {
-	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 	ctx := context.Background()
 	on := NewForTest(rdb, true)
 	if _, err := on.Add(ctx, "sid", a); err != nil {
@@ -116,9 +118,14 @@ func TestWritesOffKeepsReads(t *testing.T) {
 	if p, _ := s.GetPosition(ctx, "sid", b, "/g.mkv"); p != nil {
 		t.Errorf("a position written with the flag off: %+v", p)
 	}
-	items, pos, err := s.Take(ctx, "sid")
-	if err != nil || len(items) != 1 || len(pos) != 1 || mr.Exists("guestlib:lib:sid") || mr.Exists("guestlib:pos:sid") {
-		t.Errorf("take: %+v %+v %v, keys %v", items, pos, err, mr.Keys())
+	if n, err := s.Count(ctx, "sid"); n != 1 || err != nil {
+		t.Errorf("count: %d, %v", n, err)
+	}
+	if err := s.Remove(ctx, "sid", a); err != nil {
+		t.Errorf("remove: %v", err)
+	}
+	if ok, _ := s.Has(ctx, "sid", a); ok {
+		t.Error("a was not removed")
 	}
 }
 
@@ -140,8 +147,8 @@ func TestNilStoreAnswersZeros(t *testing.T) {
 	if p, err := s.GetPosition(ctx, "sid", a, "/f"); p != nil || err != nil {
 		t.Errorf("GetPosition: %+v, %v", p, err)
 	}
-	if i, p, err := s.Take(ctx, "sid"); i != nil || p != nil || err != nil {
-		t.Errorf("Take: %+v, %+v, %v", i, p, err)
+	if n, err := s.Merge(ctx, &pg.DB{}, "sid", uuid.NewV4()); n != 0 || err != nil {
+		t.Errorf("Merge: %d, %v", n, err)
 	}
 	if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: "/f", Duration: 1}); err != nil {
 		t.Errorf("PutPosition: %v", err)
@@ -295,27 +302,36 @@ func TestStorePositions(t *testing.T) {
 	}
 }
 
-func TestStoreTakeEmptiesAndRepeatsEmpty(t *testing.T) {
+// Parallel writes can overshoot the cap by more than one, and the next write
+// brings the hash back to it.
+func TestPutPositionEvictsEverythingOverTheCap(t *testing.T) {
 	s, mr, now := newStore(t)
 	ctx := context.Background()
-	_, _ = s.Add(ctx, "sid", a)
-	*now = now.Add(time.Minute)
-	_, _ = s.Add(ctx, "sid", b)
-	if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: "/f.mkv", Position: 10, Duration: 100}); err != nil {
+	path := func(i int) string { return fmt.Sprintf("/%d.mkv", i) }
+	const over = 5
+	for i := range MaxPositions + over {
+		data, err := json.Marshal(Position{ResourceID: a, Path: path(i), Position: 1, Duration: 2, UpdatedAt: now.Add(time.Duration(i) * time.Second)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mr.HSet("guestlib:pos:sid", posField(a, path(i)), string(data))
+	}
+	*now = now.Add(time.Hour)
+	if err := s.PutPosition(ctx, "sid", Position{ResourceID: b, Path: "/new.mkv", Position: 1, Duration: 2}); err != nil {
 		t.Fatal(err)
 	}
-	items, pos, err := s.Take(ctx, "sid")
-	if err != nil || len(items) != 2 || items[0].ResourceID != b || items[1].ResourceID != a {
-		t.Fatalf("take: %+v, %v", items, err)
+	if fields, err := mr.HKeys("guestlib:pos:sid"); err != nil || len(fields) != MaxPositions {
+		t.Errorf("%d positions, %v", len(fields), err)
 	}
-	if len(pos) != 1 || pos[0].ResourceID != a || pos[0].Path != "/f.mkv" || pos[0].Position != 10 {
-		t.Fatalf("positions: %+v", pos)
+	// One more came in, so over+1 went: 0 to over.
+	if p, _ := s.GetPosition(ctx, "sid", a, path(over)); p != nil {
+		t.Error("an old one stayed")
 	}
-	if mr.Exists("guestlib:lib:sid") || mr.Exists("guestlib:pos:sid") {
-		t.Errorf("keys left: %v", mr.Keys())
+	if p, _ := s.GetPosition(ctx, "sid", a, path(over+1)); p == nil {
+		t.Error("one too many went")
 	}
-	if i, p, err := s.Take(ctx, "sid"); i != nil || p != nil || err != nil {
-		t.Errorf("second take: %+v, %+v, %v", i, p, err)
+	if p, _ := s.GetPosition(ctx, "sid", b, "/new.mkv"); p == nil {
+		t.Error("the new one went")
 	}
 }
 

@@ -280,7 +280,9 @@ func GetLibraryByTorrentName(ctx context.Context, db *pg.DB, uID uuid.UUID, name
 	return &lib, nil
 }
 
-func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string, info *metainfo.Info, displayName string, torrentSize int64) (*Library, error) {
+// AddTorrentResource stores a torrent's row (one that exists stays as it is)
+// and returns the name a library row of it takes. It writes no library row.
+func AddTorrentResource(ctx context.Context, db pg.DBI, resourceID string, info *metainfo.Info, torrentSize int64) (string, error) {
 	name := info.NameUtf8
 	if name == "" {
 		name = info.Name
@@ -304,7 +306,15 @@ func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resource
 		OnConflict("DO NOTHING").
 		Insert()
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to insert torrent resource")
+		return "", errors.Wrap(err, "failed to insert torrent resource")
+	}
+	return name, nil
+}
+
+func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string, info *metainfo.Info, displayName string, torrentSize int64) (*Library, error) {
+	name, err := AddTorrentResource(ctx, db, resourceID, info, torrentSize)
+	if err != nil {
+		return nil, err
 	}
 
 	if displayName == "" {
@@ -329,18 +339,26 @@ func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resource
 	return lib, nil
 }
 
-// AddLinkToLibrary stores a link's row from rest-api's name, size, kind and
+// AddLinkResource stores a link's row from rest-api's name, size, kind and
 // host. A link has no .torrent (torrent_size_bytes 0) and no upload_reserve,
 // which only uploads have. An existing row keeps its name, size and a kind it
 // has; a kind it lacks (a row from before the column) is filled, and an add
-// without a kind writes nothing over it (no host without a kind).
+// without a kind writes nothing over it (no host without a kind). It writes
+// no library row.
+func AddLinkResource(ctx context.Context, db pg.DBI, id, name string, size int64, kind, host string) error {
+	_, err := db.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes, link_kind, link_host)
+		VALUES (?, ?, 1, ?, 0, NULLIF(?, ''), NULLIF(?, ''))
+		ON CONFLICT (resource_id) DO UPDATE SET link_kind = EXCLUDED.link_kind, link_host = EXCLUDED.link_host
+		WHERE torrent_resource.link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`, id, name, size, kind, host)
+	return errors.Wrap(err, "failed to insert link resource")
+}
+
+// AddLinkToLibrary is AddLinkResource and the user's library row, in one
+// transaction.
 func AddLinkToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, id, name string, size int64, kind, host string) error {
 	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes, link_kind, link_host)
-			VALUES (?, ?, 1, ?, 0, NULLIF(?, ''), NULLIF(?, ''))
-			ON CONFLICT (resource_id) DO UPDATE SET link_kind = EXCLUDED.link_kind, link_host = EXCLUDED.link_host
-			WHERE torrent_resource.link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`, id, name, size, kind, host); err != nil {
-			return errors.Wrap(err, "failed to insert link resource")
+		if err := AddLinkResource(ctx, tx, id, name, size, kind, host); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO library (user_id, resource_id, name, created_at) VALUES (?, ?, ?, now()) ON CONFLICT DO NOTHING`, uID, id, name); err != nil {
 			return errors.Wrap(err, "failed to insert link library entry")
@@ -446,6 +464,58 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 // hasPicture's probes.
 func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
 	return getLibraryList(ctx, db, uID, sort, kind, true, uuid.Nil)
+}
+
+// GetGuestLibraryRows is GetLibraryRows for a library kept outside the
+// database: items (ResourceID and CreatedAt) in the order given, each with what
+// a row list shows. An item without a torrent_resource row is left out.
+func GetGuestLibraryRows(ctx context.Context, db *pg.DB, items []*Library) ([]*Library, error) {
+	if len(items) == 0 { // pg.In of nothing is "IN ()", a syntax error
+		return nil, nil
+	}
+	ids := make([]string, len(items))
+	for i, it := range items {
+		ids[i] = it.ResourceID
+	}
+	type row struct {
+		tableName struct{} `pg:"torrent_resource,alias:tr"`
+
+		TorrentResource
+		IsAdult    bool `pg:"-"` // "-" as Library.HasPicture
+		HasPicture bool `pg:"-"`
+	}
+	var found []*row
+	err := db.Model(&found).
+		Context(ctx).
+		ColumnExpr("?TableColumns"). // not tr.*, as in getLibraryList
+		ColumnExpr("COALESCE(rm.is_adult, false) AS is_adult").
+		ColumnExpr(hasPicture("tr")+" AS has_picture").
+		Join("LEFT JOIN resource_metadata AS rm ON rm.resource_id = tr.resource_id").
+		Where("tr.resource_id IN (?)", pg.In(ids)).
+		Select()
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to fetch guest library rows")
+	}
+	byID := make(map[string]*row, len(found))
+	for _, r := range found {
+		byID[r.ResourceID] = r
+	}
+	var list []*Library
+	for _, it := range items {
+		r := byID[it.ResourceID]
+		if r == nil {
+			continue
+		}
+		list = append(list, &Library{
+			ResourceID:       r.ResourceID,
+			CreatedAt:        it.CreatedAt,
+			Name:             r.Name,
+			Torrent:          &r.TorrentResource,
+			ResourceMetadata: &ResourceMetadata{ResourceID: r.ResourceID, IsAdult: r.IsAdult},
+			HasPicture:       r.HasPicture,
+		})
+	}
+	return list, nil
 }
 
 // GetCollectionRows is GetLibraryRows of the rows in the user's collection
