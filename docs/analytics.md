@@ -436,9 +436,10 @@ keeps `from` in the `url_query` of the `/login` pageview and drops
 
 New links are built with `signInURL` (`web.SignInURL`): `return-url` in the
 page's language, up to 1024 bytes, and no way back to a sign-in page.
-`TestSignInLinksNameTheirSource` fails on any `<a>` to `/login` outside
-`templates/views/auth/` and `templates/partials/auth/` that carries no
-`?from=`.
+`TestSignInLinksNameTheirSource` fails on any `<a>` to `/login`, the
+sign-in pages' own included, that carries no `?from=`. A link back to `/login`
+from a failed sign-in is `retry`: it adds `from` only and sends no
+`return-url`.
 
 | `from` | Where |
 |---|---|
@@ -457,9 +458,15 @@ page's language, up to 1024 bytes, and no way back to a sign-in page.
 | `gift` | a gift link (`handlers/gift`) |
 | `stremio-configure` | the Stremio configure page (`handlers/stremio`) |
 | `session-ended` | the refresh interstitial found the session gone (`views/auth/login.html`) |
+| `protected` | a browser navigation to a page behind sign-in (`auth.HasAuth`) |
+| `device` | the device confirmation page for a guest (`handlers/device`) |
+| `profile` | the profile page for a guest (`handlers/profile`) |
+| `payments` | the payments page for a guest (`handlers/donate`) |
+| `upload-expired` | the upload token expired mid-upload (`lib/upload.js`) |
+| `retry` | "log in again" after a failed sign-in (`partials/auth/form.html`) |
+| `logout` | "log in again" after signing out (`views/auth/logout.html`) |
 
-The share of sign-in pageviews without `from` falls on its own from the
-deploy day: compare windows only after it.
+No sign-in entry is left without `from`; compare windows only from the deploy day.
 
 ### Impressions
 

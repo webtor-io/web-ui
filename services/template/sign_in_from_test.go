@@ -9,16 +9,12 @@ import (
 )
 
 // Every link to /login names where it was clicked: ?from=<source> written in,
-// or signInURL. The sign-in pages' own links (log in again) are not entry
-// points and are left out. docs/analytics.md "Sign-in sources".
+// or signInURL, the sign-in pages' own too. docs/analytics.md "Sign-in sources".
 func TestSignInLinksNameTheirSource(t *testing.T) {
 	checked := 0
 	err := filepath.WalkDir("../../templates", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
-		}
-		if d.IsDir() && d.Name() == "auth" {
-			return fs.SkipDir
 		}
 		if d.IsDir() || !strings.HasSuffix(path, ".html") {
 			return nil
