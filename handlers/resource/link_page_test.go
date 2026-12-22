@@ -13,12 +13,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"github.com/urfave/cli"
 	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/guestlib"
 )
 
 const linkPageID = "a71016d624820123456789abcdef0123456789ab"
@@ -133,9 +137,10 @@ func TestLinkPageHeader(t *testing.T) {
 	}
 }
 
-// prepareGetData carries rest-api's link field to the page and still reads the
-// file the way it reads a torrent's.
-func TestPrepareGetDataCarriesTheLink(t *testing.T) {
+// linkPageHandler is a Handler on a rest-api that knows linkPageID as a link's
+// one video file, with no database configured.
+func linkPageHandler(t *testing.T) *Handler {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/resource/"+linkPageID {
 			t.Errorf("unexpected rest-api call %s", r.URL)
@@ -158,7 +163,13 @@ func TestPrepareGetDataCarriesTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
-	s := &Handler{api: api.New(c, srv.Client()), pg: cs.NewPG(c)}
+	return &Handler{api: api.New(c, srv.Client()), pg: cs.NewPG(c)}
+}
+
+// prepareGetData carries rest-api's link field to the page and still reads the
+// file the way it reads a torrent's.
+func TestPrepareGetDataCarriesTheLink(t *testing.T) {
+	s := linkPageHandler(t)
 	d, err := s.prepareGetData(context.Background(), &GetArgs{ID: linkPageID, Claims: &api.Claims{}, User: &auth.User{}})
 	if err != nil {
 		t.Fatal(err)
@@ -168,6 +179,35 @@ func TestPrepareGetDataCarriesTheLink(t *testing.T) {
 	}
 	if d.Item == nil || d.Item.Name != "b.mp4" {
 		t.Errorf("item = %+v", d.Item)
+	}
+}
+
+// A guest's page knows the torrent is in their guest library, with no database
+// configured too.
+func TestPrepareGetDataInLibraryForGuest(t *testing.T) {
+	mr := miniredis.RunT(t)
+	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
+	if _, err := g.Add(context.Background(), "sid-a", linkPageID); err != nil {
+		t.Fatal(err)
+	}
+	s := linkPageHandler(t)
+	s.links = session.ResourceLinks{Guest: g}
+	inLibrary := func(sid string) bool {
+		t.Helper()
+		d, err := s.prepareGetData(context.Background(), &GetArgs{ID: linkPageID, Claims: &api.Claims{}, User: &auth.User{}, SessionID: sid})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Resource.InLibrary
+	}
+	for sid, want := range map[string]bool{"sid-a": true, "sid-b": false, "": false} {
+		if got := inLibrary(sid); got != want {
+			t.Errorf("session %q: InLibrary %v, want %v", sid, got, want)
+		}
+	}
+	mr.Close()
+	if inLibrary("sid-a") {
+		t.Error("Redis down: InLibrary")
 	}
 }
 

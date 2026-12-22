@@ -583,6 +583,7 @@ func serve(c *cli.Context) error {
 	// RESOURCE_LINKS_REQUIRE_SIGN_IN and MAGNET_LINKS_REQUIRE_SIGN_IN, read
 	// once for the resource, action and ext handlers below.
 	links := sess.NewResourceLinks(c)
+	links.Guest = guest
 
 	// Setting ResourceHandler
 	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get())
