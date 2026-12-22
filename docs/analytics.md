@@ -607,7 +607,7 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 | log line `trial shortlink` | `nx_bucket` |
 | `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
 | reward events | `reward.nx_bucket` |
-| events of a "what next" surface | the property `arm`, from `window._nxArm` |
+| a "what next" surface in the browser | `window._nxArm`; the events do not carry it yet |
 
 **How to branch.** The arm of a request is in its context, never recomputed.
 
@@ -620,12 +620,7 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 Every new "what next" surface keeps its control branch in the code, in a test
 with `Arm = "control"` (`nextstep.WithAssignment` builds such a request) and in
 the strings of all 12 locales; the old keys stay as they are, and nobody edits
-them. Today's rows of the branching:
-
-| surface | treatment | control |
-|---|---|---|
-| the checklist | no 14-day window, a "Hide" action, a profile toggle | today's checklist |
-| the checklist's profile toggle and `POST /onboarding/visibility` | work | not rendered; the route answers 404 |
+them.
 
 **Analysis.** The main metric is by the bucket from session data (intention to
 treat), not by the `arm` of the events: a browser's group is `nx_bucket` below
