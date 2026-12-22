@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // TestNewContextCarriesOpenInstance pins the wiring between
@@ -133,5 +134,22 @@ func TestVaultEnabledIgnoresWrongType(t *testing.T) {
 
 	if got := vaultEnabled(c); got {
 		t.Errorf("vaultEnabled() = %v with a non-bool value stored, want false", got)
+	}
+}
+
+// The page reads its bucket and arm from the request context, where the
+// next-steps middleware put them; a request nobody assigned is outside every
+// bucket and in treatment, never an empty arm.
+func TestNewContextCarriesTheAssignment(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("GET", "/", nil)
+	if got := NewContext(c); got.NxBucket != -1 || got.Arm != nextstep.ArmTreatment {
+		t.Errorf("unassigned: bucket %d arm %q, want -1 treatment", got.NxBucket, got.Arm)
+	}
+	c.Request = c.Request.WithContext(nextstep.WithAssignment(c.Request.Context(),
+		nextstep.Assignment{Bucket: 7, Arm: nextstep.ArmControl}))
+	if got := NewContext(c); got.NxBucket != 7 || got.Arm != "control" {
+		t.Errorf("assigned: bucket %d arm %q, want 7 control", got.NxBucket, got.Arm)
 	}
 }

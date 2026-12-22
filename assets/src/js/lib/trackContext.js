@@ -104,3 +104,10 @@ export function firstTouch(win = window, now = new Date()) {
         return {};
     }
 }
+
+// sessionData is what identify carries: the first touch and, when the page has
+// one, the next-steps bucket (an integer >= 0; -1 or anything else means none).
+export function sessionData(win = window, now = new Date()) {
+    const d = firstTouch(win, now);
+    return Number.isInteger(win._nxBucket) && win._nxBucket >= 0 ? {...d, nx_bucket: win._nxBucket} : d;
+}

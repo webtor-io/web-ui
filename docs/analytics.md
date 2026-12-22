@@ -542,6 +542,7 @@ session, not on every event:
 | `ft_medium` | `utm_medium`, or empty |
 | `ft_path` | the landing path, an info hash written as `:hash` (`/ru/:hash`), a gift link as `/gift` (`/ru/gift`) |
 | `ft_day` | the day it was recorded, `YYYY-MM-DD` |
+| `nx_bucket` | the next-steps split bucket, an integer from 0 (`window._nxBucket`, rendered by `layouts/main.html`); absent when the page has none (`-1`: no session id). Sent by the first identify only (`sessionData`); the post-auth identify omits it and the upsert keeps it |
 
 Why: a visitor who finds Webtor in search, leaves and comes back directly to
 pay shows up as "direct" in the paying session. The first touch keeps the
