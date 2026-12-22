@@ -369,28 +369,6 @@ func TestPaywallAndTrialLabelsAreBounded(t *testing.T) {
 // first click: every restart lost the first click of each surface (the
 // player's label read 46 against 79 in the log over a week). The series a
 // click on the site can make exist at 0 from the start.
-// The arm comes from the server, yet the label is still a closed set.
-func TestTrialArmIsBounded(t *testing.T) {
-	reg := prometheus.NewRegistry()
-	s := newSet(reg)
-	old := std
-	std = s
-	defer func() { std = old }()
-	s.trial.Reset()
-	for _, a := range []string{"control", "treatment", "", "CONTROL", "x"} {
-		TrialShortlink(TrialTargetCheckout, "", "", a)
-	}
-	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "control")); got != 1 {
-		t.Errorf("control: %v, want 1", got)
-	}
-	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "treatment")); got != 4 {
-		t.Errorf("treatment: %v, want 4", got)
-	}
-	if got := testutil.CollectAndCount(s.trial); got != 2 {
-		t.Errorf("%d series, want 2", got)
-	}
-}
-
 func TestTrialSeriesExistBeforeTheFirstClick(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	s := newSet(reg)
@@ -413,6 +391,28 @@ func TestTrialSeriesExistBeforeTheFirstClick(t *testing.T) {
 	TrialShortlink(TrialTargetCheckout, "", offer.FromPlayerLabel, "treatment")
 	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", offer.FromPlayerLabel, "treatment")); got != 1 {
 		t.Errorf("the first click: %v", got)
+	}
+}
+
+// The arm comes from the server, yet the label is still a closed set.
+func TestTrialArmIsBounded(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := newSet(reg)
+	old := std
+	std = s
+	defer func() { std = old }()
+	s.trial.Reset()
+	for _, a := range []string{"control", "treatment", "", "CONTROL", "x"} {
+		TrialShortlink(TrialTargetCheckout, "", "", a)
+	}
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "control")); got != 1 {
+		t.Errorf("control: %v, want 1", got)
+	}
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "treatment")); got != 4 {
+		t.Errorf("treatment: %v, want 4", got)
+	}
+	if got := testutil.CollectAndCount(s.trial); got != 2 {
+		t.Errorf("%d series, want 2", got)
 	}
 }
 
