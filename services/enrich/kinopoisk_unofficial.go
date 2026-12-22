@@ -19,8 +19,11 @@ type KinopoiskUnofficial struct {
 	api *ku.Api
 }
 
+// kpuName is the Kinopoisk mapper's name; the precision rules read it.
+const kpuName = "Kinopoisk Unofficial"
+
 func (s *KinopoiskUnofficial) GetName() string {
-	return "Kinopoisk Unofficial"
+	return kpuName
 }
 
 // NewKinopoiskUnofficial returns nil when there is no API to talk to, the

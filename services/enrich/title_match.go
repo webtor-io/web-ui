@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/tmdb"
 )
 
@@ -316,4 +317,197 @@ func squashTitle(s string) string {
 		toks = titleTokens(s)
 	}
 	return foldLetters.Replace(strings.Join(toks, ""))
+}
+
+// Precision rules (2026-12-22). The owner's rule for matching a torrent
+// file: cut false matches as far as possible, the AI fallback picks up the
+// rest at the end. Each rule rejects one mapper's match for a search key of
+// a torrent file; searchAllMappers then asks the next mapper, mapMetadata
+// the next key and the AI, as for any miss. A title lookup that is no
+// file's (LookupByTitleYear: LLM recommendation titles) is not judged by
+// them. Numbers are a 1/64 slice of prod links ×64, labelled by two judges
+// who were not independent; see docs/ai_enrichment.md, "Precision first".
+
+// fileKey marks a search key of a torrent file. borrowed: the key is not
+// the file's own title but a folder title on its path or an AI candidate.
+// episode: the file's stored parse (Metadata, after
+// dropSharedFolderEpisodes and numberSiblings) has an episode number.
+type fileKey struct {
+	borrowed bool
+	episode  bool
+}
+
+// borrowedKey is the key a file lends to a folder title or an AI candidate.
+func borrowedKey(file *models.VideoContent) *fileKey {
+	return &fileKey{borrowed: true, episode: file.Metadata["episode"] != nil}
+}
+
+// matchCase is what a precision rule reads: the search key, the mapper's
+// match and the key's origin. Years are 0 when unknown.
+type matchCase struct {
+	query, title, original string
+	queryYear, year        int
+	mapper                 string
+	movie                  bool
+	key                    fileKey
+}
+
+func newMatchCase(vc *models.VideoContent, md *models.VideoMetadata, mapper string, t models.ContentType, key fileKey) matchCase {
+	year := func(y *int16) int {
+		if y == nil {
+			return 0
+		}
+		return int(*y)
+	}
+	return matchCase{query: vc.Title, title: md.Title, original: md.OriginalTitle, queryYear: year(vc.Year),
+		year: year(md.Year), mapper: mapper, movie: t == models.ContentTypeMovie, key: key}
+}
+
+// yearConfirms: both years known and at most 1 apart.
+func (c matchCase) yearConfirms() bool { return c.yearsWithin(1) }
+
+// yearsWithin: both years known and at most n apart.
+func (c matchCase) yearsWithin(n int) bool {
+	d := c.queryYear - c.year
+	return c.queryYear > 0 && c.year > 0 && d >= -n && d <= n
+}
+
+// namesQuery: a query of two or more words equals the match's title or
+// original title once squashed (squashTitle).
+func (c matchCase) namesQuery() bool {
+	q := squashTitle(c.query)
+	return len(titleTokens(c.query)) >= 2 && (q == squashTitle(c.title) || q == squashTitle(c.original))
+}
+
+var precisionRules = []struct {
+	id      string
+	rejects func(c matchCase) bool
+}{
+	// LS: a low-signal Latin query ("4417", "Vyr", a code) for a movie needs
+	// its year to confirm the match; equality alone (acceptableTitleMatch)
+	// let one short word or number take whatever film carries it. Removes
+	// ~19k false prod links, 0 legit seen. A series is left alone: 5 legit
+	// series pairs (short titles of SxxExx packs) would have gone.
+	{"LS", func(c matchCase) bool {
+		return c.movie && isLowSignalQuery(c.query) && !hasNonLatinLetter(c.query) &&
+			!hasNonLatinLetter(c.title) && !c.yearConfirms()
+	}},
+	// O: OMDB for a query with a non-Latin letter. OMDB indexes Latin
+	// titles, and its first result for such a query was another work:
+	// 9 false pairs, ~0.6k prod links, 0-1 legit pair.
+	{"O", func(c matchCase) bool { return c.mapper == omdbName && hasNonLatinLetter(c.query) }},
+	// EPy: a movie file whose stored parse has an episode number takes no
+	// TMDB or OMDB match through a borrowed key (a folder title, an AI
+	// candidate, fresh or locked) unless the year confirms it. Such a file
+	// is an episode of a pack typed MovieMultiple, and the borrowed key
+	// named its show, which found a film or special of that name: ~12k
+	// false prod links beyond the other rules, 0 legit; 11 false of 173
+	// labelled AI answers. The file's own key is left alone, and so is
+	// Kinopoisk: it has no type and rightly answers with the series.
+	// Without the year exemption 6 legit AI answers would go for good,
+	// films titled by a number the parser reads as an episode.
+	{"EPy", func(c matchCase) bool {
+		return c.movie && c.key.borrowed && c.key.episode && c.mapper != kpuName && !c.yearConfirms()
+	}},
+	// Y: a movie whose year and its match's are both known and more than 1
+	// apart: a remake, an extra dated by its own release, a date read as
+	// the year. ~10.9k false prod links beyond the other rules, ~2.4k legit
+	// lost (a festival year against the release year, a year read out of a
+	// number in the title). An AI candidate is judged by its own year. A
+	// series is left alone: its year is often a season's. A title of two or
+	// more words equal to the match's may be 2 years off, a festival year
+	// against the release date: on the slice's labelled pairs those were 5
+	// legit, 0 false (6 unlabelled), while at 3 years and more Y on equal
+	// titles removes 9 false, 5 legit (6 unsure, 59 unlabelled).
+	{"Y", func(c matchCase) bool {
+		return c.movie && c.queryYear > 0 && c.year > 0 && !c.yearConfirms() && !(c.yearsWithin(2) && c.namesQuery())
+	}},
+	// E: the match is the query with more words, judged on the closer of
+	// its title and original title: an episode file's show name to a film
+	// or special of the show ("<Show>" -> "<Show>: The Movie"), a part to
+	// the whole. ~21k false prod links beyond the other rules (Latin) and
+	// ~11.8k (non-Latin), ~4.8k legit lost, about half of which the AI
+	// should name in full. Keeping "<Show>: <Subtitle>" for "<Show>" would
+	// have kept 8 of those legit pairs and 6 false ones, and 3 more false
+	// AI answers of 173. Series are judged too, at a worse ratio than
+	// movies: of the pairs E removes on the slice, 7 false, 5 legit labelled
+	// series pairs (77 and 16 for movies); on the holdout 5 and 3 (32, 8).
+	{"E", extendsQuery},
+}
+
+// extendsQuery is rule E. In scope: a Latin query of 2 or more words with
+// a Latin match (one word is singleWordMatch's) and a non-Latin query that
+// is not low-signal. The match is the query with more words when the closer
+// of its names holds every significant word of the query and more, unless
+// the query is the part after a name's first subtitle separator
+// ("<Brand> - <Part>" for "<Part>").
+func extendsQuery(c matchCase) bool {
+	if hasNonLatinLetter(c.query) {
+		if isLowSignalQuery(c.query) {
+			return false
+		}
+	} else if hasNonLatinLetter(c.title) || len(titleTokens(c.query)) < 2 {
+		return false
+	}
+	q := squashTitle(c.query)
+	extends := false
+	for _, name := range []string{c.title, c.original} {
+		covers, within := tokenCover(c.query, name)
+		if tail := subtitleTail(name); within || tail != "" && squashTitle(tail) == q {
+			return false
+		}
+		extends = extends || covers
+	}
+	return extends
+}
+
+// tokenCover compares the significant words of a query and a name: covers,
+// the name holds every word of the query; within, the query holds every
+// word of the name. Equal names do both, an empty one neither.
+func tokenCover(query, name string) (covers, within bool) {
+	if strings.TrimSpace(name) == "" {
+		return false, false
+	}
+	if squashTitle(query) == squashTitle(name) {
+		return true, true
+	}
+	set := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, t := range significantTitleTokens(s) {
+			m[t] = true
+		}
+		return m
+	}
+	qs, ns := set(query), set(name)
+	if len(qs) == 0 || len(ns) == 0 {
+		return false, false
+	}
+	shared := 0
+	for t := range qs {
+		if ns[t] {
+			shared++
+		}
+	}
+	return shared == len(qs), shared == len(ns)
+}
+
+// subtitleTail returns the title after its first subtitle separator
+// ("<Brand> - <Part>" -> "<Part>"), or "" when it has none.
+func subtitleTail(t string) string {
+	h := subtitleHead(t)
+	if h == "" {
+		return ""
+	}
+	return strings.TrimLeft(t[len(h):], ":-–— ")
+}
+
+// precisionRule returns the id of the first precision rule that rejects
+// the match, or "".
+func precisionRule(c matchCase) string {
+	for _, r := range precisionRules {
+		if r.rejects(c) {
+			return r.id
+		}
+	}
+	return ""
 }

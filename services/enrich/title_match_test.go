@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -212,7 +213,7 @@ func TestSearchAllMappers_OriginalTitle(t *testing.T) {
 		m := &fakeMapper{name: "TMDB", mapResult: &models.VideoMetadata{
 			VideoID: "tt9000500", Title: "The Coast Light", OriginalTitle: original}}
 		en := &Enricher{mappers: []MetadataMapper{m}}
-		md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Kystlys"}, models.ContentTypeMovie, false)
+		md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Kystlys"}, models.ContentTypeMovie, false, &fileKey{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -339,6 +340,132 @@ func TestTMDBMap_LowSignalRejectionStaysMiss(t *testing.T) {
 	for _, c := range fake.calls() {
 		if strings.HasPrefix(c, "/3/movie/") {
 			t.Errorf("details fetched for a low-signal rejection: %v", fake.calls())
+		}
+	}
+}
+
+// Each precision rule against matches it must reject and the nearest ones
+// it must keep. Years are 0 when unknown.
+func TestPrecisionRule(t *testing.T) {
+	movie, series := true, false
+	episodeKey := fileKey{borrowed: true, episode: true} // a folder title or an AI candidate
+	for _, tc := range []struct {
+		name string
+		c    matchCase
+		want string
+	}{
+		{"LS: a short word, no query year", matchCase{query: "Vyr", title: "Vyr", year: 2001, movie: movie}, "LS"},
+		{"LS: digits, year 2 off", matchCase{query: "4417", queryYear: 2003, title: "4417", year: 2001, movie: movie}, "LS"},
+		{"LS: the year confirms", matchCase{query: "Vyr", queryYear: 2002, title: "Vyr", year: 2001, movie: movie}, ""},
+		{"LS: a series is left alone", matchCase{query: "Vyr", title: "Vyr", year: 2001, movie: series}, ""},
+		{"LS: a non-Latin match is out of scope", matchCase{query: "Vyr", title: "Выр", year: 2001, movie: movie}, ""},
+		{"LS: two words are not low-signal", matchCase{query: "Vyr Qelto", title: "Vyr Qelto", year: 2001, movie: movie}, ""},
+		{"O: OMDB for a non-Latin query", matchCase{query: "港の灯 物語", title: "Harbour Lamp Story", mapper: omdbName, movie: series}, "O"},
+		{"O: TMDB for a non-Latin query", matchCase{query: "港の灯 物語", title: "Harbour Lamp Story", mapper: "TMDB", movie: movie}, ""},
+		{"O: OMDB for a Latin query", matchCase{query: "Harbour Lamp Story", title: "Harbour Lamp Story", mapper: omdbName, movie: movie}, ""},
+		{"EPy: a folder title for an episode", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", year: 2001, mapper: "TMDB", movie: movie, key: episodeKey}, "EPy"},
+		{"EPy: OMDB too", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: omdbName, movie: movie, key: episodeKey}, "EPy"},
+		{"EPy: the year confirms", matchCase{query: "Saltmarrow Tide", queryYear: 2001, title: "Saltmarrow Tide", year: 2001, mapper: "TMDB", movie: movie, key: episodeKey}, ""},
+		{"EPy: Kinopoisk is left alone", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: kpuName, movie: movie, key: episodeKey}, ""},
+		{"EPy: the file's own title", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: movie, key: fileKey{episode: true}}, ""},
+		{"EPy: no episode", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: movie, key: fileKey{borrowed: true}}, ""},
+		{"EPy: a series", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: series, key: episodeKey}, ""},
+		{"Y: a movie 5 years off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2015, movie: movie}, "Y"},
+		{"Y: 2 years off, another title", matchCase{query: "Kystlys Fyr", queryYear: 2010, title: "The Coast Light", year: 2008, movie: movie}, "Y"},
+		{"Y: an equal title 2 years off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2008, movie: movie}, ""},
+		{"Y: an equal original title 2 years off", matchCase{query: "Kystlys Fyr", queryYear: 2010, title: "The Coast Light", original: "Kystlys Fyr", year: 2012, movie: movie}, ""},
+		{"Y: an equal title 3 years off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2013, movie: movie}, "Y"},
+		{"Y: one equal word 2 years off", matchCase{query: "Saltmarrow", queryYear: 2010, title: "Saltmarrow", year: 2008, movie: movie}, "Y"},
+		{"Y: 1 year off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2011, movie: movie}, ""},
+		{"Y: no query year", matchCase{query: "The Harbour Clerk", title: "The Harbour Clerk", year: 2015, movie: movie}, ""},
+		{"Y: no match year", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", movie: movie}, ""},
+		{"Y: a series is left alone", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2015, movie: series}, ""},
+		{"E: more words", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide Rising", movie: series}, "E"},
+		{"E: the query with a subtitle", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide: The Harbour Clerk", movie: movie}, "E"},
+		{"E: the original title equals", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide Rising", original: "Saltmarrow Tide", movie: movie}, ""},
+		{"E: an article and a year are not words", matchCase{query: "The Saltmarrow Tide 2010", title: "Saltmarrow Tide", movie: movie}, ""},
+		{"E: the query is the part after the separator", matchCase{query: "Quiet Ferry", title: "Saltmarrow Tide - Quiet Ferry", movie: movie}, ""},
+		{"E: the query has more words", matchCase{query: "Saltmarrow Tide Rising", title: "Saltmarrow Tide", movie: movie}, ""},
+		{"E: one Latin word is singleWordMatch's", matchCase{query: "Saltmarrow", title: "Saltmarrow Tide", movie: series}, ""},
+		{"E: a Latin query, a non-Latin match", matchCase{query: "Saltmarrow Tide", title: "Сольмарров берег", movie: movie}, ""},
+		{"E: a non-Latin query", matchCase{query: "Сольмарров берег", title: "Сольмарров берег: фильм", movie: movie}, "E"},
+		{"E: a low-signal non-Latin query", matchCase{query: "港の灯", title: "港の灯 物語", movie: movie}, ""},
+	} {
+		if got := precisionRule(tc.c); got != tc.want {
+			t.Errorf("%s: rule %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A match a precision rule rejects is a miss for that mapper only: the
+// chain goes on to the next one.
+func TestSearchAllMappers_PrecisionRuleContinuesChain(t *testing.T) {
+	y2001, y2015 := int16(2001), int16(2015)
+	tm := &fakeMapper{name: "TMDB", mapResult: &models.VideoMetadata{VideoID: "tt9000601", Title: "Vyr", Year: &y2001}}
+	kpu := &fakeMapper{name: "Kinopoisk Unofficial", mapResult: &models.VideoMetadata{VideoID: "tt9000602", Title: "Vyr", Year: &y2015}}
+	en := &Enricher{mappers: []MetadataMapper{tm, kpu}}
+	md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Vyr", Year: &y2015}, models.ContentTypeMovie, false, &fileKey{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md == nil || md.VideoID != "tt9000602" {
+		t.Fatalf("got %+v, want the second mapper's match", md)
+	}
+}
+
+// A match a precision rule refused was an answer, not a failure. Before the
+// rules it returned at once and no later mapper was asked; now OMDB is, and
+// its spent quota is an error. That error must not come back for the key:
+// mapMetadata's error puts the whole resource in Error. A real miss still
+// surfaces it, so --force-error retries what a mapper failed to answer.
+func TestMapMetadata_RefusalIsNoMapperError(t *testing.T) {
+	y2010, y2015 := int16(2010), int16(2015)
+	quota := errors.New("omdb error: Request limit reached!")
+	for _, tc := range []struct {
+		name    string
+		tmdb    *models.VideoMetadata
+		wantErr bool
+	}{
+		{"Y refused the match", &models.VideoMetadata{VideoID: "tt9000651", Title: "The Harbour Clerk", Year: &y2015}, false},
+		{"no match", nil, true},
+	} {
+		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: "TMDB", mapResult: tc.tmdb},
+			&fakeMapper{name: omdbName, mapErr: quota}, &fakeMapper{name: kpuName}}}
+		vc := &models.VideoContent{Title: "The Harbour Clerk", Year: &y2010}
+		md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil, nil)
+		if md != nil || (err != nil) != tc.wantErr {
+			t.Errorf("%s: got %+v, %v; want no match, error %v", tc.name, md, err, tc.wantErr)
+		}
+	}
+}
+
+// The precision rules judge a torrent file's keys only. A title lookup
+// (LookupByTitleYear, the LLM recommendation titles) keeps a match each
+// rule rejects for a file's own title.
+func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
+	y2001, y2010, y2015 := int16(2001), int16(2010), int16(2015)
+	for _, tc := range []struct {
+		rule   string
+		mapper string
+		query  string
+		year   *int16
+		md     models.VideoMetadata
+	}{
+		{"LS", "TMDB", "Vyr", nil, models.VideoMetadata{VideoID: "tt9000611", Title: "Vyr", Year: &y2001}},
+		{"O", omdbName, "港の灯 物語", nil, models.VideoMetadata{VideoID: "tt9000612", Title: "Harbour Lamp Story"}},
+		{"Y", "TMDB", "The Harbour Clerk", &y2010, models.VideoMetadata{VideoID: "tt9000613", Title: "The Harbour Clerk", Year: &y2015}},
+		{"E", "TMDB", "Saltmarrow: The Harbour Clerk", nil, models.VideoMetadata{VideoID: "tt9000614", Title: "Saltmarrow: The Harbour Clerk Part One"}},
+	} {
+		md := tc.md
+		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: tc.mapper, mapResult: &md}}}
+		ctx := context.Background()
+		got, err := en.LookupByTitleYear(ctx, tc.query, tc.year, models.ContentTypeMovie)
+		if err != nil || got == nil || got.VideoID != md.VideoID {
+			t.Errorf("%s: LookupByTitleYear = %+v, %v; want the match", tc.rule, got, err)
+		}
+		vc := &models.VideoContent{Title: tc.query, Year: tc.year}
+		if got, _ := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", "", nil, nil); got != nil {
+			t.Errorf("%s: a file's own title took %+v, want the rule to reject it", tc.rule, got)
 		}
 	}
 }
