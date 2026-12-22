@@ -480,7 +480,8 @@ the attribute or sits in a `<template>`. "Visit" is the tab's
 `sessionStorage`: a new tab counts afresh; it is not Umami's `visit_id`.
 
 The retention blocks all declare the scope; blocks that predate it still count
-once per page load. Reach is `count(DISTINCT session_id)`, not the number of
+once per page load. Who calls `trackImpressions` for the hint candidates is
+set by the page that renders them. Reach is `count(DISTINCT session_id)`, not the number of
 events.
 
 ### Denominators
