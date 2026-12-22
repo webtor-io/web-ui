@@ -347,7 +347,7 @@ func TestTMDBMap_LowSignalRejectionStaysMiss(t *testing.T) {
 // it must keep. Years are 0 when unknown.
 func TestPrecisionRule(t *testing.T) {
 	movie, series := true, false
-	own := fileKey{}
+	episodeKey := fileKey{borrowed: true, episode: true} // a folder title or an AI candidate
 	for _, tc := range []struct {
 		name string
 		c    matchCase
@@ -362,8 +362,14 @@ func TestPrecisionRule(t *testing.T) {
 		{"O: OMDB for a non-Latin query", matchCase{query: "港の灯 物語", title: "Harbour Lamp Story", mapper: omdbName, movie: series}, "O"},
 		{"O: TMDB for a non-Latin query", matchCase{query: "港の灯 物語", title: "Harbour Lamp Story", mapper: "TMDB", movie: movie}, ""},
 		{"O: OMDB for a Latin query", matchCase{query: "Harbour Lamp Story", title: "Harbour Lamp Story", mapper: omdbName, movie: movie}, ""},
+		{"EPy: a folder title for an episode", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", year: 2001, mapper: "TMDB", movie: movie, key: episodeKey}, "EPy"},
+		{"EPy: OMDB too", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: omdbName, movie: movie, key: episodeKey}, "EPy"},
+		{"EPy: the year confirms", matchCase{query: "Saltmarrow Tide", queryYear: 2001, title: "Saltmarrow Tide", year: 2001, mapper: "TMDB", movie: movie, key: episodeKey}, ""},
+		{"EPy: Kinopoisk is left alone", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: kpuName, movie: movie, key: episodeKey}, ""},
+		{"EPy: the file's own title", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: movie, key: fileKey{episode: true}}, ""},
+		{"EPy: no episode", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: movie, key: fileKey{borrowed: true}}, ""},
+		{"EPy: a series", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: series, key: episodeKey}, ""},
 	} {
-		tc.c.key = own
 		if got := precisionRule(tc.c); got != tc.want {
 			t.Errorf("%s: rule %q, want %q", tc.name, got, tc.want)
 		}

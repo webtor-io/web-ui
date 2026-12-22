@@ -386,6 +386,19 @@ var precisionRules = []struct {
 	// titles, and its first result for such a query was another work:
 	// 9 false pairs, ~0.6k prod links, 0-1 legit pair.
 	{"O", func(c matchCase) bool { return c.mapper == omdbName && hasNonLatinLetter(c.query) }},
+	// EPy: a movie file whose stored parse has an episode number takes no
+	// TMDB or OMDB match through a borrowed key (a folder title, an AI
+	// candidate, fresh or locked) unless the year confirms it. Such a file
+	// is an episode of a pack typed MovieMultiple, and the borrowed key
+	// named its show, which found a film or special of that name: ~12k
+	// false prod links beyond the other rules, 0 legit; 11 false of 173
+	// labelled AI answers. The file's own key is left alone, and so is
+	// Kinopoisk: it has no type and rightly answers with the series.
+	// Without the year exemption 6 legit AI answers would go for good,
+	// films titled by a number the parser reads as an episode.
+	{"EPy", func(c matchCase) bool {
+		return c.movie && c.key.borrowed && c.key.episode && c.mapper != kpuName && !c.yearConfirms()
+	}},
 }
 
 // precisionRule returns the id of the first precision rule that rejects
