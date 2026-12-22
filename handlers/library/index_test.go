@@ -29,6 +29,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/web"
@@ -123,6 +124,7 @@ func parseLibrary(t *testing.T) *template.Template {
 	funcsOf(fm, helpers.NewSortHelper())
 	funcsOf(fm, helpers.NewMenuHelper())
 	funcsOf(fm, helpers.NewStarsHelper())
+	funcsOf(fm, guestlib.NewHelper(nil))
 	tpl, err := template.New("index.html").Funcs(fm).ParseFiles(
 		"../../templates/views/library/index.html",
 		"../../templates/partials/bulk_select.html",

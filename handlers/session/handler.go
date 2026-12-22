@@ -161,7 +161,10 @@ const keepAliveKey = "keep-alive-day"
 // its cookie live 30 days from the last save, not from the last visit, and the
 // guest library is found by the session's id: without this a guest who keeps
 // coming back would lose the library with the cookie. Call it before the answer
-// is written; a failed save is logged.
+// is written and before any slow work of the request: it writes the whole
+// session back as read at the start of the request, so what another request
+// saved in between (its own adds, the return address after sign-in) is lost. A
+// failed save is logged.
 func KeepAlive(c *gin.Context) {
 	s := sessions.Default(c)
 	today := time.Now().UTC().Format(time.DateOnly)

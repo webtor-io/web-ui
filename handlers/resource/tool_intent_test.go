@@ -17,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/auth"
 	sv "github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
 	w "github.com/webtor-io/web-ui/services/web"
@@ -55,7 +56,7 @@ func intentFuncs(t *testing.T) template.FuncMap {
 	}
 	t.Cleanup(func() { _ = locales.Close() })
 	funcs := template.FuncMap{}
-	helperFuncs(funcs, &w.Helper{}, i18n.NewHelper(i18n.New(locales.FS())), NewHelper("test-secret"))
+	helperFuncs(funcs, &w.Helper{}, i18n.NewHelper(i18n.New(locales.FS())), NewHelper("test-secret"), guestlib.NewHelper(nil))
 	// Beside the point here, and the zero web.Helper has no asset map.
 	funcs["asset"] = func(string) template.HTML { return "" }
 	funcs["promoOffer"] = func() any { return nil }
