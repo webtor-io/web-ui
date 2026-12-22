@@ -166,7 +166,7 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 		// Re-validate cached matches against the current title guard.
 		// Rows cached before the guard existed ("01" → "0187 Comet") must
 		// stop resolving on a plain re-enrich, not only under --force.
-		if !acceptableTMDBMatch(m.Title, &tmdb.SearchResult{Title: mi.Title, Raw: mi.Metadata}) {
+		if !acceptableTMDBMatch(m.Title, &tmdb.SearchResult{Title: mi.Title, Raw: mi.Metadata}, mt) {
 			log.WithFields(log.Fields{
 				"query":   m.Title,
 				"result":  mi.Title,
@@ -217,7 +217,7 @@ func (s *TMDB) Map(ctx context.Context, m *models.VideoContent, mt models.Conten
 	// that tmdb.info should not collect (ListRecentPopular reads it, with
 	// no vote-count floor), and that rule is not under review.
 	// See services/enrich/title_match.go for the title-similarity rule.
-	if !acceptableTMDBMatch(m.Title, sr) {
+	if !acceptableTMDBMatch(m.Title, sr, mt) {
 		log.WithFields(log.Fields{
 			"query":   m.Title,
 			"result":  sr.Title,
