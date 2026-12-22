@@ -965,7 +965,7 @@ test('401 on the token asks to sign in again', async (t) => {
     await r.promise;
     assert.match(r.status(), /upload\.signInAgain/);
     const signIn = r.host.querySelector('[data-upload-sign-in]');
-    assert.equal(signIn.getAttribute('href'), '/login?return-url=%2F');
+    assert.equal(signIn.getAttribute('href'), '/login?from=upload-expired&return-url=%2F');
     assert.equal(signIn.hidden, false);
     assert.equal(r.host.querySelector('.alert-close-wrapper').classList.contains('hidden'), false);
     assert.equal(r.calls.put.length, 0);

@@ -121,8 +121,8 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"lang", "method"}),
 		trial: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "trial_shortlink_total",
-			Help: "Visits to the /trial short link, by where it sent them (checkout, donate, none = nothing on sale), campaign (paywall, none, other) and the site surface the link sat on (from: offer.TrialFroms, none, other).",
-		}, []string{"target", "campaign", "from"}),
+			Help: "Visits to the /trial short link, by where it sent them (checkout, donate, none = nothing on sale), campaign (paywall, none, other) and the site surface the link sat on (from: offer.TrialFroms, none, other) and the next-steps arm of the browser (treatment, control).",
+		}, []string{"target", "campaign", "from", "arm"}),
 		caps: f.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace, Name: "transcoder_capability",
 			Help: "What content-transcoder last said about HEVC passthrough (GET /capabilities): 1 on the answer in effect (on, off, unknown = none heard since start), 0 on the others.",
@@ -211,9 +211,11 @@ func newSet(r prometheus.Registerer) *set {
 	// restart (the player's label: 46 against 79 in the log over a week).
 	// The ones a link on the site makes exist at 0 from the start.
 	for _, target := range []string{TrialTargetCheckout, TrialTargetDonate} {
-		s.trial.WithLabelValues(target, "none", offer.TrialFromNone).Add(0)
-		for _, from := range offer.TrialFroms {
-			s.trial.WithLabelValues(target, "none", from).Add(0)
+		for _, arm := range []string{armControl, armTreatment} {
+			s.trial.WithLabelValues(target, "none", offer.TrialFromNone, arm).Add(0)
+			for _, from := range offer.TrialFroms {
+				s.trial.WithLabelValues(target, "none", from, arm).Add(0)
+			}
 		}
 	}
 	return s
@@ -375,11 +377,29 @@ const (
 	TrialTargetNone     = "none"
 )
 
+// The next-steps arms as the counter names them. The values equal
+// nextstep.ArmControl and ArmTreatment; metrics cannot import nextstep
+// (nextstep -> handlers/session -> services/auth -> services/metrics).
+const (
+	armControl   = "control"
+	armTreatment = "treatment"
+)
+
+// armLabel bounds the arm to the two the counter knows: control, or
+// treatment for everything else.
+func armLabel(arm string) string {
+	if arm == armControl {
+		return armControl
+	}
+	return armTreatment
+}
+
 // TrialShortlink counts one visit to /trial. utmCampaign and from are the
 // raw query values; both are bounded here — from to a surface a link on the
 // site names (offer.TrialFroms), "none" without one, "other" for the rest.
-func TrialShortlink(target, utmCampaign, from string) {
-	std.trial.WithLabelValues(target, campaignLabel(utmCampaign), offer.TrialFromLabel(from)).Inc()
+// arm is the visit's next-steps arm, bounded by armLabel.
+func TrialShortlink(target, utmCampaign, from, arm string) {
+	std.trial.WithLabelValues(target, campaignLabel(utmCampaign), offer.TrialFromLabel(from), armLabel(arm)).Inc()
 }
 
 // statusKeys and statusModes are what the status view counter takes as

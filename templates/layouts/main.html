@@ -28,6 +28,9 @@
             window._CSRF = "{{ .CSRF }}";
             window._sessionID = "{{ .SessionID }}";
             window._domain = "{{ domain }}";
+            {{- /* the next-steps split (docs/analytics.md); a number, never quoted */}}
+            window._nxBucket = {{ .NxBucket }};
+            window._nxArm = "{{ .Arm }}";
             window._showAdult = {{ if and .UserSettings .UserSettings.ShowAdult }}true{{ else }}false{{ end }};
             {{- /* Not on the expired-session interstitial (.SessionRefresh): it reloads into the
                    real page at once, which records the visit itself. */}}

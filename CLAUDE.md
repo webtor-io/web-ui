@@ -95,6 +95,7 @@ gin applies `Use()` only to routes registered after it, so where a route sits in
 |---|---|---|---|
 | Static: `/assets`, `/pub`, `pub/*` at the root, favicons, manifest (`sta.RegisterHandler`) | disk | — | — |
 | Session + CSRF (`handlers/session`) | Redis/Dragonfly | yes, every page | — |
+| Next-steps control (`services/nextstep`) | session id, configuration | yes: a new browser's first page has its bucket | — |
 | SuperTokens + user row (`services/auth`) | SuperTokens core, Postgres | no call: no token, no core query | error page (503 core, 500 row), never anonymous. One exception: a page request (not XHR) with an expired access token is checked locally and passes on as anonymous (claims fallback included) to the refresh interstitial (`handlers/auth`), whose refresh call needs the core. A refresh that fails there shows the outage message, not `/login` (`settleRefresh`, `lib/auth/nextLocation.js`) |
 | Self-hosted admin, no SuperTokens (`adminauth.Store.Configured`, `registerAdminUser`) | Postgres, read on every request: is a password set | 503 as well: with the read failing, an open instance (no password, every visitor is the administrator) cannot be told from a closed one | 503, never anonymous. No Postgres configured (`adminauth.ErrNoDB`) is not an outage: closed and anonymous, as before |
 | Claims (`services/claims`) | claims-provider → Postgres, 1 min cache per key | the provider's last anonymous answer when it fails; a pod with none yet answers 503 | 503 |
@@ -224,6 +225,7 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 ### Optional Integrations
 
 - Umami analytics: `USE_UMAMI`, `UMAMI_WEBSITE_ID`, `UMAMI_HOST_URL`. What rides along — event defaults, the first touch as session data (`ft_source` etc.), and that `/` is stored with an empty `url_path`: `docs/analytics.md`
+- Next-steps control group: `NEXT_STEP_CONTROL_PCT` (0-100, default 0), `NEXT_STEP_CONTROL_PCT_AFTER`, `NEXT_STEP_CONTROL_SWITCH_AT` (RFC 3339; the share only goes down, otherwise the start is refused). Needs Umami and the Redis session store; otherwise one start line `next steps control is off` with `missing`, and `next steps control` when on. Branch on the request context's `Arm` (`nextstep.FromContext(c.Request.Context()).Arm == nextstep.ArmControl`): `docs/analytics.md`, "Next-steps control group"
 - IndexNow: `INDEXNOW_KEY` — serves `/<key>.txt` so Bing/Yandex accept URL submissions for the host; unset — no file. Submitting: `docs/indexnow.md`
 - Claims (user tiers): `USE_CLAIMS`, `CLAIMS_PROVIDER_SERVICE_HOST/PORT`
 - Stremio addon: `STREMIO_ADDON_USER_AGENT`, `STREMIO_ADDON_PROXY`

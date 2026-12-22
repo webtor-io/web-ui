@@ -88,7 +88,7 @@ func TestDropzoneUploads(t *testing.T) {
 		for _, want := range []string{
 			`data-umami-impression-code="upload"`,
 			`data-umami-impression-reason="sign_in"`,
-			`/login?return-url=%2f"`,
+			`/login?from=upload&return-url=%2f"`,
 			`>Sign in to upload your own files — only you will see them.</p>`,
 			`>Sign in</a>`,
 		} {
@@ -98,7 +98,7 @@ func TestDropzoneUploads(t *testing.T) {
 		}
 		// An async navigation of main (drop.js rebinds the clone), not a
 		// page load.
-		if tag := openTag(t, card, "/login?return-url="); !strings.Contains(tag, `data-async-target="main"`) {
+		if tag := openTag(t, card, "/login?from=upload&return-url="); !strings.Contains(tag, `data-async-target="main"`) {
 			t.Errorf("the sign-in link is a page load: %s", tag)
 		}
 		// No lock, no "Private files" heading: those are the refusal's. No

@@ -922,9 +922,9 @@ func HasAuth(c *gin.Context) {
 	u := GetUserFromContext(c)
 	if !u.HasAuth() {
 		if IsNavigation(c.Request) {
-			target := "/login"
+			target := "/login?from=protected"
 			if p := c.Request.URL.Path; IsSafeReturnPath(p) {
-				target += "?return-url=" + url.QueryEscape(p)
+				target += "&return-url=" + url.QueryEscape(p)
 			}
 			c.Redirect(http.StatusFound, target)
 			c.Abort()

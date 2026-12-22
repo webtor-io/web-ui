@@ -17,26 +17,20 @@ import (
 	"github.com/webtor-io/web-ui/services/tracksession"
 )
 
-const (
-	redisHostFlag = "session-redis-host"
-	redisPortFlag = "session-redis-port"
-	redisPassFlag = "session-redis-pass"
-)
-
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f,
 		cli.StringFlag{
-			Name:   redisHostFlag,
+			Name:   common.SessionRedisHostFlag,
 			Usage:  "session redis host",
 			EnvVar: "REDIS_MASTER_SERVICE_HOST, REDIS_SERVICE_HOST",
 		},
 		cli.StringFlag{
-			Name:   redisPassFlag,
+			Name:   common.SessionRedisPassFlag,
 			Usage:  "session redis pass",
 			EnvVar: "REDIS_PASS",
 		},
 		cli.IntFlag{
-			Name:   redisPortFlag,
+			Name:   common.SessionRedisPortFlag,
 			Usage:  "session redis port",
 			EnvVar: "REDIS_MASTER_SERVICE_PORT, REDIS_SERVICE_PORT",
 		},
@@ -53,9 +47,9 @@ type Session struct {
 
 func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string) (err error) {
 	var store sessions.Store
-	if c.String(redisHostFlag) != "" && c.Int(redisPortFlag) != 0 {
-		url := fmt.Sprintf("%v:%v", c.String(redisHostFlag), c.Int(redisPortFlag))
-		store, err = redis.NewStore(10, "tcp", url, c.String(redisPassFlag), []byte(c.String(common.SessionSecretFlag)))
+	if common.SessionRedisConfigured(c) {
+		url := fmt.Sprintf("%v:%v", c.String(common.SessionRedisHostFlag), c.Int(common.SessionRedisPortFlag))
+		store, err = redis.NewStore(10, "tcp", url, c.String(common.SessionRedisPassFlag), []byte(c.String(common.SessionSecretFlag)))
 		if err != nil {
 			return err
 		}
@@ -149,4 +143,12 @@ func GetFromContext(c *gin.Context) *Session {
 		return r.(*Session)
 	}
 	return nil
+}
+
+// ID is the session id of the request, "" when there is no session.
+func ID(c *gin.Context) string {
+	if s := GetFromContext(c); s != nil {
+		return s.ID
+	}
+	return ""
 }

@@ -65,6 +65,7 @@ import (
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	"github.com/webtor-io/web-ui/services/memwatch"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/onboarding"
@@ -129,6 +130,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = auth.RegisterFlags(c.Flags)
 	c.Flags = claims.RegisterClientFlags(c.Flags)
 	c.Flags = sess.RegisterFlags(c.Flags)
+	c.Flags = nextstep.RegisterFlags(c.Flags)
 	c.Flags = sta.RegisterFlags(c.Flags)
 	c.Flags = cs.RegisterRedisClientFlags(c.Flags)
 	c.Flags = as.RegisterFlags(c.Flags)
@@ -325,6 +327,12 @@ func serve(c *cli.Context) error {
 		return err
 	}
 	r.Use(metrics.Mark("sess"))
+
+	nsc, err := nextstep.NewControl(c)
+	if err != nil {
+		return err
+	}
+	r.Use(nsc.Middleware())
 
 	// Setting Auth
 	a := auth.New(c, cl, pg)
