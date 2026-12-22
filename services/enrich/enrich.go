@@ -3,9 +3,12 @@ package enrich
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"path"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -620,6 +623,81 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 	}, nil
 }
 
+// dropCreditlessOnEpisodes clears the episode of a creditless opening or
+// ending ("<Show> - NCED 03 [CRC].mkv") that a real episode of the pack
+// also has: under an "S01" folder the extra took S01E03 from it. An
+// extra with a pair of its own keeps it. It runs after getMediaType, so
+// the extras still count towards the pack being a series.
+func dropCreditlessOnEpisodes(infos []*TorrentInfo) {
+	isNC := func(ti *TorrentInfo) bool {
+		return strings.EqualFold(ti.Kind, "NCOP") || strings.EqualFold(ti.Kind, "NCED")
+	}
+	type pair struct{ s, e int }
+	real := map[pair]bool{}
+	for _, ti := range infos {
+		if ti.Episode != 0 && !isNC(ti) {
+			real[pair{ti.Season, ti.Episode}] = true
+		}
+	}
+	for _, ti := range infos {
+		if isNC(ti) && real[pair{ti.Season, ti.Episode}] {
+			ti.Episode = 0
+		}
+	}
+}
+
+// numberSiblings reads the episode of a pack named "<Show> NN <episode
+// title>.mkv", which carries no marker the parser can tell from a
+// film's number: at least 10 files of one folder, more than half of
+// the pack, whose Title is the same words and then a number, the
+// numbers distinct and at most a tenth of 1..max missing. Each takes
+// the number as its Episode and the words as its Title. On the replay
+// corpora (2026-12-21) it reads 3 packs, all series: a linked 101-file
+// pack that main kept a series only through a "21 E" seam (round 1 of
+// the season-word branch made it 100 movie rows), and two of 26 and 31
+// files stored as films. Each condition, dropped alone, adds: 5 files
+// instead of 10, 7 packs (bonus discs, "Scene N", a DVD's VTS files);
+// repeated numbers, 4 (VTS files, a site rip); half of the pack, 9
+// (extras, courses, race rounds, and numbered extras "Extra/SC 01.mkv"
+// that would give a linked series their title); a tenth missing, 1 (a
+// clip pack).
+func numberSiblings(infos []*TorrentInfo) {
+	type group struct {
+		infos []*TorrentInfo
+		title string
+		nums  map[int]bool
+	}
+	groups := map[[2]string]*group{}
+	for _, ti := range infos {
+		m := siblingNumberRe.FindStringSubmatch(ti.Title)
+		if ti.Episode != 0 || ti.Season != 0 || m == nil {
+			continue
+		}
+		k := [2]string{path.Dir(ti.PathStr), strings.ToLower(m[1])}
+		g := groups[k]
+		if g == nil {
+			g = &group{title: m[1], nums: map[int]bool{}}
+			groups[k] = g
+		}
+		n, _ := strconv.Atoi(m[2])
+		g.infos = append(g.infos, ti)
+		g.nums[n] = true
+	}
+	for _, g := range groups {
+		n := len(g.infos)
+		if n < 10 || len(g.nums) != n || 2*n <= len(infos) ||
+			10*n < 9*slices.Max(slices.Collect(maps.Keys(g.nums))) {
+			continue
+		}
+		for _, ti := range g.infos {
+			ti.Episode, _ = strconv.Atoi(siblingNumberRe.FindStringSubmatch(ti.Title)[2])
+			ti.Title = g.title
+		}
+	}
+}
+
+var siblingNumberRe = regexp.MustCompile(`^(.*?\S)\s+([0-9]{1,3})(?:\s|$)`)
+
 // dropSharedFolderEpisodes clears an Episode a file took from a folder
 // that holds another of the resource's video files too. Such a folder is
 // not one episode, and its number is a count or noise that every file
@@ -747,6 +825,13 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 		mergeKeepFirstNonZero(&merged, segments[i])
 	}
 	file := segments[len(segments)-1]
+	// A special's "S00E01" parses to Season 0, the zero value, so it took
+	// the season of a "Season 1" or "<Show>.S01" folder above it and
+	// became a second S01E01 (1/16 prod sample 2026-12-21: 192 rows of 17
+	// resources, 98 of them on a pair the pack already had).
+	if file.Season == 0 && seasonZeroRe.MatchString(rawParts[len(rawParts)-1]) {
+		merged.Season = 0
+	}
 	// The series root is the first segment after the LEADING container
 	// folders, so "/Videos/Show Name/Episode 18 - ….mkv" hands the
 	// override to "Show Name" instead of switching it off. Only leading
@@ -755,7 +840,8 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 	root := segments[rootIdx]
 	if len(segments) > 1 && file.Episode > 0 && file.Season == 0 &&
 		root.Title != "" && root.Title != file.Title &&
-		!rootRepeatsFileTitle(root.Title, file.Title, rawParts[rootIdx]) {
+		!rootRepeatsFileTitle(root.Title, file.Title, rawParts[rootIdx]) &&
+		!rootExtendsFileTitle(root.Title, file.Title, file.Episode) {
 		merged.Title = root.Title
 	}
 	for _, seg := range segments {
@@ -765,6 +851,10 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 	}
 	return &merged, episodeFolder, nil
 }
+
+// seasonZeroRe is an explicit season-0 marker: "S00E01", "S0E3", "S00 E01",
+// "S00SP01" (the shapes in the samples: 247, 2, 11, 12).
+var seasonZeroRe = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s0+[ ._-]?(?:e|sp)\d`)
 
 // rootRepeatsFileTitle reports whether the file's own title is the
 // series name and the root's parsed Title only a stub before it: the
@@ -782,6 +872,20 @@ func rootRepeatsFileTitle(rootTitle, fileTitle, rootRaw string) bool {
 	}
 	words := func(s string) string { return " " + strings.Join(titleTokens(s), " ") + " " }
 	return strings.Contains(words(rootRaw), words(fileTitle))
+}
+
+// rootExtendsFileTitle reports whether the root Title is the file's
+// title with more words after it ("<Show> 1-13 Complete", "<Show> -
+// TV + SP", "<Show> BD-BOX"): the file already names the series and the
+// rest is the pack's description. Not when the one word more is the
+// file's episode number: "/<Word> 17 (2025)/<Word>.17.2025.mkv" is the
+// film "<Word> 17", whose number the parser read as an episode.
+func rootExtendsFileTitle(rootTitle, fileTitle string, episode int) bool {
+	r, f := titleTokens(rootTitle), titleTokens(fileTitle)
+	if len(r) == len(f)+1 && r[len(f)] == strconv.Itoa(episode) {
+		return false
+	}
+	return len(f) > 0 && len(r) > len(f) && slices.Equal(r[:len(f)], f)
 }
 
 // containerFolderNames are words a folder is named by for what it holds.
@@ -1180,6 +1284,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		log.WithFields(log.Fields{"hash": hash, "dropped": len(samples)}).Info("dropped sample/preview files from enrichment")
 	}
 	dropSharedFolderEpisodes(torrentInfos)
+	numberSiblings(torrentInfos)
 
 	if len(torrentInfos) == 0 {
 		log.Infof("no media info acquired for hash %s", hash)
@@ -1221,6 +1326,8 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	}
 
 	mt := s.getMediaType(torrentInfos)
+	// After the type: an extra's number still counts towards a series.
+	dropCreditlessOnEpisodes(torrentInfos)
 
 	log.Infof("got media type %v for hash %v", mt, hash)
 
@@ -2158,6 +2265,9 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 	// movie filename. With <3 files and a consistent title, treating it as
 	// a movie recovers far more cases than it breaks.
 	if len(infos) < 3 && sameTitle && !hasScenes && !hasSeasones {
+		if markedEpisodes(infos) {
+			return models.MediaInfoMediaTypeSeriesSingleSeason
+		}
 		return models.MediaInfoMediaTypeMovieSingle
 	}
 	if hasSeasones && hasEpisodes && hasDifferentSeasones {
@@ -2165,11 +2275,12 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 	}
 	// SeriesSingleSeason fires when EITHER an explicit season tag is
 	// present, OR the pack looks like a season-less anime/fansub release
-	// (consistent title across >=3 files, all parsed as episodes). This
+	// (>=3 files with episodes, under one title or mostly so). This
 	// blocks Le-Lanternier-style multi-movie compilations (sameTitle=false
 	// because each movie has a different title) from being mislabelled as
 	// a series and falling through to KPU.
-	hasSequentialEpisodes := sameTitle && len(infos) >= 3 && hasEpisodes && !hasDifferentSeasones
+	hasSequentialEpisodes := (sameTitle || episodesMostlyUnderOneTitle(infos)) &&
+		len(infos) >= 3 && hasEpisodes && !hasDifferentSeasones
 	if (hasSeasones || hasSequentialEpisodes) && hasEpisodes && !hasDifferentSeasones {
 		return models.MediaInfoMediaTypeSeriesSingleSeason
 	}
@@ -2181,10 +2292,91 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 	// "Porch Light 1/2/3", "Le Lanternier + its sequels"). Each file is its own
 	// movie; downstream we group by parsed title so a duplicated title
 	// (multi-disc / multi-audio of the same film) collapses to one row.
-	if !sameTitle && !hasSeasones && !hasScenes {
+	if !sameTitle && !hasSeasones && !hasScenes && !titlesWithoutYears(infos) {
 		return models.MediaInfoMediaTypeMovieMultiple
 	}
 	return models.MediaInfoMediaTypeSeriesCompilation
+}
+
+// markedEpisodes reports whether every file is an episode by its own
+// name: it has an episode number, and either a fansub CRC32 tag
+// ("[9E3EE516]") or an episode word ("EP07", "Episode 4"), and no film
+// word in its title. Such a file used to reach SeriesSingle through a
+// season misread from the CRC or a "5 EP" seam; without it a single
+// "<Show> - 76 (1080p) [CRC].mkv" or "<Show> EP07.mp4" became a film.
+// "<Film> Movie - Episode of <X> - 02" stays one.
+func markedEpisodes(infos []*TorrentInfo) bool {
+	for _, info := range infos {
+		if info.Episode == 0 || info.ListItem == nil || filmWordRe.MatchString(info.Title) {
+			return false
+		}
+		if name := path.Base(info.PathStr); !crcTagRe.MatchString(name) && !episodeWordRe.MatchString(name) {
+			return false
+		}
+	}
+	return true
+}
+
+var (
+	crcTagRe      = regexp.MustCompile(`[\[(][0-9A-Fa-f]{8}[\])]`)
+	episodeWordRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:ep|episode)[\s._-]?[0-9]`)
+	filmWordRe    = regexp.MustCompile(`(?i)\b(?:movie|film|gekijouban)\b|劇場版`)
+)
+
+// titlesWithoutYears reports whether a pack of differently titled files
+// is too large and too undated to be a film collection: more than 100
+// titles and at most one year among them. A film collection names its
+// films' years; a course, a clip dump or a game's asset folder carries
+// one year from its root folder or none.
+func titlesWithoutYears(infos []*TorrentInfo) bool {
+	titles := map[string]bool{}
+	years := map[int]bool{}
+	for _, info := range infos {
+		titles[info.Title] = true
+		if info.Year != 0 {
+			years[info.Year] = true
+		}
+	}
+	return len(titles) > 100 && len(years) <= 1
+}
+
+// episodesMostlyUnderOneTitle reports whether more than half of the files
+// carry an episode under one title. A season-less fansub batch names its
+// NCOP, its movie or a "057-058" double apart from the episodes, and one
+// such file turned sameTitle off and the pack into MovieMultiple, which
+// keeps one row per title. In the 1/256 prod sample (2026-12-21) that
+// left 7 anime packs, 797 files, with 42 movie rows once their CRCs no
+// longer read as seasons; the rule also makes series of 4 course packs
+// and a game's asset folder. An even split ("Le Lanternier") stays films.
+//
+// A file counts under every title of the pack its own begins with, so
+// "<Show>" holds "<Show> Complete Series v2" too: in a collection of
+// sub-series the files named "<Show> NN" keep their own title and the
+// rest take the root's (rootExtendsFileTitle).
+func episodesMostlyUnderOneTitle(infos []*TorrentInfo) bool {
+	titles := map[string]bool{}
+	for _, info := range infos {
+		if info.Episode != 0 {
+			titles[strings.Join(titleTokens(info.Title), " ")] = true
+		}
+	}
+	n := map[string]int{}
+	for _, info := range infos {
+		if info.Episode == 0 {
+			continue
+		}
+		toks := titleTokens(info.Title)
+		// A title's own prefixes, not the empty one, unless it is empty.
+		for i := min(1, len(toks)); i <= len(toks); i++ {
+			if p := strings.Join(toks[:i], " "); titles[p] {
+				n[p]++
+				if 2*n[p] > len(infos) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, error) {
@@ -2212,17 +2404,24 @@ func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, 
 	return movie, nil
 }
 
-// makeMovies builds one Movie per distinct parsed title from a multi-movie
-// torrent pack. Multi-disc / multi-audio variants of the same film share
-// a parsed title and collapse into a single Movie (the first occurrence
-// wins for path/metadata). The output preserves the input order of first
+// makeMovies builds one Movie per distinct parsed title and episode
+// number from a multi-movie torrent pack. Multi-disc / multi-audio
+// variants of the same film share both and collapse into a single Movie
+// (the first occurrence wins for path/metadata). The episode keeps apart
+// files the parser left one title for: "<Film> 2010" and "<Film>
+// Chapter 2 2013" (the "Chapter 2" is Episode), "<Show> - 02" and
+// "<Show> OVA". The output preserves the input order of first
 // occurrences so subsequent enrichment is deterministic.
 func (s *Enricher) makeMovies(infos []*TorrentInfo, hash string) ([]*models.Movie, error) {
-	seen := make(map[string]bool, len(infos))
+	type key struct {
+		title   string
+		episode int
+	}
+	seen := make(map[key]bool, len(infos))
 	var movies []*models.Movie
 	for _, ti := range infos {
-		key := ti.Title
-		if key == "" || seen[key] {
+		key := key{ti.Title, ti.Episode}
+		if key.title == "" || seen[key] {
 			continue
 		}
 		seen[key] = true

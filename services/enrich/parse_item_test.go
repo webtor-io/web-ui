@@ -644,7 +644,7 @@ func TestDropSharedFolderEpisodes(t *testing.T) {
 			},
 			mt:    models.MediaInfoMediaTypeSeriesCompilation,
 			title: "The Harbour Clerk",
-			want:  []ep{{0, 0}, {0, 0}, {0, 0}},
+			want:  []ep{{1, 0}, {1, 0}, {1, 0}},
 		},
 		{
 			name: "one video in each episode folder",
@@ -739,6 +739,53 @@ func TestSeriesAIPathHint(t *testing.T) {
 	for _, c := range cases {
 		if got := seriesAIPathHint(c.path); got != c.want {
 			t.Errorf("seriesAIPathHint(%q) = %q, want %q", c.path, got, c.want)
+		}
+	}
+}
+
+// A special's S00E01 is season 0 by its own name; a "Season 1" folder
+// above it must not fill the zero, or it duplicates the real S01E01.
+func TestParseItem_SeasonZeroSpecial(t *testing.T) {
+	cases := []struct {
+		path            string
+		season, episode int
+	}{
+		{"/Saltmarrow Season 1 Complete/Saltmarrow S01E01.mkv", 1, 1},
+		{"/Saltmarrow Season 1 Complete/Specials/Saltmarrow S00E01 Unaired Pilot.mkv", 0, 1},
+		{"/Saltmarrow.S01.1080p/Specials/Saltmarrow.S00E02.1080p.mkv", 0, 2},
+		{"/Saltmarrow Season 1 Complete/Specials/Saltmarrow - S00SP01.mkv", 0, 0},
+		// A file without its own season still takes the folder's.
+		{"/Saltmarrow Season 1 Complete/Saltmarrow - 03.mkv", 1, 3},
+	}
+	for _, c := range cases {
+		ti, _, err := parseItem(&ra.ListItem{PathStr: c.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ti.Season != c.season || ti.Episode != c.episode {
+			t.Errorf("%q: Season, Episode = %d, %d, want %d, %d", c.path, ti.Season, ti.Episode, c.season, c.episode)
+		}
+	}
+}
+
+// A root Title that is the file's title with the pack's description
+// after it ("<Show> 1-13 Complete") is no better series name: the file
+// keeps its own.
+func TestParseItem_RootExtendsFileTitle(t *testing.T) {
+	for _, c := range []struct{ path, want string }{
+		{"/Saltmarrow 1-13 Complete/[Grp] Saltmarrow - 01 [1080p][3197EF9D].mkv", "Saltmarrow"},
+		{"/Saltmarrow - TV + SP/[Grp] Saltmarrow - 05 [1080p].mkv", "Saltmarrow"},
+		// The episode title still gives way to the root.
+		{"/Saltmarrow/Episode 18 - Kites and Kettles.mkv", "Saltmarrow"},
+		// A film's number read as an episode: the root is the film.
+		{"/Saltmarrow 17 (2025) [1080p]/Saltmarrow.17.2025.1080p.BluRay.mkv", "Saltmarrow 17"},
+	} {
+		ti, _, err := parseItem(&ra.ListItem{PathStr: c.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ti.Title != c.want {
+			t.Errorf("%q: Title = %q, want %q", c.path, ti.Title, c.want)
 		}
 	}
 }

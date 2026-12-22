@@ -71,44 +71,37 @@ type RegexpMatcher struct {
 }
 
 func (s *RegexpMatcher) matchRe(ftype FieldType, re *regexp.Regexp, input string, matches Matches) *Match {
-	ms := re.FindAllStringSubmatch(input, -1)
-	if len(ms) == 0 {
+	// Spans come from the match indices. strings.Index(input, m[1]) put
+	// a match at the first place its TEXT occurs: "20" read from the
+	// "1920x1080" of "Show - 20 [1920x1080]" landed on the episode number
+	// and took it as season 20, while "- 21" parsed fine.
+	ixs := re.FindAllStringSubmatchIndex(input, -1)
+	if len(ixs) == 0 {
 		return nil
 	}
 	mms := Matches{}
-	var start, end, nStart, nEnd, cStart, cEnd int
+	var nStart, nEnd, cStart, cEnd int
 	var ok bool
-	for _, m := range ms {
-		start = strings.Index(input, m[1])
-		end = start + len(m[1])
-		nStart, nEnd, ok = matches.getAvailable(start, end)
+	for _, ix := range ixs {
+		nStart, nEnd, ok = matches.getAvailable(ix[2], ix[3])
 		if !ok {
 			continue
 		}
-		content := m[2]
-		cStart = strings.Index(m[1], content)
-		if cStart < nStart-start {
-			cStart = nStart - start
+		// Group 2, cut to the part of group 1 still available.
+		cStart, cEnd = max(ix[4], nStart), min(ix[5], nEnd)
+		if cStart >= cEnd {
+			continue
 		}
-		cEnd = strings.Index(m[1], content) + len(content)
-		if cEnd > nEnd-start {
-			cEnd = nEnd - start
-		}
-		content = m[1][cStart:cEnd]
-		content = strings.Trim(content, ".")
-		content = strings.TrimSpace(content)
+		content := strings.TrimSpace(strings.Trim(input[cStart:cEnd], "."))
 		if content == "" {
 			continue
 		}
-		rStart := nStart - start
-		rEnd := nEnd - end + len(m[1])
-		raw := m[1][rStart:rEnd]
 		mms = append(mms, &Match{
 			FieldType: ftype,
 			Start:     nStart,
 			End:       nEnd,
 			Content:   content,
-			Raw:       raw,
+			Raw:       input[nStart:nEnd],
 		})
 	}
 	if len(mms) == 0 {
@@ -117,6 +110,16 @@ func (s *RegexpMatcher) matchRe(ftype FieldType, re *regexp.Regexp, input string
 	matchIdx := 0
 	if s.last {
 		matchIdx = len(mms) - 1
+		// A value that repeats is claimed where it first occurs, as it was
+		// when spans came from strings.Index: from the last "2014" of
+		// "<Title>.2014.2014.720p" the Title ran on to "<Title> 2014", and
+		// "2000 - <Title> 2000.AVI" left its leading year to Episode.
+		for i, m := range mms {
+			if m.Content == mms[matchIdx].Content {
+				matchIdx = i
+				break
+			}
+		}
 	}
 	return mms[matchIdx]
 }
