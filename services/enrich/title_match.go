@@ -429,7 +429,9 @@ var precisionRules = []struct {
 	// ~11.8k (non-Latin), ~4.8k legit lost, about half of which the AI
 	// should name in full. Keeping "<Show>: <Subtitle>" for "<Show>" would
 	// have kept 8 of those legit pairs and 6 false ones, and 3 more false
-	// AI answers of 173.
+	// AI answers of 173. Series are judged too, at a worse ratio than
+	// movies: of the pairs E removes on the slice, 7 false, 5 legit labelled
+	// series pairs (77 and 16 for movies); on the holdout 5 and 3 (32, 8).
 	{"E", extendsQuery},
 }
 

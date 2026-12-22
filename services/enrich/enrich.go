@@ -1407,10 +1407,11 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	folders := newSectionFolders(movies)
 	// Precision rule H: a hint names one work, the title the user opened
 	// (AI Discover), and lookupByHint takes it with no title check, so a
-	// pack of films took it for every film. On a 1/64 prod slice 7 packs
-	// fanned one id out to 3 or more films: 139 links, all false (~8.9k
-	// ×64). A single movie takes the hint, a series below too; a pack's
-	// films go their own way.
+	// pack of films took it for every film. On a 1/64 prod slice 6 packs
+	// fanned one id out to 3 or more films: 137 links (~8.8k ×64), 37
+	// labelled pairs, all false. Smaller fans in packs: 43 links, 3 false
+	// and 3 legit labelled pairs. A single movie takes the hint, a series
+	// below too; a pack's films go their own way.
 	movieHint := hintVideoID
 	if hintVideoID != "" && len(movies) > 1 {
 		log.WithFields(log.Fields{"hash": hash, "rule": "H", "hint": hintVideoID, "movies": len(movies)}).
