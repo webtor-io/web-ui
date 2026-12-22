@@ -5,6 +5,7 @@ import (
 	"flag"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -133,6 +134,19 @@ func TestResourceLinksMayOpenGuestSaved(t *testing.T) {
 		if got := check(c.l, c.sid, c.magnet); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+	// rest-api lower-cases an id, so a page opens by an upper-case URL too.
+	upper := func() (ok bool) {
+		r := gin.New()
+		r.Use(sessions.Sessions("session", cookie.NewStore([]byte("test secret"))), func(c *gin.Context) {
+			c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), Session{}, &Session{ID: "sid-a"}))
+		})
+		r.GET("/", func(c *gin.Context) { ok = on.MayOpen(c, strings.ToUpper(saved)) })
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		return
+	}
+	if !upper() {
+		t.Error("upper-case id: not opened")
 	}
 	mr.Close()
 	if check(on, "sid-a", false) {

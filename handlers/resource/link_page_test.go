@@ -184,31 +184,51 @@ func TestPrepareGetDataCarriesTheLink(t *testing.T) {
 }
 
 // A guest's page knows the torrent is in their guest library, with no database
-// configured too.
-func TestPrepareGetDataInLibraryForGuest(t *testing.T) {
+// configured too. A refused visitor pays for the access gate's read alone.
+func TestPageInLibraryForGuest(t *testing.T) {
+	restAPI, answer := privateRestAPI(t, linkPageID)
+	answer(http.StatusOK, `{"id":"`+linkPageID+`","name":"b.mp4","multi_file":false,`+
+		`"file":{"id":"i1","name":"b.mp4","path":"/b.mp4","type":"file","media_format":"video"}}`)
 	mr := miniredis.RunT(t)
 	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
 	if _, err := g.Add(context.Background(), "sid-a", linkPageID); err != nil {
 		t.Fatal(err)
 	}
-	s := linkPageHandler(t)
-	s.links = session.ResourceLinks{Guest: g}
-	inLibrary := func(sid string) bool {
-		t.Helper()
-		d, err := s.prepareGetData(context.Background(), &GetArgs{ID: linkPageID, Claims: &api.Claims{}, User: &auth.User{}, SessionID: sid})
-		if err != nil {
-			t.Fatal(err)
+	router := func(flags ...string) func(sid, id string) *httptest.ResponseRecorder {
+		r := newResourceRouterGuest(t, restAPI, nil, nil, &cs.PG{}, nil, nil, g, flags...)
+		return func(sid, id string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(http.MethodGet, "/"+id, nil)
+			req = req.WithContext(context.WithValue(req.Context(), session.Session{}, &session.Session{ID: sid}))
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			return rec
 		}
-		return d.Resource.InLibrary
 	}
-	for sid, want := range map[string]bool{"sid-a": true, "sid-b": false, "": false} {
-		if got := inLibrary(sid); got != want {
-			t.Errorf("session %q: InLibrary %v, want %v", sid, got, want)
+	get := router()
+	for _, tc := range []struct {
+		sid, id string
+		want    bool
+	}{
+		{"sid-a", linkPageID, true},
+		{"sid-b", linkPageID, false},
+		{"", linkPageID, false},
+	} {
+		rec := get(tc.sid, tc.id)
+		if got := strings.Contains(rec.Body.String(), "[inlibrary]"); rec.Code != http.StatusOK || got != tc.want {
+			t.Errorf("session %q, /%v: %d %q, want in the library %v", tc.sid, tc.id, rec.Code, rec.Body.String(), tc.want)
 		}
+	}
+	refusing := router("--" + common.ResourceLinksRequireSignIn)
+	before := mr.CommandCount()
+	if rec := refusing("sid-b", linkPageID); rec.Code == http.StatusOK {
+		t.Fatalf("refused visitor: %d", rec.Code)
+	}
+	if n := mr.CommandCount() - before; n != 1 {
+		t.Errorf("refused visitor: %d Redis commands, want 1", n)
 	}
 	mr.Close()
-	if inLibrary("sid-a") {
-		t.Error("Redis down: InLibrary")
+	if rec := get("sid-a", linkPageID); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "[inlibrary]") {
+		t.Errorf("Redis down: %d %q, want the page, not in the library", rec.Code, rec.Body.String())
 	}
 }
 

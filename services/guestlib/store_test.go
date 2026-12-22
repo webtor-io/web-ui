@@ -383,3 +383,16 @@ func TestStoreGivesUpOnHungRedis(t *testing.T) {
 		t.Errorf("after %v: %v", d, err)
 	}
 }
+
+// An id reaches Has from a client's body on some routes: what is not an id is
+// not saved, and Redis is not asked about it (a closed one would answer an error).
+func TestHasAsksOnlyAboutAnID(t *testing.T) {
+	mr := miniredis.RunT(t)
+	s := NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
+	mr.Close()
+	for _, id := range []string{"", "abc", strings.Repeat("A", 40), strings.Repeat("a", 41)} {
+		if ok, err := s.Has(context.Background(), "sid", id); ok || err != nil {
+			t.Errorf("Has(%q) = %v, %v, want false and no call", id, ok, err)
+		}
+	}
+}

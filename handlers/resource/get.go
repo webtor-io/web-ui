@@ -59,8 +59,6 @@ type GetArgs struct {
 	FromTool *common.Tool
 	Claims   *api.Claims
 	User     *auth.User
-	// SessionID keys the guest library; "" without a session.
-	SessionID string
 }
 
 func (s *Handler) bindGetArgs(c *gin.Context) (*GetArgs, error) {
@@ -85,16 +83,15 @@ func (s *Handler) bindGetArgs(c *gin.Context) (*GetArgs, error) {
 	}
 
 	return &GetArgs{
-		ID:        id,
-		Page:      page,
-		PageSize:  pageSize,
-		PWD:       c.Query("pwd"),
-		File:      c.Query("file"),
-		FileIdx:   fileIdx,
-		FromTool:  common.ToolByURL(c.Query("tool")),
-		Claims:    api.GetClaimsFromContext(c),
-		User:      auth.GetUserFromContext(c),
-		SessionID: session.ID(c),
+		ID:       id,
+		Page:     page,
+		PageSize: pageSize,
+		PWD:      c.Query("pwd"),
+		File:     c.Query("file"),
+		FileIdx:  fileIdx,
+		FromTool: common.ToolByURL(c.Query("tool")),
+		Claims:   api.GetClaimsFromContext(c),
+		User:     auth.GetUserFromContext(c),
 	}, nil
 }
 
@@ -427,16 +424,6 @@ func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, 
 		d.Item = res.File
 	}
 
-	// A guest's library is in Redis, not in the database. A failed read is
-	// "not saved", never an error page.
-	if !args.User.HasAuth() {
-		ok, err := s.links.Guest.Has(ctx, args.SessionID, d.Resource.ID)
-		if err != nil {
-			log.WithError(err).Warn("guest library read failed")
-		}
-		d.Resource.InLibrary = ok
-	}
-
 	db := s.pg.Get()
 	if db != nil {
 		// Only the owner gets this far on an upload: rest-api refused
@@ -689,6 +676,11 @@ func (s *Handler) get(c *gin.Context) {
 	}
 	if d.Resource.Private {
 		noStoreNoIndex(c)
+	}
+	// A guest's library is in Redis, not in the database. A failed read is
+	// "not saved", never an error page.
+	if !args.User.HasAuth() {
+		d.Resource.InLibrary = s.links.GuestSaved(c, d.Resource.ID)
 	}
 	d.Demo = sv.DemoOf(s.demos, args.ID)
 

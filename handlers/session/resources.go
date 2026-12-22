@@ -123,10 +123,11 @@ func (l ResourceLinks) exempt(c *gin.Context, id string) bool {
 		l.GuestSaved(c, id)
 }
 
-// GuestSaved: this session's guest library holds id. A failed read is no,
-// logged.
+// GuestSaved: this session's guest library holds id, in any case of its
+// letters: rest-api lower-cases it, so a page opens by an upper-case URL too. A
+// failed read is no, logged.
 func (l ResourceLinks) GuestSaved(c *gin.Context, id string) bool {
-	ok, err := l.Guest.Has(c.Request.Context(), ID(c), id)
+	ok, err := l.Guest.Has(c.Request.Context(), ID(c), strings.ToLower(id))
 	if err != nil {
 		log.WithError(err).Warn("guest library read failed")
 		return false

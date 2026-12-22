@@ -36,6 +36,11 @@ var ErrInvalid = errors.New("guest library: not a resource id or a path")
 
 var resourceIDRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
+// ValidID: id is a resource id the way the guest library keeps one.
+func ValidID(id string) bool {
+	return resourceIDRe.MatchString(id)
+}
+
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f, cli.BoolFlag{
 		Name:   Flag,
@@ -146,7 +151,7 @@ func (s *Store) Add(ctx context.Context, sid, resourceID string) (int, error) {
 	if s.off(sid) || !s.writes {
 		return 0, nil
 	}
-	if !resourceIDRe.MatchString(resourceID) {
+	if !ValidID(resourceID) {
 		return 0, ErrInvalid
 	}
 	ctx, cancel := bound(ctx)
@@ -174,8 +179,10 @@ func (s *Store) Remove(ctx context.Context, sid, resourceID string) error {
 	return pkgerrors.Wrap(s.rdb.ZRem(ctx, libKey(sid), resourceID).Err(), "failed to remove from guest library")
 }
 
+// Has: sid's library holds resourceID. The id may be a client's input: what is
+// not an id is not asked about.
 func (s *Store) Has(ctx context.Context, sid, resourceID string) (bool, error) {
-	if s.off(sid) {
+	if s.off(sid) || !ValidID(resourceID) {
 		return false, nil
 	}
 	ctx, cancel := bound(ctx)
@@ -237,7 +244,7 @@ func (s *Store) PutPosition(ctx context.Context, sid string, p Position) error {
 	if s.off(sid) || !s.writes {
 		return nil
 	}
-	if !resourceIDRe.MatchString(p.ResourceID) || p.Path == "" || len(p.Path) > MaxPath || !(p.Duration > 0) {
+	if !ValidID(p.ResourceID) || p.Path == "" || len(p.Path) > MaxPath || !(p.Duration > 0) {
 		return ErrInvalid
 	}
 	p.UpdatedAt = s.now()
