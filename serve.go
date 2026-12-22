@@ -328,6 +328,12 @@ func serve(c *cli.Context) error {
 	}
 	r.Use(metrics.Mark("sess"))
 
+	nsc, err := nextstep.NewControl(c)
+	if err != nil {
+		return err
+	}
+	r.Use(nsc.Middleware())
+
 	// Setting Auth
 	a := auth.New(c, cl, pg)
 
