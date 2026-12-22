@@ -32,8 +32,8 @@ type Episode struct {
 }
 
 // GetFirstEpisodePathForSeries returns one representative episode filename
-// for a series — used by the AI enrichment fallback to feed Claude an
-// actual torrent path (Series rows themselves don't carry one). Returns
+// for a series — enrichment judges the series by it and feeds Claude its
+// root folder (Series rows themselves don't carry a path). Returns
 // "" when the series has no episodes with a non-null path.
 func GetFirstEpisodePathForSeries(ctx context.Context, db *pg.DB, seriesID uuid.UUID) (string, error) {
 	var ep Episode

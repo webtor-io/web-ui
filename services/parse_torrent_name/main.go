@@ -888,13 +888,11 @@ var parser = NewCompoundParser([]Parser{
 	// so its matched spans don't truncate Title downstream — see
 	// "Bang My Tranny Ass" trace in parser.go/Match.Transient.
 	NewTransientFieldParser(FieldTypeAdult, adultMatcher, nil),
-	// Sport — same transient flag-only treatment. Pairs with the
-	// `isSportPath` check in services/enrich/enrich.go to short-
-	// circuit Claude calls for broadcasts (NBA/NHL/UFC/WWE etc.).
+	// Sport — same transient flag-only treatment. services/enrich does
+	// not search a torrent with broadcasts (NBA/NHL/UFC/WWE etc.).
 	NewTransientFieldParser(FieldTypeSport, sportMatcher, nil),
-	// Course — same transient flag for educational content. Pairs
-	// with isCoursePath in services/enrich to skip AI + path-title
-	// fallback for Udemy/Coursera/pirate-aggregator releases.
+	// Course — same transient flag for educational content, same use:
+	// Udemy/Coursera/pirate-aggregator releases.
 	NewTransientFieldParser(FieldTypeCourse, courseMatcher, nil),
 	NewCompoundParser(fieldParsers.ToParserSlice()),
 	// Swallow stray separator characters into the adjacent consumed

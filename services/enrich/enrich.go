@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -942,30 +943,6 @@ func mergeKeepFirstNonZero(dst, src *ptn.TorrentInfo) {
 	}
 }
 
-// torrentRoot returns the first non-empty segment of a torrent file
-// path — typically the torrent's root folder name. Used when feeding
-// a series path to the AI enrichment fallback: a per-episode filename
-// like "01 - first joke.mkv" carries no series title, whereas the
-// parent folder ("Show.Name.S13.Complete") usually does. Returns the
-// path unchanged when there is no separator.
-// seriesAIPathHint picks the pathHint handed to mapMetadata for a
-// series: the torrent root (see the call site for why Claude gets the
-// root, not the episode filename) UNLESS some deeper segment carries an
-// adult / sport / course marker. The skip gates in mapMetadata and
-// tryAIFallback only ever see pathHint, so a clean root over a flagged
-// episode folder ("Murrsuit/drunk furs trying to make porn - season
-// 1/…") used to slip past all three and still spend a Claude call —
-// the same rows that scanSidecarFlags / saveResourceMetadata already
-// classified as adult. Keeping the full path for those is safe: a
-// flagged hint never reaches Claude, it only changes what the gate
-// inspects (skiplist-weekly 2026-08-17..09-07, 4 weeks running).
-func seriesAIPathHint(fullPath string) string {
-	if isAdultPath(fullPath) || isSportPath(fullPath) || isCoursePath(fullPath) {
-		return fullPath
-	}
-	return torrentRoot(fullPath)
-}
-
 // untitledName is the stand-in title of a row whose path parsed to no
 // title: the name the file list shows for it, which the library card and
 // the Stremio entry show until a match names the row. A movie row is one
@@ -1007,6 +984,12 @@ func markUntitled(vc *models.VideoContent) {
 	vc.Metadata[models.MetadataUntitled] = true
 }
 
+// torrentRoot returns the first non-empty segment of a torrent file
+// path — typically the torrent's root folder name. Used when feeding
+// a series path to the AI enrichment fallback: a per-episode filename
+// like "01 - first joke.mkv" carries no series title, whereas the
+// parent folder ("Show.Name.S13.Complete") usually does. Returns the
+// path unchanged when there is no separator.
 func torrentRoot(path string) string {
 	for _, part := range strings.Split(path, "/") {
 		if part != "" {
@@ -1045,8 +1028,7 @@ const maxUniqueAICalls = 5
 //  3. uniqueCalls >= maxUniqueAICalls — hard cap. Beyond 5 fresh
 //     Claude calls per resource we always skip.
 //
-// Passed as a pointer through mapMetadata → tryAIFallback. nil is the
-// "no budget tracking" signal.
+// Lives in resourceRun.
 type resourceAIBudget struct {
 	failed         bool
 	uniqueCalls    int
@@ -1058,9 +1040,6 @@ type resourceAIBudget struct {
 // AGAIN. The locked-candidates path bypasses this check — see
 // tryAIFallback for the order of fallbacks.
 func (b *resourceAIBudget) available() bool {
-	if b == nil {
-		return true
-	}
 	if b.failed {
 		return false
 	}
@@ -1068,9 +1047,6 @@ func (b *resourceAIBudget) available() bool {
 }
 
 func (b *resourceAIBudget) markFailed() {
-	if b == nil {
-		return
-	}
 	b.failed = true
 }
 
@@ -1079,9 +1055,6 @@ func (b *resourceAIBudget) markFailed() {
 // response is identical to the previous one, locks the budget to that
 // candidate set so the remaining files skip Claude.
 func (b *resourceAIBudget) recordCall(cands []TitleCandidate) {
-	if b == nil {
-		return
-	}
 	b.uniqueCalls++
 	if b.locked != nil {
 		return
@@ -1116,68 +1089,73 @@ func candidatesEqual(a, b []TitleCandidate) bool {
 	return true
 }
 
-// isAdultPath runs the torrent-name parser over each path segment and
-// returns true as soon as any segment flags adult content. Each level
-// is parsed independently so a clean episode filename under a studio
-// folder (e.g. "Blacked/lana.mp4" or "JAV_uncensored/abp-123.mp4")
-// still trips on the folder. Returns false on an empty path.
-func isAdultPath(pathStr string) bool {
-	return matchesPathFlag(pathStr, func(ti *ptn.TorrentInfo) bool {
-		return ti.Adult
-	})
+// resourceRun is what the rows of one enrichMediaInfo run share.
+type resourceRun struct {
+	// noSearch: the torrent as a whole is adult, sport or a course, so no
+	// row of it is searched by title. The marker is often in another file.
+	noSearch bool
+	// noSigns counts the rows hasFilmSigns refused, for one log line.
+	noSigns int
+	// folders needs every movie of the resource, so it is built once.
+	folders sectionFolders
+	budget  resourceAIBudget
+	// aiAllowed is asked right before the first AI call and looks the
+	// resource up at most once. See aiAllowed.
+	aiAllowed func() bool
 }
 
-// isSportPath returns true when any path segment carries a recognised
-// sport league / event marker (NBA, NHL, WWE, AEW, Premier League,
-// КХЛ, ...). Sports broadcasts have no metadata coverage in
-// TMDB/OMDB/KPU and Claude has nothing to add, so the AI fallback
-// skips them just like adult content does.
-func isSportPath(pathStr string) bool {
-	return matchesPathFlag(pathStr, func(ti *ptn.TorrentInfo) bool {
-		return ti.Sport
-	})
-}
-
-// isCoursePath returns true for pirated-course / e-learning torrents
-// (Udemy, Coursera, FreeCourseSite, TutsNode, DevCourseWeb, ...).
-// Same skip rationale as Adult/Sport: the metadata DBs index movies
-// and TV, not lectures, so neither path-title fallback nor AI
-// resolution can produce useful enrichment.
-func isCoursePath(pathStr string) bool {
-	return matchesPathFlag(pathStr, func(ti *ptn.TorrentInfo) bool {
-		return ti.Course
-	})
-}
-
-// matchesPathFlag walks each path segment through the parser and
-// returns true if `pick` returns true for any of them. Shared
-// implementation between isAdultPath and isSportPath.
-func matchesPathFlag(pathStr string, pick func(*ptn.TorrentInfo) bool) bool {
-	if pathStr == "" {
-		return false
+// aiAllowed reports whether a resource may go to the AI provider: an
+// upload and a private torrent never do, and a resource rest-api gives no
+// answer for counts as private.
+func aiAllowed(hash string, lookup func() (*api.Resource, error)) bool {
+	var reason string
+	if strings.HasPrefix(hash, models.UploadPrefix) {
+		reason = "upload"
+	} else if r, err := lookup(); err != nil {
+		reason = "lookup failed: " + err.Error()
+	} else if r == nil {
+		reason = "not found"
+	} else if r.Private {
+		reason = "private"
+	} else {
+		return true
 	}
-	for _, part := range strings.Split(pathStr, "/") {
-		if part == "" {
-			continue
-		}
+	log.WithFields(log.Fields{"hash": hash, "reason": reason}).Info("ai_enrich: the resource does not go to the AI provider")
+	return false
+}
+
+// hasFilmSigns reports whether a file's path looks like a film or series
+// release: some segment, parsed on its own, has a year, a season, an
+// episode or a release source (BDRip, WEB-DL), and none has a scene date
+// ("23.08.22", a dated clip). A resolution or a codec is no sign: any clip
+// has one. Numbers in docs/ai_enrichment.md, "What is searched at all".
+func hasFilmSigns(filePath string) bool {
+	// The parser reads the ".ts" of any stream recording as a telesync.
+	if ext := path.Ext(filePath); strings.EqualFold(ext, ".ts") {
+		filePath = strings.TrimSuffix(filePath, ext)
+	}
+	signs := false
+	for _, part := range strings.Split(filePath, "/") {
 		ti, err := ptn.Parse(&ptn.TorrentInfo{}, part)
 		if err != nil {
 			continue
 		}
-		if pick(ti) {
-			return true
+		if ti.Date != "" {
+			return false
 		}
+		signs = signs || ti.Year != 0 || ti.Season != 0 || ti.Episode != 0 || ti.Quality != ""
 	}
-	return false
+	return signs
 }
 
-// saveResourceMetadata aggregates the per-item ptn outputs into a
+// newResourceMetadata aggregates the per-item ptn outputs into a
 // single classification + snapshot row for the resource. is_adult /
 // is_sport win on any-true across all items (including samples) —
-// the studio folder triggers even when the leaf file looks innocent.
+// the studio folder triggers even when the leaf file looks innocent
+// (parseItem carries a flag of any path segment into the item).
 // The representative `metadata` JSONB is the largest video item's
 // parsed info, a proxy for "the main feature" in mixed packs.
-func (s *Enricher) saveResourceMetadata(ctx context.Context, db *pg.DB, hash string, infos, samples []*TorrentInfo, sidecarAdult, sidecarSport bool) error {
+func newResourceMetadata(hash string, infos, samples []*TorrentInfo, sidecarAdult, sidecarSport bool) *models.ResourceMetadata {
 	all := append(append([]*TorrentInfo{}, infos...), samples...)
 	var (
 		isAdult = sidecarAdult
@@ -1203,13 +1181,12 @@ func (s *Enricher) saveResourceMetadata(ctx context.Context, db *pg.DB, hash str
 	if rep == nil && len(all) > 0 && all[0] != nil {
 		rep = all[0].TorrentInfo
 	}
-	rm := &models.ResourceMetadata{
+	return &models.ResourceMetadata{
 		ResourceID: hash,
 		IsAdult:    isAdult,
 		IsSport:    isSport,
 		Metadata:   ptnAsJSON(rep),
 	}
-	return models.UpsertResourceMetadata(ctx, db, rm)
 }
 
 // ptnAsJSON round-trips a TorrentInfo through encoding/json so the
@@ -1243,6 +1220,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	//var movies []*models.Movie
 	var torrentInfos []*TorrentInfo
 	var samples []*TorrentInfo
+	course := false
 
 	// Adult/sport markers often live in a non-video sidecar file (a
 	// scene-release "00 -XXX- 00.nfo", an "art-of-zoo.txt") while the
@@ -1265,6 +1243,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		// expects. Persisted as Episode.FileIdx / Movie.FileIdx so the
 		// Stremio Library service never re-derives it at /stream time.
 		ti.FileIdx = item.Index
+		course = course || ti.Course
 		if ti.Sample {
 			samples = append(samples, ti)
 			continue
@@ -1298,12 +1277,17 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	// adult studio folder still trips the flag at the resource level.
 	// Representative metadata is the largest video item — proxies for
 	// "the main feature" in mixed packs.
-	if err := s.saveResourceMetadata(ctx, db, hash, torrentInfos, samples, sidecarAdult, sidecarSport); err != nil {
+	rm := newResourceMetadata(hash, torrentInfos, samples, sidecarAdult, sidecarSport)
+	if err := models.UpsertResourceMetadata(ctx, db, rm); err != nil {
 		// Non-fatal — classification is best-effort. Adult/sport blur
 		// degrades to the default (no blur) until the next enrichment.
 		log.WithError(err).WithField("hash", hash).
 			Warn("failed to persist resource_metadata")
 	}
+
+	lookup := sync.OnceValues(func() (*api.Resource, error) {
+		return s.api.LookupResource(ctx, api.InternalClaims(), hash)
+	})
 
 	// A clip's name is its post's title, never a film's: classified above, it
 	// goes to no mapper and no AI. Asked after the classification: a failed
@@ -1311,7 +1295,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	// a Forbidden one, taken again a day later), and must not leave the link
 	// unblurred for good.
 	if links.Is(hash) {
-		r, err := s.api.LookupResource(ctx, api.InternalClaims(), hash)
+		r, err := lookup()
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to look up link %s", hash)
 		}
@@ -1398,13 +1382,15 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		return nil, errors.Wrapf(err, "failed to get movies for hash %s", hash)
 	}
 
-	// One AI-fallback budget shared by every movie + the series block
-	// below. Stops a MovieMultiple pack of N unenrichable titles from
-	// firing N Claude calls — see resourceAIBudget.
-	budget := &resourceAIBudget{}
-	// Built once for the whole resource: whether a folder is a section
-	// depends on every movie under it. See sectionFolders.
-	folders := newSectionFolders(movies)
+	run := &resourceRun{
+		noSearch:  rm.IsAdult || rm.IsSport || course,
+		folders:   newSectionFolders(movies),
+		aiAllowed: sync.OnceValue(func() bool { return aiAllowed(hash, lookup) }),
+	}
+	if run.noSearch {
+		log.WithFields(log.Fields{"hash": hash, "adult": rm.IsAdult, "sport": rm.IsSport, "course": course}).
+			Info("no title search: the torrent is adult, sport or a course")
+	}
 	// Precision rule H: a hint names one work, the title the user opened
 	// (AI Discover), and lookupByHint takes it with no title check, so a
 	// pack of films took it for every film. On a 1/64 prod slice 6 packs
@@ -1428,7 +1414,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		if untitled[moviePath] {
 			vc = searchedUntitled(vc)
 		}
-		md, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, budget, folders)
+		md, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, run)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for movie %+v hash %s", m, hash)
 		}
@@ -1457,20 +1443,14 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		if mt != models.MediaInfoMediaTypeSeriesCompilation && mt != models.MediaInfoMediaTypeSeriesSplitScenes {
 			seriesPath, perr := models.GetFirstEpisodePathForSeries(ctx, db, ser.SeriesID)
 			if perr != nil {
-				log.WithError(perr).Warnf("failed to load representative episode path for series %v", ser.SeriesID)
+				// Without the path the series would pass for one with no film signs.
+				return nil, errors.Wrapf(perr, "failed to get episode path of series %v hash %s", ser.SeriesID, hash)
 			}
-			// Feed AI fallback the torrent ROOT folder, not the first
-			// episode filename. A series packaged as
-			// "Show.Name.S13.Complete/01 - haunt in inn.mkv" gives Claude
-			// nothing usable from "01 - haunt in inn" but everything it
-			// needs from "Show.Name.S13.Complete". Top-level torrents
-			// (single-file series, unusual) keep the full path as-is.
-			seriesPath = seriesAIPathHint(seriesPath)
 			vc := ser.VideoContent
 			if seriesUntitled {
 				vc = searchedUntitled(vc)
 			}
-			md, err = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, budget, nil)
+			md, err = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, run)
 		}
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for hash %s", hash)
@@ -1496,6 +1476,10 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 				log.WithError(err).Warnf("failed to enrich episodes for series %v hash %s", md.VideoID, hash)
 			}
 		}
+	}
+	if run.noSigns > 0 {
+		log.WithFields(log.Fields{"hash": hash, "rows": run.noSigns}).
+			Info("no title search: the paths have no sign of a film or series release")
 	}
 	return &mt, nil
 }
@@ -1700,7 +1684,7 @@ func (s *Enricher) EnsureResourceMetadata(ctx context.Context, hash string) erro
 			IsSport:    sidecarSport,
 		})
 	}
-	return s.saveResourceMetadata(ctx, db, hash, torrentInfos, samples, sidecarAdult, sidecarSport)
+	return models.UpsertResourceMetadata(ctx, db, newResourceMetadata(hash, torrentInfos, samples, sidecarAdult, sidecarSport))
 }
 
 // scanSidecarFlags reports whether any NON-video item carries an adult /
@@ -1713,12 +1697,12 @@ func scanSidecarFlags(items []ra.ListItem) (adult, sport bool) {
 		if item.MediaFormat == ra.Video {
 			continue
 		}
-		if isAdultPath(item.PathStr) {
-			adult = true
+		ti, _, err := parseItem(&item)
+		if err != nil {
+			continue
 		}
-		if isSportPath(item.PathStr) {
-			sport = true
-		}
+		adult = adult || ti.Adult
+		sport = sport || ti.Sport
 	}
 	return
 }
@@ -1856,24 +1840,30 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 // mapMetadata resolves metadata for a (title, year) pair through the
 // configured providers in priority order, with two fallback paths.
 //
-// pathHint is the original torrent filename / folder path. When non-empty
-// AND every provider misses, we hand it to the AI resolver — Claude
+// filePath is the full path of the row's file, for a series its first
+// episode's. A row whose path has no sign of a film or series release
+// (hasFilmSigns), or whose torrent is adult, sport or a course, is not
+// searched: an ordinary miss. A hint is tried all the same, the visitor
+// named the work.
+//
+// When every provider misses, the path goes to the AI resolver — Claude
 // normalizes transliterated / mangled release names into candidate
 // (title, year) tuples that the same mappers can then resolve. The
 // visible metadata still comes from a real provider; Claude only
-// supplies search keys.
-//
-// budget is a per-resource cap on AI fallback misses; nil disables it.
-// See resourceAIBudget for the rationale.
-//
-// folders refuses a path-title match found through a section folder,
-// pathHint being the movie's path; nil turns that off (a series hint is
-// only the torrent root). See sectionFolders.
-func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, pathHint string, budget *resourceAIBudget, folders sectionFolders) (*models.VideoMetadata, error) {
+// supplies search keys. A series sends the torrent ROOT folder: a
+// per-episode filename has no series title.
+func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, filePath string, run *resourceRun) (*models.VideoMetadata, error) {
 	if hintVideoID != "" {
 		if md := s.lookupByHint(ctx, hintVideoID, t, f); md != nil {
 			return md, nil
 		}
+	}
+	if run.noSearch {
+		return nil, nil
+	}
+	if !hasFilmSigns(filePath) {
+		run.noSigns++
+		return nil, nil
 	}
 	md, firstErr := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
 	if md != nil {
@@ -1885,42 +1875,39 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 	// existing TMDB.query / KPU.query caches absorb the repeated
 	// per-title lookups so this is cheap even when it misses.
 	//
-	// Guarded:
-	//   - Adult / Sport paths are skipped (same rationale as the AI
-	//     fallback — these never resolve through TMDB/OMDB/KPU, and
-	//     short adult-site tokens like "FC2" / "SLR" can accidentally
-	//     match an obscure unrelated film when probed directly).
-	//   - Minimum 3 characters — single-letter and 2-letter path
-	//     segments ("D", "HQ", "NF") have too high a TMDB collision
-	//     rate to be safe candidates.
-	if pathHint == "" || (!isAdultPath(pathHint) && !isSportPath(pathHint) && !isCoursePath(pathHint)) {
-		for _, pt := range extractPathTitles(vc) {
-			if len(pt) < 3 || pt == vc.Title {
-				continue
-			}
-			candVC := &models.VideoContent{
-				ResourceID: vc.ResourceID,
-				Title:      pt,
-				Year:       vc.Year,
-			}
-			if cmd, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc)); cmd != nil {
-				if folders.rejects(pathHint, pt, cmd) {
-					log.WithFields(log.Fields{
-						"candidate":   pt,
-						"resolved_id": cmd.VideoID,
-					}).Info("rejected a path-title candidate: a section folder of distinct works without the match's year")
-					continue
-				}
+	// Minimum 3 characters — single-letter and 2-letter path segments
+	// ("D", "HQ", "NF") have too high a TMDB collision rate to be safe
+	// candidates.
+	for _, pt := range extractPathTitles(vc) {
+		if len(pt) < 3 || pt == vc.Title {
+			continue
+		}
+		candVC := &models.VideoContent{
+			ResourceID: vc.ResourceID,
+			Title:      pt,
+			Year:       vc.Year,
+		}
+		if cmd, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc)); cmd != nil {
+			if run.folders.rejects(filePath, pt, cmd) {
 				log.WithFields(log.Fields{
 					"candidate":   pt,
 					"resolved_id": cmd.VideoID,
-				}).Info("metadata resolved via path-title candidate (no AI call)")
-				return cmd, nil
+				}).Info("rejected a path-title candidate: a section folder of distinct works without the match's year")
+				continue
 			}
+			log.WithFields(log.Fields{
+				"candidate":   pt,
+				"resolved_id": cmd.VideoID,
+			}).Info("metadata resolved via path-title candidate (no AI call)")
+			return cmd, nil
 		}
 	}
-	if s.aiResolver != nil && pathHint != "" {
-		if aiMD := s.tryAIFallback(ctx, vc, t, f, pathHint, budget); aiMD != nil {
+	if s.aiResolver != nil {
+		pathHint := filePath
+		if t == models.ContentTypeSeries {
+			pathHint = torrentRoot(filePath)
+		}
+		if aiMD := s.tryAIFallback(ctx, vc, t, f, pathHint, run); aiMD != nil {
 			return aiMD, nil
 		}
 	}
@@ -2073,32 +2060,11 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 // cache would either survive `--force` (breaking the "user wants
 // Claude to retry" semantic) or duplicate the existing
 // media_info-status gate. See docs/ai_enrichment.md for the rationale.
-func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, pathHint string, budget *resourceAIBudget) *models.VideoMetadata {
+func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, pathHint string, run *resourceRun) *models.VideoMetadata {
+	budget := &run.budget
 	// Hard stop on prior miss — see resourceAIBudget.failed.
-	if budget != nil && budget.failed {
+	if budget.failed {
 		log.WithField("path", pathHint).Info("ai_enrich: budget marked failed for this resource, skipping AI fallback")
-		return nil
-	}
-	// Skip Claude entirely for paths flagged as adult by the torrent-name
-	// parser (studio names, JAV codes, explicit keywords). Adult content
-	// is not resolvable through TMDB/OMDB/KPU and was filling the
-	// ai_enrich.query negative cache with ~30-40% pure waste — see
-	// docs/ai_enrichment.md.
-	if isAdultPath(pathHint) {
-		log.WithField("path", pathHint).Info("ai_enrich: skipping adult path")
-		return nil
-	}
-	// Same rationale for sports broadcasts (NBA, NHL, WWE, AEW, UFC,
-	// Premier League, КХЛ, ...). The metadata DBs index movies/series,
-	// not broadcasts; Claude has nothing to suggest. See the Sport
-	// transient flag in services/parse_torrent_name.
-	if isSportPath(pathHint) {
-		log.WithField("path", pathHint).Info("ai_enrich: skipping sport path")
-		return nil
-	}
-	// Same rationale for pirate-course / e-learning content.
-	if isCoursePath(pathHint) {
-		log.WithField("path", pathHint).Info("ai_enrich: skipping course path")
 		return nil
 	}
 	// Shape-based garbage filter — pure IDs, hashes, release-group salt
@@ -2131,7 +2097,7 @@ func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t
 	// the locked set fails to resolve for THIS file, fall through to a
 	// fresh Claude call below (the file may be a legit-different work
 	// in a multi-movie pack that only happened to overlap on two files).
-	if budget != nil && budget.locked != nil {
+	if budget.locked != nil {
 		if md := s.runCandidates(ctx, vc, t, f, budget.locked); md != nil {
 			log.WithField("path", pathHint).Info("ai_enrich: resolved via locked candidates (no Claude call)")
 			return md
@@ -2142,6 +2108,9 @@ func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t
 	// calls regardless of why (success, miss, or locked-fall-through).
 	if !budget.available() {
 		log.WithField("path", pathHint).Info("ai_enrich: budget cap reached for this resource, skipping AI fallback")
+		return nil
+	}
+	if !run.aiAllowed() {
 		return nil
 	}
 	candidates := s.aiResolver.SuggestCandidates(ctx, vc.ResourceID, pathHint, vc.Title, vc.Year, t, f)
