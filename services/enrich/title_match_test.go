@@ -96,14 +96,12 @@ func TestAcceptableTMDBMatch(t *testing.T) {
 	}
 	for _, c := range cases {
 		sr := &tmdb.SearchResult{Title: c.result}
-		for _, ct := range bothTypes {
-			if got := acceptableTMDBMatch(c.query, sr, ct); got != c.want {
-				t.Errorf("acceptableTMDBMatch(%q, %q, %s) = %v, want %v (%s)",
-					c.query, c.result, ct, got, c.want, c.why)
-			}
+		if got := acceptableTMDBMatch(c.query, sr); got != c.want {
+			t.Errorf("acceptableTMDBMatch(%q, %q) = %v, want %v (%s)",
+				c.query, c.result, got, c.want, c.why)
 		}
 	}
-	if acceptableTMDBMatch("anything", nil, models.ContentTypeSeries) {
+	if acceptableTMDBMatch("anything", nil) {
 		t.Errorf("acceptableTMDBMatch with nil result = true, want false")
 	}
 }
@@ -130,16 +128,12 @@ func TestIsRejectableMatch(t *testing.T) {
 		{"Меза", "Mesa", false, "non-latin — guard skipped"},
 	}
 	for _, c := range cases {
-		for _, ct := range bothTypes {
-			if got := IsRejectableMatch(c.query, c.result, "", ct); got != c.want {
-				t.Errorf("IsRejectableMatch(%q, %q, %s) = %v, want %v (%s)",
-					c.query, c.result, ct, got, c.want, c.why)
-			}
+		if got := IsRejectableMatch(c.query, c.result, ""); got != c.want {
+			t.Errorf("IsRejectableMatch(%q, %q) = %v, want %v (%s)",
+				c.query, c.result, got, c.want, c.why)
 		}
 	}
 }
-
-var bothTypes = []models.ContentType{models.ContentTypeMovie, models.ContentTypeSeries}
 
 // A single word of four or more characters is no longer a confident query
 // (2026-12-21): its match is the word itself, the result's original-language
@@ -196,79 +190,34 @@ func TestSingleWordQuery(t *testing.T) {
 		{"Saltmarrow", "Сольмарров", "", true, "Cyrillic result"},
 	}
 	for _, c := range cases {
-		for _, ct := range bothTypes {
-			checkSingleWord(t, c.query, c.result, c.original, ct, c.want, c.why)
+		if got := acceptableTitleMatch(c.query, c.result, c.original); got != c.want {
+			t.Errorf("acceptableTitleMatch(%q, %q, %q) = %v, want %v (%s)",
+				c.query, c.result, c.original, got, c.want, c.why)
 		}
 	}
 	// TMDB names the original title by type.
 	for key, want := range map[string]bool{"original_title": true, "original_name": true, "title": false} {
 		sr := &tmdb.SearchResult{Title: "The Coast Light", Raw: map[string]any{key: "Kystlys"}}
-		if got := acceptableTMDBMatch("Kystlys", sr, models.ContentTypeMovie); got != want {
+		if got := acceptableTMDBMatch("Kystlys", sr); got != want {
 			t.Errorf("acceptableTMDBMatch with %s = %v, want %v", key, got, want)
 		}
 	}
 }
 
-// A series whose original title has a non-Latin letter takes the word as
-// its romanization or translation, unless the word carries a digit or
-// stands inside the result title. A film keeps the equality rule.
-func TestSingleWordQuery_NonLatinOriginal(t *testing.T) {
-	cases := []struct {
-		query, result, original string
-		series                  bool // a film is always rejected
-		why                     string
-	}{
-		{"Kystlys", "The Coast Light", "港の灯", true, "Japanese original"},
-		{"Kystlys", "The Coast Light", "Кистлис", true, "Cyrillic original"},
-		{"Kystlys", "The Coast Light", "Havlýs", false, "an accented original is Latin"},
-		{"Saltmarrow", "On the Saltmarrow", "塩の髄", false, "the word inside the result"},
-		{"Saltmarrow", "Bigsaltmarrows", "塩の髄", false, "the word inside a longer word of the result"},
-		{"Saltmarrow2", "On the Saltmarrow", "塩の髄", false, "a digit hides the word inside the result"},
-		{"Kystlys3", "The Coast Light", "港の灯", false, "a digit: a part number or a tag"},
-		{"Zibo", "The Coast Light", "港の灯", true, "four characters"},
-		{"Zib", "The Coast Light", "港の灯", false, "three characters"},
-	}
-	for _, c := range cases {
-		checkSingleWord(t, c.query, c.result, c.original, models.ContentTypeSeries, c.series, c.why)
-		checkSingleWord(t, c.query, c.result, c.original, models.ContentTypeMovie, false, c.why)
-	}
-}
-
-// checkSingleWord checks a verdict on the search path and, through
-// IsRejectableMatch, the one cleanup-matches gives a stored link.
-func checkSingleWord(t *testing.T, query, result, original string, ct models.ContentType, want bool, why string) {
-	t.Helper()
-	if got := acceptableTitleMatch(query, result, original, ct); got != want {
-		t.Errorf("acceptableTitleMatch(%q, %q, %q, %s) = %v, want %v (%s)", query, result, original, ct, got, want, why)
-	}
-	if IsRejectableMatch(query, result, original, ct) == want {
-		t.Errorf("IsRejectableMatch(%q, %q, %q, %s) = %v (%s)", query, result, original, ct, want, why)
-	}
-}
-
 // Every mapper's match is judged with the original title the mapper
-// carries, and the type searched: searchAllMappers re-checks TMDB's results
-// too, and its Title is its English-language title.
+// carries: searchAllMappers re-checks TMDB's results too, and its Title is
+// its English-language title.
 func TestSearchAllMappers_OriginalTitle(t *testing.T) {
-	for _, c := range []struct {
-		original string
-		ct       models.ContentType
-		want     bool
-	}{
-		{"Kystlys", models.ContentTypeMovie, true},
-		{"", models.ContentTypeMovie, false},
-		{"港の灯", models.ContentTypeSeries, true},
-		{"港の灯", models.ContentTypeMovie, false},
-	} {
+	for _, original := range []string{"Kystlys", ""} {
 		m := &fakeMapper{name: "TMDB", mapResult: &models.VideoMetadata{
-			VideoID: "tt9000500", Title: "The Coast Light", OriginalTitle: c.original}}
+			VideoID: "tt9000500", Title: "The Coast Light", OriginalTitle: original}}
 		en := &Enricher{mappers: []MetadataMapper{m}}
-		md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Kystlys"}, c.ct, false)
+		md, err := en.searchAllMappers(context.Background(), &models.VideoContent{Title: "Kystlys"}, models.ContentTypeMovie, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (md != nil) != c.want {
-			t.Errorf("original %q, %s: got %+v", c.original, c.ct, md)
+		if (md != nil) != (original != "") {
+			t.Errorf("original %q: got %+v", original, md)
 		}
 	}
 	kpu := (&KinopoiskUnofficial{}).makeVideoMetadata(&km.Info{KpID: 1, Title: "The Coast Light",
@@ -325,50 +274,12 @@ func TestTMDBMap_SingleWordOriginalTitle(t *testing.T) {
 	}
 }
 
-// TMDB.Map passes the type searched to the title guard on both paths: the
-// non-Latin original takes a series' match back, searched and cached, and
-// leaves a film's rejected.
-func TestTMDBMap_NonLatinOriginalSeriesOnly(t *testing.T) {
-	movie := map[string]any{"id": 9000801, "imdb_id": "tt9000801", "title": "The Coast Light", "original_title": "港の灯"}
-	series := map[string]any{"id": 9000802, "imdb_id": "tt9000802", "name": "The Coast Light", "original_name": "港の灯"}
-	fake := &fakeTMDB{details: func(path string) map[string]any {
-		switch {
-		case strings.HasPrefix(path, "/3/search/movie?"):
-			return map[string]any{"results": []any{movie}}
-		case strings.HasPrefix(path, "/3/search/tv?"):
-			return map[string]any{"results": []any{series}}
-		case strings.HasPrefix(path, "/3/movie/9000801?"):
-			return movie
-		case strings.HasPrefix(path, "/3/tv/9000802?"):
-			return series
-		}
-		return nil
-	}}
-	s, _ := tmdbOnPostgres(t, fake)
-	ctx := context.Background()
-	for _, pass := range []string{"searched", "cached"} {
-		for ct, want := range map[models.ContentType]string{models.ContentTypeMovie: "", models.ContentTypeSeries: "tt9000802"} {
-			md, err := s.Map(ctx, &models.VideoContent{Title: "Kystlys"}, ct, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := ""
-			if md != nil {
-				got = md.VideoID
-			}
-			if got != want {
-				t.Errorf("%s %s: got %q, want %q", pass, ct, got, want)
-			}
-		}
-	}
-}
-
 // A rejected search result is cached with its id, not as a miss, and the
 // cache-hit path judges it again on every read: a later verdict (a relaxed
 // rule, or tmdb.info data that now explains the match) applies to it with
 // no new search. A miss cached for a rejection never came back.
 func TestTMDBMap_RejectedMatchJudgedAgain(t *testing.T) {
-	result := map[string]any{"id": 9000901, "imdb_id": "tt9000901", "title": "The Harbour Clerk", "original_title": "Hamnskrivaren"}
+	result := map[string]any{"id": 9000901, "imdb_id": "tt9000901", "title": "The Harbour Clerk", "original_title": "港の書記"}
 	fake := &fakeTMDB{details: func(path string) map[string]any {
 		switch {
 		case strings.HasPrefix(path, "/3/search/movie?"):
