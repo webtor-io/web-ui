@@ -51,7 +51,7 @@ type foundLink struct {
 	ct   models.ContentType
 	path string // the row's file, a series' first episode
 	md   *models.VideoMetadata
-	sure bool // see mapMetadata
+	sure bool // trustSure
 	// write links the row. A row replaced or purged since it was read is
 	// gone by its id, and then nothing is linked.
 	write func(ctx context.Context) error
@@ -70,10 +70,10 @@ func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) erro
 	if l.sure || s.aiResolver == nil {
 		return l.write(ctx)
 	}
-	// aiAllowed asks rest-api, so it comes after the stored verdict: a
-	// refresh with every verdict stored asks nobody. A stored one past the
-	// cap is force's: it would only be dropped there.
-	if stored && (!run.force || len(run.doubtful) >= maxJudgeCalls) || !run.aiAllowed() {
+	// public asks rest-api, so it comes after the stored verdict: a refresh
+	// with every verdict stored asks nobody. A stored one past the cap is
+	// force's: it would only be dropped there.
+	if stored && (!run.force || len(run.doubtful) >= maxJudgeCalls) || !run.public() {
 		return l.unanswered(ctx, run)
 	}
 	run.doubtful = append(run.doubtful, l)
@@ -117,10 +117,11 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 
 // judgeLinks asks the judge about the run's doubtful links. It returns once
 // all are settled, judgeWait has passed or ctx is done; what is left goes on
-// in the background, and Wait waits for it.
+// in the background, and so do the length probes after it (probeLinks). Wait
+// waits for both.
 func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *resourceRun) {
 	found := run.doubtful
-	if len(found) == 0 {
+	if len(found) == 0 && len(run.unprobed) == 0 {
 		return
 	}
 	if over := len(found) - maxJudgeCalls; over > 0 {
@@ -130,6 +131,7 @@ func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *
 	}
 	done := make(chan struct{})
 	s.background.Go(func() {
+		defer s.probeLinks(hash, run)
 		defer close(done)
 		// Not the caller's context: a web run's ends with its job.
 		ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
@@ -181,8 +183,8 @@ func logPanic(what string) {
 	}
 }
 
-// Wait returns when the links left to the judge by every Enrich so far are
-// settled. A batch command calls it before it exits.
+// Wait returns when the background work of every Enrich and CheckDuration so
+// far is done. A batch command calls it before it exits.
 func (s *Enricher) Wait() { s.background.Wait() }
 
 // JudgeLink asks whether md is the film in the file, or the series the

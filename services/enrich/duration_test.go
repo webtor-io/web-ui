@@ -4,12 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/go-pg/pg/v10"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
+	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/models"
 	aem "github.com/webtor-io/web-ui/models/ai_enrich"
@@ -272,5 +277,279 @@ func TestEnrichDurationLongPath(t *testing.T) {
 	}
 	if got := again(t, e, checkedID, false); got[file] != "" {
 		t.Error("linked again")
+	}
+}
+
+// prober is torrent-http-proxy with content-prober behind it: answer gives a
+// file's length in seconds, 0 for a failed probe.
+type prober struct {
+	answer func(ctx context.Context, path string) float64
+
+	mu            sync.Mutex
+	asked         []string // the files probed
+	running, most int
+}
+
+func (p *prober) serve(w http.ResponseWriter, r *http.Request, path string) {
+	p.mu.Lock()
+	p.asked = append(p.asked, path)
+	p.running++
+	p.most = max(p.most, p.running)
+	p.mu.Unlock()
+	d := p.answer(r.Context(), path)
+	p.mu.Lock()
+	p.running--
+	p.mu.Unlock()
+	if d == 0 {
+		http.Error(w, "probing failed for http://thp/f?token=secret&api-key=k", http.StatusInternalServerError)
+		return
+	}
+	_, _ = fmt.Fprintf(w, `{"format":{"duration":"%f"}}`, d)
+}
+
+func lasts(minutes float64) func(context.Context, string) float64 {
+	return func(context.Context, string) float64 { return minutes * 60 }
+}
+
+const (
+	weakFile  = "/Quiet Ferry WEB-DL.mkv" // no year
+	weakEntry = "tt9000931"               // 100 minutes
+)
+
+// weakMapper knows one film by its title, as TMDB does.
+func weakMapper(name string) *titleAwareMapper {
+	y := int16(2001)
+	md := &models.VideoMetadata{VideoID: weakEntry, Title: "Quiet Ferry", Year: &y}
+	return &titleAwareMapper{name: name, byT: map[string]*models.VideoMetadata{"Quiet Ferry": md},
+		byID: map[string]*models.VideoMetadata{weakEntry: md}}
+}
+
+// probeFixture is judgeFixture in the web server: with probes.
+func probeFixture(t *testing.T, files map[string][]string, mappers ...MetadataMapper) (func(id, hint string) map[string]string, *Enricher, *judgeAI, *prober) {
+	t.Helper()
+	ai, p := &judgeAI{answer: says("right")}, &prober{answer: lasts(100)}
+	enrich, e := judgeFixture(t, files, ai, mappers...)
+	rest := restAPI(t, files, ai.lookup)
+	e.ProbeLengths = true
+	e.api = fixtureAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var id, file string
+		var i int
+		if n, _ := fmt.Sscanf(strings.ReplaceAll(r.URL.Path, "/", " "), " resource %s export f%d", &id, &i); n == 2 {
+			_, _ = fmt.Fprintf(w, `{"exports":{"download":{"url":"http://%s/dl/%s/f%d?token=t"}}}`, r.Host, id, i)
+			return
+		}
+		if n, _ := fmt.Sscanf(strings.ReplaceAll(r.URL.Path, "/", " "), " dl %s %s", &id, &file); n == 2 {
+			if n, _ := fmt.Sscanf(file, "f%d~cp", &i); n != 1 || r.URL.Query().Get("token") != "t" {
+				t.Errorf("asked for %s", r.URL)
+			}
+			p.serve(w, r, files[id][i])
+			return
+		}
+		rest(w, r)
+	}))
+	storeRuntime(t, e.pg.Get(), 931, 1, weakEntry, `{"runtime": 100}`)
+	return enrich, e, ai, p
+}
+
+// Which links have their file's length asked for: those of a public
+// torrent's film found without its own title or year, once written, in the
+// web server. Every file here is 30 minutes of a 100 minute film.
+func TestEnrichProbesWeakLinks(t *testing.T) {
+	const folderFile = "/Quiet Ferry/Lamps of Gullhaven 2001.mkv"
+	series := []string{"/Quiet Ferry S01/Quiet Ferry S01E01.mkv", "/Quiet Ferry S01/Quiet Ferry S01E02.mkv", "/Quiet Ferry S01/Quiet Ferry S01E03.mkv"}
+	cases := []struct {
+		name, id string // id: the prefix
+		files    []string
+		mapper   MetadataMapper
+		set      func(e *Enricher, ai *judgeAI)
+		hint     string
+		probed   bool
+		linked   bool
+	}{
+		{name: "no year", files: []string{weakFile}, probed: true},
+		{name: "a folder's title", files: []string{folderFile}, probed: true},
+		{name: "titled by its folder", files: []string{"/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv"}, probed: true},
+		{name: "an AI candidate", files: []string{"/Lamps of Gullhaven 2001.mkv"}, probed: true, set: func(e *Enricher, _ *judgeAI) {
+			e.aiResolver.client, e.aiResolver.maxCandidates = &fakeAI{title: "Quiet Ferry"}, 1
+		}},
+		{name: "no resolver", files: []string{weakFile}, probed: true, set: func(e *Enricher, _ *judgeAI) { e.aiResolver = nil }},
+		{name: "a failed judge", files: []string{weakFile}, probed: true, set: func(_ *Enricher, ai *judgeAI) {
+			ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
+		}},
+
+		{name: "sure", files: []string{"/Quiet Ferry 2001.mkv"}, linked: true},
+		{name: "own title and year, judged", files: []string{"/Quiet Ferry 2001.mkv"}, mapper: weakMapper(omdbName), linked: true},
+		{name: "a hint", files: []string{weakFile}, hint: weakEntry, linked: true},
+		{name: "a series", files: series, linked: true},
+		{name: "refused by the judge", files: []string{weakFile}, set: func(_ *Enricher, ai *judgeAI) { ai.answer = says("wrong") }},
+		{name: "private", id: "aa", files: []string{weakFile}, linked: true},
+		{name: "private, no resolver", id: "aa", files: []string{weakFile}, linked: true, set: func(e *Enricher, _ *judgeAI) { e.aiResolver = nil }},
+		{name: "upload", id: models.UploadPrefix, files: []string{weakFile}, linked: true},
+		{name: "rest-api down", files: []string{weakFile}, linked: true, set: func(_ *Enricher, ai *judgeAI) { ai.apiDown.Store(true) }},
+		{name: "a batch command", files: []string{weakFile}, linked: true, set: func(e *Enricher, _ *judgeAI) { e.ProbeLengths = false }},
+		{name: "no runtime", files: []string{weakFile}, mapper: noYear{}, linked: true},
+		{name: "a disc folder", files: []string{"/Quiet Ferry WEB-DL/VIDEO_TS/VTS_01_1.vob"}, linked: true},
+	}
+	files := map[string][]string{}
+	for i := range cases {
+		cases[i].id = fmt.Sprintf("%s%0*d", cases[i].id, 40-len(cases[i].id), i)
+		files[cases[i].id] = cases[i].files
+	}
+	enrich, e, ai, p := probeFixture(t, files)
+	p.answer = lasts(30)
+	resolver := *e.aiResolver
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := resolver
+			e.aiResolver, e.ProbeLengths, e.mappers = &r, true, []MetadataMapper{weakMapper(tmdbName)}
+			ai.answer, p.asked = says("right"), nil
+			ai.apiDown.Store(false)
+			if c.mapper != nil {
+				e.mappers = []MetadataMapper{c.mapper}
+			}
+			if c.set != nil {
+				c.set(e, ai)
+			}
+			enrich(c.id, c.hint)
+			e.Wait()
+			if got := countLinked(linkedRows(t, e.pg.Get(), c.id)) == 1; got != c.linked || (len(p.asked) == 1) != c.probed || len(p.asked) > 1 {
+				t.Errorf("probed %q, linked %v; want probed %v, linked %v", p.asked, got, c.probed, c.linked)
+			}
+		})
+	}
+}
+
+// weakPack is a pack of n films without a year.
+func weakPack(n int) (out []string) {
+	for i := range n {
+		out = append(out, fmt.Sprintf("/Harbour Shorts/Quiet Wharf%c WEB-DL.mkv", 'a'+i))
+	}
+	return
+}
+
+// A resource's files are probed one after another in the torrent's order,
+// maxProbes at most, and none after a failed probe or one that took its time.
+// Enrich waits for none of it.
+func TestEnrichProbeLimits(t *testing.T) {
+	const (
+		packID = "00000000000000000000000000000000000003a1"
+		failID = "00000000000000000000000000000000000003a2"
+		slowID = "00000000000000000000000000000000000003a3"
+	)
+	pack := weakPack(10)
+	enrich, e, _, p := probeFixture(t, map[string][]string{packID: pack, failID: pack, slowID: pack}, noYear{})
+	storeRuntime(t, e.pg.Get(), 932, 1, judgedID, `{"runtime": 100}`)
+	wait := judgeWait
+	judgeWait = 20 * time.Second // what waiting for the probes would take
+	defer func() { judgeWait = wait }()
+	release := make(chan struct{})
+	p.answer = func(context.Context, string) float64 { <-release; return 6000 }
+	start := time.Now()
+	if got := enrich(packID, ""); countLinked(got) != len(pack) || time.Since(start) >= judgeWait {
+		t.Errorf("%d of %d linked before the first answer, after %v", countLinked(got), len(pack), time.Since(start))
+	}
+	close(release)
+	e.Wait()
+	if !slices.Equal(p.asked, pack[:8]) || p.most != 1 {
+		t.Errorf("probed %q, %d at a time; want the first 8, one by one", p.asked, p.most)
+	}
+
+	hook := logtest.NewGlobal()
+	defer log.StandardLogger().ReplaceHooks(log.LevelHooks{})
+	p.asked = nil
+	p.answer = func(_ context.Context, path string) float64 {
+		if path == pack[2] {
+			return 0
+		}
+		return 1800
+	}
+	enrich(failID, "")
+	e.Wait()
+	if got := linkedRows(t, e.pg.Get(), failID); !slices.Equal(p.asked, pack[:3]) || countLinked(got) != len(pack)-2 || got[pack[2]] == "" {
+		t.Errorf("probed %q, linked %v; want three probed and the first two unlinked", p.asked, got)
+	}
+	var said []log.Fields
+	for _, l := range hook.AllEntries() {
+		if l.Message == "enrich: probed the files of weak links" {
+			said = append(said, l.Data)
+		}
+	}
+	if len(said) != 1 || said[0]["files"] != 3 || !strings.Contains(fmt.Sprint(said[0]["cause"]), "probing failed") || strings.Contains(fmt.Sprint(said[0]), "secret") {
+		t.Errorf("logged %v, want one line with 3 files and a cause without the token", said)
+	}
+
+	was := probeTimeout
+	probeTimeout = 50 * time.Millisecond
+	defer func() { probeTimeout = was }()
+	p.asked = nil
+	p.answer = func(ctx context.Context, _ string) float64 {
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second):
+		}
+		return 1800
+	}
+	enrich(slowID, "")
+	e.Wait()
+	if got := linkedRows(t, e.pg.Get(), slowID); len(p.asked) != 1 || countLinked(got) != len(pack) {
+		t.Errorf("a probe out of time: probed %q, %d linked", p.asked, countLinked(got))
+	}
+}
+
+// Four resources are probed at a time; one more is not, nor queued. A slot
+// comes back after a panic too.
+func TestEnrichProbeSlots(t *testing.T) {
+	id := func(i int) string { return fmt.Sprintf("%038db%d", 0, i) }
+	files := map[string][]string{}
+	for i := range 6 {
+		files[id(i)] = []string{weakFile}
+	}
+	enrich, e, _, p := probeFixture(t, files, weakMapper(tmdbName))
+	hold, started := make(chan struct{}), make(chan struct{}, 6)
+	release := sync.OnceFunc(func() { close(hold) })
+	defer release()
+	p.answer = func(context.Context, string) float64 { started <- struct{}{}; <-hold; return 1800 }
+	for i := range 4 {
+		enrich(id(i), "")
+	}
+	for range 4 {
+		select {
+		case <-started:
+		case <-time.After(10 * time.Second):
+			t.Fatal("four resources are not probed at a time")
+		}
+	}
+	enrich(id(4), "")
+	time.Sleep(200 * time.Millisecond) // a queued one would start below, an extra one here
+	release()
+	e.Wait()
+	for i := range 5 {
+		if got := linkedRows(t, e.pg.Get(), id(i)); (got[weakFile] == "") != (i < 4) {
+			t.Errorf("resource %d: %v after %d probes", i, got, len(p.asked))
+		}
+	}
+
+	hook := logtest.NewGlobal()
+	defer log.StandardLogger().ReplaceHooks(log.LevelHooks{})
+	enrichAPI := e.api
+	e.api = nil // probeLength's first step
+	for range 5 {
+		linkFile(t, e.pg.Get(), id(6), new(weakFile), weakEntry)
+		e.probeLinks(id(6), &resourceRun{items: []ra.ListItem{{PathStr: weakFile}}, unprobed: []string{weakFile}})
+	}
+	panics := 0
+	for _, l := range hook.AllEntries() {
+		if strings.HasPrefix(l.Message, "enrich: length probe panic") {
+			panics++
+		}
+	}
+	if panics != 5 || len(probeSlots) != 0 {
+		t.Errorf("%d panics logged, %d slots taken; want 5 and none", panics, len(probeSlots))
+	}
+	e.api = enrichAPI
+	enrich(id(5), "")
+	e.Wait()
+	if got := linkedRows(t, e.pg.Get(), id(5)); got[weakFile] != "" {
+		t.Errorf("after the panics: %v, want it probed", got)
 	}
 }

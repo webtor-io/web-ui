@@ -218,7 +218,7 @@ func TestEnrichRefusalLogsOnce(t *testing.T) {
 	}{
 		{adultID, "no title search", "adult", true},
 		{noSignsID, "no title search", "rows", 3},
-		{privateID, "ai_enrich: the resource does not go", "reason", "private"},
+		{privateID, "enrich: not a public torrent", "reason", "private"},
 	} {
 		hook.Reset()
 		enrich(tc.id, "")

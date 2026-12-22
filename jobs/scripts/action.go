@@ -535,13 +535,6 @@ func exportMeta(it ra.ExportItem) ra.ExportMeta {
 	return *it.Meta
 }
 
-func contentProbeURL(downloadURL string) string {
-	if i := strings.IndexByte(downloadURL, '?'); i >= 0 {
-		return downloadURL[:i] + "~cp" + downloadURL[i:]
-	}
-	return downloadURL + "~cp"
-}
-
 func sessionBaseURL(streamURL string) (string, error) {
 	u, err := url.Parse(streamURL)
 	if err != nil {
@@ -817,8 +810,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	j.InProgress(s.t("job.probingMedia"))
 	mpCtx, mpCancel := context.WithTimeout(ctx, 1*time.Minute)
 	defer mpCancel()
-	probeURL := contentProbeURL(downloadURL)
-	mp, probeErr := s.api.GetMediaProbe(mpCtx, probeURL)
+	mp, probeErr := s.api.GetMediaProbe(mpCtx, api.ContentProbeURL(downloadURL))
 	if probeErr != nil {
 		if mpItem, ok := exportResponse.ExportItems["media_probe"]; ok {
 			// Second chance through rest-api's media_probe URL, on its own

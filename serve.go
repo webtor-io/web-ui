@@ -430,6 +430,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Enricher
 	en := makeEnricher(c, cl, pg, sapi, aiCl)
+	en.ProbeLengths = true
 
 	// Setting UserSubtitle service. Returns nil when the deployment is not
 	// configured with USER_SUBTITLE_S3_BUCKET; jobs and handlers then treat

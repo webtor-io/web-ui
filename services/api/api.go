@@ -1252,6 +1252,29 @@ func (s *Api) GetOpenSubtitles(ctx context.Context, u string) ([]OpenSubtitleTra
 	return subs, nil
 }
 
+// DownloadURL is a file's `download` export: the raw bytes, which is also the
+// most reliable source for ffmpeg and ffprobe.
+func (s *Api) DownloadURL(ctx context.Context, c *Claims, resourceID, itemID string) (string, error) {
+	resp, err := s.ExportResourceContent(ctx, c, resourceID, itemID, "")
+	if err != nil {
+		return "", err
+	}
+	dl, ok := resp.ExportItems["download"]
+	if !ok || dl.URL == "" {
+		return "", errors.New("no download export item")
+	}
+	return dl.URL, nil
+}
+
+// ContentProbeURL puts the ~cp suffix between a download URL's path and
+// query: THP's content-prober chain answers it, GetMediaProbe reads it.
+func ContentProbeURL(downloadURL string) string {
+	if i := strings.IndexByte(downloadURL, '?'); i >= 0 {
+		return downloadURL[:i] + "~cp" + downloadURL[i:]
+	}
+	return downloadURL + "~cp"
+}
+
 func (s *Api) GetMediaProbe(ctx context.Context, u string) (*MediaProbe, error) {
 	mp, _, err := s.GetMediaProbeRaw(ctx, u)
 	return mp, err

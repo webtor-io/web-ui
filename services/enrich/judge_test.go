@@ -56,26 +56,29 @@ func TestMatchSure(t *testing.T) {
 // How mapMetadata's ways to a match differ: the entry always bears the
 // searched title and year, so only the way decides. A row is what its path
 // parses to.
-func TestMapMetadata_Sure(t *testing.T) {
+func TestMapMetadata_Trust(t *testing.T) {
 	const movie, series = models.ContentTypeMovie, models.ContentTypeSeries
 	y := int16(2001)
 	md := &models.VideoMetadata{VideoID: "tt9000801", Title: "Quiet Ferry", Year: &y, PosterURL: "https://image.example/p.jpg"}
 	tmdb := &titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{"Quiet Ferry": md}}
 	byID := &titleAwareMapper{name: tmdbName, byID: map[string]*models.VideoMetadata{md.VideoID: md}}
+	kpu := &titleAwareMapper{name: kpuName, byT: tmdb.byT}
 	for _, tc := range []struct {
 		name, path, hint string
 		ct               models.ContentType
 		mappers          []MetadataMapper
-		want             bool
+		want             matchTrust
 	}{
-		{"the hint", "/Lamps of Gullhaven 2001.mkv", md.VideoID, movie, []MetadataMapper{byID}, true},
-		{"the own key", "/Harbour Shorts/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{tmdb}, true},
-		{"a folder title", "/Quiet Ferry/Lamps of Gullhaven 2001.mkv", "", movie, []MetadataMapper{tmdb}, false},
-		{"a numbered file titled by its folder", "/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv", "", movie, []MetadataMapper{tmdb}, false},
-		{"an untitled file titled by its folder", "/Quiet Ferry (2001)/1080p.mkv", "", movie, []MetadataMapper{tmdb}, false},
-		{"a series, which its folder names", "/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv", "", series, []MetadataMapper{tmdb}, true},
-		{"Kinopoisk upgraded to TMDB", "/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{byID,
-			&titleAwareMapper{name: kpuName, byT: tmdb.byT}}, false},
+		{"the hint", "/Lamps of Gullhaven WEB-DL.mkv", md.VideoID, movie, []MetadataMapper{byID}, trustSure},
+		{"the own key", "/Harbour Shorts/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{tmdb}, trustSure},
+		{"the own key, no year", "/Harbour Shorts/Quiet Ferry WEB-DL.mkv", "", movie, []MetadataMapper{tmdb}, trustWeak},
+		{"a folder title", "/Quiet Ferry/Lamps of Gullhaven 2001.mkv", "", movie, []MetadataMapper{tmdb}, trustWeak},
+		{"an AI candidate", "/Lamps of Gullhaven 2001.mkv", "", movie, []MetadataMapper{tmdb}, trustWeak},
+		{"a numbered file titled by its folder", "/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv", "", movie, []MetadataMapper{tmdb}, trustWeak},
+		{"an untitled file titled by its folder", "/Quiet Ferry (2001)/1080p.mkv", "", movie, []MetadataMapper{tmdb}, trustWeak},
+		{"a series, which its folder names", "/Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv", "", series, []MetadataMapper{tmdb}, trustSure},
+		{"Kinopoisk", "/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{kpu}, trustOwn},
+		{"Kinopoisk upgraded to TMDB", "/Quiet Ferry 2001.mkv", "", movie, []MetadataMapper{byID, kpu}, trustOwn},
 	} {
 		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: tc.path})
 		if err != nil {
@@ -85,10 +88,12 @@ func TestMapMetadata_Sure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		en := &Enricher{mappers: tc.mappers}
-		got, sure, err := en.mapMetadata(context.Background(), row.VideoContent, tc.ct, false, tc.hint, tc.path, &resourceRun{})
-		if err != nil || got == nil || sure != tc.want {
-			t.Errorf("%s: %+v, sure %v, %v; want sure %v", tc.name, got, sure, err, tc.want)
+		// The AI's candidate, for a row nothing else resolves.
+		run := &resourceRun{budget: resourceAIBudget{locked: []TitleCandidate{{Title: "Quiet Ferry"}}}}
+		en := &Enricher{mappers: tc.mappers, aiResolver: &AIResolver{}}
+		got, trust, err := en.mapMetadata(context.Background(), row.VideoContent, tc.ct, false, tc.hint, tc.path, run)
+		if err != nil || got == nil || trust != tc.want {
+			t.Errorf("%s: %+v, trust %v, %v; want %v", tc.name, got, trust, err, tc.want)
 		}
 	}
 }
@@ -157,18 +162,21 @@ func seriesFiles() (out []string) {
 	return
 }
 
-// judgeFixture is enrichFixtureLookup with a judge. A resource whose id
-// starts with "aa" is private.
+// lookup is rest-api's answer about a resource. One whose id starts with
+// "aa" is private.
+func (c *judgeAI) lookup(w http.ResponseWriter, id string) {
+	c.lookups.Add(1)
+	if c.apiDown.Load() {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	_, _ = fmt.Fprintf(w, `{"id":%q,"private":%v}`, id, strings.HasPrefix(id, "aa"))
+}
+
+// judgeFixture is enrichFixtureLookup with a judge, whose lookup it uses.
 func judgeFixture(t *testing.T, files map[string][]string, ai *judgeAI, mappers ...MetadataMapper) (func(id, hint string) map[string]string, *Enricher) {
 	t.Helper()
-	enrich, e := enrichFixtureLookup(t, files, func(w http.ResponseWriter, id string) {
-		ai.lookups.Add(1)
-		if ai.apiDown.Load() {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		_, _ = fmt.Fprintf(w, `{"id":%q,"private":%v}`, id, strings.HasPrefix(id, "aa"))
-	}, mappers...)
+	enrich, e := enrichFixtureLookup(t, files, ai.lookup, mappers...)
 	e.aiResolver = &AIResolver{client: ai, pg: e.pg, model: "judge-model", timeout: time.Minute}
 	t.Cleanup(e.Wait) // before the fixture's database goes
 	return enrich, e
