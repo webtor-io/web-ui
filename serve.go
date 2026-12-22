@@ -60,6 +60,7 @@ import (
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	ci "github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	si18n "github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
@@ -131,6 +132,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = claims.RegisterClientFlags(c.Flags)
 	c.Flags = sess.RegisterFlags(c.Flags)
 	c.Flags = nextstep.RegisterFlags(c.Flags)
+	c.Flags = guestlib.RegisterFlags(c.Flags)
 	c.Flags = sta.RegisterFlags(c.Flags)
 	c.Flags = cs.RegisterRedisClientFlags(c.Flags)
 	c.Flags = as.RegisterFlags(c.Flags)
@@ -218,6 +220,14 @@ func serve(c *cli.Context) error {
 	}
 	gifts := gift.New(c, passCl, giftOffers)
 
+	// Setting Redis
+	redis := cs.NewRedisClient(c)
+	defer redis.Close()
+
+	// Setting the guest library: before the template manager, which needs its
+	// helper.
+	guest := guestlib.New(c, redis.Get(), pg.Get() != nil)
+
 	tm := template.NewManager[*w.Context](re).
 		WithHelper(w.NewHelper(c, sites, demos)).
 		WithHelper(umami.NewHelper(c)).
@@ -226,6 +236,7 @@ func serve(c *cli.Context) error {
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
+		WithHelper(guestlib.NewHelper(guest)).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
 		}))
@@ -403,10 +414,6 @@ func serve(c *cli.Context) error {
 	// Setting Migration from v1 to v2
 	wm.RegisterHandler(r)
 
-	// Setting Redis
-	redis := cs.NewRedisClient(c)
-	defer redis.Close()
-
 	// Setting AuthHandlers
 	if a != nil {
 		wau.RegisterHandler(r, tm, a, redis.Get())
@@ -505,6 +512,11 @@ func serve(c *cli.Context) error {
 		}
 		c.Next()
 	}, metrics.Mark("notif"))
+
+	// The guest library moves into the account on the first signed-in request.
+	// After auth and the access token, whose identities it tells apart, and
+	// before the routes that show a library.
+	r.Use(w.GuestLibraryMiddleware(guest, pg), metrics.Mark("guestlib"))
 
 	// Setting JobQueues
 	queues := job.NewQueues(job.NewStorage(redis, gin.Mode()))

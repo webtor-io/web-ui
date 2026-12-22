@@ -1,0 +1,97 @@
+package web
+
+import (
+	"sync"
+
+	"github.com/gin-gonic/gin"
+	log "github.com/sirupsen/logrus"
+	cs "github.com/webtor-io/common-services"
+
+	"github.com/webtor-io/web-ui/handlers/session"
+	at "github.com/webtor-io/web-ui/services/access_token"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/guestlib"
+)
+
+const (
+	guestLibraryCounterKey = "web.guest_library_counter"
+	guestLibraryMergedKey  = "web.guest_library_merged"
+)
+
+// GuestLibraryMiddleware serves the guest library to every route registered
+// after it. A signed-in request merges what its session saved as a guest into
+// the account before any handler runs, so the first page after a sign-in
+// already has it; a failed merge leaves the page as it is and the library for
+// the next request. A guest's request gets the nav's count, read only if a
+// template asks. nil g: nothing.
+//
+// An identity that came from an access token never merges: the token's account
+// is not the session's owner. Another site can make a visitor's browser send a
+// request with a token of its own, the visitor's session cookie goes along
+// (SameSite=None), and the merge would hand the visitor's library to that
+// account. The access-token middleware leaves TokenScope next to every user it
+// puts in, which tells the two apart.
+//
+// ponytail: one round trip per signed-in request with a session id; a session marker would save it if Redis load ever shows it.
+func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, sid, u := c.Request.Context(), session.ID(c), auth.GetUserFromContext(c)
+		switch {
+		case !u.HasAuth():
+			SetGuestLibraryCounter(c, func() int {
+				n, err := g.Count(ctx, sid)
+				if err != nil {
+					log.WithError(err).Warn("failed to count the guest library for the nav")
+				}
+				return n
+			})
+		case ctx.Value(at.TokenScope{}) != nil: // not the session's own user
+		default:
+			n, err := g.Merge(ctx, pg.Get(), sid, u.ID)
+			if err != nil {
+				log.WithError(err).WithField("user_id", u.ID).Warn("guest library merge failed")
+			}
+			if n > 0 {
+				SetGuestLibraryMerged(c, n)
+				log.WithField("user_id", u.ID).WithField("n", n).Info("guest library merged")
+			}
+		}
+		c.Next()
+	}
+}
+
+// SetGuestLibraryCounter leaves count for the request's templates; it runs at
+// most once, however many Contexts the handler builds, and not at all if no
+// template asks. Exported for render tests.
+func SetGuestLibraryCounter(c *gin.Context, count func() int) {
+	c.Set(guestLibraryCounterKey, sync.OnceValue(count))
+}
+
+// SetGuestLibraryMerged records how many torrents this request's merge moved.
+// Exported for render tests.
+func SetGuestLibraryMerged(c *gin.Context, n int) {
+	c.Set(guestLibraryMergedKey, n)
+}
+
+// GuestLibraryCount is the number of torrents this guest saved, for the nav: 0
+// for a signed-in request, without the store, and when the read fails.
+func (c *Context) GuestLibraryCount() int {
+	if c.ginCtx == nil {
+		return 0
+	}
+	v, _ := c.ginCtx.Get(guestLibraryCounterKey)
+	count, ok := v.(func() int)
+	if !ok {
+		return 0
+	}
+	return count()
+}
+
+// GuestLibraryMerged is the number of torrents this request's merge moved into
+// the account, for the layout's strip; 0 for every other request.
+func (c *Context) GuestLibraryMerged() int {
+	if c.ginCtx == nil {
+		return 0
+	}
+	return c.ginCtx.GetInt(guestLibraryMergedKey)
+}
