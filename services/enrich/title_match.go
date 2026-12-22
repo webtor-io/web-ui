@@ -416,9 +416,9 @@ var precisionRules = []struct {
 	// number in the title). An AI candidate is judged by its own year. A
 	// series is left alone: its year is often a season's. A title of two or
 	// more words equal to the match's may be 2 years off, a festival year
-	// against the release date: on a holdout labelling of the removed pairs
-	// those were 5 legit, 0 false (and 8 unlabelled on the slice), while Y
-	// on equal titles at 3 years and more removed 18 false, 5 legit.
+	// against the release date: on the slice's labelled pairs those were 5
+	// legit, 0 false (6 unlabelled), while at 3 years and more Y on equal
+	// titles removes 9 false, 5 legit (6 unsure, 59 unlabelled).
 	{"Y", func(c matchCase) bool {
 		return c.movie && c.queryYear > 0 && c.year > 0 && !c.yearConfirms() && !(c.yearsWithin(2) && c.namesQuery())
 	}},

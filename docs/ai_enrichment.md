@@ -162,7 +162,7 @@ A single `enrichMediaInfo` call can iterate dozens of files (`MovieMultiple` pac
 - A successful AI hit returns early and never reaches the exhaustion branch (so legitimate multi-resolve packs still get full AI on each file).
 - A miss — empty candidates OR candidates that produced no mapper hit — calls `markExhausted()` so all subsequent files in the same resource skip AI.
 
-The non-torrent flow `LookupByTitleYear` passes `nil` (no path → no AI → budget irrelevant).
+The non-torrent flow `LookupByTitleYear` calls `searchAllMappers` directly, with no budget and no precision-rule key (no path → no AI).
 
 The mapper loop is fault-tolerant: a single mapper returning an error (e.g. OMDB "Request limit reached!" on a free key) is logged and skipped instead of aborting the chain. Only when **every** path fails does the pipeline surface an error so `enrich --force-error` can retry later.
 
