@@ -22,6 +22,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/guestlib"
 )
 
@@ -209,6 +210,40 @@ func TestPrepareGetDataInLibraryForGuest(t *testing.T) {
 	if inLibrary("sid-a") {
 		t.Error("Redis down: InLibrary")
 	}
+}
+
+// With USE_DIRECT_LINKS off a guest opens what their guest library holds, the
+// session's own adds no longer holding it, and the page says it is saved.
+// Another session, and a failed read, are sent home.
+func TestDirectLinksOffOpensGuestSaved(t *testing.T) {
+	restAPI, answer := privateRestAPI(t, linkPageID)
+	answer(http.StatusOK, `{"id":"`+linkPageID+`","name":"b.mp4","multi_file":false,`+
+		`"file":{"id":"i1","name":"b.mp4","path":"/b.mp4","type":"file","media_format":"video"}}`)
+	mr := miniredis.RunT(t)
+	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
+	if _, err := g.Add(context.Background(), "sid-a", linkPageID); err != nil {
+		t.Fatal(err)
+	}
+	r := newResourceRouterGuest(t, restAPI, nil, nil, &cs.PG{}, nil, nil, g, "--"+common.UseDirectLinks+"=false")
+	get := func(sid string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/"+linkPageID, nil)
+		req = req.WithContext(context.WithValue(req.Context(), session.Session{}, &session.Session{ID: sid}))
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	sentHome := func(name string, rec *httptest.ResponseRecorder) {
+		t.Helper()
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
+			t.Errorf("%s: %d to %q, want 302 to /", name, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := get("sid-a"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "[inlibrary]") {
+		t.Errorf("its guest: %d %q, want the page, in the library", rec.Code, rec.Body.String())
+	}
+	sentHome("another session", get("sid-b"))
+	mr.Close()
+	sentHome("Redis down", get("sid-a"))
 }
 
 // The host switched off (LINK_DENY_HOSTS) is rest-api's 403 link_door: the
