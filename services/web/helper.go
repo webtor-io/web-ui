@@ -910,3 +910,8 @@ func (s *Helper) CanonicalURL(lang string, path string) string {
 	}
 	return s.domain + "/" + lang + path
 }
+
+// SignInURL is the template form of the package function: {{ signInURL $.Lang "library" $.Path }}.
+func (s *Helper) SignInURL(lang, from, returnPath string) string {
+	return SignInURL(lang, from, returnPath)
+}
