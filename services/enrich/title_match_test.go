@@ -369,6 +369,12 @@ func TestPrecisionRule(t *testing.T) {
 		{"EPy: the file's own title", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: movie, key: fileKey{episode: true}}, ""},
 		{"EPy: no episode", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: movie, key: fileKey{borrowed: true}}, ""},
 		{"EPy: a series", matchCase{query: "Saltmarrow Tide", title: "Saltmarrow Tide", mapper: "TMDB", movie: series, key: episodeKey}, ""},
+		{"Y: a movie 5 years off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2015, movie: movie}, "Y"},
+		{"Y: 2 years off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2008, movie: movie}, "Y"},
+		{"Y: 1 year off", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2011, movie: movie}, ""},
+		{"Y: no query year", matchCase{query: "The Harbour Clerk", title: "The Harbour Clerk", year: 2015, movie: movie}, ""},
+		{"Y: no match year", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", movie: movie}, ""},
+		{"Y: a series is left alone", matchCase{query: "The Harbour Clerk", queryYear: 2010, title: "The Harbour Clerk", year: 2015, movie: series}, ""},
 	} {
 		if got := precisionRule(tc.c); got != tc.want {
 			t.Errorf("%s: rule %q, want %q", tc.name, got, tc.want)
@@ -396,7 +402,7 @@ func TestSearchAllMappers_PrecisionRuleContinuesChain(t *testing.T) {
 // (LookupByTitleYear, the LLM recommendation titles) keeps a match each
 // rule rejects for a file's own title.
 func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
-	y2001 := int16(2001)
+	y2001, y2010, y2015 := int16(2001), int16(2010), int16(2015)
 	for _, tc := range []struct {
 		rule   string
 		mapper string
@@ -406,6 +412,7 @@ func TestLookupByTitleYear_NoPrecisionRules(t *testing.T) {
 	}{
 		{"LS", "TMDB", "Vyr", nil, models.VideoMetadata{VideoID: "tt9000611", Title: "Vyr", Year: &y2001}},
 		{"O", omdbName, "港の灯 物語", nil, models.VideoMetadata{VideoID: "tt9000612", Title: "Harbour Lamp Story"}},
+		{"Y", "TMDB", "The Harbour Clerk", &y2010, models.VideoMetadata{VideoID: "tt9000613", Title: "The Harbour Clerk", Year: &y2015}},
 	} {
 		md := tc.md
 		en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: tc.mapper, mapResult: &md}}}

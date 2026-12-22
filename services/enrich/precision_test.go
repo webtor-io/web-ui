@@ -184,3 +184,22 @@ func TestEnrichPrecisionH_HintForOneWork(t *testing.T) {
 		}
 	}
 }
+
+// Y judges an AI candidate by the candidate's year, not the file's.
+func TestPrecisionY_CandidateYear(t *testing.T) {
+	y2001 := int16(2001)
+	m := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
+		"Saltmarrow Tide": {VideoID: "tt9000641", Title: "Saltmarrow Tide", Year: &y2001}}}
+	en := &Enricher{mappers: []MetadataMapper{m}}
+	vc := &models.VideoContent{Title: "Quiet Ferry", Year: &y2001}
+	for year, want := range map[int16]bool{2015: false, 2001: true, 0: true} { // 0: no year
+		cand := TitleCandidate{Title: "Saltmarrow Tide"}
+		if year != 0 {
+			cand.Year = &year
+		}
+		md := en.runCandidates(context.Background(), vc, models.ContentTypeMovie, false, []TitleCandidate{cand})
+		if (md != nil) != want {
+			t.Errorf("candidate year %d: got %+v, want matched %v", year, md, want)
+		}
+	}
+}

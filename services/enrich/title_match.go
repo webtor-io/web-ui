@@ -399,6 +399,13 @@ var precisionRules = []struct {
 	{"EPy", func(c matchCase) bool {
 		return c.movie && c.key.borrowed && c.key.episode && c.mapper != kpuName && !c.yearConfirms()
 	}},
+	// Y: a movie whose year and its match's are both known and more than 1
+	// apart: a remake, an extra dated by its own release, a date read as
+	// the year. ~10.9k false prod links beyond the other rules, ~2.4k legit
+	// lost (a festival year against the release year, a year read out of a
+	// number in the title). An AI candidate is judged by its own year. A
+	// series is left alone: its year is often a season's.
+	{"Y", func(c matchCase) bool { return c.movie && c.queryYear > 0 && c.year > 0 && !c.yearConfirms() }},
 }
 
 // precisionRule returns the id of the first precision rule that rejects
