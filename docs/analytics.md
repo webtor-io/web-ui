@@ -569,6 +569,81 @@ Limits:
 - Nothing is recorded when the analytics chunk does not load (blocked,
   `umami.disabled`).
 
+## Next-steps control group
+
+A share of browsers gets today's "what next" surfaces instead of the new ones,
+so the new ones can be measured against something. Everything below is about
+how a browser lands in a group and how the group travels into the data.
+
+**The unit is the browser.** The bucket is computed from the gin session id
+(`sid`), which survives sign-in: a visitor who signs in does not jump from one
+group to the other. A person on two devices can be in different groups. What
+is offered follows the browser; what a reward state is follows the account.
+
+**The bucket** is `nextstep.Bucket(sid)`: the first 7 hex digits of
+`md5("nextstep-v1:" + sid)` as a number, modulo 100; `-1` without a session id.
+It cannot be recomputed from Umami, which keeps a UUID v5 of the session, so it
+is sent as data (below). The salt is this experiment's own: winback splits by
+`user_id` with another salt, and the two stay independent.
+
+**The share and the gate.** A browser is in control when its bucket is below
+the share in force. Flags (`serve`): `NEXT_STEP_CONTROL_PCT` (0-100, default 0,
+0 is off), `NEXT_STEP_CONTROL_PCT_AFTER` and `NEXT_STEP_CONTROL_SWITCH_AT`
+(RFC 3339): from that moment the share is the `_AFTER` one. The share only goes
+down: an `_AFTER` above `NEXT_STEP_CONTROL_PCT`, or a date that is not RFC 3339,
+refuses the start. The switch is by the clock and needs no deploy. The
+control exists only where it can be measured: Umami fully configured
+(`USE_UMAMI`, `UMAMI_WEBSITE_ID`, `UMAMI_HOST_URL`) and sessions in Redis.
+Otherwise nobody is in control, and one Info line at start says why:
+`next steps control is off` with `missing`. With it on, the line is
+`next steps control` with `pct` (and `pct_after`, `switch_at`). The bucket
+itself is counted whenever there is a `sid`, whatever the gate and the share.
+
+**Where the bucket and the arm go.**
+
+| where | what |
+|---|---|
+| Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent by the first identify, kept by the upsert |
+| log line `trial shortlink` | `nx_bucket` |
+| `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
+| reward events | `reward.nx_bucket` |
+| events of a "what next" surface | the property `arm`, from `window._nxArm` |
+
+**How to branch.** The arm of a request is in its context, never recomputed.
+
+| in | write |
+|---|---|
+| Go | `nextstep.FromContext(c.Request.Context()).Arm == nextstep.ArmControl` (not the `*gin.Context`: it reads as unassigned) |
+| a template | `eq .Arm "control"`, or `eq $.Ctx.Arm "control"` inside a partial |
+| JS | `window._nxArm === "control"` |
+
+Every new "what next" surface keeps its control branch in the code, in a test
+with `Arm = "control"` (`nextstep.WithAssignment` builds such a request) and in
+the strings of all 12 locales; the old keys stay as they are, and nobody edits
+them. Today's rows of the branching:
+
+| surface | treatment | control |
+|---|---|---|
+| the checklist | no 14-day window, a "Hide" action, a profile toggle | today's checklist |
+| the checklist's profile toggle and `POST /onboarding/visibility` | work | not rendered; the route answers 404 |
+
+**Analysis.** The main metric is by the bucket from session data (intention to
+treat), not by the `arm` of the events: a browser's group is `nx_bucket` below
+the share in force on its `ft_day`. The denominator follows the WebView rule
+("Retention: impressions, sign-in sources, denominators").
+
+**Checking the split.** The first week is A/A: the groups are compared by the
+number of new browsers (chi-squared against the configured share, an alarm at
+p < 0.001) and by the share that came back. A mismatch of the new-browser
+shares (SRM) in any week is a defect: some surface in one group breaks
+`identify` or the cookie. Read nothing from the group comparison until the
+cause is found. The count of active browsers is a fair SRM check in the A/A
+week only: coming back is what the treatment changes.
+
+A browser without cookies gets a new bucket on every page, evenly into both
+groups, so it blurs the difference and does not tilt it. The weekly watch
+queries live with the experiment's records, not in this repository.
+
 ## Querying
 
 The home page `/` is stored with an **empty `url_path`** (about a fifth of all

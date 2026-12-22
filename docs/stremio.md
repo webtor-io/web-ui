@@ -396,7 +396,7 @@ Every visit logs `trial shortlink` (Info) with `target` (`checkout`, `donate`,
 `none`), `lang`, `from` (a surface of `offer.TrialFroms`, `none`, `other` —
 with the raw value, cut to 64 bytes, as `from_raw`), the three utm values
 and, when the visitor is signed in, `user_hash`; and counts
-`webui_trial_shortlink_total{target,campaign,from}` (`campaign`: `paywall`,
+`webui_trial_shortlink_total{target,campaign,from,arm}` (`campaign`: `paywall`,
 `none`, `other`). This line is the measurement of the click: nothing from
 the clip survives the trip through Patreon. The clip's visits are
 `campaign="paywall"`, `from="none"` — the QR code carries no `from`, and
