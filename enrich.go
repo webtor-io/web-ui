@@ -228,12 +228,12 @@ func enrichCleanupMatches(c *cli.Context) error {
 	ctx := context.Background()
 
 	kinds := []struct {
-		name   models.ContentType
+		name   string
 		list   func(context.Context, *gopg.DB) ([]models.MetadataMatchRow, error)
 		detach func(context.Context, *gopg.DB, []uuid.UUID) (int, error)
 	}{
-		{models.ContentTypeMovie, models.ListMovieMetadataMatches, models.DetachMovieMetadata},
-		{models.ContentTypeSeries, models.ListSeriesMetadataMatches, models.DetachSeriesMetadata},
+		{"movie", models.ListMovieMetadataMatches, models.DetachMovieMetadata},
+		{"series", models.ListSeriesMetadataMatches, models.DetachSeriesMetadata},
 	}
 
 	var grandTotal, grandReject int
@@ -245,7 +245,7 @@ func enrichCleanupMatches(c *cli.Context) error {
 		var rejectIDs []uuid.UUID
 		var shown int
 		for _, r := range rows {
-			if !enr.IsRejectableMatch(r.QueryTitle, r.ResultTitle, r.OriginalTitle, k.name) {
+			if !enr.IsRejectableMatch(r.QueryTitle, r.ResultTitle, r.OriginalTitle) {
 				continue
 			}
 			rejectIDs = append(rejectIDs, r.ID)

@@ -6,7 +6,6 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/tmdb"
 )
 
@@ -32,8 +31,7 @@ import (
 // 1/16 sample of prod 1,657 movie links went through a cached one-word
 // query the rule below now rejects.
 // A single word is now judged too (singleWordMatch), leniently enough to
-// keep its subtitle forms and original-language titles, and, for a
-// series, its romanizations of a non-Latin original title (2026-12-22).
+// keep its subtitle forms and original-language titles.
 //
 // The acceptance test is title-similarity ONLY. Popularity / vote_count
 // is deliberately NOT consulted: a legitimately rare or brand-new film
@@ -71,13 +69,12 @@ func isWeakSearchTitle(title string) bool {
 // the pre-guard false positives the live pipeline would now reject and
 // nothing more. resultTitle is the matched movie/series title,
 // originalTitle its original-language title ("" when unknown; the cleanup
-// command reads it from tmdb.info, see models.ListMovieMetadataMatches),
-// ct whether the link is a movie's or a series'.
-func IsRejectableMatch(parsedTitle, resultTitle, originalTitle string, ct models.ContentType) bool {
+// command reads it from tmdb.info, see models.ListMovieMetadataMatches).
+func IsRejectableMatch(parsedTitle, resultTitle, originalTitle string) bool {
 	if isWeakSearchTitle(parsedTitle) {
 		return true
 	}
-	return !acceptableTitleMatch(parsedTitle, resultTitle, originalTitle, ct)
+	return !acceptableTitleMatch(parsedTitle, resultTitle, originalTitle)
 }
 
 // acceptableTMDBMatch reports whether a TMDB search result is a plausible
@@ -99,11 +96,11 @@ func IsRejectableMatch(parsedTitle, resultTitle, originalTitle string, ct models
 // aka matches in the catalogue — the exact "don't hurt rare legit
 // content" failure mode. A single token is judged: strictly when it is
 // low-signal (isLowSignalQuery), by singleWordMatch otherwise.
-func acceptableTMDBMatch(query string, sr *tmdb.SearchResult, ct models.ContentType) bool {
+func acceptableTMDBMatch(query string, sr *tmdb.SearchResult) bool {
 	if sr == nil {
 		return false
 	}
-	return acceptableTitleMatch(query, sr.Title, tmdbOriginalTitle(sr.Raw), ct)
+	return acceptableTitleMatch(query, sr.Title, tmdbOriginalTitle(sr.Raw))
 }
 
 // tmdbOriginalTitle reads the original-language title off a TMDB search
@@ -119,9 +116,8 @@ func tmdbOriginalTitle(raw map[string]any) string {
 
 // acceptableTitleMatch is acceptableTMDBMatch for any mapper: title is
 // the matched title, original its original-language title or "" when
-// the mapper has none (OMDB), ct the type searched. Only a single word
-// reads original and ct.
-func acceptableTitleMatch(query, title, original string, ct models.ContentType) bool {
+// the mapper has none (OMDB). Only a single word reads original.
+func acceptableTitleMatch(query, title, original string) bool {
 	// Non-Latin queries / results (CJK, Cyrillic, Arabic, ...) use
 	// different matching semantics (Kinopoisk, AI fallback) and are not
 	// part of the fuzzy-numeric FP class. Leave them untouched — the
@@ -135,7 +131,7 @@ func acceptableTitleMatch(query, title, original string, ct models.ContentType) 
 			// how differently it's titled (localized / aka / translated).
 			return true
 		}
-		return singleWordMatch(query, title, original, ct)
+		return singleWordMatch(query, title, original)
 	}
 
 	q, r := squashTitle(query), squashTitle(title)
@@ -268,37 +264,21 @@ func hasNonLatinLetter(s string) bool {
 // subtitle ("Labyrinthine: Rising", "Labyrinthine - Rising"). The original
 // title is how a one-word foreign title resolves to its English one.
 //
-// A series is also accepted when its original title has a non-Latin
-// letter (hasNonLatinLetter) and the word has no digit and does not occur
-// in the squashed result title: the word then romanizes or translates the
-// original ("Kystlys" for "The Coast Light", original "港の灯"), which no
-// squash can compare. The exact word inside the result stays a collision
-// ("On the <Word>", "<Pre><word>s"; a plural or a glued article of it gets
-// through). A digit marks a part number or a tag, not a romanization, and
-// would hide the word ("<Word>2" for "On the <Word>"). Squashed, not
-// tokens: a token test would keep "<Pre><word>s" and, on the labelled
-// pairs, 17 more false matches for 2 more legit ones. Latin,
-// accented-Latin and empty originals (OMDB has none) do not qualify.
-// A film keeps the equality rule: labelled samples of the movie rows the
-// same test would take back read 2 legit per false one among cached
-// queries but 1 per 2 among stored links, against almost no false series
-// rows (docs/ai_enrichment.md).
-//
 // Prod 2026-12-21, cached TMDB queries of one such word: 35,312 movie and
-// 5,382 series rows; the equality rule alone rejects 16,955 and 1,522 the
-// old trust accepted, and the series carve-out takes back 289 of the 1,522.
-// On 600 labelled pairs, the 435 in scope: false matches rejected 201 of
-// 224, legit ones kept 101 of 132 (equality alone: 203 and 85). Weighted by
-// the prod size of each sampled stratum, the carve-out keeps ~214 legit for
-// ~27 false series rows. The legit losses left are the films the
-// carve-out leaves out, translations whose original is Latin (a Spanish
-// word for an English film) and words inside a longer result title, which
-// squashing cannot tell from a word collision. Out of scope and trusted as
-// before: a hyphenated or apostrophe word (two or more tokens; of 40 such
-// labelled pairs judged as one word, 17 false ones would go but so would 8
-// of the 11 legit, so the rule was not widened), and non-Latin queries or
-// results.
-func singleWordMatch(query, title, original string, ct models.ContentType) bool {
+// 5,382 series rows; this rejects 16,955 and 1,522 the old trust accepted.
+// On 600 labelled pairs, the 435 in scope: false matches rejected 203 of
+// 224, legit ones kept 85 of 132. Weighted by the prod size of each
+// sampled stratum, the rejected rows are ~11.5 false per legit one for
+// movies but ~1.5 for series (~750 false, ~500 legit). The legit losses are
+// translations and romanizations whose original title is non-Latin or
+// another word ("<Word>" for a series whose original is in Japanese, a
+// Spanish word for an English film): squashing cannot tell them from a
+// word collision. Out of
+// scope and trusted as before: a hyphenated or apostrophe word (two or
+// more tokens; of 40 such labelled pairs judged as one word, 17 false ones
+// would go but so would 8 of the 11 legit, so the rule was not widened),
+// and non-Latin queries or results.
+func singleWordMatch(query, title, original string) bool {
 	q := squashTitle(query)
 	for _, t := range []string{title, original, subtitleHead(title), subtitleHead(original)} {
 		// The second form keeps the articles: a query typed without
@@ -307,11 +287,7 @@ func singleWordMatch(query, title, original string, ct models.ContentType) bool 
 			return true
 		}
 	}
-	// A series with a non-Latin original title: the word romanizes or
-	// translates it, unless it carries a digit (a tag or a part number) or
-	// stands inside the result title ("On the <Word>", "<Pre><word>s").
-	return ct == models.ContentTypeSeries && hasNonLatinLetter(original) &&
-		strings.IndexFunc(q, unicode.IsDigit) < 0 && !strings.Contains(squashTitle(title), q)
+	return false
 }
 
 // subtitleHead returns the title before its first subtitle separator, a
