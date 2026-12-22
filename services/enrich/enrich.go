@@ -1405,6 +1405,18 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	// Built once for the whole resource: whether a folder is a section
 	// depends on every movie under it. See sectionFolders.
 	folders := newSectionFolders(movies)
+	// Precision rule H: a hint names one work, the title the user opened
+	// (AI Discover), and lookupByHint takes it with no title check, so a
+	// pack of films took it for every film. On a 1/64 prod slice 7 packs
+	// fanned one id out to 3 or more films: 139 links, all false (~8.9k
+	// ×64). A single movie takes the hint, a series below too; a pack's
+	// films go their own way.
+	movieHint := hintVideoID
+	if hintVideoID != "" && len(movies) > 1 {
+		log.WithFields(log.Fields{"hash": hash, "rule": "H", "hint": hintVideoID, "movies": len(movies)}).
+			Info("rejected a hint for a pack of movies")
+		movieHint = ""
+	}
 
 	for _, m := range movies {
 		moviePath := ""
@@ -1415,7 +1427,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		if untitled[moviePath] {
 			vc = searchedUntitled(vc)
 		}
-		md, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, hintVideoID, moviePath, budget, folders)
+		md, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, budget, folders)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for movie %+v hash %s", m, hash)
 		}

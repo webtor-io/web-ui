@@ -16,14 +16,15 @@ import (
 type titleAwareMapper struct {
 	name string
 	byT  map[string]*models.VideoMetadata
+	byID map[string]*models.VideoMetadata
 }
 
 func (m *titleAwareMapper) GetName() string { return m.name }
 func (m *titleAwareMapper) Map(_ context.Context, vc *models.VideoContent, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
 	return m.byT[vc.Title], nil
 }
-func (m *titleAwareMapper) MapByID(_ context.Context, _ string, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
-	return nil, nil
+func (m *titleAwareMapper) MapByID(_ context.Context, id string, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
+	return m.byID[id], nil
 }
 
 var _ MetadataMapper = (*titleAwareMapper)(nil)

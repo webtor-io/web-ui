@@ -145,3 +145,42 @@ func TestEnrichPrecisionEPy_StoredParse(t *testing.T) {
 		}
 	}
 }
+
+// H: a hint names one work. A single movie and a series take it; the films
+// of a pack do not, each goes its own way (its own title here).
+func TestEnrichPrecisionH_HintForOneWork(t *testing.T) {
+	const (
+		packID   = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+		singleID = "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+		seriesID = "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+		hint     = "tt9000631"
+	)
+	files := map[string][]string{
+		packID: {"/Harbour Shorts/Quiet Ferry.mkv", "/Harbour Shorts/Lamps of Gullhaven.mkv",
+			"/Harbour Shorts/Brine Flats Walk.mkv"},
+		singleID: {"/Quiet Ferry (2001)/Quiet Ferry (2001).mkv"},
+		seriesID: {"/Saltmarrow Tide S01/Saltmarrow Tide S01E01.mkv", "/Saltmarrow Tide S01/Saltmarrow Tide S01E02.mkv",
+			"/Saltmarrow Tide S01/Saltmarrow Tide S01E03.mkv"},
+	}
+	enrich := enrichFixture(t, files, &titleAwareMapper{name: "TMDB",
+		byT:  map[string]*models.VideoMetadata{"Lamps of Gullhaven": {VideoID: "tt9000632", Title: "Lamps of Gullhaven"}},
+		byID: map[string]*models.VideoMetadata{hint: {VideoID: hint, Title: "Quiet Ferry"}}})
+	for _, tc := range []struct {
+		id   string
+		want map[string]string
+	}{
+		{packID, map[string]string{files[packID][0]: "", files[packID][1]: "tt9000632", files[packID][2]: ""}},
+		{singleID, map[string]string{files[singleID][0]: hint}},
+		{seriesID, map[string]string{"series": hint}},
+	} {
+		got := enrich(tc.id, hint)
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: %v, want %v", tc.id, got, tc.want)
+		}
+		for p, want := range tc.want {
+			if got[p] != want {
+				t.Errorf("%s: %s linked to %q, want %q", tc.id, p, got[p], want)
+			}
+		}
+	}
+}
