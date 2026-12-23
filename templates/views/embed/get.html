@@ -7,6 +7,9 @@
             window._id = "{{ .Data.ID }}";
             window._CSRF = "{{ .CSRF }}";
             window._sessionID = "{{ .SessionID }}";
+            {{- if .KeepSession }}
+            fetch("/session/keep", {keepalive: true}).catch(() => {});
+            {{- end }}
             {{- if useUmami }}
             window._umami = {{ umamiConfig | json }};
             {{- end }}

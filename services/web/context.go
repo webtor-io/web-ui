@@ -81,7 +81,10 @@ type Context struct {
 	Data      any
 	CSRF      string
 	SessionID string
-	ErrKey    string
+	// KeepSession: the page is to ask for the session's full life
+	// (session.KeepPath, layouts/main.html).
+	KeepSession bool
+	ErrKey      string
 	// ErrArgs are the numbers the ErrKey message quotes, nil for a message
 	// that quotes none (every key but error.hash_length).
 	ErrArgs      *ErrArgs
@@ -184,6 +187,7 @@ func NewContext(c *gin.Context) *Context {
 		Claims:              cl,
 		ApiClaims:           aCl,
 		SessionID:           sess.ID,
+		KeepSession:         sess.Keep,
 		TierUpdated:         tu,
 		UserSettings:        settings,
 		Lang:                lang,

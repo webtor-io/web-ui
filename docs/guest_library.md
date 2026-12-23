@@ -62,6 +62,9 @@ saves and `/lib` also re-save the session, at most once a day
 (`session.KeepAlive`): without that the library would go with the cookie however
 often the guest came back.
 
+A new session lives 3 days until its page asks to keep it (`GET /session/keep`):
+sessions of clients that never return do not crowd the guest library out.
+
 They are in the same Redis as the sessions, outside the session itself, which is
 bounded to 4 KB. A Redis that evicts keys under memory pressure can drop a guest
 library earlier, as it drops sessions.

@@ -21,7 +21,10 @@ by ip + user agent + month, so:
   of returning cookies — a session's `created_at` may predate its first event.
 - One browser is one visitor for the cookie's life (30 days, reset on every
   session save, `handlers/session/handler.go`; across IP and UA changes), not
-  per ip + UA per calendar month. Expect ≈20% fewer visitors on ranges of a
+  per ip + UA per calendar month. A new session is given 3 days, and its first
+  page asks for the 30 (`GET /session/keep`, `layouts/main.html`): a client that
+  runs no scripts and saves nothing comes back after 3 days as a new visitor,
+  and it is not in Umami anyway. Expect ≈20% fewer visitors on ranges of a
   few days (30.9k cookie sessions against 38.8k ip + UA sessions in the same
   two days); the gap grows with the range length (ip + UA sessions re-key on
   every IP change and on the monthly salt, the cookie does not), and the
