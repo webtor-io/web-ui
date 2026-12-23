@@ -7,15 +7,15 @@ group (`docs/analytics.md`) sees the site without them.
 
 ## One hint per page
 
-At most one hint (a banner, a strip, a card) is visible on a page, and a visit
-keeps to one kind of hint. `lib/hint.js` decides, in the browser: some hints
-appear after the render, on a click or a status event, and what the visit has
-already shown is known only to the tab. The server renders each block by the
-block's own conditions, as without the arbiter.
+At most one hint (a banner, a strip, a card) is visible on a page, and after a
+hint was shown nothing weaker comes in the same visit. `lib/hint.js` decides, in
+the browser: some hints appear after the render, on a click or a status event,
+and what the visit has already shown is known only to the tab. The server
+renders each block by the block's own conditions, as without the arbiter.
 
 ### Kinds
 
-| priority | `data-hint` | what it is for |
+| priority (1 is the strongest) | `data-hint` | what it is for |
 |---|---|---|
 | 1 | `next-step` | the card after a download: an answer to what the person has just done |
 | 2 | `reward` | an offer that comes with the resource's live status |
@@ -52,7 +52,7 @@ and several bundles carry a copy of the module:
 | `data-hint-shown` | the arbiter shows it |
 | `hidden` and `data-hint-hidden` | the arbiter hid it. It stays so until its part of the page is redrawn; a dynamic one may also ask again |
 | `hidden` alone | a dynamic candidate that has not asked, or was withdrawn |
-| `sessionStorage['hint-visit']` | the kind this visit showed first |
+| `sessionStorage['hint-visit']` | the strongest kind this visit has shown |
 | `window.__hintSeen` | the impressions `offerHint` counted in this page load |
 
 ### Rules
@@ -64,24 +64,29 @@ before the body is shown and again on every `async` event of the window.
 2. The one already shown stays, whatever arrives later.
 3. The one whose `id` is the fragment of the address wins: whoever opened a link
    to the block finds it.
-4. Otherwise the kind of the visit, if there is one, and then the priority.
+4. Otherwise the strongest one, unless the visit has already shown a stronger
+   kind.
 
 `offerHint(el)` answers whether the candidate is shown.
 
 - `next-step` always gets the place, unless it was closed: it hides the visible
-  hint and does not ask the kind of the visit.
-- Any other kind is refused while another hint is visible, or when the visit has
-  another kind.
+  hint and does not ask what the visit has shown.
+- Any other kind is refused while another hint is visible, however weak, or when
+  the visit has already shown a stronger kind.
 
 `withdrawHint(el)` takes a shown candidate away.
 
 **The visit** is the tab's `sessionStorage`, as for `data-impression-scope`
 (`docs/analytics.md`): a new tab starts afresh, and a tab that is never closed
-is one long visit. The first hint shown sets the kind, `next-step` too: after
-that card the strips and the checklist stay away until the visit ends. Closing a
-hint does not free the place for another kind. Two blocks of one kind can follow
-each other in a visit. Where `sessionStorage` is blocked, only the rule for the
-page holds.
+is one long visit. It remembers the strongest kind it has shown: a weaker one is
+refused, an equal or a stronger one may still come, on the next page or once the
+place is free. The strongest and not the first, because the checklist stands on
+the home page: a visit that starts there would otherwise never see the season
+banner or anything else above the checklist. A linked block that is weaker does
+not lower the mark. `next-step` is the strongest, so after that card only another
+such card or a linked block comes until the visit ends. Closing a hint does not
+let a weaker one in. A value that is no kind counts as none, and where
+`sessionStorage` is blocked, only the rule for the page holds.
 
 ### Impressions
 

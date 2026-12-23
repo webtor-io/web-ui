@@ -1,8 +1,10 @@
 import { trackImpressions } from './impression.js';
 
-// One hint per page and per visit (docs/next_steps.md, "One hint per page"):
-// of the blocks marked data-hint="<kind>" at most one is visible, and a visit
-// keeps to the kind it showed first.
+// One hint per page (docs/next_steps.md): of the blocks marked
+// data-hint="<kind>" at most one is visible, and after a kind was shown nothing
+// weaker comes in the same visit, except a block the address links to. The
+// strongest kind counts, not the first: the checklist on the home page would
+// otherwise shut out everything stronger for the whole visit.
 //
 // Decided here and not on the server: some candidates appear after the
 // render, on a click or a status event, and the visit is this tab's
@@ -15,7 +17,7 @@ import { trackImpressions } from './impression.js';
 //                               is redrawn, or a dynamic one asks again
 //   hidden alone                a dynamic candidate that has not asked yet, or
 //                               was withdrawn
-//   sessionStorage hint-visit   the kind this visit showed first
+//   sessionStorage hint-visit   the strongest kind this visit has shown
 //   window.__hintSeen           what offerHint counted in this page load
 // Storage that throws (blocked site data) reads as "no key".
 //
@@ -25,17 +27,19 @@ import { trackImpressions } from './impression.js';
 // Works only with window._oneHint === true. In the next-steps control group it
 // is false: settleHints does nothing and offerHint only shows and counts.
 
+// 1 is the strongest. Comparisons below lean on undefined comparing false: a
+// visit without a kind, or with an unknown one, refuses nobody.
 export const PRIORITY = { 'next-step': 1, reward: 2, 'release-sub': 3, strip: 4, onboarding: 5 };
 
 const VISIT_KEY = 'hint-visit';
 
 // The candidate to show: its index, -1 for none. cands in DOM order:
-// { kind, shown?, dismissed? }; visit: the kind of the visit, if any.
+// { kind, shown?, dismissed? }; visit: the strongest kind shown in it, if any.
 export function pick(cands, visit) {
     const ranks = cands.map((c) => {
         if (c.dismissed) return Infinity;
         if (c.shown) return 0; // a later arrival does not push it out
-        if (visit && c.kind !== visit) return Infinity;
+        if (PRIORITY[c.kind] > PRIORITY[visit]) return Infinity;
         return PRIORITY[c.kind] ?? Infinity; // an unknown kind never wins
     });
     const best = Math.min(...ranks);
@@ -61,10 +65,13 @@ function show(el) {
     el.hidden = false;
     el.removeAttribute('data-hint-hidden');
     el.setAttribute('data-hint-shown', '');
-    if (read(win, 'sessionStorage', VISIT_KEY)) return;
-    try {
-        win.sessionStorage.setItem(VISIT_KEY, el.dataset.hint);
-    } catch { /* no storage: one hint per page is all that holds */ }
+    // Raised, never lowered: a linked block may be weaker than the visit.
+    const strongest = PRIORITY[read(win, 'sessionStorage', VISIT_KEY)] ?? Infinity;
+    if (PRIORITY[el.dataset.hint] < strongest) {
+        try {
+            win.sessionStorage.setItem(VISIT_KEY, el.dataset.hint);
+        } catch { /* no storage: one hint per page is all that holds */ }
+    }
 }
 
 function hide(el) {
@@ -108,8 +115,8 @@ export function settleHints(doc) {
 
 // A dynamic candidate asks to be shown. True: it is visible, and its
 // impression counted. next-step answers what the person has just done, so it
-// takes the place of a visible hint, whatever the kind of the visit; the
-// others wait for a free place and keep to the visit's kind.
+// takes the place of a visible hint, whatever the visit has shown; the others
+// wait for a free place and are refused when the visit has shown a stronger one.
 export function offerHint(el) {
     if (isDismissed(el)) return false;
     const win = el.ownerDocument.defaultView;
@@ -120,7 +127,7 @@ export function offerHint(el) {
         } else {
             const visit = read(win, 'sessionStorage', VISIT_KEY);
             // A hint its own script closed has no `hidden`, only the key.
-            if ((visit && visit !== el.dataset.hint) || others.some((c) => !isDismissed(c))) return false;
+            if (PRIORITY[el.dataset.hint] > PRIORITY[visit] || others.some((c) => !isDismissed(c))) return false;
         }
         show(el);
     } else {

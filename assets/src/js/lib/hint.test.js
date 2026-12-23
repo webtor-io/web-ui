@@ -13,10 +13,10 @@ const step = (name, attrs = '') => `<div data-step="${name}" data-umami-impressi
 const NEXT_STEP = `<div data-hint="next-step" data-dismiss-key="next-step-download-save-dismissed" hidden>${step('save')}${step('sign-in', ' hidden')}</div>`;
 const SHOWN_SAVE = ['next-step-shown', { step: 'save', surface: 'download', arm: 'treatment' }];
 
-// One page load. visit: the kind this tab has already shown; dismissed: keys
-// in localStorage; blocked: storages that throw on access. The visit scope of
-// lib/impression.js reads globalThis.sessionStorage, so the page's own is put
-// there.
+// One page load. visit: the strongest kind this tab has already shown;
+// dismissed: keys in localStorage; blocked: storages that throw on access. The
+// visit scope of lib/impression.js reads globalThis.sessionStorage, so the
+// page's own is put there.
 function page(t, html, { oneHint = true, visit, dismissed = [], hash = '', blocked = [] } = {}) {
     const win = new JSDOM(`<!doctype html><main id="main">${html}</main>`, { url: `https://webtor.example/${hash}` }).window;
     if (visit) win.sessionStorage.setItem('hint-visit', visit);
@@ -46,11 +46,13 @@ test('pick: the order of kinds, DOM order within a kind', () => {
     assert.equal(pick([], null), -1);
 });
 
-test('pick: the visit keeps its kind; shown stays; dismissed never wins', () => {
-    assert.equal(pick([{ kind: 'strip' }, { kind: 'onboarding' }], 'onboarding'), 1);
+test('pick: nothing weaker than the visit has shown; shown stays; dismissed never wins', () => {
+    assert.equal(pick([{ kind: 'strip' }, { kind: 'onboarding' }], 'onboarding'), 0);
+    assert.equal(pick([{ kind: 'strip' }], 'strip'), 0);
     assert.equal(pick([{ kind: 'strip' }], 'release-sub'), -1);
+    assert.equal(pick([{ kind: 'onboarding' }], 'mistyped'), 0);
     assert.equal(pick([{ kind: 'release-sub' }, { kind: 'strip', shown: true }], null), 1);
-    assert.equal(pick([{ kind: 'release-sub' }, { kind: 'strip', shown: true }], 'release-sub'), 1);
+    assert.equal(pick([{ kind: 'release-sub' }, { kind: 'strip', shown: true }], 'reward'), 1);
     assert.equal(pick([{ kind: 'strip', dismissed: true }, { kind: 'onboarding' }], null), 1);
     assert.equal(pick([{ kind: 'strip', shown: true, dismissed: true }], null), -1);
 });
@@ -79,11 +81,31 @@ test('on: one static candidate, and the visit remembers its kind', (t) => {
     settleHints(next.doc);
     assert.ok(isHidden(next.el('onboarding')));
     assert.equal(next.visitKind(), 'strip');
+
+    const unknown = page(t, ONBOARDING, { visit: 'mistyped' });
+    settleHints(unknown.doc);
+    assert.ok(isShown(unknown.el('onboarding')));
+    assert.equal(unknown.visitKind(), 'onboarding');
+});
+
+test('on: a stronger kind may come later in the visit, a weaker one may not', (t) => {
+    const p = page(t, ONBOARDING);
+    const open = (html) => {
+        p.doc.getElementById('main').innerHTML = html;
+        settleHints(p.doc);
+    };
+    settleHints(p.doc);
+    assert.equal(p.visitKind(), 'onboarding');
+    open(RELEASE_SUB);
+    assert.ok(isShown(p.el('release-sub')));
+    assert.equal(p.visitKind(), 'release-sub');
+    open(ONBOARDING);
+    assert.ok(isHidden(p.el('onboarding')));
+    assert.equal(p.visitKind(), 'release-sub');
 });
 
 test('on: what is shown stays when a stronger candidate arrives', (t) => {
-    // Without sessionStorage, or the kind of the visit alone would decide.
-    const p = page(t, STRIP, { blocked: ['sessionStorage'] });
+    const p = page(t, STRIP);
     settleHints(p.doc);
     p.doc.getElementById('main').insertAdjacentHTML('afterbegin', RELEASE_SUB);
     settleHints(p.doc);
@@ -106,7 +128,7 @@ test('the block the address names wins, but does not push out a shown one', (t) 
     settleHints(p.doc);
     assert.ok(isShown(p.el('onboarding')));
     assert.ok(isHidden(p.el('strip')));
-    assert.equal(p.visitKind(), 'strip', 'the first kind of the visit stays');
+    assert.equal(p.visitKind(), 'strip', 'a weaker kind does not lower the visit');
 
     const late = page(t, STRIP, { hash });
     settleHints(late.doc);
@@ -142,8 +164,7 @@ test('a dismissed candidate is hidden and never offered', (t) => {
 });
 
 test('a hint closed on the page does not count as a visible one', (t) => {
-    // Without sessionStorage the visit has no kind: only the page decides.
-    const p = page(t, STRIP + REWARD, { blocked: ['sessionStorage'] });
+    const p = page(t, STRIP + REWARD);
     settleHints(p.doc);
     assert.equal(offerHint(p.el('reward')), false);
     // What the strip's own × does (lib/promoBanner.js): no `hidden` attribute.
@@ -173,22 +194,25 @@ test('next-step pushes the shown candidate out; reward waits for a free slot', (
     assert.equal(offerHint(p.el('next-step')), true);
     assert.ok(isShown(p.el('next-step')));
     assert.ok(isHidden(p.el('strip')));
-    assert.equal(p.visitKind(), 'strip');
+    assert.equal(p.visitKind(), 'next-step');
 
-    const free = page(t, REWARD);
-    assert.equal(offerHint(free.el('reward')), true);
-    assert.ok(isShown(free.el('reward')));
-    assert.equal(free.visitKind(), 'reward');
+    for (const visit of [undefined, 'strip']) {
+        const free = page(t, REWARD, { visit });
+        assert.equal(offerHint(free.el('reward')), true);
+        assert.ok(isShown(free.el('reward')));
+        assert.equal(free.visitKind(), 'reward');
+    }
 
-    // Nothing visible: only the kind of the visit is against it.
-    const taken = page(t, REWARD, { visit: 'strip' });
-    assert.equal(offerHint(taken.el('reward')), false);
-    assert.ok(taken.el('reward').hidden);
-    assert.deepEqual(taken.calls, []);
+    // Nothing visible: only what the visit has shown is against it.
+    const after = page(t, REWARD, { visit: 'next-step' });
+    assert.equal(offerHint(after.el('reward')), false);
+    assert.ok(after.el('reward').hidden);
+    assert.deepEqual(after.calls, []);
 });
 
 test('a candidate pushed out and offered again carries no mark of the hidden', (t) => {
-    const p = page(t, REWARD + NEXT_STEP);
+    // Without sessionStorage: otherwise nothing weaker follows next-step.
+    const p = page(t, REWARD + NEXT_STEP, { blocked: ['sessionStorage'] });
     offerHint(p.el('reward'));
     offerHint(p.el('next-step'));
     assert.ok(isHidden(p.el('reward')));
