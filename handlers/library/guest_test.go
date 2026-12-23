@@ -10,12 +10,15 @@ import (
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/anacrolix/torrent/bencode"
+	"github.com/anacrolix/torrent/metainfo"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	"github.com/redis/go-redis/v9"
 	"github.com/urfave/cli"
+	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/api"
@@ -25,12 +28,27 @@ import (
 const (
 	guestLinkID = "a71016d624820123456789abcdef0123456789ab"
 	otherLinkID = "a71016d62482fedcba9876543210fedcba987654"
+	// guestTorrentID is a torrent: its row is made of the .torrent's info.
+	guestTorrentID = "0123456789abcdef0123456789abcdef01234567"
 )
+
+func guestTorrent(t *testing.T) []byte {
+	info, err := bencode.Marshal(metainfo.Info{Name: "Sample", PieceLength: 1 << 18, Length: 1 << 18, Pieces: make([]byte, 20)})
+	if err != nil {
+		t.Error(err)
+	}
+	b, err := bencode.Marshal(metainfo.MetaInfo{InfoBytes: info})
+	if err != nil {
+		t.Error(err)
+	}
+	return b
+}
 
 // guestEnv is the library routes as a visitor without an account in session
 // sid: rest-api answers the two ids with a link and counts its calls, the
 // database is real.
 type guestEnv struct {
+	h     *Handler
 	r     *gin.Engine
 	db    *pg.DB
 	calls int
@@ -42,7 +60,11 @@ func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEn
 	restAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.calls++
 		id := strings.TrimPrefix(r.URL.Path, "/resource/")
-		if id != guestLinkID && id != otherLinkID {
+		if id == guestTorrentID+".torrent" {
+			_, _ = w.Write(guestTorrent(t))
+			return
+		}
+		if id != guestLinkID && id != otherLinkID && id != guestTorrentID {
 			t.Errorf("unexpected %v %v", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -59,7 +81,7 @@ func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEn
 		"--webtor-secret=test", "--rapidapi-host="}); err != nil {
 		t.Fatal(err)
 	}
-	h := &Handler{api: api.New(cli.NewContext(cli.NewApp(), fs, nil), restAPI.Client()), pg: pgtest.CS(t, e.db), links: links}
+	e.h = &Handler{api: api.New(cli.NewContext(cli.NewApp(), fs, nil), restAPI.Client()), pg: pgtest.CS(t, e.db), links: links}
 
 	gin.SetMode(gin.TestMode)
 	e.r = gin.New()
@@ -69,9 +91,9 @@ func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEn
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})
-	e.r.GET("/lib/", h.index)
-	e.r.POST("/lib/add", h.add)
-	e.r.POST("/lib/remove", h.remove)
+	e.r.GET("/lib/", e.h.index)
+	e.r.POST("/lib/add", e.h.add)
+	e.r.POST("/lib/remove", e.h.remove)
 	return e
 }
 
@@ -233,5 +255,43 @@ func TestGuestRoutesWithTheGateClosed(t *testing.T) {
 	succeeded(t, e.post("/lib/remove", guestLinkID), guestLinkID, "toast.removedFromLibrary")
 	if has(t, g, "sid", guestLinkID) {
 		t.Error("writes off: still saved")
+	}
+}
+
+func TestGuestAddATorrent(t *testing.T) {
+	_, _, g := guestStore(t)
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+
+	succeeded(t, e.post("/lib/add", guestTorrentID), guestTorrentID, "toast.addedToLibrary")
+	var name string
+	if _, err := e.db.QueryOne(pg.Scan(&name), `SELECT name FROM torrent_resource WHERE resource_id = ?`, guestTorrentID); err != nil || name != "Sample" {
+		t.Errorf("resource row %q, %v", name, err)
+	}
+	if n, l := e.rows(t, "torrent_resource"), e.rows(t, "library"); n != 1 || l != 0 {
+		t.Errorf("%d resource rows, %d library rows, want 1 and none", n, l)
+	}
+	if !has(t, g, "sid", guestTorrentID) {
+		t.Error("not saved")
+	}
+}
+
+// A failed save answers a redirect with the error: the button posts async, and
+// an empty answer would be swapped in where it was.
+func TestGuestAddFailureKeepsTheButton(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fail func(*guestEnv, *miniredis.Miniredis)
+	}{
+		{"the resource row", func(e *guestEnv, _ *miniredis.Miniredis) { e.h.pg = &cs.PG{} }},
+		{"the guest library", func(_ *guestEnv, mr *miniredis.Miniredis) { mr.Close() }},
+	} {
+		mr, _, g := guestStore(t)
+		e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+		tc.fail(e, mr)
+		w := e.post("/lib/add", guestLinkID)
+		if loc := w.Header().Get("Location"); w.Code != http.StatusFound ||
+			!strings.HasPrefix(loc, "/"+guestLinkID+"?") || !strings.Contains(loc, "status=error") {
+			t.Errorf("%s: %d to %q, want 302 to the page with the error", tc.name, w.Code, loc)
+		}
 	}
 }

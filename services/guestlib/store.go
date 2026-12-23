@@ -170,8 +170,11 @@ func (s *Store) Add(ctx context.Context, sid, resourceID string) (int, error) {
 	return int(count.Val()), nil
 }
 
+// Remove takes the id from a client's form: in any case of its letters, and
+// what is not an id is not asked about.
 func (s *Store) Remove(ctx context.Context, sid, resourceID string) error {
-	if s.off(sid) {
+	resourceID = strings.ToLower(resourceID)
+	if s.off(sid) || !ValidID(resourceID) {
 		return nil
 	}
 	ctx, cancel := bound(ctx)

@@ -89,7 +89,7 @@ func NewResourceLinks(c *cli.Context) ResourceLinks {
 
 // LogRefusal records one refusal by MayOpen or MayFollowMagnet, the way other
 // refusals are counted ("user error shown"): why (reason: the flag), where
-// (surface: page, action, magnet, ext) and what was answered (status).
+// (surface: page, action, magnet, ext, library) and what was answered (status).
 // Nothing of the resource or the magnet.
 func LogRefusal(reason, surface string, status int) {
 	log.WithField("err_key", "error.unauthorized").

@@ -396,3 +396,27 @@ func TestHasAsksOnlyAboutAnID(t *testing.T) {
 		}
 	}
 }
+
+// An id to remove comes from the client's form: in any case of its letters, and
+// what is not an id never reaches Redis.
+func TestRemoveTakesOnlyAnID(t *testing.T) {
+	mr := miniredis.RunT(t)
+	s := NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
+	ctx := context.Background()
+	id := strings.Repeat("ab", 20)
+	if _, err := s.Add(ctx, "sid", id); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove(ctx, "sid", strings.ToUpper(id)); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.Has(ctx, "sid", id); ok || err != nil {
+		t.Errorf("removed by its upper-case form: Has = %v, %v", ok, err)
+	}
+	mr.Close()
+	for _, bad := range []string{"", "abc", strings.Repeat("g", 40), strings.Repeat("a", 41)} {
+		if err := s.Remove(ctx, "sid", bad); err != nil {
+			t.Errorf("Remove(%q) = %v, want nil and no call", bad, err)
+		}
+	}
+}

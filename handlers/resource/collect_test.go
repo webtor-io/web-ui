@@ -339,7 +339,9 @@ func TestLibraryButtonGuest(t *testing.T) {
 	}
 	out := render(true, false)
 	if !strings.Contains(out, `action="/lib/add"`) || !strings.Contains(out, `data-umami-event="add-to-library-anonymous"`) ||
-		!strings.Contains(out, `<input type="hidden" name="_csrf" value="tok" />`) || strings.Contains(out, "/login") {
+		// No _csrf field: gin-csrf reads it before the header the script sends,
+		// so a stale tab's would refuse a request the header lets through.
+		strings.Contains(out, "_csrf") || strings.Contains(out, "/login") {
 		t.Errorf("gate open: %q", out)
 	}
 	out = render(true, true)

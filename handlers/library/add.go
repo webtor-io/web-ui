@@ -23,21 +23,20 @@ func (s *Handler) add(c *gin.Context) {
 		return
 	}
 	err := s.addTorrentToLibrary(c, u.ID, rID)
+	// After the resource row: an item without one is dropped at sign-in.
+	if err == nil && !u.HasAuth() {
+		_, err = s.links.Guest.Add(c.Request.Context(), session.ID(c), rID)
+	}
+	// A guest's failure is a redirect, not an abort, for the reason in remove:
+	// an empty answer would be swapped in where the button was.
 	var pe *api.PrivateError
-	if errors.As(err, &pe) {
+	if errors.As(err, &pe) || (err != nil && !u.HasAuth()) {
 		web.RedirectWithError(c, err)
 		return
 	}
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to add torrent to library"))
 		return
-	}
-	// After the resource row: an item without one is dropped at sign-in.
-	if !u.HasAuth() {
-		if _, err = s.links.Guest.Add(c.Request.Context(), session.ID(c), rID); err != nil {
-			_ = c.AbortWithError(http.StatusInternalServerError, err)
-			return
-		}
 	}
 	if s.jobs != nil {
 		_, _ = s.jobs.Enrich(web.NewContext(c), rID)
@@ -61,6 +60,7 @@ func (s *Handler) mayGuestAdd(c *gin.Context, rID string) bool {
 	// Ahead of the slow calls below, see KeepAlive.
 	session.KeepAlive(c)
 	if !s.links.MayOpen(c, rID) {
+		session.LogRefusal(session.ReasonResourceLinks, "library", http.StatusForbidden)
 		c.Status(http.StatusForbidden)
 		return false
 	}

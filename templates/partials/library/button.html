@@ -102,7 +102,6 @@
 <div class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full">
     {{ if or ($.Ctx.User | hasAuth) guestLibraryOn }}
     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Ctx.Lang "/lib/add" }}" data-async-target="#library-button">
-        <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
         <input type="hidden" name="resource_id" value="{{ .ID }}" />
         <button type="submit" class="btn btn-soft btn-sm whitespace-nowrap" data-umami-event="{{ if $.Ctx.User | hasAuth }}add-to-library{{ else }}add-to-library-anonymous{{ end }}">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
