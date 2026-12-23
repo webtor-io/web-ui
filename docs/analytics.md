@@ -231,10 +231,11 @@ the count says how often, and on which script.
 ## The demo and the translation upsell
 
 Three events added 2026-12-15 (owner): the steps before the clicks that were
-already counted, so each click has a denominator. The two demo events have
-no properties of their own, `subtitle-offer-closed` has `lang`, `kind`, `how`
-(below); the common ones go with all three ("On every event and identify
-call"); no id, no item, no URL beyond the page's own. None existed before the deploy:
+already counted, so each click has a denominator. `demo-menu-opened` has
+no properties of its own, `demo-end-shown` has `kind` since 2026-12-22,
+`subtitle-offer-closed` has `lang`, `kind`, `how` (below); the common ones go
+with all three ("On every event and identify call"); no id, no item, no URL
+beyond the page's own. None existed before the deploy:
 start a window after it. A prop of an older event came on 2026-12-16:
 `try-demo`'s `via` (below).
 
@@ -262,13 +263,17 @@ start a window after it. A prop of an older event came on 2026-12-16:
   demos the main part starts against the menu — `via=button` sessions against
   `via=menu` and `demo-menu-opened` sessions — and whether the button
   wins back the ~3% that pressed the single button.
-- `demo-end-shown`, no properties: a demo clip ended and its card
+- `demo-end-shown` `{kind}`: a file ended and its card
   (`partials/file.html` `<template data-demo-end>`) came up over the picture
-  (`lib/player/Player.jsx`, `pageCard`). Once each time it comes up — a render
+  (`lib/player/Player.jsx`, `pageCard`). `kind` is `demo`, `film` or
+  `last-episode`, the file card's `data-end-kind`; an event without it is
+  older than the property, and a demo's. A film's card is under "Next steps"
+  below. Once each time it comes up — a render
   while it is up is not another, Watch again or a seek takes it down and the
   next end is one more; not while the next file loads (the card is not drawn
   then). *Answers:* what share of the shown cards is pressed and how —
-  `demo-end` `{action: own-link | replay | sign-in}` against it — and, against
+  `demo-end` `{kind, action}` against it, per `kind` (`action`: `own-link`,
+  `replay`, `sign-in` for a demo) — and, `kind=demo` against
   `try-demo`, how many demo clips are watched to the end.
 - `subtitle-offer-closed` `{lang, kind, how}`: the upsell's card
   (`CardDialog`, `docs/subtitle_translate.md`, "The on-screen offer") was
@@ -447,7 +452,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `nav` | the navbar sign-in link (`partials/nav.html`) |
 | `upload` | the guest's invitation to sign in for their own files (`views/index.html`) |
 | `release-sub` | the release-subscribe banner (`partials/resource/release_subscribe_banner.html`) |
-| `demo-end` | the end-of-demo card (`partials/file.html`) |
+| `demo-end` | the end-of-demo card (`partials/file.html`); a film's card there is `library` |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
 | `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`) |
@@ -549,6 +554,18 @@ closed for good, nor when the step no longer held: the torrent was saved, or
 taken out of the library, after the page was drawn), and once more when a
 guest's save moves the card on to `sign-in`.
 
+The card at the end of a video (`docs/next_steps.md`, "At the end of a video")
+sends the events of a demo clip's:
+
+| event | props | when |
+|---|---|---|
+| `demo-end-shown` | `kind` (`film`, `last-episode`) | the card came up, each time it does; not once more when a guest's save moves it on to the sign-in |
+| `demo-end` | `kind`, `action` (`save`, `sign-in`, `replay`) | a click in the card |
+
+They have no `arm`, and control sends neither: it has no such card. As with the
+card after a download, a save from this one is `demo-end` with `action` = `save`
+and neither `add-to-library` nor `add-to-library-anonymous`.
+
 A file played to its end (`lib/player/video-end.js`, the effect in
 `Player.jsx`), in both groups and whatever is switched on:
 
@@ -556,7 +573,8 @@ A file played to its end (`lib/player/video-end.js`, the effect in
 |---|---|---|
 | `video-end` | `kind` (`demo`, `film`, `episode`, `last-episode`), `watched` (0-100, in tens) | the player reached the end of the file (`ended`, at 90% of the duration or later), once per file on the page |
 
-It has no `arm`: split it by the session's `nx_bucket`.
+It has no `arm`: split it by the session's `nx_bucket`. "Watched to the end" is
+its sessions over those with `stream-start` ("Denominators" below).
 
 `kind` is the file card's `data-end-kind`, except that between episodes the
 player's own next file decides: with one it is `episode`, without one an
@@ -576,9 +594,9 @@ another one was played.
 
 `watched` is as of the first time the end is reached, and nothing is sent after
 that: someone who drags to the end and then watches the whole film stays at the
-low number, and "Watch again" adds nothing. Leaving for another page of the site and
-coming back to the same file, with nothing played in between, is still the same
-count, so a second viewing sends no `video-end` either.
+low number, and "Watch again" adds nothing. Leaving for another page of the site
+and coming back to the same file, with nothing played in between, is still the
+same count, so a second viewing sends no `video-end` either.
 
 What it does not count:
 
@@ -736,6 +754,7 @@ The branching so far:
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: an empty marker that sends `next-step-shown` |
+| The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 
 **Analysis.** The main metric is by the bucket from session data (intention to
 treat), not by the `arm` of the events: a browser's group is `nx_bucket` below

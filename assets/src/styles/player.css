@@ -1377,6 +1377,28 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 .wt-page-card--end .wt-page-card-body {
     gap: 10px;
 }
+/* A film's end (data-step) says more than a demo's. On a phone its second
+   paragraph goes, the guest's line about this browser is 12 px and the buttons
+   are the next card's compact ones. Still they take two rows in de and nl up
+   to 360 px and in it, pl and pt at 320: a guest's card is then 157 px, a
+   member's 119, the sign-in never over 88. Just above the 600 px step, with
+   every line, a guest's is 160. The controls take 66: a box of at least 230 px
+   (headless Chrome, touch, 12 languages, 320-430 and 601 px, 2026-12-22). */
+.wt-player--video:has(.wt-page-card--end[data-step]) {
+    min-height: 230px;
+}
+@media (max-width: 600px) {
+    .wt-page-card-text--more {
+        display: none;
+    }
+    .wt-page-card-text--note {
+        font-size: 12px;
+    }
+    .wt-page-card--end[data-step] .wt-resume-btn {
+        padding: 7px 14px;
+        font-size: 13px;
+    }
+}
 /* The demo's end owns the picture, as the resume prompt and the recover
    card do under their scrims: the top bar goes while it is up. On a phone's
    16:9 picture the card sits in its band -- its gradient greyed the card's

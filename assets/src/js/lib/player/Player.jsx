@@ -21,6 +21,7 @@ import { track, settled } from './player-telemetry';
 import { reportCodecSupport, whenPlaying, sourceCodec, playbackPath, watchPlaybackQuality } from './codec-support';
 import { createPassthroughGuard, createAudioGuard, fallbackToOldRoute, fallbackAudio, fallbackToTranscoder, playedClock, restartFallback, startAudioClass } from './passthrough.js';
 import { videoEndProps } from './video-end.js';
+import { librarySaved, stepOutdated } from '../libraryAdd.js';
 import { clearPendingFallback, declaresAudio, vodRescueFor } from './decode-declaration.js';
 import { reportReleaseCheck } from '../discover/release-check.js';
 import { applySubtitleSelection, isEmbedded, readSelection, selectionHolds } from './subtitle-apply.js';
@@ -62,10 +63,11 @@ import {
 
 let _currentPlayer = null;
 
-// How long the player's toast stays: a key's answer, and the sentence about
-// subtitles that did not load.
+// How long the player's toast stays: a key's answer, the sentence about
+// subtitles that did not load, and what came of a save (lib/toast.js's time).
 const TOAST_MS = 1200;
 const SUBTITLE_ERROR_TOAST_MS = 6000;
+const SAVE_TOAST_MS = 3000;
 
 // What the live region says for a slow start's pill (BufferingLabel.jsx).
 const SLOW_WORDS = { slow: 'player.slowStart', failed: 'player.startFailed' };
@@ -599,7 +601,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     videoEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
                 } catch (e) { /* the page goes on */ }
                 if (name === REVIVED_EVENT) endSlowStart();
-                const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start') : null;
+                const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start')?.innerHTML : null;
                 if (html) {
                     leaveNativeFullscreen(videoEl);
                     const slow = { verdict: detail.verdict, html };
@@ -1197,6 +1199,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 if (e.target.closest && e.target.closest('#grace-cta button, #grace-cta a')) return;
                 if (![' ', 'k', 'n', 'N'].includes(e.key)) return;
             }
+            // Space on a button of the card at a film's end presses it.
+            if (e.key === ' ' && e.target.closest?.('.wt-page-card[data-step]')) return;
             switch (e.key) {
                 case ' ':
                 case 'k':
@@ -1925,17 +1929,25 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         video.addEventListener('ended', onEnded);
         return () => video.removeEventListener('ended', onEnded);
     }, [autoplayNext, goNext]);
-    // A demo item's clip has ended (owner, 2026-12): the page's card over
-    // the picture instead of a frozen frame (pageCard; demo pages only; the
-    // iPhone's system player is left for it).
+    // The file has ended: the page's card over the picture instead of a
+    // frozen frame (pageCard; the iPhone's system player is left for it). A
+    // demo item's (owner, 2026-12), or a film's, which has a step: not before
+    // a next file, not where the stream broke off, nor once the library button
+    // says the step is out of date (docs/next_steps.md, "At the end of a video").
     // Gone when it plays or seeks again -- Watch again, Play, the viewer
     // scrubbing back.
-    const [demoEnd, setDemoEnd] = useState(null); // html
+    const [demoEnd, setDemoEnd] = useState(null); // { html, step, focus }
+    const endCardRef = useRef(null);
     useEffect(() => {
         const onEnded = () => {
-            const html = pageCard(videoEl, 'demo-end');
-            if (html) leaveNativeFullscreen(videoEl);
-            setDemoEnd(html);
+            const tpl = pageCard(videoEl, 'demo-end');
+            const step = tpl?.dataset.step;
+            if (!tpl || (step && (next || !filmEnded() || stepOutdated(step, document)))) {
+                setDemoEnd(null);
+                return;
+            }
+            leaveNativeFullscreen(videoEl);
+            setDemoEnd({ html: tpl.innerHTML, step });
         };
         const onBack = () => setDemoEnd(null);
         videoEl.addEventListener('ended', onEnded);
@@ -1947,11 +1959,41 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             videoEl.removeEventListener('seeking', onBack);
         };
     }, []);
+    // Saved, by the card's button or the page's own: a guest goes on to the
+    // sign-in, a member is done. Any other answer in the library button is a
+    // save that failed: the card stays. In fullscreen the button and the page's
+    // toast are out of sight, so the player says it (the form's data-saved,
+    // data-failed); a guest's next step says "Saved" itself.
+    useEffect(() => {
+        if (demoEnd?.step !== 'save') return undefined;
+        const card = endCardRef.current;
+        const say = (what) => {
+            if (document.fullscreenElement || document.webkitFullscreenElement) showToast(card.querySelector('form').dataset[what], SAVE_TOAST_MS);
+        };
+        const onAsync = (e) => {
+            if (!librarySaved(document)) {
+                if (e.detail?.target?.id === 'library-button') say('failed');
+                return;
+            }
+            const tpl = pageCard(videoEl, 'demo-end-sign-in');
+            if (!tpl) say('saved');
+            // The pressed button goes, and would leave the focus nowhere.
+            const then = tpl && { html: tpl.innerHTML, step: 'sign-in', focus: card.contains(document.activeElement) };
+            // One answer is several events, drawing the next step is one more
+            // (rebindAsync), and Watch again may have come before them all.
+            setDemoEnd((now) => (now?.step === 'save' ? then : now));
+        };
+        window.addEventListener('async', onAsync);
+        return () => window.removeEventListener('async', onAsync);
+    }, [demoEnd]);
+    useEffect(() => {
+        if (demoEnd?.focus) endCardRef.current.querySelector('a').focus({ preventScroll: true });
+    }, [demoEnd]);
     // Drawn: not while the next file loads. Umami demo-end-shown each time it
-    // comes up, not on a render while it is up: the denominator of its
-    // demo-end clicks.
+    // comes up, not on a render while it is up, a further step included: the
+    // denominator of its demo-end clicks.
     const demoEndUp = !!demoEnd && !nextLoading;
-    useEffect(() => { if (demoEndUp) track('demo-end-shown'); }, [demoEndUp]);
+    useEffect(() => { if (demoEndUp) track('demo-end-shown', { kind: endKindOf(videoEl) }); }, [demoEndUp]);
     // Its Watch again (data-demo-replay): from the start, playing.
     const onDemoEndClick = useCallback((e) => {
         if (!e.target.closest('[data-demo-replay]')) return;
@@ -2283,17 +2325,17 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             )}
 
             {/* The page's cards (pageCard, partials/file.html): over the
-                picture at a demo clip's end, its next step; in the audio
-                player, which is its control bar, the slow start's message and
-                ways on, a box in it (a video's is its pill's, above). */}
+                picture at a demo clip's or a film's end, its next step; in the
+                audio player, which is its control bar, the slow start's message
+                and ways on, a box in it (a video's is its pill's, above). */}
             {slowStart && !isVideo && (
                 <div class="wt-player-overlay wt-page-card wt-page-card--slow" data-verdict={slowStart.verdict}>
                     <PageCardHTML class="wt-page-card-body" html={slowStart.html} />
                 </div>
             )}
             {demoEndUp && (
-                <div class="wt-player-overlay wt-page-card wt-page-card--end" onDblClick={(e) => e.stopPropagation()}>
-                    <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd} />
+                <div ref={endCardRef} class="wt-player-overlay wt-page-card wt-page-card--end" data-step={demoEnd.step} onDblClick={(e) => e.stopPropagation()}>
+                    <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd.html} />
                 </div>
             )}
 
@@ -2460,17 +2502,16 @@ function getResourceTitle(videoEl) {
     return videoEl?.dataset?.resourceTitle || '';
 }
 
-// pageCard: the markup of a card the page renders for this player -- a
-// <template data-NAME> in the file's card, #file (partials/file.html: the
-// slow start, the demo's end) -- or null: another page (the embed), another
-// kind of file, not a demo. Looked up when it is due, never kept: a watched
-// toggle renders the card anew around the running player
-// (lib/loadAsyncView.js keepJobs). SAFETY: same-origin markup the server's
-// html/template escaped, as the async swaps put into the page.
+// pageCard: a card the page renders for this player -- a <template data-NAME>
+// in the file's card, #file (partials/file.html: the slow start, the end) --
+// or null: another page (the embed), another kind of file, nothing to offer.
+// Looked up when it is due, never kept: a watched toggle renders the card anew
+// around the running player (lib/loadAsyncView.js keepJobs). SAFETY of its
+// innerHTML: same-origin markup the server's html/template escaped, as the
+// async swaps put into the page.
 function pageCard(videoEl, name) {
     const file = videoEl.closest && videoEl.closest('#file');
-    const tpl = file && file.querySelector(`template[data-${name}]`);
-    return tpl ? tpl.innerHTML : null;
+    return file && file.querySelector(`template[data-${name}]`);
 }
 
 // endKindOf: what the page's file card says of its file's end (data-end-kind,

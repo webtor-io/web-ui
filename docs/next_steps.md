@@ -160,3 +160,69 @@ carries an empty marker with the main step's name; a download only counts it, as
 `next-step-shown`. Decided by the same code, the marker says in how many visits,
 and with which step, the card would have had its chance. The events are in
 `docs/analytics.md`, "Next steps".
+
+## At the end of a video
+
+With `NEXT_STEP_VIDEO_END` a video that has played to its end offers a next step
+inside the player, over the last frame, in the place and the style of a demo
+clip's card (`docs/player.md`, "The end of a file"). In fullscreen too; an
+iPhone's own fullscreen player, over which nothing of the page can lie, is left
+for it.
+
+**What it offers** is decided on the server, by `Next` for this surface: `save`
+to anyone whose library does not have the page's torrent, `sign-in` to a guest
+with nothing to save, nothing to anyone else. "Watch again" is always next to it.
+There is no "Later": the card goes when the film plays or is wound back, and
+comes up again at the next end.
+
+The page renders it into the file card (`templates/partials/file.html`), and the
+player draws a copy (`lib/player/Player.jsx`, `pageCard`):
+
+| template | what it is |
+|---|---|
+| `<template data-demo-end data-step="save">` | the save, with the library button's own form; a guest also reads that this library lives in this browser only |
+| `<template data-demo-end-sign-in>` | next to a guest's `save`: the step after it |
+| `<template data-demo-end data-step="sign-in">` | that same step at once, where a guest has nothing to save |
+
+**When it comes up:** at the player's `ended`, for a `film` or a `last-episode`
+(the file card's `data-end-kind`). Not
+
+- where the player has a next file: the move to it is the next step;
+- where the stream broke off instead: an `ended` before 90% of the duration;
+- `save` without the "add" form in the library button, `sign-in` with it, as for
+  the card after a download: the button may have been used since the page was
+  drawn, or an earlier save emptied it.
+
+A demo clip's card has no step and asks none of this.
+
+**After a save**, from the card or from the page's own button, the card moves on
+to `sign-in` for a guest and closes for a member. What counts as saved, and what
+a failure leaves, is as after a download: the library button's "remove" form, and
+the card with its button. The form answers into `#library-button`, so the film's
+page, the player and fullscreen stay. In fullscreen neither that button nor the
+page's toast can be seen: there the player says "Added to library" to a member,
+or that something went wrong (the form's `data-saved` and `data-failed`); a
+guest's next step begins with "Saved" itself. If the save hid the button that had
+the focus, the focus goes on to the sign-in link.
+
+**Outside the arbiter.** The card carries no `data-hint` and is never offered: it
+lies over the picture, competes with nothing on the page, and hiding a banner
+above the player for it would make the player jump. So it may be up together with
+the card after a download. One save moves both on, and is one `next-step-done`,
+the download card's.
+
+**In control**, and with the switch off, the page has neither template, and a
+film ends on its last frame as before. The file card's `data-end-kind` is there
+for everyone, for `video-end` (`docs/analytics.md`, "Next steps").
+
+**Limits**
+
+- After a move to the next file in fullscreen the page's file card is still the
+  previous file's until fullscreen is left. That one was an episode with another
+  after it, and such a file card has no template: whoever moved on to the last
+  episode in fullscreen and watches it there gets no card at its end.
+- In a pack of several shows the page knows the episodes of one of them, so an
+  episode of another reads as a `film`. The player's own next file decides: with
+  one there is no card.
+- An answer that never reaches the library button (no network, a session that has
+  ended) leaves the card as it is, and in fullscreen nothing is said.

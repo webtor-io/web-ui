@@ -96,9 +96,11 @@ func TestDemoEndCard(t *testing.T) {
 	}
 	// A demo's card is the same in both groups, whatever the next step is.
 	gd.NextVideoEnd = onboarding.NextSteps{Main: &onboarding.Step{Key: onboarding.StepSave}}
-	guest.Arm = nextstep.ArmControl
-	if execute(t, tpl, "file", guest) != page {
-		t.Error("the control group or a next step changed a demo's card")
+	for _, arm := range []string{nextstep.ArmTreatment, nextstep.ArmControl} {
+		guest.Arm = arm
+		if execute(t, tpl, "file", guest) != page {
+			t.Errorf("%s: the arm or a next step changed a demo's card", arm)
+		}
 	}
 	out := between(page, "<template data-demo-end", "</template>")
 	if n := strings.Count(out, `data-umami-event="demo-end" data-umami-event-kind="demo"`); n != 3 {

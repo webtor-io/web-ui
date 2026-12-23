@@ -2879,7 +2879,7 @@
     "nextStep.download.signInText": "Pour l’instant, elle n’existe que dans ce navigateur. Connectez-vous pour l’ouvrir sur votre téléphone et vos autres appareils sans perdre l’endroit où vous en étiez.",
     "nextStep.download.signIn": "Connexion",
     "nextStep.download.later": "Plus tard",
-    "nextStep.videoEnd.text": "Retrouvez-le et revoyez-le facilement dans votre bibliothèque.",
-    "nextStep.videoEnd.textGuest": "Retrouvez-le et revoyez-le facilement dans votre bibliothèque. Aucun compte nécessaire.",
+    "nextStep.videoEnd.text": "Elle reste dans votre bibliothèque : facile à retrouver et à revoir.",
+    "nextStep.videoEnd.textGuest": "Elle reste dans votre bibliothèque : facile à retrouver et à revoir. Aucun compte nécessaire.",
     "nextStep.videoEnd.replay": "Revoir"
 }

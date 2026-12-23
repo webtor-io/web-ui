@@ -252,6 +252,10 @@ func TestEndCardForAFilm(t *testing.T) {
 		if !strings.Contains(c, "data-demo-replay") {
 			t.Errorf("%s: no Watch again:\n%s", name, c)
 		}
+		// Side by side: one under the other they do not fit a phone's player.
+		if row := between(c, `<div class="wt-page-card-row">`, "</div>"); strings.Count(row, "data-umami-event-action=") != len(actions) {
+			t.Errorf("%s: a button outside the row:\n%s", name, c)
+		}
 		return c
 	}
 	has := func(name, s string, want ...string) {
@@ -284,7 +288,9 @@ func TestEndCardForAFilm(t *testing.T) {
 	c := card("guest save", out, `<template data-demo-end data-step="save">`, "film", "save", "replay")
 	has("guest save", c, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `data-async-push-state="false"`,
 		`name="resource_id" value="`+intentHash+`"`, text("nextStep.download.title"), text("nextStep.videoEnd.textGuest"),
-		text("guestLibrary.banner.compact"), text("nextStep.videoEnd.replay"))
+		text("guestLibrary.banner.compact"), text("nextStep.videoEnd.replay"),
+		// What the player says of the save in fullscreen.
+		`data-saved="`+text("toast.addedToLibrary")+`"`, `data-failed="`+text("error.generic")+`"`)
 	signInCard("guest save: sign-in", out, `<template data-demo-end-sign-in>`)
 
 	out = render(member, nextstep.ArmTreatment, save, nil)

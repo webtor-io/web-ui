@@ -3058,23 +3058,30 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
         <p style="font-size:14px;line-height:1.35;font-weight:600;color:rgba(255,255,255,0.85)">Save to your library?</p>
         <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">It stays in your library, easy to find and watch again. No account needed.</p>
         <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">Until you sign in, this library lives only in this browser and can disappear.</p>
-        <button type="button" style="border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Add to library</button>
-        <button type="button" style="padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none;font-family:inherit">Watch again</button>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
+          <button type="button" style="border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Add to library</button>
+          <button type="button" style="padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none;font-family:inherit">Watch again</button>
+        </div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:center;gap:10px;max-width:300px">
         <p style="font-size:14px;line-height:1.35;font-weight:600;color:rgba(255,255,255,0.85)">Saved. Have your library on every device</p>
         <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">For now it lives in this browser only. Sign in to open it on your phone and other devices and keep your place in what you watch.</p>
-        <a style="border-radius:8px;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Sign in</a>
-        <button type="button" style="padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none;font-family:inherit">Watch again</button>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
+          <a style="border-radius:8px;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Sign in</a>
+          <button type="button" style="padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none;font-family:inherit">Watch again</button>
+        </div>
       </div>
     </div>
-    <div class="uikit-label">template[data-demo-end][data-step=save|sign-in] &middot; template[data-demo-end-sign-in] &gt; p.wt-page-card-text + (form &gt;) .wt-resume-btn--primary + .wt-page-card-row &gt; button.wt-resume-btn--ghost[data-demo-replay]</div>
+    <div class="uikit-label">template[data-demo-end][data-step=save|sign-in] &middot; template[data-demo-end-sign-in] &gt; p.wt-page-card-text + p.wt-page-card-text--more + p.wt-page-card-text--note + .wt-page-card-row &gt; (form &gt;) .wt-resume-btn--primary + button.wt-resume-btn--ghost[data-demo-replay]</div>
     <div class="uikit-rule">
       <strong>Film end</strong> (a video that is a film or a last episode, not a demo; not for the control group): in the
       demo end's place and style. Save next to &ldquo;Watch again&rdquo;, a guest told the library lives in this browser;
       a guest also gets <code>data-demo-end-sign-in</code>, the sign-in for once the save went through, and gets it at
-      once (<code>data-step="sign-in"</code>) where nothing is left to save. No &ldquo;Later&rdquo;. Umami
-      <code>demo-end</code> with <code>kind</code> film / last-episode and <code>action</code> save / replay / sign-in.
+      once (<code>data-step="sign-in"</code>) where nothing is left to save. No &ldquo;Later&rdquo;. Under 600 px the
+      second paragraph goes, the line about this browser is 12 px and the buttons are the next card's compact ones
+      (7px 14px, 13 px); the player box is at least 230 px tall while it is up. Umami <code>demo-end-shown</code> and
+      <code>demo-end</code> with <code>kind</code> film / last-episode, the latter with <code>action</code> save /
+      replay / sign-in. <code>docs/next_steps.md</code> &ldquo;At the end of a video&rdquo;.
     </div>
   </div>
 

@@ -1,5 +1,5 @@
 import { isDismissed, offerHint, withdrawHint } from './hint.js';
-import { libraryAddOffered, librarySaved } from './libraryAdd.js';
+import { librarySaved, stepOutdated } from './libraryAdd.js';
 import { notePress, reveal } from './stickyStatus.js';
 
 // The card after a download (templates/partials/next_step/download.html,
@@ -43,19 +43,12 @@ export function initNextStep(card) {
         withdrawHint(card);
     };
 
-    // The library button may have been used since the server chose the step:
-    // nothing is left to save, or the sign-in step's "Saved" is not true any
-    // more. Other steps do not depend on it.
-    const outdated = () => {
-        const { step } = main.dataset;
-        return (step === 'save' && !libraryAddOffered(doc)) || (step === 'sign-in' && libraryAddOffered(doc));
-    };
     // On the document: a job draws the link, long after the page. Capture, as
     // the status block listens (app/resource/status.js). The click itself is
     // left alone.
     const onClick = (e) => {
         if (!card.hidden || !e.target.closest?.('a[data-transfer-download]')) return;
-        if (!control && outdated()) return;
+        if (!control && stepOutdated(main.dataset.step, doc)) return;
         if (!show(main) || control) return;
         // The card is above the file, maybe above the screen. The last press
         // reveal() knows of started the job, and a wheel over the job's log

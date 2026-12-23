@@ -95,12 +95,12 @@
     </template>
     <template data-demo-end data-step="save">
         <p class="wt-page-card-text font-semibold">Save to your library?</p>
-        <p class="wt-page-card-text">It stays in your library, easy to find and watch again.</p>
-        <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="/lib/add" data-async-target="#library-button">
-            <input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
-            <button type="submit" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="save">Add to library</button>
-        </form>
+        <p class="wt-page-card-text wt-page-card-text--more">It stays in your library, easy to find and watch again.</p>
         <div class="wt-page-card-row">
+            <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="/lib/add" data-async-target="#library-button" data-saved="Added to library" data-failed="Something went wrong. Please try again.">
+                <input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
+                <button type="submit" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="save">Add to library</button>
+            </form>
             <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="replay">Watch again</button>
         </div>
     </template>

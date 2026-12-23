@@ -837,22 +837,37 @@ card's spacing (16px 20px, gap 12; 12px 14px, gap 10 and 13 px words under 600 p
 compact button (7px 14px, 13 px). While the page prepares,
 a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
 
-**A demo clip's end** is the same kind of card (`<template data-demo-end>`, demo item pages only):
-at `ended` the player draws it over the picture with the resume prompt's scrim and column (10 px
-between the primary and the ghosts) -- "Try your own
-link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
-for a guest "Sign in" -- and takes it down at `play` or `seeking`; in iPhone fullscreen it takes
-the viewer out of the system player first. `docs/links.md`, "Demo menu".
+**The end of a file** is the same kind of card (`<template data-demo-end>`): at `ended` the player
+draws it over the picture with the resume prompt's scrim and column (10 px between the primary and
+the ghosts) and takes it down at `play` or `seeking`; in iPhone fullscreen it takes the viewer out
+of the system player first. "Watch again" is in every one (`data-demo-replay`: seek to 0 and play,
+`handleSeek(0, { play: true })`). What the file is, the page says: `data-end-kind` on the file card
+(`demo`, `film`, `episode`, `last-episode`), sent as `kind` with `demo-end-shown` each time a card
+comes up. A page without the template ends on its last frame.
+
+- **A demo clip's** (demo item pages only): "Try your own link", and for a guest "Sign in".
+  `docs/links.md`, "Demo menu".
+- **A film's or a last episode's** has a step, `data-step` on the template: `save` ("Add to library")
+  or, for a guest with nothing to save, `sign-in`. It does not come up where the player has a next
+  file, nor when the library button says that the step is out of date (`lib/libraryAdd.js`
+  `stepOutdated`), nor at an `ended` before 90% of the duration: a source that dies under a run
+  started by a seek or a resume ends the run's playlist cleanly, mid-film. Once the save went through,
+  a guest's card moves on to `<template data-demo-end-sign-in>`, the focus with it if it was on the
+  pressed button, and a member's goes. In fullscreen the player's own toast says what came of the
+  save, the page's being out of sight. Space on one of its buttons presses the button; anywhere else
+  it is the player's Play. The control group has no such template, and the card is outside the
+  arbiter of hints: `docs/next_steps.md`, "At the end of a video".
 
 **The cards' links are async navigations** (owner, 2026-12-13: "Try your own link" reloaded the
 whole page). The markup is drawn after the page's async binding (`lib/async.js` `bindAsync`), so the
 player binds what it draws: `PageCardHTML` (`BufferingLabel.jsx`) renders a card's markup and calls
 `rebindAsync` on it each time it is drawn, and the template's links carry
-`data-async-target="main"` -- Umami counts them without holding the click (`lib/umami.js`). Leaving
+`data-async-target="main"` -- Umami counts them without holding the click (`lib/umami.js`). The save's
+form is the exception, `#library-button`: a redraw of main would take the player with it. Leaving
 the page takes the player as any async navigation does (main swapped, the stream view's
 `destroyPlayer`, which closes the slow card too).
 
-The demo card owns the picture while it is up: the top bar (title, share) is hidden
+The end's card owns the picture while it is up: the top bar (title, share) is hidden
 (`.wt-player:has(.wt-page-card--end) .wt-player-top-overlay`), as the resume prompt and the recover
 card cover it with their scrims -- on a phone's 16:9 picture the card sits in its band, and its
 gradient, title and share lay over the card's button. On a touch screen (`pointer: coarse`) every
@@ -866,6 +881,16 @@ while it is up (`.wt-player--video:has(.wt-page-card--end)`); the last frame is 
 card goes (a 320 px phone's 16:9 picture, 170 px, by 20 px). Measured in headless Chrome, the page's own wrappers: the
 card 16 px under the box's top and 11 px above the controls at 320, 360, 390 and 430 px in all 12
 languages; without the floor 320-390 px fail again.
+
+A film's card says more, and does not fit that box: with every line of it, and the buttons one under
+the other, a guest's is 176-251 px tall at 320-430 px (2026-12-22). So its two buttons share a row on
+every width, and under 600 px the second paragraph (`.wt-page-card-text--more`) goes, the guest's line
+about this browser (`--note`) is 12 px and the buttons are the next card's compact ones. The buttons
+still take two rows where their words are long (de and nl up to 360 px; it, pl and pt at 320), which
+makes a guest's card 157 px and a member's 119; otherwise they are 124 and 69 at most, and the sign-in
+88. Just above 600 px, with every line back, a guest's is 160. The controls take 66, so the box is at
+least 230 px while such a card is up (`.wt-player--video:has(.wt-page-card--end[data-step])`).
+Measured as the demo's, for 16:9 and 2.39:1 pictures.
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of

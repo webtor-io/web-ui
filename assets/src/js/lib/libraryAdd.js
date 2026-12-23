@@ -14,3 +14,10 @@ export function libraryAddOffered(doc) {
 export function librarySaved(doc) {
     return !!doc.querySelector('#library-button form[action$="/lib/remove"]');
 }
+
+// The button may have been used since the server chose the step of a card:
+// nothing is left to save, or the sign-in step's "Saved" is not true any more.
+// Other steps do not depend on it.
+export function stepOutdated(step, doc) {
+    return (step === 'save' && !libraryAddOffered(doc)) || (step === 'sign-in' && libraryAddOffered(doc));
+}
