@@ -153,8 +153,8 @@ func TestOnboardingGetsTheGuestWriteGate(t *testing.T) {
 }
 
 // The route that hides the checklist needs the CSRF check and the request's
-// arm, and its error page draws the navbar, with the settings and the checklist
-// of the request. All of that is mounted in serve.go and not by the handler:
+// arm, and its error page draws the navbar, with the settings, the checklist,
+// the Vault link and the unread badge of the request. All of that is mounted in serve.go and not by the handler:
 // its own tests pass with the route above the middleware or exempt from CSRF.
 func TestVisibilityNeedsTheCSRFToken(t *testing.T) {
 	const route = "/onboarding/visibility"
@@ -163,7 +163,7 @@ func TestVisibilityNeedsTheCSRFToken(t *testing.T) {
 	if handler == 0 {
 		t.Fatal("serve does not call wob.RegisterHandler")
 	}
-	for _, mw := range []string{"sess.RegisterHandler", "nsc.Middleware", "usettings.Middleware", "w.OnboardingMiddleware"} {
+	for _, mw := range []string{"sess.RegisterHandler", "nsc.Middleware", "usettings.Middleware", "w.OnboardingMiddleware", "w.SetVaultEnabled", "w.SetUnreadNotifications"} {
 		if p := pos[mw]; p == 0 || p > handler {
 			t.Errorf("%s must be mounted before wob.RegisterHandler", mw)
 		}

@@ -516,9 +516,8 @@ series; split it by the session's `nx_bucket` too ("Next-steps control group").
 | `onboarding-hide` | `arm`, `surface` (`card`, `modal`, `profile`) | "Hide", or the profile toggle switched off |
 | `onboarding-show` | `arm`, `surface` (`profile`) | the profile toggle switched on |
 
-`onboarding-shown.arm` gives a free comparison of the two checklists, but the
-main metric goes by the bucket, not by this property ("Next-steps control
-group"). Impressions of the two groups cannot be compared by it either: in
+The main metric goes by the bucket, not by `onboarding-shown.arm` ("Next-steps
+control group"). Impressions of the two groups cannot be compared by it: in
 treatment accounts of any age see the checklist, in control only new ones.
 The steps' own events are listed in `docs/onboarding.md`.
 
@@ -661,6 +660,9 @@ The branching so far:
 |---|---|---|
 | Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row | today's checklist: the activation window, no "Hide" |
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
+| Guest library writes: "Add to library" without an account, playback positions, the banner on `/lib` (`docs/guest_library.md`; only where writes are on: `GUEST_LIBRARY`, sessions in Redis, Postgres) | a guest saves and resumes | as with writes off: "Add to library" is a sign-in link, `POST /lib/add` answers 403, no position is written, no banner. What was saved earlier is read, removed and merged as in treatment |
+| `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
+| Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 
 **Analysis.** The main metric is by the bucket from session data (intention to
 treat), not by the `arm` of the events: a browser's group is `nx_bucket` below

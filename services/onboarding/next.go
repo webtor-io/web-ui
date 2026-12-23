@@ -49,9 +49,9 @@ type NextSteps struct {
 }
 
 // Next says what to offer this visitor next on a surface. u is never nil (a
-// guest has a zero ID); saveHere says the page holds a torrent that can be
-// saved. The save and sign-in steps carry a Key only: their wording belongs to
-// the card. On error the result is empty, and the caller renders no card.
+// guest has a zero ID); saveHere says the page's torrent can be saved and is
+// not in the visitor's library yet. The save and sign-in steps carry a Key
+// only: their wording belongs to the card. On error the result is empty, and the caller renders no card.
 func (s *Service) Next(ctx context.Context, u *auth.User, d *claims.Data, surface Surface, saveHere bool) (NextSteps, error) {
 	if !u.HasAuth() {
 		if !s.guestLibrary {

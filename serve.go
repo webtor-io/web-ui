@@ -487,7 +487,6 @@ func serve(c *cli.Context) error {
 	// and the user settings, which the resolver reads.
 	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers, guest.Writes())
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
-	wob.RegisterHandler(r, userSettingsSvc)
 
 	// Mounted here for the same reason the onboarding middleware above is:
 	// gin's r.Use only applies to routes registered after it, and the navbar
@@ -516,6 +515,10 @@ func serve(c *cli.Context) error {
 		}
 		c.Next()
 	}, metrics.Mark("notif"))
+
+	// Below every middleware the navbar reads: in the control arm this route
+	// answers with the error page.
+	wob.RegisterHandler(r, userSettingsSvc)
 
 	// The guest library moves into the account on the first signed-in request.
 	// After auth and the access token, whose identities it tells apart, and
