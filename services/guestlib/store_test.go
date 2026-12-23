@@ -147,7 +147,7 @@ func TestNilStoreAnswersZeros(t *testing.T) {
 	if p, err := s.GetPosition(ctx, "sid", a, "/f"); p != nil || err != nil {
 		t.Errorf("GetPosition: %+v, %v", p, err)
 	}
-	if n, err := s.Merge(ctx, &pg.DB{}, "sid", uuid.NewV4()); n != 0 || err != nil {
+	if n, _, err := s.Merge(ctx, &pg.DB{}, "sid", uuid.NewV4()); n != 0 || err != nil {
 		t.Errorf("Merge: %d, %v", n, err)
 	}
 	if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: "/f", Duration: 1}); err != nil {

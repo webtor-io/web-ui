@@ -23,6 +23,7 @@ import (
 	co "github.com/webtor-io/web-ui/services/link_resolver/common"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -92,12 +93,13 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *strem
 }
 
 func (s *Handler) generateUrl(c *gin.Context) {
+	step := web.StepPending(c, onboarding.StepStremio)
 	_, err := s.at.Generate(c, "stremio", []string{"stremio:read"})
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to generate stremio addon url"))
 		return
 	}
-	web.RedirectWithSuccessAndMessage(c, "toast.addonUrlGenerated")
+	web.RedirectWithStepDone(c, "toast.addonUrlGenerated", step)
 }
 
 // regenerateUrl rotates the addon token. Invalidates the URL already installed

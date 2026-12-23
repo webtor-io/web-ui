@@ -396,3 +396,29 @@ func TestChecklistOutcomes(t *testing.T) {
 		}
 	}
 }
+
+func TestStepPending(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cl := &models.OnboardingChecklist{Steps: []models.OnboardingStep{{Key: onboarding.StepLibrary, Done: true}, {Key: onboarding.StepVault, Locked: true}}}
+	for _, tc := range []struct {
+		name string
+		arm  string
+		cl   *models.OnboardingChecklist
+		key  onboarding.StepKey
+		want bool
+	}{
+		{"open", nextstep.ArmTreatment, cl, onboarding.StepVault, true}, // locked, and still done by whoever has the points
+		{"done", nextstep.ArmTreatment, cl, onboarding.StepLibrary, false},
+		{"not in the list", nextstep.ArmTreatment, cl, onboarding.StepStremio, false},
+		{"no checklist", nextstep.ArmTreatment, nil, onboarding.StepVault, false},
+		{"control", nextstep.ArmControl, cl, onboarding.StepVault, false},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/", nil)
+		c.Request = c.Request.WithContext(nextstep.WithAssignment(c.Request.Context(), nextstep.Assignment{Arm: tc.arm}))
+		SetOnboardingResolver(c, func() *models.OnboardingChecklist { return tc.cl })
+		if got := StepPending(c, tc.key); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}

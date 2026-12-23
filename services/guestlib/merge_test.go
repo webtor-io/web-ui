@@ -55,7 +55,7 @@ func TestMergeMovesAndDeletesOnce(t *testing.T) {
 	// would read it again.
 	mr.HSet(posSid, a+"\x00/broken", "{")
 	mr.HSet(posSid, "nofield", `{"Position":1,"Duration":2}`)
-	n, err := s.Merge(ctx, db, "sid", user)
+	n, _, err := s.Merge(ctx, db, "sid", user)
 	if n != 1 || err != nil {
 		t.Fatalf("merge: %d, %v", n, err)
 	}
@@ -66,7 +66,7 @@ func TestMergeMovesAndDeletesOnce(t *testing.T) {
 	if mr.Exists(libSid) || mr.Exists(posSid) {
 		t.Error("the guest keys stayed")
 	}
-	if n, err := s.Merge(ctx, db, "sid", user); n != 0 || err != nil {
+	if n, _, err := s.Merge(ctx, db, "sid", user); n != 0 || err != nil {
 		t.Errorf("second merge: %d, %v", n, err)
 	}
 }
@@ -80,7 +80,7 @@ func TestMergeKeepsKeysWhenTheWriteFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No such user: library_user_fk fails the transaction.
-	if n, err := s.Merge(ctx, db, "sid", uuid.NewV4()); n != 0 || err == nil {
+	if n, _, err := s.Merge(ctx, db, "sid", uuid.NewV4()); n != 0 || err == nil {
 		t.Fatalf("merge into nobody: %d, %v", n, err)
 	}
 	after, err := s.rdb.ZRangeWithScores(ctx, libSid, 0, -1).Result()
@@ -93,7 +93,7 @@ func TestMergeKeepsKeysWhenTheWriteFails(t *testing.T) {
 	if l, p := mr.TTL(libSid), mr.TTL(posSid); l != TTL-time.Hour || p != TTL-time.Hour {
 		t.Errorf("TTL %v, %v", l, p)
 	}
-	if n, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
+	if n, _, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
 		t.Errorf("merge after the failure: %d, %v", n, err)
 	}
 	inAccount(t, db, user)
@@ -102,7 +102,7 @@ func TestMergeKeepsKeysWhenTheWriteFails(t *testing.T) {
 // The flag gates writes only: what was saved while it was on still moves.
 func TestMergeWithTheFlagOff(t *testing.T) {
 	s, mr, db, user := mergeEnv(t)
-	if n, err := NewForTest(s.rdb, false).Merge(context.Background(), db, "sid", user); n != 1 || err != nil {
+	if n, _, err := NewForTest(s.rdb, false).Merge(context.Background(), db, "sid", user); n != 1 || err != nil {
 		t.Errorf("merge: %d, %v", n, err)
 	}
 	inAccount(t, db, user)
@@ -124,12 +124,12 @@ func TestMergeRepeatsHarmlessly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := models.MergeGuest(ctx, db, user,
+	if _, _, err := models.MergeGuest(ctx, db, user,
 		[]*models.Library{{ResourceID: a, CreatedAt: l[0].AddedAt}},
 		[]*models.WatchHistory{{ResourceID: a, Path: p.Path, Position: p.Position, Duration: p.Duration, UpdatedAt: p.UpdatedAt}}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
+	if n, _, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
 		t.Errorf("merge: %d, %v", n, err)
 	}
 	inAccount(t, db, user)
@@ -151,7 +151,7 @@ func TestMergeTakesTwoPathsThatBecomeOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
+	if n, _, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
 		t.Fatalf("merge: %d, %v", n, err)
 	}
 	inAccount(t, db, user)
@@ -201,7 +201,7 @@ func TestMergeKeepsWhatWasSavedMeanwhile(t *testing.T) {
 			t.Error(err)
 		}
 	}))
-	if n, err := s.Merge(ctx, db, "sid", user); n != 0 || err != nil {
+	if n, _, err := s.Merge(ctx, db, "sid", user); n != 0 || err != nil {
 		t.Errorf("merge: %d, %v", n, err)
 	}
 	if sent != 2 {
@@ -225,7 +225,7 @@ func TestMergeWithoutDatabaseKeepsTheKeys(t *testing.T) {
 	if _, err := s.Add(ctx, "sid", a); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := s.Merge(ctx, nil, "sid", uuid.NewV4()); n != 0 || err != nil {
+	if n, _, err := s.Merge(ctx, nil, "sid", uuid.NewV4()); n != 0 || err != nil {
 		t.Errorf("merge: %d, %v", n, err)
 	}
 	if n, _ := s.Count(ctx, "sid"); n != 1 {
@@ -244,7 +244,7 @@ func TestMergeNothingIsOneRoundTrip(t *testing.T) {
 	s.rdb.(*redis.Client).AddHook(sends(func() { sent++ }))
 	db := pg.Connect(&pg.Options{Addr: "127.0.0.1:1"}) // refuses: any query is an error
 	defer func() { _ = db.Close() }()
-	if n, err := s.Merge(context.Background(), db, "sid", uuid.NewV4()); n != 0 || err != nil {
+	if n, _, err := s.Merge(context.Background(), db, "sid", uuid.NewV4()); n != 0 || err != nil {
 		t.Errorf("merge: %d, %v", n, err)
 	}
 	if sent != 1 {
@@ -262,7 +262,7 @@ func TestMergeKeepsThePath(t *testing.T) {
 	if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: path, Position: 12, Duration: 100}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
+	if n, _, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
 		t.Fatalf("merge: %d, %v", n, err)
 	}
 	if wh, err := models.GetWatchPosition(ctx, db, user, a, moved); err != nil || wh == nil || wh.Position != 12 {

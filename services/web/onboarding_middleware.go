@@ -1,6 +1,7 @@
 package web
 
 import (
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -67,27 +68,7 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 	if u == nil || !u.HasAuth() {
 		return nil
 	}
-	// This runs on every page of a signed-in user, so whoever has nothing to
-	// see must not cost a query. In control that is an account past the
-	// activation window. In treatment it is one with a mark: done comes with
-	// the user row, hidden with the settings row, and the request has read both
-	// already. Control ignores the marks.
-	outcome := "query"
-	if arm == nextstep.ArmControl {
-		// A zero CreatedAt means "unknown" rather than "ancient", so it falls
-		// through to the query.
-		if !u.CreatedAt.IsZero() && time.Since(u.CreatedAt) >= onboarding.ActivationWindow {
-			outcome = "window"
-		}
-	} else if us := GetUserSettings(c); u.OnboardingDoneAt != nil {
-		outcome = "done"
-	} else if us == nil {
-		// The settings could not be read. The person may have hidden the
-		// checklist, and a database that fails needs no query on top.
-		outcome = "nosettings"
-	} else if us.OnboardingHiddenAt != nil {
-		outcome = "hidden"
-	}
+	outcome := onboardingOutcome(c, u, arm)
 	metrics.OnboardingChecklist(arm, outcome)
 	if outcome != "query" {
 		return nil
@@ -101,4 +82,45 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 		return nil
 	}
 	return cl
+}
+
+// onboardingOutcome is why u's checklist needs no query, or "query". It is asked
+// on every page of a signed-in user, so whoever has nothing to see must not cost
+// one. In control that is an account past the activation window. In treatment it
+// is one with a mark: done comes with the user row, hidden with the settings
+// row, and the request has read both already. Control ignores the marks.
+func onboardingOutcome(c *gin.Context, u *auth.User, arm string) string {
+	if arm == nextstep.ArmControl {
+		// A zero CreatedAt means "unknown" rather than "ancient", so it falls
+		// through to the query.
+		if !u.CreatedAt.IsZero() && time.Since(u.CreatedAt) >= onboarding.ActivationWindow {
+			return "window"
+		}
+		return "query"
+	}
+	us := GetUserSettings(c)
+	switch {
+	case u.OnboardingDoneAt != nil:
+		return "done"
+	case us == nil:
+		// The settings could not be read. The person may have hidden the
+		// checklist, and a database that fails needs no query on top.
+		return "nosettings"
+	case us.OnboardingHiddenAt != nil:
+		return "hidden"
+	}
+	return "query"
+}
+
+// StepPending says whether key is an open step of the checklist this person
+// sees, so that finishing it is worth confetti (RedirectWithStepDone,
+// lib/celebrate.js). Ask before the action: the checklist is read once per
+// request. False for the next-steps control group, a visitor without an account
+// and whoever hid or finished the checklist.
+func StepPending(c *gin.Context, key onboarding.StepKey) bool {
+	if nextstep.FromContext(c.Request.Context()).Arm == nextstep.ArmControl {
+		return false
+	}
+	cl := (&Context{ginCtx: c}).Onboarding()
+	return cl != nil && slices.ContainsFunc(cl.Steps, func(s onboarding.Step) bool { return s.Key == key && !s.Done })
 }

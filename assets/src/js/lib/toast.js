@@ -1,3 +1,5 @@
+import celebrate from './celebrate';
+
 const TOAST_DURATION = 3000;
 const CONTAINER_ID = 'toast-container';
 
@@ -34,6 +36,8 @@ const toast = {
     success(msg, duration) { show(msg, 'success', duration); },
     error(msg, duration) { show(msg, 'error', duration); },
     info(msg, duration) { show(msg, 'info', duration); },
+    // A finished step of the checklist (web.StepPending on the server).
+    stepDone(msg) { show(`🎉 ${msg}`, 'success'); celebrate(getContainer()); },
 };
 
 window.toast = toast;

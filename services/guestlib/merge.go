@@ -16,22 +16,23 @@ import (
 )
 
 // Merge moves sid's guest library and positions into userID's account
-// (models.MergeGuest); n is the guest torrents moved. Nothing saved, or no
+// (models.MergeGuest); n is the guest torrents moved, first says the account had
+// none before. Nothing saved, or no
 // database configured (db nil): 0 and no write.
 //
 // It reads, writes to the account and only then deletes, so nothing on the way
 // (a closed tab, a dead pod, a lost reply) loses the library: the keys stay, and
 // the next request repeats the merge, which changes nothing in the account.
-func (s *Store) Merge(ctx context.Context, db *pg.DB, sid string, userID uuid.UUID) (n int, err error) {
+func (s *Store) Merge(ctx context.Context, db *pg.DB, sid string, userID uuid.UUID) (n int, first bool, err error) {
 	if s.off(sid) || db == nil {
-		return 0, nil
+		return 0, false, nil
 	}
 	members, fields, err := s.saved(ctx, sid)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if len(members) == 0 && len(fields) == 0 {
-		return 0, nil
+		return 0, false, nil
 	}
 	var lib []*models.Library
 	for _, it := range items(members) {
@@ -55,15 +56,15 @@ func (s *Store) Merge(ctx context.Context, db *pg.DB, sid string, userID uuid.UU
 			UpdatedAt:  p.UpdatedAt,
 		})
 	}
-	n, err = models.MergeGuest(ctx, db, userID, lib, pos)
+	n, first, err = models.MergeGuest(ctx, db, userID, lib, pos)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	deleted, err := s.forget(ctx, sid, members, fields)
 	if err != nil || !deleted {
-		return 0, err
+		return 0, false, err
 	}
-	return n, nil
+	return n, first, nil
 }
 
 // saved reads everything in one round trip: every signed-in request asks, and

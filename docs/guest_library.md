@@ -128,6 +128,12 @@ It is gone with the next one. It is lost, while the library still moves, when
 that answer is a redirect, is for another block than main, or belongs to another
 tab.
 
+When these are the account's first torrents, the merge finishes the library step
+of the checklist, so the strip comes with confetti (`data-step-done`,
+`docs/onboarding.md`). The merge runs on any signed-in request and does not read
+the checklist for this: `models.MergeGuest` says whether the library was empty,
+and the control group, a hidden or a finished checklist are known already.
+
 ## A guest's `/lib`
 
 The account's page (`docs/library.md`) over the guest's list: the Source and

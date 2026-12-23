@@ -1,4 +1,5 @@
 import av from '../lib/av';
+import celebrate from '../lib/celebrate';
 import { trackImpressions } from '../lib/impression';
 
 // guest-library-shown {n, compact}, declared on the banner of a guest's /lib
@@ -7,6 +8,9 @@ import { trackImpressions } from '../lib/impression';
 // Through av: see app/private_refusal.js.
 av(function() {
     trackImpressions(this);
+    // The account's first torrents: a finished step of the checklist.
+    const strip = this.closest('[data-step-done]');
+    if (strip) celebrate(strip);
 });
 
 export {}

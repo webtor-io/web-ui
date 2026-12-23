@@ -6,7 +6,7 @@
 //
 //	GET    /discover/watchlist             → 200 { items, video_ids, limit }
 //	GET    /discover/watchlist/ids         → 200 { video_ids } (lightweight badge prefetch)
-//	POST   /discover/watchlist             → 200 { added } / 402 { code: "limit_exceeded" }
+//	POST   /discover/watchlist             → 200 { added, step_done } / 402 { code: "limit_exceeded" }
 //	DELETE /discover/watchlist/:type/:vid  → 200 { removed }
 //
 // Status codes
@@ -41,6 +41,8 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/onboarding"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 // FreeTierWatchlistLimit caps each free user's combined movie + series
@@ -112,7 +114,10 @@ type successBody struct {
 	Status  string `json:"status"`
 	Message string `json:"message"`
 	Added   bool   `json:"added,omitempty"`
-	Removed bool   `json:"removed,omitempty"`
+	// StepDone: this was the checklist's open step, the toast comes with
+	// confetti (web.StepPending).
+	StepDone bool `json:"step_done,omitempty"`
+	Removed  bool `json:"removed,omitempty"`
 }
 
 // --- Level 1: gin handlers ---
@@ -187,6 +192,7 @@ func (h *Handler) add(c *gin.Context) {
 	}
 
 	limit := limitFor(c)
+	step := web.StepPending(c, onboarding.StepDiscover)
 	added, err := h.doAdd(c.Request.Context(), db, user.ID, req.VideoID, ct, source, limit)
 	if err != nil {
 		if errors.Is(err, errLimitExceeded) {
@@ -205,7 +211,7 @@ func (h *Handler) add(c *gin.Context) {
 	// If the row already existed (added=false on conflict) we skip the
 	// success message — there's nothing user-visible to celebrate. The
 	// client treats an empty message as "don't toast".
-	body := successBody{Status: "success", Added: added}
+	body := successBody{Status: "success", Added: added, StepDone: step && added}
 	if added {
 		body.Message = i18n.T(c, "discover.watchlist.added")
 	}

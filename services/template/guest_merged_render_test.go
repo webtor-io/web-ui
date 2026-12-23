@@ -40,12 +40,12 @@ func TestGuestMergedStripFollowsAsyncNavigation(t *testing.T) {
 		WithHelper(i18n.NewHelper(i18n.New(os.DirFS("locales")))).
 		WithFuncs(template.FuncMap{"asset": func(p string) html.HTML { return html.HTML("[asset:" + p + "]") }})
 	tm.MustRegisterViews("auth/*")
-	fragment := func(merged int) string {
+	fragment := func(merged int, step bool) string {
 		t.Helper()
 		rec := xhr(tm, "auth/logout", map[string]string{"X-Layout": `page`, "X-Update-guestmerged": m[1]},
 			func(c *gin.Context) {
 				if merged > 0 {
-					web.SetGuestLibraryMerged(c, merged)
+					web.SetGuestLibraryMerged(c, merged, step)
 				}
 			})
 		f := regexp.MustCompile(`(?s)<template data-async-fragment="guestmerged">(.*?)</template>`).FindStringSubmatch(rec.Body.String())
@@ -54,7 +54,7 @@ func TestGuestMergedStripFollowsAsyncNavigation(t *testing.T) {
 		}
 		return f[1]
 	}
-	strip := fragment(3)
+	strip := fragment(3, false)
 	for _, want := range []string{
 		"Done: 3 torrents from this browser are now in your account",
 		`data-umami-impression="guest-library-merged"`, `data-umami-impression-n="3"`,
@@ -67,11 +67,15 @@ func TestGuestMergedStripFollowsAsyncNavigation(t *testing.T) {
 	if strings.Contains(strip, "role=") {
 		t.Errorf("the strip is a live region of its own, inside the slot's:\n%s", strip)
 	}
+	// The account's first torrents: the script looks for the mark (celebrate).
+	if strings.Contains(strip, "data-step-done") || !strings.Contains(fragment(3, true), " data-step-done>") {
+		t.Error("the mark of a finished step is not on the strip of that merge alone")
+	}
 	// The script runs with its parent as this (lib/av.js), so it sits inside.
 	if strings.Index(strip, "[asset:") > strings.LastIndex(strip, "</div>") {
 		t.Errorf("the script is outside the strip:\n%s", strip)
 	}
-	if strip := fragment(0); strip != "" {
+	if strip := fragment(0, false); strip != "" {
 		t.Errorf("an answer without a merge: %q, want empty", strip)
 	}
 }

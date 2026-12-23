@@ -32,7 +32,7 @@ func TestNavGuestLibraryAndMergedStrip(t *testing.T) {
 		gc, _ := gin.CreateTestContext(httptest.NewRecorder())
 		gc.Request = httptest.NewRequest("GET", "/", nil)
 		w.SetGuestLibraryCounter(gc, func() int { return saved })
-		w.SetGuestLibraryMerged(gc, merged)
+		w.SetGuestLibraryMerged(gc, merged, false)
 		c := w.NewContext(gc)
 		c.Lang, c.User = lang, u
 		return c
