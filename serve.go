@@ -515,7 +515,10 @@ func serve(c *cli.Context) error {
 
 	// The guest library moves into the account on the first signed-in request.
 	// After auth and the access token, whose identities it tells apart, and
-	// before the routes that show a library.
+	// before the routes that show a library. After the sign-in pages too: their
+	// navbar reloads itself as soon as a sign-in lands (app/nav.js), ahead of the
+	// return to the page, and a merge there would leave the page's strip without
+	// its number.
 	r.Use(w.GuestLibraryMiddleware(guest, pg), metrics.Mark("guestlib"))
 
 	// Setting JobQueues

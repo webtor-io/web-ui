@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/anacrolix/torrent/bencode"
@@ -92,6 +93,7 @@ func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEn
 		c.Next()
 	})
 	e.r.GET("/lib/", e.h.index)
+	e.r.GET("/lib/:type", e.h.index)
 	e.r.POST("/lib/add", e.h.add)
 	e.r.POST("/lib/remove", e.h.remove)
 	return e
@@ -111,6 +113,24 @@ func (e *guestEnv) post(path, id string, navigation ...bool) *httptest.ResponseR
 	w := httptest.NewRecorder()
 	e.r.ServeHTTP(w, req)
 	return w
+}
+
+// get asks for path with the session cookie in (nil: none) and returns the
+// answer with the session cookie it leaves, nil when it saved no session. An
+// answer may save the session twice: the last cookie is the one a browser keeps.
+func (e *guestEnv) get(path string, in *http.Cookie) (w *httptest.ResponseRecorder, saved *http.Cookie) {
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	if in != nil {
+		req.AddCookie(in)
+	}
+	w = httptest.NewRecorder()
+	e.r.ServeHTTP(w, req)
+	for _, ck := range w.Result().Cookies() {
+		if ck.Name == "session" {
+			saved = ck
+		}
+	}
+	return w, saved
 }
 
 func (e *guestEnv) rows(t *testing.T, table string) (n int) {
@@ -294,4 +314,142 @@ func TestGuestAddFailureKeepsTheButton(t *testing.T) {
 			t.Errorf("%s: %d to %q, want 302 to the page with the error", tc.name, w.Code, loc)
 		}
 	}
+}
+
+// newGuestPage is newGuestEnv with guestTorrentID saved in session "sid" and
+// the page's view a stub of what guestIndex hands it.
+func newGuestPage(t *testing.T) (*miniredis.Miniredis, redis.UniversalClient, *guestEnv) {
+	t.Helper()
+	mr, rdb, g := guestStore(t)
+	if _, err := g.Add(context.Background(), "sid", guestTorrentID); err != nil {
+		t.Fatal(err)
+	}
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+	if _, err := e.db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 1, 1)`, guestTorrentID); err != nil {
+		t.Fatal(err)
+	}
+	stubView(t, e.r, e.h, "guest", `[n={{ len .Data.Items }}][banner={{ .Data.Banner }}][compact={{ .Data.Compact }}]`)
+	return mr, rdb, e
+}
+
+func TestGuestLibraryPageHeadersAndCompact(t *testing.T) {
+	page := func(t *testing.T, w *httptest.ResponseRecorder, body string) {
+		t.Helper()
+		if w.Code != http.StatusOK || w.Body.String() != body {
+			t.Errorf("%d %s, want 200 %s", w.Code, w.Body.String(), body)
+		}
+		if cc, robots := w.Header().Get("Cache-Control"), w.Header().Get("X-Robots-Tag"); cc != "private, no-store" || robots != "noindex" {
+			t.Errorf("Cache-Control %q, X-Robots-Tag %q", cc, robots)
+		}
+	}
+	const full, compact, hidden = "[n=1][banner=true][compact=false]", "[n=1][banner=true][compact=true]", "[n=1][banner=false][compact=false]"
+
+	t.Run("full twice, then one line", func(t *testing.T) {
+		mr, _, e := newGuestPage(t)
+		var ck *http.Cookie
+		for i, want := range []string{full, full, compact} {
+			w, saved := e.get("/lib/", ck)
+			page(t, w, want)
+			if (saved != nil) != (i < 2) {
+				t.Errorf("request %d: session saved %v", i+1, saved != nil)
+			}
+			if saved != nil {
+				ck = saved
+			}
+		}
+		// No tabs for a guest: any of them is the whole list.
+		w, _ := e.get("/lib/movies", ck)
+		page(t, w, compact)
+		// A visit extends the library's life.
+		mr.FastForward(29 * 24 * time.Hour)
+		w, _ = e.get("/lib/", ck)
+		page(t, w, compact)
+		if ttl := mr.TTL("guestlib:lib:sid"); ttl != guestlib.TTL {
+			t.Errorf("TTL %v", ttl)
+		}
+	})
+
+	// The library is found by the session's id: a visit keeps the session too,
+	// also when the banner has nothing left to count.
+	t.Run("the session is kept alive", func(t *testing.T) {
+		_, _, e := newGuestPage(t)
+		e.r.GET("/seed", func(c *gin.Context) {
+			s := sessions.Default(c)
+			s.Set(guestShownKey, 2)
+			if err := s.Save(); err != nil {
+				t.Error(err)
+			}
+		})
+		_, ck := e.get("/seed", nil)
+		w, kept := e.get("/lib/", ck)
+		page(t, w, compact)
+		if kept == nil {
+			t.Fatal("the session was not saved")
+		}
+		if _, again := e.get("/lib/", kept); again != nil {
+			t.Error("the session was saved again the same day")
+		}
+	})
+
+	// Nothing to list: the sign-in as before, and no session written for it.
+	t.Run("empty", func(t *testing.T) {
+		_, _, e := newGuestPage(t)
+		signIn := func(name string) {
+			t.Helper()
+			w, saved := e.get("/lib/", nil)
+			if loc := w.Header().Get("Location"); w.Code != http.StatusFound || loc != "/login?from=library&return-url=%2Flib%2F" {
+				t.Errorf("%s: %d to %q, want the sign-in", name, w.Code, loc)
+			}
+			if saved != nil {
+				t.Errorf("%s: a session was written", name)
+			}
+		}
+		if _, err := e.db.Exec(`DELETE FROM torrent_resource`); err != nil {
+			t.Fatal(err)
+		}
+		signIn("no resource row")
+		if err := e.h.links.Guest.Remove(context.Background(), "sid", guestTorrentID); err != nil {
+			t.Fatal(err)
+		}
+		signIn("nothing saved")
+	})
+
+	// What was saved still opens with writes off; the hidden banner does not
+	// use up its two full shows.
+	t.Run("writes off", func(t *testing.T) {
+		_, rdb, e := newGuestPage(t)
+		on := e.h.links.Guest
+		e.h.links.Guest = guestlib.NewForTest(rdb, false)
+		var ck *http.Cookie
+		for range 3 {
+			w, saved := e.get("/lib/", ck)
+			page(t, w, hidden)
+			if saved != nil {
+				ck = saved
+			}
+		}
+		e.h.links.Guest = on
+		w, _ := e.get("/lib/", ck)
+		page(t, w, full)
+	})
+
+	// A failed read is an error, not an empty library, and is not cached or
+	// indexed either.
+	t.Run("a failed read", func(t *testing.T) {
+		mr, _, e := newGuestPage(t)
+		failed := func(name string) {
+			t.Helper()
+			w, saved := e.get("/lib/", nil)
+			page500 := w.Code == http.StatusInternalServerError && w.Body.Len() == 0
+			if !page500 || saved != nil || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("X-Robots-Tag") != "noindex" {
+				t.Errorf("%s: %d %q, session saved %v, headers %v", name, w.Code, w.Body.String(), saved != nil, w.Header())
+			}
+		}
+		if _, err := e.db.Exec(`ALTER TABLE torrent_resource RENAME TO gone`); err != nil {
+			t.Fatal(err)
+		}
+		failed("the rows")
+		mr.SetError("down")
+		failed("the guest library")
+	})
 }

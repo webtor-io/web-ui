@@ -44,6 +44,11 @@
     <body class="flex flex-col min-h-screen font-sans antialiased">
         {{ template "open_instance_banner" $ }}
         <div id="lang-suggest">{{ template "lang_suggest_banner" $ }}</div>
+        {{/* "Your torrents moved into the account", above the sale strip. The
+             request that moves them is mostly the sign-in's return to the
+             page, an async one: data-async-update-guestmerged on #main draws
+             the strip from its answer and empties the slot on the next. */}}
+        <div id="guest-library-merged">{{ template "guest_library/merged" $ }}</div>
         {{/* The sale strip, by the claims, language and time of each answer:
              data-async-update-salebanner on #main renders it anew on every
              async navigation, the sign-in's return to the page among them. */}}
@@ -65,7 +70,7 @@
             <nav data-async-layout="{{`{{ template "nav" . }}`}}">{{ template "nav" . }}</nav>
         </header>
         <div id="wrapper" class="flex flex-col w-full items-center flex-1">
-            <main id="main" class="w-full" data-async-scroll-top data-async-layout="{{`{{ template "main" . }}`}}" data-async-update-title="{{`{{ template "title" . }} | Webtor.io`}}" data-async-update-description="{{`{{ block "description" . }}{{ end }}`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}" data-async-update-footer="{{`{{ template "footer" . }}`}}" data-async-update-lang="{{`{{ $.Lang }}`}}" data-async-update-langsuggest="{{`{{ template "lang_suggest_banner" . }}`}}" data-async-update-salebanner="{{`{{ template "sale_banner" . }}`}}">
+            <main id="main" class="w-full" data-async-scroll-top data-async-layout="{{`{{ template "main" . }}`}}" data-async-update-title="{{`{{ template "title" . }} | Webtor.io`}}" data-async-update-description="{{`{{ block "description" . }}{{ end }}`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}" data-async-update-footer="{{`{{ template "footer" . }}`}}" data-async-update-lang="{{`{{ $.Lang }}`}}" data-async-update-langsuggest="{{`{{ template "lang_suggest_banner" . }}`}}" data-async-update-salebanner="{{`{{ template "sale_banner" . }}`}}" data-async-update-guestmerged="{{`{{ template "guest_library/merged" . }}`}}">
             {{ template "main" . }}
             </main>
         </div>

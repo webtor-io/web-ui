@@ -1,0 +1,18 @@
+{{ define "guest_library/merged" }}
+{{- with .GuestLibraryMerged }}
+{{/* The guest library has just moved into the account: shown by the answer to
+     the request that moved it, which after an ordinary sign-in is an async one
+     (layouts/main.html, #guest-library-merged), and gone with the next. Seated
+     like lang_suggest_banner, for its reasons (mt-[72px] under the fixed
+     navbar, -mb-[72px] gives back the navbar's share of every view's top
+     padding).
+     ponytail: a merging request answered with a redirect, or one for another
+     block than main, moves the library and shows no strip; carry the number in
+     the session if that shows up. */}}
+<div role="status" class="relative z-10 mt-[72px] -mb-[72px] bg-w-cyan/10 border-b border-w-cyan/30 px-4 py-2.5"
+     data-umami-impression="guest-library-merged" data-umami-impression-n="{{ . }}">
+    <p class="max-w-5xl mx-auto text-sm text-center">{{ tn $.Lang "guestLibrary.merged" . }}</p>
+    {{ "guest_library.js" | asset }}
+</div>
+{{- end }}
+{{- end }}
