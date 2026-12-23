@@ -460,7 +460,7 @@ paid-сегмента (база 6.6%, авг-2026; гейт ≥15%).
 |---|---|---|
 | `onboarding-shown` | карточка отрисована | `done`, `total`, `locked`, `arm` |
 | `onboarding-collapsed` / `-expanded` | клик по шеврону | — |
-| `onboarding-nav` | клик по счётчику в навбаре (открытие модалки) | — |
+| `onboarding-nav` | клик по счётчику в навбаре или по строке «Что дальше» в мобильном меню (открытие модалки) | `surface`: `burger` у строки меню, у счётчика нет |
 | `onboarding-library` / `-discover` / `-vault` / `-stremio` | клик по шагу | — |
 | `onboarding-pro-vault` / `-pro-stremio` | клик по заблокированному шагу | — |
 

@@ -3,12 +3,14 @@ package onboarding
 import (
 	"bytes"
 	"encoding/json"
+	"html/template"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
@@ -72,6 +74,35 @@ func TestControlChecklistIsTodays(t *testing.T) {
 			e, _ := json.Marshal(w)
 			t.Errorf("%s: checklist changed\n got: %s\nwant: %s", name, g, e)
 		}
+	}
+}
+
+func renderNavCounter(t *testing.T) string {
+	t.Helper()
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	tmpl := template.Must(template.New("nav-counter").Funcs(template.FuncMap{
+		"tp":       h.Tp,
+		"langPath": langPathStub,
+	}).Parse(navCounterSnippet(t)))
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, struct {
+		Lang       string
+		Onboarding *Checklist
+	}{"en", &Checklist{Done: 1, Total: 3, Arm: nextstep.ArmControl}}); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	return buf.String()
+}
+
+// The desktop counter lives in nav.html, outside the checklist partial.
+func TestControlNavCounterIsTodays(t *testing.T) {
+	want, err := os.ReadFile("testdata/nav_counter_today.html")
+	if err != nil {
+		t.Fatalf(goldenMissing, err)
+	}
+	got, exp := strings.Join(strings.Fields(renderNavCounter(t)), " "), strings.Join(strings.Fields(string(want)), " ")
+	if got != exp {
+		t.Errorf("navbar counter changed\n got: %s\nwant: %s", got, exp)
 	}
 }
 

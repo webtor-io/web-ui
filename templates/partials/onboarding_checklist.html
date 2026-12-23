@@ -16,7 +16,7 @@
      html/template pads these numeric values with spaces in attribute context
      (" 2 "); the reader uses Number(), which trims, so leave them alone. Do NOT
      "fix" it with printf — the quotes inside the action break the escaper and
-     you get &#34;2&#34;. 
+     you get &#34;2&#34;.
 
      The arm is written out as text for the same reason: html/template reads
      "data-on..." as an event handler and would quote a string value. */}}
