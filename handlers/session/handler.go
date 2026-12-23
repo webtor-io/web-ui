@@ -49,9 +49,11 @@ const (
 	firstMaxAge = 86400 * 3
 )
 
-// KeepPath is what the first page of a session fetches (layouts/main.html): a
-// browser that runs scripts keeps its session, and so its place in the
-// statistics, for maxAge even if it opens a single page.
+// KeepPath is what the first page of a session fetches (layouts/main.html,
+// views/embed): a browser that runs scripts keeps its session, and so its place
+// in the statistics, for maxAge even if it opens a single page. The fetch is
+// keepalive: it outlives the page, or the store would have the session kept and
+// the browser would not have the cookie that says so.
 const KeepPath = "/session/keep"
 
 type Session struct {
@@ -159,7 +161,11 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 		}))
 	})
 	r.GET(KeepPath, func(c *gin.Context) {
-		KeepAlive(c)
+		// Without the cookie this is a session of its own, and nobody's: the
+		// browser takes no cookies.
+		if _, err := c.Cookie("session"); err == nil {
+			KeepAlive(c)
+		}
 		c.Header("Cache-Control", "no-store")
 		c.Status(http.StatusNoContent)
 	})

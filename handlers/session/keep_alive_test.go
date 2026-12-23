@@ -3,6 +3,8 @@ package session
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/gin-contrib/sessions"
@@ -109,6 +111,15 @@ func TestNewSessionIsShortUntilKept(t *testing.T) {
 	}
 	if ck, _ := do(http.MethodGet, "/", kept); ck != nil || keep {
 		t.Errorf("a page of a kept session: cookie %v, keep %v", ck, keep)
+	}
+	if ck, _ := do(http.MethodGet, KeepPath, nil); ck == nil || ck.MaxAge != firstMaxAge {
+		t.Errorf("%s from a browser without cookies: %v", KeepPath, ck)
+	}
+	for _, page := range []string{"layouts/main.html", "views/embed/get.html", "views/embed/post.html"} {
+		b, err := os.ReadFile("../../templates/" + page)
+		if err != nil || !strings.Contains(string(b), "{{- if .KeepSession }}\n            fetch(\""+KeepPath+"\", {keepalive: true})") {
+			t.Errorf("%s does not ask for %s (%v)", page, KeepPath, err)
+		}
 	}
 	for name, in := range map[string]*http.Cookie{"the first request": nil, "a later one": first} {
 		if ck, _ := do(http.MethodGet, "/save", in); ck == nil || ck.MaxAge != maxAge {
