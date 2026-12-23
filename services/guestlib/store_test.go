@@ -420,3 +420,20 @@ func TestRemoveTakesOnlyAnID(t *testing.T) {
 		}
 	}
 }
+
+// The id and the path are in the hash field alone: kept in the value too, they
+// would be stored twice, escaping making a path up to six times longer.
+func TestPositionValueHoldsNoIDOrPath(t *testing.T) {
+	s, mr, _ := newStore(t)
+	ctx := context.Background()
+	const path = "/season/episode.mkv"
+	if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: path, Position: 1, Duration: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if v := mr.HGet("guestlib:pos:sid", posField(a, path)); v == "" || strings.Contains(v, "episode") || strings.Contains(v, a) {
+		t.Errorf("value %q", v)
+	}
+	if p, err := s.GetPosition(ctx, "sid", a, path); err != nil || p == nil || p.ResourceID != a || p.Path != path {
+		t.Errorf("get: %+v, %v", p, err)
+	}
+}

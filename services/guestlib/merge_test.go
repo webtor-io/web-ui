@@ -51,12 +51,18 @@ func inAccount(t *testing.T, db *pg.DB, user uuid.UUID) {
 func TestMergeMovesAndDeletesOnce(t *testing.T) {
 	s, mr, db, user := mergeEnv(t)
 	ctx := context.Background()
-	mr.HSet(posSid, "broken", "{") // unreadable: gone with the rest, or every request would read it again
+	// Unreadable, the value or the field: gone with the rest, or every request
+	// would read it again.
+	mr.HSet(posSid, a+"\x00/broken", "{")
+	mr.HSet(posSid, "nofield", `{"Position":1,"Duration":2}`)
 	n, err := s.Merge(ctx, db, "sid", user)
 	if n != 1 || err != nil {
 		t.Fatalf("merge: %d, %v", n, err)
 	}
 	inAccount(t, db, user)
+	if n, err := db.Model((*models.WatchHistory)(nil)).Count(); n != 1 || err != nil {
+		t.Errorf("%d positions in the account, %v", n, err)
+	}
 	if mr.Exists(libSid) || mr.Exists(posSid) {
 		t.Error("the guest keys stayed")
 	}
@@ -132,7 +138,7 @@ func TestMergeRepeatsHarmlessly(t *testing.T) {
 	}
 }
 
-// JSON keeps a byte that is not UTF-8 as U+FFFD, so two files may come back with
+// A byte that is not UTF-8 moves as U+FFFD, so two files may come back with
 // one path. An error over them would repeat on every request, and the library
 // would never move.
 func TestMergeTakesTwoPathsThatBecomeOne(t *testing.T) {
@@ -243,5 +249,23 @@ func TestMergeNothingIsOneRoundTrip(t *testing.T) {
 	}
 	if sent != 1 {
 		t.Errorf("%d round trips", sent)
+	}
+}
+
+// The path is read back from the hash field. The account gets it as it was
+// sent, but for what a text column cannot hold: every byte that is not UTF-8
+// is one U+FFFD.
+func TestMergeKeepsThePath(t *testing.T) {
+	s, _, db, user := mergeEnv(t)
+	ctx := context.Background()
+	const path, moved = "/a \"q\" 'w'/серия-ü\xff\xfe.mkv", "/a \"q\" 'w'/серия-ü\uFFFD\uFFFD.mkv"
+	if err := s.PutPosition(ctx, "sid", Position{ResourceID: a, Path: path, Position: 12, Duration: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.Merge(ctx, db, "sid", user); n != 1 || err != nil {
+		t.Fatalf("merge: %d, %v", n, err)
+	}
+	if wh, err := models.GetWatchPosition(ctx, db, user, a, moved); err != nil || wh == nil || wh.Position != 12 {
+		t.Errorf("position %+v, %v", wh, err)
 	}
 }

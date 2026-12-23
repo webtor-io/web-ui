@@ -57,8 +57,8 @@ func MergeGuest(ctx context.Context, db *pg.DB, userID uuid.UUID, lib []*Library
 			watched[i], updated[i] = p.Watched, p.UpdatedAt
 		}
 		// DISTINCT ON: two paths may arrive as one, and DO UPDATE refuses to touch
-		// a row twice. go-pg drops a NUL from a string, and the JSON a guest's
-		// position is kept in turns every byte that is not UTF-8 into U+FFFD.
+		// a row twice. go-pg drops a NUL from a string it writes and turns
+		// every byte that is not UTF-8 into U+FFFD.
 		_, err := tx.ExecContext(ctx, `INSERT INTO watch_history (user_id, resource_id, path, position, duration, watched, created_at, updated_at)
 			SELECT DISTINCT ON (resource_id, path) ?::uuid, resource_id, path, position, duration, watched, updated_at, updated_at
 			FROM unnest(?::text[], ?::text[], ?::real[], ?::real[], ?::boolean[], ?::timestamptz[])

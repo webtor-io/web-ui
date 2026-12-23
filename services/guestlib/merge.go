@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/go-pg/pg/v10"
 	pkgerrors "github.com/pkg/errors"
@@ -37,16 +38,17 @@ func (s *Store) Merge(ctx context.Context, db *pg.DB, sid string, userID uuid.UU
 		lib = append(lib, &models.Library{ResourceID: it.ResourceID, CreatedAt: it.AddedAt})
 	}
 	var pos []*models.WatchHistory
-	for _, v := range fields {
+	for field, v := range fields {
+		id, path, ok := strings.Cut(field, "\x00")
 		var p Position
 		// Deleted with the rest, or every request would read it again.
-		if err := json.Unmarshal([]byte(v), &p); err != nil {
+		if err := json.Unmarshal([]byte(v), &p); !ok || err != nil {
 			log.WithError(err).Warn("failed to decode guest position")
 			continue
 		}
 		pos = append(pos, &models.WatchHistory{
-			ResourceID: p.ResourceID,
-			Path:       p.Path,
+			ResourceID: id,
+			Path:       path,
 			Position:   p.Position,
 			Duration:   p.Duration,
 			Watched:    p.Watched,

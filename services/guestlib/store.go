@@ -54,9 +54,12 @@ type Item struct {
 	AddedAt    time.Time
 }
 
-// Position has the fields of models.WatchHistory.
+// Position has the fields of models.WatchHistory. ResourceID and Path are kept
+// in the hash field only: in the value too they would be stored twice, and
+// escaping can make a path six times longer there.
 type Position struct {
-	ResourceID, Path   string
+	ResourceID         string `json:"-"`
+	Path               string `json:"-"`
 	Position, Duration float32
 	Watched            bool
 	UpdatedAt          time.Time
@@ -306,5 +309,6 @@ func (s *Store) GetPosition(ctx context.Context, sid, resourceID, path string) (
 	if err := json.Unmarshal(data, &p); err != nil {
 		return nil, pkgerrors.Wrap(err, "failed to decode guest position")
 	}
+	p.ResourceID, p.Path = resourceID, path
 	return &p, nil
 }
