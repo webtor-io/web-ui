@@ -19,7 +19,8 @@ import { HAS_POPOVER, useDockedPopover } from './useAnchoredPopover';
 import { creditsStart, cuesOfLoadedTracks, parseVttTimings, timingSourceURL, creditsFromElement } from './credits';
 import { track, settled } from './player-telemetry';
 import { reportCodecSupport, whenPlaying, sourceCodec, playbackPath, watchPlaybackQuality } from './codec-support';
-import { createPassthroughGuard, createAudioGuard, fallbackToOldRoute, fallbackAudio, fallbackToTranscoder, restartFallback, startAudioClass } from './passthrough.js';
+import { createPassthroughGuard, createAudioGuard, fallbackToOldRoute, fallbackAudio, fallbackToTranscoder, playedClock, restartFallback, startAudioClass } from './passthrough.js';
+import { videoEndProps } from './video-end.js';
 import { clearPendingFallback, declaresAudio, vodRescueFor } from './decode-declaration.js';
 import { reportReleaseCheck } from '../discover/release-check.js';
 import { applySubtitleSelection, isEmbedded, readSelection, selectionHolds } from './subtitle-apply.js';
@@ -1871,6 +1872,34 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         return () => video.removeEventListener('timeupdate', onTime);
     }, []);
 
+    // Umami video-end (video-end.js), once per file. What was played is the
+    // file's, not this element's: a restart mounts a new one, so the count is
+    // on the window, under the file that plays. Before the effect below: its
+    // move to a prepared next file destroys this player inside the `ended`
+    // event, and a later listener would not get its turn.
+    useEffect(() => {
+        const file = restartKey(resourceID, path);
+        if (window._videoEnd?.file !== file) window._videoEnd = { file, played: 0, sent: false };
+        const record = window._videoEnd;
+        const clock = playedClock(videoEl);
+        const onEnded = () => {
+            if (record.sent) return;
+            const props = videoEndProps({
+                kind: endKindOf(videoEl), next, played: record.played + clock.played(),
+                duration: duration > 0 ? duration : videoEl.duration,
+            });
+            if (!props) return;
+            record.sent = true;
+            track('video-end', props);
+        };
+        videoEl.addEventListener('ended', onEnded);
+        return () => {
+            record.played += clock.played();
+            clock.dispose();
+            videoEl.removeEventListener('ended', onEnded);
+        };
+    }, []);
+
     // The end of the file.
     useEffect(() => {
         const video = videoRef.current;
@@ -2432,6 +2461,14 @@ function pageCard(videoEl, name) {
     const file = videoEl.closest && videoEl.closest('#file');
     const tpl = file && file.querySelector(`template[data-${name}]`);
     return tpl ? tpl.innerHTML : null;
+}
+
+// endKindOf: what the page's file card says of its file's end (data-end-kind,
+// partials/file.html), '' without a card (the embed). After a move to the next
+// file in fullscreen that is still the previous file's card (video-end.js).
+function endKindOf(videoEl) {
+    const card = videoEl.closest('#file')?.querySelector('[data-end-kind]');
+    return card ? card.dataset.endKind : '';
 }
 
 // iPhone fullscreen is the system player (video.webkitEnterFullscreen,

@@ -169,6 +169,7 @@ function mount({ tracks = [], hlsTracks = [], tag = 'video' } = {}) {
     // A fake left on window by an earlier test would be picked up by the
     // next mount's activateSubtitle. Cleared before prepare() installs one.
     window.hlsPlayer = null;
+    window._videoEnd = null; // the played time of an earlier test's file
 
     const calls = [];
     let respond = () => ({ ok: true, status: 200, headers: new dom.window.Headers() });
@@ -8013,6 +8014,162 @@ test('the demo card is neither drawn nor counted while the next file loads', asy
     assert.equal(streams.length, 1, 'fixture: the next file\'s start is under way');
     assert.equal(endCard(p), null, 'not drawn');
     assert.equal(endShown(p).length, 0, 'not counted');
+});
+
+// ---- the end of a file, counted (video-end.js) ---------------------------
+//
+// One video-end per file, with or without a card, and how much of the file
+// was played. What was played belongs to the file, not to the element: a
+// restart of the stream mounts a new one.
+const ends = (p) => p.events.filter((e) => e.name === 'video-end').map((e) => e.data);
+// plays: the element's clock from one second to another, told once a second.
+function plays(video, from, to) {
+    for (let at = from; at <= to; at++) {
+        video.currentTime = at;
+        video.dispatchEvent(new dom.window.Event('timeupdate'));
+    }
+}
+const endsNow = async (video) => {
+    video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+};
+const filmPage = (page) => {
+    page.video.setAttribute('controls', '');
+    page.video.dataset.duration = '45';
+    inCard(page, 'plain');
+};
+const { replacePlayerOnStage } = await import('./player-stage.js');
+// remounts: another player on the same stage, the way a restart and a move to
+// the next file both do it. Returns its element.
+async function remounts(t, p, attrs) {
+    t.after(() => window.dispatchEvent(new CustomEvent('player_ready'))); // ends the stage's 15 s hold
+    const doc = new dom.window.DOMParser().parseFromString(
+        `<div class="relative"><video class="player" controls data-duration="45" ${attrs}></video></div>`, 'text/html');
+    await replacePlayerOnStage(doc, {
+        stage: p.container.querySelector('.wt-player-stage'), root: p.container, aspectRatio: '', initPlayer, destroyPlayer,
+    });
+    await settle();
+    return p.container.querySelector('video.player');
+}
+
+test('video-end: once per file, card or not, with the share that was played', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 45);
+    assert.deepEqual(ends(p), [], 'not before the end');
+    await endsNow(p.video);
+    assert.equal(endCard(p), null, 'fixture: no card here');
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }]);
+    plays(p.video, 0, 45);
+    await endsNow(p.video);
+    assert.equal(ends(p).length, 1, 'watched again: the same file');
+});
+
+test('video-end: what a seek jumps over was not watched', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 9);
+    plays(p.video, 42, 45);
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 30 }]);
+});
+
+test('video-end: a restart of the same file goes on with what was played before it', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 20);
+    const again = await remounts(t, p, 'data-resource-id="res" data-path="movie.mkv"');
+    assert.notEqual(again, p.video, 'fixture: a new element');
+    plays(again, 20, 45);
+    await endsNow(again);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }], 'both parts');
+    const third = await remounts(t, p, 'data-resource-id="res" data-path="movie.mkv"');
+    plays(third, 0, 45);
+    await endsNow(third);
+    assert.equal(ends(p).length, 1, 'watched again after a restart: still the same file');
+});
+
+test('video-end: a player that is gone leaves no listener on its element', async (t) => {
+    t.after(() => destroyPlayer());
+    const left = { ended: 0, timeupdate: 0 };
+    const p = await mountPlayer((page) => {
+        filmPage(page);
+        for (const [method, by] of [['addEventListener', 1], ['removeEventListener', -1]]) {
+            page.video[method] = function (type, ...rest) {
+                if (type in left) left[type] += by;
+                return dom.window.EventTarget.prototype[method].call(this, type, ...rest);
+            };
+        }
+    });
+    assert.ok(left.ended > 0 && left.timeupdate > 0, 'fixture: they are counted');
+    destroyPlayer();
+    assert.deepEqual(left, { ended: 0, timeupdate: 0 });
+});
+
+for (const [what, attrs] of [
+    ['another file', 'data-resource-id="res" data-path="other.mkv"'],
+    ['another torrent\'s file of the same name', 'data-resource-id="res2" data-path="movie.mkv"'],
+]) {
+    test(`video-end: ${what} starts its own count`, async (t) => {
+        t.after(() => destroyPlayer());
+        const p = await mountPlayer(filmPage);
+        plays(p.video, 0, 45);
+        await endsNow(p.video);
+        const other = await remounts(t, p, attrs);
+        plays(other, 0, 9);
+        await endsNow(other);
+        assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }, { kind: 'film', watched: 20 }]);
+    });
+}
+
+test('video-end: a demo is a demo, a page without the file card (an embed) sends none', async (t) => {
+    t.after(() => destroyPlayer());
+    const demo = await mountPlayer((page) => { page.video.dataset.duration = '45'; inCard(page, 'demo-guest'); });
+    plays(demo.video, 0, 45);
+    await endsNow(demo.video);
+    assert.deepEqual(ends(demo), [{ kind: 'demo', watched: 100 }]);
+    destroyPlayer();
+    const embed = await mountPlayer((page) => { page.video.dataset.duration = '45'; });
+    plays(embed.video, 0, 45);
+    await endsNow(embed.video);
+    assert.deepEqual(ends(embed), []);
+});
+
+test('video-end: without the server\'s duration, the element\'s own at the end', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer((page) => { filmPage(page); delete page.video.dataset.duration; });
+    plays(p.video, 0, 45);
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), [], 'neither knows: no event');
+    Object.defineProperty(p.video, 'duration', { configurable: true, value: 90 });
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 50 }]);
+});
+
+// The next file prepared, the move happens inside the `ended` event itself:
+// the player is gone before a listener added after the move's gets its turn.
+// Then the last episode, under the card of the one before it (the harness's
+// page answers no sync, as a page in fullscreen asks for none).
+test('video-end: an episode that moves on at once, then the last one under the old card', async (t) => {
+    const { p, streams, deliver } = await mountWithNext(t, (page) => {
+        page.video.dataset.duration = '100';
+        inCard(page, 'plain').querySelector('[data-end-kind]').dataset.endKind = 'episode';
+    });
+    p.video.paused = false;
+    plays(p.video, 80, 90);
+    await settle();
+    assert.equal(streams.length, 1, 'fixture: the next file is being prepared');
+    await deliver(' data-duration="45"');
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    assert.equal(p.video.isConnected, false, 'fixture: moved on inside the event');
+    assert.deepEqual(ends(p), [{ kind: 'episode', watched: 10 }]);
+    await settle();
+    const last = document.querySelector('video.player');
+    assert.equal(last.dataset.path, 'ep2.mkv', 'fixture: the next file\'s player');
+    assert.equal(last.closest('#file').querySelector('[data-end-kind]').dataset.endKind, 'episode', 'fixture: the old card');
+    plays(last, 0, 45);
+    await endsNow(last);
+    assert.deepEqual(ends(p).slice(1), [{ kind: 'last-episode', watched: 100 }]);
 });
 
 test('the demo card\'s Watch again: from the start, playing', async (t) => {

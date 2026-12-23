@@ -511,7 +511,7 @@ const MAX_STEP_S = 2;
 // playedClock counts the seconds of media the element plays from now on,
 // for as long as it is not disposed of: one listener doing arithmetic on
 // `timeupdate`, nothing else touched.
-function playedClock(video) {
+export function playedClock(video) {
     let played = 0;
     let last = null;
     const onTime = () => {

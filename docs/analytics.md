@@ -549,6 +549,40 @@ closed for good, nor when the step no longer held: the torrent was saved, or
 taken out of the library, after the page was drawn), and once more when a
 guest's save moves the card on to `sign-in`.
 
+A file played to its end (`lib/player/video-end.js`, the effect in
+`Player.jsx`), in both groups and whatever is switched on:
+
+| event | props | when |
+|---|---|---|
+| `video-end` | `kind` (`demo`, `film`, `episode`, `last-episode`), `watched` (0-100, in tens) | the player reached the end of the file (`ended`), once per file on the page |
+
+It has no `arm`: split it by the session's `nx_bucket`.
+
+`kind` is the file card's `data-end-kind`, except that between episodes the
+player's own next file decides: with one it is `episode`, without one an
+`episode` is `last-episode`. In fullscreen the card on the page stays the
+previous file's after a move to the next one, and the last episode would read as
+`episode`. The price: an episode whose next file the stream's start failed to
+look up reads as `last-episode` too.
+
+`watched` is how much of the file was played, rounded to tens: seconds of the
+film, at any speed, without pauses and without what a seek jumps over. A part
+played twice counts twice, up to 100. A step of more than 2 s between two
+reports of the browser's clock is taken for a seek, so a hidden tab at double
+speed, where the reports are rare, can read low. A restart of the stream within
+the page (a recovery, a fallback, "Compatibility mode") goes on with the same
+count, and "Watch again" sends nothing more; a full page load starts anew, and so
+does coming back to a file after another one.
+
+What it does not count:
+
+- An episode left before its end. With autoplay on and the credits found, the
+  player moves on when the countdown runs out, before `ended`. So `episode` is
+  undercounted and is no completion rate; `film` and `last-episode` have no next
+  file and are not affected.
+- Pages without the file card (the embed), and audio files other than a demo's.
+  Leave both out of the `stream-start` side of "watched to the end".
+
 ### Denominators
 
 Left out of the denominators of retention metrics:
