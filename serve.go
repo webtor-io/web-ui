@@ -229,6 +229,9 @@ func serve(c *cli.Context) error {
 	// helper.
 	guest := guestlib.New(c, redis.Get(), pg.Get() != nil)
 
+	// Setting the next-step switches: their methods are template helpers too.
+	switches := nextstep.NewSwitches(c)
+
 	tm := template.NewManager[*w.Context](re).
 		WithHelper(w.NewHelper(c, sites, demos)).
 		WithHelper(umami.NewHelper(c)).
@@ -238,6 +241,7 @@ func serve(c *cli.Context) error {
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
 		WithHelper(guestlib.NewHelper(guest)).
+		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
 		}))
