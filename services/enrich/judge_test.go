@@ -98,13 +98,15 @@ func TestMapMetadata_Trust(t *testing.T) {
 	}
 }
 
-// judgeAI is the judge: answer turns the user prompt into its verdict.
+// judgeAI is the judge: answer turns the user prompt into its verdict. As the
+// reader of packs it answers with pack, no works without one.
 type judgeAI struct {
 	ac.Client
-	answer func(prompt string) (string, error)
+	answer, pack func(prompt string) (string, error)
 
 	mu            sync.Mutex
 	prompts       []string
+	packs         []string   // the pack analysis' prompts
 	request       ac.Request // the last call's
 	tool          ac.Tool
 	running, most int
@@ -118,6 +120,16 @@ func (*judgeAI) Provider() ac.Provider { return ac.Anthropic }
 
 func (c *judgeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
 	p := r.Messages[0].Content
+	if tool.Name == "report_works" {
+		c.mu.Lock()
+		c.packs = append(c.packs, p)
+		c.mu.Unlock()
+		if c.pack == nil {
+			return ac.ToolResponse{Input: json.RawMessage(`{"works":[],"skip":""}`)}, nil
+		}
+		v, err := c.pack(p)
+		return ac.ToolResponse{Input: json.RawMessage(v)}, err
+	}
 	c.mu.Lock()
 	c.prompts = append(c.prompts, p)
 	c.request, c.tool = r, tool

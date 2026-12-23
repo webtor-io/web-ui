@@ -25,18 +25,18 @@ import (
 // does: docs/ai_enrichment.md, "The judge".
 
 const (
-	// maxJudgeCalls bounds the calls of one enrichment, judgeWorkers of them
-	// at a time: at the default 30 s timeout the worst resource takes 4
-	// minutes, inside judgeDeadline.
+	// maxJudgeCalls bounds the calls of one enrichment, both rounds of them,
+	// judgeWorkers at a time: at the default 30 s timeout the worst resource
+	// takes 4 minutes, inside judgeDeadline.
 	maxJudgeCalls = 64
 	judgeWorkers  = 8
 
 	judgeMaxPlotLen = 200 // characters
 )
 
-// judgeWait is how long Enrich waits for the judge before it leaves it to
-// the background, judgeDeadline how long the calls of one resource may take
-// in all. Vars for the tests.
+// judgeWait is how long Enrich waits for the judge and the pack analysis
+// before it leaves them to the background, judgeDeadline how long the calls
+// of one round may take in all. Vars for the tests.
 var (
 	judgeWait     = 3 * time.Second
 	judgeDeadline = 5 * time.Minute
@@ -62,7 +62,6 @@ type foundLink struct {
 // resource that may not go to the AI see unanswered. An entry the file's
 // length refused (CheckDuration) is not linked again, however it was found.
 func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) error {
-	l.path = judgedPath(l.path)
 	v, stored := run.verdicts()[l.key()]
 	if v.Model == aem.ModelDuration {
 		return l.apply(ctx, v.Verdict, true)
@@ -74,7 +73,7 @@ func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) erro
 	// with every verdict stored asks nobody, but for the length probe of a
 	// weak link (write). A stored one past the cap is force's: it would only
 	// be dropped there.
-	if stored && (!run.force || len(run.doubtful) >= maxJudgeCalls) || !run.public() {
+	if stored && (!run.force || len(run.asked)+len(run.doubtful) >= maxJudgeCalls) || !run.public() {
 		return l.unanswered(ctx, run)
 	}
 	run.doubtful = append(run.doubtful, l)
@@ -103,7 +102,18 @@ func (l foundLink) unanswered(ctx context.Context, run *resourceRun) error {
 	return l.write(ctx)
 }
 
-func (l foundLink) key() aem.LinkKey { return aem.LinkKey{Path: l.path, VideoID: l.md.VideoID} }
+func (l foundLink) key() aem.LinkKey {
+	return aem.LinkKey{Path: judgedPath(l.path), VideoID: l.md.VideoID}
+}
+
+// refused reports whether an entry found for a row without a link is not the
+// work in its file: this run's judge was asked about it, or a stored verdict
+// says so. Force asks again about an earlier judge's.
+func (r *resourceRun) refused(k aem.LinkKey) bool {
+	v, stored := r.verdicts()[k]
+	return slices.Contains(r.asked, k) ||
+		stored && v.Verdict != aem.VerdictRight && (!r.force || v.Model == aem.ModelDuration)
+}
 
 // apply does what the verdict says: "right" writes the link, "wrong" and
 // "unsure" leave the row without metadata.
@@ -116,37 +126,31 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 	return l.write(ctx)
 }
 
-// judgeLinks asks the judge about the run's doubtful links. It returns once
-// all are settled, judgeWait has passed or ctx is done; what is left goes on
-// in the background, and so do the length probes after it (probeLinks). Wait
-// waits for both.
+// judgeLinks asks the judge about the run's doubtful links, then has a pack's
+// films left without a link looked for by the pack analysis and judges what
+// it found. It returns once all are settled, judgeWait has passed or ctx is
+// done; what is left goes on in the background, and so do the length probes
+// after it (probeLinks). Wait waits for all of it.
 func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *resourceRun) {
-	found := run.doubtful
-	if len(found) == 0 && len(run.unprobed) == 0 {
-		return
+	pack := run.pack != nil && len(run.unlinked()) > 0 && run.public()
+	if pack {
+		run.verdicts() // read once, and the background may outlive the caller's context
 	}
-	if over := len(found) - maxJudgeCalls; over > 0 {
-		log.WithFields(log.Fields{"hash": hash, "rows": over}).
-			Warn("ai_enrich: too many links to judge, the rest wait for the next enrichment")
-		found = found[:maxJudgeCalls]
+	if len(run.doubtful) == 0 && len(run.unprobed) == 0 && !pack {
+		return
 	}
 	done := make(chan struct{})
 	s.background.Go(func() {
 		defer s.probeLinks(hash, run)
 		defer close(done)
-		// Not the caller's context: a web run's ends with its job.
-		ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
-		defer cancel()
-		var g errgroup.Group
-		g.SetLimit(judgeWorkers)
-		for _, l := range found {
-			g.Go(func() error { return s.judgeLink(ctx, db, run, l) })
+		s.judgeRound(db, hash, run)
+		if !pack {
+			return
 		}
-		// The first error stands for all: a provider or a database that is
-		// down fails every link the same way.
-		if err := g.Wait(); err != nil {
-			log.WithError(err).WithField("hash", hash).Warn("ai_enrich: judging failed for some links")
+		if err := s.analysePack(db, hash, run); err != nil {
+			log.WithError(err).WithField("resource_id", hash).Warn("ai_enrich: pack analysis failed")
 		}
+		s.judgeRound(db, hash, run)
 	})
 	select {
 	case <-done:
@@ -155,11 +159,38 @@ func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *
 	}
 }
 
+// judgeRound settles run.doubtful, as many of them as maxJudgeCalls leaves.
+func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
+	found := run.doubtful
+	run.doubtful = nil
+	if over := len(run.asked) + len(found) - maxJudgeCalls; over > 0 {
+		log.WithFields(log.Fields{"hash": hash, "rows": over}).
+			Warn("ai_enrich: too many links to judge, the rest wait for the next enrichment")
+		found = found[:len(found)-over]
+	}
+	for _, l := range found {
+		run.asked = append(run.asked, l.key())
+	}
+	// Not the caller's context: a web run's ends with its job.
+	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
+	defer cancel()
+	var g errgroup.Group
+	g.SetLimit(judgeWorkers)
+	for _, l := range found {
+		g.Go(func() error { return s.judgeLink(ctx, db, run, l) })
+	}
+	// The first error stands for all: a provider or a database that is
+	// down fails every link the same way.
+	if err := g.Wait(); err != nil {
+		log.WithError(err).WithField("hash", hash).Warn("ai_enrich: judging failed for some links")
+	}
+}
+
 // judgeLink judges one link. A failed call stores no verdict, so a link
 // without an earlier one is asked about again by the next enrichment.
 func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink) error {
 	defer logPanic("ai_enrich: judge")
-	v, err := s.aiResolver.JudgeLink(ctx, l.path, l.ct, l.md)
+	v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md)
 	// judgeDeadline is the calls': a link whose call it cut off is written.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
@@ -213,16 +244,14 @@ func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.C
 	if plot == "" {
 		plot = "none"
 	}
-	// A line break in a file name must not pass for the lines below it.
-	filePath = strings.NewReplacer("\n", " ", "\r", " ").Replace(filePath)
 	raw, err := r.call(ctx, judgeSystemPrompt,
-		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\nPlot: %s", filePath, kind, title, year, plot),
+		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\nPlot: %s", lineBreaks.Replace(filePath), kind, title, year, plot),
 		ac.Tool{
 			Name:        "report",
 			Description: "Report the verdict.",
 			Properties:  map[string]any{"verdict": map[string]any{"type": "string", "enum": verdictNames[1:]}},
 			Required:    []string{"verdict"},
-		})
+		}, aiResolveMaxTokens, r.timeout)
 	if err != nil {
 		return 0, err
 	}
