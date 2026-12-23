@@ -12,7 +12,7 @@ import { stepRate, rateLabel, loadSubtitleDelay, saveSubtitleDelay, loadPrefs, s
 import { createTapSeek } from './tap-seek';
 import { localSeekTarget, producedEnd, exactPlace } from './local-seek';
 import { bindMediaSession } from './media-session';
-import { readNext, advancePlan, atEnd, resumeAt, readStreak, writeStreak, countdown } from './next-item';
+import { readNext, advancePlan, atEnd, resumeAt, FINISHED_AT, readStreak, writeStreak, countdown } from './next-item';
 import { createBackgroundRestart } from './background-restart.js';
 import { createNextItemGo, canMoveOn, takeFallbackNote } from './next-item-go';
 import { HAS_POPOVER, useDockedPopover } from './useAnchoredPopover';
@@ -1872,6 +1872,16 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         return () => video.removeEventListener('timeupdate', onTime);
     }, []);
 
+    // Whether an `ended` is the film's end: a source that dies under a run
+    // started by a seek or a resume ends the run's playlist cleanly, and the
+    // element fires `ended` mid-film. Its clock and duration are the run's,
+    // hence the offset. Without a usable duration it counts as the end.
+    const filmDuration = () => (duration > 0 ? duration : videoEl.duration + seekOffsetRef.current);
+    const filmEnded = () => {
+        const dur = filmDuration();
+        return !(Number.isFinite(dur) && dur > 0) || (videoEl.currentTime + seekOffsetRef.current) / dur >= FINISHED_AT;
+    };
+
     // Umami video-end (video-end.js), once per file. What was played is the
     // file's, not this element's: a restart mounts a new one, so the count is
     // on the window, under the file that plays. Before the effect below: its
@@ -1883,10 +1893,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         const record = window._videoEnd;
         const clock = playedClock(videoEl);
         const onEnded = () => {
-            if (record.sent) return;
+            if (record.sent || !filmEnded()) return;
             const props = videoEndProps({
                 kind: endKindOf(videoEl), next, played: record.played + clock.played(),
-                duration: duration > 0 ? duration : videoEl.duration,
+                duration: filmDuration(),
             });
             if (!props) return;
             record.sent = true;

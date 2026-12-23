@@ -8116,7 +8116,7 @@ for (const [what, attrs] of [
         plays(p.video, 0, 45);
         await endsNow(p.video);
         const other = await remounts(t, p, attrs);
-        plays(other, 0, 9);
+        plays(other, 36, 45);
         await endsNow(other);
         assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }, { kind: 'film', watched: 20 }]);
     });
@@ -8138,13 +8138,51 @@ test('video-end: a demo is a demo, a page without the file card (an embed) sends
 test('video-end: without the server\'s duration, the element\'s own at the end', async (t) => {
     t.after(() => destroyPlayer());
     const p = await mountPlayer((page) => { filmPage(page); delete page.video.dataset.duration; });
-    plays(p.video, 0, 45);
+    plays(p.video, 22, 45);
     await endsNow(p.video);
     assert.deepEqual(ends(p), [], 'neither knows: no event');
-    Object.defineProperty(p.video, 'duration', { configurable: true, value: 90 });
+    Object.defineProperty(p.video, 'duration', { configurable: true, value: 45 });
     await endsNow(p.video);
     assert.deepEqual(ends(p), [{ kind: 'film', watched: 50 }]);
 });
+
+// A source that dies under a run started by a seek or a resume ends the run's
+// playlist cleanly, and the element fires `ended` in the middle of the film.
+test('video-end: a stream that broke off is not the end; after a restart the real one counts both parts', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 14);
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), []);
+    const again = await remounts(t, p, 'data-resource-id="res" data-path="movie.mkv"');
+    plays(again, 14, 45);
+    await endsNow(again);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }]);
+});
+
+// The element's clock and its own duration are the run's, not the film's.
+for (const [what, offset, to, own, want] of [
+    ['a run that reaches the end of the film', 40, 5, null, [{ kind: 'film', watched: 10 }]],
+    ['a run that broke off', 10, 5, null, []],
+    ['a run, without the server\'s duration', 40, 5, 5, [{ kind: 'film', watched: 10 }]],
+]) {
+    test(`video-end: ${what}`, async (t) => {
+        t.after(() => destroyPlayer());
+        const p = await mountPlayer((page) => {
+            filmPage(page);
+            Object.assign(page.video.dataset, { sessionId: 's1', sessionSeekUrl: '/session/seek' });
+            page.setResponse(() => ({ ok: true, status: 200, json: async () => ({ offset }) })); // where the run starts
+            if (own) {
+                delete page.video.dataset.duration;
+                Object.defineProperty(page.video, 'duration', { configurable: true, value: own });
+            }
+        });
+        assert.equal(p.video.dataset.runOffset, String(offset), 'fixture: the run\'s place in the film');
+        plays(p.video, 0, to);
+        await endsNow(p.video);
+        assert.deepEqual(ends(p), want);
+    });
+}
 
 // The next file prepared, the move happens inside the `ended` event itself:
 // the player is gone before a listener added after the move's gets its turn.

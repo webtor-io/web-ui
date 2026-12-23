@@ -554,7 +554,7 @@ A file played to its end (`lib/player/video-end.js`, the effect in
 
 | event | props | when |
 |---|---|---|
-| `video-end` | `kind` (`demo`, `film`, `episode`, `last-episode`), `watched` (0-100, in tens) | the player reached the end of the file (`ended`), once per file on the page |
+| `video-end` | `kind` (`demo`, `film`, `episode`, `last-episode`), `watched` (0-100, in tens) | the player reached the end of the file (`ended`, at 90% of the duration or later), once per file on the page |
 
 It has no `arm`: split it by the session's `nx_bucket`.
 
@@ -571,11 +571,21 @@ played twice counts twice, up to 100. A step of more than 2 s between two
 reports of the browser's clock is taken for a seek, so a hidden tab at double
 speed, where the reports are rare, can read low. A restart of the stream within
 the page (a recovery, a fallback, "Compatibility mode") goes on with the same
-count, and "Watch again" sends nothing more; a full page load starts anew, and so
-does coming back to a file after another one.
+count; a full page load starts anew, and so does coming back to a file after
+another one was played.
+
+`watched` is as of the first time the end is reached, and nothing is sent after
+that: someone who drags to the end and then watches the whole film stays at the
+low number, and "Watch again" adds nothing. Leaving for another page of the site and
+coming back to the same file, with nothing played in between, is still the same
+count, so a second viewing sends no `video-end` either.
 
 What it does not count:
 
+- An `ended` well short of the duration. A source that dies under a transcoder
+  run started by a seek or a resume ends the run's playlist cleanly, and the
+  player's element with it, in the middle of the film: a broken stream, not an
+  end. The real end after a restart is counted, with both parts.
 - An episode left before its end. With autoplay on and the credits found, the
   player moves on when the countdown runs out, before `ended`. So `episode` is
   undercounted and is no completion rate; `film` and `last-episode` have no next
