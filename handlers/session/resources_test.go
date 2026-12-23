@@ -13,6 +13,7 @@ import (
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/common"
@@ -151,5 +152,30 @@ func TestResourceLinksMayOpenGuestSaved(t *testing.T) {
 	mr.Close()
 	if check(on, "sid-a", false) {
 		t.Error("Redis down: opened")
+	}
+}
+
+// A failed read of the guest library is logged, but not when the visitor left:
+// a closed tab is no failure of ours.
+func TestGuestSavedClientGone(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	mr := miniredis.RunT(t)
+	mr.SetError("down")
+	l := ResourceLinks{Guest: guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)}
+	for _, gone := range []bool{true, false} {
+		logs := logtest.NewGlobal()
+		ctx, cancel := context.WithCancel(context.WithValue(context.Background(), Session{}, &Session{ID: "sid"}))
+		if gone {
+			cancel()
+		}
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		if l.GuestSaved(c, "0123456789abcdef0123456789abcdef01234567") {
+			t.Errorf("client gone %v: a failed read is yes", gone)
+		}
+		if n := len(logs.AllEntries()); (n == 0) != gone {
+			t.Errorf("client gone %v: %d log lines", gone, n)
+		}
+		cancel()
 	}
 }

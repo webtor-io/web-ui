@@ -40,7 +40,7 @@ func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
 		case !u.HasAuth():
 			SetGuestLibraryCounter(c, func() int {
 				n, err := g.Count(ctx, sid)
-				if err != nil {
+				if err != nil && !clientGone(ctx, err) {
 					log.WithError(err).Warn("failed to count the guest library for the nav")
 				}
 				return n
@@ -48,7 +48,7 @@ func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
 		case ctx.Value(at.TokenScope{}) != nil: // not the session's own user
 		default:
 			n, err := g.Merge(ctx, pg.Get(), sid, u.ID)
-			if err != nil {
+			if err != nil && !clientGone(ctx, err) {
 				log.WithError(err).WithField("user_id", u.ID).Warn("guest library merge failed")
 			}
 			if n > 0 {
@@ -74,7 +74,9 @@ func SetGuestLibraryMerged(c *gin.Context, n int) {
 }
 
 // GuestLibraryCount is the number of torrents this guest saved, for the nav: 0
-// for a signed-in request, without the store, and when the read fails.
+// for a signed-in request, without the store, and when the read fails. Not for
+// templates a job renders after the handler has returned (the action and load
+// logs): the gin context may belong to another request by then.
 func (c *Context) GuestLibraryCount() int {
 	if c.ginCtx == nil {
 		return 0
@@ -88,7 +90,8 @@ func (c *Context) GuestLibraryCount() int {
 }
 
 // GuestLibraryMerged is the number of torrents this request's merge moved into
-// the account, for the layout's strip; 0 for every other request.
+// the account, for the layout's strip; 0 for every other request. Not for
+// templates a job renders after the handler has returned, as GuestLibraryCount.
 func (c *Context) GuestLibraryMerged() int {
 	if c.ginCtx == nil {
 		return 0

@@ -195,3 +195,36 @@ func TestGuestLibraryCountIsLazy(t *testing.T) {
 		t.Error("a Context without a request is not zero")
 	}
 }
+
+// A visitor who closed the tab is not a failure of ours: neither the merge nor
+// the count warns about it. Redis failing with the visitor still there does.
+func TestGuestLibraryMiddlewareClientGone(t *testing.T) {
+	db, _, user := guestEnv(t)
+	mr := miniredis.RunT(t)
+	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
+	mw := GuestLibraryMiddleware(g, pgtest.CS(t, db))
+	mr.SetError("down")
+	for _, u := range []*models.User{nil, user} {
+		for _, gone := range []bool{true, false} {
+			logs := logtest.NewGlobal()
+			serveAs(t, func(c *gin.Context) {
+				ctx, cancel := context.WithCancel(c.Request.Context())
+				defer cancel()
+				if gone {
+					cancel()
+				}
+				c.Request = c.Request.WithContext(ctx)
+				mw(c)
+			}, guestSid, u, func(c *gin.Context) { NewContext(c).GuestLibraryCount() })
+			var lines []string
+			for _, l := range logs.AllEntries() {
+				if strings.Contains(l.Message, "guest library") {
+					lines = append(lines, l.Message)
+				}
+			}
+			if (len(lines) == 0) != gone {
+				t.Errorf("signed in %v, client gone %v: logged %q", u != nil, gone, lines)
+			}
+		}
+	}
+}

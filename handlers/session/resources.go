@@ -1,6 +1,8 @@
 package session
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -125,11 +127,15 @@ func (l ResourceLinks) exempt(c *gin.Context, id string) bool {
 
 // GuestSaved: this session's guest library holds id, in any case of its
 // letters: rest-api lower-cases it, so a page opens by an upper-case URL too. A
-// failed read is no, logged.
+// failed read is no, logged unless the visitor left (services/web clientGone,
+// out of reach from here: that package imports this one).
 func (l ResourceLinks) GuestSaved(c *gin.Context, id string) bool {
-	ok, err := l.Guest.Has(c.Request.Context(), ID(c), strings.ToLower(id))
+	ctx := c.Request.Context()
+	ok, err := l.Guest.Has(ctx, ID(c), strings.ToLower(id))
 	if err != nil {
-		log.WithError(err).Warn("guest library read failed")
+		if ctx.Err() == nil || !errors.Is(err, context.Canceled) {
+			log.WithError(err).Warn("guest library read failed")
+		}
 		return false
 	}
 	return ok
