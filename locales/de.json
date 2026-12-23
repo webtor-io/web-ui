@@ -2845,5 +2845,13 @@
     "gift.og.imageAlt": "Friends Pass — ein Geschenk auf webtor.io",
     "gift.signInCard.intro": "Nach der Anmeldung kommst du zurück auf die Geschenkseite und aktivierst es mit einem Klick. Jede Option unten funktioniert, keine Karte nötig.",
     "sale.banner.text": "{{.Pct}}% Rabatt auf dein erstes Jahr bei jährlicher Zahlung – bis {{.Until}}",
-    "sale.banner.dismiss": "Ausblenden"
+    "sale.banner.dismiss": "Ausblenden",
+    "nextStep.download.title": "In der Bibliothek speichern?",
+    "nextStep.download.text": "Mit einem Klick wieder hier: weiterschauen, erneut herunterladen, auf einem anderen Gerät öffnen.",
+    "nextStep.download.textGuest": "Mit einem Klick wieder hier: weiterschauen oder erneut herunterladen. Kein Konto nötig.",
+    "nextStep.download.notNow": "Nicht jetzt",
+    "nextStep.download.signInTitle": "Gespeichert. Hol dir deine Bibliothek auf alle Geräte",
+    "nextStep.download.signInText": "Bisher liegt sie nur in diesem Browser. Melde dich an, öffne sie auf dem Smartphone und anderen Geräten und behalte die Stelle, an der du beim Schauen warst.",
+    "nextStep.download.signIn": "Anmelden",
+    "nextStep.download.later": "Später"
 }

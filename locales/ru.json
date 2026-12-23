@@ -2935,5 +2935,13 @@
     "gift.og.imageAlt": "Friends Pass — подарок на webtor.io",
     "gift.signInCard.intro": "После входа вы вернётесь на страницу подарка и включите его одним нажатием. Подойдёт любой способ ниже, карта не нужна.",
     "sale.banner.text": "Скидка {{.Pct}}% на первый год при оплате за год — до {{.Until}}",
-    "sale.banner.dismiss": "Скрыть"
+    "sale.banner.dismiss": "Скрыть",
+    "nextStep.download.title": "Сохранить в библиотеку?",
+    "nextStep.download.text": "Вернётесь сюда в один клик: досмотреть, скачать ещё раз, открыть на другом устройстве.",
+    "nextStep.download.textGuest": "Вернётесь сюда в один клик: досмотреть или скачать ещё раз. Аккаунт не нужен.",
+    "nextStep.download.notNow": "Не сейчас",
+    "nextStep.download.signInTitle": "Сохранено. Пусть библиотека будет на всех устройствах",
+    "nextStep.download.signInText": "Сейчас она живёт только в этом браузере. Войдите — и откроете её на телефоне и других устройствах, а место, где остановились, не потеряется.",
+    "nextStep.download.signIn": "Войти",
+    "nextStep.download.later": "Позже"
 }

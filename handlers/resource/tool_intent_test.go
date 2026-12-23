@@ -83,6 +83,7 @@ func resourceTemplates(t *testing.T) *template.Template {
 	tpl, err := template.New("get.html").Funcs(intentFuncs(t)).ParseFiles(
 		"../../templates/views/resource/get.html",
 		"../../templates/partials/resource/tool_intent.html",
+		"../../templates/partials/next_step/download.html",
 		"../../templates/partials/file.html",
 		"../../templates/partials/list.html",
 		"../../templates/partials/button.html",

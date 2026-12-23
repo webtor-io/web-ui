@@ -2845,5 +2845,13 @@
     "gift.og.imageAlt": "Friends Pass — webtor.io'da bir hediye",
     "gift.signInCard.intro": "Giriş yaptıktan sonra hediye sayfasına geri döner ve tek tıkla etkinleştirirsin. Aşağıdaki seçeneklerin hepsi olur, kart gerekmez.",
     "sale.banner.text": "Yıllık ödemede ilk yıla %{{.Pct}} indirim — {{.Until}} tarihine kadar",
-    "sale.banner.dismiss": "Gizle"
+    "sale.banner.dismiss": "Gizle",
+    "nextStep.download.title": "Kütüphaneye kaydedilsin mi?",
+    "nextStep.download.text": "Buraya tek tıkla dön: izlemeyi bitir, yeniden indir, başka bir cihazda aç.",
+    "nextStep.download.textGuest": "Buraya tek tıkla dön: izlemeyi bitir veya yeniden indir. Hesap gerekmez.",
+    "nextStep.download.notNow": "Şimdi değil",
+    "nextStep.download.signInTitle": "Kaydedildi. Kütüphane her cihazda olsun",
+    "nextStep.download.signInText": "Şimdilik yalnızca bu tarayıcıda duruyor. Telefonda ve diğer cihazlarda açmak, izlemede kalınan yeri korumak için giriş yap.",
+    "nextStep.download.signIn": "Giriş yap",
+    "nextStep.download.later": "Daha sonra"
 }

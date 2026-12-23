@@ -139,3 +139,27 @@ func TestOwnFilesPageSpeaksTurkishInOneVoice(t *testing.T) {
 		}
 	}
 }
+
+// The next-step cards stand on pages of links and clips too.
+func TestNextStepTextsSayNoTorrent(t *testing.T) {
+	torrent := regexp.MustCompile(`(?i)torrent|торрент|种子`)
+	locales := localeFiles(t)
+	if len(locales) != 12 {
+		t.Fatalf("%d locales, want 12", len(locales))
+	}
+	for lang, msgs := range locales {
+		n := 0
+		for k, v := range msgs {
+			if !strings.HasPrefix(k, "nextStep.") {
+				continue
+			}
+			n++
+			if torrent.MatchString(v) {
+				t.Errorf("%s: %s says torrent: %q", lang, k, v)
+			}
+		}
+		if n != 8 {
+			t.Errorf("%s: %d nextStep.* texts, want 8", lang, n)
+		}
+	}
+}

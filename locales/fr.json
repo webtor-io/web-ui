@@ -2870,5 +2870,13 @@
     "gift.og.imageAlt": "Friends Pass — un cadeau sur webtor.io",
     "gift.signInCard.intro": "Après la connexion, vous reviendrez sur la page du cadeau et l'activerez en un clic. Toutes les options ci-dessous conviennent, aucune carte requise.",
     "sale.banner.text": "{{.Pct}}% de réduction sur votre première année en paiement annuel — jusqu'au {{.Until}}",
-    "sale.banner.dismiss": "Masquer"
+    "sale.banner.dismiss": "Masquer",
+    "nextStep.download.title": "Enregistrer dans votre bibliothèque ?",
+    "nextStep.download.text": "Revenez ici en un clic : finir de regarder, télécharger à nouveau, ouvrir sur un autre appareil.",
+    "nextStep.download.textGuest": "Revenez ici en un clic : finir de regarder ou télécharger à nouveau. Aucun compte nécessaire.",
+    "nextStep.download.notNow": "Pas maintenant",
+    "nextStep.download.signInTitle": "Enregistré. Gardez votre bibliothèque sur tous vos appareils",
+    "nextStep.download.signInText": "Pour l’instant, elle n’existe que dans ce navigateur. Connectez-vous pour l’ouvrir sur votre téléphone et vos autres appareils sans perdre où vous en étiez.",
+    "nextStep.download.signIn": "Connexion",
+    "nextStep.download.later": "Plus tard"
 }

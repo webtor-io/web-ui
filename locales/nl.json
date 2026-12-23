@@ -2845,5 +2845,13 @@
     "gift.og.imageAlt": "Friends Pass — een cadeau op webtor.io",
     "gift.signInCard.intro": "Na het inloggen kom je terug op de cadeaupagina en activeer je het met één klik. Elke optie hieronder werkt, geen kaart nodig.",
     "sale.banner.text": "{{.Pct}}% korting op je eerste jaar bij jaarlijkse betaling — tot {{.Until}}",
-    "sale.banner.dismiss": "Verbergen"
+    "sale.banner.dismiss": "Verbergen",
+    "nextStep.download.title": "Opslaan in je bibliotheek?",
+    "nextStep.download.text": "Met één klik weer hier: verder kijken, opnieuw downloaden, op een ander apparaat openen.",
+    "nextStep.download.textGuest": "Met één klik weer hier: verder kijken of opnieuw downloaden. Geen account nodig.",
+    "nextStep.download.notNow": "Niet nu",
+    "nextStep.download.signInTitle": "Opgeslagen. Neem je bibliotheek mee op al je apparaten",
+    "nextStep.download.signInText": "Nu staat die alleen in deze browser. Log in om haar op je telefoon en andere apparaten te openen en te onthouden waar je gebleven was.",
+    "nextStep.download.signIn": "Inloggen",
+    "nextStep.download.later": "Later"
 }

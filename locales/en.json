@@ -3168,5 +3168,21 @@
     "gift.og.imageAlt": "Friends Pass — a gift on webtor.io",
     "gift.signInCard.intro": "After signing in you'll come back to the gift page and turn it on with one click. Any option below works, no card needed.",
     "sale.banner.text": "Get {{.Pct}}% off your first year when you pay annually — until {{.Until}}",
-    "sale.banner.dismiss": "Hide"
+    "sale.banner.dismiss": "Hide",
+    "@nextStep.download.title": "Card shown after a download starts: asks to save this page's content to the library. Never names a torrent: the page may be of a link or a clip.",
+    "nextStep.download.title": "Save to your library?",
+    "@nextStep.download.text": "Under the title, for a signed-in visitor.",
+    "nextStep.download.text": "Come back here in one click: finish watching, download again, open it on another device.",
+    "@nextStep.download.textGuest": "Under the title, for a visitor without an account, whose library lives in the browser. Do not promise another device.",
+    "nextStep.download.textGuest": "Come back here in one click: finish watching or download again. No account needed.",
+    "@nextStep.download.notNow": "Closes the suggestion.",
+    "nextStep.download.notNow": "Not now",
+    "@nextStep.download.signInTitle": "Shown to a visitor without an account right after saving.",
+    "nextStep.download.signInTitle": "Saved. Have your library on every device",
+    "@nextStep.download.signInText": "\"It\" = the library. \"Your place\" = saved playback positions.",
+    "nextStep.download.signInText": "For now it lives in this browser only. Sign in to open it on your phone and other devices and keep your place in what you watch.",
+    "@nextStep.download.signIn": "Button leading to the sign-in page.",
+    "nextStep.download.signIn": "Sign in",
+    "@nextStep.download.later": "Closes the sign-in suggestion for good; it does not come back later. Keep the usual polite \"later\" wording",
+    "nextStep.download.later": "Later"
 }
