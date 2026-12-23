@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/alicebob/miniredis/v2/server"
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/gin-contrib/sessions"
@@ -550,5 +551,95 @@ func TestGuestControlWritesNothing(t *testing.T) {
 	succeeded(t, e.post("/lib/add", guestLinkID), guestLinkID, "toast.addedToLibrary")
 	if !has(t, g, "sid", guestLinkID) {
 		t.Error("treatment: not saved")
+	}
+}
+
+// A purge (a ban) deletes a torrent's row and leaves the guest key: the page
+// drops such an id, or the nav and the sign-in line would count it for as long
+// as the guest keeps coming. Without a database a missing row says nothing.
+func TestGuestLibraryPageDropsPurgedTorrents(t *testing.T) {
+	ctx := context.Background()
+	setup := func(t *testing.T) (*miniredis.Miniredis, *guestEnv, *guestlib.Store) {
+		t.Helper()
+		mr, _, e := newGuestPage(t)
+		g := e.h.links.Guest
+		if _, err := g.Add(ctx, "sid", guestLinkID); err != nil {
+			t.Fatal(err)
+		}
+		return mr, e, g
+	}
+	count := func(t *testing.T, g *guestlib.Store, want int) {
+		t.Helper()
+		if n, err := g.Count(ctx, "sid"); err != nil || n != want {
+			t.Errorf("count %d, %v, want %d", n, err, want)
+		}
+	}
+	list := func(t *testing.T, e *guestEnv, code int) {
+		t.Helper()
+		w, _ := e.get("/lib/", nil)
+		if w.Code != code || (code == http.StatusOK && !strings.HasPrefix(w.Body.String(), "[n=1]")) {
+			t.Errorf("%d %s, want %d", w.Code, w.Body.String(), code)
+		}
+	}
+
+	t.Run("one of two", func(t *testing.T) {
+		_, e, g := setup(t) // guestLinkID has no row
+		list(t, e, http.StatusOK)
+		count(t, g, 1)
+		if !has(t, g, "sid", guestTorrentID) {
+			t.Error("the saved torrent with a row went")
+		}
+	})
+	t.Run("the only one", func(t *testing.T) {
+		_, e, g := setup(t)
+		if _, err := e.db.Exec(`DELETE FROM torrent_resource`); err != nil {
+			t.Fatal(err)
+		}
+		list(t, e, http.StatusFound)
+		count(t, g, 0)
+	})
+	t.Run("no database", func(t *testing.T) {
+		_, e, g := setup(t)
+		e.h.pg = &cs.PG{}
+		list(t, e, http.StatusFound)
+		count(t, g, 2)
+	})
+	t.Run("a failed removal", func(t *testing.T) {
+		mr, e, g := setup(t)
+		mr.Server().SetPreHook(func(p *server.Peer, cmd string, _ ...string) bool {
+			if cmd != "ZREM" {
+				return false
+			}
+			p.WriteError("down")
+			return true
+		})
+		list(t, e, http.StatusOK)
+		count(t, g, 2)
+	})
+}
+
+// The resource page's button posts with lib/async.js, which follows the
+// redirect with the same headers: the nav asked for with the save carries it.
+func TestGuestAddRendersTheNavWithTheSave(t *testing.T) {
+	_, _, g := guestStore(t)
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", "")
+	r := gin.New()
+	r.Use(sessions.Sessions("session", cookie.NewStore([]byte("test secret"))), func(c *gin.Context) {
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), session.Session{}, &session.Session{ID: "sid"}))
+	}, web.GuestLibraryMiddleware(g, pgtest.CS(t, e.db)))
+	r.POST("/lib/add", e.h.add)
+	r.GET("/:id", func(c *gin.Context) { e.h.tb.Build("library/guest").HTML(http.StatusOK, web.NewContext(c)) })
+	stubView(t, r, e.h, "guest", `{{ define "nav" }}[nav {{ .GuestLibraryCount }}]{{ end }}`)
+	e.r = r
+
+	w := e.post("/lib/add", guestLinkID)
+	succeeded(t, w, guestLinkID, "toast.addedToLibrary")
+	req := httptest.NewRequest(http.MethodGet, w.Header().Get("Location"), nil)
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	req.Header.Set("X-Update-nav", `{{ template "nav" . }}`)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if want := `<template data-async-fragment="nav">[nav 1]</template>`; w.Body.String() != want {
+		t.Errorf("%d %s, want %s", w.Code, w.Body.String(), want)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/library/shared"
 	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -49,6 +50,7 @@ func (s *Handler) guestIndex(c *gin.Context, sid string) {
 			_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to show the guest library"))
 			return
 		}
+		s.dropPurged(ctx, sid, saved, rows)
 	}
 	if len(rows) == 0 {
 		web.RedirectToSignIn(c, "library")
@@ -67,6 +69,25 @@ func (s *Handler) guestIndex(c *gin.Context, sid string) {
 	// A hidden banner does not use up its two full shows.
 	data.Compact = data.Banner && bannerCompact(c)
 	s.tb.Build("library/guest").HTML(http.StatusOK, web.NewContext(c).WithData(data))
+}
+
+// dropPurged removes the saved ids that have no torrent_resource row among
+// rows: a save writes the row before the id, so a missing one means the torrent
+// was purged. Left in the key, it would be counted by the nav and the sign-in
+// line but never listed. A failed removal is left for the next visit.
+func (s *Handler) dropPurged(ctx context.Context, sid string, saved []guestlib.Item, rows []*models.Library) {
+	listed := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		listed[r.ResourceID] = true
+	}
+	for _, it := range saved {
+		if listed[it.ResourceID] {
+			continue
+		}
+		if err := s.links.Guest.Remove(ctx, sid, it.ResourceID); err != nil {
+			log.WithError(err).Warn("failed to drop a purged torrent from the guest library")
+		}
+	}
 }
 
 // guestShownKey counts the banner's full shows in the session; from the third

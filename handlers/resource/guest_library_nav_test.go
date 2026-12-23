@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	proto "github.com/webtor-io/claims-provider/proto"
 
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -74,5 +76,25 @@ func TestNavGuestLibraryAndMergedStrip(t *testing.T) {
 	}
 	if strip := execute(t, tpl, "guest_library/merged", ctx("ru", signedIn, 0, 0)); strings.TrimSpace(strip) != "" {
 		t.Errorf("a strip without a merge:\n%s", strip)
+	}
+}
+
+// The nav's "Library N" comes with a save and is right after a removal: the
+// button's container asks for the nav, as #content does.
+func TestLibraryButtonUpdatesTheNav(t *testing.T) {
+	tpl := resourceTemplates(t)
+	update := regexp.MustCompile(`data-async-update-nav="[^"]*"`)
+	for name, enriched := range map[string]bool{"plain": false, "enriched": true} {
+		gd := intentPage("", false)
+		if enriched {
+			gd.Movie = creditsMovie("tt1")
+		}
+		ctx := pageContext("en", gd)
+		ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
+		out := execute(t, tpl, "main", ctx)
+		want := update.FindString(openTag(t, out, `id="content"`))
+		if got := update.FindString(openTag(t, out, `id="library-button"`)); want == "" || got != want {
+			t.Errorf("%s: #library-button has %q, #content %q", name, got, want)
+		}
 	}
 }
