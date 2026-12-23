@@ -2853,5 +2853,8 @@
     "nextStep.download.signInTitle": "Kaydedildi. Kütüphane her cihazda olsun",
     "nextStep.download.signInText": "Şimdilik yalnızca bu tarayıcıda duruyor. Telefonda ve diğer cihazlarda açmak, izlemede kalınan yeri korumak için giriş yap.",
     "nextStep.download.signIn": "Giriş yap",
-    "nextStep.download.later": "Daha sonra"
+    "nextStep.download.later": "Daha sonra",
+    "nextStep.videoEnd.text": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir.",
+    "nextStep.videoEnd.textGuest": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir. Hesap gerekmez.",
+    "nextStep.videoEnd.replay": "Tekrar izle"
 }

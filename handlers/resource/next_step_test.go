@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	ra "github.com/webtor-io/rest-api/services"
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
@@ -106,18 +108,6 @@ func TestAfterDownloadCard(t *testing.T) {
 		said, _, _ := strings.Cut(card, `<div id="next-step-download"`)
 		has(name, said, `<p class="sr-only" role="status" data-next-step-announce></p>`)
 	}
-	signInLink := func(name, card string) {
-		t.Helper()
-		a := tag(name, card, `<a [^>]*href="[^"]*/login[^"]*"[^>]*>`)
-		l, err := url.Parse(html.UnescapeString(regexp.MustCompile(`href="([^"]*)"`).FindStringSubmatch(a)[1]))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if l.Path != "/ru/login" || l.Query().Get("from") != "library" || l.Query().Get("return-url") != "/ru/"+intentHash {
-			t.Errorf("%s: %s", name, l)
-		}
-	}
-
 	page, card := render(guest, nextstep.ArmTreatment, &save)
 	treatment("guest save", page, card, "save", "save", "not-now", "sign-in", "later")
 	has("guest save", card, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
@@ -125,7 +115,7 @@ func TestAfterDownloadCard(t *testing.T) {
 	hasNot("guest save", card, "_csrf", text("nextStep.download.text")+"<")
 	second := tag("guest save", card, `<div data-step="sign-in"[^>]*>`)
 	has("guest save: sign-in", second, ` hidden`, `data-dismiss-key="next-step-download-sign-in-dismissed"`)
-	signInLink("guest save", card)
+	libraryLogin(t, "guest save", card)
 	asyncLinks(t, "guest save", card, 1)
 
 	page, card = render(member, nextstep.ArmTreatment, &save, stremio)
@@ -145,7 +135,7 @@ func TestAfterDownloadCard(t *testing.T) {
 	treatment("guest sign-in", page, card, "sign-in", "sign-in", "later")
 	hasNot("guest sign-in", tag("guest sign-in", card, `<div data-step="sign-in"[^>]*>`), "hidden")
 	hasNot("guest sign-in", card, "/lib/add")
-	signInLink("guest sign-in", card)
+	libraryLogin(t, "guest sign-in", card)
 
 	// The control group: the same data, the same step counted, nothing drawn.
 	page, card = render(guest, nextstep.ArmControl, &save)
@@ -178,4 +168,162 @@ func TestAfterDownloadCard(t *testing.T) {
 			t.Errorf("%s: the script is not the card's last child:\n%s", arm, out)
 		}
 	}
+}
+
+// libraryLogin: the card's sign-in leads to the library's login and back to
+// the page.
+func libraryLogin(t *testing.T, name, card string) {
+	t.Helper()
+	m := regexp.MustCompile(`<a [^>]*href="([^"]*/login[^"]*)"`).FindStringSubmatch(card)
+	if m == nil {
+		t.Fatalf("%s: no sign-in link:\n%s", name, card)
+	}
+	l, err := url.Parse(html.UnescapeString(m[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Path != "/ru/login" || l.Query().Get("from") != "library" || l.Query().Get("return-url") != "/ru/"+intentHash {
+		t.Errorf("%s: %s", name, l)
+	}
+}
+
+// The end of a film or of a last episode: the file card says which, and
+// carries the card the player is to draw over the picture, save or sign-in
+// next to Watch again. The control group gets the attribute and no card.
+func TestEndCardForAFilm(t *testing.T) {
+	tpl := resourceTemplates(t)
+	tr := intentFuncs(t)["t"].(func(string, string) string)
+	text := func(key string) string { return template.HTMLEscapeString(tr("ru", key)) }
+
+	guest, member := &auth.User{}, signedIn
+	save := &onboarding.Step{Key: onboarding.StepSave}
+	signIn := &onboarding.Step{Key: onboarding.StepSignIn}
+
+	render := func(u *auth.User, arm string, step *onboarding.Step, edit func(*GetData)) string {
+		gd := intentPage("", false)
+		gd.NextVideoEnd = onboarding.NextSteps{Main: step}
+		if edit != nil {
+			edit(gd)
+		}
+		ctx := pageContext("ru", gd)
+		ctx.User, ctx.Arm, ctx.Path = u, arm, "/"+intentHash
+		out := execute(t, tpl, "file", ctx)
+		if strings.Contains(out, text("onboarding.whatsNext")) {
+			t.Errorf("the card has a heading of its own:\n%s", out)
+		}
+		return out
+	}
+	endKind := func(name, out, want string) {
+		t.Helper()
+		root := regexp.MustCompile(`<div class="group/card[^>]*>`).FindString(out)
+		got := ""
+		if m := regexp.MustCompile(` data-end-kind="([^"]*)"`).FindStringSubmatch(root); m != nil {
+			got = m[1]
+		}
+		if got != want {
+			t.Errorf("%s: end kind %q, want %q: %s", name, got, want, root)
+		}
+	}
+	// card is the one template that opens with tag; every element of it that
+	// does something names the event, the kind of end and its action.
+	card := func(name, out, tag, kind string, actions ...string) string {
+		t.Helper()
+		if n := strings.Count(out, tag); n != 1 {
+			t.Fatalf("%s: %d of %s:\n%s", name, n, tag, out)
+		}
+		c := between(out, tag, "</template>")
+		var got []string
+		for _, el := range regexp.MustCompile(`<(a|button) [^>]*>`).FindAllString(c, -1) {
+			m := regexp.MustCompile(`data-umami-event="demo-end" data-umami-event-kind="` + kind + `" data-umami-event-action="([^"]*)"`).FindStringSubmatch(el)
+			if m == nil {
+				t.Errorf("%s: no demo-end event of kind %s on %s", name, kind, el)
+				continue
+			}
+			got = append(got, m[1])
+		}
+		if !slices.Equal(got, actions) {
+			t.Errorf("%s: actions %v, want %v", name, got, actions)
+		}
+		for _, never := range []string{"data-dismiss-key", "data-hint", "_csrf"} {
+			if strings.Contains(c, never) {
+				t.Errorf("%s: has %q:\n%s", name, never, c)
+			}
+		}
+		if !strings.Contains(c, "data-demo-replay") {
+			t.Errorf("%s: no Watch again:\n%s", name, c)
+		}
+		return c
+	}
+	has := func(name, s string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s: no %q:\n%s", name, w, s)
+			}
+		}
+	}
+	hasNot := func(name, s string, not ...string) {
+		t.Helper()
+		for _, w := range not {
+			if strings.Contains(s, w) {
+				t.Errorf("%s: has %q:\n%s", name, w, s)
+			}
+		}
+	}
+	signInCard := func(name, out, tag string) {
+		t.Helper()
+		c := card(name, out, tag, "film", "sign-in", "replay")
+		has(name, c, text("nextStep.download.signInTitle"), text("nextStep.download.signInText"), text("nextStep.videoEnd.replay"))
+		hasNot(name, c, "<form", "/lib/add")
+		libraryLogin(t, name, c)
+		asyncLinks(t, name, c, 1)
+	}
+
+	out := render(guest, nextstep.ArmTreatment, save, nil)
+	endKind("guest save", out, "film")
+	c := card("guest save", out, `<template data-demo-end data-step="save">`, "film", "save", "replay")
+	has("guest save", c, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `data-async-push-state="false"`,
+		`name="resource_id" value="`+intentHash+`"`, text("nextStep.download.title"), text("nextStep.videoEnd.textGuest"),
+		text("guestLibrary.banner.compact"), text("nextStep.videoEnd.replay"))
+	signInCard("guest save: sign-in", out, `<template data-demo-end-sign-in>`)
+
+	out = render(member, nextstep.ArmTreatment, save, nil)
+	endKind("member save", out, "film")
+	c = card("member save", out, `<template data-demo-end data-step="save">`, "film", "save", "replay")
+	has("member save", c, `action="/ru/lib/add"`, text("nextStep.videoEnd.text"))
+	hasNot("member save", out, "data-demo-end-sign-in", text("guestLibrary.banner.compact"), text("nextStep.videoEnd.textGuest"))
+
+	out = render(guest, nextstep.ArmTreatment, signIn, nil)
+	signInCard("guest sign-in", out, `<template data-demo-end data-step="sign-in">`)
+	hasNot("guest sign-in", out, "data-demo-end-sign-in", `data-step="save"`)
+
+	for name, out := range map[string]string{
+		"no step":    render(guest, nextstep.ArmTreatment, nil, nil),
+		"other step": render(member, nextstep.ArmTreatment, &onboarding.Step{Key: onboarding.StepStremio}, nil),
+		"control":    render(guest, nextstep.ArmControl, save, nil),
+	} {
+		endKind(name, out, "film")
+		hasNot(name, out, "data-demo-end")
+	}
+
+	// Sample.mp4 as one of two episodes of a series.
+	series := func(sample, other int16) func(*GetData) {
+		return func(gd *GetData) {
+			season, path, rest := int16(1), gd.Item.PathStr, "/Sample/Other.mp4"
+			gd.Series = &models.Series{Episodes: []*models.Episode{
+				{Season: &season, Episode: &sample, Path: &path},
+				{Season: &season, Episode: &other, Path: &rest},
+			}}
+		}
+	}
+	out = render(guest, nextstep.ArmTreatment, save, series(1, 2))
+	endKind("episode", out, "episode")
+	hasNot("episode", out, "data-demo-end")
+	out = render(guest, nextstep.ArmTreatment, save, series(2, 1))
+	endKind("last episode", out, "last-episode")
+	card("last episode", out, `<template data-demo-end data-step="save">`, "last-episode", "save", "replay")
+
+	out = render(guest, nextstep.ArmTreatment, save, func(gd *GetData) { gd.Item.MediaFormat = ra.Audio })
+	endKind("audio", out, "")
+	hasNot("audio", out, "data-demo-end")
 }

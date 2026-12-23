@@ -2970,7 +2970,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
        25. PLAYER: THE PAGE'S CARDS INSIDE THE PLAYER
        ========================================================= -->
   <div class="uikit-section" id="player-page-cards">
-    <h2>25. Player: the page's cards (slow start, demo end)</h2>
+    <h2>25. Player: the page's cards (slow start, demo end, film end)</h2>
     <p class="desc">
       Cards the resource page renders for its player: <code>&lt;template data-slow-start&gt;</code> and
       <code>&lt;template data-demo-end&gt;</code> in <code>templates/partials/file.html</code>, found by
@@ -3052,6 +3052,29 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       button is at least 44 px tall, and the demo card's gap is 6 px, which keeps its ghosts' words the resume prompt's
       18 px under the primary. In iPhone fullscreen (the system player, nothing of the page over it) the demo's end and
       the slow start take the viewer out of it when they come. <code>docs/player.md</code>.
+    </div>
+    <div class="uikit-card" style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center;background:#0b0b10;padding:20px;color:#fff;text-align:center">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;max-width:300px">
+        <p style="font-size:14px;line-height:1.35;font-weight:600;color:rgba(255,255,255,0.85)">Save to your library?</p>
+        <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">It stays in your library, easy to find and watch again. No account needed.</p>
+        <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">Until you sign in, this library lives only in this browser and can disappear.</p>
+        <button type="button" style="border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Add to library</button>
+        <button type="button" style="padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none;font-family:inherit">Watch again</button>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;max-width:300px">
+        <p style="font-size:14px;line-height:1.35;font-weight:600;color:rgba(255,255,255,0.85)">Saved. Have your library on every device</p>
+        <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">For now it lives in this browser only. Sign in to open it on your phone and other devices and keep your place in what you watch.</p>
+        <a style="border-radius:8px;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);padding:12px 24px;font-size:14px;font-weight:600">Sign in</a>
+        <button type="button" style="padding:8px 16px;font-size:13px;color:rgba(255,255,255,0.5);background:transparent;border:none;font-family:inherit">Watch again</button>
+      </div>
+    </div>
+    <div class="uikit-label">template[data-demo-end][data-step=save|sign-in] &middot; template[data-demo-end-sign-in] &gt; p.wt-page-card-text + (form &gt;) .wt-resume-btn--primary + .wt-page-card-row &gt; button.wt-resume-btn--ghost[data-demo-replay]</div>
+    <div class="uikit-rule">
+      <strong>Film end</strong> (a video that is a film or a last episode, not a demo; not for the control group): in the
+      demo end's place and style. Save next to &ldquo;Watch again&rdquo;, a guest told the library lives in this browser;
+      a guest also gets <code>data-demo-end-sign-in</code>, the sign-in for once the save went through, and gets it at
+      once (<code>data-step="sign-in"</code>) where nothing is left to save. No &ldquo;Later&rdquo;. Umami
+      <code>demo-end</code> with <code>kind</code> film / last-episode and <code>action</code> save / replay / sign-in.
     </div>
   </div>
 

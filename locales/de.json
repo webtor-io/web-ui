@@ -2853,5 +2853,8 @@
     "nextStep.download.signInTitle": "Gespeichert. Hol dir deine Bibliothek auf alle Geräte",
     "nextStep.download.signInText": "Bisher liegt sie nur in diesem Browser. Melde dich an, öffne sie auf dem Smartphone und anderen Geräten und behalte die Stelle, an der du beim Schauen warst.",
     "nextStep.download.signIn": "Anmelden",
-    "nextStep.download.later": "Später"
+    "nextStep.download.later": "Später",
+    "nextStep.videoEnd.text": "Es bleibt in deiner Bibliothek: leicht wiederzufinden und noch einmal anzusehen.",
+    "nextStep.videoEnd.textGuest": "Es bleibt in deiner Bibliothek: leicht wiederzufinden und noch einmal anzusehen. Kein Konto nötig.",
+    "nextStep.videoEnd.replay": "Nochmal ansehen"
 }

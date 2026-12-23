@@ -2943,5 +2943,8 @@
     "nextStep.download.signInTitle": "Сохранено. Пусть библиотека будет на всех устройствах",
     "nextStep.download.signInText": "Сейчас она живёт только в этом браузере. Войдите — и откроете её на телефоне и других устройствах, а место, где остановились, не потеряется.",
     "nextStep.download.signIn": "Войти",
-    "nextStep.download.later": "Позже"
+    "nextStep.download.later": "Позже",
+    "nextStep.videoEnd.text": "Останется в библиотеке: легко найти и пересмотреть.",
+    "nextStep.videoEnd.textGuest": "Останется в библиотеке: легко найти и пересмотреть. Аккаунт не нужен.",
+    "nextStep.videoEnd.replay": "Посмотреть ещё раз"
 }

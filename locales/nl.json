@@ -2853,5 +2853,8 @@
     "nextStep.download.signInTitle": "Opgeslagen. Neem je bibliotheek mee op al je apparaten",
     "nextStep.download.signInText": "Nu staat die alleen in deze browser. Log in om die op je telefoon en andere apparaten te openen en verder te gaan waar je gebleven was.",
     "nextStep.download.signIn": "Inloggen",
-    "nextStep.download.later": "Later"
+    "nextStep.download.later": "Later",
+    "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
+    "nextStep.videoEnd.textGuest": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken. Geen account nodig.",
+    "nextStep.videoEnd.replay": "Opnieuw bekijken"
 }

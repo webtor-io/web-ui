@@ -383,7 +383,11 @@ fixtures say `example.org`.
   controls stay usable over it, the top bar (title, share) is hidden under
   it (`docs/player.md`). Until 2026-12-12 it was a row of buttons
   under the player (`lib/demoEnd.js`, removed). Umami `demo-end` with
-  `action` `own-link` / `replay` / `sign-in`. Its links are async
+  `kind` `demo` and `action` `own-link` / `replay` / `sign-in`. The file
+  card's root says how its file ends (`data-end-kind`: `demo`, `film`,
+  `episode`, `last-episode`); at a film's or a last episode's end the same
+  `<template data-demo-end>` can hold a save or sign-in card instead
+  (`docs/uikit.html`, "the page's cards"). Its links are async
   navigations of main, as the page's are: the player binds the card it draws
   (`docs/player.md`, "The cards' links are async navigations").
 - **Umami.** `try-demo` on the item chosen, with `kind` and, for a post,

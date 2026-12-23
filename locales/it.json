@@ -2878,5 +2878,8 @@
     "nextStep.download.signInTitle": "Salvato. Porta la libreria su tutti i tuoi dispositivi",
     "nextStep.download.signInText": "Per ora è solo in questo browser. Accedi per aprirla sul telefono e su altri dispositivi senza perdere il punto di visione.",
     "nextStep.download.signIn": "Accedi",
-    "nextStep.download.later": "Più tardi"
+    "nextStep.download.later": "Più tardi",
+    "nextStep.videoEnd.text": "Resta nella tua libreria: facile da ritrovare e rivedere.",
+    "nextStep.videoEnd.textGuest": "Resta nella tua libreria: facile da ritrovare e rivedere. Non serve un account.",
+    "nextStep.videoEnd.replay": "Guarda di nuovo"
 }

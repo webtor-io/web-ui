@@ -2808,5 +2808,8 @@
     "nextStep.download.signInTitle": "已保存。让媒体库出现在你的所有设备上",
     "nextStep.download.signInText": "目前它只保存在此浏览器中。登录后即可在手机和其他设备上打开，观看进度也不会丢失。",
     "nextStep.download.signIn": "登录",
-    "nextStep.download.later": "稍后"
+    "nextStep.download.later": "稍后",
+    "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
+    "nextStep.videoEnd.textGuest": "它会保留在媒体库中，方便查找和重看。无需账号。",
+    "nextStep.videoEnd.replay": "再看一遍"
 }

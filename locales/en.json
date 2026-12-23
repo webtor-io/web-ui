@@ -3184,5 +3184,11 @@
     "@nextStep.download.signIn": "Button leading to the sign-in page.",
     "nextStep.download.signIn": "Sign in",
     "@nextStep.download.later": "Closes the sign-in suggestion for good; it does not come back later. Keep the usual polite \"later\" wording",
-    "nextStep.download.later": "Later"
+    "nextStep.download.later": "Later",
+    "@nextStep.videoEnd.text": "End of a film, under \"Save to your library?\": why save. \"It\" is the video, link or file set on the page; do not name its type",
+    "nextStep.videoEnd.text": "It stays in your library, easy to find and watch again.",
+    "@nextStep.videoEnd.textGuest": "The same for a visitor without an account",
+    "nextStep.videoEnd.textGuest": "It stays in your library, easy to find and watch again. No account needed.",
+    "@nextStep.videoEnd.replay": "Button next to it: play the video again from the start",
+    "nextStep.videoEnd.replay": "Watch again"
 }
