@@ -11,13 +11,14 @@ import { notePress } from './stickyStatus.js';
 const block = (step, arm, body = '', attrs = '') => `<div data-step="${step}" data-umami-impression="next-step-shown" data-umami-impression-step="${step}"
     data-umami-impression-surface="download" data-umami-impression-arm="${arm}" data-impression-scope="visit"${attrs}>${body}</div>`;
 const dismiss = '<button type="button" data-hint-dismiss>No</button>';
+const addForm = '<form method="post" action="/en/lib/add" data-async-target="#library-button"><button type="submit">Add to library</button></form>';
 function markup(main, guest, arm) {
     if (arm === 'control') return `<div id="next-step-download" hidden>${block(main, arm)}</div>`;
     const second = main === 'save' && guest
         ? block('sign-in', arm, `<h2>Saved. Everywhere?</h2><a href="/login">Sign in</a>${dismiss}`, ' data-dismiss-key="next-step-download-sign-in-dismissed" hidden') : '';
     return `<p class="sr-only" role="status" data-next-step-announce></p>
         <div id="next-step-download" data-hint="next-step" data-dismiss-key="next-step-download-${main}-dismissed" hidden>
-            ${block(main, arm, `<h2>The ${main} step</h2>${dismiss}`)}${second}
+            ${block(main, arm, `<h2>The ${main} step</h2>${main === 'save' ? addForm : ''}${dismiss}`)}${second}
         </div>`;
 }
 const libraryForm = (path) => (path ? `<form method="post" action="${path}" data-async-target="#library-button"></form>` : '');
@@ -123,8 +124,22 @@ test('a sign-in or Stremio card does not wait for the library button', (t) => {
         const p = page(t, { main, guest, lib: '' });
         p.download();
         assert.deepEqual(p.visible(), [main]);
+        // Nor does it end with a save: in the library since before the download.
+        p.library('/en/lib/remove');
+        assert.deepEqual(p.visible(), [main]);
         assert.deepEqual(p.calls, [shown(main)]);
     }
+});
+
+test('no "Saved" over a torrent that was taken out of the library since', (t) => {
+    const p = page(t, { main: 'sign-in', lib: '/en/lib/remove' });
+    p.library('/en/lib/add');
+    p.download();
+    assert.deepEqual(p.visible(), []);
+    assert.deepEqual(p.calls, []);
+    p.library('/en/lib/remove');
+    p.download();
+    assert.deepEqual(p.visible(), ['sign-in'], 'saved again: true again');
 });
 
 test('a dismissed card does not come back', (t) => {
@@ -179,6 +194,27 @@ test('saving closes the card of a signed-in visitor, or of a guest who said Late
     }
 });
 
+test('a save closes a card that was refused in another tab meanwhile', (t) => {
+    const p = page(t);
+    p.download();
+    p.win.localStorage.setItem('next-step-download-save-dismissed', '1');
+    p.library('/en/lib/remove');
+    assert.deepEqual(p.visible(), [], 'no second step in sight and uncounted');
+    assert.deepEqual(p.calls, [shown('save'), DONE]);
+});
+
+test('the focus of the pressed button goes on to the sign-in link', (t) => {
+    const p = page(t);
+    p.download();
+    const link = p.step('sign-in').querySelector('a');
+    const opts = [];
+    link.focus = (o) => { opts.push(o); p.win.HTMLElement.prototype.focus.call(link, o); };
+    p.step('save').querySelector('button[type="submit"]').focus();
+    p.library('/en/lib/remove');
+    assert.equal(p.doc.activeElement, link);
+    assert.deepEqual(opts, [{ preventScroll: true }]);
+});
+
 test('Not now and Later close for good', (t) => {
     const p = page(t);
     p.download();
@@ -197,8 +233,9 @@ test('Not now and Later close for good', (t) => {
     assert.equal(later.storage.localStorage.getItem('next-step-download-save-dismissed'), null, 'the save step was not refused');
 
     // A main step has no key of its own: the card's is the nearest.
-    const main = page(t, { main: 'sign-in' });
+    const main = page(t, { main: 'sign-in', lib: '/en/lib/remove' });
     main.download();
+    assert.deepEqual(main.visible(), ['sign-in']);
     main.press('sign-in');
     assert.deepEqual(main.visible(), []);
     main.download();

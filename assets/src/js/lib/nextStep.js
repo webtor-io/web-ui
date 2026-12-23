@@ -43,12 +43,19 @@ export function initNextStep(card) {
         withdrawHint(card);
     };
 
+    // The library button may have been used since the server chose the step:
+    // nothing is left to save, or the sign-in step's "Saved" is not true any
+    // more. Other steps do not depend on it.
+    const outdated = () => {
+        const { step } = main.dataset;
+        return (step === 'save' && !libraryAddOffered(doc)) || (step === 'sign-in' && libraryAddOffered(doc));
+    };
     // On the document: a job draws the link, long after the page. Capture, as
     // the status block listens (app/resource/status.js). The click itself is
     // left alone.
     const onClick = (e) => {
         if (!card.hidden || !e.target.closest?.('a[data-transfer-download]')) return;
-        if (!control && main.dataset.step === 'save' && !libraryAddOffered(doc)) return;
+        if (!control && outdated()) return;
         if (!show(main) || control) return;
         // The card is above the file, maybe above the screen. The last press
         // reveal() knows of started the job, and a wheel over the job's log
@@ -62,7 +69,13 @@ export function initNextStep(card) {
         if (control || !card.isConnected || card.hidden || main.hidden) return;
         if (main.dataset.step !== 'save' || !librarySaved(doc)) return;
         win.umami?.track('next-step-done', { step: 'save', surface: 'download', arm: win._nxArm });
-        if (!signIn || isDismissed(signIn) || !show(signIn)) close();
+        const focused = main.contains(doc.activeElement);
+        if (!signIn || isDismissed(signIn) || !show(signIn)) {
+            close();
+            return;
+        }
+        // The pressed button is hidden now, and would leave the focus nowhere.
+        if (focused) signIn.querySelector('a').focus({ preventScroll: true });
     };
     const onDismiss = (e) => {
         const button = e.target.closest('[data-hint-dismiss]');

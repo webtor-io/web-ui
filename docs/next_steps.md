@@ -127,7 +127,7 @@ main step there is no card.
 | main step | who | shown at a download, unless closed before |
 |---|---|---|
 | `save` | anyone whose library does not have the page's torrent | only while the library button still has its "add" form: it may have been used since the page was drawn |
-| `sign-in` | a guest with nothing to save here | always |
+| `sign-in` | a guest with nothing to save here | not while the library button has its "add" form: the step begins with "Saved", and the torrent has been taken out of the library since |
 | `stremio` | a paying member who has not connected it, with nothing to save | always |
 
 **Two steps for a guest.** Once the save went through, the card moves on to
@@ -149,10 +149,11 @@ guest who has said it sees the card close after the save. Where storage is
 blocked, the card stays closed until the next download.
 
 **On screen.** The card may stand above what the person sees, so it is brought
-into view, unless it is there already. The focus stays where it was; the step's
+into view, unless it is there already. The focus does not move to it; the step's
 title is said by a live region next to the card (`[data-next-step-announce]`,
 there and empty from the start), half a second later, when the download dialog
-has closed.
+has closed. Only when a save hides the button that has the focus does the focus
+go on, to the sign-in link. A card that closes sends it nowhere.
 
 **In control** there is no card. `Next` is asked all the same, and the page
 carries an empty marker with the main step's name; a download only counts it, as

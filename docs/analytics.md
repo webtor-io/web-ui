@@ -531,9 +531,9 @@ The card after a download (`docs/next_steps.md`, "After a download").
 | `next-step-click` | `step`, `surface`, `arm`, `action` (`save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
 | `next-step-done` | `step` = `save`, `surface` = `download`, `arm` | the page's torrent got into the library while the card stood on its save step (treatment only) |
 
-`surface` is `download`. `step` is `save`, `sign-in` or `stremio`. Only the main
-step has an impression: the quiet links under it send a click with their own
-`step` and nothing when shown.
+`surface` is `download`. `step` is `save`, `sign-in` or `stremio`. The quiet
+links under the main step have no impression: they send a click, with a `step`
+of their own.
 
 `next-step-done` is about the library and not about the card's button: a save
 with the page's own "Add to library" while the card is up counts too. A save
@@ -545,8 +545,9 @@ of a member with collections may open its menu by itself: that is not a click.
 The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
 and `next-step-shown` does not compare the arms: control sends it for the main
 step at any download, treatment only where the card did come up (not once it was
-closed for good, nor when the torrent was saved after the page was drawn), and
-once more when a guest's save moves the card on to `sign-in`.
+closed for good, nor when the step no longer held: the torrent was saved, or
+taken out of the library, after the page was drawn), and once more when a
+guest's save moves the card on to `sign-in`.
 
 ### Denominators
 
