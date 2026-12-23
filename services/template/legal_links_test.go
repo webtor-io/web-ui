@@ -22,6 +22,7 @@ func renderLegalWith(t *testing.T, file string, links, linkVault bool) string {
 			"linksEnabled":     func() bool { return links },
 			"linkVaultEnabled": func() bool { return linkVault },
 			"domain":           func() string { return "https://example.org" },
+			"guestLibraryOn":   func() bool { return false },
 		}).
 		ParseFiles("../../templates/views/legal/" + file)
 	if err != nil {
