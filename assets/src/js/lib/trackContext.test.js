@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {computeFirstTouch, eventDefaults, firstTouch} from './trackContext.js';
+import {computeFirstTouch, eventDefaults, firstTouch, sessionData} from './trackContext.js';
 
 const now = new Date('2026-09-24T10:00:00Z');
 const ft = (href, referrer) => computeFirstTouch(href, referrer, now);
@@ -81,4 +81,23 @@ test('broken or missing storage never breaks the page', () => {
     assert.equal(firstTouch(junk, now).ft_source, 'bing.com');
     const empty = fakeWindow('https://webtor.io/', 'https://www.bing.com/', new Map([['webtor.first_touch', '{}']]));
     assert.equal(firstTouch(empty, now).ft_source, 'bing.com');
+});
+
+test('the bucket rides with the first touch, when the browser has one', () => {
+    for (const b of [0, 7, 99]) {
+        const w = fakeWindow('https://webtor.io/torrent-player', 'https://www.google.com/');
+        w._nxBucket = b;
+        const d = sessionData(w, now);
+        assert.equal(d.nx_bucket, b);
+        assert.equal(d.ft_source, 'google.com');
+    }
+    for (const b of [-1, undefined, '7', NaN, 1.5]) {
+        const w = fakeWindow('https://webtor.io/', '');
+        w._nxBucket = b;
+        assert.equal('nx_bucket' in sessionData(w, now), false, String(b));
+    }
+    const blocked = fakeWindow('https://webtor.io/', '');
+    blocked.localStorage.getItem = () => { throw new Error('blocked'); };
+    blocked._nxBucket = 3;
+    assert.deepEqual(sessionData(blocked, now), {nx_bucket: 3});
 });

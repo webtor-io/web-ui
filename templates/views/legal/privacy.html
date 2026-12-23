@@ -4,7 +4,7 @@
   <div class="max-w-[900px] mx-auto">
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-4">Privacy Policy</h1>
 
-    <p class="text-sm text-w-muted mb-8">Last updated: December 13, 2026</p>
+    <p class="text-sm text-w-muted mb-8">Last updated: December 22, 2026</p>
 
     <p class="text-[1.05rem] text-w-sub leading-relaxed mb-8">Webtor ("we," "our," or "us") values your privacy. This Privacy Policy explains how we handle your personal information when you use our service.</p>
 
@@ -21,9 +21,10 @@
     <ul class="list-disc list-inside text-[1.05rem] text-w-sub leading-relaxed mb-4 space-y-1 pl-2">
       <li><span class="font-semibold">Email address</span> — collected when you sign in with Google, Patreon, or via magic-link. Used solely for authentication and subscription-related communication.</li>
       <li><span class="font-semibold">Personal library</span> — content you save to your account, including its metadata (titles, file lists), and the collections you sort it into, with the names you give them. You control what is added and removed.</li>
-      {{- /* The AI clause only where a provider key is configured: without one the
-           enrichment has no provider to send a path to (aiProvider, as in §3). */}}
-      <li><span class="font-semibold">Uploaded files</span> — files and folders you upload, with their names and sizes, linked to your account. Only your account can open their page (see &sect;11 of our <a href="/legal/tos" class="font-medium text-w-text underline decoration-current/30 underline-offset-2 transition-all duration-200 hover:text-w-pinkL hover:decoration-w-pinkL hover:decoration-2" data-async-target="main">Terms of Service</a> for links you give to others). We store them, make preview pictures from them and serve them back to you; the files and their names may be checked for content our Terms prohibit. As with torrents, we process the file names to recognize the film or series and whether it is adult content: the titles we read from the file and folder names are looked up in external film databases{{ if aiProvider }}; when they do not recognize them, the file's path (folder and file names) may be sent, without your account identifier, to our AI provider{{ end }}.</li>
+      {{- /* The AI sentence only where a provider key is configured: without one the
+           enrichment has no provider to send a path to (aiProvider, as in §3).
+           What may be sent: enrich.aiAllowed. */}}
+      <li><span class="font-semibold">Uploaded files</span> — files and folders you upload, with their names and sizes, linked to your account. Only your account can open their page (see &sect;11 of our <a href="/legal/tos" class="font-medium text-w-text underline decoration-current/30 underline-offset-2 transition-all duration-200 hover:text-w-pinkL hover:decoration-w-pinkL hover:decoration-2" data-async-target="main">Terms of Service</a> for links you give to others). We store them, make preview pictures from them and serve them back to you; the files and their names may be checked for content our Terms prohibit. As with torrents, we process the file names to recognize the film or series and whether it is adult content: the titles we read from the file and folder names are looked up in external film databases{{ if aiProvider }}. For public torrents{{ if linksEnabled }} and links you add{{ end }} only, the file's path (folder and file names) may also be sent, without your account identifier, to our AI provider to identify the title or check the match; the paths of your uploads and of private torrents are not sent{{ end }}.</li>
       <li><span class="font-semibold">Watch and rating history</span> — when you mark movies or series as watched or rate them, we store a reference to the film identifier (e.g. IMDB id), your rating signal, and the watch timestamp.</li>
       <li><span class="font-semibold">AI recommendation queries</span> — when you use the AI Discover feature, we process the text you type to generate personalized suggestions and to enforce daily usage limits.</li>
       <li><span class="font-semibold">Integrations</span> — Stremio addon URLs, Torznab indexer URLs (Jackett, Prowlarr and similar) and their API keys, WebDAV and S3 credentials, embed domains, and streaming-backend API keys you choose to configure on your profile.</li>

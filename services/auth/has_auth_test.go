@@ -94,7 +94,7 @@ func TestHasAuthRedirectsBrowsersButNotAPIClients(t *testing.T) {
 		"browser navigation": {
 			headers:      map[string]string{"Accept": "text/html,application/xhtml+xml", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login?return-url=%2Fguarded",
+			wantLocation: "/login?from=protected&return-url=%2Fguarded",
 		},
 		"xhr": {
 			headers:  map[string]string{"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
@@ -132,13 +132,13 @@ func TestHasAuthRedirectsBrowsersButNotAPIClients(t *testing.T) {
 			path:         "//evil.com/x",
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login",
+			wantLocation: "/login?from=protected",
 		},
 		"triple-slash path is not echoed back as return-url": {
 			path:         "///evil.com",
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login",
+			wantLocation: "/login?from=protected",
 		},
 		// WHATWG URL parsing normalizes a leading backslash to a forward
 		// slash for special schemes when a browser resolves an href, so
@@ -149,13 +149,13 @@ func TestHasAuthRedirectsBrowsersButNotAPIClients(t *testing.T) {
 			path:         `/\evil.com/x`,
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login",
+			wantLocation: "/login?from=protected",
 		},
 		"double-backslash-led path is not echoed back as return-url": {
 			path:         `/\evil.com`,
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login",
+			wantLocation: "/login?from=protected",
 		},
 		// Browsers strip ASCII control characters while parsing a URL, so a
 		// path carrying a raw control byte collapses to something else
@@ -168,26 +168,26 @@ func TestHasAuthRedirectsBrowsersButNotAPIClients(t *testing.T) {
 			path:         "/ok%09/evil.com", // decodes to "/ok\t/evil.com"
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login",
+			wantLocation: "/login?from=protected",
 		},
 		"path with an embedded newline is not echoed back as return-url": {
 			path:         "/ok%0aevil", // decodes to "/ok\nevil"
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login",
+			wantLocation: "/login?from=protected",
 		},
 		// Legitimate site-relative paths must still round-trip.
 		"plain path round-trips as return-url": {
 			path:         "/profile",
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login?return-url=%2Fprofile",
+			wantLocation: "/login?from=protected&return-url=%2Fprofile",
 		},
 		"unicode path round-trips as return-url": {
 			path:         "/lib/caf%C3%A9", // decodes to "/lib/café"
 			headers:      map[string]string{"Accept": "text/html", "Sec-Fetch-Mode": "navigate"},
 			wantCode:     http.StatusFound,
-			wantLocation: "/login?return-url=%2Flib%2Fcaf%C3%A9",
+			wantLocation: "/login?from=protected&return-url=%2Flib%2Fcaf%C3%A9",
 		},
 	}
 

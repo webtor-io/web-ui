@@ -61,7 +61,7 @@ hideProgress();
 
 if (window._umami) {
     try {
-        const { eventDefaults, firstTouch } = await import('../lib/trackContext');
+        const { eventDefaults, sessionData } = await import('../lib/trackContext');
         const umami = (await import('../lib/umami')).init(window, {
             ...window._umami,
             // Gin session cookie id, rendered in <head> before this script; the
@@ -75,7 +75,7 @@ if (window._umami) {
         // Identify once, before any view-specific script tracks: the first
         // touch goes as session data, not on every event (docs/analytics.md).
         if (window._sessionID) {
-            umami.identify(window._sessionID, firstTouch());
+            umami.identify(window._sessionID, sessionData());
         }
     } catch (e) {
         // Analytics chunk failed to load (stale bundle after deploy, flaky

@@ -321,16 +321,16 @@ func TestPaywallAndTrialLabelsAreBounded(t *testing.T) {
 
 	StremioPaywallVideo("ru", "GET")
 	StremioPaywallVideo("ru", "BREW")
-	TrialShortlink(TrialTargetCheckout, "paywall", "")
-	TrialShortlink(TrialTargetCheckout, "", "")
-	TrialShortlink(TrialTargetCheckout, "spring-sale", "")
-	TrialShortlink(TrialTargetCheckout, "../../etc", "")
+	TrialShortlink(TrialTargetCheckout, "paywall", "", "")
+	TrialShortlink(TrialTargetCheckout, "", "", "")
+	TrialShortlink(TrialTargetCheckout, "spring-sale", "", "")
+	TrialShortlink(TrialTargetCheckout, "../../etc", "", "")
 
 	if got := testutil.ToFloat64(s.paywall.WithLabelValues("ru", "other")); got != 1 {
 		t.Errorf("an unknown method must collapse into other: got %v", got)
 	}
 	for campaign, want := range map[string]float64{"paywall": 1, "none": 1, "other": 2} {
-		if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, campaign, "none")); got != want {
+		if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, campaign, "none", "treatment")); got != want {
 			t.Errorf("campaign %q: got %v, want %v", campaign, got, want)
 		}
 	}
@@ -342,21 +342,21 @@ func TestPaywallAndTrialLabelsAreBounded(t *testing.T) {
 	// name, the rest — "none" typed in by hand included — is "other".
 	s.trial.Reset()
 	for _, from := range offer.TrialFroms {
-		TrialShortlink(TrialTargetCheckout, "", from)
+		TrialShortlink(TrialTargetCheckout, "", from, "")
 	}
 	for _, from := range []string{"reddit", "GRACE", "grace ", "none", "other", "../../etc", strings.Repeat("x", 4096)} {
-		TrialShortlink(TrialTargetCheckout, "", from)
+		TrialShortlink(TrialTargetCheckout, "", from, "")
 	}
-	TrialShortlink(TrialTargetCheckout, "", "")
+	TrialShortlink(TrialTargetCheckout, "", "", "")
 	for _, from := range offer.TrialFroms {
-		if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", from)); got != 1 {
+		if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", from, "treatment")); got != 1 {
 			t.Errorf("from %q: got %v, want 1", from, got)
 		}
 	}
-	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "other")); got != 7 {
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "other", "treatment")); got != 7 {
 		t.Errorf("unknown from values: got %v in other, want 7", got)
 	}
-	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none")); got != 1 {
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "treatment")); got != 1 {
 		t.Errorf("no from: got %v in none, want 1", got)
 	}
 	if got, want := testutil.CollectAndCount(s.trial), len(offer.TrialFroms)+2; got != want {
@@ -377,18 +377,42 @@ func TestTrialSeriesExistBeforeTheFirstClick(t *testing.T) {
 	defer func() { std = old }()
 	froms := append([]string{offer.TrialFromNone}, offer.TrialFroms...)
 	for _, target := range []string{TrialTargetCheckout, TrialTargetDonate} {
-		for _, from := range froms {
-			if !hasSeries(t, reg, "webui_trial_shortlink_total", map[string]string{"target": target, "campaign": "none", "from": from}) {
-				t.Errorf("no series for %s from %s before its first click", target, from)
+		for _, arm := range []string{"control", "treatment"} {
+			for _, from := range froms {
+				if !hasSeries(t, reg, "webui_trial_shortlink_total", map[string]string{"target": target, "campaign": "none", "from": from, "arm": arm}) {
+					t.Errorf("no series for %s from %s (%s) before its first click", target, from, arm)
+				}
 			}
 		}
 	}
-	if got, want := testutil.CollectAndCount(s.trial), 2*len(froms); got != want {
+	if got, want := testutil.CollectAndCount(s.trial), 2*2*len(froms); got != want {
 		t.Errorf("%d series up front, want %d", got, want)
 	}
-	TrialShortlink(TrialTargetCheckout, "", offer.FromPlayerLabel)
-	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", offer.FromPlayerLabel)); got != 1 {
+	TrialShortlink(TrialTargetCheckout, "", offer.FromPlayerLabel, "treatment")
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", offer.FromPlayerLabel, "treatment")); got != 1 {
 		t.Errorf("the first click: %v", got)
+	}
+}
+
+// The arm comes from the server, yet the label is still a closed set.
+func TestTrialArmIsBounded(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := newSet(reg)
+	old := std
+	std = s
+	defer func() { std = old }()
+	s.trial.Reset()
+	for _, a := range []string{"control", "treatment", "", "CONTROL", "x"} {
+		TrialShortlink(TrialTargetCheckout, "", "", a)
+	}
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "control")); got != 1 {
+		t.Errorf("control: %v, want 1", got)
+	}
+	if got := testutil.ToFloat64(s.trial.WithLabelValues(TrialTargetCheckout, "none", "none", "treatment")); got != 4 {
+		t.Errorf("treatment: %v, want 4", got)
+	}
+	if got := testutil.CollectAndCount(s.trial); got != 2 {
+		t.Errorf("%d series, want 2", got)
 	}
 }
 

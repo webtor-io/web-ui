@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 )
 
@@ -85,8 +86,15 @@ func (h *Handler) trial(c *gin.Context) {
 	if u := auth.GetUserFromContext(c); u != nil && u.HasAuth() {
 		f["user_hash"] = auth.LogHash(u.ID)
 	}
+	// Which side of the next-steps split the click came from: the bucket in
+	// the log (only when the browser has one; 0 is a bucket), the arm on the
+	// counter. docs/analytics.md, "Next-steps control group".
+	a := nextstep.FromContext(c.Request.Context())
+	if a.Bucket >= 0 {
+		f["nx_bucket"] = a.Bucket
+	}
 	log.WithFields(f).Info("trial shortlink")
-	metrics.TrialShortlink(target, q.Get("utm_campaign"), from)
+	metrics.TrialShortlink(target, q.Get("utm_campaign"), from, a.Arm)
 
 	if to == "" {
 		c.AbortWithStatus(http.StatusNotFound)
