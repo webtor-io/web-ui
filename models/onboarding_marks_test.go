@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/go-pg/pg/v10"
@@ -16,14 +17,14 @@ func TestMarkOnboardingDoneKeepsTheFirstMark(t *testing.T) {
 	if at := reloadUser(t, db, id).OnboardingDoneAt; at != nil {
 		t.Fatalf("a new account is marked done at %v", at)
 	}
-	if err := MarkOnboardingDone(ctx, db, id); err != nil {
+	if err := MarkOnboardingDone(ctx, db, id, ""); err != nil {
 		t.Fatal(err)
 	}
 	first := reloadUser(t, db, id).OnboardingDoneAt
 	if first == nil {
 		t.Fatal("not marked")
 	}
-	if err := MarkOnboardingDone(ctx, db, id); err != nil {
+	if err := MarkOnboardingDone(ctx, db, id, ""); err != nil {
 		t.Fatal(err)
 	}
 	if at := reloadUser(t, db, id).OnboardingDoneAt; at == nil || !at.Equal(*first) {
@@ -31,6 +32,36 @@ func TestMarkOnboardingDoneKeepsTheFirstMark(t *testing.T) {
 	}
 	if at := reloadUser(t, db, other).OnboardingDoneAt; at != nil {
 		t.Errorf("another account is marked done at %v", at)
+	}
+}
+
+// The mark says nothing is left for the tier it was decided on. A tier written
+// while the page rendered makes it void, and nothing would clear it later.
+func TestMarkOnboardingDoneNeedsTheSameTier(t *testing.T) {
+	db := startTestPostgres(t)
+	ctx := context.Background()
+	for i, c := range []struct {
+		row    any
+		tier   string
+		marked bool
+	}{
+		{"silver", "free", false},
+		{"silver", "", false},
+		{"free", "silver", false},
+		{"silver", "silver", true},
+		{"free", "free", true},
+		{nil, "", true},
+	} {
+		id := createTestUser(t, db, fmt.Sprintf("tier%d@example.com", i))
+		if _, err := db.Exec(`UPDATE "user" SET tier = ? WHERE user_id = ?`, c.row, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := MarkOnboardingDone(ctx, db, id, c.tier); err != nil {
+			t.Errorf("row %v, decided on %q: %v", c.row, c.tier, err)
+		}
+		if got := reloadUser(t, db, id).OnboardingDoneAt != nil; got != c.marked {
+			t.Errorf("row %v, decided on %q: marked %v, want %v", c.row, c.tier, got, c.marked)
+		}
 	}
 }
 
@@ -101,7 +132,7 @@ func TestPaidTierReopensTheChecklist(t *testing.T) {
 	ctx := context.Background()
 	mark := func(id uuid.UUID) {
 		t.Helper()
-		if err := MarkOnboardingDone(ctx, db, id); err != nil {
+		if err := MarkOnboardingDone(ctx, db, id, reloadUser(t, db, id).Tier); err != nil {
 			t.Fatal(err)
 		}
 		if reloadUser(t, db, id).OnboardingDoneAt == nil {

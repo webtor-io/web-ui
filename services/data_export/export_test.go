@@ -125,7 +125,7 @@ func TestExportCarriesTheOnboardingMarks(t *testing.T) {
 			t.Fatal(err)
 		}
 		if marked {
-			if err := models.MarkOnboardingDone(ctx, db, u.UserID); err != nil {
+			if err := models.MarkOnboardingDone(ctx, db, u.UserID, u.Tier); err != nil {
 				t.Fatal(err)
 			}
 		}

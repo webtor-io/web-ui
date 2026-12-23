@@ -350,12 +350,17 @@ func DeleteUser(ctx context.Context, db *pg.DB, userID uuid.UUID) error {
 
 // MarkOnboardingDone stamps onboarding_done_at on an account that has no mark
 // yet. A repeated call, or two renders at once, leave the first mark.
-func MarkOnboardingDone(ctx context.Context, db *pg.DB, userID uuid.UUID) error {
+//
+// tier is the stored tier the decision was made on, "" for none, and the mark
+// holds only for it. If the account has another one by now, nothing is written:
+// UpdateUserTier found no mark to clear, so one written after it would stay.
+func MarkOnboardingDone(ctx context.Context, db *pg.DB, userID uuid.UUID, tier string) error {
 	_, err := db.Model((*User)(nil)).
 		Context(ctx).
 		Set("onboarding_done_at = now()").
 		Where("user_id = ?", userID).
 		Where("onboarding_done_at IS NULL").
+		Where("coalesce(tier, '') = ?", tier).
 		Update()
 	return errors.Wrap(err, "failed to mark onboarding done")
 }

@@ -302,7 +302,7 @@ func TestMarksSkipTheProgressQuery(t *testing.T) {
 	check("shown again, treatment", nextstep.ArmTreatment, true, true, 2)
 	check("settings not read, treatment", nextstep.ArmTreatment, false, false, 2)
 	check("settings not read, control", nextstep.ArmControl, false, true, 3)
-	if err := models.MarkOnboardingDone(ctx, db, id); err != nil {
+	if err := models.MarkOnboardingDone(ctx, db, id, ""); err != nil {
 		t.Fatal(err)
 	}
 	check("done, treatment", nextstep.ArmTreatment, true, false, 3)

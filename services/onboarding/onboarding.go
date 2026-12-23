@@ -104,7 +104,9 @@ func (s *Service) trialDays() int {
 //
 // With the progress read, nil in treatment means nothing is left that this
 // account can do. That is when the done mark is written, once: from the next
-// request on, the middleware sees it and does not call Get.
+// request on, the middleware sees it and does not call Get. The mark is for
+// u.Tier, the stored tier; if that changed meanwhile, the next request decides
+// anew.
 //
 // The tier does not decide visibility. It decides which steps are actionable
 // and which render locked.
@@ -122,7 +124,7 @@ func (s *Service) Get(ctx context.Context, u *auth.User, d *claims.Data, arm str
 	}
 	cl := build(p, s.vaultEnabled, PaidTier(d), s.trialDays(), arm, now)
 	if cl == nil && arm != nextstep.ArmControl {
-		if err := models.MarkOnboardingDone(ctx, db, u.ID); err != nil {
+		if err := models.MarkOnboardingDone(ctx, db, u.ID, u.Tier); err != nil {
 			return nil, err
 		}
 	}
