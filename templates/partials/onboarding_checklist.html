@@ -16,14 +16,17 @@
      html/template pads these numeric values with spaces in attribute context
      (" 2 "); the reader uses Number(), which trims, so leave them alone. Do NOT
      "fix" it with printf — the quotes inside the action break the escaper and
-     you get &#34;2&#34;. */}}
-<div class="mt-10 relative z-10 w-full" id="onboarding-checklist" data-onboarding-done="{{ .Data.Done }}" data-onboarding-total="{{ .Data.Total }}" data-onboarding-locked="{{ .Data.LockedCount }}">
+     you get &#34;2&#34;. 
+
+     The arm is written out as text for the same reason: html/template reads
+     "data-on..." as an event handler and would quote a string value. */}}
+<div class="mt-10 relative z-10 w-full" id="onboarding-checklist" data-onboarding-done="{{ .Data.Done }}" data-onboarding-total="{{ .Data.Total }}" data-onboarding-locked="{{ .Data.LockedCount }}" data-onboarding-arm="{{ if eq .Data.Arm "control" }}control{{ else }}treatment{{ end }}">
     {{/* text-left is explicit: the home-page section sets text-center, which
          would otherwise centre every row away from its status icon. */}}
     <div class="max-w-[680px] mx-auto text-left rounded-2xl border border-w-line bg-base-300/60 p-5 sm:p-6">
 
         <div class="flex items-center justify-between gap-3" id="onboarding-checklist-header">
-            <span class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ t .Ctx.Lang "onboarding.title" }}</span>
+            <span class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ template "onboarding_checklist/title" $ }}</span>
             <span class="flex items-center gap-2 shrink-0">
                 {{/* Dots and counter cover only the steps this user can act on;
                      locked rows are excluded so the total is never a target
@@ -143,7 +146,7 @@
 <dialog class="modal" id="onboarding-checklist-dialog" aria-labelledby="onboarding-checklist-dialog-title">
     <div class="modal-box max-w-[600px] text-left bg-w-card border border-w-line/50 rounded-2xl">
         <div class="flex items-center justify-between gap-3 mb-5">
-            <h2 id="onboarding-checklist-dialog-title" class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ t .Ctx.Lang "onboarding.title" }}</h2>
+            <h2 id="onboarding-checklist-dialog-title" class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ template "onboarding_checklist/title" $ }}</h2>
             {{ template "onboarding_checklist/counter" $ }}
         </div>
 
@@ -175,6 +178,8 @@
 <script>(function(){var d=document.getElementById('onboarding-checklist-dialog');if(!d)return;if(!d.open)d.showModal();d.addEventListener('click',function(e){if(e.target.closest('a[href]'))d.close();},true);})();</script>
 {{ end }}
 {{ end }}
+
+{{ define "onboarding_checklist/title" }}{{/* The heading of the card and the modal; control keeps the old one. */}}{{ if eq .Data.Arm "control" }}{{ t .Ctx.Lang "onboarding.title" }}{{ else }}{{ t .Ctx.Lang "onboarding.whatsNext" }}{{ end }}{{ end }}
 
 {{ define "onboarding_checklist/counter" }}
 {{/* Shared by the card and the modal. The digits are hidden from assistive tech

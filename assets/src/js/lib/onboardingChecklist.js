@@ -45,6 +45,7 @@ function trackImpression(root) {
         done: Number(root.dataset.onboardingDone || 0),
         total: Number(root.dataset.onboardingTotal || 0),
         locked: Number(root.dataset.onboardingLocked || 0),
+        arm: root.dataset.onboardingArm,
     });
 }
 

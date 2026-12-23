@@ -337,3 +337,53 @@ func TestRenderCarriesImpressionData(t *testing.T) {
 		}
 	}
 }
+
+// Control keeps "Getting started"; treatment reads "What's next", on the card
+// and in the navbar modal alike.
+func TestRenderTitleFollowsArm(t *testing.T) {
+	tmpl := newRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
+	fresh := &models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}
+
+	for _, lang := range i18n.SupportedLangs {
+		// ">…<" keeps a short title from matching inside a row's text.
+		title := func(key string) string { return ">" + template.HTMLEscapeString(h.T(lang, key)) + "<" }
+		for arm, keys := range map[string][2]string{
+			nextstep.ArmControl:   {"onboarding.title", "onboarding.whatsNext"},
+			nextstep.ArmTreatment: {"onboarding.whatsNext", "onboarding.title"},
+		} {
+			cl := build(fresh, withVault, freeUser, trialOn, arm, now)
+			card := render(t, tmpl, lang, cl)
+			var modal bytes.Buffer
+			if err := tmpl.ExecuteTemplate(&modal, "onboarding_checklist/modal", &ctxData{Ctx: &ctx{Lang: lang}, Data: cl}); err != nil {
+				t.Fatalf("execute modal: %v", err)
+			}
+			for part, out := range map[string]string{"card": card, "modal": modal.String()} {
+				if !strings.Contains(out, title(keys[0])) {
+					t.Errorf("lang=%s arm=%s %s: missing the title %s", lang, arm, part, keys[0])
+				}
+				if strings.Contains(out, title(keys[1])) {
+					t.Errorf("lang=%s arm=%s %s: must not show %s", lang, arm, part, keys[1])
+				}
+			}
+			if !strings.Contains(card, `data-onboarding-arm="`+arm+`"`) {
+				t.Errorf("lang=%s arm=%s: the card does not carry its arm", lang, arm)
+			}
+		}
+	}
+}
+
+// The new wording is a new key: control keeps reading the old one.
+func TestWhatsNextIsANewKey(t *testing.T) {
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	for lang, want := range map[string][2]string{
+		"ru": {"Что дальше", "С чего начать"},
+		"en": {"What's next", "Getting started"},
+	} {
+		got := [2]string{h.T(lang, "onboarding.whatsNext"), h.T(lang, "onboarding.title")}
+		if got != want {
+			t.Errorf("lang=%s: (whatsNext, title) = %q, want %q", lang, got, want)
+		}
+	}
+}

@@ -458,7 +458,7 @@ paid-сегмента (база 6.6%, авг-2026; гейт ≥15%).
 
 | Событие | Когда | Свойства |
 |---|---|---|
-| `onboarding-shown` | карточка отрисована | `done`, `total`, `locked` |
+| `onboarding-shown` | карточка отрисована | `done`, `total`, `locked`, `arm` |
 | `onboarding-collapsed` / `-expanded` | клик по шеврону | — |
 | `onboarding-nav` | клик по счётчику в навбаре (открытие модалки) | — |
 | `onboarding-library` / `-discover` / `-vault` / `-stremio` | клик по шагу | — |
