@@ -308,6 +308,10 @@ func TestLoginLeavesTheGuestKeysToTheMerge(t *testing.T) {
 	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: uuid.NewV4()}))
 	sessions.Sessions("session", cookie.NewStore([]byte("test secret")))(c)
 	h.login(c)
+	// The count is a guest's: a signed-in visitor's torrents are not moving.
+	if _, data := h.loginView(c); data.(LoginData).GuestCount != 0 {
+		t.Errorf("signed in: %d torrents to move, want none", data.(LoginData).GuestCount)
+	}
 	if after := mr.Dump(); after != before {
 		t.Errorf("Redis changed:\n%s\nwas:\n%s", after, before)
 	}

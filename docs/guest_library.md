@@ -50,6 +50,10 @@ only, not on `GUEST_LIBRARY`.
 | `guestlib:lib:<sid>` | sorted set of resource ids, scored by the time saved | 50; the oldest is evicted, a repeated save keeps its time |
 | `guestlib:pos:<sid>` | hash, resource id and path → position | 200; the least recently updated are evicted |
 
+The hash field is the resource id, a NUL and the path; its value holds the
+position, the duration, the watched mark and the time, so neither id nor path
+is stored twice.
+
 A resource id is `^[0-9a-f]{40}$`, a path is 1..1024 bytes.
 
 Both keys live 30 days, renewed by every save and by `/lib`. The keys are named
@@ -77,7 +81,12 @@ library earlier, as it drops sessions.
 
 A save writes the resource's `torrent_resource` row and no `library` row, which
 belongs to a user. The `/lib` page takes names and sizes from that row, and the
-merge skips an id that has none.
+merge skips an id that has none. A purge (a ban) deletes the row: `/lib` drops
+such an id from the guest's library, so the nav and the sign-in line stop
+counting it. Until the guest opens `/lib` they still do.
+
+The resource page's button posts async and the nav is redrawn from the same
+answer, so "Library N" comes with the save and is right after a removal.
 
 A save asks `MayOpen` first: what is saved opens under the sign-in flags, so
 saving without the check would be a way around them. A torrent saved while
