@@ -69,6 +69,8 @@ type Service struct {
 	// trial, locked rows invite the user to try the feature instead of
 	// asking them to buy it sight unseen.
 	trials TrialOffer
+	// guestLibrary says a visitor without an account can save here.
+	guestLibrary bool
 }
 
 // TrialOffer is the promo plan the checklist may invite to (offer.Service).
@@ -76,8 +78,8 @@ type TrialOffer interface {
 	Promo() *offer.Offer
 }
 
-func New(pg *cs.PG, vaultEnabled bool, trials TrialOffer) *Service {
-	return &Service{pg: pg, vaultEnabled: vaultEnabled, trials: trials}
+func New(pg *cs.PG, vaultEnabled bool, trials TrialOffer, guestLibrary bool) *Service {
+	return &Service{pg: pg, vaultEnabled: vaultEnabled, trials: trials, guestLibrary: guestLibrary}
 }
 
 // trialDays is the promo plan's trial, 0 without one (or without a catalog).
@@ -130,6 +132,21 @@ func (s *Service) Preview(paid bool, now time.Time) *Checklist {
 var paidOnlySteps = map[StepKey]bool{
 	StepVault:   true,
 	StepStremio: true,
+}
+
+// stremioRow is the Stremio row as not yet done: the checklist and Next show
+// the same one.
+func stremioRow() Step {
+	return Step{
+		Key:      StepStremio,
+		TitleKey: "onboarding.stremio.title",
+		DescKey:  "onboarding.stremio.desc",
+		CTAKey:   "onboarding.stremio.cta",
+		Path:     "/profile",
+		Fragment: "#stremio",
+		// Fragment-bearing, so no async navigation.
+		UmamiEvent: "onboarding-stremio",
+	}
 }
 
 // build is the whole decision, kept pure so it can be tested without a DB.
@@ -190,17 +207,8 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 		})
 	}
 
-	stremio := Step{
-		Key:      StepStremio,
-		Done:     p.HasStremio,
-		TitleKey: "onboarding.stremio.title",
-		DescKey:  "onboarding.stremio.desc",
-		CTAKey:   "onboarding.stremio.cta",
-		Path:     "/profile",
-		Fragment: "#stremio",
-		// Fragment-bearing, so no async navigation.
-		UmamiEvent: "onboarding-stremio",
-	}
+	stremio := stremioRow()
+	stremio.Done = p.HasStremio
 	if paid {
 		// Right after the account row for paying users: connecting the
 		// addon is the strongest retention action we have measured (×9),
