@@ -600,7 +600,7 @@ func serve(c *cli.Context) error {
 	links.Guest = guest
 
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get())
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches)
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {

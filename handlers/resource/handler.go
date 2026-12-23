@@ -22,7 +22,9 @@ import (
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -59,9 +61,13 @@ type Handler struct {
 	// torrent: the page of an example's infohash shows no ads and the
 	// example's credit, for anyone (get.go, common.DemoOf).
 	demos []common.DemoExample
+	// ob says what to offer after a download and at the end of a film; ns
+	// says which of the two the page asks about.
+	ob *onboarding.Service
+	ns *nextstep.Switches
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks, demos []common.DemoExample, rdb redis.UniversalClient) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks, demos []common.DemoExample, rdb redis.UniversalClient, ob *onboarding.Service, ns *nextstep.Switches) {
 	secret := c.String(common.SessionSecretFlag)
 	helper := NewHelper(secret)
 	h := &Handler{
@@ -78,6 +84,8 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		links:          links,
 		linksOn:        common.Links(c),
 		demos:          demos,
+		ob:             ob,
+		ns:             ns,
 	}
 	if m := c.String(common.DemoMagnetFlag); m != "" {
 		// After the menu's: an example of the same torrent keeps its credit.

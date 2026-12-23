@@ -16,11 +16,14 @@ import (
 	"github.com/webtor-io/web-ui/handlers/index"
 	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/helpers"
+	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
+	uclaims "github.com/webtor-io/web-ui/services/claims"
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -148,6 +151,54 @@ type GetData struct {
 	adultUnknown bool
 	// Upload is the owner's view of their upload; nil on any other page.
 	Upload *UploadView
+	// NextDownload and NextVideoEnd are what the cards after a download and
+	// at the end of a film offer; zero when the card is switched off or what
+	// to offer could not be read.
+	NextDownload onboarding.NextSteps
+	NextVideoEnd onboarding.NextSteps
+}
+
+// EndKind is how the end of the page's file is to be treated: "demo" for a
+// demo's video or audio, scripts.VideoEndKind for any other video, "" for
+// anything else.
+func (d *GetData) EndKind() string {
+	if d.Item == nil || (d.Item.MediaFormat != ra.Video && d.Item.MediaFormat != ra.Audio) {
+		return ""
+	}
+	if d.Demo != nil {
+		return "demo"
+	}
+	if d.Item.MediaFormat != ra.Video {
+		return ""
+	}
+	// ponytail: d.Series is one of the resource's series (Limit 1); in a pack
+	// of several shows it may not be the file's, and the episode reads as a
+	// film. models.GetSeriesWithMetadataByResourceIDAndPath picks by path.
+	var rows []*models.Episode
+	if d.Series != nil {
+		rows = d.Series.Episodes
+	}
+	return scripts.VideoEndKind(d.Item.PathStr, rows)
+}
+
+// nextSteps asks what d's cards offer, for the switched-on ones only: for a
+// paid member the download's answer is a database read. The control group is
+// asked too, so that the marker it is counted by comes from the same decision
+// as the card. A failure leaves the card out, never the page.
+func (s *Handler) nextSteps(ctx context.Context, u *auth.User, cl *uclaims.Data, d *GetData) {
+	next := func(surface onboarding.Surface) onboarding.NextSteps {
+		n, err := s.ob.Next(ctx, u, cl, surface, !d.Resource.InLibrary)
+		if err != nil {
+			log.WithError(err).Debug("failed to resolve next steps")
+		}
+		return n
+	}
+	if s.ns.NextStepDownload() {
+		d.NextDownload = next(onboarding.SurfaceDownload)
+	}
+	if s.ns.NextStepVideoEnd() {
+		d.NextVideoEnd = next(onboarding.SurfaceVideoEnd)
+	}
 }
 
 // UploadView is what the owner's page of an upload adds to a torrent's.
@@ -683,6 +734,7 @@ func (s *Handler) get(c *gin.Context) {
 		d.Resource.InLibrary = s.links.GuestSaved(c, d.Resource.ID)
 	}
 	d.Demo = sv.DemoOf(s.demos, args.ID)
+	s.nextSteps(ctx, args.User, uclaims.GetFromContext(c), d)
 
 	s.addTitleText(ctx, d, args.User, i18n.GetLang(c))
 

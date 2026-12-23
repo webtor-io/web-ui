@@ -34,6 +34,8 @@ import (
 	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -144,7 +146,8 @@ func newResourceRouterGuest(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 			`[state={{ with .Data.TorrentStatus }}{{ .State }}{{ end }}]` +
 			`[demo={{ with .Data.Demo }}{{ .Kind }}:{{ .Credit }}{{ end }}]` +
 			`[collect={{ with .Data.Resource.Collect }}{{ len .All }}/{{ len .In }}/{{ .ErrKey }}/{{ .Name }}/{{ .Open }}{{ end }}]` +
-			`{{ if .Data.Resource.InLibrary }}[inlibrary]{{ end }}{{ end }}`,
+			`{{ if .Data.Resource.InLibrary }}[inlibrary]{{ end }}` +
+			`{{ with .Data.NextDownload.Main }}[download={{ .Key }}]{{ end }}{{ with .Data.NextVideoEnd.Main }}[videoend={{ .Key }}]{{ end }}{{ end }}`,
 		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][vault={{ .Data.VaultKept }}][target={{ .Data.Target }}]{{ end }}`,
 	}
 	for name, body := range files {
@@ -169,7 +172,7 @@ func newResourceRouterGuest(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	}
 	host, port, _ := net.SplitHostPort(u.Host)
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, f := range append(api.RegisterFlags(nil), common.RegisterFlags(nil)...) {
+	for _, f := range append(nextstep.RegisterFlags(api.RegisterFlags(nil)), common.RegisterFlags(nil)...) {
 		f.Apply(fs)
 	}
 	// Explicit values for everything the environment could otherwise fill
@@ -225,7 +228,8 @@ func newResourceRouterGuest(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	})
 	links := session.NewResourceLinks(c)
 	links.Guest = guest
-	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, links, common.DemoExamples(c), nil)
+	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, links, common.DemoExamples(c), nil,
+		onboarding.New(pg, false, nil, true), &nextstep.Switches{Download: c.Bool("next-step-download"), VideoEnd: c.Bool("next-step-video-end")})
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
