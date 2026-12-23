@@ -34,8 +34,51 @@ func TestDurationFits(t *testing.T) {
 		{2, 5, true}, {1.9, 5, false}, {8, 5, true}, {8.1, 5, false}, // a short
 		{0, 100, true}, {100, 0, true}, {0, 0, true}, // unknown
 	} {
-		if got := durationFits(tc.d, tc.r); got != tc.want {
+		if got := durationFits(tc.d, tc.r, false); got != tc.want {
 			t.Errorf("%v min for a film of %v: fits = %v, want %v", tc.d, tc.r, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		d, r float64
+		want bool
+	}{{44.9, 100, false}, {45, 100, true}, {70, 100, true}, {200, 100, true}, {200.1, 100, false}, {8, 5, true}, {2, 5, true}} {
+		if got := durationFits(tc.d, tc.r, true); got != tc.want {
+			t.Errorf("%v min for a film of %v, named by the file: fits = %v, want %v", tc.d, tc.r, got, tc.want)
+		}
+	}
+}
+
+// A file named as the film, year included, keeps its link when only TMDB's
+// runtime is off.
+func TestCheckDurationNamed(t *testing.T) {
+	db := pgtest.Start(t)
+	e := &Enricher{pg: pgtest.CS(t, db)}
+	storeRuntime(t, db, 901, 1, checkedEntry, `{"runtime": 100}`)
+	for i, tc := range []struct {
+		title    string
+		year     any // the row's; the film is Quiet Ferry, 2001
+		filmYear any
+		minutes  float64
+		kept     bool
+	}{
+		{"The Quiet-Ferry", 2001, 2001, 70, true},
+		{"Quiet Ferry", 2001, 2001, 30, false},
+		{"Quiet Ferry", 2002, 2001, 70, false},
+		{"Quiet Ferry", nil, 2001, 70, false},
+		{"Quiet Ferry", 2001, nil, 70, false},
+		{"Quiet Ferry", nil, nil, 70, false},
+		{"Quiet Wharf", 2001, 2001, 70, false},
+	} {
+		id, p := fmt.Sprintf("%040d", i), checkedFilm
+		linkFile(t, db, id, &p, checkedEntry)
+		if _, err := db.Exec(`UPDATE movie SET title = ?, year = ? WHERE resource_id = ?; UPDATE movie_metadata SET year = ?`,
+			tc.title, tc.year, id, tc.filmYear); err != nil {
+			t.Fatal(err)
+		}
+		e.CheckDuration(id, checkedFilm, tc.minutes*60)
+		e.Wait()
+		if got := linkedRows(t, db, id)[checkedFilm] != ""; got != tc.kept {
+			t.Errorf("%q %v, a film of %v, %v of 100 minutes: linked = %v, want %v", tc.title, tc.year, tc.filmYear, tc.minutes, got, tc.kept)
 		}
 	}
 }

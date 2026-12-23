@@ -28,13 +28,15 @@ var noLengthRe = regexp.MustCompile(`(?i)(^|/)(VIDEO_TS|BDMV)/|\.(vob|(m2?)?ts|m
 
 // durationFits reports whether a file of d minutes can be a film of r: the
 // film or a longer cut, one of its two halves, or a short a few minutes off.
-// An unknown length (0) refuses nothing.
-func durationFits(d, r float64) bool {
+// An unknown length (0) refuses nothing. A file named as the film, year
+// included, is another film only when the two are far apart: closer, it is
+// TMDB's runtime that is off, or the cut (31 of 32 such in two weeks of plays).
+func durationFits(d, r float64, named bool) bool {
 	if d <= 0 || r <= 0 {
 		return true
 	}
 	ratio := d / r
-	return 0.85 <= ratio && ratio <= 1.4 || 0.45 <= ratio && ratio <= 0.6 || math.Abs(d-r) <= 3
+	return named && 0.45 <= ratio && ratio <= 2 || 0.85 <= ratio && ratio <= 1.4 || 0.45 <= ratio && ratio <= 0.6 || math.Abs(d-r) <= 3
 }
 
 // CheckDuration takes a movie file's link away when the file's length does
@@ -87,7 +89,9 @@ func (s *Enricher) checkDuration(resourceID, path string, length func() (float64
 		return errors.Wrap(err, "failed to get the file's length")
 	}
 	minutes := seconds / 60
-	if durationFits(minutes, runtime) {
+	md := m.GetMetadata()
+	named := squashTitle(m.Title) == squashTitle(md.Title) && m.Year != nil && md.Year != nil && *m.Year == *md.Year
+	if durationFits(minutes, runtime, named) {
 		return nil
 	}
 	// The verdict first: a link removed without one is back with the next
