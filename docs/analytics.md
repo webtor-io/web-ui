@@ -507,6 +507,21 @@ when `GUEST_LIBRARY` is turned on, but only in the treatment arm: in the control
 group it is still a sign-in click. So the flag's date alone does not split the
 series; split it by the session's `nx_bucket` too ("Next-steps control group").
 
+### Onboarding checklist
+
+| event | props | when |
+|---|---|---|
+| `onboarding-shown` | `done`, `total`, `locked`, `arm` | the card is drawn on the home page, once per page load |
+| `onboarding-nav` | `surface` = `burger` on the mobile menu row (treatment only); the desktop counter sends none | a click that opens the checklist's modal |
+| `onboarding-hide` | `arm`, `surface` (`card`, `modal`, `profile`) | "Hide", or the profile toggle switched off |
+| `onboarding-show` | `arm`, `surface` (`profile`) | the profile toggle switched on |
+
+`onboarding-shown.arm` gives a free comparison of the two checklists, but the
+main metric goes by the bucket, not by this property ("Next-steps control
+group"). Impressions of the two groups cannot be compared by it either: in
+treatment accounts of any age see the checklist, in control only new ones.
+The steps' own events are listed in `docs/onboarding.md`.
+
 ### Denominators
 
 Left out of the denominators of retention metrics:
@@ -625,7 +640,7 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 | Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent with the layout's identify on every full page load, kept by the upsert |
 | log line `trial shortlink` | `nx_bucket` |
 | `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
-| a "what next" surface in the browser | `window._nxArm`; the events do not carry it yet |
+| a "what next" surface in the browser | `window._nxArm`. `onboarding-shown`, `-hide` and `-show` carry `arm` ("Onboarding checklist"); other events do not |
 
 **How to branch.** The arm of a request is in its context, never recomputed.
 
@@ -639,6 +654,13 @@ Every new "what next" surface keeps its control branch in the code, in a test
 with `Arm = "control"` (`nextstep.WithAssignment` builds such a request) and in
 the strings of all 12 locales; the old keys stay as they are, and nobody edits
 them.
+
+The branching so far:
+
+| surface | treatment | control |
+|---|---|---|
+| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row | today's checklist: the activation window, no "Hide" |
+| Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
 
 **Analysis.** The main metric is by the bucket from session data (intention to
 treat), not by the `arm` of the events: a browser's group is `nx_bucket` below
