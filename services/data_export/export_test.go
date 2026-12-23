@@ -109,3 +109,52 @@ func TestExportCollections(t *testing.T) {
 		t.Errorf("Kids' items: %+v, want r2, then r1", items)
 	}
 }
+
+// The onboarding marks are in the export when the account has them, and are
+// left out when it does not.
+func TestExportCarriesTheOnboardingMarks(t *testing.T) {
+	ctx := context.Background()
+	db := pgtest.Start(t)
+	for _, marked := range []bool{true, false} {
+		u, _, err := models.GetOrCreateUser(ctx, db, uuid.NewV4().String()+"@example.com", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The settings row is there either way.
+		if err := models.SetUserSettingsOnboardingHidden(ctx, db, u.UserID, marked); err != nil {
+			t.Fatal(err)
+		}
+		if marked {
+			if err := models.MarkOnboardingDone(ctx, db, u.UserID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if u, err = models.GetUserByID(ctx, db, u.UserID); err != nil {
+			t.Fatal(err)
+		}
+		exp, err := Build(ctx, db, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(exp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var top struct {
+			User         map[string]json.RawMessage `json:"user"`
+			UserSettings map[string]json.RawMessage `json:"user_settings"`
+		}
+		if err := json.Unmarshal(b, &top); err != nil {
+			t.Fatal(err)
+		}
+		if top.UserSettings == nil {
+			t.Fatalf("marked %v: no user_settings in the export", marked)
+		}
+		if _, ok := top.User["onboarding_done_at"]; ok != marked {
+			t.Errorf("marked %v: user.onboarding_done_at present = %v", marked, ok)
+		}
+		if _, ok := top.UserSettings["onboarding_hidden_at"]; ok != marked {
+			t.Errorf("marked %v: user_settings.onboarding_hidden_at present = %v", marked, ok)
+		}
+	}
+}
