@@ -479,10 +479,11 @@ func serve(c *cli.Context) error {
 	// whether Vault is configured, and vault.New is nil exactly when this is.
 	vaultApi := vault.NewApi(c, cl)
 
-	// Setting Onboarding. Derives the activation checklist from existing
-	// feature tables and keeps no state of its own. Mounted globally, before
-	// any route is registered, because the navbar shows a progress counter on
-	// every page — and after auth/claims, which the resolver reads.
+	// Setting Onboarding. Derives the steps of the checklist from existing
+	// feature tables; all it stores is a mark on the account once nothing is
+	// left to do. Mounted globally, before any route is registered, because the
+	// navbar shows a progress counter on every page — and after auth, claims
+	// and the user settings, which the resolver reads.
 	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers, guest.Writes())
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 

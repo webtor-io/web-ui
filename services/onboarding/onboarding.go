@@ -1,13 +1,14 @@
-// Package onboarding builds the activation checklist shown to freshly
-// registered users on the home page.
+// Package onboarding builds the checklist of steps shown to signed-in users on
+// the home page: in the control arm to new accounts only (ActivationWindow), in
+// treatment to an account of any age until nothing is left that it can do or
+// the person hides the checklist.
 //
-// Why a checklist and not a post-signup wizard: 88% of /login hits carry a
-// return-url (63% of them from the Discover auth gate), so the overwhelming
-// majority of registrations happen mid-task. An interstitial would interrupt
+// Why a checklist and not a post-signup wizard: most people register mid-task
+// (the sign-in page usually has a return-url). An interstitial would interrupt
 // the very thing the user signed up to do; a passive card on the home page
 // costs them nothing and is still there when they come back.
 //
-// Every registered user gets the card, but two of the five steps are unusable
+// The tier does not decide who gets it, but two of the five steps are unusable
 // on the free tier and render locked. Vault shows an upsell instead of
 // contents, and while a free user can install the Stremio addon, webtor itself
 // is not offered as a streaming backend — link_resolver.CheckAvailability
@@ -25,16 +26,18 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 )
 
-// ActivationWindow bounds how long the checklist follows a new account.
+// ActivationWindow bounds how long the checklist follows a new account in the
+// control arm, which keeps the checklist as it was before the experiment: it
+// expires, and no one is asked to dismiss it.
 //
-// Retention is decided early — users still inactive after two weeks are
-// already lost by every cohort we have. Showing the card forever would nag the
-// wrong people, so it expires instead of asking the user to dismiss it. That is
-// also what keeps this feature free of a progress table, a dismiss flag and a
-// GDPR export entry: nothing about the checklist is persisted.
+// Treatment has no window. Two marks stand in for it: User.OnboardingDoneAt
+// (nothing left to do) and UserSettings.OnboardingHiddenAt (the person hid it).
+// Both come with rows the request has read already, so an old account that is
+// done or has hidden the checklist costs no more than the window did.
 const ActivationWindow = 14 * 24 * time.Hour
 
 // The checklist types live in models so services/web can carry them on
@@ -59,10 +62,11 @@ const (
 // entry expires. A checklist that does not tick when you tick it is worse than
 // an extra query.
 //
-// The query is cheap to skip rather than cheap to cache: accounts past the
-// activation window never reach here at all (the middleware checks age from
-// the session's user row), so this runs only for the narrow cohort the card is
-// aimed at.
+// The query is cheap to skip rather than cheap to cache, and the middleware
+// (services/web.loadOnboarding) skips it with what the request has already
+// read: in control for accounts past the activation window, in treatment for
+// accounts with either mark. So this runs only for those the card may be shown
+// to.
 type Service struct {
 	pg           *cs.PG
 	vaultEnabled bool
@@ -95,11 +99,15 @@ func (s *Service) trialDays() int {
 }
 
 // Get returns the checklist for a signed-in user, or nil when it should not be
-// rendered: no DB, unknown account, account older than ActivationWindow, or
-// every step the user can actually complete is already done.
+// rendered: no DB, unknown account, every step the user can actually complete
+// is already done, or, in control only, an account older than ActivationWindow.
 //
-// The tier does not decide visibility — every registered user gets the
-// checklist. It decides which steps are actionable and which render locked.
+// With the progress read, nil in treatment means nothing is left that this
+// account can do. That is when the done mark is written, once: from the next
+// request on, the middleware sees it and does not call Get.
+//
+// The tier does not decide visibility. It decides which steps are actionable
+// and which render locked.
 func (s *Service) Get(ctx context.Context, u *auth.User, d *claims.Data, arm string, now time.Time) (*Checklist, error) {
 	db := s.pg.Get()
 	if db == nil {
@@ -112,15 +120,20 @@ func (s *Service) Get(ctx context.Context, u *auth.User, d *claims.Data, arm str
 	if p == nil {
 		return nil, nil
 	}
-	return build(p, s.vaultEnabled, PaidTier(d), s.trialDays(), arm, now), nil
+	cl := build(p, s.vaultEnabled, PaidTier(d), s.trialDays(), arm, now)
+	if cl == nil && arm != nextstep.ArmControl {
+		if err := models.MarkOnboardingDone(ctx, db, u.ID); err != nil {
+			return nil, err
+		}
+	}
+	return cl, nil
 }
 
 // Preview renders the checklist exactly as a freshly registered account of the
-// given tier sees it: pristine progress, no database, no activation-window
-// concern. It exists for the dev-only `?onboarding=free|paid` override — the
-// real resolver is useless for review on a developer's own account, which is
-// both past the activation window and has every step done, so the card would
-// be nil long before the tier mattered.
+// given tier sees it: pristine progress, no database, no window and no marks.
+// It exists for the dev-only `?onboarding=free|paid` override — the real
+// resolver is useless for review on a developer's own account, which has every
+// step done, so the card would be nil whatever the tier.
 func (s *Service) Preview(paid bool, arm string, now time.Time) *Checklist {
 	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), arm, now)
 }
@@ -150,9 +163,11 @@ func stremioRow() Step {
 	}
 }
 
-// build is the whole decision, kept pure so it can be tested without a DB.
+// build is what the progress decides, kept pure so it can be tested without a
+// DB. In treatment nil must only ever mean that no step is left which the
+// account can do: Get stores it.
 func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, arm string, now time.Time) *Checklist {
-	if now.Sub(p.CreatedAt) >= ActivationWindow {
+	if arm == nextstep.ArmControl && now.Sub(p.CreatedAt) >= ActivationWindow {
 		return nil
 	}
 
@@ -212,11 +227,10 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 	stremio.Done = p.HasStremio
 	if paid {
 		// Right after the account row for paying users: connecting the
-		// addon is the strongest retention action we have measured (×9),
-		// and paid cohorts were converting to it WORSE than free ones
-		// (6.6% vs 8.9%, 2026-08) with the row parked last. For free users
-		// the row is locked and stays at the end — a card that opens with
-		// a padlock reads as an advert.
+		// addon is the strongest retention action we have measured, and
+		// paid cohorts were converting to it WORSE than free ones with the
+		// row parked last. For free users the row is locked and stays at
+		// the end — a card that opens with a padlock reads as an advert.
 		rest := append([]Step{stremio}, steps[1:]...)
 		steps = append(steps[:1], rest...)
 	} else {

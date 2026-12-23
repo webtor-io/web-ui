@@ -9,6 +9,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
 )
@@ -27,8 +28,11 @@ import (
 // dependency on the web layer: it stays importable (and testable) on its own,
 // and services/web is already the home of Context and its middlewares.
 //
-// Must be mounted AFTER the auth and claims middlewares — the resolver reads
-// the user id to query and the tier to decide which steps are locked.
+// Must be mounted AFTER the auth, claims and user settings middlewares — the
+// resolver reads the user row, the tier to decide which steps are locked, and
+// whether the person hid the checklist. Mounted before the settings, it would
+// leave the routes registered between the two without them, and in treatment the
+// checklist would be missing there without an error.
 func OnboardingMiddleware(svc *onboarding.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		SetOnboardingResolver(c, func() *models.OnboardingChecklist {
@@ -42,31 +46,50 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 	arm := nextstep.FromContext(c.Request.Context()).Arm
 	// Dev-only review mode: render the checklist as a fresh account of the
 	// requested tier would see it. It sits above every real gate on purpose —
-	// a developer's own account is past the activation window with all steps
-	// done, so the genuine resolver can only ever answer nil for them. Gated
-	// on gin.Mode() exactly like the streaming-error debug modals; under
-	// GIN_MODE=release the query param is inert. &arm=control shows the
-	// control group's checklist whatever arm this request is in.
+	// a developer's own account has all steps done, so the genuine resolver can
+	// only ever answer nil for them. Gated on gin.Mode() exactly like the
+	// streaming-error debug modals; under GIN_MODE=release the query param is
+	// inert. &arm=control shows the control group's checklist whatever arm this
+	// request is in, and does nothing without the preview.
 	if gin.Mode() != gin.ReleaseMode {
+		previewArm := arm
 		if c.Query("arm") == nextstep.ArmControl {
-			arm = nextstep.ArmControl
+			previewArm = nextstep.ArmControl
 		}
 		switch c.Query("onboarding") {
 		case "free":
-			return svc.Preview(false, arm, time.Now())
+			return svc.Preview(false, previewArm, time.Now())
 		case "paid":
-			return svc.Preview(true, arm, time.Now())
+			return svc.Preview(true, previewArm, time.Now())
 		}
 	}
 	u := auth.GetUserFromContext(c)
 	if u == nil || !u.HasAuth() {
 		return nil
 	}
-	// Accounts past the activation window never reach the database — that is
-	// most signed-in traffic, and the age comes free from the user row the
-	// session already carries. A zero CreatedAt means "unknown" rather than
-	// "ancient", so it falls through to the query.
-	if age := u.CreatedAt; !age.IsZero() && time.Since(age) >= onboarding.ActivationWindow {
+	// This runs on every page of a signed-in user, so whoever has nothing to
+	// see must not cost a query. In control that is an account past the
+	// activation window. In treatment it is one with a mark: done comes with
+	// the user row, hidden with the settings row, and the request has read both
+	// already. Control ignores the marks.
+	outcome := "query"
+	if arm == nextstep.ArmControl {
+		// A zero CreatedAt means "unknown" rather than "ancient", so it falls
+		// through to the query.
+		if !u.CreatedAt.IsZero() && time.Since(u.CreatedAt) >= onboarding.ActivationWindow {
+			outcome = "window"
+		}
+	} else if us := GetUserSettings(c); u.OnboardingDoneAt != nil {
+		outcome = "done"
+	} else if us == nil {
+		// The settings could not be read. The person may have hidden the
+		// checklist, and a database that fails needs no query on top.
+		outcome = "nosettings"
+	} else if us.OnboardingHiddenAt != nil {
+		outcome = "hidden"
+	}
+	metrics.OnboardingChecklist(arm, outcome)
+	if outcome != "query" {
 		return nil
 	}
 	cl, err := svc.Get(c.Request.Context(), u, claims.GetFromContext(c), arm, time.Now())

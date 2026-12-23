@@ -2,6 +2,7 @@ package onboarding
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,20 @@ func TestVisibleJustInsideActivationWindow(t *testing.T) {
 	p, now := progress(ActivationWindow-time.Minute, false, false, false, false)
 	if c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now); c == nil {
 		t.Fatal("expected a checklist a minute before the window closes")
+	}
+}
+
+// Treatment has no window: an old account that did nothing gets the checklist
+// of a fresh one.
+func TestTreatmentChecklistHasNoWindow(t *testing.T) {
+	old, now := progress(30*24*time.Hour, false, false, false, false)
+	fresh, _ := progress(0, false, false, false, false)
+	got := build(old, withVault, freeUser, noTrial, nextstep.ArmTreatment, now)
+	if want := build(fresh, withVault, freeUser, noTrial, nextstep.ArmTreatment, now); got == nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("treatment: got %+v, want %+v", got, want)
+	}
+	if c := build(old, withVault, freeUser, noTrial, nextstep.ArmControl, now); c != nil {
+		t.Errorf("control: got %+v past the window, want none", c)
 	}
 }
 

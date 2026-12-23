@@ -138,8 +138,8 @@ func TestRenderAllLocalesAndStates(t *testing.T) {
 
 func TestRenderNilChecklistProducesNothing(t *testing.T) {
 	tmpl := newRenderer(t)
-	// Every activated or older account renders a nil checklist; it must come
-	// out empty rather than panic or leave an empty bordered card behind.
+	// Whoever has no checklist to see renders a nil one; it must come out
+	// empty rather than panic or leave an empty bordered card behind.
 	if out := render(t, tmpl, "en", nil); strings.TrimSpace(out) != "" {
 		t.Errorf("expected empty output for a nil checklist, got:\n%s", out)
 	}

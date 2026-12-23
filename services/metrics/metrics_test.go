@@ -245,6 +245,7 @@ func TestMetricNames(t *testing.T) {
 		"webui_passthrough_fallback_total":         dto.MetricType_COUNTER,
 		"webui_vod_reroute_total":                  dto.MetricType_COUNTER,
 		"webui_trial_shortlink_total":              dto.MetricType_COUNTER,
+		"webui_onboarding_checklist_total":         dto.MetricType_COUNTER,
 		"webui_status_view_total":                  dto.MetricType_COUNTER,
 		"webui_download_ready_total":               dto.MetricType_COUNTER,
 		"webui_link_opened_total":                  dto.MetricType_COUNTER,
@@ -413,6 +414,36 @@ func TestTrialArmIsBounded(t *testing.T) {
 	}
 	if got := testutil.CollectAndCount(s.trial); got != 2 {
 		t.Errorf("%d series, want 2", got)
+	}
+}
+
+// Both labels of the checklist counter are closed sets, and every pair exists
+// at 0 from the start.
+func TestOnboardingChecklistLabels(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := newSet(reg)
+	old := std
+	std = s
+	defer func() { std = old }()
+	outcomes := []string{"window", "done", "nosettings", "hidden", "query", "other"}
+	for _, arm := range []string{"control", "treatment"} {
+		for _, o := range outcomes {
+			if !hasSeries(t, reg, "webui_onboarding_checklist_total", map[string]string{"arm": arm, "outcome": o}) {
+				t.Errorf("no series for %s/%s before its first event", arm, o)
+			}
+		}
+	}
+	OnboardingChecklist("control", "window")
+	OnboardingChecklist("treatment", "hidden")
+	OnboardingChecklist("", "query") // no arm is treatment
+	OnboardingChecklist("treatment", "bogus")
+	for _, want := range [][2]string{{"control", "window"}, {"treatment", "hidden"}, {"treatment", "query"}, {"treatment", "other"}} {
+		if got := testutil.ToFloat64(s.checklist.WithLabelValues(want[0], want[1])); got != 1 {
+			t.Errorf("%s/%s: %v, want 1", want[0], want[1], got)
+		}
+	}
+	if got, want := testutil.CollectAndCount(s.checklist), 2*len(outcomes); got != want {
+		t.Errorf("%d series, want %d", got, want)
 	}
 }
 
