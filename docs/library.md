@@ -4,6 +4,9 @@ The library page splits one list of rows (`library`, one per user and
 resource) two ways. Design: product research "library-collections-2026-12-12",
 §3 and §6 (owner decisions of 2026-12-12).
 
+A visitor without an account gets the same page over what they saved in the
+browser, less what an account keeps: `docs/guest_library.md`, "A guest's `/lib`".
+
 ## Two groups, one row each way
 
 | Group | Section | Rows | `models` |

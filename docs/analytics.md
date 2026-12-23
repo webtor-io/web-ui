@@ -457,7 +457,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `demo-end` | the end-of-demo card (`partials/file.html`); a film's card there is `library` |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
-| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
+| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/index.html`, `handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |

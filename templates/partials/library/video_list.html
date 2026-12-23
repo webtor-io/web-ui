@@ -45,7 +45,8 @@
                      so its title shows on hover; a click on it is the card's,
                      inside the link. */}}
                 {{ with $.Ctx.Data.VaultState .ResourceID }}<span class="absolute bottom-2 right-2 z-10 grid place-items-center size-7 rounded-full bg-black/70">{{ template "library/vault_mark" (withContext $.Ctx .) }}</span>{{ end }}
-                {{ if . | hasVideoID }}
+                {{/* What is watched and rated is kept with an account. */}}
+                {{ if and (. | hasVideoID) (not $.Ctx.Data.Args.Guest) }}
                 {{/* Watched toggle (top-right) */}}
                 {{ if .UserWatched }}
                 <form class="group-data-[bulk-on]/bulk:invisible" method="post" enctype="multipart/form-data"

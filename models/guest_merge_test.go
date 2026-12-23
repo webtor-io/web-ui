@@ -2,12 +2,15 @@ package models
 
 import (
 	"context"
+	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/anacrolix/torrent/metainfo"
-	"github.com/go-pg/pg/v10"
+	uuid "github.com/satori/go.uuid"
 )
 
 func TestMergeGuestKeepsAccountRowsAndLaterPositionWins(t *testing.T) {
@@ -122,53 +125,112 @@ func TestAddResourceWritesNoLibraryRow(t *testing.T) {
 	}
 }
 
-func TestGetGuestLibraryRows(t *testing.T) {
+// A guest library reads like an account's that holds the same torrents: every
+// list, sort, filter, count and genre of the page, over one fixture.
+func TestGuestLibraryReadsLikeAnAccounts(t *testing.T) {
 	db := startTestPostgres(t)
 	ctx := context.Background()
-	a, b, c := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
 	exec := func(q string, args ...any) {
 		t.Helper()
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, id := range []string{a, b} {
-		exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, ?, 3, 9)`, id, "name-"+id[:1])
-	}
-	// b has a picture and is classified adult; nothing is known about a.
-	exec(`INSERT INTO media_info (resource_id, status) VALUES (?, ?)`, b, MediaInfoStatusDone)
-	exec(`INSERT INTO thumbnail (resource_id, path, source_kind, hash, format, size) VALUES (?, 'p', 2, 'h', 'jpg', 1)`, b)
-	exec(`INSERT INTO resource_metadata (resource_id, is_adult) VALUES (?, true)`, b)
-	// A column the model does not know yet (a migration that lands before the
-	// code reading it) leaves the list working.
-	exec(`ALTER TABLE torrent_resource ADD COLUMN zz_later uuid`)
-
+	const link, clip = "a71016d624820000000000000000000000000001", "a71016d624820000000000000000000000000002"
+	film, show, plain, purged := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40), strings.Repeat("d", 40)
+	owner, other := createTestUser(t, db, "owner@example.com"), createTestUser(t, db, "other@example.com")
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	t1 := t0.Add(time.Hour)
-	rows, err := GetGuestLibraryRows(ctx, db, []*Library{{ResourceID: b, CreatedAt: t1}, {ResourceID: c, CreatedAt: t0}, {ResourceID: a, CreatedAt: t0}})
-	if err != nil {
-		t.Fatal(err)
+	var guest []*Library
+	for i, id := range []string{film, show, plain, link, clip} {
+		at := t0.Add(time.Duration(i*7%5) * time.Hour)
+		exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, ?, 3, 9)`, id, "name-"+id[len(id)-1:])
+		exec(`INSERT INTO library (user_id, resource_id, name, created_at) SELECT ?, resource_id, name, ? FROM torrent_resource WHERE resource_id = ?`, owner, at, id)
+		guest = append(guest, &Library{ResourceID: id, CreatedAt: at})
 	}
-	if len(rows) != 2 { // c dropped
-		t.Fatalf("%d rows", len(rows))
+	guest = append(guest, &Library{ResourceID: purged, CreatedAt: t0}) // no resource row: in no list and no count
+	exec(`UPDATE torrent_resource SET link_kind = ? WHERE resource_id = ?`, LinkKindClip, clip)
+	for _, id := range []string{film, show} {
+		exec(`INSERT INTO media_info (resource_id, status) VALUES (?, ?)`, id, MediaInfoStatusDone)
 	}
-	for i, w := range []struct {
-		id, name string
-		at       time.Time
-		known    bool
-	}{{b, "name-b", t1, true}, {a, "name-a", t0, false}} {
-		r := rows[i]
-		if r.ResourceID != w.id || r.Name != w.name || !r.CreatedAt.Equal(w.at) || r.IsAdult() != w.known || r.HasPicture != w.known {
-			t.Errorf("row %d: %+v", i, r)
+	exec(`INSERT INTO movie_metadata (video_id, title, year, genres, poster_url) VALUES ('tt1', 'F', 2001, '{drama,war}', 'p')`)
+	exec(`INSERT INTO movie (resource_id, title, movie_metadata_id) SELECT ?, 'F', movie_metadata_id FROM movie_metadata`, film)
+	exec(`INSERT INTO series_metadata (video_id, title, year, genres) VALUES ('tt2', 'S', 2002, '{comedy}')`)
+	exec(`INSERT INTO series (resource_id, title, series_metadata_id) SELECT ?, 'S', series_metadata_id FROM series_metadata`, show)
+	exec(`INSERT INTO resource_metadata (resource_id, is_adult) VALUES (?, true)`, show)
+	exec(`INSERT INTO movie_status (user_id, video_id, watched, source) VALUES (?, 'tt1', true, 1)`, other)
+	// A column the model does not know yet (a migration that lands before the
+	// code reading it) leaves the lists working.
+	exec(`ALTER TABLE torrent_resource ADD COLUMN zz_later uuid`)
+	exec(`ALTER TABLE library ADD COLUMN zz_later uuid`)
+
+	same := func(name string, n int, account, guest any, errs ...error) {
+		t.Helper()
+		for _, err := range errs {
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
 		}
-		if r.Torrent == nil || r.Torrent.ResourceID != w.id || r.Torrent.Name != w.name || r.Torrent.FileCount != 3 || r.Torrent.SizeBytes != 9 {
-			t.Errorf("row %d: torrent %+v", i, r.Torrent)
+		if got := reflect.ValueOf(guest).Len(); got != n {
+			t.Errorf("%s: %d of the guest's, want %d", name, got, n)
+		}
+		if a, g := fmt.Sprintf("%+v", account), fmt.Sprintf("%+v", guest); a != g {
+			t.Errorf("%s:\naccount %s\nguest   %s", name, a, g)
 		}
 	}
-	// No items ask nothing: a database that would refuse the connection is not reached.
-	dead := pg.Connect(&pg.Options{Addr: "127.0.0.1:1"})
-	defer func() { _ = dead.Close() }()
-	if rows, err := GetGuestLibraryRows(ctx, dead, nil); rows != nil || err != nil {
-		t.Errorf("no items: %+v, %v", rows, err)
+	type row struct {
+		id, name, torrent string
+		at                time.Time
+		adult, picture    bool
+	}
+	rows := func(ls []*Library) (out []row) {
+		for _, l := range ls {
+			out = append(out, row{l.ResourceID, l.Name, l.Torrent.Name, l.CreatedAt.UTC(), l.IsAdult(), l.HasPicture})
+		}
+		return
+	}
+	for kind, n := range map[LibraryKind]int{LibraryAll: 5, LibraryTorrents: 3, LibraryUploads: 0, LibraryLinks: 2, LibraryClips: 1, LibraryOther: 2} {
+		for _, sort := range []SortType{SortTypeRecentlyAdded, SortTypeName} {
+			a, errA := GetLibraryRows(ctx, db, owner, sort, kind)
+			g, errG := GetLibraryRows(ctx, db, uuid.Nil, sort, kind, guest...)
+			same(fmt.Sprintf("rows of kind %d by %v", kind, sort), n, rows(a), rows(g), errA, errG)
+		}
+	}
+	type card struct{ id, title string }
+	for f, n := range map[LibraryFilter]int{{}: 1, {Genre: "drama"}: 1, {Genre: "comedy"}: 0, {Watched: "unwatched"}: 1} {
+		cards := func(ls []*Movie) (out []card) {
+			for _, m := range ls {
+				out = append(out, card{m.ResourceID, m.MovieMetadata.Title})
+			}
+			return
+		}
+		a, errA := GetLibraryMovieListFiltered(ctx, db, owner, SortTypeYear, f)
+		g, errG := GetLibraryMovieListFiltered(ctx, db, uuid.Nil, SortTypeYear, f, guest...)
+		same(fmt.Sprintf("movies %+v", f), n, cards(a), cards(g), errA, errG)
+	}
+	seriesCards := func(ls []*Series) (out []card) {
+		for _, m := range ls {
+			out = append(out, card{m.ResourceID, m.SeriesMetadata.Title})
+		}
+		return
+	}
+	as, errA := GetLibrarySeriesListFiltered(ctx, db, owner, SortTypeName, LibraryFilter{Genre: "comedy"})
+	gs, errG := GetLibrarySeriesListFiltered(ctx, db, uuid.Nil, SortTypeName, LibraryFilter{Genre: "comedy"}, guest...)
+	same("series", 1, seriesCards(as), seriesCards(gs), errA, errG)
+
+	for ct, n := range map[ContentType]int{ContentTypeMovie: 2, ContentTypeSeries: 1} {
+		a, errA := GetLibraryGenres(ctx, db, owner, ct)
+		g, errG := GetLibraryGenres(ctx, db, uuid.Nil, ct, guest...)
+		slices.Sort(a)
+		slices.Sort(g)
+		same("genres of "+string(ct), n, a, g, errA, errG)
+	}
+	a, errA := GetLibraryCounts(ctx, db, owner)
+	g, errG := GetLibraryCounts(ctx, db, uuid.Nil, guest...)
+	if errA != nil || errG != nil || *a != *g || g.All != 5 || g.Movies != 1 || g.Series != 1 || g.Clips != 1 {
+		t.Errorf("counts: account %+v, %v; guest %+v, %v", a, errA, g, errG)
+	}
+	// With no items it is the table, where uuid.Nil has no rows.
+	if ls, err := GetLibraryRows(ctx, db, uuid.Nil, SortTypeName, LibraryAll); len(ls) != 0 || err != nil {
+		t.Errorf("nothing saved: %d rows, %v", len(ls), err)
 	}
 }

@@ -398,11 +398,15 @@ type LibraryCounts struct {
 	Movies, Series, Clips, Other  int
 }
 
-// GetLibraryCounts counts every section in one pass over the user's rows.
-func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCounts, error) {
+// GetLibraryCounts counts every section in one pass over the user's rows, or
+// over a guest library's (guestLibrary).
+func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID, guest ...*Library) (*LibraryCounts, error) {
 	var c LibraryCounts
-	_, err := db.QueryOneContext(ctx, &c, `
-		WITH r AS (
+	with := "WITH "
+	if len(guest) > 0 {
+		with = "WITH library AS (?3), "
+	}
+	_, err := db.QueryOneContext(ctx, &c, with+`r AS (
 			SELECT l.resource_id, `+isClip("l")+` AS clip,
 				(SELECT count(*) FROM movie m WHERE m.resource_id = l.resource_id) AS mc,
 				(SELECT count(*) FROM series s WHERE s.resource_id = l.resource_id) AS sc
@@ -417,7 +421,7 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCo
 			coalesce(sum(sc) FILTER (WHERE NOT clip AND mc = 0), 0) AS series,
 			count(*) FILTER (WHERE clip) AS clips,
 			count(*) FILTER (WHERE NOT clip AND mc = 0 AND sc = 0) AS other
-		FROM r`, uID, uploadPattern, linkPattern)
+		FROM r`, uID, uploadPattern, linkPattern, guestLibrary(guest))
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to count library sections")
 	}
@@ -461,61 +465,37 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 
 // GetLibraryRows is GetLibraryTorrentsList for the library page's row lists,
 // with HasPicture: only the page shows pictures, so only it pays for
-// hasPicture's probes.
-func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
-	return getLibraryList(ctx, db, uID, sort, kind, true, uuid.Nil)
+// hasPicture's probes. guest: see guestLibrary.
+func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, guest ...*Library) ([]*Library, error) {
+	return getLibraryList(ctx, db, uID, sort, kind, true, uuid.Nil, guest...)
 }
 
-// GetGuestLibraryRows is GetLibraryRows for a library kept outside the
-// database: items (ResourceID and CreatedAt) in the order given, each with what
-// a row list shows. An item without a torrent_resource row is left out.
-func GetGuestLibraryRows(ctx context.Context, db *pg.DB, items []*Library) ([]*Library, error) {
-	if len(items) == 0 { // pg.In of nothing is "IN ()", a syntax error
-		return nil, nil
-	}
-	ids := make([]string, len(items))
+// guestLibrary is a guest library (services/guestlib) as rows of the library
+// table: items' ResourceID and CreatedAt, the resource's own name, and uuid.Nil
+// for the user, whose id a visitor without an account has too. An item without
+// a torrent_resource row is left out.
+//
+// The page's queries take the items as their last argument and read this in the
+// table's place: a WITH query named library hides the table of that name from
+// the rest of the statement, so the sections, sorts, filters and counts are the
+// same SQL for a guest and an account.
+func guestLibrary(items []*Library) *orm.SafeQueryAppender {
+	ids, added := make([]string, len(items)), make([]time.Time, len(items))
 	for i, it := range items {
-		ids[i] = it.ResourceID
+		ids[i], added[i] = it.ResourceID, it.CreatedAt
 	}
-	type row struct {
-		tableName struct{} `pg:"torrent_resource,alias:tr"`
+	return pg.SafeQuery(`SELECT ?::uuid AS user_id, tr.resource_id, g.created_at, tr.name
+		FROM unnest(?::text[], ?::timestamptz[]) AS g(resource_id, created_at)
+		JOIN torrent_resource tr ON tr.resource_id = g.resource_id`, uuid.Nil, pg.Array(ids), pg.Array(added))
+}
 
-		TorrentResource
-		IsAdult    bool `pg:"-"` // "-" as Library.HasPicture
-		HasPicture bool `pg:"-"`
+// fromGuest makes q read guest in place of the library table; with no items it
+// leaves q as it is.
+func fromGuest(db *pg.DB, q *orm.Query, guest []*Library) *orm.Query {
+	if len(guest) == 0 {
+		return q
 	}
-	var found []*row
-	err := db.Model(&found).
-		Context(ctx).
-		ColumnExpr("?TableColumns"). // not tr.*, as in getLibraryList
-		ColumnExpr("COALESCE(rm.is_adult, false) AS is_adult").
-		ColumnExpr(hasPicture("tr")+" AS has_picture").
-		Join("LEFT JOIN resource_metadata AS rm ON rm.resource_id = tr.resource_id").
-		Where("tr.resource_id IN (?)", pg.In(ids)).
-		Select()
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to fetch guest library rows")
-	}
-	byID := make(map[string]*row, len(found))
-	for _, r := range found {
-		byID[r.ResourceID] = r
-	}
-	var list []*Library
-	for _, it := range items {
-		r := byID[it.ResourceID]
-		if r == nil {
-			continue
-		}
-		list = append(list, &Library{
-			ResourceID:       r.ResourceID,
-			CreatedAt:        it.CreatedAt,
-			Name:             r.Name,
-			Torrent:          &r.TorrentResource,
-			ResourceMetadata: &ResourceMetadata{ResourceID: r.ResourceID, IsAdult: r.IsAdult},
-			HasPicture:       r.HasPicture,
-		})
-	}
-	return list, nil
+	return q.With("library", db.Model().TableExpr("(?) AS g", guestLibrary(guest)).ColumnExpr("*"))
 }
 
 // GetCollectionRows is GetLibraryRows of the rows in the user's collection
@@ -533,10 +513,10 @@ func GetCollectionItems(ctx context.Context, db *pg.DB, uID, collectionID uuid.U
 
 // getLibraryList lists the user's rows of kind; with a collection other than
 // uuid.Nil, only that collection's, with AddedAt.
-func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool, collection uuid.UUID) ([]*Library, error) {
+func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool, collection uuid.UUID, guest ...*Library) ([]*Library, error) {
 	var list []*Library
 
-	query := db.Model(&list).
+	query := fromGuest(db, db.Model(&list), guest).
 		Context(ctx).
 		Where("library.user_id = ?", uID).
 		Relation("Torrent").
@@ -755,11 +735,11 @@ func GetLibraryMovieList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort Sor
 }
 
 // GetLibraryMovieListFiltered is GetLibraryMovieList with every filter of
-// the library page.
-func GetLibraryMovieListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter) ([]*Movie, error) {
+// the library page. guest: see guestLibrary.
+func GetLibraryMovieListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter, guest ...*Library) ([]*Movie, error) {
 	var list []*Movie
 
-	query := db.Model(&list).
+	query := fromGuest(db, db.Model(&list), guest).
 		Context(ctx).
 		Join("join library as l").
 		JoinOn("movie.resource_id = l.resource_id").
@@ -801,11 +781,11 @@ func GetLibrarySeriesList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort So
 }
 
 // GetLibrarySeriesListFiltered is GetLibrarySeriesList with every filter of
-// the library page.
-func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter) ([]*Series, error) {
+// the library page. guest: see guestLibrary.
+func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter, guest ...*Library) ([]*Series, error) {
 	var list []*Series
 
-	query := db.Model(&list).
+	query := fromGuest(db, db.Model(&list), guest).
 		Context(ctx).
 		Join("join library as l").
 		JoinOn("series.resource_id = l.resource_id").
@@ -841,7 +821,8 @@ func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID,
 
 // GetLibraryGenres returns the distinct genre slugs of the user's movies or
 // series, in no particular order: the options of the library's genre filter.
-func GetLibraryGenres(ctx context.Context, db *pg.DB, uID uuid.UUID, ct ContentType) ([]string, error) {
+// guest: see guestLibrary.
+func GetLibraryGenres(ctx context.Context, db *pg.DB, uID uuid.UUID, ct ContentType, guest ...*Library) ([]string, error) {
 	var query *orm.Query
 	switch ct {
 	case ContentTypeMovie:
@@ -860,7 +841,7 @@ func GetLibraryGenres(ctx context.Context, db *pg.DB, uID uuid.UUID, ct ContentT
 		return nil, errors.Errorf("no library genres for content type %q", ct)
 	}
 	var genres []string
-	err := query.
+	err := fromGuest(db, query, guest).
 		Context(ctx).
 		ColumnExpr("DISTINCT unnest(md.genres)").
 		Where("l.user_id = ?", uID).
