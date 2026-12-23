@@ -677,9 +677,13 @@ func TestGuestLibraryView(t *testing.T) {
 		Torrent: &models.TorrentResource{Name: "n", SizeBytes: 1, FileCount: 1}}
 	tpl := withUploads(parseLibrary(t), true)
 	page := func(section shared.SectionType, g *GuestData, items ...any) string {
+		counts := models.LibraryCounts{All: 1, Torrents: 1, Movies: 1, Other: 1}
+		if len(items) == 0 {
+			counts = models.LibraryCounts{}
+		}
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "ru", Path: "/lib/", User: &auth.User{},
 			Data: &IndexData{Args: &shared.IndexArgs{Section: section, Guest: g != nil}, Items: items, Guest: g,
-				Counts: models.LibraryCounts{All: 1, Torrents: 1, Movies: 1, Other: 1}}})
+				Counts: counts}})
 	}
 	check := func(name, out string, want, not []string) {
 		t.Helper()
@@ -730,4 +734,6 @@ func TestGuestLibraryView(t *testing.T) {
 	check("an account's movies", page(shared.SectionTypeMovies, nil, movie("A", "drama")), append([]string{card}, perAccount...), []string{"guest-library-"})
 	check("an account's rows", page(shared.SectionTypeAll, nil, row), append(shown, account...), []string{"guest-library-"})
 	check("a guest's Other", page(shared.SectionTypeOther, &GuestData{}, row), nil, []string{"Stremio"})
+	check("a guest's empty page", page(shared.SectionTypeAll, &GuestData{}), []string{`href="/ru/"`}, []string{"/profile", "Stremio"})
+	check("an account's empty page", page(shared.SectionTypeAll, nil), []string{`href="/ru/profile#stremio"`}, nil)
 }

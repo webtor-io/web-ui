@@ -135,10 +135,12 @@
         {{/* Stacked at one width on a phone, side by side from sm. */}}
         <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
           <a class="btn btn-soft" href="{{ langPath $.Lang "/" }}" data-async-target="main">{{ t $.Lang "library.browseTorrents" }}</a>
+          {{ if not .Data.Guest }}
           {{/* Anchor navigation, so no data-async-target: async swaps #main without honouring the fragment. */}}
           <a class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" href="{{ langPath $.Lang "/profile" }}#stremio" data-umami-event="library-empty-connect-stremio">{{ t $.Lang "library.watchOnTv" }}</a>
+          {{ end }}
         </div>
-        <p class="text-xs text-w-muted max-w-sm mx-auto mt-5 leading-relaxed">{{ t $.Lang "library.watchOnTvHint" }}</p>
+        {{ if not .Data.Guest }}<p class="text-xs text-w-muted max-w-sm mx-auto mt-5 leading-relaxed">{{ t $.Lang "library.watchOnTvHint" }}</p>{{ end }}
         {{ end }}
       </div>
     {{ end }}

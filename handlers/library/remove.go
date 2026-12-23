@@ -32,7 +32,17 @@ func (s *Handler) remove(c *gin.Context) {
 	case u.HasAuth():
 		kept, err = s.removeFromLibrary(c.Request.Context(), u, rIDs)
 	default:
-		err = s.removeFromGuestLibrary(c, rIDs)
+		// Nothing was saved in this browser: the page is an account's from before
+		// it signed out, or the library has run out. No success, by which /lib
+		// would show itself empty instead of the sign-in (guest).
+		var n int
+		if n, err = s.links.Guest.Count(c.Request.Context(), session.ID(c)); err == nil && n == 0 {
+			c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))
+			return
+		}
+		if err == nil {
+			err = s.removeFromGuestLibrary(c, rIDs)
+		}
 	}
 	// A redirect, not an abort: the forms post async into an element (main,
 	// #library-button), and an aborted request answers an empty body that

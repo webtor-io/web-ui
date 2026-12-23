@@ -299,7 +299,7 @@ func (s *Handler) index(c *gin.Context) {
 	}
 
 	// Detect rate-form prompt (from mark-watched redirect or explicit rate badge click).
-	if c.Query("rate-form") == "true" {
+	if u.HasAuth() && c.Query("rate-form") == "true" {
 		rf := &RateFormData{}
 		if vid := c.Query("rate-video-id"); vid != "" {
 			// Explicit: user clicked the rate badge on a card.

@@ -361,6 +361,12 @@ func TestGuestLibraryPageHeadersAndCompact(t *testing.T) {
 		mr, _, e := newGuestPage(t)
 		var ck *http.Cookie
 		for i, want := range []string{full, full, compact} {
+			// Between two visits, tabs and sorting use up no show.
+			if ck != nil && want == full {
+				if w, saved := e.get("/lib/torrents?sort=1", ck); w.Body.String() != full || saved != nil {
+					t.Errorf("a tab: %s, session saved %v", w.Body.String(), saved != nil)
+				}
+			}
 			w, saved := e.get("/lib/", ck)
 			page(t, w, want)
 			if (saved != nil) != (i < 2) {
@@ -440,17 +446,52 @@ func TestGuestLibraryPageHeadersAndCompact(t *testing.T) {
 		}
 	})
 
+	// The tabs, the counts and the genres are read from the guest's rows.
+	t.Run("movies and series", func(t *testing.T) {
+		_, _, e := newGuestPage(t)
+		stubView(t, e.r, e.h, "index", `{{ len .Data.Items }} of {{ .Data.Counts.All }}/{{ .Data.Counts.Movies }}/{{ .Data.Counts.Series }}{{ range .Data.Genres }}{{ with .Slug }} {{ . }}{{ end }}{{ end }}{{ if .Data.RateForm }} rate{{ end }}`)
+		for _, q := range []string{
+			`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes) VALUES ('` + guestLinkID + `', 'n', 1, 1, 0)`,
+			`INSERT INTO media_info (resource_id, status) SELECT resource_id, 1 FROM torrent_resource`,
+			`INSERT INTO movie_metadata (video_id, title, genres) VALUES ('tt1', 'F', '{drama}')`,
+			`INSERT INTO series_metadata (video_id, title, genres) VALUES ('tt2', 'S', '{comedy}')`,
+			`INSERT INTO movie (resource_id, title, movie_metadata_id) SELECT '` + guestTorrentID + `', 'F', movie_metadata_id FROM movie_metadata`,
+			`INSERT INTO series (resource_id, title, series_metadata_id) SELECT '` + guestLinkID + `', 'S', series_metadata_id FROM series_metadata`,
+		} {
+			if _, err := e.db.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := e.h.links.Guest.Add(context.Background(), "sid", guestLinkID); err != nil {
+			t.Fatal(err)
+		}
+		for path, want := range map[string]string{
+			"/lib/":       "2 of 2/1/1",
+			"/lib/movies": "1 of 2/1/1 drama",
+			"/lib/series": "1 of 2/1/1 comedy",
+			// Rating is an account's.
+			"/lib/movies?rate-form=true&rate-video-id=tt1&rate-type=movie": "1 of 2/1/1 drama",
+		} {
+			if w, _ := e.get(path, nil); w.Body.String() != want {
+				t.Errorf("%s: %d %q, want %q", path, w.Code, w.Body.String(), want)
+			}
+		}
+	})
+
 	// The last torrent removed on the page itself: the page comes back empty,
 	// without the banner, not as a sign-in form in its place.
 	t.Run("emptied by a removal", func(t *testing.T) {
 		_, _, e := newGuestPage(t)
-		if err := e.h.links.Guest.Remove(context.Background(), "sid", guestTorrentID); err != nil {
-			t.Fatal(err)
-		}
-		w, saved := e.get("/lib/?from=%2Flib%2Fremove&status=success", nil)
+		remove := e.post("/lib/remove", guestTorrentID).Header().Get("Location")
+		succeededURL, _ := url.Parse(remove)
+		w, saved := e.get("/lib/?"+succeededURL.RawQuery, nil)
 		page(t, w, "[n=0][banner=false][compact=false]")
 		if saved != nil {
 			t.Error("a session was written")
+		}
+		// Again, with nothing saved: no success, so the page is the sign-in.
+		if loc := e.post("/lib/remove", guestTorrentID).Header().Get("Location"); loc != "/"+guestTorrentID {
+			t.Errorf("a removal from nothing: to %q", loc)
 		}
 	})
 

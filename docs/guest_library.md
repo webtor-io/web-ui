@@ -146,14 +146,16 @@ new query of the page has to take the argument too; without it a guest gets
 nothing in that place, never someone else's rows.
 
 It is served `private, no-store` and `noindex`. The banner says the list is kept
-in this browser and offers to sign in: in full twice a session, then one line
-(counted in the session as `guest-library-shown`). No banner where writes are
+in this browser and offers to sign in: in full on the first two visits to
+`/lib/` in a session, tabs and sorting not counted, then one line
+(`guest-library-shown` in the session). No banner where writes are
 closed. With something saved, the navbar links to the page with the count.
 
 With nothing saved the answer is the sign-in: the visitor may be an account's
 owner who is signed out. Right after a removal on the page itself
 (`?status=success`) it is the empty library instead, or a sign-in form would take
-the place of the list.
+the place of the list. A removal in a browser with nothing saved reports no
+success, so an account's owner who signed out in another tab gets the sign-in.
 
 ## Sign-in links
 

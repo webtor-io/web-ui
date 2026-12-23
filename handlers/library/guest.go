@@ -88,7 +88,9 @@ func (s *Handler) guest(c *gin.Context, args *shared.IndexArgs) *GuestData {
 	session.KeepAlive(c)
 	// A hidden banner does not use up its two full shows.
 	d.Banner = web.GuestLibraryWrites(c, s.links.Guest)
-	d.Compact = d.Banner && bannerCompact(c)
+	// Tabs, sorting and genres are one visit to the library, one show.
+	landed := c.Param("type") == "" && c.Request.URL.RawQuery == ""
+	d.Compact = d.Banner && bannerCompact(c, landed)
 	return d
 }
 
@@ -115,13 +117,16 @@ func (s *Handler) dropPurged(ctx context.Context, sid string, saved []guestlib.I
 // on it is one line.
 const guestShownKey = "guest-library-shown"
 
-// bannerCompact says whether the banner is one line by now, and counts this show
-// when it is not. A failed save is logged: the banner shows in full once more.
-func bannerCompact(c *gin.Context) bool {
+// bannerCompact says whether the banner is one line by now; with count, a show in
+// full is counted. A failed save is logged: the banner shows in full once more.
+func bannerCompact(c *gin.Context, count bool) bool {
 	s := sessions.Default(c)
 	n, _ := s.Get(guestShownKey).(int)
 	if n >= 2 {
 		return true
+	}
+	if !count {
+		return false
 	}
 	s.Set(guestShownKey, n+1)
 	if err := s.Save(); err != nil {
