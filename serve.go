@@ -603,7 +603,7 @@ func serve(c *cli.Context) error {
 	uvsh.RegisterHandler(r, uvs)
 
 	// Setting WatchHistoryHandler
-	wh.RegisterHandler(r, pg, uvs)
+	wh.RegisterHandler(r, pg, uvs, guest)
 
 	// Setting SitemapHandler
 	sitemap.RegisterHandler(c, r)
