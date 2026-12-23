@@ -41,9 +41,24 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 // CSRFTokenHeader carries the session's current CSRF token on a CSRF 400.
 const CSRFTokenHeader = "X-CSRF-Token"
 
+// A session lives maxAge from its last save. The save that creates it, with
+// nothing in it but the CSRF salt, gives firstMaxAge: most are of clients that
+// never send the cookie back. A page asks once for the rest (KeepPath).
+const (
+	maxAge      = 86400 * 30
+	firstMaxAge = 86400 * 3
+)
+
+// KeepPath is what the first page of a session fetches (layouts/main.html): a
+// browser that runs scripts keeps its session, and so its place in the
+// statistics, for maxAge even if it opens a single page.
+const KeepPath = "/session/keep"
+
 type Session struct {
 	ID   string
 	CSRF string
+	// Keep: the page is to fetch KeepPath, the session was never kept.
+	Keep bool
 }
 
 func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string) (err error) {
@@ -75,13 +90,16 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 	} else {
 		log.Infof("DOMAIN %q is not https: the session cookie is SameSite=Lax and not Secure, so a player embedded on another site cannot keep a session; if this instance is served over https, set DOMAIN=https://...", domain)
 	}
-	store.Options(sessions.Options{
+	opts := sessions.Options{
 		Path:     "/",
-		MaxAge:   86400 * 30,
+		MaxAge:   maxAge,
 		Secure:   secure,
 		HttpOnly: true,
 		SameSite: sameSite,
-	})
+	}
+	store.Options(opts)
+	firstOpts := opts
+	firstOpts.MaxAge = firstMaxAge
 	r.Use(sessions.Sessions("session", store))
 	r.Use(func(ctx *gin.Context) {
 		id := ctx.GetHeader("X-Session-ID")
@@ -96,6 +114,12 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 		}
 
 	})
+	// Before the CSRF middleware, whose error path creates the session too.
+	r.Use(func(c *gin.Context) {
+		if s := sessions.Default(c); s.Get(csrfSaltKey) == nil {
+			s.Options(firstOpts)
+		}
+	})
 	r.Use(csrf.Middleware(csrf.Options{
 		Secret: c.String(common.SessionSecretFlag),
 		ErrorFunc: func(c *gin.Context) {
@@ -108,7 +132,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 			// The token is derived from a salt kept in the session, and a page
 			// holds the one it was rendered with. A tab left playing for hours
 			// (audiobooks, mostly) can outlive that session -- its cookie lasts
-			// 30 days from the last write, not the last visit -- and then
+			// maxAge from the last write, not the last visit -- and then
 			// failed every later position save with this 400 until reloaded:
 			// 1133 on 2026-11-07, from three tabs. The current token travels
 			// back so script callers can carry on. Nothing new is exposed:
@@ -125,10 +149,19 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 		}
 	})
 	r.Use(func(c *gin.Context) {
+		s, token := sessions.Default(c), csrf.GetToken(c)
+		// The session exists by now: a save from here on has something to keep.
+		s.Options(opts)
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), Session{}, &Session{
-			CSRF: csrf.GetToken(c),
-			ID:   sessions.Default(c).ID(),
+			CSRF: token,
+			ID:   s.ID(),
+			Keep: s.Get(keepAliveKey) == nil,
 		}))
+	})
+	r.GET(KeepPath, func(c *gin.Context) {
+		KeepAlive(c)
+		c.Header("Cache-Control", "no-store")
+		c.Status(http.StatusNoContent)
 	})
 	return
 }
@@ -153,6 +186,9 @@ func ID(c *gin.Context) string {
 	}
 	return ""
 }
+
+// csrfSaltKey is where gin-csrf keeps its salt: the first thing in any session.
+const csrfSaltKey = "csrfSalt"
 
 // keepAliveKey holds the UTC day of KeepAlive's last save.
 const keepAliveKey = "keep-alive-day"

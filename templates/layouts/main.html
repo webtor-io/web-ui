@@ -27,6 +27,10 @@
         <script>
             window._CSRF = "{{ .CSRF }}";
             window._sessionID = "{{ .SessionID }}";
+            {{- /* A new session is short until a browser asks to keep it (handlers/session). */}}
+            {{- if .KeepSession }}
+            fetch("/session/keep", {headers: {"X-Session-ID": window._sessionID}}).catch(() => {});
+            {{- end }}
             window._domain = "{{ domain }}";
             {{- /* the next-steps split (docs/analytics.md); a number, never quoted */}}
             window._nxBucket = {{ .NxBucket }};
