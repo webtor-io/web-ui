@@ -42,7 +42,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f,
 		cli.BoolFlag{
 			Name:   aiResolveEnabledFlag,
-			Usage:  "enable AI in torrent metadata enrichment: the fallback when title-search providers (TMDB/OMDB/KPU) all miss and the judge of doubtful matches",
+			Usage:  "enable AI in torrent metadata enrichment: the fallback when title-search providers (TMDB/OMDB/KPU) all miss, the reading of a film pack as a whole and the judge of doubtful matches",
 			EnvVar: "AI_ENRICH_ENABLED",
 		},
 		cli.StringFlag{
@@ -52,7 +52,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		},
 		cli.IntFlag{
 			Name:   aiResolveTimeoutSecFlag,
-			Usage:  "timeout (seconds) for a single Claude AI-enrichment call",
+			Usage:  "timeout (seconds) for a single Claude AI-enrichment call (the reading of a film pack has its own, 2 minutes)",
 			Value:  30,
 			EnvVar: "AI_ENRICH_TIMEOUT_SECONDS",
 		},
@@ -94,7 +94,8 @@ type TitleCandidate struct {
 // the TMDB/KPU.Map cache semantics.
 //
 // Its second job is JudgeLink (judge.go): whether an entry the mappers
-// found is the work in the file.
+// found is the work in the file. Its third is AnalysePack (pack.go): which
+// films a pack of files holds.
 type AIResolver struct {
 	model         string
 	maxCandidates int
@@ -106,7 +107,7 @@ type AIResolver struct {
 // New wires the resolver from CLI flags and a shared AI client.
 // Returns nil (not an error) when the feature is disabled or the
 // client/db are missing — Enricher treats a nil resolver as "skip the AI
-// fallback and the judge entirely".
+// fallback, the judge and the pack analysis entirely".
 func New(c *cli.Context, client ac.Client, pg *cs.PG) *AIResolver {
 	if !c.Bool(aiResolveEnabledFlag) {
 		log.Info("ai_enrich: feature flag off — AI fallback disabled")
@@ -248,16 +249,16 @@ func contentTypeToInt(ct models.ContentType) int16 {
 	return 1
 }
 
-// call runs one forced tool call under the resolver's timeout, logs its
-// usage and returns the tool's input.
+// call runs one forced tool call, logs its usage and returns the tool's
+// input. An answer cut off at maxTokens is a failed call.
 //
 // These short prompts go uncached on Anthropic; the stored answers already
 // absorb repeats. OpenAI caches prefixes automatically.
-func (r *AIResolver) call(ctx context.Context, system, user string, tool ac.Tool) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+func (r *AIResolver) call(ctx context.Context, system, user string, tool ac.Tool, maxTokens int64, timeout time.Duration) (json.RawMessage, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	resp, err := r.client.CallTool(ctx, ac.Request{
-		Model: r.model, MaxTokens: aiResolveMaxTokens,
+		Model: r.model, MaxTokens: maxTokens,
 		System:   []ac.SystemBlock{{Text: system}},
 		Messages: []ac.Message{{Role: "user", Content: user}},
 	}, tool)
@@ -269,6 +270,9 @@ func (r *AIResolver) call(ctx context.Context, system, user string, tool ac.Tool
 		"input_tokens": resp.Usage.InputTokens, "output_tokens": resp.Usage.OutputTokens,
 		"stop_reason": resp.Usage.StopReason,
 	}).Info("ai_enrich: AI call complete")
+	if resp.Usage.StopReason == "max_tokens" {
+		return nil, errors.New("AI enrichment call: the answer was cut off at max tokens")
+	}
 	return resp.Input, nil
 }
 
@@ -311,7 +315,7 @@ func (r *AIResolver) callAI(ctx context.Context, pathStr, parsedTitle string, pa
 		Required: []string{"candidates"},
 	}
 
-	raw, err := r.call(ctx, aiResolveSystemPrompt, r.buildUserPrompt(pathStr, parsedTitle, parsedYear, ct), tool)
+	raw, err := r.call(ctx, aiResolveSystemPrompt, r.buildUserPrompt(pathStr, parsedTitle, parsedYear, ct), tool, aiResolveMaxTokens, r.timeout)
 	if err != nil {
 		return nil, err
 	}
@@ -338,18 +342,22 @@ func (r *AIResolver) callAI(ctx context.Context, pathStr, parsedTitle string, pa
 		if title == "" {
 			continue
 		}
-		var yr *int16
-		if c.Year != nil && *c.Year > 1888 && *c.Year < 2100 {
-			y := int16(*c.Year)
-			yr = &y
-		}
 		out = append(out, TitleCandidate{
 			Title:    title,
-			Year:     yr,
+			Year:     saneYear(c.Year),
 			Language: strings.TrimSpace(c.Language),
 		})
 	}
 	return out, nil
+}
+
+// saneYear is a year the AI gave, nil when it cannot be a film's.
+func saneYear(year *int) *int16 {
+	if year == nil || *year <= 1888 || *year >= 2100 {
+		return nil
+	}
+	y := int16(*year)
+	return &y
 }
 
 func (r *AIResolver) buildUserPrompt(pathStr, parsedTitle string, parsedYear *int16, ct models.ContentType) string {

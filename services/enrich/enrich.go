@@ -1113,13 +1113,24 @@ type resourceRun struct {
 	force bool
 	// verdicts reads the stored verdicts at most once.
 	verdicts func() map[aem.LinkKey]aem.StoredVerdict
-	// doubtful are the links left to the judge once every row is mapped.
+	// doubtful are the links left to the judge once every row is mapped,
+	// asked those it was asked about.
 	doubtful []foundLink
+	asked    []aem.LinkKey
 	items    []ra.ListItem
+	movies   []*models.Movie // the resource's film rows
+	// pack are the pack's files when the AI is to read them as a whole
+	// (analysePack), nil otherwise.
+	pack []string
 	// unprobed are the files of the weak links written, for probeLinks; the
 	// judge's calls add to it at the same time.
 	mu       sync.Mutex
 	unprobed []string
+}
+
+// unlinked are the movie rows without a link yet.
+func (r *resourceRun) unlinked() []*models.Movie {
+	return slices.DeleteFunc(slices.Clone(r.movies), func(m *models.Movie) bool { return m.MovieMetadataID != nil })
 }
 
 // isPublic reports whether a resource may go to the AI provider and have its
@@ -1406,6 +1417,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		public:   sync.OnceValue(func() bool { return isPublic(hash, lookup) }),
 		force:    force,
 		items:    items,
+		movies:   movies,
 		verdicts: sync.OnceValue(func() map[aem.LinkKey]aem.StoredVerdict {
 			v, err := aem.GetVerdicts(ctx, db, hash)
 			if err != nil {
@@ -1413,6 +1425,9 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			}
 			return v
 		}),
+	}
+	if mt == models.MediaInfoMediaTypeMovieMultiple && s.aiResolver != nil && !run.noSearch {
+		run.pack = filmPack(torrentInfos)
 	}
 	// Deferred: when a later row's mapper error fails the resource, the rows
 	// mapped before it keep their links.
@@ -1453,23 +1468,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			continue
 		}
 		log.Infof("processing movie metadata %+v", md)
-		write := func(ctx context.Context) error {
-			metadataID, err := models.UpsertMovieMetadata(ctx, db, md)
-			if err != nil {
-				return errors.Wrapf(err, "failed to upsert metadata for movie %+v hash %s", md, hash)
-			}
-			err = models.LinkMovieToMetadata(ctx, db, m.MovieID, metadataID)
-			if err != nil {
-				return errors.Wrapf(err, "failed to link movie %+v with metadata for hash %s", m, hash)
-			}
-			if s.ProbeLengths && trust == trustWeak && run.public() {
-				run.mu.Lock()
-				defer run.mu.Unlock()
-				run.unprobed = append(run.unprobed, moviePath)
-			}
-			return nil
-		}
-		if err := s.link(ctx, run, foundLink{m.VideoContent, m.GetContentType(), moviePath, md, trust == trustSure, write}); err != nil {
+		if err := s.link(ctx, run, s.movieLink(db, run, m, moviePath, md, trust)); err != nil {
 			return nil, err
 		}
 	}
@@ -1530,6 +1529,27 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			Info("no title search: the paths have no sign of a film or series release")
 	}
 	return &mt, nil
+}
+
+// movieLink is the link of a movie row to the entry found for it.
+func (s *Enricher) movieLink(db *pg.DB, run *resourceRun, m *models.Movie, moviePath string, md *models.VideoMetadata, trust matchTrust) foundLink {
+	return foundLink{m.VideoContent, m.GetContentType(), moviePath, md, trust == trustSure, func(ctx context.Context) error {
+		metadataID, err := models.UpsertMovieMetadata(ctx, db, md)
+		if err != nil {
+			return errors.Wrapf(err, "failed to upsert metadata for movie %+v hash %s", md, m.ResourceID)
+		}
+		err = models.LinkMovieToMetadata(ctx, db, m.MovieID, metadataID)
+		if err != nil {
+			return errors.Wrapf(err, "failed to link movie %+v with metadata for hash %s", m, m.ResourceID)
+		}
+		m.MovieMetadataID = &metadataID
+		if s.ProbeLengths && trust == trustWeak && run.public() {
+			run.mu.Lock()
+			defer run.mu.Unlock()
+			run.unprobed = append(run.unprobed, moviePath)
+		}
+		return nil
+	}}
 }
 
 // LookupByVideoID iterates through mappers that implement DirectMapper and
@@ -1899,7 +1919,8 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 // searched: an ordinary miss. A hint is tried all the same, the visitor
 // named the work.
 //
-// When every provider misses, the path goes to the AI resolver — Claude
+// When every provider misses, a row of a pack the AI reads as a whole is
+// left to that (analysePack). Any other path goes to the AI resolver — Claude
 // normalizes transliterated / mangled release names into candidate
 // (title, year) tuples that the same mappers can then resolve. The
 // visible metadata still comes from a real provider; Claude only
@@ -1966,6 +1987,11 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 			}).Info("metadata resolved via path-title candidate (no AI call)")
 			return cmd, trustWeak, nil
 		}
+	}
+	// Not firstErr: it would leave the rows after this one unsearched and the
+	// resource in Error, which the daily refresh does not take.
+	if run.pack != nil && run.public() {
+		return nil, trustWeak, nil
 	}
 	if s.aiResolver != nil {
 		pathHint := filePath

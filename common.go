@@ -64,9 +64,9 @@ func makeEnricher(c *cli.Context, cl *http.Client, pg *cs.PG, sapi *api.Api, aiC
 	}
 
 	// Setting AI Resolver — last-resort identifier when every title-search
-	// provider misses, and the judge of doubtful matches. Returns nil when
-	// the feature flag is off or the shared AI client is missing; the
-	// Enricher then skips both.
+	// provider misses, the reader of film packs and the judge of doubtful
+	// matches. Returns nil when the feature flag is off or the shared AI
+	// client is missing; the Enricher then skips all three.
 	aiResolver := enr.New(c, aiCl, pg)
 
 	// Setting Enricher

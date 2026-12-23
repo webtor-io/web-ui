@@ -113,10 +113,11 @@ func TestTmdbKeysGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 84, "SELECT 1 FROM tmdb.localized LIMIT 1")
 }
 
-// Migration 85's foreign key locks media_info against writers, which every
-// enrichment is. It gives up the same way.
-func TestVerdictGivesUpOnALock(t *testing.T) {
+// The foreign keys of migrations 85 and 86 lock media_info against writers,
+// which every enrichment is. They give up the same way.
+func TestEnrichTablesGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 85, "LOCK TABLE media_info IN ROW EXCLUSIVE MODE")
+	giveUpOnALock(t, 86, "LOCK TABLE media_info IN ROW EXCLUSIVE MODE")
 }
 
 // Migration 84 types the stored localized rows from tmdb.info and drops the

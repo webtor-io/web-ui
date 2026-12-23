@@ -42,19 +42,23 @@ func TestHasFilmSigns(t *testing.T) {
 	}
 }
 
-// searchLog records the titles its mapper was asked about.
+// searchLog records the titles its mapper was asked about, and those with
+// force.
 type searchLog struct {
 	titleAwareMapper
-	searched []string
+	searched, forced []string
 }
 
 func (m *searchLog) Map(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool) (*models.VideoMetadata, error) {
 	m.searched = append(m.searched, vc.Title)
+	if f {
+		m.forced = append(m.forced, vc.Title)
+	}
 	return m.titleAwareMapper.Map(ctx, vc, t, f)
 }
 
 // fakeAI answers every fallback call with one candidate title and keeps the
-// prompts; as the judge it finds every link right.
+// prompts; as the judge it finds every link right, and no works in a pack.
 type fakeAI struct {
 	ac.Client
 	title   string
@@ -65,9 +69,12 @@ type fakeAI struct {
 func (*fakeAI) Provider() ac.Provider { return ac.Anthropic }
 
 func (c *fakeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
-	if tool.Name == "report" {
+	switch tool.Name {
+	case "report":
 		c.judged.Add(1)
 		return ac.ToolResponse{Input: json.RawMessage(`{"verdict":"right"}`)}, nil
+	case "report_works":
+		return ac.ToolResponse{Input: json.RawMessage(`{"works":[],"skip":""}`)}, nil
 	}
 	c.prompts = append(c.prompts, r.Messages[0].Content)
 	return ac.ToolResponse{Input: json.RawMessage(`{"candidates":[{"title":"` + c.title + `"}]}`)}, nil
@@ -125,8 +132,10 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		{name: "private", files: []string{"/Grey Shoal 2007.mkv"}, resource: `{"private":true}`, want: want{true, 0, 1, ""}},
 		{name: "private pack, one lookup", files: []string{"/Birch Sluice 2007.mkv", "/Hazel Sluice 2008.mkv",
 			"/Maple Sluice 2009.mkv"}, resource: `{"private":true}`, want: want{true, 0, 1, ""}},
-		{name: "public pack, one lookup", files: []string{"/Birch Culvert 2007.mkv", "/Hazel Culvert 2008.mkv",
-			"/Maple Culvert 2009.mkv"}, resource: `{}`, want: want{true, 2, 1, aiHit}}, // the third row reuses the locked answer
+		// Mostly files without a sign: with 30% of them the AI reads the pack as
+		// a whole instead (TestEnrichPackGate). The third row reuses the locked answer.
+		{name: "public pack, one lookup", files: append([]string{"/Birch Culvert 2007.mkv", "/Hazel Culvert 2008.mkv",
+			"/Maple Culvert 2009.mkv"}, partlySigned(0, 8)...), resource: `{}`, want: want{true, 2, 1, aiHit}},
 		{name: "lookup fails", files: []string{"/Grey Spit 2007.mkv"}, want: want{true, 0, 1, ""}},
 		{name: "not found", files: []string{"/Grey Bar 2007.mkv"}, resource: "404", want: want{true, 0, 1, ""}},
 		{name: "upload", id: models.UploadPrefix + "0000000000000000000000000001", files: []string{"/Grey Reef 2007.mkv"},

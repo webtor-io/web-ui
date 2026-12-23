@@ -98,13 +98,15 @@ func TestMapMetadata_Trust(t *testing.T) {
 	}
 }
 
-// judgeAI is the judge: answer turns the user prompt into its verdict.
+// judgeAI is the judge: answer turns the user prompt into its verdict. As the
+// reader of packs it answers with pack, no works without one.
 type judgeAI struct {
 	ac.Client
-	answer func(prompt string) (string, error)
+	answer, pack func(prompt string) (string, error)
 
 	mu            sync.Mutex
 	prompts       []string
+	packs         []string   // the pack analysis' prompts
 	request       ac.Request // the last call's
 	tool          ac.Tool
 	running, most int
@@ -118,6 +120,16 @@ func (*judgeAI) Provider() ac.Provider { return ac.Anthropic }
 
 func (c *judgeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
 	p := r.Messages[0].Content
+	if tool.Name == "report_works" {
+		c.mu.Lock()
+		c.packs = append(c.packs, p)
+		c.mu.Unlock()
+		if c.pack == nil {
+			return ac.ToolResponse{Input: json.RawMessage(`{"works":[],"skip":""}`)}, nil
+		}
+		v, err := c.pack(p)
+		return ac.ToolResponse{Input: json.RawMessage(v)}, err
+	}
 	c.mu.Lock()
 	c.prompts = append(c.prompts, p)
 	c.request, c.tool = r, tool
@@ -668,12 +680,13 @@ func (m failOn) Map(ctx context.Context, vc *models.VideoContent, t models.Conte
 }
 
 // A mapper error fails the resource, and the rows mapped before it are
-// still judged and linked.
+// still judged and linked. Mostly files without a film sign: in a pack the AI
+// reads as a whole the error is a miss (TestEnrichPackMapperError).
 func TestEnrichJudgeBeforeAMapperError(t *testing.T) {
 	const id = "00000000000000000000000000000000000000f1"
 	files := []string{"/Quiet Ferry 2001.mkv", "/Lamps of Gullhaven 2003.mkv", "/Brine Flats Walk 2004.mkv"}
 	ai := &judgeAI{answer: says("right")}
-	_, e := judgeFixture(t, map[string][]string{id: files}, ai, failOn{title: "Brine Flats Walk"})
+	_, e := judgeFixture(t, map[string][]string{id: append(files, partlySigned(0, 8)...)}, ai, failOn{title: "Brine Flats Walk"})
 	if _, err := e.pg.Get().Exec(`INSERT INTO media_info (resource_id, status) VALUES (?, 0)`, id); err != nil {
 		t.Fatal(err)
 	}
