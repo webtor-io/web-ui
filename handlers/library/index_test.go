@@ -714,7 +714,7 @@ func TestGuestLibraryView(t *testing.T) {
 			}
 		}
 		// Nothing of the account's library: tabs, select mode, collections.
-		for _, bad := range append(tc.not, "/lib/collections", "bulk_select", "/lib/uploads", "<form", "<no value>") {
+		for _, bad := range append(tc.not, "/lib/collections", "js-bulk-toggle", `id="bulk-remove"`, "bulk_select.js", "/lib/uploads", "<form", "<no value>") {
 			if strings.Contains(out, bad) {
 				t.Errorf("%s: has %q:\n%s", tc.name, bad, out)
 			}

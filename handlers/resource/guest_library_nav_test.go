@@ -64,7 +64,6 @@ func TestNavGuestLibraryAndMergedStrip(t *testing.T) {
 	strip := execute(t, tpl, "guest_library/merged", ctx("ru", signedIn, 0, 3))
 	for _, want := range []string{
 		"Готово: 3 торрента из этого браузера теперь в вашем аккаунте",
-		`role="status"`,
 		"mt-[72px]", // under the fixed navbar
 		`data-umami-impression="guest-library-merged"`, `data-umami-impression-n="3"`,
 		"<!--guest_library.js-->",

@@ -10,7 +10,7 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM(`<!doctype html><body>
     <div id="progress" class="hidden"></div>
     <div id="turnstile-action" data-sitekey="k" data-label="checking"></div>
-    <div id="guest-library-merged"></div>
+    <div id="guest-library-merged" role="status"></div>
     <main data-async-layout="L" data-async-update-guestmerged="G">
         <div id="log-1" data-async-layout="L"></div>
         <form class="stream-video" action="/stream-video" method="post" data-async-target="#log-1" data-async-push-state="false">
@@ -81,7 +81,7 @@ test('the layout closes an open menu on a click outside it', () => {
 test('the strip of a merged guest library comes with the answer that merged it and goes with the next', async () => {
     const slot = w.document.getElementById('guest-library-merged');
     const main = w.document.querySelector('main');
-    const strip = (n) => `<div role="status" data-umami-impression="guest-library-merged" data-umami-impression-n="${n}"><p>Done: ${n}</p><script src="/assets/guest_library.js?1"></script></div>`;
+    const strip = (n) => `<div data-umami-impression="guest-library-merged" data-umami-impression-n="${n}"><p>Done: ${n}</p><script src="/assets/guest_library.js?1"></script></div>`;
     const go = async (guestmerged) => {
         answer = `<template data-async-fragment="main"><a href="/lib/" data-async-target="main">next</a></template><template data-async-fragment="guestmerged">${guestmerged}</template>`;
         main.querySelector('a').click();

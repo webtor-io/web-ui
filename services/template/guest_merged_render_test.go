@@ -26,8 +26,8 @@ func TestGuestMergedStripFollowsAsyncNavigation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(layout), `<div id="guest-library-merged">{{ template "guest_library/merged" $ }}</div>`) {
-		t.Error("the strip is not in its slot #guest-library-merged")
+	if !strings.Contains(string(layout), `<div id="guest-library-merged" role="status">{{ template "guest_library/merged" $ }}</div>`) {
+		t.Error("the strip is not in its slot #guest-library-merged, a live region there before its text is")
 	}
 	main := regexp.MustCompile(`<main id="main"[^>]*>`).FindString(string(layout))
 	m := regexp.MustCompile("data-async-update-guestmerged=\"{{`(.*?)`}}\"").FindStringSubmatch(main)
@@ -63,6 +63,9 @@ func TestGuestMergedStripFollowsAsyncNavigation(t *testing.T) {
 		if !strings.Contains(strip, want) {
 			t.Errorf("the answer that merged: no %q:\n%s", want, strip)
 		}
+	}
+	if strings.Contains(strip, "role=") {
+		t.Errorf("the strip is a live region of its own, inside the slot's:\n%s", strip)
 	}
 	// The script runs with its parent as this (lib/av.js), so it sits inside.
 	if strings.Index(strip, "[asset:") > strings.LastIndex(strip, "</div>") {
