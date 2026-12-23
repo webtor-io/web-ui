@@ -2876,7 +2876,7 @@
     "nextStep.download.textGuest": "Revenez ici en un clic : finir de regarder ou télécharger à nouveau. Aucun compte nécessaire.",
     "nextStep.download.notNow": "Pas maintenant",
     "nextStep.download.signInTitle": "Enregistré. Gardez votre bibliothèque sur tous vos appareils",
-    "nextStep.download.signInText": "Pour l’instant, elle n’existe que dans ce navigateur. Connectez-vous pour l’ouvrir sur votre téléphone et vos autres appareils sans perdre où vous en étiez.",
+    "nextStep.download.signInText": "Pour l’instant, elle n’existe que dans ce navigateur. Connectez-vous pour l’ouvrir sur votre téléphone et vos autres appareils sans perdre l’endroit où vous en étiez.",
     "nextStep.download.signIn": "Connexion",
     "nextStep.download.later": "Plus tard"
 }

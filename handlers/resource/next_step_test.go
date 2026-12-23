@@ -75,7 +75,7 @@ func TestAfterDownloadCard(t *testing.T) {
 		t.Helper()
 		placed(name, page)
 		root := tag(name, card, `<div id="next-step-download"[^>]*>`)
-		has(name, root, ` hidden>`, `data-hint="next-step"`, `data-dismiss-key="next-step-download-`+mainKey+`-dismissed"`)
+		has(name, root, ` hidden>`, `max-sm:[&_.btn]:min-h-11`, `data-hint="next-step"`, `data-dismiss-key="next-step-download-`+mainKey+`-dismissed"`)
 		if regexp.MustCompile(`[" ](flex|grid|block)[" ]`).MatchString(root) {
 			t.Errorf("%s: a display class beats hidden: %s", name, root)
 		}

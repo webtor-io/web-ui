@@ -147,19 +147,29 @@ func TestNextStepTextsSayNoTorrent(t *testing.T) {
 	if len(locales) != 12 {
 		t.Fatalf("%d locales, want 12", len(locales))
 	}
+	keys := func(msgs map[string]string) (n int) {
+		for k := range msgs {
+			if strings.HasPrefix(k, "nextStep.") {
+				n++
+			}
+		}
+		return n
+	}
+	want := keys(locales["en"])
+	if want == 0 {
+		t.Fatal("no nextStep.* texts in en")
+	}
 	for lang, msgs := range locales {
-		n := 0
+		if n := keys(msgs); n != want {
+			t.Errorf("%s: %d nextStep.* texts, en has %d", lang, n, want)
+		}
 		for k, v := range msgs {
 			if !strings.HasPrefix(k, "nextStep.") {
 				continue
 			}
-			n++
 			if torrent.MatchString(v) {
 				t.Errorf("%s: %s says torrent: %q", lang, k, v)
 			}
-		}
-		if n != 8 {
-			t.Errorf("%s: %d nextStep.* texts, want 8", lang, n)
 		}
 	}
 }

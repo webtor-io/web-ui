@@ -16,7 +16,7 @@
      region is read out only if it was there, empty, before its words, so it
      stands outside the hidden card. */}}
 <p class="sr-only" role="status" data-next-step-announce></p>
-<div id="next-step-download" class="mb-4 rounded-2xl border border-w-line/50 bg-base-200/40 p-4 sm:p-5" data-hint="next-step" data-dismiss-key="next-step-download-{{ .Key }}-dismissed" hidden>
+<div id="next-step-download" class="mb-4 rounded-2xl border border-w-line/50 bg-base-200/40 p-4 sm:p-5 max-sm:[&_.btn]:min-h-11" data-hint="next-step" data-dismiss-key="next-step-download-{{ .Key }}-dismissed" hidden>
     {{- if eq .Key "save" }}
     <div data-step="save" data-umami-impression="next-step-shown" data-umami-impression-step="save" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit">
         <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.download.title" }}</h2>
