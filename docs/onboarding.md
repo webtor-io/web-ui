@@ -547,7 +547,7 @@ paid-сегмента (база 6.6%, авг-2026; гейт ≥15%).
 
 | Событие | Когда | Свойства |
 |---|---|---|
-| `onboarding-shown` | карточка отрисована | `done`, `total`, `locked`, `arm` |
+| `onboarding-shown` | карточка отрисована (в лечении при `ONE_HINT` — не спрятана за более сильной подсказкой, [next_steps.md](./next_steps.md)) | `done`, `total`, `locked`, `arm` |
 | `onboarding-collapsed` / `-expanded` | клик по шеврону | — |
 | `onboarding-nav` | клик по счётчику в навбаре или по строке «Что дальше» в мобильном меню (открытие модалки) | `surface`: `burger` у строки меню, у счётчика нет |
 | `onboarding-hide` | «Скрыть» или выключение галки в профиле | `arm`, `surface`: `card` / `modal` / `profile` |

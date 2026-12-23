@@ -96,7 +96,9 @@ banner or anything else above the checklist. A linked block that is weaker does
 not lower the mark. `next-step` is the strongest, so after that card only another
 such card or a linked block comes until the visit ends. Closing a hint does not
 let a weaker one in. A value that is no kind counts as none, and where
-`sessionStorage` is blocked, only the rule for the page holds.
+`sessionStorage` is blocked, only the rule for the page holds. Switching the
+checklist back on in the profile forgets the mark, so that the checklist can
+come up on the home page.
 
 ### Impressions
 
@@ -179,6 +181,10 @@ There is no "Later": the card goes when the film plays or is wound back, and
 comes up again at the next end, unless the torrent was saved since: after a
 guest's save and "Watch again" there is none, the sign-in included.
 
+**Counted** as `demo-end-shown` with the card's `step`, again when a guest's save
+moves it on, `demo-end` for a click, and `next-step-done` for a save that went
+through (`docs/analytics.md`, "Next steps").
+
 The page renders it into the file card (`templates/partials/file.html`), and the
 player draws a copy (`lib/player/Player.jsx`, `pageCard`):
 
@@ -219,8 +225,9 @@ screen reader hears the step's title with it (`aria-describedby`).
 **Outside the arbiter.** The card carries no `data-hint` and is never offered: it
 lies over the picture, competes with nothing on the page, and hiding a banner
 above the player for it would make the player jump. So it may be up together with
-the card after a download. One save moves both on, and is one `next-step-done`,
-the download card's; one that failed is said by both.
+the card after a download. One save moves both on, and each sends its own
+`next-step-done`, with its `surface`; one that failed is said by both and counted
+by neither.
 
 **In control**, and with the switch off, the page has neither template, and a
 film ends on its last frame as before. The file card's `data-end-kind` is there
@@ -232,6 +239,6 @@ for everyone, for `video-end` (`docs/analytics.md`, "Next steps").
   episode whose next file the stream's start failed to look up gets the card.
 - "Watch again" or Play while the save is on its way takes the card away, and the
   message with it: the player says neither that it failed nor, in fullscreen,
-  that it went through.
+  that it went through, and sends no `next-step-done`.
 - An answer that never reaches the library button (no network, a session that has
   ended) leaves the card as it is, and nothing in the player says so.

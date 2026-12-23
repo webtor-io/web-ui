@@ -232,7 +232,8 @@ the count says how often, and on which script.
 
 Three events added 2026-12-15 (owner): the steps before the clicks that were
 already counted, so each click has a denominator. `demo-menu-opened` has
-no properties of its own, `demo-end-shown` has `kind` since 2026-12-22,
+no properties of its own, `demo-end-shown` has `kind` (events from before it
+was added have none),
 `subtitle-offer-closed` has `lang`, `kind`, `how` (below); the common ones go
 with all three ("On every event and identify call"); no id, no item, no URL
 beyond the page's own. None existed before the deploy:
@@ -263,12 +264,13 @@ start a window after it. A prop of an older event came on 2026-12-16:
   demos the main part starts against the menu — `via=button` sessions against
   `via=menu` and `demo-menu-opened` sessions — and whether the button
   wins back the ~3% that pressed the single button.
-- `demo-end-shown` `{kind}`: a file ended and its card
+- `demo-end-shown` `{kind, step}`: a file ended and its card
   (`partials/file.html` `<template data-demo-end>`) came up over the picture
   (`lib/player/Player.jsx`, `pageCard`). `kind` is the file card's
   `data-end-kind`: `demo`, `film`, `episode` or `last-episode`; an event
-  without it is older than the property, and a demo's. The other kinds are under
-  "Next steps" below. Once each time it comes up — a render
+  without it is older than the property, and a demo's. The other kinds, and
+  `step`, which a demo's card does not have, are under "Next steps" below. Once
+  each time it comes up — a render
   while it is up is not another, Watch again or a seek takes it down and the
   next end is one more; not while the next file loads (the card is not drawn
   then). *Answers:* what share of the shown cards is pressed and how —
@@ -455,7 +457,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `demo-end` | the end-of-demo card (`partials/file.html`); a film's card there is `library` |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
-| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`) |
+| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
@@ -516,7 +518,7 @@ series; split it by the session's `nx_bucket` too ("Next-steps control group").
 
 | event | props | when |
 |---|---|---|
-| `onboarding-shown` | `done`, `total`, `locked`, `arm` | the card is drawn on the home page, once per page load |
+| `onboarding-shown` | `done`, `total`, `locked`, `arm` | the card is drawn on the home page, once per page load; not while the arbiter of hints hides it (treatment, `ONE_HINT`) |
 | `onboarding-nav` | `surface` = `burger` on the mobile menu row (treatment only); the desktop counter sends none | a click that opens the checklist's modal |
 | `onboarding-hide` | `arm`, `surface` (`card`, `modal`, `profile`) | "Hide", or the profile toggle switched off |
 | `onboarding-show` | `arm`, `surface` (`profile`) | the profile toggle switched on |
@@ -528,15 +530,18 @@ The steps' own events are listed in `docs/onboarding.md`.
 
 ### Next steps
 
-The card after a download (`docs/next_steps.md`, "After a download").
+The card after a download (`docs/next_steps.md`, "After a download"). The card
+at the end of a video sends `next-step-done` of these, and events of its own
+(below).
 
 | event | props | when |
 |---|---|---|
 | `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
 | `next-step-click` | `step`, `surface`, `arm`, `action` (`save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
-| `next-step-done` | `step` = `save`, `surface` = `download`, `arm` | the page's torrent got into the library while the card stood on its save step (treatment only) |
+| `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
 
-`surface` is `download`. `step` is `save`, `sign-in` or `stremio`. The quiet
+`surface` of `-shown` and `-click` is `download`. `step` is `save`, `sign-in` or
+`stremio`. The quiet
 links under the main step have no impression: they send a click, with a `step`
 of their own.
 
@@ -546,6 +551,11 @@ with the card's button sends `next-step-click` with `action` = `save` and
 neither `add-to-library` nor `add-to-library-anonymous`, so those two alone
 undercount the saves of the treatment arm. After either one the library button
 of a member with collections may open its menu by itself: that is not a click.
+
+With both cards up, the one above the player and the one inside it, one save
+gives two `next-step-done`, with different `surface`. `next-step-shown` is once
+per visit, while `-click` and `-done` are per action: to compare them, count
+sessions.
 
 The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
 and `next-step-shown` does not compare the arms: control sends it for the main
@@ -559,7 +569,7 @@ sends the events of a demo clip's:
 
 | event | props | when |
 |---|---|---|
-| `demo-end-shown` | `kind` (`film`, `episode`, `last-episode`) | the card came up, each time it does; not once more when a guest's save moves it on to the sign-in |
+| `demo-end-shown` | `kind` (`film`, `episode`, `last-episode`), `step` (`save`, `sign-in`) | the card came up, each time it does, and once more, with `step` = `sign-in`, when a guest's save moves it on |
 | `demo-end` | `kind`, `action` (`save`, `sign-in`, `replay`) | a click in the card |
 
 `kind` is what the page's file card says, and `episode` there is not an episode
@@ -571,7 +581,12 @@ when counting cards against ends.
 
 They have no `arm`, and control sends neither: it has no such card. As with the
 card after a download, a save from this one is `demo-end` with `action` = `save`
-and neither `add-to-library` nor `add-to-library-anonymous`.
+and neither `add-to-library` nor `add-to-library-anonymous`; that it went
+through is `next-step-done` with `surface` = `video-end`, by whichever button.
+
+A click has no `step`, so divide by `action`: `save` by the `demo-end-shown` of
+the same `kind` with `step` = `save`, `sign-in` by those with `step` = `sign-in`,
+and `replay`, which is on both steps, by both together.
 
 A file played to its end (`lib/player/video-end.js`, the effect in
 `Player.jsx`), in both groups and whatever is switched on:
@@ -616,8 +631,9 @@ What it does not count:
   told from the end: the element's own is where the run stopped, so it counts.
 - An episode left before its end. With autoplay on and the credits found, the
   player moves on when the countdown runs out, before `ended`. So `episode` is
-  undercounted and is no completion rate; `film` and `last-episode` have no next
-  file and are not affected.
+  undercounted and is no completion rate. `film` and `last-episode` have no next
+  file to move to, but whoever closes one during its credits, before the end,
+  sends nothing either.
 - Pages without the file card (the embed), and audio files other than a demo's.
   Leave both out of the `stream-start` side of "watched to the end".
 
@@ -763,6 +779,7 @@ The branching so far:
 | Guest library writes: "Add to library" without an account, playback positions, the banner on `/lib` (`docs/guest_library.md`; only where writes are on: `GUEST_LIBRARY`, sessions in Redis, Postgres) | a guest saves and resumes | as with writes off: "Add to library" is a sign-in link, `POST /lib/add` answers 403, no position is written, no banner. What was saved earlier is read, removed and merged as in treatment |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
+| One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
 | The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: an empty marker that sends `next-step-shown` |
 | The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 

@@ -16,7 +16,9 @@ type Surface string
 
 const (
 	SurfaceChecklist Surface = "checklist"
-	// The other two are also the surface of the next-step-* events.
+	// The other two also name the surface in next-step-* events: the card after
+	// a download sends all of them, the one at the end of a video
+	// next-step-done only.
 	SurfaceDownload Surface = "download"
 	SurfaceVideoEnd Surface = "video-end"
 )

@@ -8398,6 +8398,10 @@ function windowErrors(t) {
     return errors;
 }
 
+// Umami next-step-done: the save the card saw go through.
+const done = (p) => p.events.filter((e) => e.name === 'next-step-done').map((e) => e.data);
+const SAVED = { step: 'save', surface: 'video-end', arm: 'treatment' };
+
 test('a film that ends: save to the library, inside the player', async (t) => {
     t.after(() => destroyPlayer());
     for (const card of ['film-guest', 'film-user']) {
@@ -8405,7 +8409,7 @@ test('a film that ends: save to the library, inside the player', async (t) => {
         await endsNow(p.video);
         assert.ok(endCard(p).closest('.wt-player-stage'), 'inside the player: in fullscreen too');
         assert.deepEqual(actions(endCard(p)), ['save', 'replay'], card);
-        assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film' }]);
+        assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film', step: 'save' }]);
         assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
         destroyPlayer();
     }
@@ -8428,7 +8432,9 @@ test('a guest whose torrent is saved is asked to sign in, not one who took it ou
     const p = await filmPlayer('film-signin', REMOVE);
     await endsNow(p.video);
     assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);
-    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film' }]);
+    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film', step: 'sign-in' }]);
+    await answers(REMOVE);
+    assert.deepEqual(done(p), [], 'saved before the card: not its save');
     p.video.dispatchEvent(new dom.window.Event('play'));
     await answers(ADD);
     await endsNow(p.video);
@@ -8455,7 +8461,7 @@ test('the last episode under the card of the one before it: the card, by the pla
     const p = await filmPlayer('episode-guest', ADD);
     await endsNow(p.video);
     assert.deepEqual(actions(endCard(p)), ['save', 'replay']);
-    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'episode' }]);
+    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'episode', step: 'save' }]);
 });
 
 // A pack of several shows can read as a film (GetData.EndKind): the player's
@@ -8491,14 +8497,20 @@ test('no card for a film whose stream broke off; its real end has one', async (t
 });
 
 test('saved, by whichever button: a guest is asked to sign in, a member is done', async (t) => {
-    t.after(() => destroyPlayer());
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
     const p = await filmPlayer('film-guest', ADD);
     await endsNow(p.video);
     await answers(REMOVE);
     assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);
-    assert.equal(endShown(p).length, 1, 'the same card, a step further');
+    const shown = [{ kind: 'film', step: 'save' }, { kind: 'film', step: 'sign-in' }];
+    assert.deepEqual(endShown(p).map((e) => e.data), shown, 'the next step is counted as shown');
+    assert.deepEqual(done(p), [SAVED], 'one answer, several events: one save');
     await answers(ADD);
     assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay'], 'up already: left alone');
+    await answers(REMOVE);
+    assert.deepEqual(done(p), [SAVED], 'once per card');
+    assert.equal(endShown(p).length, 2);
     destroyPlayer();
     // Watch again pressed before the answer: it finds no card to move on.
     const again = await filmPlayer('film-guest', ADD);
@@ -8507,24 +8519,36 @@ test('saved, by whichever button: a guest is asked to sign in, a member is done'
     await answers(REMOVE);
     assert.equal(endCard(again), null, 'not over the film that plays');
     destroyPlayer();
+    // The answer after the card has gone, as it does over a network.
+    const late = await filmPlayer('film-guest', ADD);
+    await endsNow(late.video);
+    late.video.dispatchEvent(new window.Event('play'));
+    await settle();
+    await answers(REMOVE);
+    assert.deepEqual(done(late), [], 'no card to count it for');
+    destroyPlayer();
     const member = await filmPlayer('film-user', ADD);
     await endsNow(member.video);
     await answers(REMOVE);
     assert.equal(endCard(member), null);
+    assert.deepEqual(done(member), [SAVED]);
     assert.equal(member.video.paused, true);
 });
 
 test('a save that failed leaves the card, and its button, as they were', async (t) => {
-    t.after(() => destroyPlayer());
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
     const p = await filmPlayer('film-guest', ADD);
     await endsNow(p.video);
     const button = endCard(p).querySelector('button[type="submit"]');
     for (const lib of ['', ADD]) { // a bare error empties the library button, a redirect draws it anew
         await answers(lib);
         assert.equal(endCard(p).querySelector('button[type="submit"]'), button, `"${lib}"`);
+        assert.deepEqual(done(p), [], `"${lib}": nothing was saved`);
     }
     await answers(REMOVE);
     assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay'], 'the next try went through');
+    assert.deepEqual(done(p), [SAVED]);
 });
 
 // The player binds what it draws, and the window hears of that too
@@ -8678,7 +8702,7 @@ test('the end card leaves the page\'s hint alone', async (t) => {
 
 // The card after a download (lib/nextStep.js) may be up above the player and
 // hears the same answer.
-test('one save with the page\'s card up too: counted once, both go on to the sign-in', async (t) => {
+test('one save with the page\'s card up too: each counts it, both go on to the sign-in', async (t) => {
     const { initNextStep } = await import('../nextStep.js');
     window._nxArm = 'treatment';
     t.after(() => { destroyPlayer(); delete window._nxArm; });
@@ -8693,7 +8717,7 @@ test('one save with the page\'s card up too: counted once, both go on to the sig
     await endsNow(p.video);
     assert.ok(!card.hidden && endCard(p), 'fixture: both are up');
     await answers(REMOVE);
-    assert.equal(p.events.filter((e) => e.name === 'next-step-done').length, 1);
+    assert.deepEqual(done(p).map((d) => d.surface).sort(), ['download', 'video-end']);
     assert.equal(card.querySelector('[data-step="save"]').hidden, true);
     assert.equal(card.querySelector('[data-step="sign-in"]').hidden, false);
     assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);

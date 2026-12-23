@@ -23,11 +23,13 @@
                 </div>
                 {{/* The event is on the label: lib/umami.js does not read an
                      input's. The hidden field posts the state, as in
-                     profile/adult_content. */}}
+                     profile/adult_content. Switching it on forgets the visit's
+                     strongest hint (lib/hint.js), which would keep the
+                     checklist off the home page. */}}
                 <label class="cursor-pointer shrink-0" data-umami-event="{{ if .Shown }}onboarding-hide{{ else }}onboarding-show{{ end }}" data-umami-event-arm="{{ $.Ctx.Arm }}" data-umami-event-surface="profile">
                     <input type="hidden" name="show" value="{{ if .Shown }}true{{ else }}false{{ end }}">
                     <input type="checkbox" class="toggle toggle-soft" aria-label="{{ t $.Ctx.Lang "profile.whatsNext.show" }}" {{ if .Shown }}checked{{ end }}
-                           onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; this.form.requestSubmit();">
+                           onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; if (this.checked) try { sessionStorage.removeItem('hint-visit'); } catch (e) {} this.form.requestSubmit();">
                 </label>
             </div>
         </form>

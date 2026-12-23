@@ -1972,16 +1972,21 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     // save that failed: the card stays, and the player says so, as the page
     // does not (app/layout.js). That it went through the page's toast says, out
     // of sight in fullscreen; a guest's next step says "Saved" itself. The words
-    // are the form's (data-failed, data-saved).
+    // are the form's (data-failed, data-saved). Umami next-step-done: once per
+    // card, however many events one answer is.
     useEffect(() => {
         if (demoEnd?.step !== 'save') return undefined;
         const card = endCardRef.current;
         const say = (what) => showToast(card.querySelector('form').dataset[what], SAVE_TOAST_MS);
+        let done = false;
         const onAsync = (e) => {
             if (!librarySaved(document)) {
                 if (e.detail?.target?.id === 'library-button') say('failed');
                 return;
             }
+            if (done) return;
+            done = true;
+            track('next-step-done', { step: 'save', surface: 'video-end', arm: window._nxArm });
             const tpl = pageCard(videoEl, 'demo-end-sign-in');
             if (!tpl && (document.fullscreenElement || document.webkitFullscreenElement)) say('saved');
             // The pressed button goes, and would leave the focus nowhere.
@@ -1997,10 +2002,14 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (demoEnd?.focus) endCardRef.current.querySelector('a').focus({ preventScroll: true });
     }, [demoEnd]);
     // Drawn: not while the next file loads. Umami demo-end-shown each time it
-    // comes up, not on a render while it is up, a further step included: the
-    // denominator of its demo-end clicks.
+    // comes up and once more when it moves on to its next step, not on any
+    // other render while it is up: the denominator of its demo-end clicks. A
+    // demo's card has no step, and its event none.
     const demoEndUp = !!demoEnd && !nextLoading;
-    useEffect(() => { if (demoEndUp) track('demo-end-shown', { kind: endKindOf(videoEl) }); }, [demoEndUp]);
+    const demoEndStep = demoEnd?.step;
+    useEffect(() => {
+        if (demoEndUp) track('demo-end-shown', { kind: endKindOf(videoEl), ...(demoEndStep && { step: demoEndStep }) });
+    }, [demoEndUp, demoEndStep]);
     // Its Watch again (data-demo-replay): from the start, playing.
     const onDemoEndClick = useCallback((e) => {
         if (!e.target.closest('[data-demo-replay]')) return;

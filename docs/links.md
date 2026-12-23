@@ -394,7 +394,8 @@ fixtures say `example.org`.
   `platform`. The series goes on from the old `try-demo` of the single
   button, which now also carries `kind`. Since 2026-12-15 also
   `demo-menu-opened` on each opening of the menu and `demo-end-shown` when
-  the end card comes up (with `kind`, `demo` here, since 2026-12-22);
+  the end card comes up (with `kind`, `demo` here; events from before it was
+  added have none);
   since 2026-12-16 `try-demo` says where it came from: `via=button` (the
   split button's main part) or `via=menu`; the single
   button has none (`docs/analytics.md`, "The demo and the translation

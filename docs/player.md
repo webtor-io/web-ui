@@ -843,7 +843,8 @@ the ghosts) and takes it down at `play` or `seeking`; in iPhone fullscreen it ta
 of the system player first. "Watch again" is in every one (`data-demo-replay`: seek to 0 and play,
 `handleSeek(0, { play: true })`). What the file is, the page says: `data-end-kind` on the file card
 (`demo`, `film`, `episode`, `last-episode`), sent as `kind` with `demo-end-shown` each time a card
-comes up. A page without the template ends on its last frame.
+comes up, with the card's `step` if it has one, and once more when the card moves on. A page
+without the template ends on its last frame.
 
 - **A demo clip's** (demo item pages only): "Try your own link", and for a guest "Sign in".
   `docs/links.md`, "Demo menu".
@@ -855,7 +856,8 @@ comes up. A page without the template ends on its last frame.
   `ended` before 90% of the duration: a source that dies under a run started by a seek or a resume
   ends the run's playlist cleanly, mid-film. Once the save went through, a guest's card moves on to
   `<template data-demo-end-sign-in>`, the focus with it if it was on the pressed button, and a
-  member's goes. The player's own toast says that a save failed, which the page does not say, and in
+  member's goes; either way the save is counted once, `next-step-done` with `surface` =
+  `video-end`. The player's own toast says that a save failed, which the page does not say, and in
   fullscreen, the page's toast being out of sight, that a member's went through. Space on one of its
   buttons presses the button, on the sign-in link too, which is drawn as one; anywhere else it is
   the player's Play. The control group has no such template, and the card is outside the arbiter of
