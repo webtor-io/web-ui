@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"path"
 	"sort"
 	"time"
 
@@ -54,7 +55,9 @@ func (wh *WatchHistory) Progress() int {
 	return p
 }
 
-// DisplayName returns the enriched title or torrent name.
+// DisplayName returns the enriched title, the torrent name, or else the file's
+// name: a position merged from a guest library may belong to a torrent that has
+// no torrent_resource row and no recognised title.
 func (wh *WatchHistory) DisplayName() string {
 	if wh.Title != "" {
 		return wh.Title
@@ -62,7 +65,7 @@ func (wh *WatchHistory) DisplayName() string {
 	if wh.Torrent != nil && wh.Torrent.Name != "" {
 		return wh.Torrent.Name
 	}
-	return ""
+	return path.Base(wh.Path)
 }
 
 // The one rule for "this file has been watched". Two ways to get there,
