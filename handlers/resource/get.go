@@ -174,6 +174,8 @@ func (d *GetData) EndKind() string {
 	// ponytail: d.Series is one of the resource's series (Limit 1); in a pack
 	// of several shows it may not be the file's, and the episode reads as a
 	// film. models.GetSeriesWithMetadataByResourceIDAndPath picks by path.
+	// It reads as one too without d.Series: a movie row beside the series rows,
+	// or a read that failed.
 	var rows []*models.Episode
 	if d.Series != nil {
 		rows = d.Series.Episodes

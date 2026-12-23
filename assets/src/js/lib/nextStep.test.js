@@ -11,7 +11,7 @@ import { notePress } from './stickyStatus.js';
 const block = (step, arm, body = '', attrs = '') => `<div data-step="${step}" data-umami-impression="next-step-shown" data-umami-impression-step="${step}"
     data-umami-impression-surface="download" data-umami-impression-arm="${arm}" data-impression-scope="visit"${attrs}>${body}</div>`;
 const dismiss = '<button type="button" data-hint-dismiss>No</button>';
-const addForm = '<form method="post" action="/en/lib/add" data-async-target="#library-button"><button type="submit">Add to library</button></form>';
+const addForm = '<form method="post" action="/en/lib/add" data-async-target="#library-button" data-failed="It failed"><button type="submit">Add to library</button></form>';
 function markup(main, guest, arm) {
     if (arm === 'control') return `<div id="next-step-download" hidden>${block(main, arm)}</div>`;
     const second = main === 'save' && guest
@@ -47,6 +47,8 @@ function page(t, { main = 'save', guest = true, arm = 'treatment', lib = '/en/li
     win._oneHint = arm !== 'control';
     const calls = [];
     win.umami = { track: (name, props) => calls.push([name, props]) };
+    const errors = [];
+    win.toast = { error: (msg) => errors.push(msg) };
     const scrolls = [];
     win.scrollTo = (opts) => scrolls.push(opts);
     // Timers run by hand: tick().
@@ -62,9 +64,9 @@ function page(t, { main = 'save', guest = true, arm = 'treatment', lib = '/en/li
     const card = doc.getElementById('next-step-download');
     const stop = initNextStep(card);
     const step = (name) => card.querySelector(`[data-step="${name}"]`);
-    const async = () => win.dispatchEvent(new win.CustomEvent('async', { detail: { target: doc.getElementById('library-button') } }));
+    const async = (id = 'library-button') => win.dispatchEvent(new win.CustomEvent('async', { detail: { target: doc.getElementById(id) } }));
     return {
-        win, doc, card, calls, scrolls, clicks, storage, stop, step, tick, async,
+        win, doc, card, calls, errors, scrolls, clicks, storage, stop, step, tick, async,
         // The steps in sight.
         visible: () => (card.hidden ? [] : [...card.querySelectorAll('[data-step]')].filter((s) => !s.hidden).map((s) => s.dataset.step)),
         // The job fills the dialog, and the person presses the link in it.
@@ -156,7 +158,7 @@ test('a dismissed card does not come back', (t) => {
 test('saving moves a guest to the sign-in step, and counts the save', (t) => {
     const p = page(t);
     p.download();
-    p.async();
+    p.async('file');
     assert.deepEqual(p.visible(), ['save'], 'another part of the page was redrawn');
     p.library('/en/lib/remove');
     assert.deepEqual(p.visible(), ['sign-in']);
@@ -181,6 +183,36 @@ test('a save that failed leaves the card on the save step', (t) => {
     p.library('/en/lib/remove');
     assert.deepEqual(p.visible(), ['sign-in'], 'the next try went through');
     assert.deepEqual(p.calls.at(-2), DONE);
+});
+
+test('a save that failed is said, by the page\'s toast', (t) => {
+    for (const guest of [true, false]) {
+        const p = page(t, { guest });
+        p.library('');
+        assert.deepEqual(p.errors, [], 'no card yet: the page\'s own button');
+        p.library('/en/lib/add');
+        p.download();
+        p.async('file');
+        assert.deepEqual(p.errors, [], 'another part of the page was redrawn');
+        p.library('');
+        p.library('/en/lib/add');
+        assert.deepEqual(p.errors, ['It failed', 'It failed'], 'each try');
+        p.library('/en/lib/remove');
+        p.async('file');
+        p.library('/en/lib/add');
+        assert.equal(p.errors.length, 2, 'saved, then taken out of the library: neither failed');
+    }
+    const closed = page(t);
+    closed.download();
+    closed.press('save');
+    closed.library('');
+    const other = page(t, { main: 'stremio', guest: false });
+    other.download();
+    other.library('');
+    const control = page(t, { arm: 'control' });
+    control.download();
+    control.library('');
+    assert.deepEqual([closed, other, control].map((p) => p.errors), [[], [], []]);
 });
 
 test('saving closes the card of a signed-in visitor, or of a guest who said Later', (t) => {

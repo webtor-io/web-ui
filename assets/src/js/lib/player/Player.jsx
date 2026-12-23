@@ -1199,8 +1199,16 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 if (e.target.closest && e.target.closest('#grace-cta button, #grace-cta a')) return;
                 if (![' ', 'k', 'n', 'N'].includes(e.key)) return;
             }
-            // Space on a button of the card at a film's end presses it.
-            if (e.key === ' ' && e.target.closest?.('.wt-page-card[data-step]')) return;
+            // Space on a button of the card at a film's end presses it, on the
+            // link that is drawn as one too.
+            if (e.key === ' ' && e.target.closest?.('.wt-page-card[data-step]')) {
+                const link = e.target.closest('a');
+                if (link) {
+                    e.preventDefault();
+                    if (!e.repeat) link.click();
+                }
+                return;
+            }
             switch (e.key) {
                 case ' ':
                 case 'k':
@@ -1961,22 +1969,21 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     }, []);
     // Saved, by the card's button or the page's own: a guest goes on to the
     // sign-in, a member is done. Any other answer in the library button is a
-    // save that failed: the card stays. In fullscreen the button and the page's
-    // toast are out of sight, so the player says it (the form's data-saved,
-    // data-failed); a guest's next step says "Saved" itself.
+    // save that failed: the card stays, and the player says so, as the page
+    // does not (app/layout.js). That it went through the page's toast says, out
+    // of sight in fullscreen; a guest's next step says "Saved" itself. The words
+    // are the form's (data-failed, data-saved).
     useEffect(() => {
         if (demoEnd?.step !== 'save') return undefined;
         const card = endCardRef.current;
-        const say = (what) => {
-            if (document.fullscreenElement || document.webkitFullscreenElement) showToast(card.querySelector('form').dataset[what], SAVE_TOAST_MS);
-        };
+        const say = (what) => showToast(card.querySelector('form').dataset[what], SAVE_TOAST_MS);
         const onAsync = (e) => {
             if (!librarySaved(document)) {
                 if (e.detail?.target?.id === 'library-button') say('failed');
                 return;
             }
             const tpl = pageCard(videoEl, 'demo-end-sign-in');
-            if (!tpl) say('saved');
+            if (!tpl && (document.fullscreenElement || document.webkitFullscreenElement)) say('saved');
             // The pressed button goes, and would leave the focus nowhere.
             const then = tpl && { html: tpl.innerHTML, step: 'sign-in', focus: card.contains(document.activeElement) };
             // One answer is several events, drawing the next step is one more

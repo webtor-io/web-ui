@@ -7338,7 +7338,7 @@ for (const c of [
 // clip's end over the picture. The card is the Go-rendered one
 // (handlers/resource TestPlayerCardFixturesAreCurrent), the job's render --
 // the harness's #page -- in its log, #file around it, as on the page.
-const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user', 'film-guest', 'film-user', 'film-signin'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
+const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user', 'film-guest', 'film-user', 'film-signin', 'episode-guest'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
 const cardPage = (markup) => `<div id="file">${markup}</div>`;
 function inCard(page, name) {
     const main = document.createElement('main');
@@ -7841,16 +7841,18 @@ test('player.css: the demo card -- a box of 190 px, no top bar over it, a finger
     assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
 });
 
-// The film's card is taller: a guest's, with its two buttons in two rows (de and
-// nl to 360 px), is 157 px on a phone without its second paragraph. The demo's
-// keeps its own floor (above).
-test('player.css: the card at a film\'s end -- short on a phone, in a box of 230 px', () => {
+// The film's card is taller: a guest's is 172 px with a mouse, 157 px short.
+// Short on a phone, and in a low window, which narrows the player itself. The
+// demo's keeps its own floor (above).
+test('player.css: the card at a film\'s end -- short on a phone and in a low window, a box it fits', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
-    const PHONE = '@media (max-width: 600px)';
-    assert.equal((findRule(rules, '.wt-player--video:has(.wt-page-card--end[data-step])') || {})['min-height'], '230px');
-    assert.equal((findRule(rules, '.wt-page-card-text--more', [PHONE]) || {}).display, 'none');
-    assert.equal((findRule(rules, '.wt-page-card-text--note', [PHONE]) || {})['font-size'], '12px');
-    const btn = findRule(rules, '.wt-page-card--end[data-step] .wt-resume-btn', [PHONE]) || {};
+    const SMALL = '@media (max-width: 600px), (max-height: 520px)';
+    const box = '.wt-player--video:has(.wt-page-card--end[data-step])';
+    assert.equal((findRule(rules, box) || {})['min-height'], '242px');
+    assert.equal((findRule(rules, box, [SMALL]) || {})['min-height'], '230px');
+    assert.equal((findRule(rules, '.wt-page-card-text--more', [SMALL]) || {}).display, 'none');
+    assert.equal((findRule(rules, '.wt-page-card-text--note', [SMALL]) || {})['font-size'], '12px');
+    const btn = findRule(rules, '.wt-page-card--end[data-step] .wt-resume-btn', [SMALL]) || {};
     assert.deepEqual([btn.padding, btn['font-size']], ['7px 14px', '13px'], 'the next card\'s compact button');
 });
 
@@ -8446,12 +8448,22 @@ test('a film without a card ends as it did', async (t) => {
     assert.deepEqual(errors, []);
 });
 
+// After a move to the last episode in fullscreen the page's card is still the
+// one of the episode before it.
+test('the last episode under the card of the one before it: the card, by the player\'s own next file', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await filmPlayer('episode-guest', ADD);
+    await endsNow(p.video);
+    assert.deepEqual(actions(endCard(p)), ['save', 'replay']);
+    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'episode' }]);
+});
+
 // A pack of several shows can read as a film (GetData.EndKind): the player's
 // next file wins. Autoplay off, or the next file's loading alone would keep the
 // card away.
 test('an episode with a next file gets no card; a demo\'s is as it was', async (t) => {
     t.after(() => window.localStorage.removeItem('wt-player-prefs'));
-    for (const [card, lib, want] of [['film-guest', ADD, false], ['film-signin', REMOVE, false], ['demo-guest', ADD, true]]) {
+    for (const [card, lib, want] of [['episode-guest', ADD, false], ['film-guest', ADD, false], ['film-signin', REMOVE, false], ['demo-guest', ADD, true]]) {
         window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
         const { p, streams } = await mountWithNext(t, (page) => libraryButton(inCard(page, card), lib));
         await endsNow(p.video);
@@ -8562,10 +8574,10 @@ test('the save button posts to the library: the page, the player and fullscreen 
     await navigatesAsync(p, endCard(p).querySelector('a'));
 });
 
-// In fullscreen the page's toast and its library button are out of sight, so
-// what they would have said is said in the player. A guest's next step says
-// "Saved" itself.
-test('in fullscreen the player says what came of a save', async (t) => {
+// The page says nothing of a save that failed (app/layout.js), so the player
+// does. That it went through the page's toast says, out of sight in fullscreen;
+// a guest's next step says "Saved" itself.
+test('the player says that a save failed, and in fullscreen that it went through', async (t) => {
     t.after(() => { destroyPlayer(); delete document.fullscreenElement; });
     const said = (p) => p.container.querySelector('.wt-player-toast')?.textContent ?? null;
     for (const [fullscreen, card, lib, want] of [
@@ -8574,7 +8586,9 @@ test('in fullscreen the player says what came of a save', async (t) => {
         [true, 'film-guest', ADD, 'Something went wrong. Please try again.'],
         [true, 'film-guest', REMOVE, null],
         [false, 'film-user', REMOVE, null],
-        [false, 'film-user', '', null],
+        [false, 'film-guest', REMOVE, null],
+        [false, 'film-user', '', 'Something went wrong. Please try again.'],
+        [false, 'film-guest', ADD, 'Something went wrong. Please try again.'],
     ]) {
         const p = await filmPlayer(card, ADD);
         await endsNow(p.video);
@@ -8602,15 +8616,19 @@ test('the focus of the pressed save button goes on to the sign-in link', async (
         focused.length = 0;
         await answers(REMOVE);
         assert.deepEqual(focused, inside ? [['sign-in', { preventScroll: true }]] : [], `pressed in the card: ${inside}`);
-        assert.equal(document.activeElement === endCard(p).querySelector('a'), inside);
+        const link = endCard(p).querySelector('a');
+        assert.equal(document.activeElement === link, inside);
+        // What a screen reader says with it: that the save went through.
+        assert.equal(document.getElementById(link.getAttribute('aria-describedby')), endCard(p).querySelector('p'));
+        assert.match(endCard(p).querySelector('p').textContent, /^Saved\. /);
         destroyPlayer();
     }
 });
 
-test('space on a button of the film\'s card is the button\'s, elsewhere the player\'s', async (t) => {
+test('space on a button of the film\'s card presses it, the sign-in link too; elsewhere it is the player\'s', async (t) => {
     t.after(() => destroyPlayer());
-    const space = (el) => {
-        const e = new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    const space = (el, repeat = false) => {
+        const e = new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat });
         el.dispatchEvent(e);
         return e.defaultPrevented;
     };
@@ -8622,6 +8640,16 @@ test('space on a button of the film\'s card is the button\'s, elsewhere the play
     assert.equal(started, 0);
     assert.equal(space(document.body), true);
     assert.equal(started, 1);
+    // The sign-in is a link drawn as a button: a browser would scroll.
+    await answers(REMOVE);
+    const link = endCard(p).querySelector('a');
+    let clicks = 0;
+    link.addEventListener('click', (e) => { clicks++; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+    assert.equal(space(link), true, 'no scroll');
+    assert.equal(clicks, 1);
+    assert.equal(space(link, true), true, 'held down: no scroll');
+    assert.equal(clicks, 1, 'held down: one press');
+    assert.equal(started, 1, 'not the player\'s');
     destroyPlayer();
     const demo = await filmPlayer('demo-guest', ADD);
     demo.video.play = p.video.play;

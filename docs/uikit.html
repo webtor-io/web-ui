@@ -3074,13 +3074,14 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
     </div>
     <div class="uikit-label">template[data-demo-end][data-step=save|sign-in] &middot; template[data-demo-end-sign-in] &gt; p.wt-page-card-text + p.wt-page-card-text--more + p.wt-page-card-text--note + .wt-page-card-row &gt; (form &gt;) .wt-resume-btn--primary + button.wt-resume-btn--ghost[data-demo-replay]</div>
     <div class="uikit-rule">
-      <strong>Film end</strong> (a video that is a film or a last episode, not a demo; not for the control group): in the
-      demo end's place and style. Save next to &ldquo;Watch again&rdquo;, a guest told the library lives in this browser;
+      <strong>Film end</strong> (any video but a demo's, where the player has no next file; not for the control group): in
+      the demo end's place and style. Save next to &ldquo;Watch again&rdquo;, a guest told the library lives in this browser;
       a guest also gets <code>data-demo-end-sign-in</code>, the sign-in for once the save went through, and gets it at
-      once (<code>data-step="sign-in"</code>) where nothing is left to save. No &ldquo;Later&rdquo;. Under 600 px the
-      second paragraph goes, the line about this browser is 12 px and the buttons are the next card's compact ones
-      (7px 14px, 13 px); the player box is at least 230 px tall while it is up. Umami <code>demo-end-shown</code> and
-      <code>demo-end</code> with <code>kind</code> film / last-episode, the latter with <code>action</code> save /
+      once (<code>data-step="sign-in"</code>) where nothing is left to save. No &ldquo;Later&rdquo;. In a
+      window up to 600 px wide or 520 px high the second paragraph goes, the line about this browser is 12 px and the
+      buttons are the next card's compact ones (7px 14px, 13 px); the player box is at least 230 px tall while it is up,
+      242 px in a larger window. Umami <code>demo-end-shown</code> and
+      <code>demo-end</code> with <code>kind</code> film / episode / last-episode, the latter with <code>action</code> save /
       replay / sign-in. <code>docs/next_steps.md</code> &ldquo;At the end of a video&rdquo;.
     </div>
   </div>

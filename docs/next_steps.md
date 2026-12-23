@@ -134,9 +134,12 @@ main step there is no card.
 `sign-in`; a member's card closes. "Went through" means that the library button
 has its "remove" form (`lib/libraryAdd.js`). The "add" form being gone proves
 nothing: a refused save empties the button. After a failure the card stays on
-`save`, and its button works again. The page's own library button moves the card
-on just the same. For a member with collections the library button's menu may
-open by itself after a save from the card, as it does after "Add to library".
+`save`, its button works again, and the page's toast says that something went
+wrong (the form's `data-failed`): the page itself toasts a save that went
+through and no other (`app/layout.js`). A card closed before the answer says
+nothing. The page's own library button moves the card on just the same. For a
+member with collections the library button's menu may open by itself after a
+save from the card, as it does after "Add to library".
 
 **The card's form answers into `#library-button`**, like the button's own. A
 redraw of `main` would stop a playing video and make the status block forget that
@@ -173,7 +176,8 @@ for it.
 to anyone whose library does not have the page's torrent, `sign-in` to a guest
 with nothing to save, nothing to anyone else. "Watch again" is always next to it.
 There is no "Later": the card goes when the film plays or is wound back, and
-comes up again at the next end.
+comes up again at the next end, unless the torrent was saved since: after a
+guest's save and "Watch again" there is none, the sign-in included.
 
 The page renders it into the file card (`templates/partials/file.html`), and the
 player draws a copy (`lib/player/Player.jsx`, `pageCard`):
@@ -184,14 +188,19 @@ player draws a copy (`lib/player/Player.jsx`, `pageCard`):
 | `<template data-demo-end-sign-in>` | next to a guest's `save`: the step after it |
 | `<template data-demo-end data-step="sign-in">` | that same step at once, where a guest has nothing to save |
 
-**When it comes up:** at the player's `ended`, for a `film` or a `last-episode`
-(the file card's `data-end-kind`). Not
+**When it comes up:** at the player's `ended`. The page renders the templates for
+any video but a demo's, an episode with another after it too (the file card's
+`data-end-kind` is `film`, `episode` or `last-episode`), and the player decides.
+After a move to the next file in fullscreen the page's file card is still the
+previous file's until fullscreen is left, and whoever watches the last episode
+there gets the card of the episode before it: the same torrent, the same offer.
+There is no card
 
 - where the player has a next file: the move to it is the next step;
 - where the stream broke off instead: an `ended` before 90% of the duration;
-- `save` without the "add" form in the library button, `sign-in` with it, as for
-  the card after a download: the button may have been used since the page was
-  drawn, or an earlier save emptied it.
+- for `save` without the "add" form in the library button, for `sign-in` with
+  it, as for the card after a download: the button may have been used since the
+  page was drawn, or an earlier save emptied it.
 
 A demo clip's card has no step and asks none of this.
 
@@ -199,17 +208,19 @@ A demo clip's card has no step and asks none of this.
 to `sign-in` for a guest and closes for a member. What counts as saved, and what
 a failure leaves, is as after a download: the library button's "remove" form, and
 the card with its button. The form answers into `#library-button`, so the film's
-page, the player and fullscreen stay. In fullscreen neither that button nor the
-page's toast can be seen: there the player says "Added to library" to a member,
-or that something went wrong (the form's `data-saved` and `data-failed`); a
-guest's next step begins with "Saved" itself. If the save hid the button that had
-the focus, the focus goes on to the sign-in link.
+page, the player and fullscreen stay. That a save failed the player says itself,
+in fullscreen or not, since the page does not. That it went through the page's
+toast says; in fullscreen, where neither it nor the library button can be seen,
+the player says "Added to library" to a member (the form's `data-failed` and
+`data-saved`), and a guest's next step begins with "Saved" itself. If the save hid
+the button that had the focus, the focus goes on to the sign-in link, and a
+screen reader hears the step's title with it (`aria-describedby`).
 
 **Outside the arbiter.** The card carries no `data-hint` and is never offered: it
 lies over the picture, competes with nothing on the page, and hiding a banner
 above the player for it would make the player jump. So it may be up together with
 the card after a download. One save moves both on, and is one `next-step-done`,
-the download card's.
+the download card's; one that failed is said by both.
 
 **In control**, and with the switch off, the page has neither template, and a
 film ends on its last frame as before. The file card's `data-end-kind` is there
@@ -217,12 +228,10 @@ for everyone, for `video-end` (`docs/analytics.md`, "Next steps").
 
 **Limits**
 
-- After a move to the next file in fullscreen the page's file card is still the
-  previous file's until fullscreen is left. That one was an episode with another
-  after it, and such a file card has no template: whoever moved on to the last
-  episode in fullscreen and watches it there gets no card at its end.
-- In a pack of several shows the page knows the episodes of one of them, so an
-  episode of another reads as a `film`. The player's own next file decides: with
-  one there is no card.
+- The player's own next file decides, whatever the page calls the video. An
+  episode whose next file the stream's start failed to look up gets the card.
+- "Watch again" or Play while the save is on its way takes the card away, and the
+  message with it: the player says neither that it failed nor, in fullscreen,
+  that it went through.
 - An answer that never reaches the library button (no network, a session that has
-  ended) leaves the card as it is, and in fullscreen nothing is said.
+  ended) leaves the card as it is, and nothing in the player says so.

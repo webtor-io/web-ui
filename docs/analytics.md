@@ -265,10 +265,10 @@ start a window after it. A prop of an older event came on 2026-12-16:
   wins back the ~3% that pressed the single button.
 - `demo-end-shown` `{kind}`: a file ended and its card
   (`partials/file.html` `<template data-demo-end>`) came up over the picture
-  (`lib/player/Player.jsx`, `pageCard`). `kind` is `demo`, `film` or
-  `last-episode`, the file card's `data-end-kind`; an event without it is
-  older than the property, and a demo's. A film's card is under "Next steps"
-  below. Once each time it comes up — a render
+  (`lib/player/Player.jsx`, `pageCard`). `kind` is the file card's
+  `data-end-kind`: `demo`, `film`, `episode` or `last-episode`; an event
+  without it is older than the property, and a demo's. The other kinds are under
+  "Next steps" below. Once each time it comes up — a render
   while it is up is not another, Watch again or a seek takes it down and the
   next end is one more; not while the next file loads (the card is not drawn
   then). *Answers:* what share of the shown cards is pressed and how —
@@ -559,8 +559,15 @@ sends the events of a demo clip's:
 
 | event | props | when |
 |---|---|---|
-| `demo-end-shown` | `kind` (`film`, `last-episode`) | the card came up, each time it does; not once more when a guest's save moves it on to the sign-in |
+| `demo-end-shown` | `kind` (`film`, `episode`, `last-episode`) | the card came up, each time it does; not once more when a guest's save moves it on to the sign-in |
 | `demo-end` | `kind`, `action` (`save`, `sign-in`, `replay`) | a click in the card |
+
+`kind` is what the page's file card says, and `episode` there is not an episode
+with a next one to go to: the player draws no card before a next file. It is a
+last episode that was reached by a move in fullscreen, where the page's card is
+still the previous episode's, or one whose next file the stream's start failed to
+look up. `video-end` calls both `last-episode`, so take the two kinds together
+when counting cards against ends.
 
 They have no `arm`, and control sends neither: it has no such card. As with the
 card after a download, a save from this one is `demo-end` with `action` = `save`
@@ -603,7 +610,10 @@ What it does not count:
 - An `ended` well short of the duration. A source that dies under a transcoder
   run started by a seek or a resume ends the run's playlist cleanly, and the
   player's element with it, in the middle of the film: a broken stream, not an
-  end. The real end after a restart is counted, with both parts.
+  end. The real end after a restart is counted, with both parts. A file whose
+  stated duration is over a tenth longer than what it holds loses its real end
+  the same way. And without the server's duration a run that broke off cannot be
+  told from the end: the element's own is where the run stopped, so it counts.
 - An episode left before its end. With autoplay on and the credits found, the
   player moves on when the countdown runs out, before `ended`. So `episode` is
   undercounted and is no completion rate; `film` and `last-episode` have no next

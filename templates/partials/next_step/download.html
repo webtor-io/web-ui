@@ -25,8 +25,9 @@
         <p class="mt-1 text-xs text-w-muted">{{ t $.Lang "guestLibrary.banner.compact" }}</p>
         {{- end }}
         <div class="mt-3 flex flex-wrap items-center gap-2">
-            {{- /* The library button's own form; no _csrf field: the card exists only with scripts, which send the header. */}}
-            <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/lib/add" }}" data-async-target="#library-button">
+            {{- /* The library button's own form; no _csrf field: the card exists only with scripts, which send the header.
+                 data-failed: what the script says of a save that failed. */}}
+            <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/lib/add" }}" data-async-target="#library-button" data-failed="{{ t $.Lang "error.generic" }}">
                 <input type="hidden" name="resource_id" value="{{ $.Data.Resource.ID }}" />
                 <button type="submit" class="btn btn-accent btn-sm" data-umami-event="next-step-click" data-umami-event-step="save" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="save">{{ t $.Lang "library.addToLibrary" }}</button>
             </form>

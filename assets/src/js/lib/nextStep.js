@@ -57,10 +57,16 @@ export function initNextStep(card) {
         reveal(card, doc);
     };
     // A save is seen by its result, whichever button made it: the page's own
-    // one counts as well while the card is up.
-    const onAsync = () => {
+    // one counts as well while the card is up. The save step is up only until
+    // the torrent is saved, so an answer in the library button that leaves it
+    // unsaved is a save that failed. The page does not say so (app/layout.js).
+    const onAsync = (e) => {
         if (control || !card.isConnected || card.hidden || main.hidden) return;
-        if (main.dataset.step !== 'save' || !librarySaved(doc)) return;
+        if (main.dataset.step !== 'save') return;
+        if (!librarySaved(doc)) {
+            if (e.detail?.target?.id === 'library-button') win.toast?.error(main.querySelector('form').dataset.failed);
+            return;
+        }
         win.umami?.track('next-step-done', { step: 'save', surface: 'download', arm: win._nxArm });
         const focused = main.contains(doc.activeElement);
         if (!signIn || isDismissed(signIn) || !show(signIn)) {

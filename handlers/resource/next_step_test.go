@@ -111,7 +111,9 @@ func TestAfterDownloadCard(t *testing.T) {
 	page, card := render(guest, nextstep.ArmTreatment, &save)
 	treatment("guest save", page, card, "save", "save", "not-now", "sign-in", "later")
 	has("guest save", card, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
-		text("nextStep.download.title"), text("nextStep.download.textGuest"), text("guestLibrary.banner.compact"))
+		text("nextStep.download.title"), text("nextStep.download.textGuest"), text("guestLibrary.banner.compact"),
+		// What the script says of a save that failed.
+		`data-failed="`+text("error.generic")+`"`)
 	hasNot("guest save", card, "_csrf", text("nextStep.download.text")+"<")
 	second := tag("guest save", card, `<div data-step="sign-in"[^>]*>`)
 	has("guest save: sign-in", second, ` hidden`, `data-dismiss-key="next-step-download-sign-in-dismissed"`)
@@ -187,8 +189,8 @@ func libraryLogin(t *testing.T, name, card string) {
 	}
 }
 
-// The end of a film or of a last episode: the file card says which, and
-// carries the card the player is to draw over the picture, save or sign-in
+// The end of a video that is no demo: the file card says of which kind, and
+// carries the card the player may draw over the picture, save or sign-in
 // next to Watch again. The control group gets the attribute and no card.
 func TestEndCardForAFilm(t *testing.T) {
 	tpl := resourceTemplates(t)
@@ -278,6 +280,9 @@ func TestEndCardForAFilm(t *testing.T) {
 		t.Helper()
 		c := card(name, out, tag, "film", "sign-in", "replay")
 		has(name, c, text("nextStep.download.signInTitle"), text("nextStep.download.signInText"), text("nextStep.videoEnd.replay"))
+		// The focus lands on the link: its description says that the save went through.
+		has(name, c, `<p id="end-card-title" class="wt-page-card-text font-semibold">`+text("nextStep.download.signInTitle")+`</p>`,
+			`aria-describedby="end-card-title"`)
 		hasNot(name, c, "<form", "/lib/add")
 		libraryLogin(t, name, c)
 		asyncLinks(t, name, c, 1)
@@ -289,7 +294,7 @@ func TestEndCardForAFilm(t *testing.T) {
 	has("guest save", c, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `data-async-push-state="false"`,
 		`name="resource_id" value="`+intentHash+`"`, text("nextStep.download.title"), text("nextStep.videoEnd.textGuest"),
 		text("guestLibrary.banner.compact"), text("nextStep.videoEnd.replay"),
-		// What the player says of the save in fullscreen.
+		// What the player says of the save.
 		`data-saved="`+text("toast.addedToLibrary")+`"`, `data-failed="`+text("error.generic")+`"`)
 	signInCard("guest save: sign-in", out, `<template data-demo-end-sign-in>`)
 
@@ -322,9 +327,12 @@ func TestEndCardForAFilm(t *testing.T) {
 			}}
 		}
 	}
+	hasNot("control episode", render(guest, nextstep.ArmControl, save, series(1, 2)), "data-demo-end")
+	// For the last episode too, which in fullscreen ends under this card.
 	out = render(guest, nextstep.ArmTreatment, save, series(1, 2))
 	endKind("episode", out, "episode")
-	hasNot("episode", out, "data-demo-end")
+	card("episode", out, `<template data-demo-end data-step="save">`, "episode", "save", "replay")
+	card("episode: sign-in", out, `<template data-demo-end-sign-in>`, "episode", "sign-in", "replay")
 	out = render(guest, nextstep.ArmTreatment, save, series(2, 1))
 	endKind("last episode", out, "last-episode")
 	card("last episode", out, `<template data-demo-end data-step="save">`, "last-episode", "save", "replay")

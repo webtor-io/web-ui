@@ -385,7 +385,7 @@ fixtures say `example.org`.
   under the player (`lib/demoEnd.js`, removed). Umami `demo-end` with
   `kind` `demo` and `action` `own-link` / `replay` / `sign-in`. The file
   card's root says how its file ends (`data-end-kind`: `demo`, `film`,
-  `episode`, `last-episode`); at a film's or a last episode's end the same
+  `episode`, `last-episode`); on the page of any video but a demo's the same
   `<template data-demo-end>` can hold a save or sign-in card instead
   (`docs/next_steps.md`, "At the end of a video"). Its links are async
   navigations of main, as the page's are: the player binds the card it draws
