@@ -1,0 +1,132 @@
+import { trackImpressions } from './impression.js';
+
+// One hint per page and per visit (docs/next_steps.md, "One hint per page"):
+// of the blocks marked data-hint="<kind>" at most one is visible, and a visit
+// keeps to the kind it showed first.
+//
+// Decided here and not on the server: some candidates appear after the
+// render, on a click or a status event, and the visit is this tab's
+// sessionStorage; the server sees neither.
+//
+// All state is on the page, never in this module: several bundles carry their
+// own copy of it, and async answers redraw the page in parts.
+//   data-hint-shown             the arbiter shows this one
+//   hidden + data-hint-hidden   the arbiter hid it: until its part of the page
+//                               is redrawn, or a dynamic one asks again
+//   hidden alone                a dynamic candidate that has not asked yet, or
+//                               was withdrawn
+//   sessionStorage hint-visit   the kind this visit showed first
+//   window.__hintSeen           what offerHint counted in this page load
+// Storage that throws (blocked site data) reads as "no key".
+//
+// Impressions: offerHint counts what it shows; a static candidate counts
+// itself, in its own script, so settleHints counts nothing.
+//
+// Works only with window._oneHint === true. In the next-steps control group it
+// is false: settleHints does nothing and offerHint only shows and counts.
+
+export const PRIORITY = { 'next-step': 1, reward: 2, 'release-sub': 3, strip: 4, onboarding: 5 };
+
+const VISIT_KEY = 'hint-visit';
+
+// The candidate to show: its index, -1 for none. cands in DOM order:
+// { kind, shown?, dismissed? }; visit: the kind of the visit, if any.
+export function pick(cands, visit) {
+    const ranks = cands.map((c) => {
+        if (c.dismissed) return Infinity;
+        if (c.shown) return 0; // a later arrival does not push it out
+        if (visit && c.kind !== visit) return Infinity;
+        return PRIORITY[c.kind] ?? Infinity; // an unknown kind never wins
+    });
+    const best = Math.min(...ranks);
+    return best === Infinity ? -1 : ranks.indexOf(best);
+}
+
+function read(win, area, key) {
+    try {
+        return win[area].getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+// A candidate inside a candidate is the same block drawn again (an async
+// block's answer lands inside its old root), not a second hint.
+function candidates(doc) {
+    return [...doc.querySelectorAll('[data-hint]')].filter((el) => !el.parentElement.closest('[data-hint]'));
+}
+
+function show(el) {
+    const win = el.ownerDocument.defaultView;
+    el.hidden = false;
+    el.removeAttribute('data-hint-hidden');
+    el.setAttribute('data-hint-shown', '');
+    if (read(win, 'sessionStorage', VISIT_KEY)) return;
+    try {
+        win.sessionStorage.setItem(VISIT_KEY, el.dataset.hint);
+    } catch { /* no storage: one hint per page is all that holds */ }
+}
+
+function hide(el) {
+    withdrawHint(el);
+    el.setAttribute('data-hint-hidden', '');
+}
+
+// The viewer closed it earlier: the block's own key in localStorage
+// (data-dismiss-key, as lib/promoBanner.js writes it).
+export function isDismissed(el) {
+    const key = el.dataset.dismissKey;
+    return !!key && read(el.ownerDocument.defaultView, 'localStorage', key) !== null;
+}
+
+// Takes a shown candidate away; it may be offered again.
+export function withdrawHint(el) {
+    el.hidden = true;
+    el.removeAttribute('data-hint-shown');
+}
+
+// Decides among the candidates the server rendered visible: before the first
+// paint and after every async answer.
+export function settleHints(doc) {
+    const win = doc.defaultView;
+    if (win._oneHint !== true) return;
+    const els = candidates(doc).filter((el) => !el.hidden);
+    const cands = els.map((el) => ({
+        kind: el.dataset.hint,
+        shown: el.hasAttribute('data-hint-shown'),
+        dismissed: isDismissed(el),
+    }));
+    if (cands.every((c) => c.shown)) return; // nothing new
+    let winner = pick(cands, read(win, 'sessionStorage', VISIT_KEY));
+    // Someone who opened a link to this very block must find it, whatever its
+    // kind; it still does not push out a hint that is already shown.
+    const id = doc.location.hash.slice(1);
+    const linked = cands.findIndex((c, i) => id && els[i].id === id && !c.dismissed);
+    if (linked >= 0 && !cands[winner]?.shown) winner = linked;
+    els.forEach((el, i) => (i === winner ? show : hide)(el));
+}
+
+// A dynamic candidate asks to be shown. True: it is visible, and its
+// impression counted. next-step answers what the person has just done, so it
+// takes the place of a visible hint, whatever the kind of the visit; the
+// others wait for a free place and keep to the visit's kind.
+export function offerHint(el) {
+    if (isDismissed(el)) return false;
+    const win = el.ownerDocument.defaultView;
+    if (win._oneHint === true) {
+        const others = candidates(el.ownerDocument).filter((c) => c !== el && !c.hidden);
+        if (el.dataset.hint === 'next-step') {
+            others.forEach(hide);
+        } else {
+            const visit = read(win, 'sessionStorage', VISIT_KEY);
+            // A hint its own script closed has no `hidden`, only the key.
+            if ((visit && visit !== el.dataset.hint) || others.some((c) => !isDismissed(c))) return false;
+        }
+        show(el);
+    } else {
+        el.hidden = false;
+    }
+    win.__hintSeen ??= new Set();
+    trackImpressions(el, win.umami, win.__hintSeen);
+    return true;
+}
