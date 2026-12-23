@@ -710,9 +710,13 @@ Limits:
   sessions have `ft_source`") is **invalid**: it ran on pre-deploy data, where
   `identify` landed in a zero-event session, so no paying session could carry
   any session data. Read it as "tracker bug", not "first touch useless".
-  Re-check at least three weeks after the 2026-10-16 deploy with `start` = the
-  deploy time — a new one-off job (`job-ft-check-11xx`, the same `ft-check.sql`,
-  new `start`/`end`) has to be scheduled; none is yet.
+  A re-check takes its payers from "First touch of paying accounts" below,
+  not from `subscription-started` sessions as the old plan did: since
+  2026-12-12 that event finds almost no one. That query gives no paying
+  visit, and most payers have none: the membership event made their
+  account, so no browser was logged into it before the payment. Compare
+  against the session the account was last seen in before its welcome,
+  for the accounts that have one.
 - Per browser, not per person: another device or a cleared storage is a new
   first touch.
 - Nothing is recorded when the analytics chunk does not load (blocked,
@@ -809,20 +813,125 @@ The home page `/` is stored with an **empty `url_path`** (about a fifth of all
 page views). Match home as `coalesce(url_path, '') ~ '^(/[a-z]{2})?/?$'`, or
 the English home lands among "other pages".
 
-First touch of paying sessions, for example:
+### First touch of paying accounts
+
+Two databases, two steps: who started a paid tier comes from web-ui's own
+database, where they first came from comes from Umami, joined by the account
+id.
+
+Step 1, web-ui database: accounts that got a tier welcome in `[start, end)`.
+`ids` is a ready text-array literal for step 2, so no temporary table is
+needed.
 
 ```sql
-SELECT d.string_value AS ft_source, count(DISTINCT e.session_id)
-FROM website_event e
-JOIN session_data d ON d.session_id = e.session_id AND d.data_key = 'ft_source'
-WHERE e.website_id = '<website>' AND e.event_name = 'subscription-started'
-  -- from the 2026-10-16 deploy: earlier events sit in ip + UA sessions and
-  -- never join session_data (see "Session id")
-  AND e.created_at > '2026-10-16'
-GROUP BY 1 ORDER BY 2 DESC;
+SELECT count(*) AS started,
+       '{' || string_agg(user_id::text, ',') || '}' AS ids
+FROM (SELECT DISTINCT user_id FROM notification
+      WHERE key LIKE 'tier-welcome-%'
+        AND created_at >= '<start>' AND created_at < '<end>') s;
 ```
+
+Step 2, Umami database, with `psql -f`:
+
+```sql
+\set ids '<ids from step 1>'
+SET statement_timeout = 120000;
+WITH s AS MATERIALIZED (
+  -- every browser the account used while logged in: user_id rides on each
+  -- event ("On every event and identify call")
+  SELECT d.string_value AS user_id, e.session_id, min(e.created_at) AS seen
+  FROM event_data d
+  JOIN website_event e
+    ON e.event_id = d.website_event_id AND e.created_at = d.created_at
+  WHERE d.website_id = '<website>' AND d.data_key = 'user_id'
+    AND d.string_value = ANY (:'ids'::text[])
+    -- both are hypertables: bound both by created_at, or every chunk is probed
+    AND d.created_at >= timestamptz '<start>' - interval '30 days'
+    AND d.created_at < '<end>'
+    AND e.created_at >= timestamptz '<start>' - interval '30 days'
+    AND e.created_at < '<end>'
+  GROUP BY 1, 2
+), ft AS (
+  -- one first touch per account: the browser that came first, ties to the
+  -- one seen first
+  SELECT DISTINCT ON (s.user_id) s.user_id, src.string_value AS ft_source
+  FROM s
+  JOIN session_data src
+    ON src.session_id = s.session_id AND src.data_key = 'ft_source'
+  LEFT JOIN session_data day
+    ON day.session_id = s.session_id AND day.data_key = 'ft_day'
+  ORDER BY s.user_id, day.string_value, s.seen
+)
+SELECT CASE WHEN grouping(ft_source) = 1 THEN 'total' ELSE ft_source END
+         AS ft_source,
+       count(*) AS users,
+       round(100.0 * count(*) / nullif(cardinality(:'ids'::text[]), 0), 1)
+         AS pct_of_started
+FROM ft
+GROUP BY ROLLUP (ft_source)
+ORDER BY users DESC;
+```
+
+The `total` row's `pct_of_started` is the coverage. A source's
+`pct_of_started` is its share of all starts; its share of the attributed
+accounts is its `users` over the `total` row's `users`.
+
+Why the tier welcome and not `subscription-started`: the event fires only
+when a page request itself rewrites `"user".tier` to a paid one
+(`TierUpdated`, `services/claims`; an upgrade fires it too), that is when
+the browser wins the race against the membership event handler
+(`handlers/event/user.go`). Since 2026-12-12 the
+handler writes the tier first, and the event catches about 1.4% of starts
+(10.5% before). It never counted payments either: a trial starts a tier too,
+and 84% of starts are trials.
+
+The welcome (`services/notification/tier_welcome.go`, key
+`tier-welcome-<tier>`) is written by that handler on the step from free to a
+paid tier (`welcomeNeeded`); its `created_at` is the start. From 2026-12-12 it
+follows the provider's membership starts; before, a stale claims cache lost
+about one start in six, so do not compare across that date. It counts
+trials and charges alike (telling them apart needs the payment provider's
+data). It also counts accounts the event itself made for a payer who had
+none, about 70% of starts in the week measured: such an account gets a
+first touch only once the payer logs in from a browser. Not every welcome
+is a start: a declined charge drops the tier to free, and the charge that
+finally goes through steps it back up and writes a welcome again. In the
+week measured 9% of the welcomed accounts had no new membership behind
+them, mostly such recoveries; telling them apart needs the provider's
+events, as with trials. It misses:
+- Friends Pass gifts (`gift-welcome`; a gift is never `"user".tier`) and
+  paid-to-paid changes, neither of which is a start;
+- a start a page request saw first, the very case `subscription-started`
+  catches: the handler then finds the tier already paid and writes no
+  welcome (at most 1% of starts in the week measured);
+- a second start of the same tier within 24 hours (the notification dedupe
+  window);
+- a start on an account whose `"user".tier` still says paid from a membership
+  whose end never reached it (an end goes to the account with the provider's
+  email, not the linked one; `pickAccount`);
+- accounts deleted since: their notifications go with them (`ON DELETE
+  CASCADE`), so a past range's count shrinks.
+
+Sessions are found through `event_data`, not `session_data`'s `user_id`: for
+2026-12-13..20 the same query through `session_data` attributed 47% of starts
+(58% with no time bound) against 70% here. On 28% of the sessions this query
+finds for that week, `session_data`'s `user_id` is empty rather than absent;
+why was not looked into.
+
+The 30-day look-back finds browsers an account used before it paid but not
+in `[start, end)`: +4 points of coverage, spread over the whole 30 days.
+Days 31–60 add about 1 point more for nearly twice the scan, close to the
+two-minute timeout; events after `end` add 0.3 points. The query reads every
+logged-in event of `[start − 30 days, end)`, about a minute for a week; run
+longer ranges week by week.
+
+Of what stays unattributed (30% in the week measured), 78% is accounts the
+event made that no browser has logged into since. The rest were not broken
+down; members who use only Stremio, WebDAV or the API, block the analytics
+or have it off (`umami.disabled`) look the same.
 
 `subscription-started`'s own `tier` is `"user".tier`, the tier the account
 pays for (`window._subscriptionStarted`, `partials/nav.html`), never a
 friend's gift, even when the event's `tier_source` is `pass`; before the
-Friends Pass release it was the claims' tier.
+Friends Pass release it was the claims' tier. The event is not for counting
+or attribution (above).
