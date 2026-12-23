@@ -95,6 +95,9 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 				if n := strings.Count(out, "data-dismiss-key="); n != 1 {
 					t.Errorf("%s: %d strips, want one", name, n)
 				}
+				if n := strings.Count(out, ` data-hint="strip"`); n != 1 {
+					t.Errorf("%s: %d hint candidates, want the strip:\n%s", name, n, out)
+				}
 				for _, want := range []string{
 					`data-dismiss-key="gift-` + kind + `-dismissed"`,
 					`data-umami-impression="gift-` + kind + `-shown"`,
@@ -176,6 +179,9 @@ func TestGiftStripsRenderInEveryLocale(t *testing.T) {
 		saved = nil
 		if savedFor != nil || strings.Contains(out, "12\u00a0GB") {
 			t.Errorf("%s announce: a Vault line or a Vault read:\n%s", lang, out)
+		}
+		if n := strings.Count(out, ` data-hint="strip"`); n != 1 {
+			t.Errorf("%s announce: %d hint candidates, want the strip:\n%s", lang, n, out)
 		}
 		for _, want := range []string{
 			`data-dismiss-key="gift-announce-dismissed" data-umami-impression="gift-announce-shown"`,

@@ -339,6 +339,26 @@ func TestRenderCarriesImpressionData(t *testing.T) {
 	}
 }
 
+// The card is a candidate for the page's one hint (docs/next_steps.md), except
+// in control, which stays as it is. The id is the one the navbar's counter
+// links to: the arbiter keeps a linked block.
+func TestRenderIsAHintCandidate(t *testing.T) {
+	tmpl := newRenderer(t)
+	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
+	root := regexp.MustCompile(`<div [^>]*id="onboarding-checklist"[^>]*>`)
+
+	for arm, want := range map[string]bool{nextstep.ArmTreatment: true, nextstep.ArmControl: false} {
+		out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, trialOn, arm, now))
+		tag := root.FindString(out)
+		if tag == "" {
+			t.Fatalf("arm=%s: no card root:\n%s", arm, out)
+		}
+		if got := strings.Contains(tag, ` data-hint="onboarding"`); got != want {
+			t.Errorf("arm=%s: a hint candidate %v, want %v: %s", arm, got, want, tag)
+		}
+	}
+}
+
 // Control keeps "Getting started"; treatment reads "What's next", on the card
 // and in the navbar modal alike.
 func TestRenderTitleFollowsArm(t *testing.T) {

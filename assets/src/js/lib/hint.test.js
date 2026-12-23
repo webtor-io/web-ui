@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { pick, settleHints, offerHint, isDismissed, withdrawHint } from './hint.js';
 
@@ -300,4 +301,16 @@ test('storage that throws: the arbiter still picks one', (t) => {
     assert.equal(offerHint(p.el('next-step')), true);
     assert.deepEqual(p.visible(), ['next-step']);
     assert.deepEqual(p.calls, [SHOWN_SAVE]);
+});
+
+// The body is hidden until layout.js shows it, so the first decision is made
+// before the first paint. The listener for later ones comes before the views
+// start: an offer made next to a block not yet settled is refused.
+test('layout.js settles the hints before it shows the body', () => {
+    const src = readFileSync(new URL('../app/layout.js', import.meta.url), 'utf8');
+    const settle = src.indexOf('settleHints(document)');
+    assert.ok(settle > 0 && settle < src.indexOf("document.body.style.display = 'flex'"));
+    assert.match(src, /addEventListener\('async', \(\) => settleHints\(document\)\)/);
+    const listener = src.indexOf("addEventListener('async', () => settleHints");
+    assert.ok(listener < src.indexOf('initAsyncView();'));
 });

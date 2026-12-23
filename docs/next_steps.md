@@ -49,6 +49,9 @@ Not candidates, so never hidden and never in the way:
   redrawn.
 - A dynamic candidate is rendered with the attribute `hidden` (not the class,
   not CSS) and asks for its place with `offerHint(el)`.
+- A script that redraws a dynamic block inside its shown root offers the new
+  element, or withdraws it; until then the old root holds the place with nothing
+  visible.
 
 The arbiter leaves its marks on the page, since async answers redraw it in parts
 and several bundles carry a copy of the module:
@@ -106,7 +109,9 @@ nothing: `data-hint-hidden` marks a block that was not seen.
 
 With `ONE_HINT=false`, and always in control, `window._oneHint` is not `true`:
 `settleHints` does nothing, and `offerHint` shows the candidate unless it was
-closed or has left the page, counts it and answers `true`. The markup stays.
+closed or has left the page, counts it and answers `true`. The markup stays,
+except on the checklist: in control its card carries no `data-hint`, so that it
+is byte for byte the card without the arbiter.
 
 ## After a download
 

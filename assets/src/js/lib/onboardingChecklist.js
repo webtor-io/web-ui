@@ -38,7 +38,8 @@ function writeCollapsed(collapsed) {
 let impressionReported = false;
 
 function trackImpression(root) {
-    if (impressionReported || !window.umami) {
+    // A card the arbiter hid (lib/hint.js) was not seen.
+    if (impressionReported || !window.umami || root.closest('[data-hint-hidden]')) {
         return;
     }
     impressionReported = true;
