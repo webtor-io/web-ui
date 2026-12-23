@@ -27,7 +27,11 @@ type UserSettings struct {
 	// URL prefix and the lang cookie that carry the language everywhere else
 	// are both out of reach. Nil means "never observed" — a different thing
 	// from "chose English", so senders fall back rather than assume.
-	Lang      *string   `pg:"lang"`
+	Lang *string `pg:"lang"`
+	// OnboardingHiddenAt (migration 87) is when the person hid the onboarding
+	// checklist; nil while it is not hidden.
+	OnboardingHiddenAt *time.Time `pg:"onboarding_hidden_at"`
+
 	CreatedAt time.Time `pg:"created_at,notnull"`
 	UpdatedAt time.Time `pg:"updated_at,notnull"`
 }
@@ -95,6 +99,26 @@ func SetUserSettingsLang(ctx context.Context, db *pg.DB, userID uuid.UUID, lang 
 		Context(ctx).
 		OnConflict("(user_id) DO UPDATE").
 		Set("lang = EXCLUDED.lang").
+		Set("updated_at = now()").
+		Insert()
+	return err
+}
+
+// SetUserSettingsOnboardingHidden hides the onboarding checklist of an account
+// or shows it again. Writes only that column, as SetUserSettingsLang does.
+func SetUserSettingsOnboardingHidden(ctx context.Context, db *pg.DB, userID uuid.UUID, hidden bool) error {
+	if userID == uuid.Nil {
+		return errors.New("user_settings: empty user_id")
+	}
+	now := time.Now()
+	us := &UserSettings{UserID: userID, CreatedAt: now, UpdatedAt: now}
+	if hidden {
+		us.OnboardingHiddenAt = &now
+	}
+	_, err := db.Model(us).
+		Context(ctx).
+		OnConflict("(user_id) DO UPDATE").
+		Set("onboarding_hidden_at = EXCLUDED.onboarding_hidden_at").
 		Set("updated_at = now()").
 		Insert()
 	return err
