@@ -34,9 +34,10 @@ func renderPrivacy(t *testing.T, provider string, enabled, links bool) string {
 	return whitespace.ReplaceAllString(buf.String(), " ")
 }
 
-// uploadPathToAI is the clause of the uploads line that sends a file's path
-// to the AI provider: there only where a provider key is configured.
-const uploadPathToAI = "the file's path (folder and file names) may be sent, without your account identifier, to our AI provider"
+// filePathToAI is the sentence of the uploads line on what enrichment sends
+// to the AI provider (enrich.aiAllowed): there only where a provider key is
+// configured.
+const filePathToAI = "For public torrents only, the file's path (folder and file names) may also be sent, without your account identifier, to our AI provider to identify the title or check the match; the paths of your uploads and of private torrents are not sent."
 
 func TestPrivacyNamesTheConfiguredAIProvider(t *testing.T) {
 	for _, tc := range []struct {
@@ -52,17 +53,17 @@ func TestPrivacyNamesTheConfiguredAIProvider(t *testing.T) {
 			"Standard Contractual Clauses",
 			"first request to OpenAI",
 			"OpenAI retains API inputs and outputs in abuse-monitoring logs for up to 30&nbsp;days, then deletes them unless longer retention is required by law or reasonably necessary",
-			uploadPathToAI,
+			filePathToAI,
 		}, []string{"Anthropic"}},
 		{"anthropic", "anthropic", true, []string{
 			"Anthropic, PBC",
 			"Standard Contractual Clauses",
 			"first request to Anthropic",
 			"Anthropic retains API inputs and outputs for up to 30&nbsp;days",
-			uploadPathToAI,
+			filePathToAI,
 		}, []string{"OpenAI"}},
-		// Without a key the enrichment has no provider: an upload's path goes nowhere.
-		{"no_key", "", true, []string{"your watch history and queries are not sent to any AI provider"}, []string{"Anthropic", "OpenAI", "first request to", uploadPathToAI}},
+		// Without a key the enrichment has no provider: no path goes anywhere.
+		{"no_key", "", true, []string{"your watch history and queries are not sent to any AI provider"}, []string{"Anthropic", "OpenAI", "first request to", filePathToAI}},
 		// A key with the flag off (enrichment only): Discover does not run,
 		// so nothing of the user's goes to the provider.
 		{"openai_flag_off", "openai", false, []string{"your watch history and queries are not sent to any AI provider"}, []string{"Anthropic", "OpenAI", "first request to"}},
@@ -85,6 +86,15 @@ func TestPrivacyNamesTheConfiguredAIProvider(t *testing.T) {
 				t.Error("claims a Data Privacy Framework certification")
 			}
 		})
+	}
+}
+
+// Added links go to the AI like public torrents, so the sentence names them
+// where links are on.
+func TestPrivacySaysLinkPathsGoToAI(t *testing.T) {
+	want := strings.Replace(filePathToAI, "public torrents only", "public torrents and links you add only", 1)
+	if !strings.Contains(renderPrivacy(t, "anthropic", true, true), want) {
+		t.Errorf("links on: privacy lacks %q", want)
 	}
 }
 

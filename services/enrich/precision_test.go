@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/go-pg/pg/v10"
 	"github.com/urfave/cli"
 	ra "github.com/webtor-io/rest-api/services"
 
@@ -34,7 +36,7 @@ func TestPrecisionEPy_BorrowedKeys(t *testing.T) {
 			meta["episode"] = float64(5) // as read back from the stored JSON
 		}
 		vc := &models.VideoContent{Title: "Quiet Ferry", Metadata: meta}
-		folder, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
+		folder, _, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +68,29 @@ func enrichFixture(t *testing.T, files map[string][]string, mappers ...MetadataM
 // and the Enricher itself. A .nfo path is a sidecar, the rest are videos.
 func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w http.ResponseWriter, id string), mappers ...MetadataMapper) (func(id, hint string) map[string]string, *Enricher) {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	db := pgtest.Start(t)
+	e := &Enricher{pg: pgtest.CS(t, db), api: fixtureAPI(t, restAPI(t, files, lookup)), mappers: mappers}
+	return func(id, hint string) map[string]string {
+		t.Helper()
+		if err := e.Enrich(context.Background(), id, false, hint); err != nil {
+			t.Fatal(err)
+		}
+		var failed []string
+		if _, err := db.Query(&failed, `SELECT coalesce(error, '') FROM media_info WHERE resource_id = ? AND status = ?`,
+			id, models.MediaInfoStatusError); err != nil {
+			t.Fatal(err)
+		}
+		if len(failed) > 0 {
+			t.Errorf("%s: media_info in Error: %s", id, failed[0])
+		}
+		return linkedRows(t, db, id)
+	}, e
+}
+
+// restAPI is the fake rest-api of enrichFixtureLookup. A file's id is "f" and
+// its index; one with "trailer" in its name is small.
+func restAPI(t *testing.T, files map[string][]string, lookup func(w http.ResponseWriter, id string)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		for id, paths := range files {
 			if r.URL.Path == "/resource/"+id {
 				lookup(w, id)
@@ -81,8 +105,12 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 				if strings.HasSuffix(p, ".nfo") {
 					mf = ra.Unknown
 				}
-				resp.Items = append(resp.Items, ra.ListItem{Type: ra.ListTypeFile, Index: i, PathStr: p,
-					MediaFormat: mf, Size: 1 << 30})
+				size := int64(1 << 30)
+				if strings.Contains(p, "trailer") {
+					size = 1 << 20
+				}
+				resp.Items = append(resp.Items, ra.ListItem{ID: fmt.Sprintf("f%d", i), Type: ra.ListTypeFile, Index: i,
+					PathStr: p, MediaFormat: mf, Size: size})
 			}
 			b, _ := json.Marshal(resp)
 			_, _ = w.Write(b)
@@ -90,7 +118,13 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 		}
 		t.Errorf("unexpected %v %v", r.Method, r.URL.Path)
 		w.WriteHeader(http.StatusTeapot)
-	}))
+	}
+}
+
+// fixtureAPI is an Api whose rest-api is h.
+func fixtureAPI(t *testing.T, h http.Handler) *api.Api {
+	t.Helper()
+	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	u, _ := url.Parse(srv.URL)
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
@@ -98,37 +132,28 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 		f.Apply(fs)
 	}
 	if err := fs.Parse([]string{"--webtor-rest-api-host=" + u.Hostname(), "--webtor-rest-api-port=" + u.Port(),
-		"--webtor-secret=test", "--rapidapi-host="}); err != nil {
+		"--use-internal-torrent-http-proxy=false", "--webtor-secret=test", "--rapidapi-host="}); err != nil {
 		t.Fatal(err)
 	}
-	db := pgtest.Start(t)
-	e := &Enricher{pg: pgtest.CS(t, db), api: api.New(cli.NewContext(cli.NewApp(), fs, nil), srv.Client()), mappers: mappers}
-	return func(id, hint string) map[string]string {
-		t.Helper()
-		if err := e.Enrich(context.Background(), id, false, hint); err != nil {
-			t.Fatal(err)
-		}
-		var rows []struct{ Path, VideoID string }
-		if _, err := db.Query(&rows, `SELECT m.path, coalesce(mm.video_id, '') video_id FROM movie m
-			LEFT JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id WHERE m.resource_id = ?
-			UNION ALL SELECT 'series', coalesce(sm.video_id, '') FROM series s
-			LEFT JOIN series_metadata sm ON sm.series_metadata_id = s.series_metadata_id WHERE s.resource_id = ?`, id, id); err != nil {
-			t.Fatal(err)
-		}
-		var failed []string
-		if _, err := db.Query(&failed, `SELECT coalesce(error, '') FROM media_info WHERE resource_id = ? AND status = ?`,
-			id, models.MediaInfoStatusError); err != nil {
-			t.Fatal(err)
-		}
-		if len(failed) > 0 {
-			t.Errorf("%s: media_info in Error: %s", id, failed[0])
-		}
-		got := map[string]string{}
-		for _, r := range rows {
-			got[r.Path] = r.VideoID
-		}
-		return got
-	}, e
+	return api.New(cli.NewContext(cli.NewApp(), fs, nil), srv.Client())
+}
+
+// linkedRows is the video id linked to each movie path and to "series" of a
+// resource ("" unlinked).
+func linkedRows(t *testing.T, db *pg.DB, id string) map[string]string {
+	t.Helper()
+	var rows []struct{ Path, VideoID string }
+	if _, err := db.Query(&rows, `SELECT m.path, coalesce(mm.video_id, '') video_id FROM movie m
+		LEFT JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id WHERE m.resource_id = ?
+		UNION ALL SELECT 'series', coalesce(sm.video_id, '') FROM series s
+		LEFT JOIN series_metadata sm ON sm.series_metadata_id = s.series_metadata_id WHERE s.resource_id = ?`, id, id); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Path] = r.VideoID
+	}
+	return got
 }
 
 // EPy reads the episode the file is stored with, after

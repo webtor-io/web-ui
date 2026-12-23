@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	log "github.com/sirupsen/logrus"
@@ -41,27 +42,40 @@ func TestHasFilmSigns(t *testing.T) {
 	}
 }
 
-// searchLog records the titles its mapper was asked about.
+// searchLog records the titles its mapper was asked about, and those with
+// force.
 type searchLog struct {
 	titleAwareMapper
-	searched []string
+	searched, forced []string
 }
 
 func (m *searchLog) Map(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool) (*models.VideoMetadata, error) {
 	m.searched = append(m.searched, vc.Title)
+	if f {
+		m.forced = append(m.forced, vc.Title)
+	}
 	return m.titleAwareMapper.Map(ctx, vc, t, f)
 }
 
-// fakeAI answers every call with one candidate title and keeps the prompts.
+// fakeAI answers every fallback call with one candidate title and keeps the
+// prompts; as the judge it finds every link right, and no works in a pack.
 type fakeAI struct {
 	ac.Client
 	title   string
 	prompts []string
+	judged  atomic.Int32
 }
 
 func (*fakeAI) Provider() ac.Provider { return ac.Anthropic }
 
-func (c *fakeAI) CallTool(_ context.Context, r ac.Request, _ ac.Tool) (ac.ToolResponse, error) {
+func (c *fakeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
+	switch tool.Name {
+	case "report":
+		c.judged.Add(1)
+		return ac.ToolResponse{Input: json.RawMessage(`{"verdict":"right"}`)}, nil
+	case "report_works":
+		return ac.ToolResponse{Input: json.RawMessage(`{"works":[],"skip":""}`)}, nil
+	}
 	c.prompts = append(c.prompts, r.Messages[0].Content)
 	return ac.ToolResponse{Input: json.RawMessage(`{"candidates":[{"title":"` + c.title + `"}]}`)}, nil
 }
@@ -90,8 +104,8 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		want     want
 	}{
 		{name: "clean", files: []string{"/Quiet Ferry 2001.mkv", "/Quiet Ferry.nfo"}, resource: `{}`, want: searchedAI},
-		// Nothing is looked up until a call to the AI is due.
-		{name: "a mapper hit", files: []string{"/Lamps of Gullhaven 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, aiHit}},
+		// Nothing is looked up until a call to the AI is due, the judge's too.
+		{name: "a sure mapper hit", files: []string{"/Lamps of Gullhaven 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, aiHit}},
 		{name: "garbage title", files: []string{"/9mjau4u3wwg5rq9s 2001.mkv"}, resource: `{}`, want: want{true, 0, 0, ""}},
 
 		// Resource gate: the marker is not in the searched file's path.
@@ -118,8 +132,10 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		{name: "private", files: []string{"/Grey Shoal 2007.mkv"}, resource: `{"private":true}`, want: want{true, 0, 1, ""}},
 		{name: "private pack, one lookup", files: []string{"/Birch Sluice 2007.mkv", "/Hazel Sluice 2008.mkv",
 			"/Maple Sluice 2009.mkv"}, resource: `{"private":true}`, want: want{true, 0, 1, ""}},
-		{name: "public pack, one lookup", files: []string{"/Birch Culvert 2007.mkv", "/Hazel Culvert 2008.mkv",
-			"/Maple Culvert 2009.mkv"}, resource: `{}`, want: want{true, 2, 1, aiHit}}, // the third row reuses the locked answer
+		// Mostly files without a sign: with 30% of them the AI reads the pack as
+		// a whole instead (TestEnrichPackGate). The third row reuses the locked answer.
+		{name: "public pack, one lookup", files: append([]string{"/Birch Culvert 2007.mkv", "/Hazel Culvert 2008.mkv",
+			"/Maple Culvert 2009.mkv"}, partlySigned(0, 8)...), resource: `{}`, want: want{true, 2, 1, aiHit}},
 		{name: "lookup fails", files: []string{"/Grey Spit 2007.mkv"}, want: want{true, 0, 1, ""}},
 		{name: "not found", files: []string{"/Grey Bar 2007.mkv"}, resource: "404", want: want{true, 0, 1, ""}},
 		{name: "upload", id: models.UploadPrefix + "0000000000000000000000000001", files: []string{"/Grey Reef 2007.mkv"},
@@ -142,9 +158,9 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 		}
 		resources[c.id] = c.resource
 	}
-	lookups := 0
+	lookups, y2001 := 0, int16(2001)
 	mapper := &searchLog{titleAwareMapper: titleAwareMapper{name: "TMDB",
-		byT:  map[string]*models.VideoMetadata{"Lamps of Gullhaven": {VideoID: aiHit, Title: "Lamps of Gullhaven"}},
+		byT:  map[string]*models.VideoMetadata{"Lamps of Gullhaven": {VideoID: aiHit, Title: "Lamps of Gullhaven", Year: &y2001}},
 		byID: map[string]*models.VideoMetadata{hint: {VideoID: hint, Title: "Brine Flats"}}}}
 	enrich, e := enrichFixtureLookup(t, files, func(w http.ResponseWriter, id string) {
 		lookups++
@@ -177,6 +193,10 @@ func TestEnrichWhatIsSearched(t *testing.T) {
 			if got != c.want {
 				t.Errorf("got %+v, want %+v (searched %q)", got, c.want, mapper.searched)
 			}
+			// What the AI named is a doubtful match.
+			if judged := ai.judged.Load() > 0; judged != (c.want.ai > 0) {
+				t.Errorf("judged %v after %d fallback calls", judged, c.want.ai)
+			}
 			if _, ok := rows["series"]; ok && len(ai.prompts) > 0 && !strings.Contains(ai.prompts[0], "Torrent path: Tern Island\n") {
 				t.Errorf("the AI read %q, want the root folder", ai.prompts[0])
 			}
@@ -207,7 +227,7 @@ func TestEnrichRefusalLogsOnce(t *testing.T) {
 	}{
 		{adultID, "no title search", "adult", true},
 		{noSignsID, "no title search", "rows", 3},
-		{privateID, "ai_enrich: the resource does not go", "reason", "private"},
+		{privateID, "enrich: not a public torrent", "reason", "private"},
 	} {
 		hook.Reset()
 		enrich(tc.id, "")

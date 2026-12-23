@@ -1,6 +1,7 @@
-// Package ai_enrich holds DB models for the AI enrichment fallback.
-// Currently only a query cache that memoizes Claude's title-normalization
-// outcomes — see services/enrich/ai_resolver.go for the consumer.
+// Package ai_enrich holds DB models for the AI part of enrichment: a query
+// cache that memoizes Claude's title-normalization outcomes (consumer:
+// services/enrich/ai_resolver.go), the judge's verdicts (judge.go there) and
+// the works of film packs (pack.go there).
 package ai_enrich
 
 import (

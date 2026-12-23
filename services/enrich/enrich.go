@@ -21,6 +21,7 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/torrent-store/links"
 	"github.com/webtor-io/web-ui/models"
+	aem "github.com/webtor-io/web-ui/models/ai_enrich"
 	"github.com/webtor-io/web-ui/services/api"
 	ptn "github.com/webtor-io/web-ui/services/parse_torrent_name"
 )
@@ -31,6 +32,12 @@ type Enricher struct {
 	mappers        []MetadataMapper
 	episodeMappers []EpisodeMapper
 	aiResolver     *AIResolver
+	background     sync.WaitGroup // see Wait
+
+	// ProbeLengths: after a weak link is written, ask content-prober for the
+	// file's length (probeLinks). The web server's alone: it starts the
+	// torrent, and a batch command would start every one it goes through.
+	ProbeLengths bool
 }
 
 type MetadataMapper interface {
@@ -1099,15 +1106,37 @@ type resourceRun struct {
 	// folders needs every movie of the resource, so it is built once.
 	folders sectionFolders
 	budget  resourceAIBudget
-	// aiAllowed is asked right before the first AI call and looks the
-	// resource up at most once. See aiAllowed.
-	aiAllowed func() bool
+	// public is asked right before the first AI call or length probe and
+	// looks the resource up at most once. See isPublic.
+	public func() bool
+	// force: ask the judge again about links with a stored verdict.
+	force bool
+	// verdicts reads the stored verdicts at most once.
+	verdicts func() map[aem.LinkKey]aem.StoredVerdict
+	// doubtful are the links left to the judge once every row is mapped,
+	// asked those it was asked about.
+	doubtful []foundLink
+	asked    []aem.LinkKey
+	items    []ra.ListItem
+	movies   []*models.Movie // the resource's film rows
+	// pack are the pack's files when the AI is to read them as a whole
+	// (analysePack), nil otherwise.
+	pack []string
+	// unprobed are the files of the weak links written, for probeLinks; the
+	// judge's calls add to it at the same time.
+	mu       sync.Mutex
+	unprobed []string
 }
 
-// aiAllowed reports whether a resource may go to the AI provider: an
-// upload and a private torrent never do, and a resource rest-api gives no
-// answer for counts as private.
-func aiAllowed(hash string, lookup func() (*api.Resource, error)) bool {
+// unlinked are the movie rows without a link yet.
+func (r *resourceRun) unlinked() []*models.Movie {
+	return slices.DeleteFunc(slices.Clone(r.movies), func(m *models.Movie) bool { return m.MovieMetadataID != nil })
+}
+
+// isPublic reports whether a resource may go to the AI provider and have its
+// files probed: an upload and a private torrent never do, and a resource
+// rest-api gives no answer for counts as private.
+func isPublic(hash string, lookup func() (*api.Resource, error)) bool {
 	var reason string
 	if strings.HasPrefix(hash, models.UploadPrefix) {
 		reason = "upload"
@@ -1120,7 +1149,7 @@ func aiAllowed(hash string, lookup func() (*api.Resource, error)) bool {
 	} else {
 		return true
 	}
-	log.WithFields(log.Fields{"hash": hash, "reason": reason}).Info("ai_enrich: the resource does not go to the AI provider")
+	log.WithFields(log.Fields{"hash": hash, "reason": reason}).Info("enrich: not a public torrent, no AI call and no length probe")
 	return false
 }
 
@@ -1383,10 +1412,26 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	}
 
 	run := &resourceRun{
-		noSearch:  rm.IsAdult || rm.IsSport || course,
-		folders:   newSectionFolders(movies),
-		aiAllowed: sync.OnceValue(func() bool { return aiAllowed(hash, lookup) }),
+		noSearch: rm.IsAdult || rm.IsSport || course,
+		folders:  newSectionFolders(movies),
+		public:   sync.OnceValue(func() bool { return isPublic(hash, lookup) }),
+		force:    force,
+		items:    items,
+		movies:   movies,
+		verdicts: sync.OnceValue(func() map[aem.LinkKey]aem.StoredVerdict {
+			v, err := aem.GetVerdicts(ctx, db, hash)
+			if err != nil {
+				log.WithError(err).WithField("hash", hash).Warn("ai_enrich: verdicts read failed, going on without them")
+			}
+			return v
+		}),
 	}
+	if mt == models.MediaInfoMediaTypeMovieMultiple && s.aiResolver != nil && !run.noSearch {
+		run.pack = filmPack(torrentInfos)
+	}
+	// Deferred: when a later row's mapper error fails the resource, the rows
+	// mapped before it keep their links.
+	defer s.judgeLinks(ctx, db, hash, run)
 	if run.noSearch {
 		log.WithFields(log.Fields{"hash": hash, "adult": rm.IsAdult, "sport": rm.IsSport, "course": course}).
 			Info("no title search: the torrent is adult, sport or a course")
@@ -1414,7 +1459,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		if untitled[moviePath] {
 			vc = searchedUntitled(vc)
 		}
-		md, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, run)
+		md, trust, err := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, run)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for movie %+v hash %s", m, hash)
 		}
@@ -1423,13 +1468,8 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			continue
 		}
 		log.Infof("processing movie metadata %+v", md)
-		metadataID, err := models.UpsertMovieMetadata(ctx, db, md)
-		if err != nil {
-			return nil, errors.Wrapf(err, "failed to upsert metadata for movie %+v hash %s", md, hash)
-		}
-		err = models.LinkMovieToMetadata(ctx, db, m.MovieID, metadataID)
-		if err != nil {
-			return nil, errors.Wrapf(err, "failed to link movie %+v with metadata for hash %s", m, hash)
+		if err := s.link(ctx, run, s.movieLink(db, run, m, moviePath, md, trust)); err != nil {
+			return nil, err
 		}
 	}
 
@@ -1440,17 +1480,19 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 
 	for _, ser := range seriesSlice {
 		var md *models.VideoMetadata
+		var seriesPath string
+		var trust matchTrust
 		if mt != models.MediaInfoMediaTypeSeriesCompilation && mt != models.MediaInfoMediaTypeSeriesSplitScenes {
-			seriesPath, perr := models.GetFirstEpisodePathForSeries(ctx, db, ser.SeriesID)
-			if perr != nil {
+			seriesPath, err = models.GetFirstEpisodePathForSeries(ctx, db, ser.SeriesID)
+			if err != nil {
 				// Without the path the series would pass for one with no film signs.
-				return nil, errors.Wrapf(perr, "failed to get episode path of series %v hash %s", ser.SeriesID, hash)
+				return nil, errors.Wrapf(err, "failed to get episode path of series %v hash %s", ser.SeriesID, hash)
 			}
 			vc := ser.VideoContent
 			if seriesUntitled {
 				vc = searchedUntitled(vc)
 			}
-			md, err = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, run)
+			md, trust, err = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, run)
 		}
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for hash %s", hash)
@@ -1460,21 +1502,26 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			continue
 		}
 		log.Infof("processing series %+v", md)
-		metadataID, err := models.UpsertSeriesMetadata(ctx, db, md)
-		if err != nil {
-			return nil, errors.Wrapf(err, "failed to upsert series metadata for hash %s", hash)
-		}
-		err = models.LinkSeriesToMetadata(ctx, db, ser.SeriesID, metadataID)
-		if err != nil {
-			return nil, errors.Wrapf(err, "failed to link series %+v with metadata for hash %s", ser, hash)
-		}
-
-		// Enrich episodes with metadata
-		if len(s.episodeMappers) > 0 {
-			err = s.enrichEpisodes(ctx, db, ser, md.VideoID, force)
+		write := func(ctx context.Context) error {
+			metadataID, err := models.UpsertSeriesMetadata(ctx, db, md)
 			if err != nil {
-				log.WithError(err).Warnf("failed to enrich episodes for series %v hash %s", md.VideoID, hash)
+				return errors.Wrapf(err, "failed to upsert series metadata for hash %s", hash)
 			}
+			err = models.LinkSeriesToMetadata(ctx, db, ser.SeriesID, metadataID)
+			if err != nil {
+				return errors.Wrapf(err, "failed to link series %+v with metadata for hash %s", ser, hash)
+			}
+			// Enrich episodes with metadata
+			if len(s.episodeMappers) > 0 {
+				err = s.enrichEpisodes(ctx, db, ser, md.VideoID, force)
+				if err != nil {
+					log.WithError(err).Warnf("failed to enrich episodes for series %v hash %s", md.VideoID, hash)
+				}
+			}
+			return nil
+		}
+		if err := s.link(ctx, run, foundLink{ser.VideoContent, ser.GetContentType(), seriesPath, md, trust == trustSure, write}); err != nil {
+			return nil, err
 		}
 	}
 	if run.noSigns > 0 {
@@ -1482,6 +1529,27 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			Info("no title search: the paths have no sign of a film or series release")
 	}
 	return &mt, nil
+}
+
+// movieLink is the link of a movie row to the entry found for it.
+func (s *Enricher) movieLink(db *pg.DB, run *resourceRun, m *models.Movie, moviePath string, md *models.VideoMetadata, trust matchTrust) foundLink {
+	return foundLink{m.VideoContent, m.GetContentType(), moviePath, md, trust == trustSure, func(ctx context.Context) error {
+		metadataID, err := models.UpsertMovieMetadata(ctx, db, md)
+		if err != nil {
+			return errors.Wrapf(err, "failed to upsert metadata for movie %+v hash %s", md, m.ResourceID)
+		}
+		err = models.LinkMovieToMetadata(ctx, db, m.MovieID, metadataID)
+		if err != nil {
+			return errors.Wrapf(err, "failed to link movie %+v with metadata for hash %s", m, m.ResourceID)
+		}
+		m.MovieMetadataID = &metadataID
+		if s.ProbeLengths && trust == trustWeak && run.public() {
+			run.mu.Lock()
+			defer run.mu.Unlock()
+			run.unprobed = append(run.unprobed, moviePath)
+		}
+		return nil
+	}}
 }
 
 // LookupByVideoID iterates through mappers that implement DirectMapper and
@@ -1610,7 +1678,8 @@ func (s *Enricher) ResolveVideoRef(ctx context.Context, resourceID string, pathS
 // title is a work's full name, which some of them would refuse ("<Saga>:
 // <Part>" against "<Saga>: <Part> Part One").
 func (s *Enricher) LookupByTitleYear(ctx context.Context, title string, year *int16, ct models.ContentType) (*models.VideoMetadata, error) {
-	return s.searchAllMappers(ctx, &models.VideoContent{Title: title, Year: year}, ct, false, nil)
+	md, _, err := s.searchAllMappers(ctx, &models.VideoContent{Title: title, Year: year}, ct, false, nil)
+	return md, err
 }
 
 // EnsureResourceMetadata runs only the classification + parsed-name
@@ -1767,6 +1836,10 @@ func (s *Enricher) Enrich(ctx context.Context, hash string, force bool, hintVide
 func (s *Enricher) enrichEpisodes(ctx context.Context, db *pg.DB, ser *models.Series, videoID string, force bool) error {
 	// Reload series with episodes
 	serWithEps, err := models.GetSeriesWithEpisodes(ctx, db, ser.SeriesID)
+	if errors.Is(err, pg.ErrNoRows) {
+		// The judge answered late, and a newer enrichment replaced the row.
+		return nil
+	}
 	if err != nil {
 		return errors.Wrap(err, "failed to get series with episodes")
 	}
@@ -1846,28 +1919,41 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 // searched: an ordinary miss. A hint is tried all the same, the visitor
 // named the work.
 //
-// When every provider misses, the path goes to the AI resolver — Claude
+// When every provider misses, a row of a pack the AI reads as a whole is
+// left to that (analysePack). Any other path goes to the AI resolver — Claude
 // normalizes transliterated / mangled release names into candidate
 // (title, year) tuples that the same mappers can then resolve. The
 // visible metadata still comes from a real provider; Claude only
 // supplies search keys. A series sends the torrent ROOT folder: a
 // per-episode filename has no series title.
-func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, filePath string, run *resourceRun) (*models.VideoMetadata, error) {
+//
+// The matchTrust says what the match still needs.
+func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, filePath string, run *resourceRun) (*models.VideoMetadata, matchTrust, error) {
 	if hintVideoID != "" {
 		if md := s.lookupByHint(ctx, hintVideoID, t, f); md != nil {
-			return md, nil
+			return md, trustSure, nil
 		}
 	}
 	if run.noSearch {
-		return nil, nil
+		return nil, trustWeak, nil
 	}
 	if !hasFilmSigns(filePath) {
 		run.noSigns++
-		return nil, nil
+		return nil, trustWeak, nil
 	}
-	md, firstErr := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
+	md, sure, firstErr := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
 	if md != nil {
-		return md, nil
+		// A series row is the whole torrent, which its root folder names; a
+		// movie is one file, and parseItem gives a numbered or untitled one
+		// its folder's title.
+		own := t == models.ContentTypeSeries || namedByFile(vc.Title, filePath)
+		switch {
+		case own && sure:
+			return md, trustSure, nil
+		case own && vc.Year != nil:
+			return md, trustOwn, nil
+		}
+		return md, trustWeak, nil
 	}
 	// Path-title candidates: parseItem harvested the Title from every
 	// segment of the source torrent path into Metadata["path_titles"].
@@ -1887,7 +1973,7 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 			Title:      pt,
 			Year:       vc.Year,
 		}
-		if cmd, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc)); cmd != nil {
+		if cmd, _, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc)); cmd != nil {
 			if run.folders.rejects(filePath, pt, cmd) {
 				log.WithFields(log.Fields{
 					"candidate":   pt,
@@ -1899,8 +1985,13 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 				"candidate":   pt,
 				"resolved_id": cmd.VideoID,
 			}).Info("metadata resolved via path-title candidate (no AI call)")
-			return cmd, nil
+			return cmd, trustWeak, nil
 		}
+	}
+	// Not firstErr: it would leave the rows after this one unsearched and the
+	// resource in Error, which the daily refresh does not take.
+	if run.pack != nil && run.public() {
+		return nil, trustWeak, nil
 	}
 	if s.aiResolver != nil {
 		pathHint := filePath
@@ -1908,7 +1999,7 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 			pathHint = torrentRoot(filePath)
 		}
 		if aiMD := s.tryAIFallback(ctx, vc, t, f, pathHint, run); aiMD != nil {
-			return aiMD, nil
+			return aiMD, trustWeak, nil
 		}
 	}
 	// Nothing resolved. If at least one mapper cleanly missed (no errors
@@ -1916,10 +2007,29 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 	// let the caller mark the resource Done/NoMedia. Otherwise surface
 	// the original error so the resource lands in Status=Error and
 	// `enrich --force-error` can retry it once the upstream API recovers.
-	if firstErr != nil {
-		return nil, firstErr
-	}
-	return nil, nil
+	return nil, trustWeak, firstErr
+}
+
+// matchTrust is what a found entry still needs.
+type matchTrust int
+
+const (
+	// trustWeak: the judge, and for a movie the file's length (probeLinks).
+	// A folder's title or an AI candidate found the entry, or the search had
+	// no year.
+	trustWeak matchTrust = iota
+	// trustOwn: the judge.
+	trustOwn
+	// trustSure: nothing. The visitor named the work, or matchCase.sure holds
+	// and a movie's title is its file's.
+	trustSure
+)
+
+// namedByFile reports whether the title is what the file's own name parses
+// to, and not a folder's.
+func namedByFile(title, filePath string) bool {
+	ti, err := ptn.Parse(&ptn.TorrentInfo{}, path.Base(filePath))
+	return err == nil && ti.Title == title
 }
 
 // extractPathTitles pulls the parser-harvested per-segment Title
@@ -1991,14 +2101,16 @@ func (s *Enricher) lookupByHint(ctx context.Context, hintVideoID string, t model
 // a mapper's error: without the refusal that match returned and the later
 // mappers were not asked, and an error here puts the whole resource in
 // Error (an OMDB quota spent on the fall-through did that).
-func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, key *fileKey) (*models.VideoMetadata, error) {
+//
+// sure is matchCase.sure of the match returned, false without a key.
+func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, key *fileKey) (*models.VideoMetadata, bool, error) {
 	// Part / episode / disc numbers harvested from filenames ("01.mp4"
 	// -> "01") are not real titles. They fuzzy-resolve to an arbitrary
 	// obscure film per year on TMDB and only pollute the query cache.
 	// Skip them before any mapper call. See isWeakSearchTitle.
 	if isWeakSearchTitle(vc.Title) {
 		log.WithField("title", vc.Title).Info("skipping mapper search for weak/part-number title")
-		return nil, nil
+		return nil, false, nil
 	}
 	var firstErr error
 	refused := false
@@ -2022,13 +2134,16 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 			log.WithField("mapper", m.GetName()).WithField("title", vc.Title).Info("rejected a match unrelated to a weak title")
 			continue
 		}
+		sure := false
 		if key != nil {
-			if rule := precisionRule(newMatchCase(vc, md, m.GetName(), t, *key)); rule != "" {
+			mc := newMatchCase(vc, md, m.GetName(), t, *key)
+			if rule := precisionRule(mc); rule != "" {
 				log.WithFields(log.Fields{"mapper": m.GetName(), "title": vc.Title, "rule": rule,
 					"resolved_id": md.VideoID}).Info("rejected a match by a precision rule")
 				refused = true
 				continue
 			}
+			sure = mc.sure()
 		}
 		// Try to upgrade through higher-priority mappers using the
 		// videoID just resolved. The most common payoff is the
@@ -2039,14 +2154,14 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		// if the imdbId is bogus, MapByID type-filtering at TMDB and
 		// OMDB rejects it and we keep the lower-priority result intact.
 		if upgraded := s.tryUpgrade(ctx, md, t, i); upgraded != nil {
-			return upgraded, nil
+			return upgraded, false, nil
 		}
-		return md, nil
+		return md, sure, nil
 	}
 	if refused {
-		return nil, nil
+		return nil, false, nil
 	}
-	return nil, firstErr
+	return nil, false, firstErr
 }
 
 // tryAIFallback asks Claude for candidate (title, year) tuples and runs
@@ -2110,7 +2225,7 @@ func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t
 		log.WithField("path", pathHint).Info("ai_enrich: budget cap reached for this resource, skipping AI fallback")
 		return nil
 	}
-	if !run.aiAllowed() {
+	if !run.public() {
 		return nil
 	}
 	candidates := s.aiResolver.SuggestCandidates(ctx, vc.ResourceID, pathHint, vc.Title, vc.Year, t, f)
@@ -2141,7 +2256,7 @@ func (s *Enricher) runCandidates(ctx context.Context, vc *models.VideoContent, t
 			Title:      cand.Title,
 			Year:       cand.Year,
 		}
-		md, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc))
+		md, _, _ := s.searchAllMappers(ctx, candVC, t, f, borrowedKey(vc))
 		if md != nil {
 			log.WithFields(log.Fields{
 				"candidate":   cand.Title,
@@ -2376,8 +2491,26 @@ func episodesMostlyUnderOneTitle(infos []*TorrentInfo) bool {
 	return false
 }
 
+// mainFile picks the file a film's row stands for: the first one at least
+// half as large as the largest. A trailer or an extra before the film is not
+// it, the first part of a film in two is.
+func mainFile(infos []*TorrentInfo) *TorrentInfo {
+	var largest int64
+	for _, ti := range infos {
+		largest = max(largest, ti.ListItem.Size)
+	}
+	// Whoever makes the torrent declares the sizes: twice one may overflow,
+	// and a negative one is none.
+	for _, ti := range infos {
+		if ti.ListItem.Size >= largest/2 {
+			return ti
+		}
+	}
+	return infos[0]
+}
+
 func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, error) {
-	ti := infos[0]
+	ti := mainFile(infos)
 	movie := &models.Movie{
 		VideoContent: &models.VideoContent{
 			ResourceID: hash,
@@ -2404,25 +2537,30 @@ func (s *Enricher) makeMovie(infos []*TorrentInfo, hash string) (*models.Movie, 
 // makeMovies builds one Movie per distinct parsed title and episode
 // number from a multi-movie torrent pack. Multi-disc / multi-audio
 // variants of the same film share both and collapse into a single Movie
-// (the first occurrence wins for path/metadata). The episode keeps apart
-// files the parser left one title for: "<Film> 2010" and "<Film>
-// Chapter 2 2013" (the "Chapter 2" is Episode), "<Show> - 02" and
-// "<Show> OVA". The output preserves the input order of first
-// occurrences so subsequent enrichment is deterministic.
+// (mainFile's path and metadata). The episode keeps apart files the
+// parser left one title for: "<Film> 2010" and "<Film> Chapter 2 2013"
+// (the "Chapter 2" is Episode), "<Show> - 02" and "<Show> OVA". The output preserves the input order of
+// first occurrences so subsequent enrichment is deterministic.
 func (s *Enricher) makeMovies(infos []*TorrentInfo, hash string) ([]*models.Movie, error) {
 	type key struct {
 		title   string
 		episode int
 	}
-	seen := make(map[key]bool, len(infos))
-	var movies []*models.Movie
+	files := make(map[key][]*TorrentInfo, len(infos))
+	var order []key
 	for _, ti := range infos {
-		key := key{ti.Title, ti.Episode}
-		if key.title == "" || seen[key] {
+		k := key{ti.Title, ti.Episode}
+		if k.title == "" {
 			continue
 		}
-		seen[key] = true
-		movie, err := s.makeMovie([]*TorrentInfo{ti}, hash)
+		if files[k] == nil {
+			order = append(order, k)
+		}
+		files[k] = append(files[k], ti)
+	}
+	var movies []*models.Movie
+	for _, k := range order {
+		movie, err := s.makeMovie(files[k], hash)
 		if err != nil {
 			return nil, err
 		}

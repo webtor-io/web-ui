@@ -33,7 +33,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -361,7 +360,7 @@ func (s *Service) generate(ctx context.Context, claims *api.Claims, resourceID s
 	}
 
 	if vid := pickFirstVideo(items); vid != nil {
-		dlURL, dlErr := s.downloadURLFor(ctx, claims, resourceID, vid.ID)
+		dlURL, dlErr := s.api.DownloadURL(ctx, claims, resourceID, vid.ID)
 		if dlErr != nil {
 			return nil, errors.Wrap(dlErr, "failed to resolve video download URL")
 		}
@@ -376,9 +375,9 @@ func (s *Service) generate(ctx context.Context, claims *api.Claims, resourceID s
 		if px := framePixels(mp); px > maxFramePixels {
 			return nil, errors.Wrapf(ErrNoSource, "video frames of %d px, over %d", px, maxFramePixels)
 		}
-		offset := pickFFmpegOffset(durationSec(mp))
+		offset := pickFFmpegOffset(int(mp.DurationSec()))
 		if clip {
-			offset = clipFrameOffset(durationSec(mp))
+			offset = clipFrameOffset(int(mp.DurationSec()))
 		}
 		t, gErr := s.generateFromFFmpegFrame(ctx, db, resourceID, vid, dlURL, offset)
 		if gErr == nil {
@@ -600,7 +599,7 @@ func pickFirstAudio(items []ra.ListItem) *ra.ListItem {
 }
 
 func (s *Service) generateFromImageFile(ctx context.Context, db *pg.DB, claims *api.Claims, resourceID string, item *ra.ListItem) (*models.Thumbnail, error) {
-	dlURL, err := s.downloadURLFor(ctx, claims, resourceID, item.ID)
+	dlURL, err := s.api.DownloadURL(ctx, claims, resourceID, item.ID)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to resolve image download URL")
 	}
@@ -683,7 +682,7 @@ func (s *Service) generateFromFFmpegFrame(ctx context.Context, db *pg.DB, resour
 // (mp3), METADATA_BLOCK_PICTURE (flac), and the cover atom in m4a/aac.
 // No -ss seek — embedded pictures are not in the audio timeline.
 func (s *Service) generateFromAudioEmbeddedArt(ctx context.Context, db *pg.DB, claims *api.Claims, resourceID string, item *ra.ListItem) (*models.Thumbnail, error) {
-	dlURL, err := s.downloadURLFor(ctx, claims, resourceID, item.ID)
+	dlURL, err := s.api.DownloadURL(ctx, claims, resourceID, item.ID)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to resolve audio download URL")
 	}
@@ -746,33 +745,18 @@ var runFFmpeg = func(ctx context.Context, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// downloadURLFor pulls the `download` ExportItem for a torrent item.
-// We use the raw download URL (not the stream URL) because libavformat
-// + a static HTTP source is the most reliable feed for `ffmpeg -ss`.
-func (s *Service) downloadURLFor(ctx context.Context, claims *api.Claims, resourceID, itemID string) (string, error) {
-	resp, err := s.api.ExportResourceContent(ctx, claims, resourceID, itemID, "")
-	if err != nil {
-		return "", err
-	}
-	dl, ok := resp.ExportItems["download"]
-	if !ok || dl.URL == "" {
-		return "", errors.New("no download export item")
-	}
-	return dl.URL, nil
-}
-
 // probe asks content-prober about the picked file: its duration, so the
 // ffmpeg seek lands at ~25 % in instead of the blind 5-min default, and
 // its frame size. Best-effort: on any failure (timeout, prober down) it is
 // nil, and the caller falls back to the default offset, its ffmpeg bounded
 // by the cap alone.
 //
-// The ~cp suffix routes through THP's content-prober chain; rest-api
-// caches the result so a streamContent probe on the same file is reused.
+// content-prober caches the answer, so a streamContent probe of the same
+// file is reused.
 func (s *Service) probe(ctx context.Context, dlURL string) *api.MediaProbe {
 	pctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	mp, err := s.api.GetMediaProbe(pctx, contentProbeURL(dlURL))
+	mp, err := s.api.GetMediaProbe(pctx, api.ContentProbeURL(dlURL))
 	if err != nil {
 		return nil
 	}
@@ -792,27 +776,6 @@ func framePixels(mp *api.MediaProbe) int {
 		}
 	}
 	return px
-}
-
-// durationSec is mp's duration in whole seconds (0 when unknown).
-func durationSec(mp *api.MediaProbe) int {
-	if mp == nil || mp.Format.Duration == "" {
-		return 0
-	}
-	d, err := strconv.ParseFloat(mp.Format.Duration, 64)
-	if err != nil || d <= 0 {
-		return 0
-	}
-	return int(d)
-}
-
-// contentProbeURL injects the ~cp suffix between path and query so the
-// request hits THP's content-prober chain rather than the raw download.
-func contentProbeURL(dlURL string) string {
-	if i := strings.IndexByte(dlURL, '?'); i >= 0 {
-		return dlURL[:i] + "~cp" + dlURL[i:]
-	}
-	return dlURL + "~cp"
 }
 
 func (s *Service) fetchCapped(ctx context.Context, u string, maxBytes int64) ([]byte, error) {

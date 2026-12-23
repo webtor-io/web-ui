@@ -71,7 +71,7 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 			},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", filmPath, &resourceRun{})
+	md, _, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", filmPath, &resourceRun{})
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 			"path_titles": []interface{}{"D", "Drama"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
+	md, _, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
+		md, _, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 			"path_titles": []interface{}{"Some Other", "Meridian 13"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
+	md, _, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}

@@ -15,9 +15,9 @@ const opTypeAbuseRefund int16 = 4
 
 // PurgeResourceByID wipes every web-ui trace of a banned/stoplist
 // infohash in a single transaction. FK cascades handle the heavy
-// lifting: `media_info → movie/series → episode → resource_metadata`
-// is `ON DELETE CASCADE`, so a single `DELETE FROM media_info` clears
-// the whole media stack. Tables that point to `user(user_id)` instead
+// lifting: `media_info → movie/series → episode → resource_metadata →
+// ai_enrich.verdict, ai_enrich.pack` is `ON DELETE CASCADE`, so a single `DELETE FROM
+// media_info` clears the whole media stack. Tables that point to `user(user_id)` instead
 // of the resource (library, watch_history, cache_index, user_subtitle,
 // torrent_resource, ai_enrich.query) need explicit deletes.
 //
@@ -63,7 +63,7 @@ func PurgeResourceByID(ctx context.Context, db *pg.DB, infohash string) error {
 		}
 
 		// media_info cascades to movie, series (→ episode), episode,
-		// resource_metadata.
+		// resource_metadata, ai_enrich.verdict, ai_enrich.pack.
 		if _, err := tx.ExecContext(ctx, `DELETE FROM media_info WHERE resource_id = ?`, infohash); err != nil {
 			return errors.Wrap(err, "failed to delete media_info row")
 		}

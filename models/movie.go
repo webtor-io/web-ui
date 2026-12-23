@@ -136,6 +136,8 @@ func GetMoviesByResourceID(ctx context.Context, db *pg.DB, resourceID string) ([
 	return movies, nil
 }
 
+// GetMovieWithMetadataByResourceID returns one movie row of the resource, a
+// linked one if there is any: an extra without a link must not hide the film.
 func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID string) (*Movie, error) {
 	var m Movie
 
@@ -143,6 +145,7 @@ func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID
 		Context(ctx).
 		Where("resource_id = ?", resourceID).
 		Relation("MovieMetadata").
+		OrderExpr("movie.movie_metadata_id IS NULL").
 		Limit(1).
 		Select()
 
@@ -159,7 +162,7 @@ func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID
 // GetMovieWithMetadataByResourceIDAndPath resolves the movie row that
 // belongs to one file of a torrent. A resource can hold several movie
 // rows (a multi-film pack), and GetMovieWithMetadataByResourceID picks
-// an arbitrary one — fine for the poster/title fallback it was written
+// any linked one — fine for the poster/title fallback it was written
 // for, wrong for anything keyed to the file being played, such as the
 // OpenSubtitles imdb hint.
 //
