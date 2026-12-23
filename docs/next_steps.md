@@ -38,9 +38,15 @@ Not candidates, so never hidden and never in the way:
 ### Markup
 
 - The root carries `data-hint="<kind>"`. A candidate inside a candidate is the
-  same block drawn again by its own async answer, not a second one.
+  same block drawn again by its own async answer, not a second one: the two are
+  shown and hidden together, and the marks below are on the outer one.
 - A block that can be closed carries `data-dismiss-key="<name>-dismissed"`, a
-  `localStorage` key. While the key is there, the block is not shown.
+  `localStorage` key. While the key is there, the block is not picked and not
+  offered. One that was closed in another tab stays where it already stands until
+  another hint takes the place or the page is redrawn. If the key could not be
+  written (full storage), the arbiter does not know that the block was closed: it
+  is out of sight and still holds the place, for all but `next-step`, until it is
+  redrawn.
 - A dynamic candidate is rendered with the attribute `hidden` (not the class,
   not CSS) and asks for its place with `offerHint(el)`.
 
@@ -67,10 +73,11 @@ before the body is shown and again on every `async` event of the window.
 4. Otherwise the strongest one, unless the visit has already shown a stronger
    kind.
 
-`offerHint(el)` answers whether the candidate is shown.
+`offerHint(el)` answers whether the candidate is shown. One that was closed, or
+that a redraw has taken out of the page, never is.
 
-- `next-step` always gets the place, unless it was closed: it hides the visible
-  hint and does not ask what the visit has shown.
+- `next-step` always gets the place: it hides the visible hint and does not ask
+  what the visit has shown.
 - Any other kind is refused while another hint is visible, however weak, or when
   the visit has already shown a stronger kind.
 
@@ -99,4 +106,4 @@ nothing: `data-hint-hidden` marks a block that was not seen.
 
 With `ONE_HINT=false`, and always in control, `window._oneHint` is not `true`:
 `settleHints` does nothing, and `offerHint` shows the candidate unless it was
-closed, counts it and answers `true`. The markup stays.
+closed or has left the page, counts it and answers `true`. The markup stays.

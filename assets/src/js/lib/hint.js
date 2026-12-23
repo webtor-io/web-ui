@@ -60,11 +60,20 @@ function candidates(doc) {
     return [...doc.querySelectorAll('[data-hint]')].filter((el) => !el.parentElement.closest('[data-hint]'));
 }
 
+// el and the old roots around it, the outermost first. They are shown and hidden
+// together; the marks are the outermost's, the one candidates() sees.
+function roots(el) {
+    const all = [el];
+    for (let r = el; (r = r.parentElement?.closest('[data-hint]'));) all.unshift(r);
+    return all;
+}
+
 function show(el) {
     const win = el.ownerDocument.defaultView;
-    el.hidden = false;
-    el.removeAttribute('data-hint-hidden');
-    el.setAttribute('data-hint-shown', '');
+    const all = roots(el);
+    for (const r of all) r.hidden = false;
+    all[0].removeAttribute('data-hint-hidden');
+    all[0].setAttribute('data-hint-shown', '');
     // Raised, never lowered: a linked block may be weaker than the visit.
     const strongest = PRIORITY[read(win, 'sessionStorage', VISIT_KEY)] ?? Infinity;
     if (PRIORITY[el.dataset.hint] < strongest) {
@@ -88,8 +97,9 @@ export function isDismissed(el) {
 
 // Takes a shown candidate away; it may be offered again.
 export function withdrawHint(el) {
-    el.hidden = true;
-    el.removeAttribute('data-hint-shown');
+    const all = roots(el);
+    for (const r of all) r.hidden = true;
+    all[0].removeAttribute('data-hint-shown');
 }
 
 // Decides among the candidates the server rendered visible: before the first
@@ -117,21 +127,21 @@ export function settleHints(doc) {
 // impression counted. next-step answers what the person has just done, so it
 // takes the place of a visible hint, whatever the visit has shown; the others
 // wait for a free place and are refused when the visit has shown a stronger one.
+// A closed hint holds no place, but may still stand here when it was closed in
+// another tab: it is hidden before the new one is shown.
 export function offerHint(el) {
-    if (isDismissed(el)) return false;
+    if (!el.isConnected || isDismissed(el)) return false;
     const win = el.ownerDocument.defaultView;
     if (win._oneHint === true) {
-        const others = candidates(el.ownerDocument).filter((c) => c !== el && !c.hidden);
-        if (el.dataset.hint === 'next-step') {
-            others.forEach(hide);
-        } else {
+        const others = candidates(el.ownerDocument).filter((c) => !c.contains(el) && !c.hidden);
+        if (el.dataset.hint !== 'next-step') {
             const visit = read(win, 'sessionStorage', VISIT_KEY);
-            // A hint its own script closed has no `hidden`, only the key.
             if (PRIORITY[el.dataset.hint] > PRIORITY[visit] || others.some((c) => !isDismissed(c))) return false;
         }
+        others.forEach(hide);
         show(el);
     } else {
-        el.hidden = false;
+        for (const r of roots(el)) r.hidden = false;
     }
     win.__hintSeen ??= new Set();
     trackImpressions(el, win.umami, win.__hintSeen);

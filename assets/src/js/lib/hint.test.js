@@ -163,14 +163,32 @@ test('a dismissed candidate is hidden and never offered', (t) => {
     }
 });
 
-test('a hint closed on the page does not count as a visible one', (t) => {
-    const p = page(t, STRIP + REWARD);
-    settleHints(p.doc);
-    assert.equal(offerHint(p.el('reward')), false);
-    // What the strip's own × does (lib/promoBanner.js): no `hidden` attribute.
-    p.el('strip').style.display = 'none';
-    p.win.localStorage.setItem('gift-ended-dismissed', String(Date.now()));
-    assert.equal(offerHint(p.el('reward')), true);
+test('a closed hint does not hold the place, and goes when another one comes', (t) => {
+    // Its own × (lib/promoBanner.js) hides it with a style, not with `hidden`;
+    // closed in another tab, it still stands here and only the key says so.
+    for (const here of [false, true]) {
+        const p = page(t, STRIP + REWARD);
+        settleHints(p.doc);
+        assert.equal(offerHint(p.el('reward')), false);
+        if (here) p.el('strip').style.display = 'none';
+        p.win.localStorage.setItem('gift-ended-dismissed', String(Date.now()));
+        assert.equal(offerHint(p.el('reward')), true);
+        assert.deepEqual(p.visible(), ['reward']);
+    }
+});
+
+test('a candidate that left the page is not shown', (t) => {
+    for (const oneHint of [true, false]) {
+        const p = page(t, STRIP + NEXT_STEP, { oneHint });
+        settleHints(p.doc);
+        const visit = p.visitKind();
+        const card = p.el('next-step');
+        card.remove();
+        assert.equal(offerHint(card), false);
+        assert.deepEqual(p.visible(), ['strip']);
+        assert.equal(p.visitKind(), visit);
+        assert.deepEqual(p.calls, []);
+    }
 });
 
 test('a candidate inside a candidate is its re-render, not a second hint', (t) => {
@@ -183,6 +201,27 @@ test('a candidate inside a candidate is its re-render, not a second hint', (t) =
     assert.ok(isShown(outer));
     assert.equal(inner.hidden, false);
     assert.ok(!inner.hasAttribute('data-hint-shown') && !inner.hasAttribute('data-hint-hidden'));
+});
+
+test('a dynamic candidate drawn again inside its root is the same block', (t) => {
+    // Drawn again while it is shown, and before it has asked.
+    for (const oneHint of [true, false]) for (const asked of [true, false]) {
+        const p = page(t, REWARD + '<div data-hint="strip" hidden></div>', { oneHint });
+        const root = p.el('reward');
+        if (asked) assert.equal(offerHint(root), true);
+        root.innerHTML = REWARD;
+        const inner = root.firstElementChild;
+        assert.equal(offerHint(inner), true);
+        assert.deepEqual(p.visible(), ['reward', 'reward']);
+        assert.equal(p.calls.length, 1);
+        if (oneHint) assert.ok(isShown(root) && !inner.hasAttribute('data-hint-shown'));
+        // The block goes as a whole: an empty root must not hold the place.
+        withdrawHint(inner);
+        assert.ok(root.hidden && inner.hidden);
+        p.win.sessionStorage.clear();
+        assert.equal(offerHint(p.el('strip')), true);
+        assert.deepEqual(p.visible(), ['strip']);
+    }
 });
 
 test('next-step pushes the shown candidate out; reward waits for a free slot', (t) => {
