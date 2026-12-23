@@ -2779,6 +2779,12 @@
         "many": "Hotovo: {{.Count}} torrentu z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil.",
         "other": "Hotovo: {{.Count}} torrentů z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent se přesune do tvého účtu",
+        "few": "{{.Count}} torrenty se přesunou do tvého účtu",
+        "many": "{{.Count}} torrentu se přesune do tvého účtu",
+        "other": "{{.Count}} torrentů se přesune do tvého účtu"
+    },
     "toast.addedToCollection": "Přidáno do kolekce",
     "toast.removedFromCollection": "Odebráno z kolekce",
     "gift.announce.weeks": {

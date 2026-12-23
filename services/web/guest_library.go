@@ -39,13 +39,7 @@ func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
 		ctx, sid, u := c.Request.Context(), session.ID(c), auth.GetUserFromContext(c)
 		switch {
 		case !u.HasAuth():
-			SetGuestLibraryCounter(c, func() int {
-				n, err := g.Count(ctx, sid)
-				if err != nil && !clientGone(ctx, err) {
-					log.WithError(err).Warn("failed to count the guest library for the nav")
-				}
-				return n
-			})
+			CountGuestLibrary(c, g)
 		case ctx.Value(at.TokenScope{}) != nil: // not the session's own user
 		default:
 			n, err := g.Merge(ctx, pg.Get(), sid, u.ID)
@@ -59,6 +53,22 @@ func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// CountGuestLibrary leaves this guest's count for the request's templates and
+// returns its reader: one read at most, none until it is asked. A failed read is
+// 0, logged unless the visitor left. nil g: 0.
+func CountGuestLibrary(c *gin.Context, g *guestlib.Store) func() int {
+	ctx, sid := c.Request.Context(), session.ID(c)
+	count := sync.OnceValue(func() int {
+		n, err := g.Count(ctx, sid)
+		if err != nil && !clientGone(ctx, err) {
+			log.WithError(err).Warn("failed to count the guest library")
+		}
+		return n
+	})
+	SetGuestLibraryCounter(c, count)
+	return count
 }
 
 // GuestLibraryWrites says whether this request may write to the guest library:

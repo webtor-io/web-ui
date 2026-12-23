@@ -2779,6 +2779,12 @@
         "many": "Gotowe: {{.Count}} torrentów z tej przeglądarki jest już na Twoim koncie — razem z miejscem, w którym przerwałeś.",
         "other": "Gotowe: {{.Count}} torrenta z tej przeglądarki jest już na Twoim koncie — razem z miejscem, w którym przerwałeś."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent przeniesie się na Twoje konto",
+        "few": "{{.Count}} torrenty przeniosą się na Twoje konto",
+        "many": "{{.Count}} torrentów przeniesie się na Twoje konto",
+        "other": "{{.Count}} torrenta przeniesie się na Twoje konto"
+    },
     "toast.addedToCollection": "Dodano do kolekcji",
     "toast.removedFromCollection": "Usunięto z kolekcji",
     "gift.announce.weeks": {

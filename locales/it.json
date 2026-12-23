@@ -2727,6 +2727,11 @@
         "many": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui hai interrotto la visione.",
         "other": "Fatto: {{.Count}} torrent di questo browser ora sono nel tuo account, insieme al punto in cui hai interrotto la visione."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent passerà nel tuo account",
+        "many": "{{.Count}} torrent passeranno nel tuo account",
+        "other": "{{.Count}} torrent passeranno nel tuo account"
+    },
     "toast.addedToCollection": "Aggiunto alla raccolta",
     "toast.removedFromCollection": "Tolto dalla raccolta",
     "gift.announce.weeks": {

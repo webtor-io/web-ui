@@ -2715,6 +2715,10 @@
         "one": "Fertig: {{.Count}} Torrent aus diesem Browser ist jetzt in deinem Konto – samt der Stelle, an der du aufgehört hast.",
         "other": "Fertig: {{.Count}} Torrents aus diesem Browser sind jetzt in deinem Konto – samt der Stelle, an der du aufgehört hast."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} Torrent zieht in dein Konto um",
+        "other": "{{.Count}} Torrents ziehen in dein Konto um"
+    },
     "toast.addedToCollection": "Zur Sammlung hinzugefügt",
     "toast.removedFromCollection": "Aus der Sammlung entfernt",
     "gift.announce.weeks": {

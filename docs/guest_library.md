@@ -109,8 +109,8 @@ The middleware stands after authentication and the access token, whose
 identities it tells apart, and after the routes of the sign-in pages: their
 navbar reloads itself as soon as a sign-in lands (`app/nav.js`), ahead of the
 return to the page, and a merge there would leave the page without the strip's
-number. So `/login`'s navigation also has no guest count until the auth handler
-sets one.
+number. The auth handler gets the store for counts only, and sets the one of
+`/login`'s navigation itself.
 
 **The strip** ("N torrents from this browser are now in your account") is drawn
 by the answer to the request that merged: a full page, or an async navigation to
@@ -132,10 +132,15 @@ owner who is signed out.
 
 ## Sign-in links
 
-The banner links to `/login?from=library` and back to the page. Save to Vault,
-and the Vault link of the status hint, come back with `?pledge-form=true`, so the
-pledge form is open after the sign-in; the control group gets the link to the
-page alone.
+The banner links to `/login?from=library` and back to the page.
+`/login?from=library` shows one line with the number of torrents signing in moves
+(`guestLibrary.signInMoves`). `/login` is registered before the guest library
+middleware, so the auth handler gets the store and reads the count itself,
+without the flag or the arm.
+
+Save to Vault, and the Vault link of the status hint, come back with
+`?pledge-form=true`, so the pledge form is open after the sign-in; the control
+group gets the link to the page alone.
 
 ## Events
 

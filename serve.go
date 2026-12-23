@@ -416,7 +416,7 @@ func serve(c *cli.Context) error {
 
 	// Setting AuthHandlers
 	if a != nil {
-		wau.RegisterHandler(r, tm, a, redis.Get())
+		wau.RegisterHandler(r, tm, a, redis.Get(), guest)
 	}
 
 	// Setting the whole-interface auth gate (self-hosted; off by default).

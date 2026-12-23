@@ -2715,6 +2715,10 @@
         "one": "Klaar: {{.Count}} torrent uit deze browser staat nu in je account, inclusief de plek waar je gebleven was.",
         "other": "Klaar: {{.Count}} torrents uit deze browser staan nu in je account, inclusief de plek waar je gebleven was."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent verhuist naar je account",
+        "other": "{{.Count}} torrents verhuizen naar je account"
+    },
     "toast.addedToCollection": "Aan collectie toegevoegd",
     "toast.removedFromCollection": "Uit collectie gehaald",
     "gift.announce.weeks": {

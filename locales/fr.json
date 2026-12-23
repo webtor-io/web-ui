@@ -2727,6 +2727,11 @@
         "many": "C'est fait : {{.Count}} torrents de ce navigateur sont maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté.",
         "other": "C'est fait : {{.Count}} torrents de ce navigateur sont maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent passera dans votre compte",
+        "many": "{{.Count}} torrents passeront dans votre compte",
+        "other": "{{.Count}} torrents passeront dans votre compte"
+    },
     "toast.addedToCollection": "Ajouté à la collection",
     "toast.removedFromCollection": "Retiré de la collection",
     "gift.announce.weeks": {

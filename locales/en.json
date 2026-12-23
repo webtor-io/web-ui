@@ -3003,6 +3003,11 @@
         "one": "Done: {{.Count}} torrent from this browser is now in your account, along with where you stopped watching.",
         "other": "Done: {{.Count}} torrents from this browser are now in your account, along with where you stopped watching."
     },
+    "@guestLibrary.signInMoves": "On the sign-in page opened from the library of a visitor without an account. Count = torrents saved in this browser; after sign-in they move to the account.",
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent will move to your account",
+        "other": "{{.Count}} torrents will move to your account"
+    },
     "@toast.addedToCollection": "Success toast after library.collections.toCollection. Short, like toast.addedToLibrary; no full stop at the end",
     "@toast.removedFromCollection": "Success toast after a collection is unticked in library.inLibrary's menu or after library.collections.removeFromCollection. Short, like toast.addedToCollection; no full stop at the end",
     "toast.addedToCollection": "Added to collection",

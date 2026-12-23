@@ -2715,6 +2715,10 @@
         "one": "Tamamlandı: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında.",
         "other": "Tamamlandı: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında."
     },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent hesabına taşınacak",
+        "other": "{{.Count}} torrent hesabına taşınacak"
+    },
     "toast.addedToCollection": "Koleksiyona eklendi",
     "toast.removedFromCollection": "Koleksiyondan çıkarıldı",
     "gift.announce.weeks": {

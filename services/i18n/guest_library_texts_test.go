@@ -30,7 +30,7 @@ func TestGuestLibraryTexts(t *testing.T) {
 				t.Errorf("%s: %s does not resolve", lang, k)
 			}
 		}
-		for _, k := range []string{"guestLibrary.banner.title", "guestLibrary.merged"} {
+		for _, k := range []string{"guestLibrary.banner.title", "guestLibrary.merged", "guestLibrary.signInMoves"} {
 			if got := h.Tn(lang, k, 2); !strings.Contains(got, "2") {
 				t.Errorf("%s: %s has no count: %q", lang, k, got)
 			}

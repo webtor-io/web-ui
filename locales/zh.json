@@ -2683,6 +2683,9 @@
     "guestLibrary.merged": {
         "other": "完成：此浏览器中的 {{.Count}} 个种子已连同观看进度一起转入你的账号。"
     },
+    "guestLibrary.signInMoves": {
+        "other": "{{.Count}} 个种子将转入你的账号"
+    },
     "toast.addedToCollection": "已加入合集",
     "toast.removedFromCollection": "已移出合集",
     "gift.announce.weeks": {
