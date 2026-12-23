@@ -32,6 +32,19 @@ func LinkMovieToMetadata(
 	return err
 }
 
+// UnlinkMovieFromMetadata removes a file's link to an entry. A row that
+// points to another entry by now keeps it.
+func UnlinkMovieFromMetadata(ctx context.Context, db *pg.DB, resourceID, path string, metadataID uuid.UUID) error {
+	_, err := db.ModelContext(ctx, (*Movie)(nil)).
+		Set("movie_metadata_id = NULL").
+		Set("updated_at = now()").
+		Where("resource_id = ?", resourceID).
+		Where("path = ?", path).
+		Where("movie_metadata_id = ?", metadataID).
+		Update()
+	return err
+}
+
 func UpsertMovieMetadata(
 	ctx context.Context,
 	db *pg.DB,

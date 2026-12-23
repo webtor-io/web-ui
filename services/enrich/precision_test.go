@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -67,43 +68,8 @@ func enrichFixture(t *testing.T, files map[string][]string, mappers ...MetadataM
 // and the Enricher itself. A .nfo path is a sidecar, the rest are videos.
 func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w http.ResponseWriter, id string), mappers ...MetadataMapper) (func(id, hint string) map[string]string, *Enricher) {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for id, paths := range files {
-			if r.URL.Path == "/resource/"+id {
-				lookup(w, id)
-				return
-			}
-			if r.URL.Path != "/resource/"+id+"/list" {
-				continue
-			}
-			resp := ra.ListResponse{Count: len(paths)}
-			for i, p := range paths {
-				mf := ra.Video
-				if strings.HasSuffix(p, ".nfo") {
-					mf = ra.Unknown
-				}
-				resp.Items = append(resp.Items, ra.ListItem{Type: ra.ListTypeFile, Index: i, PathStr: p,
-					MediaFormat: mf, Size: 1 << 30})
-			}
-			b, _ := json.Marshal(resp)
-			_, _ = w.Write(b)
-			return
-		}
-		t.Errorf("unexpected %v %v", r.Method, r.URL.Path)
-		w.WriteHeader(http.StatusTeapot)
-	}))
-	t.Cleanup(srv.Close)
-	u, _ := url.Parse(srv.URL)
-	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, f := range api.RegisterFlags(nil) {
-		f.Apply(fs)
-	}
-	if err := fs.Parse([]string{"--webtor-rest-api-host=" + u.Hostname(), "--webtor-rest-api-port=" + u.Port(),
-		"--webtor-secret=test", "--rapidapi-host="}); err != nil {
-		t.Fatal(err)
-	}
 	db := pgtest.Start(t)
-	e := &Enricher{pg: pgtest.CS(t, db), api: api.New(cli.NewContext(cli.NewApp(), fs, nil), srv.Client()), mappers: mappers}
+	e := &Enricher{pg: pgtest.CS(t, db), api: fixtureAPI(t, restAPI(t, files, lookup)), mappers: mappers}
 	return func(id, hint string) map[string]string {
 		t.Helper()
 		if err := e.Enrich(context.Background(), id, false, hint); err != nil {
@@ -119,6 +85,57 @@ func enrichFixtureLookup(t *testing.T, files map[string][]string, lookup func(w 
 		}
 		return linkedRows(t, db, id)
 	}, e
+}
+
+// restAPI is the fake rest-api of enrichFixtureLookup. A file's id is "f" and
+// its index; one with "trailer" in its name is small.
+func restAPI(t *testing.T, files map[string][]string, lookup func(w http.ResponseWriter, id string)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		for id, paths := range files {
+			if r.URL.Path == "/resource/"+id {
+				lookup(w, id)
+				return
+			}
+			if r.URL.Path != "/resource/"+id+"/list" {
+				continue
+			}
+			resp := ra.ListResponse{Count: len(paths)}
+			for i, p := range paths {
+				mf := ra.Video
+				if strings.HasSuffix(p, ".nfo") {
+					mf = ra.Unknown
+				}
+				size := int64(1 << 30)
+				if strings.Contains(p, "trailer") {
+					size = 1 << 20
+				}
+				resp.Items = append(resp.Items, ra.ListItem{ID: fmt.Sprintf("f%d", i), Type: ra.ListTypeFile, Index: i,
+					PathStr: p, MediaFormat: mf, Size: size})
+			}
+			b, _ := json.Marshal(resp)
+			_, _ = w.Write(b)
+			return
+		}
+		t.Errorf("unexpected %v %v", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusTeapot)
+	}
+}
+
+// fixtureAPI is an Api whose rest-api is h.
+func fixtureAPI(t *testing.T, h http.Handler) *api.Api {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	for _, f := range api.RegisterFlags(nil) {
+		f.Apply(fs)
+	}
+	if err := fs.Parse([]string{"--webtor-rest-api-host=" + u.Hostname(), "--webtor-rest-api-port=" + u.Port(),
+		"--use-internal-torrent-http-proxy=false", "--webtor-secret=test", "--rapidapi-host="}); err != nil {
+		t.Fatal(err)
+	}
+	return api.New(cli.NewContext(cli.NewApp(), fs, nil), srv.Client())
 }
 
 // linkedRows is the video id linked to each movie path and to "series" of a

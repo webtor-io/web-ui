@@ -1,7 +1,7 @@
 -- The judge's answer for one found link: is the metadata entry (video_id)
 -- the work in the file (path; a series: its first episode's). Asked once per
 -- link, services/enrich/judge.go. model is free text: it names what gave the
--- verdict, today the AI model.
+-- verdict, the AI model or 'duration' (the length check, duration.go there).
 --
 -- FK ON DELETE CASCADE as movie/series: a purged resource takes its verdicts
 -- along. Re-enrichment replaces movie and series rows and keeps media_info,

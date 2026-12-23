@@ -47,8 +47,8 @@ func creditsFromChapters(mp *api.MediaProbe) float64 {
 	if mp == nil || len(mp.Chapters) == 0 {
 		return 0
 	}
-	duration, err := strconv.ParseFloat(mp.Format.Duration, 64)
-	if err != nil || duration <= 0 {
+	duration := mp.DurationSec()
+	if duration == 0 {
 		return 0
 	}
 	best := 0.0
