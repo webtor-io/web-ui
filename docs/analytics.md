@@ -554,8 +554,8 @@ of a member with collections may open its menu by itself: that is not a click.
 
 With both cards up, the one above the player and the one inside it, one save
 gives two `next-step-done`, with different `surface`. `next-step-shown` is once
-per visit, while `-click` and `-done` are per action: to compare them, count
-sessions.
+per visit, while `-click` comes with every click and `-done` with every card a
+save went through on: to compare them, count sessions.
 
 The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
 and `next-step-shown` does not compare the arms: control sends it for the main

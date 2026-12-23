@@ -129,7 +129,7 @@ func TestWhatsNextToggleRenders(t *testing.T) {
 // off the home page: switching it on forgets that hint, switching it off does not.
 func TestWhatsNextToggleOnForgetsTheStrongestHint(t *testing.T) {
 	out := execute(t, whatsNextTemplates(t, ""), "profile/whats_next", &web.CtxData{Ctx: &web.Context{}, Data: &WhatsNextToggle{}})
-	want := "if (this.checked) try { sessionStorage.removeItem('hint-visit'); } catch (e) {}"
+	want := "if (this.checked) try { sessionStorage.removeItem('hint-visit'); } catch (e) {} this.form.requestSubmit();"
 	if !strings.Contains(out, want) {
 		t.Errorf("missing %s in:\n%s", want, out)
 	}
