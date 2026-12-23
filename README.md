@@ -175,8 +175,9 @@ to a library and keep watch positions; both move into the account on sign-in.
 It needs the Redis session store and Postgres. The start says `guest library: on`,
 or `guest library is off` with what is `missing`. Turning the flag off stops new
 saves only: what was saved still opens, lists, can be removed and moves on
-sign-in until it expires, 30 days after the last save or visit to `/lib`. A guest
-saves only what they may already open. Details: `docs/guest_library.md`.
+sign-in until it expires, 30 days after the last save or visit to `/lib`. Under
+`RESOURCE_LINKS_REQUIRE_SIGN_IN` a guest saves only what they may already open.
+Details: `docs/guest_library.md`.
 
 ### Links to torrent pages (`LINKS`)
 

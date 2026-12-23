@@ -18,16 +18,21 @@ the page), `handlers/watch_history` (positions), `services/web/guest_library.go`
 `redis session store (REDIS_MASTER_SERVICE_HOST)`, `no database`); when the
 store exists and only writes are closed, the line also has `reads=on`.
 
+The list on `/lib` and the merge also need Postgres.
+
 The gate is about configuration, not reachability: Redis is not pinged at start,
-and a failure later is a logged "no" for that request (the page answers 500 where
-it cannot show the list), never "the guest library is off".
+and a failure later is never "the guest library is off". `GET` and
+`PUT /watch/position` and `/lib` answer 500, a failed save or removal redirects
+with the error, and only the access checks and the counts take it as a logged
+"no".
 
 **Reads never ask the flag or the arm; only writes do.** With writes closed, a
 visitor with nothing saved sees the site without a guest library: a sign-in link
 on the button, `/lib` redirects to sign-in, `PUT /watch/position` answers 204,
 `POST /lib/add` answers 403. What was saved earlier, before the flag was turned
 off, still opens, shows on `/lib`, gives its positions, can be removed and
-merges on sign-in until the keys expire.
+merges on sign-in until the keys expire. A saved position stays where it was
+when writes closed, and is offered again on every return to the file.
 
 The one write predicate of the handlers is `web.GuestLibraryWrites`; the
 resource page's button repeats it in the template (`guestLibraryOn` and `.Arm`).
@@ -66,7 +71,8 @@ library earlier, as it drops sessions.
 | `GET /lib/`, `GET /lib/:type` | read | their list; with nothing saved, the sign-in |
 | `PUT /watch/position` | write | saved; 204 and nothing saved when closed |
 | `GET /watch/position` | read | the position or `{}`; 204 without the store or a session id |
-| `ResourceLinks.MayOpen`, `MayFollowMagnet` | read | what they saved opens under `RESOURCE_LINKS_REQUIRE_SIGN_IN` and `MAGNET_LINKS_REQUIRE_SIGN_IN`, and with `USE_DIRECT_LINKS` off |
+| `ResourceLinks.MayOpen`, `MayFollowMagnet` | read | what they saved opens under `RESOURCE_LINKS_REQUIRE_SIGN_IN` and `MAGNET_LINKS_REQUIRE_SIGN_IN` |
+| the resource page with `USE_DIRECT_LINKS` off (`hasAccessPermission`) | read | what they saved opens |
 | `Resource.InLibrary` | read | the resource page shows "In library", with the removal |
 
 A save writes the resource's `torrent_resource` row and no `library` row, which

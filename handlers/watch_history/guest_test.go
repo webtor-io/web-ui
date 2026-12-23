@@ -137,8 +137,10 @@ func TestGuestPositionsControlReadsButDoesNotWrite(t *testing.T) {
 	r := guestRouter(t, g, "sid", nextstep.ArmControl)
 	w := put(r, positionJSON("/b.mkv", "10", "100"))
 	answers(t, w, http.StatusNoContent, "")
-	if c := w.Header().Get("Set-Cookie"); c != "" {
-		t.Errorf("control: the session was written: %q", c)
+	// Nothing is saved, but the session is renewed as in the treatment: its id
+	// is the browser's id for the split, so both groups must keep it as long.
+	if c := w.Header().Get("Set-Cookie"); !strings.Contains(c, "session=") {
+		t.Errorf("control: the session was not kept alive: %q", c)
 	}
 	answers(t, get(r, "/b.mkv"), http.StatusOK, `{}`)
 	answers(t, get(r, "/a.mkv"), http.StatusOK, `{"position":40,"duration":100,"watched":false}`)

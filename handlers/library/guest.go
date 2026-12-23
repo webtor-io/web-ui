@@ -25,8 +25,8 @@ type GuestData struct {
 
 // guestIndex answers /lib/ and /lib/:type of a visitor without an account
 // wherever the guest store exists: what they saved shows with GUEST_LIBRARY off
-// and in the next-steps control group too. Nothing to show is the sign-in, as without the store: the visitor may be
-// an account's owner who is signed out.
+// and in the next-steps control group too. Nothing to show is the sign-in, as
+// without the store: the visitor may be an account's owner who is signed out.
 func (s *Handler) guestIndex(c *gin.Context, sid string) {
 	// One browser's own list: no cache keeps it, no index lists it, whatever
 	// the answer below is.

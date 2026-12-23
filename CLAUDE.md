@@ -100,7 +100,7 @@ gin applies `Use()` only to routes registered after it, so where a route sits in
 | Self-hosted admin, no SuperTokens (`adminauth.Store.Configured`, `registerAdminUser`) | Postgres, read on every request: is a password set | 503 as well: with the read failing, an open instance (no password, every visitor is the administrator) cannot be told from a closed one | 503, never anonymous. No Postgres configured (`adminauth.ErrNoDB`) is not an outage: closed and anonymous, as before |
 | Claims (`services/claims`) | claims-provider → Postgres, 1 min cache per key | the provider's last anonymous answer when it fails; a pod with none yet answers 503 | 503 |
 | Settings, onboarding, unread badge | Postgres | skipped | defaults (`ShowAdult=false`), page renders |
-| Guest library (`services/web` `GuestLibraryMiddleware`) | Redis (session store); Postgres for the merge | nothing read until the nav asks | merge failure logged, keys kept, next request retries |
+| Guest library (`services/web` `GuestLibraryMiddleware`) | Redis (session store); Postgres for the merge (and for the list on `/lib`) | nothing read until the nav asks | merge failure logged, keys kept, next request retries |
 
 Rules:
 - Static files are registered right after the S3/API host rewrites and before everything that needs a dependency (`static_order_test.go`). Before 2026-10-06 they sat behind claims: when Postgres went away on 2026-10-05 (03:36–03:41Z) `/assets` and the manifest answered 503 together with the pages.

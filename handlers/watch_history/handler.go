@@ -48,6 +48,13 @@ func (h *Handler) updatePosition(c *gin.Context) {
 	// A visitor without an account keeps positions in their guest library,
 	// keyed by the session id, as long as it takes this visitor's writes.
 	if !user.HasAuth() && !web.GuestLibraryWrites(c, h.guest) {
+		// With the flag on, what closed the gate is the control group or a
+		// missing session id. The session id is the browser's id for the
+		// split, so it has to live as long as the treatment's, which
+		// updateGuestPosition renews. With the flag off nothing is written.
+		if h.guest.Writes() {
+			session.KeepAlive(c)
+		}
 		c.Status(http.StatusNoContent)
 		return
 	}
