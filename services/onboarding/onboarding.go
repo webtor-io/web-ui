@@ -20,10 +20,11 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	uuid "github.com/satori/go.uuid"
 	cs "github.com/webtor-io/common-services"
 
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/offer"
 )
 
@@ -97,21 +98,21 @@ func (s *Service) trialDays() int {
 // rendered: no DB, unknown account, account older than ActivationWindow, or
 // every step the user can actually complete is already done.
 //
-// paid does not decide visibility — every registered user gets the checklist.
-// It decides which steps are actionable and which render locked.
-func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time.Time) (*Checklist, error) {
+// The tier does not decide visibility — every registered user gets the
+// checklist. It decides which steps are actionable and which render locked.
+func (s *Service) Get(ctx context.Context, u *auth.User, d *claims.Data, arm string, now time.Time) (*Checklist, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, nil
 	}
-	p, err := models.GetOnboardingProgress(ctx, db, userID, s.vaultEnabled)
+	p, err := models.GetOnboardingProgress(ctx, db, u.ID, s.vaultEnabled)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get onboarding progress")
 	}
 	if p == nil {
 		return nil, nil
 	}
-	return build(p, s.vaultEnabled, paid, s.trialDays(), now), nil
+	return build(p, s.vaultEnabled, PaidTier(d), s.trialDays(), arm, now), nil
 }
 
 // Preview renders the checklist exactly as a freshly registered account of the
@@ -120,8 +121,8 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time
 // real resolver is useless for review on a developer's own account, which is
 // both past the activation window and has every step done, so the card would
 // be nil long before the tier mattered.
-func (s *Service) Preview(paid bool, now time.Time) *Checklist {
-	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), now)
+func (s *Service) Preview(paid bool, arm string, now time.Time) *Checklist {
+	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), arm, now)
 }
 
 // paidOnlySteps are the steps a free account cannot complete. Vault shows an
@@ -150,7 +151,7 @@ func stremioRow() Step {
 }
 
 // build is the whole decision, kept pure so it can be tested without a DB.
-func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, now time.Time) *Checklist {
+func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, arm string, now time.Time) *Checklist {
 	if now.Sub(p.CreatedAt) >= ActivationWindow {
 		return nil
 	}
@@ -280,5 +281,6 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 		Steps: steps,
 		Done:  done,
 		Total: done + outstanding,
+		Arm:   arm,
 	}
 }

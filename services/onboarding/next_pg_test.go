@@ -10,6 +10,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 func TestNextPaidOffersStremioUntilConnected(t *testing.T) {
@@ -25,7 +26,7 @@ func TestNextPaidOffersStremioUntilConnected(t *testing.T) {
 
 	// The card shows the same row as the checklist.
 	p, now := progress(time.Hour, false, false, false, false)
-	rows := build(p, withVault, paidUser, trialOn, now).Steps
+	rows := build(p, withVault, paidUser, trialOn, nextstep.ArmTreatment, now).Steps
 	i := slices.IndexFunc(rows, func(s Step) bool { return s.Key == StepStremio })
 	row := rows[i]
 

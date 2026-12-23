@@ -11,6 +11,7 @@ import (
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // go build does not parse Go templates and the interesting branches only
@@ -92,7 +93,7 @@ func TestRenderAllLocalesAndStates(t *testing.T) {
 
 	for _, lang := range i18n.SupportedLangs {
 		for name, p := range states {
-			cl := build(p, true, paidUser, trialOn, now)
+			cl := build(p, true, paidUser, trialOn, nextstep.ArmControl, now)
 			if cl == nil {
 				t.Fatalf("state %q unexpectedly produced no checklist", name)
 			}
@@ -150,7 +151,7 @@ func TestRenderAppendsFragmentOutsideLangPath(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, now)
+	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, nextstep.ArmControl, now)
 	out := render(t, tmpl, "ru", cl)
 
 	if !strings.Contains(out, `href="[ru]/profile#stremio"`) {
@@ -163,7 +164,7 @@ func TestRenderLinksEverySection(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, nextstep.ArmControl, now))
 	for _, want := range []string{
 		`data-umami-event="onboarding-library"`,
 		`data-umami-event="onboarding-discover"`,
@@ -187,7 +188,7 @@ func TestRenderDoneStepKeepsDescriptionAndLink(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, paidUser, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, paidUser, trialOn, nextstep.ArmControl, now))
 	if !strings.Contains(out, `data-umami-event="onboarding-library"`) {
 		t.Error("a completed step must keep its link")
 	}
@@ -200,7 +201,7 @@ func TestRenderLockedStepsShowProBadgeAndQuietPlansLink(t *testing.T) {
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
 	for _, lang := range i18n.SupportedLangs {
-		cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, trialOn, now)
+		cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, trialOn, nextstep.ArmControl, now)
 		out := render(t, tmpl, lang, cl)
 
 		if strings.Contains(out, "onboarding.") || strings.Contains(out, "offer.") {
@@ -260,7 +261,7 @@ func TestRenderLockedStepsShowProBadgeAndQuietPlansLink(t *testing.T) {
 			}
 		}
 		// No trial to start: the plans, as before, loaded in place.
-		out = render(t, tmpl, lang, build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, noTrial, now))
+		out = render(t, tmpl, lang, build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, noTrial, nextstep.ArmControl, now))
 		donateHref := `href="[` + lang + `]/donate" data-async-target="main"`
 		if got := strings.Count(out, donateHref); got != 2 {
 			t.Errorf("lang=%s: without a trial expected 2 async donate links, got %d:\n%s", lang, got, out)
@@ -283,7 +284,7 @@ func TestRenderStatusHasTextEquivalent(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, nextstep.ArmControl, now))
 	// Five row statuses plus the progress counter's spoken form.
 	if got := strings.Count(out, `class="sr-only"`); got != 6 {
 		t.Errorf("expected 5 row statuses + 1 counter label, got %d", got)
@@ -309,7 +310,7 @@ func TestRenderToggleIsHiddenUntilScriptRuns(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, true, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, true, trialOn, nextstep.ArmControl, now))
 	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "data-checklist-toggle") && !strings.Contains(line, "hidden") {
 			t.Errorf("the toggle must render hidden: %s", strings.TrimSpace(line))
@@ -327,7 +328,7 @@ func TestRenderCarriesImpressionData(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, nextstep.ArmControl, now))
 	// Whitespace-tolerant: html/template pads numbers in attribute context.
 	for attr, want := range map[string]string{"done": "2", "total": "3", "locked": "2"} {
 		re := regexp.MustCompile(`data-onboarding-` + attr + `="\s*` + want + `\s*"`)

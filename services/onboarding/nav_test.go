@@ -11,6 +11,7 @@ import (
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // Parsing the whole navbar would drag in a dozen unrelated helpers, so this
@@ -118,7 +119,7 @@ func TestNavModalRendersOnDemand(t *testing.T) {
 func TestModalRendersRowsAndClosesOnNavigation(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
-	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, now)
+	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, nextstep.ArmControl, now)
 
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "onboarding_checklist/modal", &ctxData{Ctx: &ctx{Lang: "ru"}, Data: cl}); err != nil {

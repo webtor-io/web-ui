@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 )
 
@@ -31,28 +32,28 @@ func progress(age time.Duration, library, watchlist, vault, stremio bool) (*mode
 
 func TestHiddenWhenEverythingDone(t *testing.T) {
 	p, now := progress(time.Hour, true, true, true, true)
-	if c := build(p, withVault, paidUser, trialOn, now); c != nil {
+	if c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now); c != nil {
 		t.Fatalf("expected no checklist for a fully activated user, got %+v", c)
 	}
 }
 
 func TestHiddenAfterActivationWindow(t *testing.T) {
 	p, now := progress(ActivationWindow, false, false, false, false)
-	if c := build(p, withVault, paidUser, trialOn, now); c != nil {
+	if c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now); c != nil {
 		t.Fatal("expected no checklist once the account is older than the activation window")
 	}
 }
 
 func TestVisibleJustInsideActivationWindow(t *testing.T) {
 	p, now := progress(ActivationWindow-time.Minute, false, false, false, false)
-	if c := build(p, withVault, paidUser, trialOn, now); c == nil {
+	if c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now); c == nil {
 		t.Fatal("expected a checklist a minute before the window closes")
 	}
 }
 
 func TestFreshAccountStartsWithAccountStepDone(t *testing.T) {
 	p, now := progress(time.Minute, false, false, false, false)
-	c := build(p, withVault, paidUser, trialOn, now)
+	c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now)
 	if c == nil {
 		t.Fatal("expected a checklist for a brand new account")
 	}
@@ -77,7 +78,7 @@ func TestFreshAccountStartsWithAccountStepDone(t *testing.T) {
 // empty title, description or link — a blank row would look like a bug.
 func TestEveryStepIsFullyPopulated(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	for _, s := range build(p, withVault, paidUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now).Steps {
 		if s.TitleKey == "" || s.DescKey == "" {
 			t.Errorf("step %q is missing a translation key: %+v", s.Key, s)
 		}
@@ -104,7 +105,7 @@ func TestEveryStepIsFullyPopulated(t *testing.T) {
 func TestStepDestinationsAreDistinct(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
 	seen := map[string]StepKey{}
-	for _, s := range build(p, withVault, paidUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now).Steps {
 		if s.Path == "" {
 			continue
 		}
@@ -118,7 +119,7 @@ func TestStepDestinationsAreDistinct(t *testing.T) {
 
 func TestPartialProgressIsCounted(t *testing.T) {
 	p, now := progress(time.Hour, true, false, true, false)
-	c := build(p, withVault, paidUser, trialOn, now)
+	c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now)
 	if c == nil {
 		t.Fatal("expected a checklist while two steps are outstanding")
 	}
@@ -136,7 +137,7 @@ func TestPartialProgressIsCounted(t *testing.T) {
 // rather than link to a 404.
 func TestVaultStepOmittedWhenVaultDisabled(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	c := build(p, false, paidUser, trialOn, now)
+	c := build(p, false, paidUser, trialOn, nextstep.ArmControl, now)
 	if c == nil {
 		t.Fatal("expected a checklist")
 	}
@@ -153,7 +154,7 @@ func TestVaultStepOmittedWhenVaultDisabled(t *testing.T) {
 // With vault disabled the remaining three steps still complete the checklist.
 func TestHiddenWhenAllRemainingStepsDoneWithoutVault(t *testing.T) {
 	p, now := progress(time.Hour, true, true, false, true)
-	if c := build(p, false, paidUser, trialOn, now); c != nil {
+	if c := build(p, false, paidUser, trialOn, nextstep.ArmControl, now); c != nil {
 		t.Fatal("expected no checklist when every rendered step is done")
 	}
 }
@@ -162,7 +163,7 @@ func TestHiddenWhenAllRemainingStepsDoneWithoutVault(t *testing.T) {
 // resolves the fragment, dropping the user at the top of the profile page.
 func TestFragmentStepsAreNotAsync(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	for _, s := range build(p, withVault, paidUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now).Steps {
 		if s.Fragment != "" && s.Async {
 			t.Errorf("step %q has a fragment and must not be async", s.Key)
 		}
@@ -174,7 +175,7 @@ func TestFragmentStepsAreNotAsync(t *testing.T) {
 // subscription buys.
 func TestFreeUserSeesLockedPaidSteps(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	c := build(p, withVault, freeUser, trialOn, now)
+	c := build(p, withVault, freeUser, trialOn, nextstep.ArmControl, now)
 	if c == nil {
 		t.Fatal("expected a checklist for a free account")
 	}
@@ -212,7 +213,7 @@ func TestFreeUserSeesLockedPaidSteps(t *testing.T) {
 
 func TestPaidUserHasNothingLocked(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	for _, s := range build(p, withVault, paidUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now).Steps {
 		if s.Locked {
 			t.Errorf("step %q must not be locked for a paying user", s.Key)
 		}
@@ -223,7 +224,7 @@ func TestPaidUserHasNothingLocked(t *testing.T) {
 // Greying out something already finished would read as a bug.
 func TestDoneStepIsNeverLocked(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, true)
-	for _, s := range build(p, withVault, freeUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, freeUser, trialOn, nextstep.ArmControl, now).Steps {
 		if s.Key == StepStremio {
 			if !s.Done {
 				t.Error("stremio should be done")
@@ -240,11 +241,11 @@ func TestDoneStepIsNeverLocked(t *testing.T) {
 // about steps they cannot complete.
 func TestFreeUserChecklistHidesWhenActionableStepsDone(t *testing.T) {
 	p, now := progress(time.Hour, true, true, false, false)
-	if c := build(p, withVault, freeUser, trialOn, now); c != nil {
+	if c := build(p, withVault, freeUser, trialOn, nextstep.ArmControl, now); c != nil {
 		t.Fatalf("expected no checklist once every actionable step is done, got %+v", c)
 	}
 	// The same state still shows for a paying user — they have real work left.
-	if c := build(p, withVault, paidUser, trialOn, now); c == nil {
+	if c := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now); c == nil {
 		t.Fatal("a paying user still has the vault and stremio steps outstanding")
 	}
 }
@@ -270,7 +271,7 @@ func TestStepPathsMatchNavbarLinks(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
 	for _, paid := range []bool{true, false} {
 		for _, trial := range []int{trialOn, noTrial} {
-			for _, s := range build(p, withVault, paid, trial, now).Steps {
+			for _, s := range build(p, withVault, paid, trial, nextstep.ArmControl, now).Steps {
 				if s.Path == "" || exempt[s.Path] {
 					continue
 				}
@@ -290,11 +291,11 @@ func TestCounterExcludesLockedSteps(t *testing.T) {
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 	p := &models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}
 
-	free := build(p, withVault, freeUser, trialOn, now)
+	free := build(p, withVault, freeUser, trialOn, nextstep.ArmControl, now)
 	if free.Done != 2 || free.Total != 3 {
 		t.Errorf("free: want 2/3, got %d/%d", free.Done, free.Total)
 	}
-	paid := build(p, withVault, paidUser, trialOn, now)
+	paid := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now)
 	if paid.Done != 2 || paid.Total != 5 {
 		t.Errorf("paid: want 2/5, got %d/%d", paid.Done, paid.Total)
 	}
@@ -307,7 +308,7 @@ func TestCounterExcludesLockedSteps(t *testing.T) {
 // redirect to the provider.
 func TestLockedStepsInviteToTrialWhenAvailable(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	for _, s := range build(p, withVault, freeUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, freeUser, trialOn, nextstep.ArmControl, now).Steps {
 		if !s.Locked {
 			continue
 		}
@@ -323,7 +324,7 @@ func TestLockedStepsInviteToTrialWhenAvailable(t *testing.T) {
 func TestLockedStepsFallBackToProCtaWithoutTrial(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
 	locked := 0
-	for _, s := range build(p, withVault, freeUser, noTrial, now).Steps {
+	for _, s := range build(p, withVault, freeUser, noTrial, nextstep.ArmControl, now).Steps {
 		if !s.Locked {
 			continue
 		}
@@ -346,7 +347,7 @@ func TestLockedStepsFallBackToProCtaWithoutTrial(t *testing.T) {
 // nothing at all.
 func TestTrialAvailabilityDoesNotAffectPaidUsers(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
-	for _, s := range build(p, withVault, paidUser, trialOn, now).Steps {
+	for _, s := range build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now).Steps {
 		if s.Locked {
 			t.Errorf("step %s: paid user must not see locked steps", s.Key)
 		}
@@ -367,7 +368,7 @@ func TestPreviewRendersFreshAccountOfRequestedTier(t *testing.T) {
 	now := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	svc := &Service{vaultEnabled: true, trials: fakeTrials{days: 7}}
 
-	free := svc.Preview(false, now)
+	free := svc.Preview(false, nextstep.ArmControl, now)
 	if free == nil {
 		t.Fatal("free preview must render")
 	}
@@ -384,7 +385,7 @@ func TestPreviewRendersFreshAccountOfRequestedTier(t *testing.T) {
 		t.Errorf("free preview: expected 2 locked steps, got %d", locked)
 	}
 
-	paid := svc.Preview(true, now)
+	paid := svc.Preview(true, nextstep.ArmControl, now)
 	if paid == nil {
 		t.Fatal("paid preview must render")
 	}
@@ -403,16 +404,31 @@ func TestPreviewRendersFreshAccountOfRequestedTier(t *testing.T) {
 func TestStremioStepPositionDependsOnTier(t *testing.T) {
 	p, now := progress(time.Hour, false, false, false, false)
 
-	paid := build(p, withVault, paidUser, trialOn, now).Steps
+	paid := build(p, withVault, paidUser, trialOn, nextstep.ArmControl, now).Steps
 	if paid[0].Key != StepAccount || paid[1].Key != StepStremio {
 		t.Errorf("paid: expected account, stremio first; got %s, %s", paid[0].Key, paid[1].Key)
 	}
 
-	free := build(p, withVault, freeUser, trialOn, now).Steps
+	free := build(p, withVault, freeUser, trialOn, nextstep.ArmControl, now).Steps
 	if last := free[len(free)-1]; last.Key != StepStremio || !last.Locked {
 		t.Errorf("free: expected a locked stremio row last, got %s (locked=%v)", last.Key, last.Locked)
 	}
 	if free[1].Key != StepLibrary {
 		t.Errorf("free: expected library second, got %s", free[1].Key)
+	}
+}
+
+func TestChecklistCarriesItsArm(t *testing.T) {
+	p, now := progress(time.Hour, false, false, false, false)
+	for _, arm := range []string{nextstep.ArmControl, nextstep.ArmTreatment} {
+		for _, paid := range []bool{paidUser, freeUser} {
+			if got := build(p, withVault, paid, trialOn, arm, now).Arm; got != arm {
+				t.Errorf("paid=%v: arm %q, want %q", paid, got, arm)
+			}
+		}
+	}
+	svc := &Service{vaultEnabled: true}
+	if got := svc.Preview(false, nextstep.ArmControl, now).Arm; got != nextstep.ArmControl {
+		t.Errorf("preview arm %q, want %q", got, nextstep.ArmControl)
 	}
 }

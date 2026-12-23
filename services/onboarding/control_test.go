@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // Some visitors are a control group for the new "What's next" design and
@@ -34,7 +36,7 @@ func TestControlChecklistIsTodays(t *testing.T) {
 		for tier, paid := range map[string]bool{"free": freeUser, "paid": paidUser} {
 			for trial, days := range map[string]int{"trial": trialOn, "notrial": noTrial} {
 				for vault, enabled := range map[string]bool{"vault": withVault, "novault": false} {
-					got[pr.name+"/"+tier+"/"+trial+"/"+vault] = build(p, enabled, paid, days, now)
+					got[pr.name+"/"+tier+"/"+trial+"/"+vault] = build(p, enabled, paid, days, nextstep.ArmControl, now)
 				}
 			}
 		}
@@ -60,6 +62,10 @@ func TestControlChecklistIsTodays(t *testing.T) {
 		if !ok {
 			t.Errorf("%s: not in the golden", name)
 			continue
+		}
+		// The golden predates the arm; a hidden checklist has none.
+		if w != nil {
+			w.Arm = nextstep.ArmControl
 		}
 		if !reflect.DeepEqual(cl, w) {
 			g, _ := json.Marshal(cl)
@@ -102,7 +108,7 @@ func TestControlChecklistHTMLIsTodays(t *testing.T) {
 	for _, c := range cases {
 		p, now := progress(24*time.Hour, c.library, false, c.connected, c.connected)
 		var buf bytes.Buffer
-		cl := build(p, withVault, c.paid, c.trialDays, now)
+		cl := build(p, withVault, c.paid, c.trialDays, nextstep.ArmControl, now)
 		if err := tmpl.ExecuteTemplate(&buf, c.template, &ctxData{Ctx: &ctx{Lang: c.lang}, Data: cl}); err != nil {
 			t.Fatalf("%s: %v", c.file, err)
 		}

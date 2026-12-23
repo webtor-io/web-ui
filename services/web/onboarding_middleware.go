@@ -9,6 +9,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
 )
 
@@ -38,18 +39,23 @@ func OnboardingMiddleware(svc *onboarding.Service) gin.HandlerFunc {
 }
 
 func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingChecklist {
+	arm := nextstep.FromContext(c.Request.Context()).Arm
 	// Dev-only review mode: render the checklist as a fresh account of the
 	// requested tier would see it. It sits above every real gate on purpose —
 	// a developer's own account is past the activation window with all steps
 	// done, so the genuine resolver can only ever answer nil for them. Gated
 	// on gin.Mode() exactly like the streaming-error debug modals; under
-	// GIN_MODE=release the query param is inert.
+	// GIN_MODE=release the query param is inert. &arm=control shows the
+	// control group's checklist whatever arm this request is in.
 	if gin.Mode() != gin.ReleaseMode {
+		if c.Query("arm") == nextstep.ArmControl {
+			arm = nextstep.ArmControl
+		}
 		switch c.Query("onboarding") {
 		case "free":
-			return svc.Preview(false, time.Now())
+			return svc.Preview(false, arm, time.Now())
 		case "paid":
-			return svc.Preview(true, time.Now())
+			return svc.Preview(true, arm, time.Now())
 		}
 	}
 	u := auth.GetUserFromContext(c)
@@ -63,7 +69,7 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 	if age := u.CreatedAt; !age.IsZero() && time.Since(age) >= onboarding.ActivationWindow {
 		return nil
 	}
-	cl, err := svc.Get(c.Request.Context(), u.ID, onboarding.PaidTier(claims.GetFromContext(c)), time.Now())
+	cl, err := svc.Get(c.Request.Context(), u, claims.GetFromContext(c), arm, time.Now())
 	if err != nil {
 		// Debug, not Warn: this runs per page render for a slice of users, and
 		// a persistent failure would otherwise flood the logs and drown the

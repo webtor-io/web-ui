@@ -54,6 +54,10 @@ type OnboardingChecklist struct {
 	Steps []OnboardingStep
 	Done  int
 	Total int
+	// Arm is the next-steps experiment arm the checklist is built for
+	// (nextstep.ArmControl or ArmTreatment). Templates read it from here,
+	// never from the request.
+	Arm string
 }
 
 // LockedCount reports how many rows the current tier cannot complete. Used as

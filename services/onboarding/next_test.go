@@ -12,6 +12,7 @@ import (
 
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 var cardSurfaces = []Surface{SurfaceDownload, SurfaceVideoEnd}
@@ -96,9 +97,11 @@ func TestRegistryMatchesChecklist(t *testing.T) {
 	}
 	got := map[StepKey]bool{}
 	p, now := progress(time.Hour, false, false, false, false)
-	for _, paid := range []bool{paidUser, freeUser} {
-		for _, s := range build(p, withVault, paid, trialOn, now).Steps {
-			got[s.Key] = true
+	for _, arm := range []string{nextstep.ArmControl, nextstep.ArmTreatment} {
+		for _, paid := range []bool{paidUser, freeUser} {
+			for _, s := range build(p, withVault, paid, trialOn, arm, now).Steps {
+				got[s.Key] = true
+			}
 		}
 	}
 	if !reflect.DeepEqual(got, want) {
