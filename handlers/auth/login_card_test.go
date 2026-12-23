@@ -8,21 +8,33 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // renderLoginCard renders the real login view, with the real locales, as
 // /login?from=<from> shows it in lang.
 func renderLoginCard(t *testing.T, from, lang string) string {
 	t.Helper()
+	return renderLoginCardArm(t, from, lang, "")
+}
+
+// renderLoginCardArm is renderLoginCard for a request of next-steps arm ("":
+// none in the context).
+func renderLoginCardArm(t *testing.T, from, lang, arm string) string {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", "/login?from="+from+"&return-url=%2F0123", nil)
+	if arm != "" {
+		c.Request = c.Request.WithContext(nextstep.WithAssignment(c.Request.Context(), nextstep.Assignment{Bucket: 3, Arm: arm}))
+	}
 	_, data := (&Handler{identityManagedExternally: true}).loginView(c)
 
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
@@ -68,7 +80,7 @@ func TestLoginCardForResourceLink(t *testing.T) {
 // without the gift's tier or term: /login has no link code to ask about.
 func TestLoginCardForGiftLink(t *testing.T) {
 	want := &LoginCard{NoteKey: "auth.login.giftNote", IntroKey: "gift.signInCard.intro"}
-	if got := loginCardFor("gift"); !reflect.DeepEqual(got, want) {
+	if got := loginCardFor("gift", nextstep.ArmTreatment); !reflect.DeepEqual(got, want) {
 		t.Fatalf("loginCardFor(gift) = %+v, want %+v", got, want)
 	}
 	out := renderLoginCard(t, "gift", "ru")
@@ -92,7 +104,7 @@ func TestLoginCardForGiftLink(t *testing.T) {
 // own: the resource card speaks of a link someone else added, and a magnet is
 // one the visitor followed themselves.
 func TestLoginCardForMagnetLink(t *testing.T) {
-	card := loginCardFor("magnet")
+	card := loginCardFor("magnet", nextstep.ArmTreatment)
 	if card == nil {
 		t.Fatal("no card for from=magnet")
 	}
@@ -138,5 +150,27 @@ func TestLoginCardForLibrarySaysWhatSignInGives(t *testing.T) {
 		if v := renderLoginCard(t, "vault", lang); !strings.Contains(v, c.vaultWant) || strings.Contains(v, c.vaultGone) {
 			t.Errorf("%s: the Vault card:\n%s", lang, v)
 		}
+	}
+}
+
+// The control arm keeps the /login texts it had, the treatment gets the new keys.
+func TestLoginCardForControlKeepsTodaysKeys(t *testing.T) {
+	for _, c := range []struct{ from, arm, want, gone string }{
+		{"library", nextstep.ArmControl, "auth.login.libraryNote", "auth.login.libraryNoteNext"},
+		{"library", nextstep.ArmTreatment, "auth.login.libraryNoteNext", "auth.login.libraryNote"},
+		{"vault", nextstep.ArmControl, "vault.signInCard.feature3", "vault.signInCard.feature3Next"},
+		{"vault", nextstep.ArmTreatment, "vault.signInCard.feature3Next", "vault.signInCard.feature3"},
+	} {
+		card := loginCardFor(c.from, c.arm)
+		keys := append([]string{card.NoteKey}, card.FeatureKeys...)
+		if !slices.Contains(keys, c.want) || slices.Contains(keys, c.gone) {
+			t.Errorf("%s %s: %v", c.from, c.arm, keys)
+		}
+	}
+	// Through the handler's view, so the arm reaches the card from the request.
+	out := renderLoginCardArm(t, "library", "ru", nextstep.ArmControl)
+	if !strings.Contains(out, "Для доступа к библиотеке необходима авторизация") ||
+		strings.Contains(out, "После входа библиотека будет на всех ваших устройствах.") {
+		t.Errorf("control /login?from=library:\n%s", out)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	at "github.com/webtor-io/web-ui/services/access_token"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/guestlib"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 const (
@@ -58,6 +59,14 @@ func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// GuestLibraryWrites says whether this request may write to the guest library:
+// the store takes writes, there is a session id to keep them under, and the
+// visitor is not in the next-steps control group. Reads, removal and the merge
+// ask neither: what was saved earlier stays the visitor's.
+func GuestLibraryWrites(c *gin.Context, g *guestlib.Store) bool {
+	return g.Writes() && session.ID(c) != "" && nextstep.FromContext(c.Request.Context()).Arm != nextstep.ArmControl
 }
 
 // SetGuestLibraryCounter leaves count for the request's templates; it runs at

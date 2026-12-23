@@ -38,8 +38,8 @@ const withCredits = (payload, creditsAtRef) => {
 // `resumeFrom`: a position this player already has from its own restart
 // (stream-restart.js takeNote) -- the one to resume from, exactly, without
 // asking the server (whose copy is 15 s old at best, absent for a viewer
-// without an account while the guest library is off (GUEST_LIBRARY), and
-// never under 30 s).
+// without an account whose guest library takes no writes, and never under
+// 30 s).
 export function useWatchHistory(videoRef, { resourceID, path, currentTime, duration, playing, paused, creditsAtRef, resumeFrom }) {
     const [resumePosition, setResumePosition] = useState(null);
     const [resumeReady, setResumeReady] = useState(false);
@@ -74,9 +74,9 @@ export function useWatchHistory(videoRef, { resourceID, path, currentTime, durat
             })
             .then(data => {
                 // Nothing saved is 200 {} (handlers/watch_history
-                // positionBody; a 404 before 2026-12), 204 to a viewer
-                // without an account while the guest library is off
-                // (GUEST_LIBRARY) (no JSON: the catch): no position.
+                // positionBody; a 404 before 2026-12), 204 where there is
+                // no guest library to read, for a viewer without an
+                // account (no JSON: the catch): no position.
                 if (data && worthSaving(data.position) && data.duration > 0) {
                     // Don't resume a finished file: 90%, or past the credits
                     // as the server saw them (models.IsWatched).

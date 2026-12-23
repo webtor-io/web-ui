@@ -47,9 +47,10 @@ func (s *Handler) add(c *gin.Context) {
 // mayGuestAdd says whether a visitor without an account may save rID, and
 // answers the request when not. A guest saves only what they may already open:
 // what is saved opens for them under RESOURCE_LINKS_REQUIRE_SIGN_IN, so a save
-// of anything else would be a way around it.
+// of anything else would be a way around it. The next-steps control group saves
+// nothing.
 func (s *Handler) mayGuestAdd(c *gin.Context, rID string) bool {
-	if !s.links.Guest.Writes() || session.ID(c) == "" {
+	if !web.GuestLibraryWrites(c, s.links.Guest) {
 		c.Status(http.StatusForbidden)
 		return false
 	}

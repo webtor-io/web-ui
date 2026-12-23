@@ -21,6 +21,7 @@ import (
 	at "github.com/webtor-io/web-ui/services/access_token"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/guestlib"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 const (
@@ -225,6 +226,35 @@ func TestGuestLibraryMiddlewareClientGone(t *testing.T) {
 			if (len(lines) == 0) != gone {
 				t.Errorf("signed in %v, client gone %v: logged %q", u != nil, gone, lines)
 			}
+		}
+	}
+}
+
+// The write predicate: the store's writes, a session id, and not the control arm.
+func TestGuestLibraryWrites(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	on, off := guestlib.NewForTest(rdb, true), guestlib.NewForTest(rdb, false)
+	for _, tc := range []struct {
+		g        *guestlib.Store
+		sid, arm string
+		want     bool
+	}{
+		{on, "sid", "", true}, // nothing in the context: treatment
+		{on, "sid", nextstep.ArmTreatment, true},
+		{on, "sid", nextstep.ArmControl, false},
+		{on, "", nextstep.ArmTreatment, false},
+		{off, "sid", nextstep.ArmTreatment, false},
+		{nil, "sid", nextstep.ArmTreatment, false},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx := context.WithValue(context.Background(), session.Session{}, &session.Session{ID: tc.sid})
+		if tc.arm != "" {
+			ctx = nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: tc.arm})
+		}
+		c.Request = httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		if got := GuestLibraryWrites(c, tc.g); got != tc.want {
+			t.Errorf("store %v, writes %v, sid %q, arm %q: %v, want %v", tc.g != nil, tc.g.Writes(), tc.sid, tc.arm, got, tc.want)
 		}
 	}
 }

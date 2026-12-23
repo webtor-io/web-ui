@@ -21,9 +21,13 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/session"
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/guestlib"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 const (
@@ -55,7 +59,8 @@ type guestEnv struct {
 	calls int
 }
 
-func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEnv {
+// arm is the next-steps arm of the request; "" leaves none in the context.
+func newGuestEnv(t *testing.T, links session.ResourceLinks, sid, arm string) *guestEnv {
 	t.Helper()
 	e := &guestEnv{db: pgtest.Start(t)}
 	restAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +94,7 @@ func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEn
 	e.r.Use(sessions.Sessions("session", cookie.NewStore([]byte("test secret"))), func(c *gin.Context) {
 		ctx := context.WithValue(c.Request.Context(), session.Session{}, &session.Session{ID: sid})
 		ctx = context.WithValue(ctx, api.ClaimsContext{}, &api.Claims{Uid: "76543210fedcba9876543210fedcba9876543210"})
-		c.Request = c.Request.WithContext(ctx)
+		c.Request = c.Request.WithContext(withArm(ctx, arm))
 		c.Next()
 	})
 	e.r.GET("/lib/", e.h.index)
@@ -97,6 +102,13 @@ func newGuestEnv(t *testing.T, links session.ResourceLinks, sid string) *guestEn
 	e.r.POST("/lib/add", e.h.add)
 	e.r.POST("/lib/remove", e.h.remove)
 	return e
+}
+
+func withArm(ctx context.Context, arm string) context.Context {
+	if arm == "" {
+		return ctx
+	}
+	return nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: arm})
 }
 
 // post sends the form of the resource page's button, as a script unless
@@ -168,7 +180,7 @@ func guestStore(t *testing.T) (*miniredis.Miniredis, redis.UniversalClient, *gue
 
 func TestGuestAddAndRemove(t *testing.T) {
 	_, _, g := guestStore(t)
-	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", "")
 
 	w := e.post("/lib/add", guestLinkID)
 	succeeded(t, w, guestLinkID, "toast.addedToLibrary")
@@ -196,7 +208,7 @@ func TestGuestAddAndRemove(t *testing.T) {
 // the database.
 func TestGuestAddRefusesWhatIsNotAnID(t *testing.T) {
 	_, _, g := guestStore(t)
-	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", "")
 	for _, id := range []string{"", "abc", strings.ToUpper(guestLinkID), guestLinkID + "a", guestLinkID + "/list"} {
 		if w := e.post("/lib/add", id); w.Code != http.StatusBadRequest {
 			t.Errorf("%q: status %d, want 400", id, w.Code)
@@ -212,7 +224,7 @@ func TestGuestAddRefusesWhatIsNotAnID(t *testing.T) {
 // anything is written.
 func TestGuestAddRespectsMayOpen(t *testing.T) {
 	_, _, g := guestStore(t)
-	e := newGuestEnv(t, session.ResourceLinks{RequireSignIn: true, Guest: g}, "sid")
+	e := newGuestEnv(t, session.ResourceLinks{RequireSignIn: true, Guest: g}, "sid", "")
 
 	w := e.post("/lib/add", guestLinkID)
 	if w.Code != http.StatusForbidden {
@@ -241,7 +253,7 @@ func TestGuestRoutesWithTheGateClosed(t *testing.T) {
 		{"no store", nil, "sid"},
 		{"no session id", g, ""},
 	} {
-		e := newGuestEnv(t, session.ResourceLinks{Guest: tc.store}, tc.sid)
+		e := newGuestEnv(t, session.ResourceLinks{Guest: tc.store}, tc.sid, "")
 		for _, navigation := range []bool{false, true} {
 			if w := e.post("/lib/add", guestLinkID, navigation); w.Code != http.StatusForbidden {
 				t.Errorf("%s, add, navigation %v: status %d, want 403", tc.name, navigation, w.Code)
@@ -265,7 +277,7 @@ func TestGuestRoutesWithTheGateClosed(t *testing.T) {
 	if _, err := g.Add(context.Background(), "sid", guestLinkID); err != nil {
 		t.Fatal(err)
 	}
-	e := newGuestEnv(t, session.ResourceLinks{Guest: guestlib.NewForTest(rdb, false)}, "sid")
+	e := newGuestEnv(t, session.ResourceLinks{Guest: guestlib.NewForTest(rdb, false)}, "sid", "")
 	if w := e.post("/lib/add", otherLinkID); w.Code != http.StatusForbidden {
 		t.Errorf("writes off, add: status %d, want 403", w.Code)
 	}
@@ -280,7 +292,7 @@ func TestGuestRoutesWithTheGateClosed(t *testing.T) {
 
 func TestGuestAddATorrent(t *testing.T) {
 	_, _, g := guestStore(t)
-	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", "")
 
 	succeeded(t, e.post("/lib/add", guestTorrentID), guestTorrentID, "toast.addedToLibrary")
 	var name string
@@ -306,7 +318,7 @@ func TestGuestAddFailureKeepsTheButton(t *testing.T) {
 		{"the guest library", func(_ *guestEnv, mr *miniredis.Miniredis) { mr.Close() }},
 	} {
 		mr, _, g := guestStore(t)
-		e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+		e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", "")
 		tc.fail(e, mr)
 		w := e.post("/lib/add", guestLinkID)
 		if loc := w.Header().Get("Location"); w.Code != http.StatusFound ||
@@ -324,7 +336,7 @@ func newGuestPage(t *testing.T) (*miniredis.Miniredis, redis.UniversalClient, *g
 	if _, err := g.Add(context.Background(), "sid", guestTorrentID); err != nil {
 		t.Fatal(err)
 	}
-	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid")
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", "")
 	if _, err := e.db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 1, 1)`, guestTorrentID); err != nil {
 		t.Fatal(err)
 	}
@@ -452,4 +464,91 @@ func TestGuestLibraryPageHeadersAndCompact(t *testing.T) {
 		mr.SetError("down")
 		failed("the guest library")
 	})
+}
+
+// signedInMerge runs one signed-in request of user, in session "sid" and arm,
+// through the merge middleware and returns how many torrents it says it moved.
+func signedInMerge(t *testing.T, g *guestlib.Store, db *pg.DB, user *models.User, arm string) (merged int) {
+	t.Helper()
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		ctx := context.WithValue(c.Request.Context(), session.Session{}, &session.Session{ID: "sid"})
+		ctx = context.WithValue(ctx, auth.UserContext{}, user)
+		c.Request = c.Request.WithContext(withArm(ctx, arm))
+	}, web.GuestLibraryMiddleware(g, pgtest.CS(t, db)))
+	r.GET("/", func(c *gin.Context) { merged = web.NewContext(c).GuestLibraryMerged() })
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	return merged
+}
+
+// Reading never asks the flag or the arm: with writes closed by either, what
+// was saved earlier still lists, is removed and moves into the account.
+func TestGuestReadsDoNotAskTheFlagOrTheArm(t *testing.T) {
+	mr, rdb, saved := guestStore(t)
+	for _, tc := range []struct {
+		name   string
+		writes bool
+		arm    string
+	}{
+		{"flag off", false, ""},
+		{"control", true, nextstep.ArmControl},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := func() {
+				t.Helper()
+				if _, err := saved.Add(context.Background(), "sid", guestLinkID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			save()
+			g := guestlib.NewForTest(rdb, tc.writes)
+			e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", tc.arm)
+			if _, err := e.db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 1, 1)`, guestLinkID); err != nil {
+				t.Fatal(err)
+			}
+			user := &models.User{Email: "guest@example.com"}
+			if _, err := e.db.QueryOne(pg.Scan(&user.UserID), `INSERT INTO "user" (email) VALUES (?) RETURNING user_id`, user.Email); err != nil {
+				t.Fatal(err)
+			}
+			stubView(t, e.r, e.h, "guest", `[n={{ len .Data.Items }}][banner={{ .Data.Banner }}]`)
+
+			if w, _ := e.get("/lib/", nil); w.Code != http.StatusOK || w.Body.String() != "[n=1][banner=false]" {
+				t.Errorf("list: %d %q", w.Code, w.Body.String())
+			}
+
+			succeeded(t, e.post("/lib/remove", guestLinkID), guestLinkID, "toast.removedFromLibrary")
+			if has(t, saved, "sid", guestLinkID) {
+				t.Error("remove: still saved")
+			}
+
+			save()
+			if n := signedInMerge(t, g, e.db, user, tc.arm); n != 1 {
+				t.Errorf("merge: %d torrents, want 1", n)
+			}
+			if in, err := models.IsInLibrary(context.Background(), e.db, user.UserID, guestLinkID); err != nil || !in {
+				t.Errorf("merge: in the account's library %v, %v", in, err)
+			}
+			if keys := mr.Keys(); len(keys) != 0 {
+				t.Errorf("merge: guest keys %v are left", keys)
+			}
+		})
+	}
+}
+
+func TestGuestControlWritesNothing(t *testing.T) {
+	mr, _, g := guestStore(t)
+	e := newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", nextstep.ArmControl)
+	if w := e.post("/lib/add", guestLinkID); w.Code != http.StatusForbidden {
+		t.Errorf("control: status %d, want 403", w.Code)
+	}
+	if n := e.rows(t, "torrent_resource"); n != 0 || e.calls != 0 || len(mr.Keys()) != 0 {
+		t.Errorf("control: %d resource rows, %d rest-api calls, keys %v, want none", n, e.calls, mr.Keys())
+	}
+
+	// The same request in the treatment arm saves.
+	e = newGuestEnv(t, session.ResourceLinks{Guest: g}, "sid", nextstep.ArmTreatment)
+	succeeded(t, e.post("/lib/add", guestLinkID), guestLinkID, "toast.addedToLibrary")
+	if !has(t, g, "sid", guestLinkID) {
+		t.Error("treatment: not saved")
+	}
 }

@@ -4,8 +4,8 @@
      of the page's row of actions.
 
      Not in the library: "Add to library" (for a visitor without an account
-     it saves to the guest library, and with that closed to writes it is the
-     login). In it: one button with a menu (owner's decision 2026-12-13,
+     it saves to the guest library, and with that closed to writes, or in the
+     next-steps control group, it is the login). In it: one button with a menu (owner's decision 2026-12-13,
      variant A), a <details data-demo-menu> that opens without JS; with it
      a click outside and Esc close it (lib/demoMenu.js). The menu: a row per
      collection of the viewer that ticks or unticks the resource
@@ -100,7 +100,7 @@
 </details>
 {{ else if not $own }}
 <div class="shrink-0 max-sm:grow max-sm:[&_.btn]:w-full">
-    {{ if or ($.Ctx.User | hasAuth) guestLibraryOn }}
+    {{ if or ($.Ctx.User | hasAuth) (and guestLibraryOn (ne $.Ctx.Arm "control")) }}
     <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Ctx.Lang "/lib/add" }}" data-async-target="#library-button">
         <input type="hidden" name="resource_id" value="{{ .ID }}" />
         <button type="submit" class="btn btn-soft btn-sm whitespace-nowrap" data-umami-event="{{ if $.Ctx.User | hasAuth }}add-to-library{{ else }}add-to-library-anonymous{{ end }}">

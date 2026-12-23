@@ -12,6 +12,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/user_video_status"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 type Handler struct {
@@ -45,9 +46,8 @@ func RegisterHandler(r *gin.Engine, pg *cs.PG, videoStatus *user_video_status.Se
 func (h *Handler) updatePosition(c *gin.Context) {
 	user := auth.GetUserFromContext(c)
 	// A visitor without an account keeps positions in their guest library,
-	// keyed by the session id, as long as it takes writes.
-	sid := session.ID(c)
-	if !user.HasAuth() && (!h.guest.Writes() || sid == "") {
+	// keyed by the session id, as long as it takes this visitor's writes.
+	if !user.HasAuth() && !web.GuestLibraryWrites(c, h.guest) {
 		c.Status(http.StatusNoContent)
 		return
 	}
@@ -64,7 +64,7 @@ func (h *Handler) updatePosition(c *gin.Context) {
 	}
 
 	if !user.HasAuth() {
-		h.updateGuestPosition(c, sid, req)
+		h.updateGuestPosition(c, session.ID(c), req)
 		return
 	}
 
@@ -149,8 +149,8 @@ func (h *Handler) updateGuestPosition(c *gin.Context, sid string, req PositionRe
 
 func (h *Handler) getPosition(c *gin.Context) {
 	user := auth.GetUserFromContext(c)
-	// Reading does not ask Writes: a position saved before writes closed is
-	// still found.
+	// Reading asks neither the flag nor the arm: a position saved before writes
+	// closed is still found.
 	sid := session.ID(c)
 	if !user.HasAuth() && (h.guest == nil || sid == "") {
 		c.Status(http.StatusNoContent)

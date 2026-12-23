@@ -14,6 +14,7 @@ import (
 	"github.com/webtor-io/web-ui/services/adminauth"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/libapi"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/web"
 
 	"github.com/gin-gonic/gin"
@@ -41,8 +42,13 @@ type LoginCard struct {
 
 // loginCardFor returns the card descriptor for a given `from` value or nil if
 // the `from` doesn't drive a contextual card. Keep the allowed set explicit so
-// typos in the URL don't silently render an empty card.
-func loginCardFor(from string) *LoginCard {
+// typos in the URL don't silently render an empty card. The next-steps control
+// group keeps the library and Vault texts it had before the guest library.
+func loginCardFor(from, arm string) *LoginCard {
+	vaultFeature3, libraryNote := "vault.signInCard.feature3Next", "auth.login.libraryNoteNext"
+	if arm == nextstep.ArmControl {
+		vaultFeature3, libraryNote = "vault.signInCard.feature3", "auth.login.libraryNote"
+	}
 	switch from {
 	case "vault":
 		return &LoginCard{
@@ -51,13 +57,13 @@ func loginCardFor(from string) *LoginCard {
 			FeatureKeys: []string{
 				"vault.signInCard.feature1",
 				"vault.signInCard.feature2",
-				"vault.signInCard.feature3Next",
+				vaultFeature3,
 				"vault.signInCard.feature4",
 			},
 		}
 	case "library":
 		return &LoginCard{
-			NoteKey:  "auth.login.libraryNoteNext",
+			NoteKey:  libraryNote,
 			IntroKey: "library.signInCard.intro",
 			FeatureKeys: []string{
 				"library.signInCard.feature1",
@@ -293,7 +299,7 @@ func (s *Handler) loginView(c *gin.Context) (view string, data any) {
 	}
 	return "auth/login", LoginData{
 		Instruction: instruction,
-		Card:        loginCardFor(instruction),
+		Card:        loginCardFor(instruction, nextstep.FromContext(c.Request.Context()).Arm),
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -326,30 +327,40 @@ func TestLibraryButtonOwnUpload(t *testing.T) {
 // library" posts and counts as add-to-library-anonymous; saved, "In library"
 // with the removal and no collections; with it closed, the sign-in as before.
 func TestLibraryButtonGuest(t *testing.T) {
-	render := func(on, in bool) string {
+	render := func(on, in bool, arm string) string {
 		tpl, err := template.New("button.html").Funcs(intentFuncs(t)).
 			Funcs(template.FuncMap{"guestLibraryOn": func() bool { return on }}).
 			ParseFiles("../../templates/partials/library/button.html")
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx := &w.Context{Lang: "en", CSRF: "tok", Path: "/" + torrentT, User: &auth.User{}}
+		ctx := &w.Context{Lang: "en", CSRF: "tok", Path: "/" + torrentT, User: &auth.User{}, Arm: arm}
 		return execute(t, tpl, "library/button", &w.CtxData{Ctx: ctx,
 			Data: &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: torrentT}, InLibrary: in}})
 	}
-	out := render(true, false)
+	out := render(true, false, nextstep.ArmTreatment)
 	if !strings.Contains(out, `action="/lib/add"`) || !strings.Contains(out, `data-umami-event="add-to-library-anonymous"`) ||
 		// No _csrf field: gin-csrf reads it before the header the script sends,
 		// so a stale tab's would refuse a request the header lets through.
 		strings.Contains(out, "_csrf") || strings.Contains(out, "/login") {
 		t.Errorf("gate open: %q", out)
 	}
-	out = render(true, true)
+	out = render(true, true, "")
 	if !strings.Contains(out, "In library") || !strings.Contains(out, `action="/lib/remove"`) || strings.Contains(out, "/lib/collections") {
 		t.Errorf("gate open, saved: %q", out)
 	}
-	out = render(false, false)
-	if !strings.Contains(out, `href="/login?from=library&return-url=%2f`+torrentT+`"`) || strings.Contains(out, `action="/lib/add"`) {
-		t.Errorf("gate closed: %q", out)
+	// Closed by the flag, or for the control arm: the sign-in link.
+	for name, out := range map[string]string{
+		"gate closed": render(false, false, ""),
+		"control":     render(true, false, nextstep.ArmControl),
+	} {
+		if !strings.Contains(out, `href="/login?from=library&return-url=%2f`+torrentT+`"`) || strings.Contains(out, `action="/lib/add"`) {
+			t.Errorf("%s: %q", name, out)
+		}
+	}
+	// What the control arm saved earlier can still be removed.
+	out = render(true, true, nextstep.ArmControl)
+	if !strings.Contains(out, "In library") || !strings.Contains(out, `action="/lib/remove"`) {
+		t.Errorf("control, saved: %q", out)
 	}
 }
