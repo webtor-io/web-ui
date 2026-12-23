@@ -1,0 +1,1812 @@
+{
+  "actionable/free/notrial/novault": null,
+  "actionable/free/notrial/vault": null,
+  "actionable/free/trial/novault": null,
+  "actionable/free/trial/vault": null,
+  "actionable/paid/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 3,
+    "Total": 4
+  },
+  "actionable/paid/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 3,
+    "Total": 5
+  },
+  "actionable/paid/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 3,
+    "Total": 4
+  },
+  "actionable/paid/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 3,
+    "Total": 5
+  },
+  "connected/free/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      }
+    ],
+    "Done": 2,
+    "Total": 4
+  },
+  "connected/free/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      }
+    ],
+    "Done": 3,
+    "Total": 5
+  },
+  "connected/free/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      }
+    ],
+    "Done": 2,
+    "Total": 4
+  },
+  "connected/free/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      }
+    ],
+    "Done": 3,
+    "Total": 5
+  },
+  "connected/paid/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 2,
+    "Total": 4
+  },
+  "connected/paid/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 3,
+    "Total": 5
+  },
+  "connected/paid/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 2,
+    "Total": 4
+  },
+  "connected/paid/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 3,
+    "Total": 5
+  },
+  "fresh/free/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.proCta",
+        "CTACount": 0,
+        "Path": "/donate",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 1,
+    "Total": 3
+  },
+  "fresh/free/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.proCta",
+        "CTACount": 0,
+        "Path": "/donate",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-pro-vault"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.proCta",
+        "CTACount": 0,
+        "Path": "/donate",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 1,
+    "Total": 3
+  },
+  "fresh/free/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "offer.trialCta",
+        "CTACount": 7,
+        "Path": "/trial?from=onboarding",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 1,
+    "Total": 3
+  },
+  "fresh/free/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "offer.trialCta",
+        "CTACount": 7,
+        "Path": "/trial?from=onboarding",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": "onboarding-pro-vault"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "offer.trialCta",
+        "CTACount": 7,
+        "Path": "/trial?from=onboarding",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 1,
+    "Total": 3
+  },
+  "fresh/paid/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 1,
+    "Total": 4
+  },
+  "fresh/paid/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 1,
+    "Total": 5
+  },
+  "fresh/paid/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 1,
+    "Total": 4
+  },
+  "fresh/paid/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 1,
+    "Total": 5
+  },
+  "library/free/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.proCta",
+        "CTACount": 0,
+        "Path": "/donate",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 2,
+    "Total": 3
+  },
+  "library/free/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.proCta",
+        "CTACount": 0,
+        "Path": "/donate",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-pro-vault"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.proCta",
+        "CTACount": 0,
+        "Path": "/donate",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 2,
+    "Total": 3
+  },
+  "library/free/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "offer.trialCta",
+        "CTACount": 7,
+        "Path": "/trial?from=onboarding",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 2,
+    "Total": 3
+  },
+  "library/free/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "offer.trialCta",
+        "CTACount": 7,
+        "Path": "/trial?from=onboarding",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": "onboarding-pro-vault"
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": true,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "offer.trialCta",
+        "CTACount": 7,
+        "Path": "/trial?from=onboarding",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": "onboarding-pro-stremio"
+      }
+    ],
+    "Done": 2,
+    "Total": 3
+  },
+  "library/paid/notrial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 2,
+    "Total": 4
+  },
+  "library/paid/notrial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 2,
+    "Total": 5
+  },
+  "library/paid/trial/novault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      }
+    ],
+    "Done": 2,
+    "Total": 4
+  },
+  "library/paid/trial/vault": {
+    "Steps": [
+      {
+        "Key": "account",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.account.title",
+        "DescKey": "onboarding.account.desc",
+        "CTAKey": "",
+        "CTACount": 0,
+        "Path": "",
+        "Fragment": "",
+        "Async": false,
+        "UmamiEvent": ""
+      },
+      {
+        "Key": "stremio",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.stremio.title",
+        "DescKey": "onboarding.stremio.desc",
+        "CTAKey": "onboarding.stremio.cta",
+        "CTACount": 0,
+        "Path": "/profile",
+        "Fragment": "#stremio",
+        "Async": false,
+        "UmamiEvent": "onboarding-stremio"
+      },
+      {
+        "Key": "library",
+        "Done": true,
+        "Locked": false,
+        "TitleKey": "onboarding.library.title",
+        "DescKey": "onboarding.library.desc",
+        "CTAKey": "onboarding.library.cta",
+        "CTACount": 0,
+        "Path": "/lib/",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-library"
+      },
+      {
+        "Key": "discover",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.discover.title",
+        "DescKey": "onboarding.discover.desc",
+        "CTAKey": "onboarding.discover.cta",
+        "CTACount": 0,
+        "Path": "/discover",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-discover"
+      },
+      {
+        "Key": "vault",
+        "Done": false,
+        "Locked": false,
+        "TitleKey": "onboarding.vault.title",
+        "DescKey": "onboarding.vault.desc",
+        "CTAKey": "onboarding.vault.cta",
+        "CTACount": 0,
+        "Path": "/vault",
+        "Fragment": "",
+        "Async": true,
+        "UmamiEvent": "onboarding-vault"
+      }
+    ],
+    "Done": 2,
+    "Total": 5
+  }
+}
