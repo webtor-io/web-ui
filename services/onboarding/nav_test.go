@@ -248,8 +248,8 @@ func TestBurgerRowFollowsArm(t *testing.T) {
 	out := render(&models.OnboardingChecklist{Done: 2, Total: 3, Arm: nextstep.ArmTreatment})
 	for _, want := range []string{
 		"Что дальше",
-		"2/3",
-		"Выполнено 2 из 3 шагов",
+		`aria-hidden="true">2/3</span>`,
+		`<span class="sr-only">Выполнено 2 из 3 шагов</span>`,
 		`href="[ru]/#onboarding-checklist"`,
 		`data-async-target="#onboarding-modal"`,
 		`data-async-push-state="false"`,

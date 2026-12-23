@@ -31,6 +31,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/library"
 	wm "github.com/webtor-io/web-ui/handlers/migration"
 	"github.com/webtor-io/web-ui/handlers/notifications"
+	wob "github.com/webtor-io/web-ui/handlers/onboarding"
 	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	p "github.com/webtor-io/web-ui/handlers/profile"
 	"github.com/webtor-io/web-ui/handlers/release_subscription"
@@ -486,6 +487,7 @@ func serve(c *cli.Context) error {
 	// and the user settings, which the resolver reads.
 	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers, guest.Writes())
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
+	wob.RegisterHandler(r, userSettingsSvc)
 
 	// Mounted here for the same reason the onboarding middleware above is:
 	// gin's r.Use only applies to routes registered after it, and the navbar

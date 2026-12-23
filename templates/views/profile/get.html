@@ -122,6 +122,14 @@
         {{ template "profile/adult_content" (withContext $ .Data.UserSettings) }}
     </div>
 
+    {{/* data-async-layout runs from the page's root, hence .Data.WhatsNext in
+         it; the navbar is updated with it for the checklist's counter. */}}
+    {{ with .Data.WhatsNext }}
+    <div id="whats-next-section" data-async-layout="{{`{{ template "profile/whats_next" (withContext $ .Data.WhatsNext) }}`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
+        {{ template "profile/whats_next" (withContext $ .) }}
+    </div>
+    {{ end }}
+
     <div class="text-center mt-12 flex flex-col items-center gap-3">
         <a href="{{ langPath $.Lang "/profile/export" }}" class="btn btn-ghost border border-w-line text-w-sub hover:text-w-text text-sm" data-umami-event="profile-export">
             {{ t $.Lang "profile.exportData" }}

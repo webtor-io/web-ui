@@ -32,6 +32,7 @@ const partialPath = "../../templates/partials/onboarding_checklist.html"
 
 type ctx struct {
 	Lang string
+	CSRF string
 }
 
 type ctxData struct {
@@ -384,6 +385,72 @@ func TestWhatsNextIsANewKey(t *testing.T) {
 		got := [2]string{h.T(lang, "onboarding.whatsNext"), h.T(lang, "onboarding.title")}
 		if got != want {
 			t.Errorf("lang=%s: (whatsNext, title) = %q, want %q", lang, got, want)
+		}
+	}
+}
+
+// "Hide" is on the card and in the modal, in treatment only. The card's form
+// draws the home page again; the modal's draws only the modal, so that the page
+// it was opened on, with a playing video perhaps, stays as it is.
+func TestHideFormFollowsArm(t *testing.T) {
+	tmpl := newRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
+	fresh := &models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}
+
+	for _, lang := range i18n.SupportedLangs {
+		// ">…<": the bare word is in the label of the collapse control too.
+		hide := ">" + template.HTMLEscapeString(h.T(lang, "onboarding.hide")) + "<"
+		if strings.Contains(hide, "onboarding.") {
+			t.Fatalf("lang=%s: onboarding.hide has no text", lang)
+		}
+		for _, arm := range []string{nextstep.ArmTreatment, nextstep.ArmControl} {
+			cl := build(fresh, withVault, freeUser, trialOn, arm, now)
+			for name, part := range map[string]struct{ template, target, surface string }{
+				"card":  {"onboarding_checklist", "main", "card"},
+				"modal": {"onboarding_checklist/modal", "#onboarding-modal", "modal"},
+			} {
+				var buf bytes.Buffer
+				if err := tmpl.ExecuteTemplate(&buf, part.template, &ctxData{Ctx: &ctx{Lang: lang, CSRF: "tok"}, Data: cl}); err != nil {
+					t.Fatalf("lang=%s arm=%s %s: %v", lang, arm, name, err)
+				}
+				out := buf.String()
+				if arm == nextstep.ArmControl {
+					for _, no := range []string{"/onboarding/visibility", hide, "'submit'"} {
+						if strings.Contains(out, no) {
+							t.Errorf("lang=%s control %s: has %s", lang, name, no)
+						}
+					}
+					continue
+				}
+				action := `action="[` + lang + `]/onboarding/visibility"`
+				i := strings.Index(out, action)
+				if i < 0 {
+					t.Errorf("lang=%s %s: no form to %s", lang, name, action)
+					continue
+				}
+				form := out[strings.LastIndex(out[:i], "<form"):]
+				form = form[:strings.Index(form, "</form>")]
+				for _, want := range []string{
+					`method="post"`,
+					`data-async-target="` + part.target + `"`,
+					`data-async-push-state="false"`,
+					`name="_csrf" value="tok"`,
+					`name="show" value="false"`,
+					`data-umami-event="onboarding-hide"`,
+					`data-umami-event-arm="treatment"`,
+					`data-umami-event-surface="` + part.surface + `"`,
+					hide,
+				} {
+					if !strings.Contains(form, want) {
+						t.Errorf("lang=%s %s: the form lacks %s:\n%s", lang, name, want, form)
+					}
+				}
+				// It sends the answer to the home page; the card is there already.
+				if got := strings.Contains(form, `name="surface" value="modal"`); got != (name == "modal") {
+					t.Errorf("lang=%s %s: names the modal as its surface: %v", lang, name, got)
+				}
+			}
 		}
 	}
 }

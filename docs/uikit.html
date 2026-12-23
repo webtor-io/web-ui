@@ -2312,6 +2312,15 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       <code>close()</code> call throw and leaves the dialog stranded over the page.
     </p>
 
+    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Hide</h3>
+    <p class="desc">
+      <code>btn btn-sm btn-ghost text-w-sub hover:text-base-content</code>, right-aligned under the
+      steps of the card and above "Close" in the modal: quieter than any step. Not drawn in the
+      control arm. The way back is a panel of its own in the profile's preferences
+      (<code>templates/partials/profile/whats_next.html</code>), a <code>toggle-soft</code> like the
+      adult content one.
+    </p>
+
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Collapse &amp; a11y</h3>
     <div class="uikit-note">
       &bull; The chevron button ships with <code>hidden</code> and is revealed by script &mdash; without JS a
