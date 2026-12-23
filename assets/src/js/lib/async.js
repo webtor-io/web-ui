@@ -126,8 +126,11 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
     }
     const fragments = parseFragments(text);
     loadAsyncView(target, fragments.main ?? text, options);
+    // A rendered page carries every fragment asked for, an empty one too
+    // (services/template HTML). One that is missing means a bare error: what
+    // it would replace, the navbar first of all, stays.
     for (const f of updateFields) {
-        params.update(f, f in fragments ? fragments[f] : null);
+        if (f in fragments) params.update(f, fragments[f]);
     }
     return res;
 }
