@@ -14,6 +14,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/handlers/library/helpers"
 	"github.com/webtor-io/web-ui/handlers/resource"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/recommendations"
@@ -25,8 +26,9 @@ import (
 )
 
 // xhr renders view through the manager's async path with the given layout
-// headers and returns the recorded answer.
-func xhr(tm *template.Manager[*web.Context], view string, headers map[string]string) *httptest.ResponseRecorder {
+// headers and returns the recorded answer. setup is what a middleware left in
+// the request.
+func xhr(tm *template.Manager[*web.Context], view string, headers map[string]string, setup ...func(*gin.Context)) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
@@ -34,22 +36,18 @@ func xhr(tm *template.Manager[*web.Context], view string, headers map[string]str
 	for k, v := range headers {
 		c.Request.Header.Set(k, v)
 	}
+	for _, f := range setup {
+		f(c)
+	}
 	tm.Build(view).WithLayout("main").HTML(http.StatusOK, web.NewContext(c))
 	return rec
 }
 
-// A block asking a page it does not belong to for its fragment: the five
-// pairs seen in production, on the real views and partials, with the snippets
-// the real pages send (layouts/main.html #main, resource/get.html
-// #torrent-status and #content). The view has no such template, so there is
-// nothing to render and nothing of ours failed: 406, which lib/async.js turns
-// into a document navigation, not 500. None of them is executed: the escaper
-// refuses the name before a helper runs, so zero-value helpers are enough to
-// parse the set.
-func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
-	t.Chdir("../..")
-	gin.SetMode(gin.TestMode)
-	tm := template.NewManager[*web.Context](multitemplate.NewRenderer()).
+// appManager is a manager over the app's templates (the working directory is
+// the repo's root). They call every helper, so each has to be there to parse
+// them; a zero-value one is not for executing.
+func appManager() *template.Manager[*web.Context] {
+	return template.NewManager[*web.Context](multitemplate.NewRenderer()).
 		WithHelper(&web.Helper{}).
 		WithHelper(&umami.Helper{}).
 		WithHelper(&recommendations.Helper{}).
@@ -63,7 +61,22 @@ func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
 		WithHelper(helpers.NewVideoContentHelper()).
 		WithHelper(action.NewHelper()).
 		WithHelper(resource.NewHelper("secret")).
-		WithHelper(&gift.Helper{})
+		WithHelper(&gift.Helper{}).
+		WithHelper(guestlib.NewHelper(nil))
+}
+
+// A block asking a page it does not belong to for its fragment: the five
+// pairs seen in production, on the real views and partials, with the snippets
+// the real pages send (layouts/main.html #main, resource/get.html
+// #torrent-status and #content). The view has no such template, so there is
+// nothing to render and nothing of ours failed: 406, which lib/async.js turns
+// into a document navigation, not 500. None of them is executed: the escaper
+// refuses the name before a helper runs, so zero-value helpers are enough to
+// parse the set.
+func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
+	t.Chdir("../..")
+	gin.SetMode(gin.TestMode)
+	tm := appManager()
 	for _, p := range []string{"*", "ext/*", "auth/*", "discover/*"} {
 		tm.MustRegisterViews(p)
 	}

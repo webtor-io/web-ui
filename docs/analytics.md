@@ -450,7 +450,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `demo-end` | the end-of-demo card (`partials/file.html`) |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
-| `library` | add to library (`partials/library/button.html`) |
+| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
@@ -487,10 +487,25 @@ which is not an event property:
 the attribute or sits in a `<template>`. "Visit" is the tab's
 `sessionStorage`: a new tab counts afresh; it is not Umami's `visit_id`.
 
-The retention blocks all declare the scope; blocks that predate it still count
-once per page load. Who calls `trackImpressions` for the hint candidates is
+The retention blocks declare the scope, except the strip after the merge
+(`guest-library-merged`); it, and blocks that predate the scope, count once per
+page load. Who calls `trackImpressions` for the hint candidates is
 set by the page that renders them. Reach is `count(DISTINCT session_id)`, not the number of
 events.
+
+### Guest library
+
+| event | props | when |
+|---|---|---|
+| `add-to-library-anonymous` | | click on "Add to library" without an account: a save where the guest library takes writes, a sign-in click otherwise |
+| `guest-library-shown` | `n`, `compact` (`0`/`1`) | impression of the banner on a guest's `/lib`, once per visit |
+| `guest-library-sign-in` | `n` | click on the banner's sign-in |
+| `guest-library-merged` | `n` | impression of the strip after the library moved into the account, once per page load: it declares no visit scope (`docs/guest_library.md` says when there is none) |
+
+`n` is the number of torrents. `add-to-library-anonymous` changes its meaning
+when `GUEST_LIBRARY` is turned on, but only in the treatment arm: in the control
+group it is still a sign-in click. So the flag's date alone does not split the
+series; split it by the session's `nx_bucket` too ("Next-steps control group").
 
 ### Denominators
 
@@ -580,6 +595,9 @@ how a browser lands in a group and how the group travels into the data.
 (`sid`), which survives sign-in: a visitor who signs in does not jump from one
 group to the other. A person on two devices can be in different groups. What
 is offered follows the browser; what a reward state is follows the account.
+A browser keeps its id, and so its bucket, for 30 days from the last save of its
+session, and a guest's playback renews that in both arms while the guest library
+takes writes, so compare who comes back within that window.
 
 **The bucket** is `nextstep.Bucket(sid)`: the first 7 hex digits of
 `md5("nextstep-v1:" + sid)` as a number, modulo 100; `-1` without a session id.

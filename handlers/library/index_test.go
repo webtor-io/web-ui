@@ -29,6 +29,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/web"
@@ -110,6 +111,13 @@ func funcsOf(fm template.FuncMap, h any) {
 
 func parseLibrary(t *testing.T) *template.Template {
 	t.Helper()
+	return parseLibraryView(t, "index.html")
+}
+
+// parseLibraryView parses one view of the library with its partials. One: they
+// all define "main" and "title", and the last one parsed would win.
+func parseLibraryView(t *testing.T, view string) *template.Template {
+	t.Helper()
 	locales, err := os.OpenRoot("../../locales")
 	if err != nil {
 		t.Fatal(err)
@@ -123,8 +131,9 @@ func parseLibrary(t *testing.T) *template.Template {
 	funcsOf(fm, helpers.NewSortHelper())
 	funcsOf(fm, helpers.NewMenuHelper())
 	funcsOf(fm, helpers.NewStarsHelper())
-	tpl, err := template.New("index.html").Funcs(fm).ParseFiles(
-		"../../templates/views/library/index.html",
+	funcsOf(fm, guestlib.NewHelper(nil))
+	tpl, err := template.New(view).Funcs(fm).ParseFiles(
+		"../../templates/views/library/"+view,
 		"../../templates/partials/bulk_select.html",
 		"../../templates/partials/icons.html",
 	)
@@ -656,6 +665,59 @@ func TestLinksSectionRenders(t *testing.T) {
 	for _, want := range []string{`data-bulk-confirm="Remove the selection from the library? The pages stay available by their links."`, `href="/` + row.ResourceID + `"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %s", want)
+		}
+	}
+}
+
+// The guest's /lib: the rows, and over them the banner that says where they are
+// kept, in full or in one line, or none.
+func TestGuestLibraryView(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	row := &models.Library{ResourceID: id, Name: "n", CreatedAt: time.Now(),
+		Torrent: &models.TorrentResource{Name: "n", SizeBytes: 1, FileCount: 1}}
+	tpl := parseLibraryView(t, "guest.html")
+	page := func(banner, compact bool) string {
+		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "ru", Path: "/lib/", User: &auth.User{},
+			Data: &GuestData{
+				IndexData: &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}, Items: []any{row}},
+				Banner:    banner, Compact: compact,
+			}})
+	}
+	// href: the row itself, so torrent_list got its context and data.
+	href := `href="/ru/` + id + `"`
+	signIn := []string{
+		`href="/ru/login?from=library&amp;return-url=%2Fru%2Flib%2F"`, `data-async-target="main"`,
+		`data-umami-event="guest-library-sign-in"`, `data-umami-event-n="1"`, ">Войти</a>",
+	}
+	for _, tc := range []struct {
+		name            string
+		banner, compact bool
+		want, not       []string
+	}{
+		{"full", true, false, append([]string{href,
+			"1 торрент есть только в этом браузере",
+			"До входа библиотека хранится в этом браузере и может пропасть",
+			`data-umami-impression="guest-library-shown"`, `data-umami-impression-n="1"`, `data-umami-impression-compact="0"`,
+			`data-impression-scope="visit"`, "<!--guest_library.js-->",
+		}, signIn...), nil},
+		{"compact", true, true, append([]string{href,
+			"До входа библиотека хранится только в этом браузере",
+			`data-umami-impression="guest-library-shown"`, `data-umami-impression-n="1"`, `data-umami-impression-compact="1"`,
+			`data-impression-scope="visit"`, "<!--guest_library.js-->",
+		}, signIn...), []string{"переедет в аккаунт", "есть только в этом браузере"}},
+		{"no banner", false, false, []string{href}, []string{"guest-library-", "в этом браузере", "guest_library.js", "/login"}},
+	} {
+		out := page(tc.banner, tc.compact)
+		for _, want := range tc.want {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: no %q:\n%s", tc.name, want, out)
+			}
+		}
+		// Nothing of the account's library: tabs, select mode, collections.
+		for _, bad := range append(tc.not, "/lib/collections", "js-bulk-toggle", `id="bulk-remove"`, "bulk_select.js", "/lib/uploads", "<form", "<no value>") {
+			if strings.Contains(out, bad) {
+				t.Errorf("%s: has %q:\n%s", tc.name, bad, out)
+			}
 		}
 	}
 }

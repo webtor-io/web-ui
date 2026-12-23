@@ -109,9 +109,9 @@ with several on, the strictest wins:
 | Variable | Default | Effect |
 |---|---|---|
 | `ONLY_AUTHORIZED` | off | on: every page of the web interface requires signing in |
-| `RESOURCE_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor opens only the torrents they added themselves and the demo torrent (`DEMO_MAGNET`, by infohash). Any other resource link sends them to `/login?from=resource` and back to the same page, language and query kept; scripts get an empty `401`. The file actions (download, stream, preview, file info) and the player's track choices answer such a visitor `401` too. Signed-in users open every link. A link to a torrent that does not exist is still a `404` |
-| `MAGNET_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor following a magnet link in a URL someone else built (a site, an app, the browser extension) is sent to `/login?from=magnet` and back to the same link afterwards; scripts get an empty `401`. Nothing is loaded and nothing counts as their own add. The demo torrent and a torrent they added themselves through the form still load; signed-in users follow every link |
-| `USE_DIRECT_LINKS` | on | off: a resource page opens only if it was added in this session or is in the signed-in user's library; everyone else is sent to the home page |
+| `RESOURCE_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor opens only the torrents they added themselves, the torrents in their guest library (`GUEST_LIBRARY`) and the demo torrent (`DEMO_MAGNET`, by infohash). Any other resource link sends them to `/login?from=resource` and back to the same page, language and query kept; scripts get an empty `401`. The file actions (download, stream, preview, file info) and the player's track choices answer such a visitor `401` too. Signed-in users open every link. A link to a torrent that does not exist is still a `404` |
+| `MAGNET_LINKS_REQUIRE_SIGN_IN` | off | on: an anonymous visitor following a magnet link in a URL someone else built (a site, an app, the browser extension) is sent to `/login?from=magnet` and back to the same link afterwards; scripts get an empty `401`. Nothing is loaded and nothing counts as their own add. The demo torrent, a torrent they added themselves through the form and one in their guest library still load; signed-in users follow every link |
+| `USE_DIRECT_LINKS` | on | off: a resource page opens only if it was added in this session or is in the visitor's library (the signed-in user's, or else the guest library); everyone else is sent to the home page |
 
 "Added themselves" means through this site in this browser: the form, and a
 `/magnet:?…` or `/share` link that `MAGNET_LINKS_REQUIRE_SIGN_IN` lets
@@ -167,6 +167,17 @@ nothing either and is logged once at start. Each refusal is logged at info as
 `magnet_links_require_sign_in` with `surface=magnet` for the `/magnet:` route
 or `surface=ext` for `/ext/magnet`) and the `status` answered. Nothing of the
 torrent is logged.
+
+### Guest library (`GUEST_LIBRARY`)
+
+`GUEST_LIBRARY` (off by default) lets a visitor without an account save torrents
+to a library and keep watch positions; both move into the account on sign-in.
+It needs the Redis session store and Postgres. The start says `guest library: on`,
+or `guest library is off` with what is `missing`. Turning the flag off stops new
+saves only: what was saved still opens, lists, can be removed and moves on
+sign-in until it expires, 30 days after the last save or visit to `/lib`. Under
+`RESOURCE_LINKS_REQUIRE_SIGN_IN` a guest saves only what they may already open.
+Details: `docs/guest_library.md`.
 
 ### Links to torrent pages (`LINKS`)
 

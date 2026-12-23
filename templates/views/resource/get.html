@@ -491,7 +491,7 @@
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
-                        <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}
@@ -584,7 +584,7 @@
                             {{ if .Vault }}{{ template "resource/pledge_button" $ }}{{ end }}
                         </div>
                         {{- end }}
-                        <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
+                        <div id="library-button" class="contents" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
                             {{ template "library/button" (withContext $ .Resource) }}
                         </div>
                         {{ template "resource/torrent_magnet_split" (withContext $ .Resource) }}

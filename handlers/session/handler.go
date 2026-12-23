@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -151,4 +152,27 @@ func ID(c *gin.Context) string {
 		return s.ID
 	}
 	return ""
+}
+
+// keepAliveKey holds the UTC day of KeepAlive's last save.
+const keepAliveKey = "keep-alive-day"
+
+// KeepAlive saves the session again, at most once a UTC day. Its Redis key and
+// its cookie live 30 days from the last save, not from the last visit, and the
+// guest library is found by the session's id: without this a guest who keeps
+// coming back would lose the library with the cookie. Call it before the answer
+// is written and before any slow work of the request: it writes the whole
+// session back as read at the start of the request, so what another request
+// saved in between (its own adds, the return address after sign-in) is lost. A
+// failed save is logged.
+func KeepAlive(c *gin.Context) {
+	s := sessions.Default(c)
+	today := time.Now().UTC().Format(time.DateOnly)
+	if s.Get(keepAliveKey) == today {
+		return
+	}
+	s.Set(keepAliveKey, today)
+	if err := s.Save(); err != nil {
+		log.WithError(err).Warn("failed to keep the session alive")
+	}
 }

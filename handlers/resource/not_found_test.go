@@ -31,6 +31,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/template"
@@ -117,6 +118,13 @@ func newResourceRouterPics(t *testing.T, restAPI *httptest.Server, v *vault.Vaul
 // as the path-prefix middleware sets it) and a load queue, as serve.go does.
 func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vault, user *models.User, pg *cs.PG, en *enrich.Enricher, pics uploads.PictureEraser, flags ...string) *gin.Engine {
 	t.Helper()
+	return newResourceRouterGuest(t, restAPI, v, user, pg, en, pics, nil, flags...)
+}
+
+// newResourceRouterGuest is newResourceRouterFlags with the guest library
+// (nil: none), as serve.go hands it to the links.
+func newResourceRouterGuest(t *testing.T, restAPI *httptest.Server, v *vault.Vault, user *models.User, pg *cs.PG, en *enrich.Enricher, pics uploads.PictureEraser, guest *guestlib.Store, flags ...string) *gin.Engine {
+	t.Helper()
 	locales, err := filepath.Abs("../../locales")
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +143,8 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 			`[pledgeStatus={{ with .Data.VaultPledgeAddForm }}{{ .Status }}{{ end }}][stored={{ .Data.VaultStored }}]` +
 			`[state={{ with .Data.TorrentStatus }}{{ .State }}{{ end }}]` +
 			`[demo={{ with .Data.Demo }}{{ .Kind }}:{{ .Credit }}{{ end }}]` +
-			`[collect={{ with .Data.Resource.Collect }}{{ len .All }}/{{ len .In }}/{{ .ErrKey }}/{{ .Name }}/{{ .Open }}{{ end }}]{{ end }}`,
+			`[collect={{ with .Data.Resource.Collect }}{{ len .All }}/{{ len .In }}/{{ .ErrKey }}/{{ .Name }}/{{ .Open }}{{ end }}]` +
+			`{{ if .Data.Resource.InLibrary }}[inlibrary]{{ end }}{{ end }}`,
 		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][vault={{ .Data.VaultKept }}][target={{ .Data.Target }}]{{ end }}`,
 	}
 	for name, body := range files {
@@ -214,7 +223,9 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 		}
 		c.String(http.StatusOK, loc)
 	})
-	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil)
+	links := session.NewResourceLinks(c)
+	links.Guest = guest
+	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, links, common.DemoExamples(c), nil)
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

@@ -530,7 +530,11 @@ them), and the menu is the only way to see, rename or delete them.
   it, so `lib/demoMenu.js` closes it.
 - **The resource page** (`library/button`, owner's decision 2026-12-13,
   variant A: one button, no field or chips in the header card). Not in the
-  library: "Add to library", as before (an anonymous visitor: the sign-in).
+  library: "Add to library", as before (an anonymous visitor: a save to the
+  guest library, `docs/guest_library.md`, or the sign-in where that takes no
+  writes). The add form carries `_csrf` for a visitor without an account
+  only, so their plain POST works before the scripts do; a member's goes by
+  the header alone, which a stale tab has too.
   In it: "In library ▾", a `<details class="dropdown" data-demo-menu>`
   whose menu holds a row per collection of the viewer, ticked
   (`aria-pressed`) where the resource is, posting by id (`c`) to

@@ -173,6 +173,7 @@
     "auth.login.title": "Inloggen",
     "auth.login.subtitle": "Kies een methode om in te loggen op je account",
     "auth.login.libraryNote": "Autorisatie is vereist om toegang te krijgen tot je bibliotheek.",
+    "auth.login.libraryNoteNext": "Na het inloggen heb je je bibliotheek op al je apparaten.",
     "auth.login.stremioNote": "Autorisatie is vereist om toegang te krijgen tot Stremio addon.",
     "auth.login.vaultNote": "Autorisatie is vereist om torrents op te slaan in Vault.",
     "auth.login.discoverNote": "Autorisatie is vereist om Discover te gebruiken.",
@@ -2233,6 +2234,7 @@
     "vault.signInCard.feature1": "torrents lange tijd kunt opslaan,",
     "vault.signInCard.feature2": "inhoud kunt bekijken zonder te wachten op seeders,",
     "vault.signInCard.feature3": "benodigde torrents kunt steunen met punten,",
+    "vault.signInCard.feature3Next": "benodigde torrents beschikbaar kunt houden,",
     "vault.signInCard.feature4": "gegarandeerde toegang tot bestanden hebt.",
     "discover.allAddonsDown": "Addons niet beschikbaar",
     "discover.addonsPartialDown": "%v van %v addons niet beschikbaar",
@@ -2703,6 +2705,20 @@
     "library.collections.err.edge": "De naam van een collectie mag niet met een punt beginnen of op een punt of spatie eindigen.",
     "library.collections.err.limit": "Je hebt 100 collecties, het maximum. Verwijder er een om een nieuwe te maken.",
     "library.collections.err.taken": "Een andere collectie heeft al deze naam.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent staat alleen in deze browser",
+        "other": "{{.Count}} torrents staan alleen in deze browser"
+    },
+    "guestLibrary.banner.text": "Tot je inlogt, staat de bibliotheek in deze browser en kan die verdwijnen: op je andere apparaten staat die niet, en als je de browsergegevens wist, is die weg. Log in en de bibliotheek verhuist naar je account, inclusief de plek waar je gebleven was, en opent op elk apparaat.",
+    "guestLibrary.banner.compact": "Tot je inlogt, staat deze bibliotheek alleen in deze browser en kan die verdwijnen.",
+    "guestLibrary.merged": {
+        "one": "Klaar: {{.Count}} torrent uit deze browser staat nu in je account, inclusief de plek waar je gebleven was.",
+        "other": "Klaar: {{.Count}} torrents uit deze browser staan nu in je account, inclusief de plek waar je gebleven was."
+    },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent verhuist naar je account",
+        "other": "{{.Count}} torrents verhuizen naar je account"
+    },
     "toast.addedToCollection": "Aan collectie toegevoegd",
     "toast.removedFromCollection": "Uit collectie gehaald",
     "gift.announce.weeks": {

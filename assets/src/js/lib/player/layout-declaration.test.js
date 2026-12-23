@@ -10,7 +10,8 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM(`<!doctype html><body>
     <div id="progress" class="hidden"></div>
     <div id="turnstile-action" data-sitekey="k" data-label="checking"></div>
-    <main data-async-layout="L">
+    <div id="guest-library-merged" role="status"></div>
+    <main data-async-layout="L" data-async-update-guestmerged="G">
         <div id="log-1" data-async-layout="L"></div>
         <form class="stream-video" action="/stream-video" method="post" data-async-target="#log-1" data-async-push-state="false">
             <input type="hidden" name="resource-id" value="r"><input type="hidden" name="item-id" value="i">
@@ -33,7 +34,8 @@ const timers = new Set();
 globalThis.setTimeout = (fn, ms, ...a) => { const t = nodeSetTimeout(fn, ms, ...a); timers.add(t); return t; };
 globalThis.setInterval = (fn, ms, ...a) => { const t = nodeSetInterval(fn, ms, ...a); timers.add(t); return t; };
 const fetched = [];
-w.fetch = globalThis.fetch = async (url, opts) => { fetched.push({ url: String(url), opts }); return { ok: true, status: 200, url: 'https://webtor.io/x', text: async () => '' }; };
+let answer = '';
+w.fetch = globalThis.fetch = async (url, opts) => { fetched.push({ url: String(url), opts }); return { ok: true, status: 200, url: 'https://webtor.io/x', text: async () => answer }; };
 
 await import('../../app/layout.js');
 after(() => {
@@ -69,4 +71,37 @@ test('the layout closes an open menu on a click outside it', () => {
     w.document.body.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     assert.equal(d.open, false);
     d.remove();
+});
+
+// An ordinary sign-in ends in a click on a link to main (app/auth/
+// processAuth.js), and the answer to it is the one that moved the guest
+// library into the account. The strip saying so lives outside main, so the
+// layout swaps it in from that answer, its script counts it once, and the next
+// navigation takes it away.
+test('the strip of a merged guest library comes with the answer that merged it and goes with the next', async () => {
+    const slot = w.document.getElementById('guest-library-merged');
+    const main = w.document.querySelector('main');
+    const strip = (n) => `<div data-umami-impression="guest-library-merged" data-umami-impression-n="${n}"><p>Done: ${n}</p><script src="/assets/guest_library.js?1"></script></div>`;
+    const go = async (guestmerged) => {
+        answer = `<template data-async-fragment="main"><a href="/lib/" data-async-target="main">next</a></template><template data-async-fragment="guestmerged">${guestmerged}</template>`;
+        main.querySelector('a').click();
+        await new Promise((r) => setTimeout(r, 20));
+        assert.equal(fetched.at(-1).opts.headers['X-Update-guestmerged'], 'G', 'main asks for the strip');
+    };
+    const calls = [];
+    w.umami = { track: (name, props) => calls.push([name, props]) };
+
+    await go(strip(3));
+    assert.equal(slot.textContent, 'Done: 3');
+    // jsdom loads no scripts: this is the swapped-in one running.
+    Object.defineProperty(w.document, 'currentScript', { value: slot.querySelector('script'), configurable: true });
+    await import('../../app/guest_library.js');
+    assert.deepEqual(calls, [['guest-library-merged', { n: '3' }]]);
+
+    await go('');
+    assert.equal(slot.innerHTML, '');
+    // The script is on the page by now (the guest's banner on /lib loads the
+    // same one): the next strip is counted all the same, once.
+    await go(strip(2));
+    assert.deepEqual(calls.slice(1), [['guest-library-merged', { n: '2' }]]);
 });

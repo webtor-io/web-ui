@@ -202,6 +202,7 @@
     "auth.login.title": "Sign In",
     "auth.login.subtitle": "Choose a method to access your account",
     "auth.login.libraryNote": "Authorization is required to access your library.",
+    "auth.login.libraryNoteNext": "After you sign in, your library is on all your devices.",
     "auth.login.stremioNote": "Authorization is required to access Stremio addon.",
     "auth.login.vaultNote": "Authorization is required to save torrents to Vault.",
     "auth.login.discoverNote": "Authorization is required to access Discover.",
@@ -2429,10 +2430,11 @@
     "error.subscriptionNotEligible": "There is nothing to wait for here — this season has finished airing.",
     "error.subscriptionNoSources": "Add a Stremio addon or an indexer first — subscriptions search your own sources.",
     "vault.signInCard.intro": "Vault is a storage system in Webtor that allows you to:",
-    "@vault.signInCard.intro": "Lead-in line shown above the 4-bullet feature list. Used in two places: (1) the dedicated /instructions/vault explainer page, (2) the contextual info card on /login when ?from=vault. Single source of truth — update both consumers if the copy changes.",
+    "@vault.signInCard.intro": "Lead-in line shown above the 4-bullet feature list. Used in two places: (1) the dedicated /instructions/vault explainer page, (2) the contextual info card on /login when ?from=vault. The login card takes its third bullet from feature3Next, the explainer page from feature3; the rest is shared, so check both if the copy changes.",
     "vault.signInCard.feature1": "save torrents for a long time,",
     "vault.signInCard.feature2": "watch content without waiting for seeders,",
     "vault.signInCard.feature3": "support needed torrents with points,",
+    "vault.signInCard.feature3Next": "keep the torrents you need available,",
     "vault.signInCard.feature4": "have guaranteed access to files.",
     "discover.allAddonsDown": "Addons unavailable",
     "discover.addonsPartialDown": "%v of %v addons unavailable",
@@ -2988,6 +2990,24 @@
     "@library.collections.err.limit": "Why a new collection is refused: the user has the most there can be, 100 (models.CollectionLimit)",
     "library.collections.err.limit": "You have 100 collections, the most there can be. Delete one to create another.",
     "library.collections.err.taken": "Another collection already has this name.",
+    "@guestLibrary.banner.title": "Title of the banner on the library page of a visitor without an account. Count = torrents saved in this browser. \"Browser\" means this browser on this device.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent is only in this browser",
+        "other": "{{.Count}} torrents are only in this browser"
+    },
+    "@guestLibrary.banner.text": "\"Where you stopped watching\" = saved playback positions.",
+    "guestLibrary.banner.text": "Until you sign in, the library lives in this browser and can disappear: your other devices don't have it, and clearing the browser erases it. Sign in and it moves to your account, along with where you stopped watching, and opens on any device.",
+    "guestLibrary.banner.compact": "Until you sign in, this library lives only in this browser and can disappear.",
+    "@guestLibrary.merged": "Shown once right after sign-in: the torrents saved before signing in are now in the account.",
+    "guestLibrary.merged": {
+        "one": "Done: {{.Count}} torrent from this browser is now in your account, along with where you stopped watching.",
+        "other": "Done: {{.Count}} torrents from this browser are now in your account, along with where you stopped watching."
+    },
+    "@guestLibrary.signInMoves": "On the sign-in page opened from the library of a visitor without an account. Count = torrents saved in this browser; after sign-in they move to the account.",
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent will move to your account",
+        "other": "{{.Count}} torrents will move to your account"
+    },
     "@toast.addedToCollection": "Success toast after library.collections.toCollection. Short, like toast.addedToLibrary; no full stop at the end",
     "@toast.removedFromCollection": "Success toast after a collection is unticked in library.inLibrary's menu or after library.collections.removeFromCollection. Short, like toast.addedToCollection; no full stop at the end",
     "toast.addedToCollection": "Added to collection",

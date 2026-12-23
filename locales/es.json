@@ -173,6 +173,7 @@
     "auth.login.title": "Iniciar sesión",
     "auth.login.subtitle": "Elige un método para acceder a tu cuenta",
     "auth.login.libraryNote": "Se requiere autorización para acceder a tu biblioteca.",
+    "auth.login.libraryNoteNext": "Cuando inicies sesión, tendrás tu biblioteca en todos tus dispositivos.",
     "auth.login.stremioNote": "Se requiere autorización para acceder al addon de Stremio.",
     "auth.login.vaultNote": "Se requiere autorización para guardar torrents en Vault.",
     "auth.login.discoverNote": "Se requiere autorización para acceder a Discover.",
@@ -2233,6 +2234,7 @@
     "vault.signInCard.feature1": "guardar torrents por largo tiempo,",
     "vault.signInCard.feature2": "ver contenido sin esperar seeders,",
     "vault.signInCard.feature3": "apoyar torrents necesarios con puntos,",
+    "vault.signInCard.feature3Next": "mantener disponibles los torrents que necesitas,",
     "vault.signInCard.feature4": "tener acceso garantizado a archivos.",
     "discover.allAddonsDown": "Addons no disponibles",
     "discover.addonsPartialDown": "%v de %v addons no disponibles",
@@ -2705,6 +2707,23 @@
     "library.collections.err.edge": "El nombre de una colección no puede empezar por un punto ni terminar en un punto o un espacio.",
     "library.collections.err.limit": "Ya tienes 100 colecciones, el máximo. Elimina una para crear otra.",
     "library.collections.err.taken": "Otra colección ya tiene este nombre.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} torrent solo está en este navegador",
+        "many": "{{.Count}} torrents solo están en este navegador",
+        "other": "{{.Count}} torrents solo están en este navegador"
+    },
+    "guestLibrary.banner.text": "Hasta que inicies sesión, la biblioteca se guarda en este navegador y puede perderse: tus otros dispositivos no la tienen y, si borras los datos del navegador, desaparece. Inicia sesión y pasará a tu cuenta, junto con el punto donde lo dejaste, y se abrirá en cualquier dispositivo.",
+    "guestLibrary.banner.compact": "Hasta que inicies sesión, esta biblioteca solo está en este navegador y puede perderse.",
+    "guestLibrary.merged": {
+        "one": "Listo: {{.Count}} torrent de este navegador ya está en tu cuenta, junto con el punto donde lo dejaste.",
+        "many": "Listo: {{.Count}} torrents de este navegador ya están en tu cuenta, junto con el punto donde lo dejaste.",
+        "other": "Listo: {{.Count}} torrents de este navegador ya están en tu cuenta, junto con el punto donde lo dejaste."
+    },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} torrent pasará a tu cuenta",
+        "many": "{{.Count}} torrents pasarán a tu cuenta",
+        "other": "{{.Count}} torrents pasarán a tu cuenta"
+    },
     "toast.addedToCollection": "Añadido a la colección",
     "toast.removedFromCollection": "Quitado de la colección",
     "gift.announce.weeks": {

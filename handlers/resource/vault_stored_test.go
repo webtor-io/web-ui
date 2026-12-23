@@ -184,6 +184,36 @@ func vaultButtonTpl(t *testing.T) *template.Template {
 	return tpl
 }
 
+// Signing in from the Vault button, or the status hint's Vault link, comes back
+// with the pledge form open; the control group keeps the link to the page alone.
+func TestVaultSignInOpensTheForm(t *testing.T) {
+	const form = `href="/ru/login?from=vault&amp;return-url=%2Fru%2F` + intentHash + `%3Fpledge-form%3Dtrue"`
+	const page = `href="/ru/login?from=vault&return-url=%2fru%2f` + intentHash + `"`
+	button, status := vaultButtonTpl(t), txTemplates(t)
+	var missing *statusview.View
+	for _, st := range txStates(t) {
+		if st.Design == "missing_idle" {
+			missing = st.Status.View
+		}
+	}
+	for arm, want := range map[string]string{"": form, "treatment": form, "control": page} {
+		ctx := &w.Context{Lang: "ru", Path: "/" + intentHash, User: &auth.User{}, Vault: true, Arm: arm, Data: &GetData{}}
+		var b bytes.Buffer
+		if err := button.ExecuteTemplate(&b, "vault/button", &w.CtxData{Ctx: ctx, Data: &VaultButton{}}); err != nil {
+			t.Fatal(err)
+		}
+		if tag := eventTag(t, b.String(), "vault-clicked-anonymous"); !strings.Contains(tag, want) {
+			t.Errorf("button, arm %q: %s", arm, tag)
+		}
+		hint := txPage()
+		hint.Arm = arm
+		html := txBlock(txRender(t, status, "resource/status", (&w.Helper{}).WithContext(hint, missing)))
+		if tag := eventTag(t, html, "vault-clicked-anonymous"); !strings.Contains(tag, want) {
+			t.Errorf("status link, arm %q: %s", arm, tag)
+		}
+	}
+}
+
 // eventTag is the opening tag of the element that sends event.
 func eventTag(t *testing.T, html, event string) string {
 	t.Helper()

@@ -1,6 +1,8 @@
 package session
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -11,6 +13,7 @@ import (
 
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/guestlib"
 )
 
 // resourcesKey holds the infohashes this browser session added itself (the
@@ -54,6 +57,10 @@ type ResourceLinks struct {
 	// DemoHash is DEMO_MAGNET's infohash, open to anyone: the home page's
 	// demo is for visitors without an account. "" exempts nothing.
 	DemoHash string
+	// Guest is the guest library; nil without the Redis session store. What a
+	// guest saved opens even with writes to the library turned off: never ask
+	// Writes here.
+	Guest *guestlib.Store
 }
 
 // The reason a refusal is logged with (LogRefusal): the flag behind it.
@@ -84,7 +91,7 @@ func NewResourceLinks(c *cli.Context) ResourceLinks {
 
 // LogRefusal records one refusal by MayOpen or MayFollowMagnet, the way other
 // refusals are counted ("user error shown"): why (reason: the flag), where
-// (surface: page, action, magnet, ext) and what was answered (status).
+// (surface: page, action, magnet, ext, library) and what was answered (status).
 // Nothing of the resource or the magnet.
 func LogRefusal(reason, surface string, status int) {
 	log.WithField("err_key", "error.unauthorized").
@@ -96,7 +103,8 @@ func LogRefusal(reason, surface string, status int) {
 
 // MayOpen answers whether this visitor may open the resource id and act on
 // it: with RESOURCE_LINKS_REQUIRE_SIGN_IN on, anyone signed in, anyone for
-// the demo torrent, and an anonymous visitor who added it in this session.
+// the demo torrent, and an anonymous visitor who added it in this session or
+// has it in their guest library.
 func (l ResourceLinks) MayOpen(c *gin.Context, id string) bool {
 	return !l.RequireSignIn || l.exempt(c, id)
 }
@@ -108,9 +116,27 @@ func (l ResourceLinks) MayFollowMagnet(c *gin.Context, hash string) bool {
 	return !l.MagnetRequireSignIn || l.exempt(c, hash)
 }
 
-// exempt: the demo torrent, anyone signed in, and the session's own add.
+// exempt: the demo torrent, anyone signed in, the session's own add and the
+// guest library. Redis is asked last, only when nothing else let them in.
 func (l ResourceLinks) exempt(c *gin.Context, id string) bool {
 	return (l.DemoHash != "" && strings.EqualFold(id, l.DemoHash)) ||
 		auth.GetUserFromContext(c).HasAuth() ||
-		AddedResource(c, id)
+		AddedResource(c, id) ||
+		l.GuestSaved(c, id)
+}
+
+// GuestSaved: this session's guest library holds id, in any case of its
+// letters: rest-api lower-cases it, so a page opens by an upper-case URL too. A
+// failed read is no, logged unless the visitor left (services/web clientGone,
+// out of reach from here: that package imports this one).
+func (l ResourceLinks) GuestSaved(c *gin.Context, id string) bool {
+	ctx := c.Request.Context()
+	ok, err := l.Guest.Has(ctx, ID(c), strings.ToLower(id))
+	if err != nil {
+		if ctx.Err() == nil || !errors.Is(err, context.Canceled) {
+			log.WithError(err).Warn("guest library read failed")
+		}
+		return false
+	}
+	return ok
 }

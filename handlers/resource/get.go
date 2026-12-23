@@ -677,6 +677,11 @@ func (s *Handler) get(c *gin.Context) {
 	if d.Resource.Private {
 		noStoreNoIndex(c)
 	}
+	// A guest's library is in Redis, not in the database. A failed read is
+	// "not saved", never an error page.
+	if !args.User.HasAuth() {
+		d.Resource.InLibrary = s.links.GuestSaved(c, d.Resource.ID)
+	}
 	d.Demo = sv.DemoOf(s.demos, args.ID)
 
 	s.addTitleText(ctx, d, args.User, i18n.GetLang(c))

@@ -14,6 +14,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/handlers/library/shared"
+	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -191,6 +192,11 @@ func (s *Handler) bindIndexArgs(c *gin.Context) (args *shared.IndexArgs) {
 func (s *Handler) index(c *gin.Context) {
 	u := auth.GetUserFromContext(c)
 	if !u.HasAuth() {
+		// A read: GUEST_LIBRARY is not asked (guestIndex).
+		if sid := session.ID(c); s.links.Guest != nil && sid != "" {
+			s.guestIndex(c, sid)
+			return
+		}
 		// Back to the same view after sign-in; the login page shows the
 		// library card.
 		web.RedirectToSignIn(c, "library")

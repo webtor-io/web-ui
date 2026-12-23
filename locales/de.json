@@ -173,6 +173,7 @@
     "auth.login.title": "Anmelden",
     "auth.login.subtitle": "Wählen Sie eine Methode für den Zugang zu Ihrem Konto",
     "auth.login.libraryNote": "Anmeldung erforderlich, um auf Ihre Bibliothek zuzugreifen.",
+    "auth.login.libraryNoteNext": "Nach der Anmeldung hast du deine Bibliothek auf all deinen Geräten.",
     "auth.login.stremioNote": "Anmeldung erforderlich, um auf das Stremio-Addon zuzugreifen.",
     "auth.login.vaultNote": "Anmeldung erforderlich, um Torrents im Vault zu speichern.",
     "auth.login.discoverNote": "Anmeldung erforderlich, um auf Discover zuzugreifen.",
@@ -2233,6 +2234,7 @@
     "vault.signInCard.feature1": "Torrents langfristig speichern,",
     "vault.signInCard.feature2": "Inhalte ohne Warten auf Seeder ansehen,",
     "vault.signInCard.feature3": "benötigte Torrents mit Punkten unterstützen,",
+    "vault.signInCard.feature3Next": "benötigte Torrents verfügbar halten,",
     "vault.signInCard.feature4": "garantierten Zugriff auf Dateien haben.",
     "discover.allAddonsDown": "Addons nicht verfügbar",
     "discover.addonsPartialDown": "%v von %v Addons nicht verfügbar",
@@ -2703,6 +2705,20 @@
     "library.collections.err.edge": "Der Name einer Sammlung darf nicht mit einem Punkt beginnen und nicht mit einem Punkt oder Leerzeichen enden.",
     "library.collections.err.limit": "Du hast 100 Sammlungen, mehr geht nicht. Lösche eine, um eine neue anzulegen.",
     "library.collections.err.taken": "Eine andere Sammlung heißt schon so.",
+    "guestLibrary.banner.title": {
+        "one": "{{.Count}} Torrent liegt nur in diesem Browser",
+        "other": "{{.Count}} Torrents liegen nur in diesem Browser"
+    },
+    "guestLibrary.banner.text": "Bis du dich anmeldest, liegt die Bibliothek in diesem Browser und kann verloren gehen: Deine anderen Geräte haben sie nicht, und wenn du die Browserdaten löschst, ist sie weg. Melde dich an – dann zieht sie in dein Konto um, samt der Stelle, an der du aufgehört hast, und lässt sich auf jedem Gerät öffnen.",
+    "guestLibrary.banner.compact": "Bis du dich anmeldest, liegt diese Bibliothek nur in diesem Browser und kann verloren gehen.",
+    "guestLibrary.merged": {
+        "one": "Fertig: {{.Count}} Torrent aus diesem Browser ist jetzt in deinem Konto – samt der Stelle, an der du aufgehört hast.",
+        "other": "Fertig: {{.Count}} Torrents aus diesem Browser sind jetzt in deinem Konto – samt der Stelle, an der du aufgehört hast."
+    },
+    "guestLibrary.signInMoves": {
+        "one": "{{.Count}} Torrent zieht in dein Konto um",
+        "other": "{{.Count}} Torrents ziehen in dein Konto um"
+    },
     "toast.addedToCollection": "Zur Sammlung hinzugefügt",
     "toast.removedFromCollection": "Aus der Sammlung entfernt",
     "gift.announce.weeks": {
