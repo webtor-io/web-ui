@@ -102,6 +102,9 @@ func TestAfterDownloadCard(t *testing.T) {
 			t.Errorf("%s: actions %v, want %v", name, got, actions)
 		}
 		hasNot(name, card, text("onboarding.whatsNext"))
+		// The live region: empty, and before the card, whose hidden would hide it.
+		said, _, _ := strings.Cut(card, `<div id="next-step-download"`)
+		has(name, said, `<p class="sr-only" role="status" data-next-step-announce></p>`)
 	}
 	signInLink := func(name, card string) {
 		t.Helper()
@@ -150,7 +153,7 @@ func TestAfterDownloadCard(t *testing.T) {
 	has("control", tag("control", card, `<div id="next-step-download"[^>]*>`), ` hidden`)
 	has("control", card, `data-step="save"`, `data-umami-impression="next-step-shown"`, `data-umami-impression-step="save"`,
 		`data-umami-impression-surface="download"`, `data-umami-impression-arm="control"`, `data-impression-scope="visit"`)
-	hasNot("control", card, "data-hint", "data-dismiss-key", "/lib/add", "data-umami-event", "<a ", "<button", "<form",
+	hasNot("control", card, "data-hint", "data-dismiss-key", "/lib/add", "data-umami-event", "<a ", "<button", "<form", "<p",
 		text("nextStep.download.title"), text("onboarding.whatsNext"))
 
 	page, card = render(member, nextstep.ArmTreatment, nil)

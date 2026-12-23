@@ -521,6 +521,33 @@ control group"). Impressions of the two groups cannot be compared by it: in
 treatment accounts of any age see the checklist, in control only new ones.
 The steps' own events are listed in `docs/onboarding.md`.
 
+### Next steps
+
+The card after a download (`docs/next_steps.md`, "After a download").
+
+| event | props | when |
+|---|---|---|
+| `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
+| `next-step-click` | `step`, `surface`, `arm`, `action` (`save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
+| `next-step-done` | `step` = `save`, `surface` = `download`, `arm` | the page's torrent got into the library while the card stood on its save step (treatment only) |
+
+`surface` is `download`. `step` is `save`, `sign-in` or `stremio`. Only the main
+step has an impression: the quiet links under it send a click with their own
+`step` and nothing when shown.
+
+`next-step-done` is about the library and not about the card's button: a save
+with the page's own "Add to library" while the card is up counts too. A save
+with the card's button sends `next-step-click` with `action` = `save` and
+neither `add-to-library` nor `add-to-library-anonymous`, so those two alone
+undercount the saves of the treatment arm. After either one the library button
+of a member with collections may open its menu by itself: that is not a click.
+
+The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
+and `next-step-shown` does not compare the arms: control sends it for the main
+step at any download, treatment only where the card did come up (not once it was
+closed for good, nor when the torrent was saved after the page was drawn), and
+once more when a guest's save moves the card on to `sign-in`.
+
 ### Denominators
 
 Left out of the denominators of retention metrics:
@@ -639,7 +666,7 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 | Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent with the layout's identify on every full page load, kept by the upsert |
 | log line `trial shortlink` | `nx_bucket` |
 | `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
-| a "what next" surface in the browser | `window._nxArm`. `onboarding-shown`, `-hide` and `-show` carry `arm` ("Onboarding checklist"); other events do not |
+| events of a "what next" surface | the property `arm`: `onboarding-shown`, `-hide` and `-show` ("Onboarding checklist"), `next-step-shown`, `-click` and `-done` ("Next steps"). In the browser it is `window._nxArm` |
 
 **How to branch.** The arm of a request is in its context, never recomputed.
 
@@ -663,6 +690,7 @@ The branching so far:
 | Guest library writes: "Add to library" without an account, playback positions, the banner on `/lib` (`docs/guest_library.md`; only where writes are on: `GUEST_LIBRARY`, sessions in Redis, Postgres) | a guest saves and resumes | as with writes off: "Add to library" is a sign-in link, `POST /lib/add` answers 403, no position is written, no banner. What was saved earlier is read, removed and merged as in treatment |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
+| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: an empty marker that sends `next-step-shown` |
 
 **Analysis.** The main metric is by the bucket from session data (intention to
 treat), not by the `arm` of the events: a browser's group is `nx_bucket` below

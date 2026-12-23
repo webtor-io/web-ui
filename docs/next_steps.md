@@ -107,3 +107,50 @@ nothing: `data-hint-hidden` marks a block that was not seen.
 With `ONE_HINT=false`, and always in control, `window._oneHint` is not `true`:
 `settleHints` does nothing, and `offerHint` shows the candidate unless it was
 closed or has left the page, counts it and answers `true`. The markup stays.
+
+## After a download
+
+With `NEXT_STEP_DOWNLOAD` the resource page carries a hidden card above the file
+card (`templates/partials/next_step/download.html`). A click on the download link
+(`a[data-transfer-download]`, in the dialog a finished job fills) shows it
+(`lib/nextStep.js`). The click itself is never held or cancelled.
+
+**What it offers** is decided on the server, by `Next` (`docs/onboarding.md`,
+«Правила `Next`»): one main step and at most two quiet links under it. Without a
+main step there is no card.
+
+| main step | who | shown at a download, unless closed before |
+|---|---|---|
+| `save` | anyone whose library does not have the page's torrent | only while the library button still has its "add" form: it may have been used since the page was drawn |
+| `sign-in` | a guest with nothing to save here | always |
+| `stremio` | a paying member who has not connected it, with nothing to save | always |
+
+**Two steps for a guest.** Once the save went through, the card moves on to
+`sign-in`; a member's card closes. "Went through" means that the library button
+has its "remove" form (`lib/libraryAdd.js`). The "add" form being gone proves
+nothing: a refused save empties the button. After a failure the card stays on
+`save`, and its button works again. The page's own library button moves the card
+on just the same. For a member with collections the library button's menu may
+open by itself after a save from the card, as it does after "Add to library".
+
+**The card's form answers into `#library-button`**, like the button's own. A
+redraw of `main` would stop a playing video and make the status block forget that
+a download is running.
+
+**Closing is for good**, per step and place: "Not now" and "Later" write
+`next-step-download-<step>-dismissed` to `localStorage`. A guest's second step has
+a key of its own, so "Later" does not take away the next offer to save, and a
+guest who has said it sees the card close after the save. Where storage is
+blocked, the card stays closed until the next download.
+
+**On screen.** The card may stand above what the person sees, so it is brought
+into view, unless it is there already. The focus stays where it was; the step's
+title is said by a live region next to the card (`[data-next-step-announce]`,
+there and empty from the start), half a second later, when the download dialog
+has closed.
+
+**In control** there is no card. `Next` is asked all the same, and the page
+carries an empty marker with the main step's name; a download only counts it, as
+`next-step-shown`. Decided by the same code, the marker says in how many visits,
+and with which step, the card would have had its chance. The events are in
+`docs/analytics.md`, "Next steps".
