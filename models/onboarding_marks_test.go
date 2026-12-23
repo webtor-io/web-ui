@@ -155,6 +155,18 @@ func TestPaidTierReopensTheChecklist(t *testing.T) {
 	if reloadUser(t, db, b.UserID).OnboardingDoneAt == nil {
 		t.Error("NULL to free clears the mark")
 	}
+	// "" is free as well, and is stored as NULL.
+	setTier(b, "")
+	if reloadUser(t, db, b.UserID).OnboardingDoneAt == nil {
+		t.Error("free to an empty tier clears the mark")
+	}
+	var null bool
+	if _, err := db.QueryOne(pg.Scan(&null), `SELECT tier IS NULL FROM "user" WHERE user_id = ?`, b.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if !null {
+		t.Error("an empty tier is not stored as NULL")
+	}
 	c := reloadUser(t, db, createTestUser(t, db, "null@example.com"))
 	mark(c.UserID)
 	setTier(c, "silver")
