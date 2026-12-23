@@ -301,6 +301,18 @@ type MediaProbe struct {
 	} `json:"streams"`
 }
 
+// DurationSec is the file's length in seconds, 0 when the probe does not say.
+func (mp *MediaProbe) DurationSec() float64 {
+	if mp == nil {
+		return 0
+	}
+	d, err := strconv.ParseFloat(mp.Format.Duration, 64)
+	if err != nil || d <= 0 {
+		return 0
+	}
+	return d
+}
+
 type Claims struct {
 	jwt.RegisteredClaims
 	Rate          string `json:"rate,omitempty"`
@@ -1238,6 +1250,29 @@ func (s *Api) GetOpenSubtitles(ctx context.Context, u string) ([]OpenSubtitleTra
 		})
 	}
 	return subs, nil
+}
+
+// DownloadURL is a file's `download` export: the raw bytes, which is also the
+// most reliable source for ffmpeg and ffprobe.
+func (s *Api) DownloadURL(ctx context.Context, c *Claims, resourceID, itemID string) (string, error) {
+	resp, err := s.ExportResourceContent(ctx, c, resourceID, itemID, "")
+	if err != nil {
+		return "", err
+	}
+	dl, ok := resp.ExportItems["download"]
+	if !ok || dl.URL == "" {
+		return "", errors.New("no download export item")
+	}
+	return dl.URL, nil
+}
+
+// ContentProbeURL puts the ~cp suffix between a download URL's path and
+// query: THP's content-prober chain answers it, GetMediaProbe reads it.
+func ContentProbeURL(downloadURL string) string {
+	if i := strings.IndexByte(downloadURL, '?'); i >= 0 {
+		return downloadURL[:i] + "~cp" + downloadURL[i:]
+	}
+	return downloadURL + "~cp"
 }
 
 func (s *Api) GetMediaProbe(ctx context.Context, u string) (*MediaProbe, error) {

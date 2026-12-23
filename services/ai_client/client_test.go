@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -220,6 +221,24 @@ func TestCallTool(t *testing.T) {
 					t.Fatalf("response = %+v", resp)
 				}
 			})
+		}
+	}
+}
+
+// A model answers in the order of the schema: raw properties keep theirs, a
+// map would come out sorted.
+func TestCallToolPropertyOrder(t *testing.T) {
+	const properties = `{"works":{"type":"array","items":{"b":1,"a":2}},"skip":{"type":"string"}}`
+	for _, provider := range []Provider{Anthropic, OpenAI} {
+		var body []byte
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, _ = io.ReadAll(r.Body)
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		_, _ = testClient(provider, server.URL).CallTool(context.Background(), testRequest(), Tool{Name: "report", Properties: json.RawMessage(properties)})
+		server.Close()
+		if !strings.Contains(string(body), properties) {
+			t.Errorf("%s: sent %s", provider, body)
 		}
 	}
 }

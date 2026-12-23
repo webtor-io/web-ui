@@ -60,8 +60,11 @@ type TMDB struct {
 	refresher *locRefresher
 }
 
+// tmdbName is the TMDB mapper's name; matchCase.sure reads it.
+const tmdbName = "TMDB"
+
 func (s *TMDB) GetName() string {
-	return "TMDB"
+	return tmdbName
 }
 
 func NewTMDB(pg *cs.PG, api *tmdb.Api) *TMDB {

@@ -10,6 +10,10 @@ For some releases every mapper misses. The most common causes:
 
 The AI enrichment fallback asks the configured AI provider (Anthropic or OpenAI) to **normalize** the parsed title — translate Latin transliterations back to the native script, suggest the canonical English title, expand abbreviations — and re-runs the same TMDB/OMDB/KPU mappers against each candidate. The model does **not** identify the IMDB id directly: that would force it to recall facts past its training cutoff (newer films wouldn't be known). Pattern-recognising "Mednyy kit" as Russian transliteration of "Медный кит" is on-the-other-hand cutoff-free.
 
+The same provider has a second, shorter job: the **judge** says whether an entry the mappers found is the work in the file, before the row is linked to it. See [The judge](#the-judge). And a third: in a pack of films it reads the whole file list and names the films the file names alone do not tell. See [A pack as a whole](#a-pack-as-a-whole).
+
+The last check needs no AI: a film whose runtime is not the length of the video file loses its link. See [The length check](#the-length-check).
+
 ## Pipeline
 
 ```
@@ -20,7 +24,7 @@ mapMetadata(title, year, ct, filePath)
   → OMDB.Map      (parsed title + year)           ── hit ─→ done   ← errors logged + skipped
   → KPU.Map       (parsed title + year)           ── hit ─→ done
   → path titles (each folder's title) through the same mappers  ── hit ─→ done
-  → tryAIFallback(pathHint, parsed title, year, ct)
+  → tryAIFallback(pathHint, parsed title, year, ct)       ← not in a pack read as a whole (analysePack)
         → upload or private torrent ─→ nil (no AI call, no cache read or write)
         → AIResolver.SuggestCandidates → []TitleCandidate{title, year, language}
         → for each candidate:
@@ -28,6 +32,35 @@ mapMetadata(title, year, ct, filePath)
                   candVC = {Title: cand.Title, Year: cand.Year}
                   m.Map(candVC) ── hit ─→ tryUpgrade ─→ done
         → all missed → nil
+
+link(row, entry)                      every row mapMetadata found an entry for
+  → refused by the length check earlier ─→ no link, sure or not, --force or not
+  → sure match, or no AI resolver ─→ link written
+  → verdict stored, no --force ── right ─→ link written
+                               ── wrong / unsure ─→ no link
+  → upload or private torrent ─→ link written (a stored verdict decides)
+  → queued
+
+judgeLinks                            once all rows are mapped, 8 calls at a time
+  → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
+                         ── wrong / unsure ─→ verdict stored, no link
+                         ── call failed ─→ link written, no verdict (a stored one decides)
+  → Enrich returns when all, analysePack too, are settled or after 3 s, the rest goes on in the background
+
+analysePack                           a public pack of films, 30% of its files with film signs, some row still without a link
+  → answer stored, no --force ─→ used without a call
+  → AIResolver.AnalysePack(file list) ── answer ─→ stored
+                                      ── call failed ─→ nothing stored, nothing linked (a stored one is used)
+  → each such row in a film of the answer: name in the files, original title, title through the same mappers
+        → hit ─→ link, as every weak match: a stored verdict or the judge, within the same 64 calls
+        → miss, or the entry refused ─→ the next title
+
+probeLinks                            web server only, once both are done: files of the weak links written
+  → content-prober's length of each, 8 files at most ─→ CheckDuration's rule
+
+CheckDuration                         a file is played and content-prober told its length
+  → the length fits the linked film's runtime, or either is unknown ─→ nothing
+  → it does not ─→ verdict stored (model "duration"), link removed
 ```
 
 For series, `pathHint` is the torrent's **root folder** (first non-empty segment of the representative episode path) rather than the per-episode filename. A pack named `Show.Name.S13.Complete/01 - first joke.mkv` would otherwise hand Claude `01 - first joke` as both `parsed_title` (via the parser overwriting Title with the last path segment) and `pathHint`. Stripping back to `Show.Name.S13.Complete` keeps the series-title signal alive even when individual episode filenames are bare numbered indexes.
@@ -41,7 +74,7 @@ Two local rules decide, before any request, whether a row of a torrent is search
 
 Measured on 1,057 labelled prod links of all types, weighted: precision 89.1% before, 95.7% with both rules, 94% of the right links kept (before the `.ts` exception, not measured on its own). The 204 links whose playback duration is known agree: the cut ones matched the film's runtime 2 times of 12.
 
-A hint is not subject to either rule: the visitor named the work. It is not stored, so on a refused torrent its link lasts until the first refresh without a hint (a visit a day or more later): that run replaces the rows and has nothing to search. A refused row is an ordinary miss: it stays without metadata, the resource ends `Done`, and one Info line per resource (`no title search: …`) says why. Known cost: a dated release of a daily show (`<Show> 2026-03-01 …`) is refused with the dated clips, and so is a `numberSiblings` pack (`<Show> NN <episode title>`, below) with no other sign: its episodes come from the pack, not from a segment. Links stored before the rules go when their resource is enriched again.
+A hint is not subject to either rule: the visitor named the work. It is not stored, so on a refused torrent its link lasts until the first refresh without a hint (a visit a day or more later): that run replaces the rows and has nothing to search. A refused row is an ordinary miss: it stays without metadata, the resource ends `Done`, and one Info line per resource (`no title search: …`) says why. In a pack of films a row without film signs can still be found by the [pack analysis](#a-pack-as-a-whole), which reads its file among the others. Known cost: a dated release of a daily show (`<Show> 2026-03-01 …`) is refused with the dated clips, and so is a `numberSiblings` pack (`<Show> NN <episode title>`, below) with no other sign: its episodes come from the pack, not from a segment. Links stored before the rules go when their resource is enriched again.
 
 ## Weak-title and fuzzy-match guards
 
@@ -117,7 +150,7 @@ Estimated scope (2026-06-20): ~9 964 movie matches + ~377 series matches (≈3.4
 
 The owner's rule for matching (2026-12-22): cut false matches as far as possible; the AI fallback picks up the rest at the end. Before it, about 30 % of the live movie and series links were false (a 1/64 prod slice ×64: ~232k false, ~549k legit).
 
-Six rules follow from a measurement on that slice. Five of them are precision rules in `title_match.go` (`precisionRules`), judged in `searchAllMappers` after `IsRejectableMatch` on every mapper's match. They judge a torrent file's search keys only: its own title, and the keys it borrows, a folder title from `path_titles` and an AI candidate (fresh or locked). A rejected match is a miss for that mapper: the chain goes on to OMDB and Kinopoisk, then to the next key and the AI fallback, as for any miss. A key whose match a rule refused ends as a miss even when a later mapper fails: without the refusal that match returned and the later mappers were not asked, and a mapper error on a file's own key puts the whole resource in Error (OMDB reports a spent quota as an error; a pack lost the matches of its other films). A real all-miss still surfaces the error for `--force-error`. Each rejection logs `rejected a match by a precision rule` with `rule=<id>`, `mapper`, `title` and `resolved_id`, so Loki can count them per rule. `LookupByTitleYear` (LLM recommendation titles, `services/recommendations`) passes no key and is not judged: a recommended `<Saga>: <Part>` against the catalogue's `<Saga>: <Part> Part One` would fall to E, and the rules are not measured there (`TestLookupByTitleYear_NoPrecisionRules`). The sixth, H, sits in `enrichMediaInfo`.
+Six rules follow from a measurement on that slice. Five of them are precision rules in `title_match.go` (`precisionRules`), judged in `searchAllMappers` after `IsRejectableMatch` on every mapper's match. They judge a torrent file's search keys only: its own title, and the keys it borrows, a folder title from `path_titles` and an AI candidate (fresh or locked, or a title from the pack analysis). A rejected match is a miss for that mapper: the chain goes on to OMDB and Kinopoisk, then to the next key and the AI fallback, as for any miss. A key whose match a rule refused ends as a miss even when a later mapper fails: without the refusal that match returned and the later mappers were not asked, and a mapper error on a file's own key puts the whole resource in Error (OMDB reports a spent quota as an error; a pack lost the matches of its other films). A real all-miss still surfaces the error for `--force-error`, except in [a pack read as a whole](#a-pack-as-a-whole). Each rejection logs `rejected a match by a precision rule` with `rule=<id>`, `mapper`, `title` and `resolved_id`, so Loki can count them per rule. `LookupByTitleYear` (LLM recommendation titles, `services/recommendations`) passes no key and is not judged: a recommended `<Saga>: <Part>` against the catalogue's `<Saga>: <Part> Part One` would fall to E, and the rules are not measured there (`TestLookupByTitleYear_NoPrecisionRules`). The sixth, H, sits in `enrichMediaInfo`.
 
 | Rule | What is rejected | False links removed | Legit links lost |
 |---|---|---|---|
@@ -143,9 +176,92 @@ Not done yet:
 - The extra lookups. A refused match sends its key on to OMDB and Kinopoisk, which TMDB's match used to spare; the cost to their daily quotas is not measured. A spent Kinopoisk quota is a silent miss, so it can starve Kinopoisk-only matches of other resources.
 - Labelling by a person. Both label rounds were by one model; the holdout saw the rule ids.
 
+## The judge
+
+A found entry can still be another work: a film that shares the folder's title, another part of the franchise, a film for an episode. So a match that is not sure goes to a short AI call that says whether the entry is the work in the file, and only "right" links the row (`services/enrich/judge.go`, 2026-12-22).
+
+**What is sure.** A hint (the visitor named the work), or a TMDB match for the file's own key: two or more words that are the entry's title once squashed (`squashTitle`), both years known and at most 1 apart (`matchCase.sure`). On the labelled links those were right 82 of 82, 14 of them series, and 38% of the searched links (weighted) are sure. A movie's own key is what its file name parses to: `parseItem` titles a numbered or untitled file by its folder ("Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv" is searched as "Quiet Ferry"), and such a match is doubtful (`namedByFile`). A series is the whole torrent, so its root folder's title is its own. Everything else is doubtful too: a folder title, an AI candidate, OMDB, Kinopoisk (upgraded to TMDB or not), one word, a part of the name, no year.
+
+**What is sent.** The file's path (a series: its first episode's; the last 1,024 bytes of a longer one, which is also what the verdict is stored under; line breaks become spaces), film or series, the entry's title, original title and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found unless a verdict is stored. Without an AI resolver every link is written, a judge's stored verdict or not; the length check's still holds.
+
+| Answer | Link | Stored |
+|---|---|---|
+| `right` | written | yes |
+| `wrong`, `unsure` | none: the row stays without metadata | yes |
+| no answer (timeout, provider error, spent credit, a word that is none of the three) | written, as without a judge | no: the next enrichment asks again |
+| no answer under `--force`, with a verdict stored earlier | what that verdict says | the earlier one stays |
+
+There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the call count at one per row. Only a film of a pack has more chances, up to three titles and a call for each entry they find: [A pack as a whole](#a-pack-as-a-whole). Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
+
+**When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background and writes each link as its answer comes, a series' episodes after it. The calls have 5 minutes in all (each round of the pack analysis has its own 5); one cut off by that is a failed call. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: links are written by row id, and a verdict needs the `media_info` row. `enrich run` waits for the background (`Enricher.Wait`) before it exits.
+
+A picture asked for before a late link is written (the thumbnail, or the brand banner on the share card) stays in the poster service's memory for 5 minutes under a key without the match. A pod that served it in that time also serves it under the new `?v=<match>` URL, and browsers and the edge then keep it there for a day. Accepted: it takes a judge slower than 3 s and both requests on one pod within those minutes, and the picture is the resource's own frame or the banner.
+
+**Bound.** At most 64 calls per enrichment, those about the pack analysis' finds included. Rows beyond that get no link and a Warn says how many (one a round, when the pack analysis goes on); the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about 64 again, and beyond them the stored verdicts decide.
+
+**Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it: the AI model, or `duration` for [the length check](#the-length-check). A judge's stored verdict is used without a call; `--force` asks again and falls back to it. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
+
+Measured on the 1,057 labelled prod links of "What is searched at all", weighted, with `claude-haiku-5-5` and thinking disabled, as prod runs it: precision 99.0% (90% interval 98.4–99.5) against 95.7% without the judge, and 92% of the originally right links kept against 94%. With adaptive thinking 99.1%. An independent check on playback durations: of 166 links the judge called right, 162 match the film's runtime. A link costs $0.0001 and takes 0.8 s in the median, 0.9 s at p90. Not measured with other models, the default `claude-haiku-4-5` and OpenAI included; the prompt (`judgeSystemPrompt`) is the measured one, so a change of its wording needs a new measurement.
+
+Tests: `services/enrich/judge_test.go`.
+
+## A pack as a whole
+
+In a pack of films the folder has the collection's name and the files a number, a short or a translated title, so one file name often does not tell the film. One AI call that reads the whole file list can (`services/enrich/pack.go`, 2026-12-22). It gives search titles and nothing else: the entry comes from the mappers, and the judge confirms it.
+
+**When.** Media type `MovieMultiple`, an AI resolver, the torrent public and neither adult, sport nor a course, and at least 30% of its video files with film signs (`hasFilmSigns`, samples left out as everywhere). It runs in the judge's background work, once that has answered, and only when a film row is still without a link: missed, not searched for lack of film signs, or refused. The 3 s `Enrich` waits cover it. In such a pack the per-file fallback is not used; packs below the 30% keep it.
+
+**What is sent.** The files' paths, numbered from 1 and grouped by folder: the first 300, fewer when the list reaches 60,000 bytes, with line breaks in names turned into spaces. The call has its own limits, 16,000 tokens and 2 minutes, instead of the resolver's. An answer cut off by the token limit is a failed call; a field of an unexpected type costs that field alone.
+
+**What is used.** Of the works the model reports, the films. A row whose file is in one is searched by the name as the files write it, the original title and the title, in that order, with the year when it comes from the name or from certain knowledge. They are AI candidates (`runCandidates`), under the same precision rules, and what they find is a weak match: a stored verdict or the judge decides, then [the length check](#the-length-check). The titles are searched one a round, and the judge answers between the rounds: a film that has its link is done, one whose entry was refused goes on to its next title. The judge is not asked twice about an entry in one enrichment. Series and skipped files get nothing: on series the same scheme was wrong 19 times, so they are not covered. The model's own doubt (`sure`) is stored and not used.
+
+**Storage.** `ai_enrich.pack` (migration 86), one row per resource: `works`, films and series both, with their files by path, and `model`. No works is an answer too. A stored answer is used without a call, so the daily refresh has the same links at once; `--force` asks again and falls back to it. A failed call stores and links nothing, and the next enrichment asks again. The row goes with `media_info`, as the verdicts do.
+
+Each analysed pack logs one Info (`ai_enrich: analysed a pack`, with `resource_id`, `shown` and `files`, `films` and `tv`, `rows`, those without a link, `found`, how many of them an entry was found for, and `stored`); a failure one Warn (`ai_enrich: pack analysis failed`).
+
+Measured on 400 labelled packs with `claude-haiku-5-5` and no thinking, which a forced tool call skips: of 213 film links 203 right, none wrong and 10 the labellers could not tell or did not see. It finds 71% of the films in such packs, the search by file names 64%. About 25% of the packs pass the gate. A call takes 1.0 s in the median, 1.4 s at p90 and 12 s at worst, and costs $0.0002. Not measured with other models. The prompt and the tool (`packSystemPrompt`, `packTool`) are the measured ones, the order of the tool's properties included.
+
+Tests: `services/enrich/pack_test.go`.
+
+## The length check
+
+A film's runtime is known (TMDB's `runtime`, stored in `tmdb.info.metadata` for practically every film), and so is a video file's length once content-prober has read it. When the two do not agree the link is wrong, whatever found it, the judge included (`services/enrich/duration.go`, 2026-12-22).
+
+**The rule**, d the file's minutes and r the film's. The link fits when any holds:
+
+| | |
+|---|---|
+| 0.85 ≤ d/r ≤ 1.4 | the film, or an extended cut |
+| 0.45 ≤ d/r ≤ 0.6 | one file of a film in two |
+| \|d − r\| ≤ 3 | a short |
+| 0.45 ≤ d/r ≤ 2 | a file named as the film: the row's title and year are the entry's (`squashTitle`, the year to the digit) |
+
+Measured on 192 real plays of linked films: of 162 links from reliable classes 160 fit, of 30 from unreliable ones 3. So it costs about 1% of the right links it looks at. The last row was added on 2026-12-23, before the first deploy: of 1,620 films played in two weeks under the film's own title and year, the first three rows refused 32. In 31 of them the file is 0.6 to 0.85 of the runtime, 26 of those being torrents of three fresh releases whose runtime on TMDB was off; the last one was a namesake short, 11 times shorter. A fit is weak evidence, films are often equally long: it confirms nothing and is not stored.
+
+**No opinion**, and the link stays: an unknown length or runtime, an entry without a `tmdb.info` film row (a Kinopoisk id, a film nobody fetched from TMDB; the check asks TMDB nothing), a file of a disc, which is a slice of the film (inside a `VIDEO_TS` or `BDMV` folder, or a `.vob`, `.m2ts` or `.mts` without it), any other MPEG stream (`.ts`, `.mpg`, `.mpeg`: ffprobe misreads one joined from parts, whose timestamps start again), and a file without a movie row of exactly its path: a trailer played beside the film must not cost the film its link. Files of one title share a row, and it stands for the first of them at least half as large as the largest (`mainFile`), so not for a trailer that comes first. A row written before that rule (2026-12-22) may still stand for one; playing it takes the film's link, and the next enrichment gives it back, for the verdict is on the trailer's path. Series are not checked: 3 of 10 right ones fail the rule.
+
+**At playback.** A stream's start probes the file anyway (`jobs/scripts/action.go`, `streamContent`); after a successful probe `CheckDuration` runs in the background and neither delays nor fails the start. The page being opened still shows the old title. The resource's own picture, made only where there is no poster, waits for the check. The check holds for every resource, uploads and private torrents too: nothing leaves the service.
+
+**After an enrichment** (`probeLinks`). Most films are never played, so the links most often wrong are checked without waiting for it: a movie link found through a folder's title, an AI candidate or the pack analysis, or for a row without a year (`trustWeak`). They are 5% of the links and 54% of the false ones that survive the judge. Once such a link is written, by the judge or at once where nobody judges it, the file's length is asked of content-prober the way the thumbnail does it (export with internal claims, download URL, `~cp`) and the same rule applies. Sure links, a hint's and own titles with a year are left to playback. The limits, because a probe starts the torrent and a cold one may have no peers:
+
+- only in the web server (`Enricher.ProbeLengths`, set in `serve.go`): `enrich run` and the other commands go through thousands of torrents;
+- only a public torrent, the answer that also lets it go to the AI provider (`isPublic`); a link to a media file counts as one;
+- the files of a resource one after another, 8 at most, those with nothing to compare included, 60 s each, and none after the first that fails: a cold swarm fails for all;
+- 4 resources at a time in a pod. With all four taken the resource is skipped, not queued.
+
+`Enrich` does not wait for it. A file with nothing to compare, no runtime or a disc's file, is not probed. Each resource logs one Info (`enrich: probed the files of weak links`, with `resource_id`, `files` and, when it stopped early, `cause`), a skipped one `enrich: no slot to probe a weak link's file`. The next enrichment of the resource probes again: content-prober keeps an answer in Redis for 7 days by infohash and path, so that is cheap and shared with playback; a broken file's failure it keeps for an hour, and a probe that ran out of time not at all, so a cold torrent costs up to 60 s of a slot each time.
+
+**Not measured:** what the probes gain in production, that is how many weak links' torrents are alive enough to answer in 60 s and how many false links go that way. The two log lines are there to count it.
+
+**Storage.** A mismatch is a row in `ai_enrich.verdict`, `wrong` with `model = 'duration'`, over the judge's if there was one, and a judge's answer that comes later does not replace it; then the link of that file goes, if it still points to the same entry. From then on the verdict alone decides: the file is not linked to that entry again, for a sure match, a hint, under `--force` or without an AI resolver, and the judge is not asked. `link` logs it as a judged link with `stored`. Another entry for the same file is a new question. Nothing takes the verdict back but the end of the `media_info` row: after a corrected runtime on TMDB, delete the row by hand and enrich again.
+
+A removal logs one Info (`enrich: unlinked a film the file's length does not fit`, with `resource_id`, `video_id`, `minutes`, `runtime`), a failure one Warn (`enrich: length check failed`). The file then has no video id (`models.ResolveVideoFromResourcePath`), so finishing it marks no film as watched; see [user_video_status.md](user_video_status.md). The resource's page, share card and poster show another linked film of the torrent if there is one (`models.GetMovieWithMetadataByResourceID`).
+
+Tests: `services/enrich/duration_test.go`, `jobs/scripts/duration_check_test.go`, `enrich_probe_lengths_test.go`.
+
 ## AI privacy
 
-An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider; the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, so nothing is asked without a resolver or when a mapper hits. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
+An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider (`isPublic`); the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, the judge's included, so nothing is asked without a resolver or when every match is sure or has a stored verdict. A pack read as a whole asks too when a row is left without a link, its answer stored or not, and so does a weak link in the web server, for [the length check](#the-length-check) probes only what may go to the AI. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
 
 ## Adult-content prefilter
 
@@ -172,7 +288,7 @@ The system prompt carries a duplicate "adult is out of scope" rule (`services/en
 
 A single `enrichMediaInfo` call can iterate dozens of files (`MovieMultiple` packs, mis-classified episode packs with sameTitle=false). Without a cap, each file with a unique parsed_title fires its own Claude call — for a uniformly-unenrichable pack (5 JAV files in `ipvr00265-1..5`, 17 cartoon episodes mis-classified as movies) that is N tokens spent learning the same negative answer N times.
 
-`resourceAIBudget` is a one-shot exhaustion flag scoped to the enrichMediaInfo run:
+A pack read as a whole ([above](#a-pack-as-a-whole)) does not use the fallback at all; this is for the packs with fewer film signs. `resourceAIBudget` is a one-shot exhaustion flag for the fallback (the judge has its own cap, above), scoped to the enrichMediaInfo run:
 
 - Created once, shared by the movies loop AND the series block.
 - Lives in `resourceRun`, what the rows of one run share.
@@ -182,7 +298,7 @@ A single `enrichMediaInfo` call can iterate dozens of files (`MovieMultiple` pac
 
 The non-torrent flow `LookupByTitleYear` calls `searchAllMappers` directly, with no budget and no precision-rule key (no path → no AI).
 
-The mapper loop is fault-tolerant: a single mapper returning an error (e.g. OMDB "Request limit reached!" on a free key) is logged and skipped instead of aborting the chain. Only when **every** path fails does the pipeline surface an error so `enrich --force-error` can retry later.
+The mapper loop is fault-tolerant: a single mapper returning an error (e.g. OMDB "Request limit reached!" on a free key) is logged and skipped instead of aborting the chain. Only when **every** path fails does the pipeline surface an error so `enrich --force-error` can retry later. In a pack the AI reads as a whole such a film is a miss, the error only logged: the analysis looks for it next, the films after it are searched by their names, and the resource ends `Done`, so that the daily refresh tries again (`TestEnrichPackMapperError`).
 
 A spent Kinopoisk Unofficial quota (HTTP 402, also 429; resets daily) is not such an error (2026-12-20): the mapper logs a Warn (`kinopoisk unofficial quota exhausted, counted as a miss`, with the title/year or kp_id and the status in `error`) and returns a miss without writing `kinopoisk_unofficial.query`. The resource ends `Done`, so it is enriched again on its first visit at least a day later; it resolves once such a retry lands before that day's quota runs out, which nothing guarantees while the quota is spent daily. As an error it left resources in `Error`, which nothing retries on its own. Every other upstream failure, KPU 5xx included, is still a mapper error as above.
 
@@ -215,10 +331,10 @@ not switch providers. See [AI provider selection](ai_recommendations.md#ai-provi
 
 | Flag                          | Env                          | Default                      | Meaning                                                  |
 | ----------------------------- | ---------------------------- | ---------------------------- | -------------------------------------------------------- |
-| `--ai-enrich-enabled`         | `AI_ENRICH_ENABLED`          | `false`                      | Master switch for the fallback                           |
+| `--ai-enrich-enabled`         | `AI_ENRICH_ENABLED`          | `false`                      | Master switch for the fallback, the pack analysis and the judge |
 | `--ai-enrich-model`           | `AI_ENRICH_MODEL`            | (provider default)          | AI model id                                           |
 | `--ai-enrich-max-candidates`  | `AI_ENRICH_MAX_CANDIDATES`   | `3`                          | Cap on (title, year) suggestions per call                |
-| `--ai-enrich-timeout-seconds` | `AI_ENRICH_TIMEOUT_SECONDS`  | `30`                         | Per-call timeout                                         |
+| `--ai-enrich-timeout-seconds` | `AI_ENRICH_TIMEOUT_SECONDS`  | `30`                         | Per-call timeout (the pack analysis has its own, 2 minutes) |
 | `--anthropic-api-key`         | `ANTHROPIC_API_KEY`          | `""`                         | Shared Anthropic key                                     |
 | `--anthropic-effort`          | `ANTHROPIC_EFFORT`           | `""`                         | Shared `output_config.effort`; empty for Haiku 4.5       |
 | `--anthropic-no-thinking-models` | `ANTHROPIC_NO_THINKING_MODELS` | `""`                    | Shared; models sent `thinking: disabled`                 |
@@ -227,7 +343,7 @@ not switch providers. See [AI provider selection](ai_recommendations.md#ai-provi
 
 The shared `ai_client.Client` is constructed by `services/ai_client.New`.
 Both recommendations and enrichment use it. Enrichment calls a forced tool
-(`return_candidates`), translated by the adapters into Anthropic `tool_use` or
+(`return_candidates`, the judge `report`, the pack analysis `report_works`), translated by the adapters into Anthropic `tool_use` or
 OpenAI Responses `function_call`. Candidate validation, mapper lookup and DB
 cache semantics stay shared. The default model is `claude-haiku-4-5-20251001`
 for Anthropic and `gpt-4.1-mini` for OpenAI; an explicit `AI_ENRICH_MODEL`
@@ -241,7 +357,7 @@ The latency and token measurements below describe Anthropic, not OpenAI.
 
 ## Cost & latency
 
-Latency is paid only on the miss path: ~95% of releases resolve via TMDB/OMDB/KPU and never touch Claude. Haiku 4.5 returns in roughly 0.5–2 s for this single-shot, low-output prompt. Each AI hit then triggers up to `max_candidates × len(mappers)` extra mapper search calls, but TMDB and KPU cache misses internally so the second torrent of the same parsed title re-uses those caches.
+The judge's cost and latency are in [its section](#the-judge), the pack analysis' in [its own](#a-pack-as-a-whole). The fallback's latency is paid only on the miss path: ~95% of releases resolve via TMDB/OMDB/KPU and never reach it. Haiku 4.5 returns in roughly 0.5–2 s for this single-shot, low-output prompt. Each AI hit then triggers up to `max_candidates × len(mappers)` extra mapper search calls, but TMDB and KPU cache misses internally so the second torrent of the same parsed title re-uses those caches.
 
 Token cost per call is dominated by the system prompt (~1.6k tokens, identical across calls — caches well) plus the filename (~30 tokens) and ~100 tokens of output.
 
@@ -263,8 +379,13 @@ movie_metadata: "The Copper Whale" / 2026 / poster / plot / rating 7.0
 
 `ai_enrich.query` rows that were first triggered by a now-banned resource are purged from the `resource.banned` NATS handler (`handlers/event/banned.go`). The `resource_id` column is a non-unique diagnostic field — PK is `(parsed_title, parsed_year, content_type)` — so deletion is best-effort: if the same title arrives later from a legitimate hash, the memo gets re-populated on next lookup. Without this cleanup the diagnostic trace of a CSAM title persists in the table indefinitely (no `force` path otherwise removes it).
 
+`ai_enrich.verdict` and `ai_enrich.pack` rows go with the resource's `media_info` row, by cascade.
+
 ## Files of interest
 
 - `services/ai_client/` — shared provider selection, API-key flags and SDK adapters.
-- `services/enrich/ai_resolver.go` — `AIResolver`, `RegisterFlags`, `New(c, client, _)`, `SuggestCandidates`, system prompt — all in one file (mirrors the pattern in `services/tmdb/api.go` and `services/kinopoisk_unofficial/api.go`).
+- `services/enrich/ai_resolver.go` — `AIResolver`, `RegisterFlags`, `New(c, client, _)`, `SuggestCandidates`, the fallback's system prompt — all in one file (mirrors the pattern in `services/tmdb/api.go` and `services/kinopoisk_unofficial/api.go`).
+- `services/enrich/judge.go` — the judge: `link`, `judgeLinks`, `JudgeLink`, its system prompt, `Wait`. `models/ai_enrich/verdict.go` — its storage, the length check's too.
+- `services/enrich/pack.go` — the pack analysis: `filmPack`, `analysePack`, `AnalysePack`, its system prompt and tool. `models/ai_enrich/pack.go` — its storage.
+- `services/enrich/duration.go` — the length check: `durationFits`, `CheckDuration`, `probeLinks`.
 - `services/enrich/enrich.go` — `mapMetadata` is fault-tolerant (per-mapper errors → log + skip) and calls `tryAIFallback` after the loop. `tryAIFallback` iterates candidates through the mapper chain.

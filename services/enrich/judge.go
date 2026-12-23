@@ -1,0 +1,268 @@
+package enrich
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"runtime/debug"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-pg/pg/v10"
+	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
+	"golang.org/x/sync/errgroup"
+
+	"github.com/webtor-io/web-ui/models"
+	aem "github.com/webtor-io/web-ui/models/ai_enrich"
+	ac "github.com/webtor-io/web-ui/services/ai_client"
+)
+
+// The judge: a short AI call that says whether an entry the mappers found
+// is the work in the file. Every match that is not sure (matchCase.sure)
+// goes to it, and only "right" links the row. Numbers and what each answer
+// does: docs/ai_enrichment.md, "The judge".
+
+const (
+	// maxJudgeCalls bounds the calls of one enrichment, all rounds of them,
+	// judgeWorkers at a time: at the default 30 s timeout the worst resource
+	// takes 4 minutes, inside judgeDeadline.
+	maxJudgeCalls = 64
+	judgeWorkers  = 8
+
+	judgeMaxPlotLen = 200 // characters
+)
+
+// judgeWait is how long Enrich waits for the judge and the pack analysis
+// before it leaves them to the background, judgeDeadline how long the calls
+// of one round may take in all. Vars for the tests.
+var (
+	judgeWait     = 3 * time.Second
+	judgeDeadline = 5 * time.Minute
+)
+
+// verdictNames are the answers the judge may give, by the verdict stored.
+var verdictNames = []string{aem.VerdictRight: "right", aem.VerdictWrong: "wrong", aem.VerdictUnsure: "unsure"}
+
+// foundLink is a movie or series row and the entry found for it.
+type foundLink struct {
+	row  *models.VideoContent
+	ct   models.ContentType
+	path string // the row's file, a series' first episode
+	md   *models.VideoMetadata
+	sure bool // trustSure
+	// write links the row. A row replaced or purged since it was read is
+	// gone by its id, and then nothing is linked.
+	write func(ctx context.Context) error
+}
+
+// link writes a found link or leaves it to the judge (judgeLinks). A sure
+// one is written at once, and so is any without an AI resolver; for a
+// resource that may not go to the AI see unanswered. An entry the file's
+// length refused (CheckDuration) is not linked again, however it was found.
+func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) error {
+	v, stored := run.verdicts()[l.key()]
+	if v.Model == aem.ModelDuration {
+		return l.apply(ctx, v.Verdict, true)
+	}
+	if l.sure || s.aiResolver == nil {
+		return l.write(ctx)
+	}
+	// public asks rest-api, so it comes after the stored verdict: a refresh
+	// with every verdict stored asks nobody, but for the length probe of a
+	// weak link (write). A stored one past the cap is force's: it would only
+	// be dropped there.
+	if stored && (!run.force || len(run.asked)+len(run.doubtful) >= maxJudgeCalls) || !run.public() {
+		return l.unanswered(ctx, run)
+	}
+	run.doubtful = append(run.doubtful, l)
+	return nil
+}
+
+// judgedPath is the path the judge is asked about and its verdict stored
+// under: the end of an over-long one, for the file name is what is judged.
+// Whoever makes the torrent chooses the names, and a path of a few thousand
+// bytes does not fit the table's index.
+func judgedPath(p string) string {
+	if over := len(p) - aiResolveMaxFilenameLen; over > 0 {
+		return strings.ToValidUTF8(p[over:], "") // the cut may split a letter
+	}
+	return p
+}
+
+// unanswered settles a link the judge was not asked about or gave no
+// answer for. An earlier run's verdict decides, so that force with the
+// provider down brings no refused entry back; without one the link is
+// written, as without a judge.
+func (l foundLink) unanswered(ctx context.Context, run *resourceRun) error {
+	if v, ok := run.verdicts()[l.key()]; ok {
+		return l.apply(ctx, v.Verdict, true)
+	}
+	return l.write(ctx)
+}
+
+func (l foundLink) key() aem.LinkKey {
+	return aem.LinkKey{Path: judgedPath(l.path), VideoID: l.md.VideoID}
+}
+
+// apply does what the verdict says: "right" writes the link, "wrong" and
+// "unsure" leave the row without metadata.
+func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error {
+	log.WithFields(log.Fields{"verdict": verdictNames[v], "video_id": l.md.VideoID, "resource_id": l.row.ResourceID,
+		"title": l.row.Title, "entry": l.md.Title, "stored": stored}).Info("ai_enrich: judged a link")
+	if v != aem.VerdictRight {
+		return nil
+	}
+	return l.write(ctx)
+}
+
+// judgeLinks asks the judge about the run's doubtful links, then has a pack's
+// films left without a link looked for by the pack analysis, which judges what
+// it finds. It returns once all are settled, judgeWait has passed or ctx is
+// done; what is left goes on in the background, and so do the length probes
+// after it (probeLinks). Wait waits for all of it.
+func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *resourceRun) {
+	pack := run.pack != nil && len(run.unlinked()) > 0 && run.public()
+	if pack {
+		run.verdicts() // read once, and the background may outlive the caller's context
+	}
+	if len(run.doubtful) == 0 && len(run.unprobed) == 0 && !pack {
+		return
+	}
+	done := make(chan struct{})
+	s.background.Go(func() {
+		defer s.probeLinks(hash, run)
+		defer close(done)
+		s.judgeRound(db, hash, run)
+		if !pack {
+			return
+		}
+		if err := s.analysePack(db, hash, run); err != nil {
+			log.WithError(err).WithField("resource_id", hash).Warn("ai_enrich: pack analysis failed")
+		}
+		s.judgeRound(db, hash, run)
+	})
+	select {
+	case <-done:
+	case <-time.After(judgeWait):
+	case <-ctx.Done():
+	}
+}
+
+// judgeRound settles run.doubtful, as many of them as maxJudgeCalls leaves.
+func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
+	found := run.doubtful
+	run.doubtful = nil
+	if over := len(run.asked) + len(found) - maxJudgeCalls; over > 0 {
+		log.WithFields(log.Fields{"hash": hash, "rows": over}).
+			Warn("ai_enrich: too many links to judge, the rest wait for the next enrichment")
+		found = found[:len(found)-over]
+	}
+	for _, l := range found {
+		run.asked = append(run.asked, l.key())
+	}
+	// Not the caller's context: a web run's ends with its job.
+	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
+	defer cancel()
+	var g errgroup.Group
+	g.SetLimit(judgeWorkers)
+	for _, l := range found {
+		g.Go(func() error { return s.judgeLink(ctx, db, run, l) })
+	}
+	// The first error stands for all: a provider or a database that is
+	// down fails every link the same way.
+	if err := g.Wait(); err != nil {
+		log.WithError(err).WithField("hash", hash).Warn("ai_enrich: judging failed for some links")
+	}
+}
+
+// judgeLink judges one link. A failed call stores no verdict, so a link
+// without an earlier one is asked about again by the next enrichment.
+func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink) error {
+	defer logPanic("ai_enrich: judge")
+	v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md)
+	// judgeDeadline is the calls': a link whose call it cut off is written.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	if err != nil {
+		if werr := l.unanswered(ctx, run); werr != nil {
+			return werr
+		}
+		return err
+	}
+	stored, serr := aem.PutVerdict(ctx, db, l.row.ResourceID, l.key(), v, s.aiResolver.model)
+	if serr == nil && !stored {
+		return nil // the file's length refused the link meanwhile, or the resource is gone
+	}
+	if err := l.apply(ctx, v, false); err != nil {
+		return err
+	}
+	return errors.Wrap(serr, "failed to store a verdict")
+}
+
+// logPanic is deferred by the background work: no gin above it, a panic
+// there would take the process down.
+func logPanic(what string) {
+	if r := recover(); r != nil {
+		log.WithField("stack", string(debug.Stack())).Errorf("%s panic: %v", what, r)
+	}
+}
+
+// Wait returns when the background work of every Enrich and CheckDuration so
+// far is done. A batch command calls it before it exits.
+func (s *Enricher) Wait() { s.background.Wait() }
+
+// JudgeLink asks whether md is the film in the file, or the series the
+// episode belongs to.
+func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata) (aem.Verdict, error) {
+	kind := "film"
+	if ct == models.ContentTypeSeries {
+		kind = "series"
+	}
+	title := md.Title
+	if md.OriginalTitle != "" && md.OriginalTitle != title {
+		title += " / " + md.OriginalTitle
+	}
+	year := yearKey(md.Year)
+	if year == "" {
+		year = "no date"
+	}
+	plot := md.Plot
+	if p := []rune(plot); len(p) > judgeMaxPlotLen {
+		plot = string(p[:judgeMaxPlotLen])
+	}
+	if plot == "" {
+		plot = "none"
+	}
+	raw, err := r.call(ctx, judgeSystemPrompt,
+		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\nPlot: %s", lineBreaks.Replace(filePath), kind, title, year, plot),
+		ac.Tool{
+			Name:        "report",
+			Description: "Report the verdict.",
+			Properties:  map[string]any{"verdict": map[string]any{"type": "string", "enum": verdictNames[1:]}},
+			Required:    []string{"verdict"},
+		}, aiResolveMaxTokens, r.timeout)
+	if err != nil {
+		return 0, err
+	}
+	var answer struct {
+		Verdict string `json:"verdict"`
+	}
+	if err := json.Unmarshal(raw, &answer); err != nil {
+		return 0, errors.Wrap(err, "ai_enrich: tool input json")
+	}
+	v := slices.Index(verdictNames, answer.Verdict)
+	if v < 1 {
+		return 0, errors.Errorf("ai_enrich: unknown verdict %q", answer.Verdict)
+	}
+	return aem.Verdict(v), nil
+}
+
+// judgeSystemPrompt is the prompt the numbers in the docs were measured
+// with: a change of wording needs a new measurement.
+const judgeSystemPrompt = `You check one link between a video file from a torrent and a film or series entry.
+
+The link is right when the entry is the film in the file, or the series the episode belongs to. An extra or trailer linked to the very film it comes from is also right. It is wrong when the entry only shares a word or a number with the name, is another film of the same franchise, is a film while the file is an episode of a series (or the reverse), or carries the title of the folder or collection while the file is a different work. Titles can be translations or transliterations of each other. Years may differ by one.
+
+Answer by calling report once: "right", "wrong", or "unsure" when the names do not let you tell.`

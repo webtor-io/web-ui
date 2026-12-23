@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -213,6 +214,27 @@ func TestMakeMovies_DeduplicatesByTitle(t *testing.T) {
 	}
 	if movies[0].Title != "The Movie" || movies[1].Title != "Bonus Feature" {
 		t.Fatalf("unexpected dedup order: %v / %v", movies[0].Title, movies[1].Title)
+	}
+}
+
+// The row stands for the film, not for a trailer before it; of a film in two
+// parts it is the first, the larger second one or not.
+func TestMainFile(t *testing.T) {
+	for _, tc := range []struct {
+		sizes []int64
+		want  int
+	}{
+		{[]int64{700}, 0}, {[]int64{0, 0}, 0}, {[]int64{50, 700}, 1}, {[]int64{700, 50}, 0},
+		{[]int64{700, 720}, 0}, {[]int64{50, 700, 720}, 1},
+		{[]int64{1, math.MaxInt64}, 1}, {[]int64{-2, -1}, 0},
+	} {
+		var infos []*TorrentInfo
+		for _, s := range tc.sizes {
+			infos = append(infos, &TorrentInfo{ListItem: &ra.ListItem{Size: s}})
+		}
+		if got := mainFile(infos); got != infos[tc.want] {
+			t.Errorf("%v: picked %d, want %d", tc.sizes, got.ListItem.Size, tc.sizes[tc.want])
+		}
 	}
 }
 
