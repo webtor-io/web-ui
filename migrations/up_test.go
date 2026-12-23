@@ -120,6 +120,13 @@ func TestEnrichTablesGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 86, "LOCK TABLE media_info IN ROW EXCLUSIVE MODE")
 }
 
+// Migration 87 alters "user", which every signed-in request reads, and
+// user_settings. It gives up on a reader of either.
+func TestOnboardingMarksGiveUpOnALock(t *testing.T) {
+	giveUpOnALock(t, 87, `SELECT 1 FROM "user" LIMIT 1`)
+	giveUpOnALock(t, 87, "SELECT 1 FROM user_settings LIMIT 1")
+}
+
 // Migration 84 types the stored localized rows from tmdb.info and drops the
 // rows of a number some cached search reads as the other type; the downs
 // keep the row written last of a number both types hold.
