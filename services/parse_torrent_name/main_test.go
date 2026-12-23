@@ -224,6 +224,45 @@ func TestSkiplist20260907AdultStudios(t *testing.T) {
 	}
 }
 
+// Studios of torrents that were not recognised as adult in the week before
+// 2026-12-23, and so went to the title search and the AI judge.
+func TestAdultStudios20261223(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		adult bool
+	}{
+		{"Some.Scene.2026.21.Sextury.WEB-DL.1080p", true},
+		{"21Sextury - Some Scene 2026", true},
+		{"Private Gold 12 Some Scene (2001) DVDRip", true},
+		{"Private.Specials.30.2010.DVDRip", true},
+		{"Some Scene (Elegant Angel) 2014 WEB-DL", true},
+		{"ElegantAngel.Some.Scene.2014", true},
+		{"Reality.Junkies.Some.Scene.2015.WEBRip", true},
+		{"Some.Scene.2016.Devils.Film.WEB-DL", true},
+		{"NewSensations.Some.Scene.2020", true},
+		{"AdultTime.Some.Scene.2022", true},
+		{"Some.Scene.2022.Adult.Time.1080p", true},
+		// Ordinary names with the same words.
+		{"New Sensations in Sound 1956", false},
+		{"Harbour Lamps (Young Adult Time Travel) 2019", false},
+		{"The.Devils.Filmmaker.2001.DVDRip", false},
+		{"The Devils Film Diary 1971", false},
+		{"Private Harbour 2003 DVDRip", false},
+		{"Private.Goldberg.2009.WEB-DL", false},
+		{"The.Elegant.Angels.1998", false},
+		{"Reality.2023.1080p.WEB-DL", false},
+		{"21.2008.1080p.BluRay", false},
+	} {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Adult != c.adult {
+			t.Errorf("%q: Adult = %v, want %v", c.name, ti.Adult, c.adult)
+		}
+	}
+}
+
 func TestSkiplist20260907AdultCJK(t *testing.T) {
 	cases := []struct {
 		name  string
