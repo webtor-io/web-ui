@@ -33,6 +33,7 @@ import (
 	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/notification"
 	pay "github.com/webtor-io/web-ui/services/payments"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
@@ -106,6 +107,7 @@ type Data struct {
 	GiftUploadsOver bool
 	UploadQuota     *uploads.Usage
 	UserSettings    *models.UserSettings
+	WhatsNext       *WhatsNextToggle
 	ErrKey          string
 	// PatreonResult: the profile.patreon.* result key of the link flow.
 	PatreonResult string
@@ -739,6 +741,7 @@ func (s *Handler) get(c *gin.Context) {
 		GiftUploadsOver:       giftUploadsOver(cl, uploadQuota, time.Now()),
 		UploadQuota:           uploadQuota,
 		UserSettings:          userSettings,
+		WhatsNext:             whatsNextToggle(nextstep.FromContext(c.Request.Context()).Arm, u, userSettings),
 		ErrKey:                errKey,
 		PatreonResult:         patreonResult,
 		PatreonLinkEnabled:    s.patreonLink,
@@ -755,6 +758,19 @@ func (s *Handler) get(c *gin.Context) {
 		NotificationEmail:     notificationEmail,
 		PendingEmail:          pendingEmail,
 	}))
+}
+
+// WhatsNextToggle is the profile's switch of the onboarding checklist.
+type WhatsNextToggle struct{ Shown bool }
+
+// whatsNextToggle is nil when the profile has no switch to show: in the control
+// arm, whose checklist cannot be hidden, and for an account with every step
+// done, whose checklist does not come back with it.
+func whatsNextToggle(arm string, u *auth.User, us *models.UserSettings) *WhatsNextToggle {
+	if arm == nextstep.ArmControl || u.OnboardingDoneAt != nil {
+		return nil
+	}
+	return &WhatsNextToggle{Shown: us.OnboardingHiddenAt == nil}
 }
 
 // giftUploadsOver: the gift has ended (its end strip says so, from the

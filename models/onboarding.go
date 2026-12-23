@@ -54,6 +54,10 @@ type OnboardingChecklist struct {
 	Steps []OnboardingStep
 	Done  int
 	Total int
+	// Arm is the next-steps experiment arm the checklist is built for
+	// (nextstep.ArmControl or ArmTreatment). Templates read it from here,
+	// never from the request.
+	Arm string
 }
 
 // LockedCount reports how many rows the current tier cannot complete. Used as
@@ -79,8 +83,9 @@ func (c *OnboardingChecklist) LockedCount() int {
 // OnboardingProgress is the raw activation state of a single account, derived
 // entirely from tables the product already writes to. There is deliberately no
 // progress table: every step is detectable from its own feature's data, so the
-// checklist cannot drift out of sync with reality and adds no user-keyed table
-// to the GDPR export.
+// checklist cannot drift out of sync with reality. What is stored are two
+// marks about the whole checklist, both in the GDPR export:
+// User.OnboardingDoneAt and UserSettings.OnboardingHiddenAt.
 type OnboardingProgress struct {
 	CreatedAt    time.Time `pg:"created_at"`
 	HasLibrary   bool      `pg:"has_library"`
@@ -89,8 +94,8 @@ type OnboardingProgress struct {
 	HasStremio   bool      `pg:"has_stremio"`
 }
 
-// GetOnboardingProgress loads activation state in one round-trip. It runs on
-// every home-page render for a signed-in user, so it stays a single query and
+// GetOnboardingProgress loads activation state in one round-trip. It can run on
+// every page with the navbar for a signed-in user, so it stays a single query and
 // four of the five EXISTS hit an index on user_id: access_token has UNIQUE
 // (user_id, name), library is keyed by (user_id, resource_id) and both
 // watchlists by (user_id, video_id).

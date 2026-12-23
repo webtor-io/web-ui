@@ -1,9 +1,11 @@
 {{ define "onboarding_checklist" }}
-{{/* Activation checklist for accounts younger than two weeks; the two
-     paid-tier steps render locked for free users. The service returns nil once
-     every step the user can act on is done or the window closes, so there is no
-     dismiss control and nothing about it is persisted — see services/onboarding
-     and docs/onboarding.md.
+{{/* Activation checklist; the two paid-tier steps render locked for free
+     users. The service returns nil once every step the user can act on is done.
+     The control arm sees it in the first two weeks of an account only and has
+     no way to hide it. In treatment there is no such window: the card and the
+     modal carry a "Hide" form to POST /onboarding/visibility, which the toggle
+     in the profile undoes, and "hidden" and "all done" are marks kept with the
+     account — see services/onboarding and docs/onboarding.md.
 
      Every step renders the same three parts — title, description, link — and
      points at its own section. No step is visually privileged. The account
@@ -16,14 +18,17 @@
      html/template pads these numeric values with spaces in attribute context
      (" 2 "); the reader uses Number(), which trims, so leave them alone. Do NOT
      "fix" it with printf — the quotes inside the action break the escaper and
-     you get &#34;2&#34;. */}}
-<div class="mt-10 relative z-10 w-full" id="onboarding-checklist" data-onboarding-done="{{ .Data.Done }}" data-onboarding-total="{{ .Data.Total }}" data-onboarding-locked="{{ .Data.LockedCount }}">
+     you get &#34;2&#34;.
+
+     The arm is written out as text for the same reason: html/template reads
+     "data-on..." as an event handler and would quote a string value. */}}
+<div class="mt-10 relative z-10 w-full" id="onboarding-checklist" data-onboarding-done="{{ .Data.Done }}" data-onboarding-total="{{ .Data.Total }}" data-onboarding-locked="{{ .Data.LockedCount }}" data-onboarding-arm="{{ if eq .Data.Arm "control" }}control{{ else }}treatment{{ end }}">
     {{/* text-left is explicit: the home-page section sets text-center, which
          would otherwise centre every row away from its status icon. */}}
     <div class="max-w-[680px] mx-auto text-left rounded-2xl border border-w-line bg-base-300/60 p-5 sm:p-6">
 
         <div class="flex items-center justify-between gap-3" id="onboarding-checklist-header">
-            <span class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ t .Ctx.Lang "onboarding.title" }}</span>
+            <span class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ template "onboarding_checklist/title" $ }}</span>
             <span class="flex items-center gap-2 shrink-0">
                 {{/* Dots and counter cover only the steps this user can act on;
                      locked rows are excluded so the total is never a target
@@ -45,6 +50,16 @@
         <ul class="flex flex-col gap-5 mt-5" id="onboarding-checklist-steps">
             {{ template "onboarding_checklist/rows" $ }}
         </ul>
+        {{ if ne .Data.Arm "control" }}
+        {{/* The card is on the home page only: drawing main again takes it away,
+             and the counter with it (main updates the navbar). Without
+             data-async-no-scroll that would jump to the top of the page. */}}
+        <form method="post" action="{{ langPath .Ctx.Lang "/onboarding/visibility" }}" data-async-target="main" data-async-no-scroll="true" data-async-push-state="false" class="mt-4 flex justify-end">
+            <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}">
+            <input type="hidden" name="show" value="false">
+            <button type="submit" class="btn btn-sm btn-ghost text-w-sub hover:text-base-content" data-umami-event="onboarding-hide" data-umami-event-arm="{{ .Data.Arm }}" data-umami-event-surface="card">{{ t .Ctx.Lang "onboarding.hide" }}</button>
+        </form>
+        {{ end }}
     </div>
     {{/* Inline and synchronous on purpose: the module below is loaded async, so
          restoring the collapsed state there would flash the list open on every
@@ -143,7 +158,7 @@
 <dialog class="modal" id="onboarding-checklist-dialog" aria-labelledby="onboarding-checklist-dialog-title">
     <div class="modal-box max-w-[600px] text-left bg-w-card border border-w-line/50 rounded-2xl">
         <div class="flex items-center justify-between gap-3 mb-5">
-            <h2 id="onboarding-checklist-dialog-title" class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ t .Ctx.Lang "onboarding.title" }}</h2>
+            <h2 id="onboarding-checklist-dialog-title" class="text-xs font-semibold tracking-widest uppercase text-w-sub">{{ template "onboarding_checklist/title" $ }}</h2>
             {{ template "onboarding_checklist/counter" $ }}
         </div>
 
@@ -151,7 +166,22 @@
             {{ template "onboarding_checklist/rows" $ }}
         </ul>
 
+        {{ if ne .Data.Arm "control" }}
+        {{/* Draws the modal again, empty, and the navbar without the counter
+             (the container's data-async-update-nav). Never main: a video may be
+             playing there. surface sends the answer to the home page, whatever
+             page this was opened on (handlers/onboarding). Its button is in the
+             form below, in one row with "Close" and at the other end of it. */}}
+        <form id="onboarding-hide-form" method="post" action="{{ langPath .Ctx.Lang "/onboarding/visibility" }}" data-async-target="#onboarding-modal" data-async-push-state="false">
+            <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}">
+            <input type="hidden" name="show" value="false">
+            <input type="hidden" name="surface" value="modal">
+        </form>
+        {{ end }}
         <form method="dialog" class="mt-6 flex justify-end">
+            {{ if ne .Data.Arm "control" }}
+            <button type="submit" form="onboarding-hide-form" class="btn btn-sm btn-ghost text-w-sub hover:text-base-content mr-auto" data-umami-event="onboarding-hide" data-umami-event-arm="{{ .Data.Arm }}" data-umami-event-surface="modal">{{ t .Ctx.Lang "onboarding.hide" }}</button>
+            {{ end }}
             <button class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content">{{ t .Ctx.Lang "onboarding.close" }}</button>
         </form>
     </div>
@@ -171,10 +201,17 @@
      listener on the dialog never runs — and every step link except Stremio is
      async, which is to say the bubble version was dead exactly where it was
      needed. Inline because this markup is injected per open, same as the
-     rating modal. */}}
-<script>(function(){var d=document.getElementById('onboarding-checklist-dialog');if(!d)return;if(!d.open)d.showModal();d.addEventListener('click',function(e){if(e.target.closest('a[href]'))d.close();},true);})();</script>
+     rating modal.
+
+     On the home page the card is under the dialog, and "Hide" draws only the
+     dialog and the navbar again: the submit listener takes the card away. In
+     the capture phase for the same reason. "Close" is a submit too, of a
+     dialog form. */}}
+<script>(function(){var d=document.getElementById('onboarding-checklist-dialog');if(!d)return;if(!d.open)d.showModal();d.addEventListener('click',function(e){if(e.target.closest('a[href]'))d.close();},true);{{ if ne .Data.Arm "control" }}d.addEventListener('submit',function(e){if(e.target.method!=='post')return;var c=document.getElementById('onboarding-checklist');if(c)c.remove();},true);{{ end }}})();</script>
 {{ end }}
 {{ end }}
+
+{{ define "onboarding_checklist/title" }}{{/* The heading of the card and the modal; control keeps the old one. */}}{{ if eq .Data.Arm "control" }}{{ t .Ctx.Lang "onboarding.title" }}{{ else }}{{ t .Ctx.Lang "onboarding.whatsNext" }}{{ end }}{{ end }}
 
 {{ define "onboarding_checklist/counter" }}
 {{/* Shared by the card and the modal. The digits are hidden from assistive tech

@@ -31,6 +31,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/library"
 	wm "github.com/webtor-io/web-ui/handlers/migration"
 	"github.com/webtor-io/web-ui/handlers/notifications"
+	wob "github.com/webtor-io/web-ui/handlers/onboarding"
 	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	p "github.com/webtor-io/web-ui/handlers/profile"
 	"github.com/webtor-io/web-ui/handlers/release_subscription"
@@ -479,11 +480,12 @@ func serve(c *cli.Context) error {
 	// whether Vault is configured, and vault.New is nil exactly when this is.
 	vaultApi := vault.NewApi(c, cl)
 
-	// Setting Onboarding. Derives the activation checklist from existing
-	// feature tables and keeps no state of its own. Mounted globally, before
-	// any route is registered, because the navbar shows a progress counter on
-	// every page — and after auth/claims, which the resolver reads.
-	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers)
+	// Setting Onboarding. Derives the steps of the checklist from existing
+	// feature tables; all it stores is a mark on the account once nothing is
+	// left to do. Mounted globally, before any route is registered, because the
+	// navbar shows a progress counter on every page — and after auth, claims
+	// and the user settings, which the resolver reads.
+	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers, guest.Writes())
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 
 	// Mounted here for the same reason the onboarding middleware above is:
@@ -513,6 +515,10 @@ func serve(c *cli.Context) error {
 		}
 		c.Next()
 	}, metrics.Mark("notif"))
+
+	// Below every middleware the navbar reads: in the control arm this route
+	// answers with the error page.
+	wob.RegisterHandler(r, userSettingsSvc)
 
 	// The guest library moves into the account on the first signed-in request.
 	// After auth and the access token, whose identities it tells apart, and

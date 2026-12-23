@@ -1,0 +1,36 @@
+{{ define "profile/whats_next" }}
+{{/* Shows the onboarding checklist or hides it, as "Hide" on the checklist
+     does. No data, no toggle: the control arm, an account with every step
+     done, or one that did its last step after this page was opened. */}}
+{{ with .Data }}
+    <div class="w-panel">
+        <h2 class="text-[1.15rem] font-bold tracking-tight mb-4 flex items-center gap-2">
+            <svg class="w-4 h-4 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+            {{ t $.Ctx.Lang "onboarding.whatsNext" }}
+        </h2>
+
+        <form method="post" data-async-push-state="false"
+              action="{{ langPath $.Ctx.Lang "/onboarding/visibility" }}"
+              data-async-target="#whats-next-section">
+            <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}">
+
+            <div class="flex items-start gap-4">
+                <div class="flex-1">
+                    <h3 class="text-sm font-semibold mb-1">{{ t $.Ctx.Lang "profile.whatsNext.show" }}</h3>
+                    <p class="text-xs text-w-muted leading-relaxed">
+                        {{ t $.Ctx.Lang "profile.whatsNext.showDesc" }}
+                    </p>
+                </div>
+                {{/* The event is on the label: lib/umami.js does not read an
+                     input's. The hidden field posts the state, as in
+                     profile/adult_content. */}}
+                <label class="cursor-pointer shrink-0" data-umami-event="{{ if .Shown }}onboarding-hide{{ else }}onboarding-show{{ end }}" data-umami-event-arm="{{ $.Ctx.Arm }}" data-umami-event-surface="profile">
+                    <input type="hidden" name="show" value="{{ if .Shown }}true{{ else }}false{{ end }}">
+                    <input type="checkbox" class="toggle toggle-soft" aria-label="{{ t $.Ctx.Lang "profile.whatsNext.show" }}" {{ if .Shown }}checked{{ end }}
+                           onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'; this.form.requestSubmit();">
+                </label>
+            </div>
+        </form>
+    </div>
+{{ end }}
+{{ end }}

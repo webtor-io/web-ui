@@ -122,6 +122,16 @@
         {{ template "profile/adult_content" (withContext $ .Data.UserSettings) }}
     </div>
 
+    {{/* data-async-layout runs from the root of the page that answers. That may
+         be the error page, which has no Data: a reader who came into the control
+         arm after this page was opened gets a 404, and the section goes away.
+         The navbar is updated with it for the checklist's counter. */}}
+    {{ with .Data.WhatsNext }}
+    <div id="whats-next-section" data-async-layout="{{`{{ with .Data }}{{ if has . "WhatsNext" }}{{ template "profile/whats_next" (withContext $ .WhatsNext) }}{{ end }}{{ end }}`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
+        {{ template "profile/whats_next" (withContext $ .) }}
+    </div>
+    {{ end }}
+
     <div class="text-center mt-12 flex flex-col items-center gap-3">
         <a href="{{ langPath $.Lang "/profile/export" }}" class="btn btn-ghost border border-w-line text-w-sub hover:text-w-text text-sm" data-umami-event="profile-export">
             {{ t $.Lang "profile.exportData" }}

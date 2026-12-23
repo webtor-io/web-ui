@@ -11,6 +11,7 @@ import (
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // go build does not parse Go templates and the interesting branches only
@@ -31,6 +32,7 @@ const partialPath = "../../templates/partials/onboarding_checklist.html"
 
 type ctx struct {
 	Lang string
+	CSRF string
 }
 
 type ctxData struct {
@@ -92,7 +94,7 @@ func TestRenderAllLocalesAndStates(t *testing.T) {
 
 	for _, lang := range i18n.SupportedLangs {
 		for name, p := range states {
-			cl := build(p, true, paidUser, trialOn, now)
+			cl := build(p, true, paidUser, trialOn, nextstep.ArmControl, now)
 			if cl == nil {
 				t.Fatalf("state %q unexpectedly produced no checklist", name)
 			}
@@ -137,8 +139,8 @@ func TestRenderAllLocalesAndStates(t *testing.T) {
 
 func TestRenderNilChecklistProducesNothing(t *testing.T) {
 	tmpl := newRenderer(t)
-	// Every activated or older account renders a nil checklist; it must come
-	// out empty rather than panic or leave an empty bordered card behind.
+	// Whoever has no checklist to see renders a nil one; it must come out
+	// empty rather than panic or leave an empty bordered card behind.
 	if out := render(t, tmpl, "en", nil); strings.TrimSpace(out) != "" {
 		t.Errorf("expected empty output for a nil checklist, got:\n%s", out)
 	}
@@ -150,7 +152,7 @@ func TestRenderAppendsFragmentOutsideLangPath(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, now)
+	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, nextstep.ArmControl, now)
 	out := render(t, tmpl, "ru", cl)
 
 	if !strings.Contains(out, `href="[ru]/profile#stremio"`) {
@@ -163,7 +165,7 @@ func TestRenderLinksEverySection(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, paidUser, trialOn, nextstep.ArmControl, now))
 	for _, want := range []string{
 		`data-umami-event="onboarding-library"`,
 		`data-umami-event="onboarding-discover"`,
@@ -187,7 +189,7 @@ func TestRenderDoneStepKeepsDescriptionAndLink(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, paidUser, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, paidUser, trialOn, nextstep.ArmControl, now))
 	if !strings.Contains(out, `data-umami-event="onboarding-library"`) {
 		t.Error("a completed step must keep its link")
 	}
@@ -200,7 +202,7 @@ func TestRenderLockedStepsShowProBadgeAndQuietPlansLink(t *testing.T) {
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
 	for _, lang := range i18n.SupportedLangs {
-		cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, trialOn, now)
+		cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, trialOn, nextstep.ArmControl, now)
 		out := render(t, tmpl, lang, cl)
 
 		if strings.Contains(out, "onboarding.") || strings.Contains(out, "offer.") {
@@ -260,7 +262,7 @@ func TestRenderLockedStepsShowProBadgeAndQuietPlansLink(t *testing.T) {
 			}
 		}
 		// No trial to start: the plans, as before, loaded in place.
-		out = render(t, tmpl, lang, build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, noTrial, now))
+		out = render(t, tmpl, lang, build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, false, noTrial, nextstep.ArmControl, now))
 		donateHref := `href="[` + lang + `]/donate" data-async-target="main"`
 		if got := strings.Count(out, donateHref); got != 2 {
 			t.Errorf("lang=%s: without a trial expected 2 async donate links, got %d:\n%s", lang, got, out)
@@ -283,7 +285,7 @@ func TestRenderStatusHasTextEquivalent(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, nextstep.ArmControl, now))
 	// Five row statuses plus the progress counter's spoken form.
 	if got := strings.Count(out, `class="sr-only"`); got != 6 {
 		t.Errorf("expected 5 row statuses + 1 counter label, got %d", got)
@@ -309,7 +311,7 @@ func TestRenderToggleIsHiddenUntilScriptRuns(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, true, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}, true, true, trialOn, nextstep.ArmControl, now))
 	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "data-checklist-toggle") && !strings.Contains(line, "hidden") {
 			t.Errorf("the toggle must render hidden: %s", strings.TrimSpace(line))
@@ -327,12 +329,163 @@ func TestRenderCarriesImpressionData(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 
-	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, now))
+	out := render(t, tmpl, "en", build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, nextstep.ArmControl, now))
 	// Whitespace-tolerant: html/template pads numbers in attribute context.
 	for attr, want := range map[string]string{"done": "2", "total": "3", "locked": "2"} {
 		re := regexp.MustCompile(`data-onboarding-` + attr + `="\s*` + want + `\s*"`)
 		if !re.MatchString(out) {
 			t.Errorf("missing or wrong impression attribute %q (want %s)", attr, want)
+		}
+	}
+}
+
+// Control keeps "Getting started"; treatment reads "What's next", on the card
+// and in the navbar modal alike.
+func TestRenderTitleFollowsArm(t *testing.T) {
+	tmpl := newRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
+	fresh := &models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}
+
+	for _, lang := range i18n.SupportedLangs {
+		// ">…<" keeps a short title from matching inside a row's text.
+		title := func(key string) string { return ">" + template.HTMLEscapeString(h.T(lang, key)) + "<" }
+		for arm, keys := range map[string][2]string{
+			nextstep.ArmControl:   {"onboarding.title", "onboarding.whatsNext"},
+			nextstep.ArmTreatment: {"onboarding.whatsNext", "onboarding.title"},
+		} {
+			cl := build(fresh, withVault, freeUser, trialOn, arm, now)
+			card := render(t, tmpl, lang, cl)
+			var modal bytes.Buffer
+			if err := tmpl.ExecuteTemplate(&modal, "onboarding_checklist/modal", &ctxData{Ctx: &ctx{Lang: lang}, Data: cl}); err != nil {
+				t.Fatalf("execute modal: %v", err)
+			}
+			for part, out := range map[string]string{"card": card, "modal": modal.String()} {
+				if !strings.Contains(out, title(keys[0])) {
+					t.Errorf("lang=%s arm=%s %s: missing the title %s", lang, arm, part, keys[0])
+				}
+				if strings.Contains(out, title(keys[1])) {
+					t.Errorf("lang=%s arm=%s %s: must not show %s", lang, arm, part, keys[1])
+				}
+			}
+			if !strings.Contains(card, `data-onboarding-arm="`+arm+`"`) {
+				t.Errorf("lang=%s arm=%s: the card does not carry its arm", lang, arm)
+			}
+		}
+	}
+}
+
+// The new wording is a new key: control keeps reading the old one.
+func TestWhatsNextIsANewKey(t *testing.T) {
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	for lang, want := range map[string][2]string{
+		"ru": {"Что дальше", "С чего начать"},
+		"en": {"What's next", "Getting started"},
+	} {
+		got := [2]string{h.T(lang, "onboarding.whatsNext"), h.T(lang, "onboarding.title")}
+		if got != want {
+			t.Errorf("lang=%s: (whatsNext, title) = %q, want %q", lang, got, want)
+		}
+	}
+}
+
+// "Hide" is on the card and in the modal, in treatment only. The card's form
+// draws the home page again; the modal's draws only the modal, so that the page
+// it was opened on, with a playing video perhaps, stays as it is.
+func TestHideFormFollowsArm(t *testing.T) {
+	tmpl := newRenderer(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
+	fresh := &models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}
+	// around is the element that opens with tag last before at, up to end.
+	around := func(out, tag, at, end string) string {
+		i := strings.Index(out, at)
+		if i < 0 {
+			return ""
+		}
+		from := strings.LastIndex(out[:i], tag)
+		if from < 0 {
+			return ""
+		}
+		el, _, _ := strings.Cut(out[from:], end)
+		return el
+	}
+
+	for _, lang := range i18n.SupportedLangs {
+		// ">…<": the bare word is in the label of the collapse control too.
+		hide := ">" + template.HTMLEscapeString(h.T(lang, "onboarding.hide")) + "<"
+		if strings.Contains(hide, "onboarding.") {
+			t.Fatalf("lang=%s: onboarding.hide has no text", lang)
+		}
+		for _, arm := range []string{nextstep.ArmTreatment, nextstep.ArmControl} {
+			cl := build(fresh, withVault, freeUser, trialOn, arm, now)
+			for name, part := range map[string]struct{ template, target, surface string }{
+				"card":  {"onboarding_checklist", "main", "card"},
+				"modal": {"onboarding_checklist/modal", "#onboarding-modal", "modal"},
+			} {
+				var buf bytes.Buffer
+				if err := tmpl.ExecuteTemplate(&buf, part.template, &ctxData{Ctx: &ctx{Lang: lang, CSRF: "tok"}, Data: cl}); err != nil {
+					t.Fatalf("lang=%s arm=%s %s: %v", lang, arm, name, err)
+				}
+				out := buf.String()
+				if arm == nextstep.ArmControl {
+					for _, no := range []string{"/onboarding/visibility", hide, "'submit'"} {
+						if strings.Contains(out, no) {
+							t.Errorf("lang=%s control %s: has %s", lang, name, no)
+						}
+					}
+					continue
+				}
+				action := `action="[` + lang + `]/onboarding/visibility"`
+				form := around(out, "<form", action, "</form>")
+				if form == "" {
+					t.Errorf("lang=%s %s: no form to %s", lang, name, action)
+					continue
+				}
+				for _, want := range []string{
+					`method="post"`,
+					`data-async-target="` + part.target + `"`,
+					`data-async-push-state="false"`,
+					`name="_csrf" value="tok"`,
+					`name="show" value="false"`,
+				} {
+					if !strings.Contains(form, want) {
+						t.Errorf("lang=%s %s: the form lacks %s:\n%s", lang, name, want, form)
+					}
+				}
+				event := `data-umami-event="onboarding-hide"`
+				button := around(out, "<button", event, "/button>")
+				for _, want := range []string{
+					`type="submit"`,
+					`data-umami-event-arm="treatment"`,
+					`data-umami-event-surface="` + part.surface + `"`,
+					hide,
+				} {
+					if !strings.Contains(button, want) {
+						t.Errorf("lang=%s %s: the button lacks %s:\n%s", lang, name, want, button)
+					}
+				}
+				if name == "card" {
+					// main is drawn again around the reader, who stays where they are.
+					if !strings.Contains(form, `data-async-no-scroll="true"`) || !strings.Contains(form, button) {
+						t.Errorf("lang=%s card: scrolls to the top or has no button:\n%s", lang, form)
+					}
+				} else {
+					// One row with "Close", at the other end of it: the button stands
+					// in the "Close" form and submits the other one.
+					if id := ` id="onboarding-hide-form"`; !strings.Contains(form, id) || !strings.Contains(button, ` form="onboarding-hide-form"`) {
+						t.Errorf("lang=%s modal: the button does not submit the form:\n%s\n%s", lang, button, form)
+					}
+					_, after, _ := strings.Cut(around(out, "<form", event, "</form>"), hide)
+					if !strings.Contains(after, ">"+h.T(lang, "onboarding.close")+"<") || !strings.Contains(button, "mr-auto") {
+						t.Errorf("lang=%s modal: Hide is not left of Close in its row", lang)
+					}
+				}
+				// It sends the answer to the home page; the card is there already.
+				if got := strings.Contains(form, `name="surface" value="modal"`); got != (name == "modal") {
+					t.Errorf("lang=%s %s: names the modal as its surface: %v", lang, name, got)
+				}
+			}
 		}
 	}
 }

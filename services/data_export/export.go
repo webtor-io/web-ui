@@ -40,8 +40,9 @@ type Export struct {
 	StremioAddonURLs []StremioAddonItem  `json:"stremio_addon_urls"`
 	StremioSettings  *StremioSettings    `json:"stremio_settings,omitempty"`
 	// UserSettings is the account's interface preferences row — currently
-	// the adult-content toggle and the last-seen interface language. Absent
-	// when the account has never written one (everything at defaults).
+	// the adult-content toggle, the last-seen interface language and when
+	// the onboarding checklist was hidden. Absent when the account has never
+	// written one (everything at defaults).
 	UserSettings    *UserSettingsData    `json:"user_settings,omitempty"`
 	TorznabIndexers []TorznabIndexerItem `json:"torznab_indexers"`
 	// ReleaseSubscriptions and their hits are two user-keyed tables: the
@@ -66,13 +67,14 @@ type Export struct {
 }
 
 type UserData struct {
-	UserID          uuid.UUID  `json:"user_id"`
-	Email           string     `json:"email"`
-	PatreonUserID   *string    `json:"patreon_user_id,omitempty"`
-	PatreonLinkedAt *time.Time `json:"patreon_linked_at,omitempty"`
-	Tier            string     `json:"tier"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	UserID           uuid.UUID  `json:"user_id"`
+	Email            string     `json:"email"`
+	PatreonUserID    *string    `json:"patreon_user_id,omitempty"`
+	PatreonLinkedAt  *time.Time `json:"patreon_linked_at,omitempty"`
+	Tier             string     `json:"tier"`
+	OnboardingDoneAt *time.Time `json:"onboarding_done_at,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
 type LibraryItem struct {
@@ -329,13 +331,14 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		SchemaVersion: SchemaVersion,
 		GeneratedAt:   time.Now().UTC(),
 		User: UserData{
-			UserID:          u.UserID,
-			Email:           u.Email,
-			PatreonUserID:   u.PatreonUserID,
-			PatreonLinkedAt: u.PatreonLinkedAt,
-			Tier:            u.Tier,
-			CreatedAt:       u.CreatedAt,
-			UpdatedAt:       u.UpdatedAt,
+			UserID:           u.UserID,
+			Email:            u.Email,
+			PatreonUserID:    u.PatreonUserID,
+			PatreonLinkedAt:  u.PatreonLinkedAt,
+			Tier:             u.Tier,
+			OnboardingDoneAt: u.OnboardingDoneAt,
+			CreatedAt:        u.CreatedAt,
+			UpdatedAt:        u.UpdatedAt,
 		},
 	}
 
@@ -568,10 +571,11 @@ func (e *Export) fillWatchlists(ctx context.Context, db *pg.DB, uID uuid.UUID) e
 // nil means "never observed", which is a different fact about the account
 // than "chose English".
 type UserSettingsData struct {
-	ShowAdult bool      `json:"show_adult"`
-	Lang      *string   `json:"lang,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ShowAdult          bool       `json:"show_adult"`
+	Lang               *string    `json:"lang,omitempty"`
+	OnboardingHiddenAt *time.Time `json:"onboarding_hidden_at,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
 func (e *Export) fillUserSettings(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
@@ -583,10 +587,11 @@ func (e *Export) fillUserSettings(ctx context.Context, db *pg.DB, uID uuid.UUID)
 		return nil
 	}
 	e.UserSettings = &UserSettingsData{
-		ShowAdult: us.ShowAdult,
-		Lang:      us.Lang,
-		CreatedAt: us.CreatedAt,
-		UpdatedAt: us.UpdatedAt,
+		ShowAdult:          us.ShowAdult,
+		Lang:               us.Lang,
+		OnboardingHiddenAt: us.OnboardingHiddenAt,
+		CreatedAt:          us.CreatedAt,
+		UpdatedAt:          us.UpdatedAt,
 	}
 	return nil
 }

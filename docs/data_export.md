@@ -112,7 +112,10 @@ tracker `hosts` only, as rest-api answers them.
 
 `user_settings.lang` stays a nullable string in the export: `null`/absent
 means "never observed on an authenticated request", which is a different
-fact about the account than an explicit language choice.
+fact about the account than an explicit language choice. The two onboarding
+marks, `user.onboarding_done_at` (nothing was left in the checklist that the
+account can do) and `user_settings.onboarding_hidden_at` (the person hid the
+checklist), are times, and the key is absent while the mark is not set.
 
 ## What is NOT exported
 
