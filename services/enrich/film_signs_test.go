@@ -42,14 +42,18 @@ func TestHasFilmSigns(t *testing.T) {
 	}
 }
 
-// searchLog records the titles its mapper was asked about.
+// searchLog records the titles its mapper was asked about, and those with
+// force.
 type searchLog struct {
 	titleAwareMapper
-	searched []string
+	searched, forced []string
 }
 
 func (m *searchLog) Map(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool) (*models.VideoMetadata, error) {
 	m.searched = append(m.searched, vc.Title)
+	if f {
+		m.forced = append(m.forced, vc.Title)
+	}
 	return m.titleAwareMapper.Map(ctx, vc, t, f)
 }
 

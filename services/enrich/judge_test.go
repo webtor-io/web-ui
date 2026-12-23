@@ -680,12 +680,13 @@ func (m failOn) Map(ctx context.Context, vc *models.VideoContent, t models.Conte
 }
 
 // A mapper error fails the resource, and the rows mapped before it are
-// still judged and linked.
+// still judged and linked. Mostly files without a film sign: in a pack the AI
+// reads as a whole the error is a miss (TestEnrichPackMapperError).
 func TestEnrichJudgeBeforeAMapperError(t *testing.T) {
 	const id = "00000000000000000000000000000000000000f1"
 	files := []string{"/Quiet Ferry 2001.mkv", "/Lamps of Gullhaven 2003.mkv", "/Brine Flats Walk 2004.mkv"}
 	ai := &judgeAI{answer: says("right")}
-	_, e := judgeFixture(t, map[string][]string{id: files}, ai, failOn{title: "Brine Flats Walk"})
+	_, e := judgeFixture(t, map[string][]string{id: append(files, partlySigned(0, 8)...)}, ai, failOn{title: "Brine Flats Walk"})
 	if _, err := e.pg.Get().Exec(`INSERT INTO media_info (resource_id, status) VALUES (?, 0)`, id); err != nil {
 		t.Fatal(err)
 	}

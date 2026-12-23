@@ -16,6 +16,7 @@ import (
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 
+	"github.com/webtor-io/web-ui/models"
 	aem "github.com/webtor-io/web-ui/models/ai_enrich"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 )
@@ -36,8 +37,9 @@ const (
 	packMaxTokens = 16_000
 	packTimeout   = 2 * time.Minute
 
-	// packDeadline bounds the call and the searches after it. The judge has
-	// its own (judgeDeadline).
+	// packDeadline bounds the call and the searches, the judge's rounds
+	// between them included. Those have their own (judgeDeadline) too: a
+	// judge's call cut off here would write its link unchecked.
 	packDeadline = 5 * time.Minute
 )
 
@@ -59,9 +61,9 @@ func filmPack(infos []*TorrentInfo) []string {
 }
 
 // analysePack searches for the pack's films without a link by the titles the
-// AI read out of the file list, and leaves what it finds to the judge
-// (run.doubtful). An entry refused for the file is passed over for the next
-// title's.
+// AI read out of the file list, one title of each film a round. The judge
+// answers between the rounds, so a film whose entry it refused goes on to its
+// next title. What the last round finds is left to it (run.doubtful).
 func (s *Enricher) analysePack(db *pg.DB, hash string, run *resourceRun) error {
 	defer logPanic("ai_enrich: pack analysis")
 	left := run.unlinked()
@@ -74,25 +76,29 @@ func (s *Enricher) analysePack(db *pg.DB, hash string, run *resourceRun) error {
 	if err != nil {
 		return err
 	}
-	found := 0
-	for _, m := range left {
-		if ctx.Err() != nil {
-			break // every search would fail; the next enrichment has the answer stored
-		}
-		for _, c := range packTitles(works, *m.Path) {
-			md := s.runCandidates(ctx, m.VideoContent, m.GetContentType(), run.force, []TitleCandidate{c})
+	found := map[*models.Movie]bool{}
+	for i := range 3 { // packTitles gives no more
+		s.judgeRound(db, hash, run) // of the round before
+		for _, m := range run.unlinked() {
+			if ctx.Err() != nil {
+				break // every search would fail; the next enrichment has the answer stored
+			}
+			titles := packTitles(works, *m.Path)
+			if i >= len(titles) {
+				continue
+			}
+			md := s.runCandidates(ctx, m.VideoContent, m.GetContentType(), run.force, titles[i:i+1])
 			if md == nil {
 				continue
 			}
 			l := s.movieLink(db, run, m, *m.Path, md, trustWeak)
-			if run.refused(l.key()) {
-				continue
+			if slices.Contains(run.asked, l.key()) {
+				continue // refused in this run; link knows the stored verdicts
 			}
-			found++
+			found[m] = true
 			if err := s.link(ctx, run, l); err != nil {
 				return err
 			}
-			break
 		}
 	}
 	films := 0
@@ -103,7 +109,7 @@ func (s *Enricher) analysePack(db *pg.DB, hash string, run *resourceRun) error {
 	}
 	_, shown := packList(run.pack)
 	log.WithFields(log.Fields{"resource_id": hash, "shown": shown, "files": len(run.pack), "films": films,
-		"tv": len(works) - films, "rows": len(left), "found": found, "stored": stored}).Info("ai_enrich: analysed a pack")
+		"tv": len(works) - films, "rows": len(left), "found": len(found), "stored": stored}).Info("ai_enrich: analysed a pack")
 	return nil
 }
 
@@ -199,7 +205,9 @@ func (r *AIResolver) AnalysePack(ctx context.Context, files []string) ([]aem.Wor
 		} `json:"works"`
 		Skip any `json:"skip"`
 	}
-	if err := json.Unmarshal(raw, &answer); err != nil {
+	// A field of another type costs itself alone: Unmarshal reads the rest.
+	var mistyped *json.UnmarshalTypeError
+	if err := json.Unmarshal(raw, &answer); err != nil && !errors.As(err, &mistyped) {
 		return nil, errors.Wrap(err, "ai_enrich: tool input json")
 	}
 	if answer.Works == nil {

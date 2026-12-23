@@ -1430,7 +1430,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		run.pack = filmPack(torrentInfos)
 	}
 	// Deferred: when a later row's mapper error fails the resource, the rows
-	// mapped before it keep their links, and a pack is analysed all the same.
+	// mapped before it keep their links.
 	defer s.judgeLinks(ctx, db, hash, run)
 	if run.noSearch {
 		log.WithFields(log.Fields{"hash": hash, "adult": rm.IsAdult, "sport": rm.IsSport, "course": course}).
@@ -1919,7 +1919,8 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 // searched: an ordinary miss. A hint is tried all the same, the visitor
 // named the work.
 //
-// When every provider misses, the path goes to the AI resolver — Claude
+// When every provider misses, a row of a pack the AI reads as a whole is
+// left to that (analysePack). Any other path goes to the AI resolver — Claude
 // normalizes transliterated / mangled release names into candidate
 // (title, year) tuples that the same mappers can then resolve. The
 // visible metadata still comes from a real provider; Claude only
@@ -1987,8 +1988,12 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 			return cmd, trustWeak, nil
 		}
 	}
-	// A pack the AI reads as a whole has its rows looked for after that.
-	if s.aiResolver != nil && run.pack == nil {
+	// Not firstErr: it would leave the rows after this one unsearched and the
+	// resource in Error, which the daily refresh does not take.
+	if run.pack != nil && run.public() {
+		return nil, trustWeak, nil
+	}
+	if s.aiResolver != nil {
 		pathHint := filePath
 		if t == models.ContentTypeSeries {
 			pathHint = torrentRoot(filePath)

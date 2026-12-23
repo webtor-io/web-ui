@@ -25,7 +25,7 @@ import (
 // does: docs/ai_enrichment.md, "The judge".
 
 const (
-	// maxJudgeCalls bounds the calls of one enrichment, both rounds of them,
+	// maxJudgeCalls bounds the calls of one enrichment, all rounds of them,
 	// judgeWorkers at a time: at the default 30 s timeout the worst resource
 	// takes 4 minutes, inside judgeDeadline.
 	maxJudgeCalls = 64
@@ -106,15 +106,6 @@ func (l foundLink) key() aem.LinkKey {
 	return aem.LinkKey{Path: judgedPath(l.path), VideoID: l.md.VideoID}
 }
 
-// refused reports whether an entry found for a row without a link is not the
-// work in its file: this run's judge was asked about it, or a stored verdict
-// says so. Force asks again about an earlier judge's.
-func (r *resourceRun) refused(k aem.LinkKey) bool {
-	v, stored := r.verdicts()[k]
-	return slices.Contains(r.asked, k) ||
-		stored && v.Verdict != aem.VerdictRight && (!r.force || v.Model == aem.ModelDuration)
-}
-
 // apply does what the verdict says: "right" writes the link, "wrong" and
 // "unsure" leave the row without metadata.
 func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error {
@@ -127,8 +118,8 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 }
 
 // judgeLinks asks the judge about the run's doubtful links, then has a pack's
-// films left without a link looked for by the pack analysis and judges what
-// it found. It returns once all are settled, judgeWait has passed or ctx is
+// films left without a link looked for by the pack analysis, which judges what
+// it finds. It returns once all are settled, judgeWait has passed or ctx is
 // done; what is left goes on in the background, and so do the length probes
 // after it (probeLinks). Wait waits for all of it.
 func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *resourceRun) {

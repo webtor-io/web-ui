@@ -47,6 +47,8 @@ func TestEnrichPackGate(t *testing.T) {
 	}{
 		{name: "30% film signs", files: partlySigned(30, 100), packs: 1, lookups: 1},
 		{name: "29%", files: partlySigned(29, 100), fallback: true, lookups: 1},
+		{name: "the sign in the folder's name", files: []string{"/Harbour Shorts 2001/Quiet Wharf.mkv",
+			"/Harbour Shorts 2001/Brine Flats.mkv", "/Harbour Shorts 2001/Low Lantern.mkv"}, packs: 1, lookups: 1},
 		{name: "a series", files: seriesFiles(), fallback: true, lookups: 1},
 		{name: "one film", files: []string{judgedMovie}, fallback: true, lookups: 1},
 		{name: "adult", files: append(partlySigned(3, 3), "/00 -XXX- 00.nfo")},
@@ -100,19 +102,19 @@ func (c *oneCall) CallTool(ctx context.Context, r ac.Request, tool ac.Tool) (ac.
 func TestPackPrompt(t *testing.T) {
 	ai := &oneCall{answer: `{"works":[],"skip":""}`}
 	r := &AIResolver{client: ai, timeout: time.Second, model: "pack-model"}
-	if _, err := r.AnalysePack(context.Background(), []string{"/Harbour Shorts/1. Quiet Ferry.mkv",
-		"/Harbour Shorts/Extras/a\r\n  9. b.mkv", "/Harbour Shorts/2. Lamps of Gullhaven.mkv", "/Brine Flats.mkv"}); err != nil {
+	if _, err := r.AnalysePack(context.Background(), []string{"/Brine Flats.mkv", "/Harbour Shorts/1. Quiet Ferry.mkv",
+		"/Harbour Shorts/Extras/a\r\n  9. b.mkv", "/Harbour Shorts/2. Lamps of Gullhaven.mkv"}); err != nil {
 		t.Fatal(err)
 	}
 	const asked = `Torrent files:
-Harbour Shorts/
-  1. 1. Quiet Ferry.mkv
-Harbour Shorts/Extras/
-  2. a    9. b.mkv
-Harbour Shorts/
-  3. 2. Lamps of Gullhaven.mkv
 (root)/
-  4. Brine Flats.mkv`
+  1. Brine Flats.mkv
+Harbour Shorts/
+  2. 1. Quiet Ferry.mkv
+Harbour Shorts/Extras/
+  3. a    9. b.mkv
+Harbour Shorts/
+  4. 2. Lamps of Gullhaven.mkv`
 	if m := ai.request.Messages; len(m) != 1 || m[0].Content != asked {
 		t.Errorf("asked %+v, want %q", m, asked)
 	}
@@ -198,6 +200,13 @@ func TestAnalysePackAnswer(t *testing.T) {
 		{"a file is in the first work that names it, a skipped one in none", `{"works":[{"files":"1-2","type":"movie"},{"files":"1-3","type":"movie"},{"files":"2","type":"tv"}],"skip":"3"}`, "",
 			[]aem.Work{{Files: files[:2], Type: "movie"}}},
 		{"no such year", `{"works":[{"files":"1","type":"movie","year":70001}],"skip":""}`, "", []aem.Work{{Files: files[:1], Type: "movie"}}},
+		{"a field of another type costs itself alone", `{"works":[
+			{"files":"1","type":"movie","name_in_files":"Ferry","year":2001,"sure":"true"},
+			{"files":"2","type":"movie","name_in_files":1984,"title":"Quiet Ferry","year":"2001"},
+			{"files":"3","type":"tv","title":"Saltmarrow Tide","year":2001.0,"seasons":"1-2"},
+			"4", {"files":"4","type":"movie","title":"Brine Flats","year":99999999999999999999999}],"skip":""}`, "",
+			[]aem.Work{{Files: files[:1], Type: "movie", NameInFiles: "Ferry", Year: &y}, {Files: files[1:2], Type: "movie", Title: "Quiet Ferry"},
+				{Files: files[2:3], Type: "tv", Title: "Saltmarrow Tide"}, {Files: files[3:], Type: "movie", Title: "Brine Flats"}}},
 		{"nothing", `{"works":[],"skip":"1-4"}`, "", []aem.Work{}},
 		{"no works", `{"skip":"1-4"}`, "", nil},
 		{"works of another shape", `{"works":"none","skip":""}`, "", nil},
@@ -337,16 +346,37 @@ func TestEnrichPack(t *testing.T) {
 	if len(said) != 1 || !reflect.DeepEqual(said[0], want) {
 		t.Errorf("logged %v, want one line with %v", said, want)
 	}
+	var model string
+	if _, err := db.QueryOne(pg.Scan(&model), `SELECT model FROM ai_enrich.pack WHERE resource_id = ?`, id); err != nil || model != "judge-model" {
+		t.Errorf("stored the model %q, %v", model, err)
+	}
+	stored, err := aem.GetPack(context.Background(), db, id)
+	if want := []aem.Work{
+		{Files: packFiles[:1], Type: "movie", NameInFiles: "Ferry", Title: "Quiet Ferry", Year: new(int16(2001)), YearFrom: "name", Sure: true},
+		{Files: packFiles[1:2], Type: "movie", NameInFiles: "Lamps", Title: "Lamps of Gullhaven", YearFrom: "none", Sure: true},
+		{Files: packFiles[2:3], Type: "tv", NameInFiles: "Tide", Title: "Saltmarrow Tide", Year: new(int16(2004)), YearFrom: "name", Seasons: []int{1}, Sure: true},
+	}; err != nil || !reflect.DeepEqual(stored, want) {
+		t.Errorf("stored %+v, %v; want %+v", stored, err, want)
+	}
 	step("stored", again(t, e, id, false), both, 0, 0)
 	step("force", again(t, e, id, true), both, 1, 2)
+	if !slices.Contains(mapper.forced, "Quiet Ferry") {
+		t.Errorf("force searched only %q past the mappers' caches", mapper.forced)
+	}
 	ai.pack = failed
 	step("force without an answer", again(t, e, id, true), both, 1, 2)
 	step("stored after it", again(t, e, id, false), both, 0, 0)
 
-	ai.pack, ai.answer = packAnswer, says("wrong")
-	step("wrong", enrich(wrongID, ""), none, 1, 2)
+	ai.pack, ai.answer = packAnswer, func(p string) (string, error) {
+		if strings.Contains(p, "Lamps") {
+			return "unsure", nil
+		}
+		return "wrong", nil
+	}
+	step("wrong and unsure", enrich(wrongID, ""), none, 1, 2)
 	ai.answer = says("right")
-	step("stored wrong", again(t, e, wrongID, false), none, 0, 0)
+	step("stored wrong and unsure", again(t, e, wrongID, false), none, 0, 0)
+	step("force after them", again(t, e, wrongID, true), both, 1, 2)
 
 	ai.pack = failed
 	step("failed call", enrich(failID, ""), none, 1, 0)
@@ -427,9 +457,48 @@ func TestEnrichPackRefusedEntry(t *testing.T) {
 	step("the length, under force", again(t, e, forceID, true), 2)
 }
 
+// The titles of a film can find different entries. The next one is searched
+// when the judge refused the entry before it, in the same enrichment, so that
+// force has the links a refresh has; a film that got its link is done.
+func TestEnrichPackNextTitle(t *testing.T) {
+	const (
+		id     = "00000000000000000000000000000000000006c3"
+		nameID = "tt9000962"
+	)
+	mapper := packMapper()
+	for _, title := range []string{"The Ferry", "The Lamps"} { // the mapper does not know the original title
+		mapper.byT[title] = &models.VideoMetadata{VideoID: nameID, Title: title}
+	}
+	ai := &judgeAI{answer: func(p string) (string, error) {
+		if strings.Contains(p, "Entry: film The Ferry") {
+			return "wrong", nil
+		}
+		return "right", nil
+	}, pack: func(string) (string, error) {
+		return `{"works":[{"files":"1","type":"movie","name_in_files":"The Ferry","original_title":"Тихий паром","title":"Quiet Ferry"},
+			{"files":"2","type":"movie","name_in_files":"The Lamps","title":"Lamps of Gullhaven"}],"skip":""}`, nil
+	}}
+	enrich, e := judgeFixture(t, map[string][]string{id: packFiles}, ai, mapper)
+	for _, step := range []struct {
+		name string
+		run  func() map[string]string
+		want int // links judged
+	}{
+		{"first", func() map[string]string { return enrich(id, "") }, 3},
+		{"stored", func() map[string]string { return again(t, e, id, false) }, 0},
+		{"force", func() map[string]string { return again(t, e, id, true) }, 3},
+	} {
+		ai.prompts = nil
+		if got := packLinks(step.run()); got != ferryID+" "+nameID+"  " || ai.calls() != step.want {
+			t.Errorf("%s: linked %q, asked %q; want %d links judged", step.name, got, ai.prompts, step.want)
+		}
+	}
+}
+
 // The cap of judge calls holds for what the names found and what the pack
 // analysis found together. The rest is asked about by the next enrichment,
-// with the stored answer.
+// with the stored answer. The last film's name finds a wrong entry: past the
+// cap too it goes on to its title's.
 func TestEnrichPackCap(t *testing.T) {
 	const id = "00000000000000000000000000000000000006d1"
 	const own, packed = maxJudgeCalls - 10, 15
@@ -444,15 +513,23 @@ func TestEnrichPackCap(t *testing.T) {
 		}
 		byT[name] = &models.VideoMetadata{VideoID: fmt.Sprintf("tt90020%02d", i), Title: name}
 	}
-	ai := &judgeAI{answer: says("right"), pack: func(string) (string, error) {
+	works[packed-1] = fmt.Sprintf(`{"files":"%d","type":"movie","name_in_files":"Low Lantern","title":"Quiet Ferry"}`, own+packed)
+	byT["Low Lantern"] = &models.VideoMetadata{VideoID: "tt9000963", Title: "Low Lantern"}
+	byT["Quiet Ferry"] = &models.VideoMetadata{VideoID: ferryID, Title: "Quiet Ferry"}
+	ai := &judgeAI{answer: func(p string) (string, error) {
+		if strings.Contains(p, "Low Lantern") {
+			return "wrong", nil
+		}
+		return "right", nil
+	}, pack: func(string) (string, error) {
 		return `{"works":[` + strings.Join(works, ",") + `],"skip":""}`, nil
 	}}
 	enrich, e := judgeFixture(t, map[string][]string{id: files}, ai, &titleAwareMapper{name: tmdbName, byT: byT})
 	if got := enrich(id, ""); countLinked(got) != maxJudgeCalls || ai.calls() != maxJudgeCalls || len(ai.packs) != 1 {
 		t.Errorf("%d linked after %d links judged and %d packs read; want %d after as many and one", countLinked(got), ai.calls(), len(ai.packs), maxJudgeCalls)
 	}
-	if got := again(t, e, id, false); countLinked(got) != own+packed || ai.calls() != own+packed || len(ai.packs) != 1 {
-		t.Errorf("next run: %d linked after %d links judged in all and %d packs read; want %d after as many and one", countLinked(got), ai.calls(), len(ai.packs), own+packed)
+	if got := again(t, e, id, false); countLinked(got) != own+packed || ai.calls() != own+packed+1 || len(ai.packs) != 1 {
+		t.Errorf("next run: %d linked after %d links judged in all and %d packs read; want %d after one more and one", countLinked(got), ai.calls(), len(ai.packs), own+packed)
 	}
 	// Force asks about as many again, and stored verdicts decide on the rest.
 	ai.prompts = nil
@@ -538,21 +615,27 @@ func TestEnrichPackInBackground(t *testing.T) {
 	}
 }
 
-// A mapper error fails the resource at that row; the pack is read all the
-// same, and its films found.
-func TestEnrichPackAfterAMapperError(t *testing.T) {
-	const id = "00000000000000000000000000000000000006f1"
-	ai := &judgeAI{answer: says("right"), pack: packAnswer}
-	mapper := packMapper()
-	_, e := judgeFixture(t, map[string][]string{id: packFiles}, ai, mapper, &fakeMapper{name: omdbName, mapErr: errors.New("omdb error: Request limit reached!")})
-	if _, err := e.pg.Get().Exec(`INSERT INTO media_info (resource_id, status) VALUES (?, 0)`, id); err != nil {
+// A mapper's error on a film its name does not find is a miss: the analysis
+// looks for that film, the names after it are searched, and the resource ends
+// Done, for the daily refresh takes no Error row. A private pack, which the AI
+// does not read, ends in Error as before.
+func TestEnrichPackMapperError(t *testing.T) {
+	const id, privateID = "00000000000000000000000000000000000006f1", "aa000000000000000000000000000000000006f1"
+	files := []string{"/Harbour Collection/Ferry 2001.mkv", "/Harbour Collection/Lamps of Gullhaven 2003.mkv", "/Harbour Collection/Saltmarrow Tide 2004.mkv"}
+	ai := &judgeAI{answer: says("right"), pack: func(string) (string, error) {
+		return `{"works":[{"files":"1","type":"movie","name_in_files":"Ferry","title":"Quiet Ferry"}],"skip":"2-3"}`, nil
+	}}
+	enrich, e := judgeFixture(t, map[string][]string{id: files, privateID: files}, ai, packMapper(),
+		&fakeMapper{name: omdbName, mapErr: errors.New("omdb error: Request limit reached!")})
+	if got, want := enrich(id, ""), map[string]string{files[0]: ferryID, files[1]: lampsID, files[2]: tideID}; !reflect.DeepEqual(got, want) {
+		t.Errorf("linked %v, want %v", got, want)
+	}
+	if err := e.Enrich(context.Background(), privateID, false, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.enrichMediaInfo(context.Background(), e.pg.Get(), id, false, ""); err == nil {
-		t.Error("the mapper's error is lost")
-	}
-	if got := packLinks(linkedRows(t, e.pg.Get(), id)); got != ferryID+" "+lampsID+"  " {
-		t.Errorf("linked %q", got)
+	var status models.MediaInfoStatus
+	if _, err := e.pg.Get().QueryOne(pg.Scan(&status), `SELECT status FROM media_info WHERE resource_id = ?`, privateID); err != nil || status != models.MediaInfoStatusError {
+		t.Errorf("the private pack ended in status %v, %v", status, err)
 	}
 }
 
