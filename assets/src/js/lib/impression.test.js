@@ -20,7 +20,11 @@ test('key is order-independent', () => {
 function el(dataset) {
     return {
         dataset, hidden: false, parent: null, matches: () => true, querySelectorAll: () => [],
-        closest(s) { for (let n = this; n; n = n.parent) if (s === '[hidden]' && n.hidden) return n; return null; },
+        closest(s) {
+            const flag = { '[hidden]': 'hidden', '[data-hint-hidden]': 'hintHidden' }[s];
+            for (let n = this; n; n = n.parent) if (n[flag]) return n;
+            return null;
+        },
     };
 }
 
@@ -104,4 +108,18 @@ test('a sessionStorage that reads but cannot write still fires once per page loa
     assert.doesNotThrow(() => trackImpressions(offer, umami, registry));
     assert.equal(trackImpressions(offer, umami, registry), 0);
     assert.equal(trackImpressions(offer, umami, new Set()), 1);
+});
+
+test('an arbiter-hidden block is not counted, whatever its scope', (t) => {
+    memoryStorage(t);
+    const umami = { track() {} };
+    for (const scope of [undefined, 'visit']) {
+        const banner = el({ umamiImpression: 'release-sub-seen', umamiImpressionSource: `banner-${scope}`, impressionScope: scope });
+        banner.hintHidden = true;
+        const registry = new Set();
+        assert.equal(trackImpressions(banner, umami, registry), 0);
+        assert.equal(registry.size, 0, 'not remembered: shown later, it counts');
+        banner.hintHidden = false;
+        assert.equal(trackImpressions(banner, umami, registry), 1);
+    }
 });

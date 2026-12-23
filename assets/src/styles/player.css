@@ -1377,6 +1377,36 @@ button.wt-buffering-pill--failed[aria-expanded="true"] {
 .wt-page-card--end .wt-page-card-body {
     gap: 10px;
 }
+/* A film's end (data-step) says more than a demo's: whole, a guest's card is
+   172 px with a mouse (160 for a finger, whose gap is narrower) in a player
+   from 407 px wide, and up to 251 in a narrower one. The controls take 66: a
+   box of at least 242 px. In a small window its second paragraph goes, the
+   guest's line about this browser is 12 px and the buttons are the next card's
+   compact ones. Small is a phone, or a low window, whose height narrows the
+   player itself (the cap above): the whole card did not fit at 440 px of
+   height, nor at 500 with the plan box in the status bar, and does at 480 and
+   520. On a phone the buttons still take two rows in de and nl up to 360 px
+   and in it, pl and pt at 320: a guest's card is then 157 px, a member's 119,
+   the sign-in never over 88. Hence 230 there. (Headless Chrome, 12 languages,
+   320-1280 px wide, 360-800 high; 2026-12-22.) */
+.wt-player--video:has(.wt-page-card--end[data-step]) {
+    min-height: 242px;
+}
+@media (max-width: 600px), (max-height: 520px) {
+    .wt-player--video:has(.wt-page-card--end[data-step]) {
+        min-height: 230px;
+    }
+    .wt-page-card-text--more {
+        display: none;
+    }
+    .wt-page-card-text--note {
+        font-size: 12px;
+    }
+    .wt-page-card--end[data-step] .wt-resume-btn {
+        padding: 7px 14px;
+        font-size: 13px;
+    }
+}
 /* The demo's end owns the picture, as the resume prompt and the recover
    card do under their scrims: the top bar goes while it is up. On a phone's
    16:9 picture the card sits in its band -- its gradient greyed the card's

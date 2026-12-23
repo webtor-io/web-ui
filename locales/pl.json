@@ -2935,5 +2935,16 @@
     "gift.og.imageAlt": "Friends Pass — prezent na webtor.io",
     "gift.signInCard.intro": "Po zalogowaniu wrócisz na stronę prezentu i włączysz go jednym kliknięciem. Pasuje każda opcja poniżej, karta nie jest potrzebna.",
     "sale.banner.text": "{{.Pct}}% zniżki na pierwszy rok przy płatności rocznej — do {{.Until}}",
-    "sale.banner.dismiss": "Ukryj"
+    "sale.banner.dismiss": "Ukryj",
+    "nextStep.download.title": "Zapisać w bibliotece?",
+    "nextStep.download.text": "Wrócisz tu jednym kliknięciem: obejrzysz do końca, pobierzesz ponownie, otworzysz na innym urządzeniu.",
+    "nextStep.download.textGuest": "Wrócisz tu jednym kliknięciem: obejrzysz do końca lub pobierzesz ponownie. Konto nie jest potrzebne.",
+    "nextStep.download.notNow": "Nie teraz",
+    "nextStep.download.signInTitle": "Zapisano. Miej bibliotekę na wszystkich urządzeniach",
+    "nextStep.download.signInText": "Na razie jest tylko w tej przeglądarce. Zaloguj się, żeby otworzyć ją na telefonie i innych urządzeniach i nie zgubić miejsca, w którym skończyłeś oglądać.",
+    "nextStep.download.signIn": "Zaloguj",
+    "nextStep.download.later": "Później",
+    "nextStep.videoEnd.text": "Zostanie w bibliotece: łatwo to znaleźć i obejrzeć ponownie.",
+    "nextStep.videoEnd.textGuest": "Zostanie w bibliotece: łatwo to znaleźć i obejrzeć ponownie. Konto nie jest potrzebne.",
+    "nextStep.videoEnd.replay": "Obejrzyj ponownie"
 }

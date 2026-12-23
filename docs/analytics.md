@@ -231,10 +231,12 @@ the count says how often, and on which script.
 ## The demo and the translation upsell
 
 Three events added 2026-12-15 (owner): the steps before the clicks that were
-already counted, so each click has a denominator. The two demo events have
-no properties of their own, `subtitle-offer-closed` has `lang`, `kind`, `how`
-(below); the common ones go with all three ("On every event and identify
-call"); no id, no item, no URL beyond the page's own. None existed before the deploy:
+already counted, so each click has a denominator. `demo-menu-opened` has
+no properties of its own, `demo-end-shown` has `kind` (events from before it
+was added have none),
+`subtitle-offer-closed` has `lang`, `kind`, `how` (below); the common ones go
+with all three ("On every event and identify call"); no id, no item, no URL
+beyond the page's own. None existed before the deploy:
 start a window after it. A prop of an older event came on 2026-12-16:
 `try-demo`'s `via` (below).
 
@@ -262,13 +264,18 @@ start a window after it. A prop of an older event came on 2026-12-16:
   demos the main part starts against the menu — `via=button` sessions against
   `via=menu` and `demo-menu-opened` sessions — and whether the button
   wins back the ~3% that pressed the single button.
-- `demo-end-shown`, no properties: a demo clip ended and its card
+- `demo-end-shown` `{kind, step}`: a file ended and its card
   (`partials/file.html` `<template data-demo-end>`) came up over the picture
-  (`lib/player/Player.jsx`, `pageCard`). Once each time it comes up — a render
+  (`lib/player/Player.jsx`, `pageCard`). `kind` is the file card's
+  `data-end-kind`: `demo`, `film`, `episode` or `last-episode`; an event
+  without it is older than the property, and a demo's. The other kinds, and
+  `step`, which a demo's card does not have, are under "Next steps" below. Once
+  each time it comes up — a render
   while it is up is not another, Watch again or a seek takes it down and the
   next end is one more; not while the next file loads (the card is not drawn
   then). *Answers:* what share of the shown cards is pressed and how —
-  `demo-end` `{action: own-link | replay | sign-in}` against it — and, against
+  `demo-end` `{kind, action}` against it, per `kind` (`action`: `own-link`,
+  `replay`, `sign-in` for a demo) — and, `kind=demo` against
   `try-demo`, how many demo clips are watched to the end.
 - `subtitle-offer-closed` `{lang, kind, how}`: the upsell's card
   (`CardDialog`, `docs/subtitle_translate.md`, "The on-screen offer") was
@@ -447,10 +454,10 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `nav` | the navbar sign-in link (`partials/nav.html`) |
 | `upload` | the guest's invitation to sign in for their own files (`views/index.html`) |
 | `release-sub` | the release-subscribe banner (`partials/resource/release_subscribe_banner.html`) |
-| `demo-end` | the end-of-demo card (`partials/file.html`) |
+| `demo-end` | the end-of-demo card (`partials/file.html`); a film's card there is `library` |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
-| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`) |
+| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
@@ -511,7 +518,7 @@ series; split it by the session's `nx_bucket` too ("Next-steps control group").
 
 | event | props | when |
 |---|---|---|
-| `onboarding-shown` | `done`, `total`, `locked`, `arm` | the card is drawn on the home page, once per page load |
+| `onboarding-shown` | `done`, `total`, `locked`, `arm` | the card is drawn on the home page, once per page load; not while the arbiter of hints hides it (treatment, `ONE_HINT`) |
 | `onboarding-nav` | `surface` = `burger` on the mobile menu row (treatment only); the desktop counter sends none | a click that opens the checklist's modal |
 | `onboarding-hide` | `arm`, `surface` (`card`, `modal`, `profile`) | "Hide", or the profile toggle switched off |
 | `onboarding-show` | `arm`, `surface` (`profile`) | the profile toggle switched on |
@@ -520,6 +527,115 @@ The main metric goes by the bucket, not by `onboarding-shown.arm` ("Next-steps
 control group"). Impressions of the two groups cannot be compared by it: in
 treatment accounts of any age see the checklist, in control only new ones.
 The steps' own events are listed in `docs/onboarding.md`.
+
+### Next steps
+
+The card after a download (`docs/next_steps.md`, "After a download"). The card
+at the end of a video sends `next-step-done` of these, and events of its own
+(below).
+
+| event | props | when |
+|---|---|---|
+| `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
+| `next-step-click` | `step`, `surface`, `arm`, `action` (`save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
+| `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
+
+`surface` of `-shown` and `-click` is `download`. `step` is `save`, `sign-in` or
+`stremio`. The quiet
+links under the main step have no impression: they send a click, with a `step`
+of their own.
+
+`next-step-done` is about the library and not about the card's button: a save
+with the page's own "Add to library" while the card is up counts too. A save
+with the card's button sends `next-step-click` with `action` = `save` and
+neither `add-to-library` nor `add-to-library-anonymous`, so those two alone
+undercount the saves of the treatment arm. After either one the library button
+of a member with collections may open its menu by itself: that is not a click.
+
+With both cards up, the one above the player and the one inside it, one save
+gives two `next-step-done`, with different `surface`. `next-step-shown` is once
+per visit, while `-click` comes with every click and `-done` with every card a
+save went through on: to compare them, count sessions.
+
+The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
+and `next-step-shown` does not compare the arms: control sends it for the main
+step at any download, treatment only where the card did come up (not once it was
+closed for good, nor when the step no longer held: the torrent was saved, or
+taken out of the library, after the page was drawn), and once more when a
+guest's save moves the card on to `sign-in`.
+
+The card at the end of a video (`docs/next_steps.md`, "At the end of a video")
+sends the events of a demo clip's:
+
+| event | props | when |
+|---|---|---|
+| `demo-end-shown` | `kind` (`film`, `episode`, `last-episode`), `step` (`save`, `sign-in`) | the card came up, each time it does, and once more, with `step` = `sign-in`, when a guest's save moves it on |
+| `demo-end` | `kind`, `action` (`save`, `sign-in`, `replay`) | a click in the card |
+
+`kind` is what the page's file card says, and `episode` there is not an episode
+with a next one to go to: the player draws no card before a next file. It is a
+last episode that was reached by a move in fullscreen, where the page's card is
+still the previous episode's, or one whose next file the stream's start failed to
+look up. `video-end` calls both `last-episode`, so take the two kinds together
+when counting cards against ends.
+
+They have no `arm`, and control sends neither: it has no such card. As with the
+card after a download, a save from this one is `demo-end` with `action` = `save`
+and neither `add-to-library` nor `add-to-library-anonymous`; that it went
+through is `next-step-done` with `surface` = `video-end`, by whichever button.
+
+A click has no `step`, so divide by `action`: `save` by the `demo-end-shown` of
+the same `kind` with `step` = `save`, `sign-in` by those with `step` = `sign-in`,
+and `replay`, which is on both steps, by both together.
+
+A file played to its end (`lib/player/video-end.js`, the effect in
+`Player.jsx`), in both groups and whatever is switched on:
+
+| event | props | when |
+|---|---|---|
+| `video-end` | `kind` (`demo`, `film`, `episode`, `last-episode`), `watched` (0-100, in tens) | the player reached the end of the file (`ended`, at 90% of the duration or later), once per file on the page |
+
+It has no `arm`: split it by the session's `nx_bucket`. "Watched to the end" is
+its sessions over those with `stream-start` ("Denominators" below).
+
+`kind` is the file card's `data-end-kind`, except that between episodes the
+player's own next file decides: with one it is `episode`, without one an
+`episode` is `last-episode`. In fullscreen the card on the page stays the
+previous file's after a move to the next one, and the last episode would read as
+`episode`. The price: an episode whose next file the stream's start failed to
+look up reads as `last-episode` too.
+
+`watched` is how much of the file was played, rounded to tens: seconds of the
+film, at any speed, without pauses and without what a seek jumps over. A part
+played twice counts twice, up to 100. A step of more than 2 s between two
+reports of the browser's clock is taken for a seek, so a hidden tab at double
+speed, where the reports are rare, can read low. A restart of the stream within
+the page (a recovery, a fallback, "Compatibility mode") goes on with the same
+count; a full page load starts anew, and so does coming back to a file after
+another one was played.
+
+`watched` is as of the first time the end is reached, and nothing is sent after
+that: someone who drags to the end and then watches the whole film stays at the
+low number, and "Watch again" adds nothing. Leaving for another page of the site
+and coming back to the same file, with nothing played in between, is still the
+same count, so a second viewing sends no `video-end` either.
+
+What it does not count:
+
+- An `ended` well short of the duration. A source that dies under a transcoder
+  run started by a seek or a resume ends the run's playlist cleanly, and the
+  player's element with it, in the middle of the film: a broken stream, not an
+  end. The real end after a restart is counted, with both parts. A file whose
+  stated duration is over a tenth longer than what it holds loses its real end
+  the same way. And without the server's duration a run that broke off cannot be
+  told from the end: the element's own is where the run stopped, so it counts.
+- An episode left before its end. With autoplay on and the credits found, the
+  player moves on when the countdown runs out, before `ended`. So `episode` is
+  undercounted and is no completion rate. `film` and `last-episode` have no next
+  file to move to, but whoever closes one during its credits, before the end,
+  sends nothing either.
+- Pages without the file card (the embed), and audio files other than a demo's.
+  Leave both out of the `stream-start` side of "watched to the end".
 
 ### Denominators
 
@@ -639,7 +755,7 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 | Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent with the layout's identify on every full page load, kept by the upsert |
 | log line `trial shortlink` | `nx_bucket` |
 | `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
-| a "what next" surface in the browser | `window._nxArm`. `onboarding-shown`, `-hide` and `-show` carry `arm` ("Onboarding checklist"); other events do not |
+| events of a "what next" surface | the property `arm`: `onboarding-shown`, `-hide` and `-show` ("Onboarding checklist"), `next-step-shown`, `-click` and `-done` ("Next steps"). In the browser it is `window._nxArm` |
 
 **How to branch.** The arm of a request is in its context, never recomputed.
 
@@ -663,6 +779,9 @@ The branching so far:
 | Guest library writes: "Add to library" without an account, playback positions, the banner on `/lib` (`docs/guest_library.md`; only where writes are on: `GUEST_LIBRARY`, sessions in Redis, Postgres) | a guest saves and resumes | as with writes off: "Add to library" is a sign-in link, `POST /lib/add` answers 403, no position is written, no banner. What was saved earlier is read, removed and merged as in treatment |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
+| One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
+| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: an empty marker that sends `next-step-shown` |
+| The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 
 **Analysis.** The main metric is by the bucket from session data (intention to
 treat), not by the `arm` of the events: a browser's group is `nx_bucket` below

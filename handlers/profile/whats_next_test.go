@@ -125,6 +125,16 @@ func TestWhatsNextToggleRenders(t *testing.T) {
 	}
 }
 
+// The visit's strongest hint (lib/hint.js, hint-visit) would keep the checklist
+// off the home page: switching it on forgets that hint, switching it off does not.
+func TestWhatsNextToggleOnForgetsTheStrongestHint(t *testing.T) {
+	out := execute(t, whatsNextTemplates(t, ""), "profile/whats_next", &web.CtxData{Ctx: &web.Context{}, Data: &WhatsNextToggle{}})
+	want := "if (this.checked) try { sessionStorage.removeItem('hint-visit'); } catch (e) {} this.form.requestSubmit();"
+	if !strings.Contains(out, want) {
+		t.Errorf("missing %s in:\n%s", want, out)
+	}
+}
+
 // The press draws the section again from the string in data-async-layout, which
 // the server runs from the page's root context, not from where the section
 // stands in the view: the result must be what the page itself had.

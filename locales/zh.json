@@ -2800,5 +2800,16 @@
     "gift.og.imageAlt": "Friends Pass——webtor.io 上的礼物",
     "gift.signInCard.intro": "登录后你会回到礼物页面，一键即可领取。下面任一方式都可以，无需银行卡。",
     "sale.banner.text": "按年付费首年享 {{.Pct}}% 优惠，截至 {{.Until}}",
-    "sale.banner.dismiss": "隐藏"
+    "sale.banner.dismiss": "隐藏",
+    "nextStep.download.title": "保存到媒体库？",
+    "nextStep.download.text": "一键回到这里：接着看、重新下载，或在其他设备上打开。",
+    "nextStep.download.textGuest": "一键回到这里：接着看或重新下载。无需账号。",
+    "nextStep.download.notNow": "暂不",
+    "nextStep.download.signInTitle": "已保存。让媒体库出现在你的所有设备上",
+    "nextStep.download.signInText": "目前它只保存在此浏览器中。登录后即可在手机和其他设备上打开，观看进度也不会丢失。",
+    "nextStep.download.signIn": "登录",
+    "nextStep.download.later": "稍后",
+    "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
+    "nextStep.videoEnd.textGuest": "它会保留在媒体库中，方便查找和重看。无需账号。",
+    "nextStep.videoEnd.replay": "再看一遍"
 }

@@ -150,6 +150,9 @@ export function atEnd({ autoplay, autoStreak, cancelled, kind }) {
     return 'go';
 }
 
+// From this share of a file on, it is all but finished.
+export const FINISHED_AT = 0.9;
+
 // resumeAt: an automatic transition never stops to ask "continue from 12:40?"
 // -- it starts where the viewer left the next file, unless they had all but
 // finished it, in which case from the top.
@@ -158,7 +161,7 @@ export function resumeAt(position, duration) {
     // An unknown duration cannot say "finished": resume, as a settings
     // restart always has (Player.wiring.test.js).
     if (!(duration > 0)) return position;
-    return position / duration >= 0.9 ? 0 : position;
+    return position / duration >= FINISHED_AT ? 0 : position;
 }
 
 const STREAK_KEY = 'wt-next-auto-streak';

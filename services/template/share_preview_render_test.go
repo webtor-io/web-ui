@@ -28,6 +28,12 @@ var headBlocks = []string{"title", "description", "canonical", "og"}
 // call are stubbed below under their real names.
 func shareHead(t *testing.T, view string, data any) string {
 	t.Helper()
+	return shareHeadFor(t, view, data, false, "treatment")
+}
+
+// shareHeadFor is shareHead with the one-hint switch and the visitor's arm.
+func shareHeadFor(t *testing.T, view string, data any, oneHint bool, arm string) string {
+	t.Helper()
 	locales, err := os.OpenRoot("../../locales")
 	if err != nil {
 		t.Fatalf("locales: %v", err)
@@ -47,6 +53,7 @@ func shareHead(t *testing.T, view string, data any) string {
 		"actionTurnstileSiteKey": func() string { return "" },
 		"useSuperTokens":         func() bool { return false },
 		"hasAuth":                func(any) bool { return false },
+		"oneHintOn":              func() bool { return oneHint },
 		// index.html
 		"seoFriendly":  func(s string) string { return s },
 		"canonicalURL": func(lang, p string) string { return shareDomain + p },
@@ -102,7 +109,7 @@ func shareHead(t *testing.T, view string, data any) string {
 		}
 	}
 
-	ctx := map[string]any{"Lang": "en", "Path": "/", "CSRF": "", "SessionID": "", "Data": data}
+	ctx := map[string]any{"Lang": "en", "Path": "/", "CSRF": "", "SessionID": "", "Arm": arm, "Data": data}
 	var buf bytes.Buffer
 	if err := tpl.ExecuteTemplate(&buf, "main.html", ctx); err != nil {
 		t.Fatalf("render %s: %v", view, err)
@@ -180,5 +187,25 @@ func TestResourcePageHasOneTwitterCard(t *testing.T) {
 	}
 	if got := metaContent(head, "property", "og:image"); len(got) != 1 || got[0] != shareDomain+"/lib/poster/abc/og.jpg" {
 		t.Errorf("og:image = %q, want only the resource's own card", got)
+	}
+}
+
+// TestOneHintIsOffForTheControl: the arbiter is on only with its switch, and
+// never in control. The layout says so in <head>, before any script.
+func TestOneHintIsOffForTheControl(t *testing.T) {
+	for _, tc := range []struct {
+		on   bool
+		arm  string
+		want string
+	}{
+		{true, "treatment", "window._oneHint = true;"},
+		{true, "control", "window._oneHint = false;"},
+		{false, "treatment", "window._oneHint = false;"},
+		{false, "control", "window._oneHint = false;"},
+	} {
+		head := shareHeadFor(t, "", nil, tc.on, tc.arm)
+		if !strings.Contains(head, tc.want) {
+			t.Errorf("switch=%v arm=%s: no %q in:\n%s", tc.on, tc.arm, tc.want, head)
+		}
 	}
 }

@@ -383,17 +383,23 @@ fixtures say `example.org`.
   controls stay usable over it, the top bar (title, share) is hidden under
   it (`docs/player.md`). Until 2026-12-12 it was a row of buttons
   under the player (`lib/demoEnd.js`, removed). Umami `demo-end` with
-  `action` `own-link` / `replay` / `sign-in`. Its links are async
+  `kind` `demo` and `action` `own-link` / `replay` / `sign-in`. The file
+  card's root says how its file ends (`data-end-kind`: `demo`, `film`,
+  `episode`, `last-episode`); on the page of any video but a demo's the same
+  `<template data-demo-end>` can hold a save or sign-in card instead
+  (`docs/next_steps.md`, "At the end of a video"). Its links are async
   navigations of main, as the page's are: the player binds the card it draws
   (`docs/player.md`, "The cards' links are async navigations").
 - **Umami.** `try-demo` on the item chosen, with `kind` and, for a post,
   `platform`. The series goes on from the old `try-demo` of the single
   button, which now also carries `kind`. Since 2026-12-15 also
   `demo-menu-opened` on each opening of the menu and `demo-end-shown` when
-  the end card comes up; since 2026-12-16 `try-demo` says where it came
-  from: `via=button` (the split button's main part) or `via=menu`; the
-  single button has none (`docs/analytics.md`, "The demo and the
-  translation upsell").
+  the end card comes up (with `kind`, `demo` here; events from before it was
+  added have none);
+  since 2026-12-16 `try-demo` says where it came from: `via=button` (the
+  split button's main part) or `via=menu`; the single
+  button has none (`docs/analytics.md`, "The demo and the translation
+  upsell").
 - **A switch the site does not see** applies here too: with the site's door
   out of `LINK_MEDIA_DOORS` the `file` and `post` items are shown and fail.
   Take them out of `DEMO_EXAMPLES` (the pods restart with the values) when

@@ -2935,5 +2935,16 @@
     "gift.og.imageAlt": "Friends Pass — dárek na webtor.io",
     "gift.signInCard.intro": "Po přihlášení se vrátíš na stránku dárku a aktivuješ ho jedním kliknutím. Hodí se kterákoli možnost níže, karta není potřeba.",
     "sale.banner.text": "Sleva {{.Pct}}% na první rok při roční platbě — do {{.Until}}",
-    "sale.banner.dismiss": "Skrýt"
+    "sale.banner.dismiss": "Skrýt",
+    "nextStep.download.title": "Uložit do knihovny?",
+    "nextStep.download.text": "Sem se vrátíš jedním kliknutím: dokoukáš, stáhneš znovu nebo to otevřeš na jiném zařízení.",
+    "nextStep.download.textGuest": "Sem se vrátíš jedním kliknutím: dokoukáš nebo stáhneš znovu. Účet nepotřebuješ.",
+    "nextStep.download.notNow": "Teď ne",
+    "nextStep.download.signInTitle": "Uloženo. Měj knihovnu na všech zařízeních",
+    "nextStep.download.signInText": "Zatím je jen v tomto prohlížeči. Přihlas se, otevřeš ji i v telefonu a na dalších zařízeních a neztratíš, kde jsi při sledování skončil.",
+    "nextStep.download.signIn": "Přihlásit",
+    "nextStep.download.later": "Později",
+    "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
+    "nextStep.videoEnd.textGuest": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu. Účet nepotřebuješ.",
+    "nextStep.videoEnd.replay": "Přehrát znovu"
 }

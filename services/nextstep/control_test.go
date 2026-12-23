@@ -13,8 +13,8 @@ import (
 	"github.com/webtor-io/web-ui/services/umami"
 )
 
-// withContext runs f under a cli context with every flag NewControl and
-// session.RegisterHandler read. Every env it reads is unset first --
+// withContext runs f under a cli context with every flag NewControl,
+// NewSwitches and session.RegisterHandler read. Every env it reads is unset first --
 // t.Setenv(k, "") to restore it after the test, then os.Unsetenv(k): an empty
 // NEXT_STEP_CONTROL_PCT or REDIS_*_PORT does not parse as an int and app.Run
 // fails. Then env is set.
@@ -24,6 +24,7 @@ func withContext(t *testing.T, env map[string]string, args []string, f func(*cli
 		"NEXT_STEP_CONTROL_PCT", "NEXT_STEP_CONTROL_PCT_AFTER", "NEXT_STEP_CONTROL_SWITCH_AT",
 		"USE_UMAMI", "UMAMI_WEBSITE_ID", "UMAMI_HOST_URL",
 		"REDIS_MASTER_SERVICE_HOST", "REDIS_SERVICE_HOST", "REDIS_MASTER_SERVICE_PORT", "REDIS_SERVICE_PORT", "REDIS_PASS",
+		"NEXT_STEP_DOWNLOAD", "NEXT_STEP_VIDEO_END", "ONE_HINT",
 	} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)

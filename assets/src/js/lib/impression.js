@@ -15,6 +15,10 @@
 // impression. A genuinely different offer — another source, another id —
 // has different props and counts.
 //
+// A block the arbiter of hints has hidden ([data-hint-hidden] on itself or an
+// ancestor, lib/hint.js) was not seen: whatever its scope, it is neither counted
+// nor remembered.
+//
 // Retention blocks add data-impression-scope="visit" (not a property of the
 // event). Such a block counts once per visit: the key 'imp:' + impressionKey
 // goes to sessionStorage, so a new page load in the same tab does not count it
@@ -63,6 +67,7 @@ export function trackImpressions(root, umami = (typeof window !== 'undefined' ? 
     if (root.querySelectorAll) els.push(...root.querySelectorAll('[data-umami-impression]'));
     let sent = 0;
     for (const el of els) {
+        if (el.closest?.('[data-hint-hidden]')) continue;
         const { name, props } = impressionFromDataset(el.dataset);
         if (!name) continue;
         const visit = el.dataset.impressionScope === 'visit';

@@ -7,6 +7,14 @@
 
 @config '../../../tailwind.config.js';
 
+/* "Stop notifying" answers with the whole season banner inside the card that
+   stood there for a subscriber. Only the inner one is a hint candidate, so when
+   the arbiter hides it (lib/hint.js), the card around it would stay as an empty
+   box. */
+#release-subscribe-banner:has(> [data-hint-hidden]) {
+  display: none;
+}
+
 /* ===== Mobile accidental-zoom prevention =====
    touch-action: manipulation disables double-tap-to-zoom (pinch-zoom stays
    available for accessibility). The 16px floor on form fields on touch

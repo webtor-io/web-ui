@@ -8,7 +8,7 @@
      between the text and the button. */}}
 {{ define "gift/strips" }}
 {{- with giftStrip $.Claims }}{{ $n := . }}{{ $o := promoOffer }}
-<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left"
+<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-hint="strip"
      {{ if $n.Ended }}data-dismiss-key="gift-ended-dismissed" data-umami-impression="gift-ended-shown"{{ else }}data-dismiss-key="gift-ending-dismissed" data-umami-impression="gift-ending-shown"{{ end }}>
     {{ if $n.Ended }}{{ template "gift/strip-icon" }}{{ else }}<svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>{{ end }}
     <p class="flex-[1_1_20rem] text-sm leading-relaxed">
@@ -27,7 +27,7 @@
     {{ "gift/strip.js" | asset }}
 </div>
 {{- else }}{{ with giftAnnounce $.Claims }}
-<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-dismiss-key="gift-announce-dismissed" data-umami-impression="gift-announce-shown">
+<div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left" data-hint="strip" data-dismiss-key="gift-announce-dismissed" data-umami-impression="gift-announce-shown">
     {{ template "gift/strip-icon" }}
     <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">{{ tn $.Lang (print "gift.announce." .Unit) .N "Tier" .Tier }}</p>
     <a class="btn btn-soft btn-sm" href="{{ langPath $.Lang "/profile" }}#gift" data-umami-event="gift-announce-click">{{ t $.Lang "gift.announce.cta" }}</a>

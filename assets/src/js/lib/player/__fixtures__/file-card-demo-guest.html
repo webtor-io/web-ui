@@ -2,7 +2,7 @@
      UPDATE_FIXTURES=1 go test -ldflags '-X google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=ignore' ./handlers/resource/ -run TestPlayerCardFixturesAreCurrent -->
 
 
-<div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3">
+<div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3" data-end-kind="demo">
     <h2 class="text-base font-semibold line-clamp-2" title="clip.mp4">clip.mp4</h2>
     
     <p class="sm:hidden mt-0.5 text-xs text-w-muted">123 MB</p>
@@ -94,10 +94,10 @@
         </div>
     </template>
     <template data-demo-end>
-        <a href="/" class="wt-resume-btn wt-resume-btn--primary" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="own-link">Try your own link</a>
+        <a href="/" class="wt-resume-btn wt-resume-btn--primary" data-async-target="main" data-umami-event="demo-end" data-umami-event-kind="demo" data-umami-event-action="own-link">Try your own link</a>
         <div class="wt-page-card-row">
-            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-action="replay">Watch again</button>
-            <a href="/login?from=demo-end&return-url=%2f13579bdf02468ace13579bdf02468ace13579bdf" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">Sign in</a>
+            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-kind="demo" data-umami-event-action="replay">Watch again</button>
+            <a href="/login?from=demo-end&return-url=%2f13579bdf02468ace13579bdf02468ace13579bdf" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-kind="demo" data-umami-event-action="sign-in">Sign in</a>
         </div>
     </template>
     
