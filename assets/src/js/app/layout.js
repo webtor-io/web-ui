@@ -149,7 +149,7 @@ bindAsync({
             const u = new URL(res.url);
             if (u.searchParams.get('status') === 'success') {
                 const msg = u.searchParams.get('message');
-                if (msg) toast.success(msg);
+                if (msg) toast[u.searchParams.has('step_done') ? 'stepDone' : 'success'](msg);
             }
         } catch(e) { /* ignore URL parse errors */ }
         return res;

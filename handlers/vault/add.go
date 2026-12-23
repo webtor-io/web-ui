@@ -7,6 +7,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -18,6 +19,8 @@ func (h *Handler) addPledge(c *gin.Context) {
 	user := auth.GetUserFromContext(c)
 	apiClaims := api.GetClaimsFromContext(c)
 
+	step := web.StepPending(c, onboarding.StepVault)
+
 	// Call business logic
 	err := h.createPledge(c.Request.Context(), resourceID, user, apiClaims)
 	if err != nil {
@@ -26,7 +29,7 @@ func (h *Handler) addPledge(c *gin.Context) {
 	}
 
 	// Redirect with success
-	web.RedirectWithSuccessAndMessage(c, "toast.addedToVault")
+	web.RedirectWithStepDone(c, "toast.addedToVault", step)
 }
 
 // createPledge contains the core business logic for pledge creation (Level 2: Business logic)

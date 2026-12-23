@@ -1752,7 +1752,8 @@ log
     <pre class="bg-base-300 rounded-lg p-4 text-sm mb-4"><code>// Available globally via window.toast
 toast.success('Copied!')
 toast.error('Something went wrong')
-toast.info('Download starting...')</code></pre>
+toast.info('Download starting...')
+toast.stepDone('Added to library') // 🎉 and confetti, only for a finished checklist step</code></pre>
 
     <div class="uikit-label mb-2">Server-side triggers (automatic):</div>
     <pre class="bg-base-300 rounded-lg p-4 text-sm mb-4"><code>// In Go handlers, use web.RedirectWithSuccessAndMessage(c, "message")
@@ -1760,7 +1761,8 @@ toast.info('Download starting...')</code></pre>
 // This appends ?status=success&amp;message=... to the redirect URL.
 // The async fetch wrapper detects these params and shows a toast.
 web.RedirectWithSuccessAndMessage(c, "Domain added")
-web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
+web.RedirectWithSuccessAndMessage(c, "Settings saved")
+// An action that may finish a step of the checklist: docs/onboarding.md</code></pre>
 
     <h3 class="text-lg font-semibold mt-6 mb-3">CSS Classes</h3>
     <div class="uikit-label mb-6">

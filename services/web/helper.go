@@ -129,6 +129,13 @@ func RedirectWithSuccess(c *gin.Context) {
 }
 
 func RedirectWithSuccessAndMessage(c *gin.Context, message string) {
+	RedirectWithStepDone(c, message, false)
+}
+
+// RedirectWithStepDone is RedirectWithSuccessAndMessage for an action that may
+// have finished a step of the checklist: with step (StepPending, asked before
+// the action) the toast comes with confetti (app/layout.js).
+func RedirectWithStepDone(c *gin.Context, message string, step bool) {
 	message = i18n.T(c, message)
 	if wantsJSON(c) {
 		resp := gin.H{"status": "success"}
@@ -149,6 +156,11 @@ func RedirectWithSuccessAndMessage(c *gin.Context, message string) {
 	q.Set("from", c.Request.URL.Path)
 	if message != "" {
 		q.Set("message", message)
+	}
+	// The return URL may be the answer to an earlier action.
+	q.Del("step_done")
+	if step {
+		q.Set("step_done", "1")
 	}
 	u.RawQuery = q.Encode()
 	c.Redirect(http.StatusFound, u.String())

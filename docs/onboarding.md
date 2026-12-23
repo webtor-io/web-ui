@@ -508,6 +508,28 @@ Middleware живёт в `services/web`, а не в `services/onboarding`, сп�
 иначе `web` и `onboarding` импортировали бы друг друга. По той же причине типы
 `OnboardingChecklist`/`OnboardingStep` лежат в `models` — как `UserSettings`.
 
+### Конфетти за шаг
+
+Действие, которое закрыло открытый шаг чеклиста, отвечает тостом с 🎉 и
+конфетти. Решает сервер: `web.StepPending(c, шаг)` спрашивается **до** действия
+(чеклист читается раз на запрос), ответ уходит через
+`web.RedirectWithStepDone` параметром `step_done=1`, у Watchlist — полем
+`step_done` в JSON. В браузере это `toast.stepDone` (`lib/toast.js`,
+`lib/celebrate.js`).
+
+| Шаг | Где |
+|---|---|
+| Библиотека | `handlers/library/add.go`; первый вход с торрентами, сохранёнными без аккаунта (`docs/guest_library.md`, «Merge on sign-in») |
+| Watchlist | `handlers/discover_watchlist` |
+| Vault | `handlers/vault/add.go` |
+| Stremio | `handlers/stremio`, `generateUrl` |
+
+Нет конфетти у контрольной группы, у гостя без аккаунта и у того, кто скрыл или
+закончил чеклист, — и при повторе уже закрытого шага. Удалил единственный
+торрент и сохранил снова — шаг снова был открыт, конфетти снова будет. Шаг,
+закрытый не на сайте (WebDAV, S3, `/api/v1`) или загрузкой своего файла,
+проходит молча. При `prefers-reduced-motion` остаётся только 🎉 в тосте.
+
 ## Метрики
 
 ### Уточнение цели (замер 2026-09-02, канонический токен)

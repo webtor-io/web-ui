@@ -1383,7 +1383,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 dispatch({ type: 'WATCHLIST_REMOVE', videoId });
                 if (window.toast) window.toast.error(result.message || t('discover.networkError'));
             } else if (window.toast && result.message) {
-                window.toast.success(result.message);
+                window.toast[result.stepDone ? 'stepDone' : 'success'](result.message);
             }
         }
     }, [state.watchlistIds, state.watchlistItems, state.selectedType, state.isSearchMode]);

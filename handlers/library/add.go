@@ -11,6 +11,7 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/guestlib"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -22,6 +23,7 @@ func (s *Handler) add(c *gin.Context) {
 	if !u.HasAuth() && !s.mayGuestAdd(c, rID) {
 		return
 	}
+	step := web.StepPending(c, onboarding.StepLibrary)
 	err := s.addTorrentToLibrary(c, u.ID, rID)
 	// After the resource row: an item without one is dropped at sign-in.
 	if err == nil && !u.HasAuth() {
@@ -41,7 +43,7 @@ func (s *Handler) add(c *gin.Context) {
 	if s.jobs != nil {
 		_, _ = s.jobs.Enrich(web.NewContext(c), rID)
 	}
-	web.RedirectWithSuccessAndMessage(c, "toast.addedToLibrary")
+	web.RedirectWithStepDone(c, "toast.addedToLibrary", step)
 }
 
 // mayGuestAdd says whether a visitor without an account may save rID, and

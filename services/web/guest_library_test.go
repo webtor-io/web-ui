@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
@@ -255,6 +256,53 @@ func TestGuestLibraryWrites(t *testing.T) {
 		c.Request = httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
 		if got := GuestLibraryWrites(c, tc.g); got != tc.want {
 			t.Errorf("store %v, writes %v, sid %q, arm %q: %v, want %v", tc.g != nil, tc.g.Writes(), tc.sid, tc.arm, got, tc.want)
+		}
+	}
+}
+
+// The merge that brings an account its first torrents finishes the checklist's
+// library step, for whoever still sees the checklist.
+func TestGuestLibraryMergeFinishesTheLibraryStep(t *testing.T) {
+	db, g, user := guestEnv(t)
+	now := time.Now()
+	for _, tc := range []struct {
+		name   string
+		has    bool // the account has a torrent already
+		arm    string
+		hidden *time.Time
+		done   *time.Time
+		want   bool
+	}{
+		{"first torrents", false, nextstep.ArmTreatment, nil, nil, true},
+		{"control", false, nextstep.ArmControl, nil, nil, false},
+		{"hid the checklist", false, nextstep.ArmTreatment, &now, nil, false},
+		{"finished it", false, nextstep.ArmTreatment, nil, &now, false},
+		{"not the first", true, nextstep.ArmTreatment, nil, nil, false},
+	} {
+		if _, err := g.Add(context.Background(), guestSid, guestA); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`DELETE FROM library`); err != nil {
+			t.Fatal(err)
+		}
+		if tc.has {
+			if _, err := db.Exec(`INSERT INTO library (user_id, resource_id, name) VALUES (?, ?, 'n')`, user.UserID, guestA); err != nil {
+				t.Fatal(err)
+			}
+		}
+		u := *user
+		u.OnboardingDoneAt = tc.done
+		mw := GuestLibraryMiddleware(g, pgtest.CS(t, db))
+		n, step := 0, false
+		serveAs(t, func(c *gin.Context) {
+			c.Request = c.Request.WithContext(nextstep.WithAssignment(c.Request.Context(), nextstep.Assignment{Arm: tc.arm}))
+			SetUserSettings(c, &models.UserSettings{UserID: u.UserID, OnboardingHiddenAt: tc.hidden})
+			mw(c)
+		}, guestSid, &u, func(c *gin.Context) {
+			n, step = NewContext(c).GuestLibraryMerged(), NewContext(c).GuestLibraryStepDone()
+		})
+		if n != 1 || step != tc.want {
+			t.Errorf("%s: merged %d, step done %v", tc.name, n, step)
 		}
 	}
 }

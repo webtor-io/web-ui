@@ -36,7 +36,7 @@ func TestMergeGuestKeepsAccountRowsAndLaterPositionWins(t *testing.T) {
 	// Everything an array literal has to escape, and letters that are not ASCII.
 	const odd = `/Папка, {1}/it's "ё" \ 100%?.mkv`
 	east := time.FixedZone("east", 3*60*60)
-	n, err := MergeGuest(ctx, db, user,
+	n, first, err := MergeGuest(ctx, db, user,
 		[]*Library{{ResourceID: a, CreatedAt: t0}, {ResourceID: b, CreatedAt: t0.Add(time.Hour).In(east)}, {ResourceID: c, CreatedAt: t0}},
 		[]*WatchHistory{
 			{ResourceID: a, Path: "/old.mkv", Position: 95, Duration: 100, Watched: true, UpdatedAt: t0.Add(time.Hour)}, // later: wins
@@ -49,8 +49,8 @@ func TestMergeGuestKeepsAccountRowsAndLaterPositionWins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 2 { // a, which the account had, and b; c is no resource here
-		t.Errorf("moved %d", n)
+	if n != 2 || first { // a, which the account had, and b; c is no resource here
+		t.Errorf("moved %d, first %v", n, first)
 	}
 	var rows []Library
 	if err := db.Model(&rows).Where("user_id = ?", user).Order("resource_id").Select(); err != nil {
@@ -76,16 +76,16 @@ func TestMergeGuestKeepsAccountRowsAndLaterPositionWins(t *testing.T) {
 	}
 
 	// Either half alone, and nothing at all.
-	if n, err := MergeGuest(ctx, db, user, []*Library{{ResourceID: b, CreatedAt: t0}}, nil); n != 1 || err != nil {
+	if n, _, err := MergeGuest(ctx, db, user, []*Library{{ResourceID: b, CreatedAt: t0}}, nil); n != 1 || err != nil {
 		t.Errorf("library alone: %d, %v", n, err)
 	}
-	if n, err := MergeGuest(ctx, db, user, nil, []*WatchHistory{{ResourceID: b, Path: "/c.mkv", Position: 5, Duration: 100, UpdatedAt: t0}}); n != 0 || err != nil {
+	if n, _, err := MergeGuest(ctx, db, user, nil, []*WatchHistory{{ResourceID: b, Path: "/c.mkv", Position: 5, Duration: 100, UpdatedAt: t0}}); n != 0 || err != nil {
 		t.Errorf("positions alone: %d, %v", n, err)
 	}
 	if got, _ := GetWatchPosition(ctx, db, user, b, "/c.mkv"); got == nil || got.Position != 5 {
 		t.Errorf("positions alone: %+v", got)
 	}
-	if n, err := MergeGuest(ctx, db, user, nil, nil); n != 0 || err != nil {
+	if n, _, err := MergeGuest(ctx, db, user, nil, nil); n != 0 || err != nil {
 		t.Errorf("nothing: %d, %v", n, err)
 	}
 
@@ -93,7 +93,7 @@ func TestMergeGuestKeepsAccountRowsAndLaterPositionWins(t *testing.T) {
 	if _, err := db.Exec(`ALTER TABLE watch_history RENAME TO gone`); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := MergeGuest(ctx, db, user, []*Library{{ResourceID: b, CreatedAt: t0}}, []*WatchHistory{{ResourceID: b, Path: "/d.mkv", Position: 5, Duration: 100, UpdatedAt: t0}}); n != 0 || err == nil {
+	if n, _, err := MergeGuest(ctx, db, user, []*Library{{ResourceID: b, CreatedAt: t0}}, []*WatchHistory{{ResourceID: b, Path: "/d.mkv", Position: 5, Duration: 100, UpdatedAt: t0}}); n != 0 || err == nil {
 		t.Errorf("positions failed: %d, %v", n, err)
 	}
 }

@@ -18,6 +18,8 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/onboarding"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 // The add button of a private torrent the user has no record for says why
@@ -68,7 +70,8 @@ func TestAddButtonPrivateNoRecord(t *testing.T) {
 }
 
 // The add button of a link's page: no .torrent is asked for, the library row
-// is made of rest-api's name and size.
+// is made of rest-api's name and size. The save that finishes the checklist's
+// library step says so to the page, the next one does not.
 func TestAddButtonLink(t *testing.T) {
 	const id = "a71016d624820123456789abcdef0123456789ab"
 	db := pgtest.Start(t)
@@ -102,19 +105,23 @@ func TestAddButtonLink(t *testing.T) {
 		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: userID})
 		ctx = context.WithValue(ctx, api.ClaimsContext{}, &api.Claims{Uid: "76543210fedcba9876543210fedcba9876543210"})
 		c.Request = c.Request.WithContext(ctx)
+		web.SetUserSettings(c, &models.UserSettings{UserID: userID})
 		c.Next()
-	})
+	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil, false)))
 	r.POST("/lib/add", h.add)
-	req := httptest.NewRequest(http.MethodPost, "/lib/add", strings.NewReader("resource_id="+id))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("X-Return-Url", "/"+id)
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusFound {
-		t.Fatalf("status %d, want 302: %s", w.Code, w.Body.String())
-	}
-	if loc := w.Header().Get("Location"); !strings.Contains(loc, "toast.addedToLibrary") {
-		t.Errorf("Location %q, want toast.addedToLibrary", loc)
+	for _, step := range []string{"1", ""} {
+		req := httptest.NewRequest(http.MethodPost, "/lib/add", strings.NewReader("resource_id="+id))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-Return-Url", "/"+id)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusFound {
+			t.Fatalf("status %d, want 302: %s", w.Code, w.Body.String())
+		}
+		loc, _ := url.Parse(w.Header().Get("Location"))
+		if q := loc.Query(); q.Get("message") != "toast.addedToLibrary" || q.Get("step_done") != step {
+			t.Errorf("Location %q, want toast.addedToLibrary and step_done %q", loc, step)
+		}
 	}
 	l, err := models.GetLibraryByResourceID(context.Background(), db, userID, id)
 	if err != nil || l == nil {

@@ -17,6 +17,7 @@ import (
 const (
 	guestLibraryCounterKey = "web.guest_library_counter"
 	guestLibraryMergedKey  = "web.guest_library_merged"
+	guestLibraryStepKey    = "web.guest_library_step"
 )
 
 // GuestLibraryMiddleware serves the guest library to every route registered
@@ -42,12 +43,13 @@ func GuestLibraryMiddleware(g *guestlib.Store, pg *cs.PG) gin.HandlerFunc {
 			CountGuestLibrary(c, g)
 		case ctx.Value(at.TokenScope{}) != nil: // not the session's own user
 		default:
-			n, err := g.Merge(ctx, pg.Get(), sid, u.ID)
+			n, first, err := g.Merge(ctx, pg.Get(), sid, u.ID)
 			if err != nil && !clientGone(ctx, err) {
 				log.WithError(err).WithField("user_id", u.ID).Warn("guest library merge failed")
 			}
 			if n > 0 {
-				SetGuestLibraryMerged(c, n)
+				arm := nextstep.FromContext(ctx).Arm
+				SetGuestLibraryMerged(c, n, first && arm != nextstep.ArmControl && onboardingOutcome(c, u, arm) == "query")
 				log.WithField("user_id", u.ID).WithField("n", n).Info("guest library merged")
 			}
 		}
@@ -86,10 +88,12 @@ func SetGuestLibraryCounter(c *gin.Context, count func() int) {
 	c.Set(guestLibraryCounterKey, sync.OnceValue(count))
 }
 
-// SetGuestLibraryMerged records how many torrents this request's merge moved.
+// SetGuestLibraryMerged records how many torrents this request's merge moved,
+// and whether that finished the library step of the checklist the person sees.
 // Exported for render tests.
-func SetGuestLibraryMerged(c *gin.Context, n int) {
+func SetGuestLibraryMerged(c *gin.Context, n int, step bool) {
 	c.Set(guestLibraryMergedKey, n)
+	c.Set(guestLibraryStepKey, step)
 }
 
 // GuestLibraryCount is the number of torrents this guest saved, for the nav: 0
@@ -116,4 +120,12 @@ func (c *Context) GuestLibraryMerged() int {
 		return 0
 	}
 	return c.ginCtx.GetInt(guestLibraryMergedKey)
+}
+
+// GuestLibraryStepDone says the merge finished the checklist's library step: the
+// strip comes with confetti, as StepPending's actions do. The merge is every
+// request's, so it does not read the checklist: the account had no torrents
+// before, and has neither hidden nor finished the checklist.
+func (c *Context) GuestLibraryStepDone() bool {
+	return c.ginCtx != nil && c.ginCtx.GetBool(guestLibraryStepKey)
 }
