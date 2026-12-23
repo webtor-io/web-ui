@@ -263,6 +263,53 @@ func TestAdultStudios20261223(t *testing.T) {
 	}
 }
 
+func TestAdultSiteDirectory(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		adult bool
+	}{
+		{"Some Scene 3 2008 Blue.Coyote.Pictures.480p", true},
+		{"BlueCoyotePictures - Some Scene", true},
+		{"WickedPictures - Some Scene 2004", true},
+		{"Jules.Jordan.Video.Some.Scene", true},
+		{"JulesJordan.Some.Scene", true},
+		{"www.xvideos.com some clip", true},
+		{"TeenFidelity.Some.Scene.2019", true},
+		{"[LethalHardcoreVR] Some Scene", true},
+		{"BrokeStraightBoys - Some Scene", true},
+		// One word only: these are ordinary names in several words.
+		{"Broke Straight Boys S01E02 2014", false},
+		{"Harbour Lamps Active Duty 2019", false},
+		{"Harbour.Lamps.Got.Filled.2019", false},
+		{"Mommys.Boy.2016", false},
+		{"The Harbour Lamps and the Wicked Pictures 2007", false},
+		{"Harbour Lamps as Property Sex Race and Status", false},
+		{"Why We Are Hairy 2014", false},
+		{"Little Asians 2011 Documentary", false},
+		// Close to a name on the list.
+		{"The Blue Coyote 1998", false},
+		{"Gender X 2005", false},
+		{"A Boy's Halfway House 1987", false},
+		{"Lucas 1986 Entertainment", false},
+		// A person's name, and a name that ordinary files bear.
+		{"Jules Jordan - Songs for Voice and Piano 1898", false},
+		{"RawAttack.anim", false},
+	} {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Adult != c.adult {
+			t.Errorf("%q: Adult = %v, want %v", c.name, ti.Adult, c.adult)
+		}
+	}
+	// The whole name goes into Studio, no part of it into Title.
+	ti, err := Parse(&TorrentInfo{}, "Jules.Jordan.Video.Some.Scene")
+	if err != nil || ti.Studio != "Jules Jordan Video" || ti.Title != "Some Scene" {
+		t.Errorf("Studio = %q, Title = %q, %v", ti.Studio, ti.Title, err)
+	}
+}
+
 func TestSkiplist20260907AdultCJK(t *testing.T) {
 	cases := []struct {
 		name  string
