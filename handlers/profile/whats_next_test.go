@@ -48,6 +48,7 @@ func whatsNextTemplates(t *testing.T, body string) *template.Template {
 		"t":           i18n.NewHelper(i18n.New(os.DirFS("../../locales"))).T,
 		"langPath":    func(lang, p string) string { return "[" + lang + "]" + p },
 		"withContext": (&web.Helper{}).WithContext,
+		"has":         (&web.Helper{}).Has,
 	}).Parse(body)
 	if err == nil {
 		tmpl, err = tmpl.ParseFiles("../../templates/partials/profile/whats_next.html")
@@ -155,6 +156,11 @@ func TestWhatsNextSectionIsDrawnAgainAsItWas(t *testing.T) {
 	again := execute(t, whatsNextTemplates(t, attr(out, "data-async-layout")), "page", root)
 	if !strings.Contains(again, "<form") || !strings.Contains(out, strings.TrimSpace(again)) {
 		t.Errorf("drawn again:\n%s\nin the page:\n%s", again, out)
+	}
+	// The error page answers from a context without Data: the press of a page
+	// opened before its reader came into the control arm.
+	if out := execute(t, whatsNextTemplates(t, attr(out, "data-async-layout")), "page", &web.Context{Lang: "ru"}); strings.TrimSpace(out) != "" {
+		t.Errorf("an error page draws the section as %q", out)
 	}
 	// The counter in the navbar and the row in the mobile menu follow the toggle.
 	if got := attr(out, "data-async-update-nav"); got != `{{ template "nav" . }}` {

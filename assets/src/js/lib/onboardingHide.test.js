@@ -48,13 +48,14 @@ function open() {
     rebindAsync(modal);
     return modal;
 }
+const pressHide = (modal) => modal.querySelector('button[data-umami-event="onboarding-hide"]').click();
 const submit = (form) => form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 2)); };
 
 test('Hide in the modal takes the card and the counter and leaves the page alone', async () => {
     const modal = open();
     const video = document.querySelector('main video');
-    submit(modal.querySelector('form[action="/onboarding/visibility"]'));
+    pressHide(modal);
     assert.equal(document.getElementById('onboarding-checklist'), null, 'the card goes with the press');
     await settle();
     assert.deepEqual(sent, [['/onboarding/visibility', { _csrf: '', show: 'false', surface: 'modal' }]]);
@@ -66,7 +67,7 @@ test('Hide in the modal takes the card and the counter and leaves the page alone
 test('Hide where the page has no card is not an error', async () => {
     const modal = open();
     document.getElementById('onboarding-checklist').remove();
-    submit(modal.querySelector('form[action="/onboarding/visibility"]'));
+    pressHide(modal);
     await settle();
     assert.deepEqual(thrown, []);
     assert.equal(sent.length, 1);

@@ -52,8 +52,9 @@
         </ul>
         {{ if ne .Data.Arm "control" }}
         {{/* The card is on the home page only: drawing main again takes it away,
-             and the counter with it (main updates the navbar). */}}
-        <form method="post" action="{{ langPath .Ctx.Lang "/onboarding/visibility" }}" data-async-target="main" data-async-push-state="false" class="mt-4 flex justify-end">
+             and the counter with it (main updates the navbar). Without
+             data-async-no-scroll that would jump to the top of the page. */}}
+        <form method="post" action="{{ langPath .Ctx.Lang "/onboarding/visibility" }}" data-async-target="main" data-async-no-scroll="true" data-async-push-state="false" class="mt-4 flex justify-end">
             <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}">
             <input type="hidden" name="show" value="false">
             <button type="submit" class="btn btn-sm btn-ghost text-w-sub hover:text-base-content" data-umami-event="onboarding-hide" data-umami-event-arm="{{ .Data.Arm }}" data-umami-event-surface="card">{{ t .Ctx.Lang "onboarding.hide" }}</button>
@@ -169,15 +170,18 @@
         {{/* Draws the modal again, empty, and the navbar without the counter
              (the container's data-async-update-nav). Never main: a video may be
              playing there. surface sends the answer to the home page, whatever
-             page this was opened on (handlers/onboarding). */}}
-        <form method="post" action="{{ langPath .Ctx.Lang "/onboarding/visibility" }}" data-async-target="#onboarding-modal" data-async-push-state="false" class="mt-6 flex justify-end">
+             page this was opened on (handlers/onboarding). Its button is in the
+             form below, in one row with "Close" and at the other end of it. */}}
+        <form id="onboarding-hide-form" method="post" action="{{ langPath .Ctx.Lang "/onboarding/visibility" }}" data-async-target="#onboarding-modal" data-async-push-state="false">
             <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}">
             <input type="hidden" name="show" value="false">
             <input type="hidden" name="surface" value="modal">
-            <button type="submit" class="btn btn-sm btn-ghost text-w-sub hover:text-base-content" data-umami-event="onboarding-hide" data-umami-event-arm="{{ .Data.Arm }}" data-umami-event-surface="modal">{{ t .Ctx.Lang "onboarding.hide" }}</button>
         </form>
         {{ end }}
         <form method="dialog" class="mt-6 flex justify-end">
+            {{ if ne .Data.Arm "control" }}
+            <button type="submit" form="onboarding-hide-form" class="btn btn-sm btn-ghost text-w-sub hover:text-base-content mr-auto" data-umami-event="onboarding-hide" data-umami-event-arm="{{ .Data.Arm }}" data-umami-event-surface="modal">{{ t .Ctx.Lang "onboarding.hide" }}</button>
+            {{ end }}
             <button class="btn btn-sm btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content">{{ t .Ctx.Lang "onboarding.close" }}</button>
         </form>
     </div>

@@ -397,6 +397,19 @@ func TestHideFormFollowsArm(t *testing.T) {
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
 	fresh := &models.OnboardingProgress{CreatedAt: now.Add(-time.Hour)}
+	// around is the element that opens with tag last before at, up to end.
+	around := func(out, tag, at, end string) string {
+		i := strings.Index(out, at)
+		if i < 0 {
+			return ""
+		}
+		from := strings.LastIndex(out[:i], tag)
+		if from < 0 {
+			return ""
+		}
+		el, _, _ := strings.Cut(out[from:], end)
+		return el
+	}
 
 	for _, lang := range i18n.SupportedLangs {
 		// ">…<": the bare word is in the label of the collapse control too.
@@ -424,26 +437,48 @@ func TestHideFormFollowsArm(t *testing.T) {
 					continue
 				}
 				action := `action="[` + lang + `]/onboarding/visibility"`
-				i := strings.Index(out, action)
-				if i < 0 {
+				form := around(out, "<form", action, "</form>")
+				if form == "" {
 					t.Errorf("lang=%s %s: no form to %s", lang, name, action)
 					continue
 				}
-				form := out[strings.LastIndex(out[:i], "<form"):]
-				form = form[:strings.Index(form, "</form>")]
 				for _, want := range []string{
 					`method="post"`,
 					`data-async-target="` + part.target + `"`,
 					`data-async-push-state="false"`,
 					`name="_csrf" value="tok"`,
 					`name="show" value="false"`,
-					`data-umami-event="onboarding-hide"`,
+				} {
+					if !strings.Contains(form, want) {
+						t.Errorf("lang=%s %s: the form lacks %s:\n%s", lang, name, want, form)
+					}
+				}
+				event := `data-umami-event="onboarding-hide"`
+				button := around(out, "<button", event, "/button>")
+				for _, want := range []string{
+					`type="submit"`,
 					`data-umami-event-arm="treatment"`,
 					`data-umami-event-surface="` + part.surface + `"`,
 					hide,
 				} {
-					if !strings.Contains(form, want) {
-						t.Errorf("lang=%s %s: the form lacks %s:\n%s", lang, name, want, form)
+					if !strings.Contains(button, want) {
+						t.Errorf("lang=%s %s: the button lacks %s:\n%s", lang, name, want, button)
+					}
+				}
+				if name == "card" {
+					// main is drawn again around the reader, who stays where they are.
+					if !strings.Contains(form, `data-async-no-scroll="true"`) || !strings.Contains(form, button) {
+						t.Errorf("lang=%s card: scrolls to the top or has no button:\n%s", lang, form)
+					}
+				} else {
+					// One row with "Close", at the other end of it: the button stands
+					// in the "Close" form and submits the other one.
+					if id := ` id="onboarding-hide-form"`; !strings.Contains(form, id) || !strings.Contains(button, ` form="onboarding-hide-form"`) {
+						t.Errorf("lang=%s modal: the button does not submit the form:\n%s\n%s", lang, button, form)
+					}
+					_, after, _ := strings.Cut(around(out, "<form", event, "</form>"), hide)
+					if !strings.Contains(after, ">"+h.T(lang, "onboarding.close")+"<") || !strings.Contains(button, "mr-auto") {
+						t.Errorf("lang=%s modal: Hide is not left of Close in its row", lang)
 					}
 				}
 				// It sends the answer to the home page; the card is there already.
