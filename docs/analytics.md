@@ -450,7 +450,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `demo-end` | the end-of-demo card (`partials/file.html`) |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
-| `library` | add to library (`partials/library/button.html`) |
+| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/guest.html`, `handlers/library`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
@@ -491,6 +491,20 @@ The retention blocks all declare the scope; blocks that predate it still count
 once per page load. Who calls `trackImpressions` for the hint candidates is
 set by the page that renders them. Reach is `count(DISTINCT session_id)`, not the number of
 events.
+
+### Guest library
+
+| event | props | when |
+|---|---|---|
+| `add-to-library-anonymous` | | click on "Add to library" without an account: a save where the guest library takes writes, a sign-in click otherwise |
+| `guest-library-shown` | `n`, `compact` (`0`/`1`) | impression of the banner on a guest's `/lib`, once per visit |
+| `guest-library-sign-in` | `n` | click on the banner's sign-in |
+| `guest-library-merged` | `n` | impression of the strip after the library moved into the account (`docs/guest_library.md` says when there is none) |
+
+`n` is the number of torrents. `add-to-library-anonymous` changes its meaning
+when `GUEST_LIBRARY` is turned on, but only in the treatment arm: in the control
+group it is still a sign-in click. So the flag's date alone does not split the
+series; split it by the session's `nx_bucket` too ("Next-steps control group").
 
 ### Denominators
 
