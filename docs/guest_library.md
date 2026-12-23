@@ -72,7 +72,7 @@ library earlier, as it drops sessions.
 |---|---|---|
 | `POST /lib/add` | write | saved; 403 closed, 400 not an id, 403 what they may not open |
 | `POST /lib/remove` | read | removed; 403 without the store or a session id |
-| `GET /lib/`, `GET /lib/:type` | read | their list; with nothing saved, the sign-in |
+| `GET /lib/`, `GET /lib/:type` | read | the library page over their list; the sign-in with nothing saved and for `uploads`, `collections` |
 | `PUT /watch/position` | write | saved; 204 and nothing saved when closed |
 | `GET /watch/position` | read | the position or `{}`; 204 without the store or a session id |
 | `ResourceLinks.MayOpen`, `MayFollowMagnet` | read | what they saved opens under `RESOURCE_LINKS_REQUIRE_SIGN_IN` and `MAGNET_LINKS_REQUIRE_SIGN_IN` |
@@ -130,14 +130,30 @@ tab.
 
 ## A guest's `/lib`
 
-One list, newest first, without tabs, filters, select mode or collections,
-served `private, no-store` and `noindex`. The banner says the list is kept in
-this browser and offers to sign in: in full twice a session, then one line
+The account's page (`docs/library.md`) over the guest's list: the Source and
+Media tabs with counts, movies and series as posters, genres, sorting and
+"Select" to remove several. Not there, as they are an account's: My files and
+Collections (`/lib/uploads` and `/lib/collections` answer with the sign-in and
+come back to the tab), "To collection" in select mode, the watched filter, the
+watched and rating badges on cards, Vault marks and the note about Stremio.
+
+One code path: `handlers/library` `index` runs the queries it runs for an
+account, with `uuid.Nil` for the user and the saved ids as their last argument.
+`models.guestLibrary` turns the ids into a `WITH library AS (…)`, which hides the
+table of that name from the rest of the statement, so a section, a sort or a
+filter cannot come to mean one thing for a guest and another for an account. A
+new query of the page has to take the argument too; without it a guest gets
+nothing in that place, never someone else's rows.
+
+It is served `private, no-store` and `noindex`. The banner says the list is kept
+in this browser and offers to sign in: in full twice a session, then one line
 (counted in the session as `guest-library-shown`). No banner where writes are
 closed. With something saved, the navbar links to the page with the count.
 
 With nothing saved the answer is the sign-in: the visitor may be an account's
-owner who is signed out.
+owner who is signed out. Right after a removal on the page itself
+(`?status=success`) it is the empty library instead, or a sign-in form would take
+the place of the list.
 
 ## Sign-in links
 

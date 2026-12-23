@@ -12,6 +12,8 @@ type MenuItem struct {
 	Active    bool
 	// HideEmpty: in the menu only while it has rows or is the open tab.
 	HideEmpty bool
+	// Account: only in the menu of a signed-in user.
+	Account bool
 }
 
 // MenuGroup is a button of the menu's first row; its Items are the second
@@ -30,7 +32,7 @@ var baseMenu = Menu{
 	{Title: "source", Items: []MenuItem{
 		{Title: shared.SectionTypeAll, TargetURL: "/lib/"},
 		{Title: shared.SectionTypeTorrents, TargetURL: "/lib/torrents"},
-		{Title: shared.SectionTypeUploads, TargetURL: "/lib/uploads"},
+		{Title: shared.SectionTypeUploads, TargetURL: "/lib/uploads", Account: true},
 		{Title: shared.SectionTypeLinks, TargetURL: "/lib/links", HideEmpty: true},
 	}},
 	{Title: "media", Items: []MenuItem{
@@ -42,7 +44,7 @@ var baseMenu = Menu{
 	// One item: the list. An open collection is the second pill of the row,
 	// drawn by library/menu from IndexData.Collection, not an item here.
 	{Title: "collections", Items: []MenuItem{
-		{Title: shared.SectionTypeCollections, TargetURL: "/lib/collections"},
+		{Title: shared.SectionTypeCollections, TargetURL: "/lib/collections", Account: true},
 	}},
 }
 
@@ -59,6 +61,9 @@ func (s *MenuHelper) MakeMenu(args *shared.IndexArgs) Menu {
 	m := slices.Clone(baseMenu)
 	for i := range m {
 		m[i].Items = slices.Clone(m[i].Items)
+		if args.Guest {
+			m[i].Items = slices.DeleteFunc(m[i].Items, func(it MenuItem) bool { return it.Account })
+		}
 		for j := range m[i].Items {
 			if m[i].Items[j].Title == args.Section {
 				m[i].Items[j].Active = true
@@ -66,5 +71,5 @@ func (s *MenuHelper) MakeMenu(args *shared.IndexArgs) Menu {
 			}
 		}
 	}
-	return m
+	return slices.DeleteFunc(m, func(g MenuGroup) bool { return len(g.Items) == 0 })
 }

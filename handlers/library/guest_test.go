@@ -330,7 +330,7 @@ func TestGuestAddFailureKeepsTheButton(t *testing.T) {
 }
 
 // newGuestPage is newGuestEnv with guestTorrentID saved in session "sid" and
-// the page's view a stub of what guestIndex hands it.
+// the page's view a stub of what the guest's page hands it.
 func newGuestPage(t *testing.T) (*miniredis.Miniredis, redis.UniversalClient, *guestEnv) {
 	t.Helper()
 	mr, rdb, g := guestStore(t)
@@ -341,7 +341,7 @@ func newGuestPage(t *testing.T) (*miniredis.Miniredis, redis.UniversalClient, *g
 	if _, err := e.db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'n', 1, 1)`, guestTorrentID); err != nil {
 		t.Fatal(err)
 	}
-	stubView(t, e.r, e.h, "guest", `[n={{ len .Data.Items }}][banner={{ .Data.Banner }}][compact={{ .Data.Compact }}]`)
+	stubView(t, e.r, e.h, "index", `[n={{ len .Data.Items }}][banner={{ .Data.Guest.Banner }}][compact={{ .Data.Guest.Compact }}]`)
 	return mr, rdb, e
 }
 
@@ -370,8 +370,10 @@ func TestGuestLibraryPageHeadersAndCompact(t *testing.T) {
 				ck = saved
 			}
 		}
-		// No tabs for a guest: any of them is the whole list.
+		// The tabs are the account's: this torrent is no movie.
 		w, _ := e.get("/lib/movies", ck)
+		page(t, w, "[n=0][banner=true][compact=true]")
+		w, _ = e.get("/lib/torrents?sort=1", ck)
 		page(t, w, compact)
 		// A visit extends the library's life.
 		mr.FastForward(29 * 24 * time.Hour)
@@ -425,6 +427,31 @@ func TestGuestLibraryPageHeadersAndCompact(t *testing.T) {
 			t.Fatal(err)
 		}
 		signIn("nothing saved")
+	})
+
+	// My files and Collections need an account: the sign-in, and back there.
+	t.Run("the account's tabs", func(t *testing.T) {
+		_, _, e := newGuestPage(t)
+		for _, tab := range []string{"uploads", "collections"} {
+			w, _ := e.get("/lib/"+tab, nil)
+			if loc := w.Header().Get("Location"); w.Code != http.StatusFound || loc != "/login?from=library&return-url=%2Flib%2F"+tab {
+				t.Errorf("%s: %d to %q, want the sign-in", tab, w.Code, loc)
+			}
+		}
+	})
+
+	// The last torrent removed on the page itself: the page comes back empty,
+	// without the banner, not as a sign-in form in its place.
+	t.Run("emptied by a removal", func(t *testing.T) {
+		_, _, e := newGuestPage(t)
+		if err := e.h.links.Guest.Remove(context.Background(), "sid", guestTorrentID); err != nil {
+			t.Fatal(err)
+		}
+		w, saved := e.get("/lib/?from=%2Flib%2Fremove&status=success", nil)
+		page(t, w, "[n=0][banner=false][compact=false]")
+		if saved != nil {
+			t.Error("a session was written")
+		}
 	})
 
 	// What was saved still opens with writes off; the hidden banner does not
@@ -511,7 +538,7 @@ func TestGuestReadsDoNotAskTheFlagOrTheArm(t *testing.T) {
 			if _, err := e.db.QueryOne(pg.Scan(&user.UserID), `INSERT INTO "user" (email) VALUES (?) RETURNING user_id`, user.Email); err != nil {
 				t.Fatal(err)
 			}
-			stubView(t, e.r, e.h, "guest", `[n={{ len .Data.Items }}][banner={{ .Data.Banner }}]`)
+			stubView(t, e.r, e.h, "index", `[n={{ len .Data.Items }}][banner={{ .Data.Guest.Banner }}]`)
 
 			if w, _ := e.get("/lib/", nil); w.Code != http.StatusOK || w.Body.String() != "[n=1][banner=false]" {
 				t.Errorf("list: %d %q", w.Code, w.Body.String())
@@ -628,8 +655,8 @@ func TestGuestAddRendersTheNavWithTheSave(t *testing.T) {
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), session.Session{}, &session.Session{ID: "sid"}))
 	}, web.GuestLibraryMiddleware(g, pgtest.CS(t, e.db)))
 	r.POST("/lib/add", e.h.add)
-	r.GET("/:id", func(c *gin.Context) { e.h.tb.Build("library/guest").HTML(http.StatusOK, web.NewContext(c)) })
-	stubView(t, r, e.h, "guest", `{{ define "nav" }}[nav {{ .GuestLibraryCount }}]{{ end }}`)
+	r.GET("/:id", func(c *gin.Context) { e.h.tb.Build("library/index").HTML(http.StatusOK, web.NewContext(c)) })
+	stubView(t, r, e.h, "index", `{{ define "nav" }}[nav {{ .GuestLibraryCount }}]{{ end }}`)
 	e.r = r
 
 	w := e.post("/lib/add", guestLinkID)

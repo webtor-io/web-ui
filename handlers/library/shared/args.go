@@ -24,4 +24,7 @@ type IndexArgs struct {
 	// Collection is the open collection of Collections (?c=), uuid.Nil on
 	// the list of them.
 	Collection uuid.UUID
+	// Guest: the page of a visitor without an account. It has no tabs,
+	// filters or marks that need one.
+	Guest bool
 }

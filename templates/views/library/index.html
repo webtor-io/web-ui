@@ -12,6 +12,28 @@
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-2 sm:mb-4">{{ t $.Lang "library.title" }}</h1>
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-8">{{ t $.Lang "library.subtitle" }}</p>
 
+    {{/* Where the list is kept and how to keep it. In full twice a session,
+         then one line (.Compact); it cannot be closed, because it stays true
+         until the sign-in. */}}
+    {{ with .Data.Guest }}{{ if .Banner }}
+    {{ $n := $.Data.Counts.All }}
+    <div class="mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 {{ if .Compact }}px-4 py-2.5{{ else }}p-4 sm:p-5{{ end }}"
+         data-umami-impression="guest-library-shown" data-umami-impression-n="{{ $n }}" data-umami-impression-compact="{{ if .Compact }}1{{ else }}0{{ end }}" data-impression-scope="visit">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 min-w-0">
+          {{ if .Compact }}
+          <p class="text-sm text-w-sub">{{ t $.Lang "guestLibrary.banner.compact" }}</p>
+          {{ else }}
+          <h2 class="font-semibold text-base mb-1">{{ tn $.Lang "guestLibrary.banner.title" $n }}</h2>
+          <p class="text-sm text-w-sub leading-relaxed">{{ t $.Lang "guestLibrary.banner.text" }}</p>
+          {{ end }}
+        </div>
+        <a href="{{ signInURL $.Lang "library" $.Path }}" data-async-target="main" class="btn btn-soft btn-sm shrink-0 self-start sm:self-auto" data-umami-event="guest-library-sign-in" data-umami-event-n="{{ $n }}">{{ t $.Lang "nav.login" }}</a>
+      </div>
+      {{ "guest_library.js" | asset }}
+    </div>
+    {{ end }}{{ end }}
+
     {{/* An empty library has no menu: every tab would say 0, and the
          card below says what to do. Unless it has collections: they
          outlive their rows, and the menu is the only way to them. */}}
@@ -55,7 +77,7 @@
         {{ if not .Data.SectionEmpty }}
         <div class="flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:px-3 max-sm:py-3 max-sm:bg-w-bg/90 max-sm:backdrop-blur-lg max-sm:group-data-[bulk-on]/bulk:sticky max-sm:group-data-[bulk-on]/bulk:top-[72px] max-sm:group-data-[bulk-on]/bulk:z-10">
           <form action="{{ langPath $.Lang $.Path }}" data-async-target="main" data-async-no-scroll="true" class="contents group-data-[bulk-on]/bulk:hidden">
-            {{ template "library/watched_filter" (withContext $ .Data.Args) }}
+            {{ if not .Data.Guest }}{{ template "library/watched_filter" (withContext $ .Data.Args) }}{{ end }}
             {{ template "library/genre_filter" (withContext $ .Data) }}
             {{ template "library/sort" (withContext $ .Data.Args) }}
             {{/* The form's action is the section's path: the open collection rides along. */}}
@@ -71,7 +93,7 @@
                out of the library (in My files that would delete them); the
                collection rides with #bulk-remove by the form attribute.
                Every other tab can put the selection into a collection. */}}
-          {{ with .Data.Collection }}<input type="hidden" name="c" value="{{ .ID }}" form="bulk-remove">{{ else }}{{ template "library/bulk_collect" $ }}{{ end }}
+          {{ with .Data.Collection }}<input type="hidden" name="c" value="{{ .ID }}" form="bulk-remove">{{ else }}{{ if not .Data.Guest }}{{ template "library/bulk_collect" $ }}{{ end }}{{ end }}
           {{ end }}
         </div>
         {{ end }}
@@ -90,7 +112,7 @@
       {{/* Status, not a control: over the list, not in the sticky bar. */}}
       {{ with .Data.Quota }}<p class="text-xs text-w-muted mb-3">{{ tp $.Lang "library.uploads.quota" "Used" (bitsForHumans .Used) "Cap" (bitsForHumans .Cap) }}</p>{{ end }}
       {{/* Not hidden, explained: the addon's catalogs are Movies and Series. */}}
-      {{ if or (eq .Data.Args.Section "clips") (eq .Data.Args.Section "other") }}<p class="text-xs text-w-muted mb-3">{{ t $.Lang "library.notInStremio" }}</p>{{ end }}
+      {{ if and (not .Data.Guest) (or (eq .Data.Args.Section "clips") (eq .Data.Args.Section "other")) }}<p class="text-xs text-w-muted mb-3">{{ t $.Lang "library.notInStremio" }}</p>{{ end }}
       {{ template "library/list" . }}
     {{ else }}
       <!-- Empty state -->

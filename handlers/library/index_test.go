@@ -579,7 +579,7 @@ func TestUploadsGoneRows(t *testing.T) {
 	}
 	// All and Other list the uploads too, marked the same.
 	for _, section := range []shared.SectionType{shared.SectionTypeUploads, shared.SectionTypeAll, shared.SectionTypeOther} {
-		items, err := h.getLibraryList(context.Background(), &auth.User{ID: u}, &shared.IndexArgs{Section: section, Sort: models.SortTypeName})
+		items, err := h.getLibraryList(context.Background(), &auth.User{ID: u}, &shared.IndexArgs{Section: section, Sort: models.SortTypeName}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -669,55 +669,65 @@ func TestLinksSectionRenders(t *testing.T) {
 	}
 }
 
-// The guest's /lib: the rows, and over them the banner that says where they are
-// kept, in full or in one line, or none.
+// A guest's /lib is the account's page with a banner that says where the list is
+// kept, in full or in one line, or none, and without what needs an account.
 func TestGuestLibraryView(t *testing.T) {
 	id := strings.Repeat("a", 40)
 	row := &models.Library{ResourceID: id, Name: "n", CreatedAt: time.Now(),
 		Torrent: &models.TorrentResource{Name: "n", SizeBytes: 1, FileCount: 1}}
-	tpl := parseLibraryView(t, "guest.html")
-	page := func(banner, compact bool) string {
+	tpl := withUploads(parseLibrary(t), true)
+	page := func(section shared.SectionType, g *GuestData, items ...any) string {
 		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "ru", Path: "/lib/", User: &auth.User{},
-			Data: &GuestData{
-				IndexData: &IndexData{Args: &shared.IndexArgs{Section: shared.SectionTypeAll}, Items: []any{row}},
-				Banner:    banner, Compact: compact,
-			}})
+			Data: &IndexData{Args: &shared.IndexArgs{Section: section, Guest: g != nil}, Items: items, Guest: g,
+				Counts: models.LibraryCounts{All: 1, Torrents: 1, Movies: 1, Other: 1}}})
 	}
-	// href: the row itself, so torrent_list got its context and data.
-	href := `href="/ru/` + id + `"`
+	check := func(name, out string, want, not []string) {
+		t.Helper()
+		for _, s := range want {
+			if !strings.Contains(out, s) {
+				t.Errorf("%s: no %q:\n%s", name, s, out)
+			}
+		}
+		for _, s := range append(not, "<no value>") {
+			if strings.Contains(out, s) {
+				t.Errorf("%s: has %q:\n%s", name, s, out)
+			}
+		}
+	}
+	// The row and the page's own tools: tabs, sort, removing several.
+	shown := []string{`href="/ru/` + id + `"`, `href="/ru/lib/torrents"`, `href="/ru/lib/movies"`, `name="sort"`, "js-bulk-toggle", `action="/ru/lib/remove"`, "<!--bulk_select.js-->"}
+	account := []string{"/lib/collections", "/lib/uploads", "bulk-collect"}
 	signIn := []string{
 		`href="/ru/login?from=library&amp;return-url=%2Fru%2Flib%2F"`, `data-async-target="main"`,
 		`data-umami-event="guest-library-sign-in"`, `data-umami-event-n="1"`, ">Войти</a>",
 	}
 	for _, tc := range []struct {
-		name            string
-		banner, compact bool
-		want, not       []string
+		name      string
+		guest     GuestData
+		want, not []string
 	}{
-		{"full", true, false, append([]string{href,
+		{"full", GuestData{Banner: true}, append([]string{
 			"1 торрент есть только в этом браузере",
 			"До входа библиотека хранится в этом браузере и может пропасть",
 			`data-umami-impression="guest-library-shown"`, `data-umami-impression-n="1"`, `data-umami-impression-compact="0"`,
 			`data-impression-scope="visit"`, "<!--guest_library.js-->",
 		}, signIn...), nil},
-		{"compact", true, true, append([]string{href,
+		{"compact", GuestData{Banner: true, Compact: true}, append([]string{
 			"До входа библиотека хранится только в этом браузере",
 			`data-umami-impression="guest-library-shown"`, `data-umami-impression-n="1"`, `data-umami-impression-compact="1"`,
 			`data-impression-scope="visit"`, "<!--guest_library.js-->",
 		}, signIn...), []string{"переедет в аккаунт", "есть только в этом браузере"}},
-		{"no banner", false, false, []string{href}, []string{"guest-library-", "в этом браузере", "guest_library.js", "/login"}},
+		{"no banner", GuestData{}, nil, []string{"guest-library-", "в этом браузере", "guest_library.js", "/login"}},
 	} {
-		out := page(tc.banner, tc.compact)
-		for _, want := range tc.want {
-			if !strings.Contains(out, want) {
-				t.Errorf("%s: no %q:\n%s", tc.name, want, out)
-			}
-		}
-		// Nothing of the account's library: tabs, select mode, collections.
-		for _, bad := range append(tc.not, "/lib/collections", "js-bulk-toggle", `id="bulk-remove"`, "bulk_select.js", "/lib/uploads", "<form", "<no value>") {
-			if strings.Contains(out, bad) {
-				t.Errorf("%s: has %q:\n%s", tc.name, bad, out)
-			}
-		}
+		check(tc.name, page(shared.SectionTypeAll, &tc.guest, row), append(tc.want, shown...), append(tc.not, account...))
 	}
+
+	// A movie card without the watched and rating badges, a Movies tab without
+	// the watched filter. An account has all of them.
+	perAccount := []string{`name="watched"`, "/mark\"", `name="rate-form"`}
+	card := `href="/ru/r-A"`
+	check("a guest's movies", page(shared.SectionTypeMovies, &GuestData{}, movie("A", "drama")), []string{card}, append(perAccount, account...))
+	check("an account's movies", page(shared.SectionTypeMovies, nil, movie("A", "drama")), append([]string{card}, perAccount...), []string{"guest-library-"})
+	check("an account's rows", page(shared.SectionTypeAll, nil, row), append(shown, account...), []string{"guest-library-"})
+	check("a guest's Other", page(shared.SectionTypeOther, &GuestData{}, row), nil, []string{"Stremio"})
 }
