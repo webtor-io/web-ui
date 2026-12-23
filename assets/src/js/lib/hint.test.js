@@ -308,9 +308,30 @@ test('storage that throws: the arbiter still picks one', (t) => {
 // start: an offer made next to a block not yet settled is refused.
 test('layout.js settles the hints before it shows the body', () => {
     const src = readFileSync(new URL('../app/layout.js', import.meta.url), 'utf8');
-    const settle = src.indexOf('settleHints(document)');
+    const settle = src.indexOf('settleHints(document);'); // the first decision, not the listener
     assert.ok(settle > 0 && settle < src.indexOf("document.body.style.display = 'flex'"));
     assert.match(src, /addEventListener\('async', \(\) => settleHints\(document\)\)/);
     const listener = src.indexOf("addEventListener('async', () => settleHints");
     assert.ok(listener < src.indexOf('initAsyncView();'));
+    // Registered first: a first decision that throws still leaves the listener.
+    assert.ok(listener < settle);
+});
+
+// "Stop notifying" answers with the whole banner inside the subscribed card:
+// the candidate is the inner one, and the card around it has no mark to hide
+// by. style.css takes it away; its selector is run here on what the arbiter
+// leaves.
+test('the card around a hidden season offer goes with it', (t) => {
+    const css = readFileSync(new URL('../../styles/style.css', import.meta.url), 'utf8');
+    const selector = css.match(/^(#release-subscribe-banner:has\(.*?)\s*\{\s*display: none;/m)?.[1];
+    assert.ok(selector, 'the rule is in style.css');
+    const html = `<div id="release-subscribe-banner">${RELEASE_SUB}</div>`;
+
+    const refused = page(t, html, { visit: 'next-step' });
+    settleHints(refused.doc);
+    assert.ok(refused.doc.querySelector('main > div').matches(selector));
+
+    const shown = page(t, html);
+    settleHints(shown.doc);
+    assert.equal(shown.doc.querySelector(selector), null);
 });

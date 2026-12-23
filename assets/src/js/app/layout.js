@@ -57,8 +57,10 @@ function updateDescription(val) {
 // fresh, not yet settled weaker block the offer would be refused, and that block
 // may be hidden right after (the visit has shown a stronger kind): nothing shows.
 try {
-    settleHints(document);
+    // The listener first: should the first decision throw, later swaps are
+    // still settled.
     window.addEventListener('async', () => settleHints(document));
+    settleHints(document);
 } catch (e) {
     // A hint too many is better than a page left hidden.
     console.error('settling hints failed', e);
