@@ -30,6 +30,7 @@ func jobTrialSurfaces() []trialSurface {
 	}
 	type noPeersCtx struct {
 		Lang string
+		Arm  string
 		Data *NoPeersData
 	}
 	return []trialSurface{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -162,6 +163,7 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			NoPeersTimeoutSec:     c.Int(warmupNoPeersTimeoutSecFlag),
 			SlowPeersTimeoutSec:   c.Int(warmupSlowPeersTimeoutSecFlag),
 			SeederProbeTimeoutSec: c.Int(warmupSeederProbeTimeoutSecFlag),
+			VaultTryDays:          int(c.Duration(vault.VaultResourceTransferTimeoutPeriodFlag) / (24 * time.Hour)),
 		},
 		grace: scripts.GraceSettings{
 			Enabled:     c.Bool(graceRulesEnabledFlag),

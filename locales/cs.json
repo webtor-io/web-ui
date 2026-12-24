@@ -796,6 +796,19 @@
     "action.noPeers.vaultUse": "Ulož torrent do Vaultu — stáhne soubor, jakmile se objeví seeder.",
     "action.noPeers.altSearch": "nebo zkus jiný torrent s více seedery",
     "action.noPeers.altSearchAlone": "Zkuste jiný torrent s více seedery",
+    "action.noPeers.wait.title": "Teď nejsou žádní seedeři. Torrent stáhneme, až se objeví",
+    "action.noPeers.wait.pitch": {
+        "one": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} den, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu.",
+        "few": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dny, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu.",
+        "many": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dne, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu.",
+        "other": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dní, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} den, a až ho stáhne, dáme ti vědět.",
+        "few": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dny, a až ho stáhne, dáme ti vědět.",
+        "many": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dne, a až ho stáhne, dáme ti vědět.",
+        "other": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dní, a až ho stáhne, dáme ti vědět."
+    },
     "action.noPeers.gotIt": "Rozumím",
     "action.noPeers.slowTitle": "Peeři jsou, ale stahování se plazí",
     "action.noPeers.slowBody": "Tempo tu určuje roj, ne váš tarif: těch několik peerů online posílá data příliš pomalu, aby se přehrávání rozběhlo.",

@@ -268,6 +268,10 @@ type WarmupSettings struct {
 	// where the sharer's seeder pod just served them and the new viewer
 	// arrives moments later. 0 disables the probe (kill-switch).
 	SeederProbeTimeoutSec int
+	// VaultTryDays is not a warm-up's: how many days Vault keeps trying to
+	// fetch a torrent nobody seeds, for the no-peers card's words. 0: the
+	// card says nothing about it.
+	VaultTryDays int
 }
 
 // SlowDownloadData is the slow-download modal's. Its speeds are in the
@@ -1172,6 +1176,8 @@ type NoPeersData struct {
 	// Own: the tracker refused the user's own key (ownKeyRefused), and the
 	// card says so instead of "this tracker isn't letting us through".
 	Own bool
+	// VaultTryDays: how long Vault keeps trying (WarmupSettings).
+	VaultTryDays int
 	// For "try again".
 	Resubmit
 }
@@ -1809,6 +1815,7 @@ type ErrorWrapperScript struct {
 	archiveFormat string
 	selectedPaths []string
 	purge         bool
+	vaultTryDays  int // WarmupSettings.VaultTryDays
 }
 
 // actionEndpoint maps the internal action id to the public POST route the
@@ -1918,9 +1925,10 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			tierName = s.c.Claims.Context.Tier.Name
 		}
 		data := &NoPeersData{
-			TierName: tierName,
-			Reason:   "timeout",
-			Resubmit: s.resubmit(),
+			TierName:     tierName,
+			Reason:       "timeout",
+			VaultTryDays: s.vaultTryDays,
+			Resubmit:     s.resubmit(),
 		}
 		if isNoPeers {
 			data.Reason = npe.Reason
@@ -2079,6 +2087,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 		archiveFormat: archiveFormat,
 		selectedPaths: selectedPaths,
 		purge:         purge,
+		vaultTryDays:  warmup.VaultTryDays,
 		Script: &ActionScript{
 			tb:            tb,
 			api:           api,

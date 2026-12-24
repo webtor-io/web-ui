@@ -774,6 +774,17 @@
     "action.noPeers.vaultUse": "Salve o torrent no Vault — ele baixará o arquivo assim que um seeder aparecer.",
     "action.noPeers.altSearch": "ou tente outro torrent com mais seeders",
     "action.noPeers.altSearchAlone": "Tente outro torrent com mais seeders",
+    "action.noPeers.wait.title": "Não há seeders agora. Baixamos quando aparecer um",
+    "action.noPeers.wait.pitch": {
+        "one": "Não precisa esperar aqui. O Vault vai tentar por {{.Count}} dia e enviaremos um e-mail quando terminar de baixar. Incluso em qualquer plano pago.",
+        "many": "Não precisa esperar aqui. O Vault vai tentar por {{.Count}} dias e enviaremos um e-mail quando terminar de baixar. Incluso em qualquer plano pago.",
+        "other": "Não precisa esperar aqui. O Vault vai tentar por {{.Count}} dias e enviaremos um e-mail quando terminar de baixar. Incluso em qualquer plano pago."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dia e avisaremos quando terminar de baixar.",
+        "many": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dias e avisaremos quando terminar de baixar.",
+        "other": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dias e avisaremos quando terminar de baixar."
+    },
     "action.noPeers.gotIt": "Entendi",
     "action.noPeers.slowTitle": "Há peers, mas o download está se arrastando",
     "action.noPeers.slowBody": "Aqui o ritmo é do swarm, não do seu plano: os poucos peers online enviam dados devagar demais para iniciar a reprodução.",

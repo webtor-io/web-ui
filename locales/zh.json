@@ -763,6 +763,13 @@
     "action.noPeers.vaultUse": "保存到 Vault，一旦出现做种者就会自动获取文件。",
     "action.noPeers.altSearch": "或尝试做种者更多的其他种子",
     "action.noPeers.altSearchAlone": "尝试做种者更多的其他种子",
+    "action.noPeers.wait.title": "目前没有做种者，一旦出现我们就会下载",
+    "action.noPeers.wait.pitch": {
+        "other": "无需在此等待。Vault 会在 {{.Count}} 天内不断尝试，下载完成后我们会给你发邮件。所有付费套餐均包含此功能。"
+    },
+    "action.noPeers.wait.use": {
+        "other": "保存到 Vault 后无需在此等待：它会在 {{.Count}} 天内不断尝试，下载完成后我们会通知你。"
+    },
     "action.noPeers.gotIt": "知道了",
     "action.noPeers.slowTitle": "有在线节点，但下载很慢",
     "action.noPeers.slowBody": "这里决定速度的是 BT 网络，而不是你的套餐：在线的少量节点发送数据过慢，无法开始播放。",

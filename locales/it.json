@@ -774,6 +774,17 @@
     "action.noPeers.vaultUse": "Salva il torrent in Vault — scaricherà il file appena appare un seeder.",
     "action.noPeers.altSearch": "oppure prova un altro torrent con più seeder",
     "action.noPeers.altSearchAlone": "Prova un altro torrent con più seeder",
+    "action.noPeers.wait.title": "Al momento non ci sono seeder. Lo scaricheremo appena ne appare uno",
+    "action.noPeers.wait.pitch": {
+        "one": "Non serve aspettare qui. Vault ci proverà per {{.Count}} giorno e ti scriveremo un'email appena l'avrà scaricato. Incluso in qualsiasi piano a pagamento.",
+        "many": "Non serve aspettare qui. Vault ci proverà per {{.Count}} giorni e ti scriveremo un'email appena l'avrà scaricato. Incluso in qualsiasi piano a pagamento.",
+        "other": "Non serve aspettare qui. Vault ci proverà per {{.Count}} giorni e ti scriveremo un'email appena l'avrà scaricato. Incluso in qualsiasi piano a pagamento."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Salva il torrent in Vault e non aspettare qui: ci proverà per {{.Count}} giorno e ti avviseremo appena l'avrà scaricato.",
+        "many": "Salva il torrent in Vault e non aspettare qui: ci proverà per {{.Count}} giorni e ti avviseremo appena l'avrà scaricato.",
+        "other": "Salva il torrent in Vault e non aspettare qui: ci proverà per {{.Count}} giorni e ti avviseremo appena l'avrà scaricato."
+    },
     "action.noPeers.gotIt": "Capito",
     "action.noPeers.slowTitle": "I peer ci sono, ma il download procede a rilento",
     "action.noPeers.slowBody": "Qui il ritmo lo detta lo sciame, non il tuo piano: i pochi peer online inviano dati troppo lentamente per avviare la riproduzione.",

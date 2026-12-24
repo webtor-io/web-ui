@@ -774,6 +774,15 @@
     "action.noPeers.vaultUse": "Torrenti Vault'a kaydet — seeder göründüğünde dosyayı indirir.",
     "action.noPeers.altSearch": "veya daha fazla seeder'i olan başka bir torrent dene",
     "action.noPeers.altSearchAlone": "Daha çok seeder'ı olan başka bir torrent deneyin",
+    "action.noPeers.wait.title": "Şu an seeder yok. Biri göründüğünde indireceğiz",
+    "action.noPeers.wait.pitch": {
+        "one": "Burada beklemene gerek yok. Vault {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz. Her ücretli planda var.",
+        "other": "Burada beklemene gerek yok. Vault {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz. Her ücretli planda var."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz.",
+        "other": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz."
+    },
     "action.noPeers.gotIt": "Anladım",
     "action.noPeers.slowTitle": "Eşler var ama indirme sürünüyor",
     "action.noPeers.slowBody": "Burada hızı planınız değil sürü belirler: çevrimiçi birkaç eş, oynatmayı başlatmak için veriyi fazla yavaş gönderiyor.",

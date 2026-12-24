@@ -295,6 +295,13 @@ classes before deciding what else to change. Review each variant with
 `#action=stream&debug=no_peers|no_peers_refused|no_peers_slow|no_peers_timeout`, and the status
 line with `debug=swarm_demo` (see CLAUDE.md, Debugging).
 
+In the next-steps treatment (`Arm`, docs/next_steps.md) the `dead` card says that
+nobody has to wait: Vault keeps trying for `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD`
+(whole days, `WarmupSettings.VaultTryDays`; under a day the card says nothing of
+it) and a letter comes when it has the torrent, or when it gave up
+(docs/vault.md, "Notification System"). "We'll grab it" is the heading only next to the
+button that starts it. Control keeps the card it had.
+
 ## Tuning
 
 | Env / flag | Default | Notes |

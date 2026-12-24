@@ -796,6 +796,19 @@
     "action.noPeers.vaultUse": "Zapisz torrent w Vault — pobierze plik, gdy tylko pojawi się seeder.",
     "action.noPeers.altSearch": "albo spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.altSearchAlone": "Spróbuj innego torrenta z większą liczbą seedów",
+    "action.noPeers.wait.title": "Teraz nie ma seederów. Pobierzemy torrent, gdy się pojawią",
+    "action.noPeers.wait.pitch": {
+        "one": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dzień, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie.",
+        "few": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie.",
+        "many": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie.",
+        "other": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dnia, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dzień, a gdy go pobierze, damy Ci znać.",
+        "few": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dni, a gdy go pobierze, damy Ci znać.",
+        "many": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dni, a gdy go pobierze, damy Ci znać.",
+        "other": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dnia, a gdy go pobierze, damy Ci znać."
+    },
     "action.noPeers.gotIt": "Rozumiem",
     "action.noPeers.slowTitle": "Peery są, ale pobieranie ledwo się wlecze",
     "action.noPeers.slowBody": "Tempo narzuca tu rój, nie Twój plan: nieliczne peery online wysyłają dane zbyt wolno, by zacząć odtwarzanie.",
