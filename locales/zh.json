@@ -2809,6 +2809,9 @@
     "nextStep.download.signInText": "目前它只保存在此浏览器中。登录后即可在手机和其他设备上打开，观看进度也不会丢失。",
     "nextStep.download.signIn": "登录",
     "nextStep.download.later": "稍后",
+    "nextStep.download.watchTitle": "边下载边观看",
+    "nextStep.download.watchText": "立即以最高 {{.Rate}} Mbps 的全速观看，下载不会中断。",
+    "nextStep.download.watchTextPlain": "立即开始观看，下载不会中断。",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
     "nextStep.videoEnd.textGuest": "它会保留在媒体库中，方便查找和重看。无需账号。",
     "nextStep.videoEnd.replay": "再看一遍"

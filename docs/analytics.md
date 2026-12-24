@@ -540,11 +540,13 @@ at the end of a video sends `next-step-done` of these, and events of its own
 | event | props | when |
 |---|---|---|
 | `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
-| `next-step-click` | `step`, `surface`, `arm`, `action` (`save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
+| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
 | `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
 
-`surface` of `-shown` and `-click` is `download`. `step` is `save`, `sign-in` or
-`stremio`. The quiet
+`surface` of `-shown` and `-click` is `download`. `step` is `watch`, `save`,
+`sign-in` or `stremio`. A click with `action` = `watch` presses the page's own
+Watch, which sends its `stream` as for any press; whether the video played is
+`stream-start` after it, in both groups. The quiet
 links under the main step have no impression: they send a click, with a `step`
 of their own.
 
@@ -561,8 +563,8 @@ per visit, while `-click` comes with every click and `-done` with every card a
 save went through on: to compare them, count sessions.
 
 The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
-and `next-step-shown` does not compare the arms: control sends it for the main
-step at any download, treatment only where the card did come up (not once it was
+and `next-step-shown` does not compare the arms: control sends it for the step
+whose turn it is at any download, treatment only where the card did come up (not once it was
 closed for good, nor when the step no longer held: the torrent was saved, or
 taken out of the library, after the page was drawn), and once more when a
 guest's save moves the card on to `sign-in`.
@@ -787,7 +789,7 @@ The branching so far:
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
-| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: an empty marker that sends `next-step-shown` |
+| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: empty markers that send `next-step-shown` |
 | The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 
 **Analysis.** The main metric is by the bucket from session data (intention to

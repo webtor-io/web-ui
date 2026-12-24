@@ -156,6 +156,16 @@ type GetData struct {
 	// to offer could not be read.
 	NextDownload onboarding.NextSteps
 	NextVideoEnd onboarding.NextSteps
+	// Watch is the first step of the card after a download, to watch the file
+	// meanwhile; nil when the card is switched off.
+	Watch *WatchOffer
+}
+
+// WatchOffer offers to watch a file while it downloads. Which file, and
+// whether it can be watched, only the page knows at the click (lib/nextStep.js):
+// picking a file redraws the file card and not the card with the offer.
+type WatchOffer struct {
+	Mbps int // the free window's speed; 0 for a viewer without one
 }
 
 // EndKind is how the end of the page's file is to be treated: "demo" for a
@@ -197,6 +207,10 @@ func (s *Handler) nextSteps(ctx context.Context, u *auth.User, cl *uclaims.Data,
 	}
 	if s.ns.NextStepDownload() {
 		d.NextDownload = next(onboarding.SurfaceDownload)
+		d.Watch = &WatchOffer{}
+		if d.Resource.Link == nil { // the free window is a torrent's
+			d.Watch.Mbps = s.jobs.BoostMbps(d.Args.Claims)
+		}
 	}
 	if s.ns.NextStepVideoEnd() {
 		d.NextVideoEnd = next(onboarding.SurfaceVideoEnd)

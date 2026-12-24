@@ -3,11 +3,17 @@
      (GetData.NextDownload). Rendered hidden, for its script to show.
      The root takes no display class, which would beat `hidden`. Called
      with the page's context ($). The control group gets an empty marker
-     with the same step, so that both groups are counted alike. */}}
-{{- with .Data.NextDownload.Main }}
+     with the same steps, so that both groups are counted alike. */}}
+{{- $main := .Data.NextDownload.Main }}
+{{- if or .Data.Watch $main }}
 {{- if eq $.Arm "control" }}
 <div id="next-step-download" hidden>
+    {{- if .Data.Watch }}
+    <div data-step="watch" data-umami-impression="next-step-shown" data-umami-impression-step="watch" data-umami-impression-surface="download" data-umami-impression-arm="control" data-impression-scope="visit"></div>
+    {{- end }}
+    {{- with $main }}
     <div data-step="{{ .Key }}" data-umami-impression="next-step-shown" data-umami-impression-step="{{ .Key }}" data-umami-impression-surface="download" data-umami-impression-arm="control" data-impression-scope="visit"></div>
+    {{- end }}
     {{ "next_step.js" | asset }}
 </div>
 {{- else }}
@@ -16,7 +22,21 @@
      region is read out only if it was there, empty, before its words, so it
      stands outside the hidden card. */}}
 <p class="sr-only" role="status" data-next-step-announce></p>
-<div id="next-step-download" class="mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5 max-sm:[&_.btn]:min-h-11" data-hint="next-step" data-dismiss-key="next-step-download-{{ .Key }}-dismissed" hidden>
+<div id="next-step-download" class="mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5 max-sm:[&_.btn]:min-h-11" data-hint="next-step" data-dismiss-key="next-step-download-{{ with $main }}{{ .Key }}{{ else }}watch{{ end }}-dismissed" hidden>
+    {{- /* Before the main step, where the download is of a video nobody has tried
+         to watch yet. Its button presses the file card's own Watch
+         (lib/nextStep.js). */}}
+    {{- with $.Data.Watch }}
+    <div data-step="watch" data-umami-impression="next-step-shown" data-umami-impression-step="watch" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-watch-dismissed">
+        <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.download.watchTitle" }}</h2>
+        <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ if .Mbps }}{{ tp $.Lang "nextStep.download.watchText" "Rate" .Mbps }}{{ else }}{{ t $.Lang "nextStep.download.watchTextPlain" }}{{ end }}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-soft-cyan btn-sm" data-next-step-watch data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="watch">{{ t $.Lang "resource.stream" }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.download.notNow" }}</button>
+        </div>
+    </div>
+    {{- end }}
+    {{- with $main }}
     {{- if eq .Key "save" }}
     <div data-step="save" data-umami-impression="next-step-shown" data-umami-impression-step="save" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit">
         <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.download.title" }}</h2>
@@ -55,6 +75,7 @@
             <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="sign-in" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="later">{{ t $.Lang "nextStep.download.later" }}</button>
         </div>
     </div>
+    {{- end }}
     {{- end }}
     {{- with $.Data.NextDownload.Quiet }}
     <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1">

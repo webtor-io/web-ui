@@ -61,3 +61,25 @@ func TestApplyGraceRules_TokenCarriesTheSession(t *testing.T) {
 		t.Errorf("grace token exp = %v (%v), want the primary's %v", ge, err, exp)
 	}
 }
+
+// Only a viewer who gets the free window is told its speed.
+func TestBoostMbps(t *testing.T) {
+	on := GraceSettings{Enabled: true, DurationSec: 1200, Rate: "50M"}
+	for _, c := range []struct {
+		name string
+		g    GraceSettings
+		cl   *api.Claims
+		want int
+	}{
+		{"no claims", on, nil, 50},
+		{"anonymous", on, &api.Claims{}, 50},
+		{"free", on, &api.Claims{Role: "free"}, 50},
+		{"paid", on, &api.Claims{Role: "silver"}, 0},
+		{"no window", GraceSettings{Rate: "50M"}, &api.Claims{Role: "free"}, 0},
+		{"no rate", GraceSettings{Enabled: true}, &api.Claims{Role: "free"}, 0},
+	} {
+		if got := c.g.BoostMbps(c.cl); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+}

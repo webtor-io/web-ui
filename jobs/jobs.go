@@ -112,6 +112,15 @@ type Jobs struct {
 	linkRuns atomic.Int32
 }
 
+// BoostMbps is the speed the viewer of cl starts to watch a torrent at, 0
+// without a free window (scripts.GraceSettings).
+func (s *Jobs) BoostMbps(cl *api.Claims) int {
+	if s == nil {
+		return 0
+	}
+	return s.grace.BoostMbps(cl)
+}
+
 // T translates a message key using the language from web.Context.
 func (s *Jobs) T(c *web.Context, key string) string {
 	return i18n.TranslateWithLocalizer(s.i18n.Localizer(c.Lang), key)

@@ -2854,6 +2854,9 @@
     "nextStep.download.signInText": "Bisher liegt sie nur in diesem Browser. Melde dich an, öffne sie auf dem Smartphone und anderen Geräten und behalte die Stelle, an der du beim Schauen warst.",
     "nextStep.download.signIn": "Anmelden",
     "nextStep.download.later": "Später",
+    "nextStep.download.watchTitle": "Schon ansehen, während es lädt",
+    "nextStep.download.watchText": "Starte mit voller Geschwindigkeit, bis zu {{.Rate}} Mbps. Der Download läuft weiter.",
+    "nextStep.download.watchTextPlain": "Sieh es dir sofort an. Der Download läuft weiter.",
     "nextStep.videoEnd.text": "Es bleibt in deiner Bibliothek: leicht wiederzufinden und noch einmal anzusehen.",
     "nextStep.videoEnd.textGuest": "Es bleibt in deiner Bibliothek: leicht wiederzufinden und noch einmal anzusehen. Kein Konto nötig.",
     "nextStep.videoEnd.replay": "Nochmal ansehen"

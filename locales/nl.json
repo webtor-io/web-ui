@@ -2854,6 +2854,9 @@
     "nextStep.download.signInText": "Nu staat die alleen in deze browser. Log in om die op je telefoon en andere apparaten te openen en verder te gaan waar je gebleven was.",
     "nextStep.download.signIn": "Inloggen",
     "nextStep.download.later": "Later",
+    "nextStep.download.watchTitle": "Kijk terwijl het downloadt",
+    "nextStep.download.watchText": "Begin met kijken op volle snelheid, tot {{.Rate}} Mbps. De download gaat gewoon door.",
+    "nextStep.download.watchTextPlain": "Begin meteen met kijken. De download gaat gewoon door.",
     "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
     "nextStep.videoEnd.textGuest": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken. Geen account nodig.",
     "nextStep.videoEnd.replay": "Opnieuw bekijken"

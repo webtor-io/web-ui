@@ -2944,6 +2944,9 @@
     "nextStep.download.signInText": "Zatím je jen v tomto prohlížeči. Přihlas se, otevřeš ji i v telefonu a na dalších zařízeních a neztratíš, kde jsi při sledování skončil.",
     "nextStep.download.signIn": "Přihlásit",
     "nextStep.download.later": "Později",
+    "nextStep.download.watchTitle": "Sledujte už během stahování",
+    "nextStep.download.watchText": "Začněte sledovat v plné rychlosti, až {{.Rate}} Mbps. Stahování pokračuje.",
+    "nextStep.download.watchTextPlain": "Začněte sledovat hned. Stahování pokračuje.",
     "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
     "nextStep.videoEnd.textGuest": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu. Účet nepotřebuješ.",
     "nextStep.videoEnd.replay": "Přehrát znovu"
