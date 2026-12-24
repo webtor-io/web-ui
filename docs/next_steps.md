@@ -122,15 +122,39 @@ card (`templates/partials/next_step/download.html`). A click on the download lin
 (`a[data-transfer-download]`, in the dialog a finished job fills) shows it
 (`lib/nextStep.js`). The click itself is never held or cancelled.
 
-**What it offers** is decided on the server, by `Next` (`docs/onboarding.md`,
-«Правила `Next`»): one main step and at most two quiet links under it. Without a
-main step there is no card.
+**What it offers.** First, to watch the video while it downloads (`watch`, below);
+where that does not fit, the main step. The main step is decided on the server,
+by `Next` (`docs/onboarding.md`, «Правила `Next`»), with at most two quiet links
+under it. One step is in sight at a time.
 
 | main step | who | shown at a download, unless closed before |
 |---|---|---|
 | `save` | anyone whose library does not have the page's torrent | only while the library button still has its "add" form: it may have been used since the page was drawn |
 | `sign-in` | a guest with nothing to save here | not while the library button has its "add" form: the step begins with "Saved", and the torrent has been taken out of the library since |
 | `stremio` | a paying member who has not connected it, with nothing to save | always |
+
+**Watch meanwhile.** The step is on every page with the card (`GetData.Watch`);
+whether to show it is decided at the click (`watchButton` in `lib/nextStep.js`),
+since picking another file redraws the file card and not this one. It is shown
+when all of this holds, and the main step otherwise:
+
+- the link is of the page's file, a video: not of an archive, nor of a list's
+  row;
+- nobody has pressed Watch for it: the file card's log is empty. A player that
+  is there needs no offer, and after a refusal the same offer would be refused
+  again;
+- it was not shown in this page load yet: someone who takes file after file
+  would be scrolled up to the card each time;
+- it was not closed with "Not now" before.
+
+Its button presses the page's own Watch, so the captcha, the busy state, the
+warnings about a slow or an empty swarm and the `stream` event are that button's.
+Watch pressed, by either button, closes the card, and so does picking another
+file. "Up to N Mbps" is the rate of the free window (`docs/grace_token.md`,
+`scripts.GraceSettings.BoostMbps`): thp counts it apart from the plan's rate, at
+which the download goes on. A paid plan and a link's page have no such window and
+get the text without a speed. After the window the video and an unfinished
+download share the plan's rate.
 
 **Two steps for a guest.** Once the save went through, the card moves on to
 `sign-in`; a member's card closes. "Went through" means that the library button
@@ -162,7 +186,8 @@ has closed. Only when a save hides the button that has the focus does the focus
 go on, to the sign-in link. A card that closes sends it nowhere.
 
 **In control** there is no card. `Next` is asked all the same, and the page
-carries an empty marker with the main step's name; a download only counts it, as
+carries empty markers with the names of the watch step and the main one; a
+download only counts the one whose turn it is, as
 `next-step-shown`. Decided by the same code, the marker says in how many visits,
 and with which step, the card would have had its chance. The events are in
 `docs/analytics.md`, "Next steps".

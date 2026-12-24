@@ -2944,6 +2944,9 @@
     "nextStep.download.signInText": "Na razie jest tylko w tej przeglądarce. Zaloguj się, żeby otworzyć ją na telefonie i innych urządzeniach i nie zgubić miejsca, w którym skończyłeś oglądać.",
     "nextStep.download.signIn": "Zaloguj",
     "nextStep.download.later": "Później",
+    "nextStep.download.watchTitle": "Oglądaj podczas pobierania",
+    "nextStep.download.watchText": "Zacznij oglądać z pełną prędkością, do {{.Rate}} Mbps. Pobieranie trwa dalej.",
+    "nextStep.download.watchTextPlain": "Zacznij oglądać od razu. Pobieranie trwa dalej.",
     "nextStep.videoEnd.text": "Zostanie w bibliotece: łatwo to znaleźć i obejrzeć ponownie.",
     "nextStep.videoEnd.textGuest": "Zostanie w bibliotece: łatwo to znaleźć i obejrzeć ponownie. Konto nie jest potrzebne.",
     "nextStep.videoEnd.replay": "Obejrzyj ponownie"

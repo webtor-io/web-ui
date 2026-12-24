@@ -2879,6 +2879,9 @@
     "nextStep.download.signInText": "Pour l’instant, elle n’existe que dans ce navigateur. Connectez-vous pour l’ouvrir sur votre téléphone et vos autres appareils sans perdre l’endroit où vous en étiez.",
     "nextStep.download.signIn": "Connexion",
     "nextStep.download.later": "Plus tard",
+    "nextStep.download.watchTitle": "Regardez pendant le téléchargement",
+    "nextStep.download.watchText": "Commencez à regarder à pleine vitesse, jusqu’à {{.Rate}} Mbps. Le téléchargement continue.",
+    "nextStep.download.watchTextPlain": "Commencez à regarder dès maintenant. Le téléchargement continue.",
     "nextStep.videoEnd.text": "À retrouver et à revoir facilement dans votre bibliothèque.",
     "nextStep.videoEnd.textGuest": "À retrouver et à revoir facilement dans votre bibliothèque. Aucun compte nécessaire.",
     "nextStep.videoEnd.replay": "Revoir"

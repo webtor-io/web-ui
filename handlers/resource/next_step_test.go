@@ -154,6 +154,37 @@ func TestAfterDownloadCard(t *testing.T) {
 	}
 	hasNot("no step", page, `id="next-step-download"`)
 
+	// The watch step comes before the main one, with or without a speed, and
+	// makes a card of its own where there is no main step.
+	watch := func(u *auth.User, arm string, main *onboarding.Step, mbps int) (page, card string) {
+		gd := intentPage("", false)
+		gd.NextDownload, gd.Watch = onboarding.NextSteps{Main: main}, &WatchOffer{Mbps: mbps}
+		ctx := pageContext("ru", gd)
+		ctx.User, ctx.Arm, ctx.Path = u, arm, "/"+intentHash
+		return execute(t, tpl, "main", ctx), execute(t, tpl, "next_step/download", ctx)
+	}
+	page, card = watch(guest, nextstep.ArmTreatment, &save, 50)
+	placed("watch", page)
+	has("watch", tag("watch", card, `<div id="next-step-download"[^>]*>`), ` hidden>`, `data-dismiss-key="next-step-download-save-dismissed"`)
+	first := tag("watch", card, `<div data-step=[^>]*>`)
+	has("watch", first, `data-step="watch"`, `data-dismiss-key="next-step-download-watch-dismissed"`, `data-umami-impression-step="watch"`)
+	has("watch", card, text("nextStep.download.watchTitle"), "до\u00a050\u00a0Мбит/", `data-next-step-watch`, `data-umami-event-action="watch"`,
+		`data-step="save"`, `data-step="sign-in"`)
+	hasNot("watch", card, text("nextStep.download.watchTextPlain"))
+	// What its script looks for on the page (lib/nextStep.js watchButton).
+	has("watch: the file card", page, `id="download-modal-item-mp4"`, `id="form-stream-item-mp4" action="/ru/stream-video"`, `id="log-item-mp4"`)
+
+	page, card = watch(member, nextstep.ArmTreatment, nil, 0)
+	treatment("watch alone", page, card, "watch", "watch", "not-now")
+	has("watch alone", card, text("nextStep.download.watchTextPlain"))
+	hasNot("watch alone", card, "Мбит", `data-step="save"`)
+
+	_, card = watch(guest, nextstep.ArmControl, &save, 50)
+	if got := regexp.MustCompile(`data-step="[^"]*"`).FindAllString(card, -1); !slices.Equal(got, []string{`data-step="watch"`, `data-step="save"`}) {
+		t.Errorf("control: steps %v", got)
+	}
+	hasNot("control watch", card, "data-dismiss-key", "<button", "<h2", "<p")
+
 	// A view script starts on its parent (lib/av.js): that has to be the card.
 	funcs["asset"] = func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }
 	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html")

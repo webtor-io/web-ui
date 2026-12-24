@@ -2854,6 +2854,9 @@
     "nextStep.download.signInText": "Şimdilik yalnızca bu tarayıcıda duruyor. Telefonda ve diğer cihazlarda açmak, izlemede kalınan yeri korumak için giriş yap.",
     "nextStep.download.signIn": "Giriş yap",
     "nextStep.download.later": "Daha sonra",
+    "nextStep.download.watchTitle": "İndirilirken izleyin",
+    "nextStep.download.watchText": "{{.Rate}} Mbps’ye varan tam hızda izlemeye başlayın. İndirme devam eder.",
+    "nextStep.download.watchTextPlain": "Hemen izlemeye başlayın. İndirme devam eder.",
     "nextStep.videoEnd.text": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir.",
     "nextStep.videoEnd.textGuest": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir. Hesap gerekmez.",
     "nextStep.videoEnd.replay": "Tekrar izle"

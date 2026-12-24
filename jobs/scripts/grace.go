@@ -27,11 +27,20 @@ type GraceSettings struct {
 // users. ApiClaims.Role mirrors claims-provider tier (or empty for anon), so
 // this check is the single source of truth for "should we issue grace?".
 func isFreeTier(c *web.Context) bool {
-	if c == nil || c.ApiClaims == nil {
-		return true
+	return c == nil || isFreeRole(c.ApiClaims)
+}
+
+func isFreeRole(cl *api.Claims) bool {
+	return cl == nil || cl.Role == "" || cl.Role == "free" || cl.Role == "nobody"
+}
+
+// BoostMbps is the speed the viewer of cl starts to watch a torrent at, in the
+// free window (applyGraceRules); 0 for a viewer who gets no window.
+func (g GraceSettings) BoostMbps(cl *api.Claims) int {
+	if !g.Enabled || !isFreeRole(cl) {
+		return 0
 	}
-	role := c.ApiClaims.Role
-	return role == "" || role == "free" || role == "nobody"
+	return int(statusview.RateMbps(g.Rate))
 }
 
 // applyGraceRules signs a hash-bound grace token and attaches it as a manifest

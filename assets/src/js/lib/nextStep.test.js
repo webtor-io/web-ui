@@ -49,6 +49,8 @@ function page(t, { main = 'save', guest = true, arm = 'treatment', lib = '/en/li
     win.umami = { track: (name, props) => calls.push([name, props]) };
     const errors = [];
     win.toast = { error: (msg) => errors.push(msg) };
+    const thrown = []; // a listener's error ends here, not in the test
+    win.addEventListener('error', (e) => { e.preventDefault(); thrown.push(e.message); });
     const scrolls = [];
     win.scrollTo = (opts) => scrolls.push(opts);
     // Timers run by hand: tick().
@@ -66,7 +68,7 @@ function page(t, { main = 'save', guest = true, arm = 'treatment', lib = '/en/li
     const step = (name) => card.querySelector(`[data-step="${name}"]`);
     const async = (id = 'library-button') => win.dispatchEvent(new win.CustomEvent('async', { detail: { target: doc.getElementById(id) } }));
     return {
-        win, doc, card, calls, errors, scrolls, clicks, storage, stop, step, tick, async,
+        win, doc, card, calls, errors, thrown, scrolls, clicks, storage, stop, step, tick, async,
         // The steps in sight.
         visible: () => (card.hidden ? [] : [...card.querySelectorAll('[data-step]')].filter((s) => !s.hidden).map((s) => s.dataset.step)),
         // The job fills the dialog, and the person presses the link in it.
@@ -406,6 +408,115 @@ test('teardown stops listening', (t) => {
     assert.deepEqual(up.visible(), ['save']);
     assert.deepEqual(up.calls, [shown('save')]);
     assert.equal(up.storage.localStorage.length, 0);
+});
+
+// The watch step in front of the main one, and the file card of a video with
+// its Watch button. pick: another file is picked, which redraws #file.
+function videoPage(t, { action = '/en/stream-video', log = '', busy = false, ...opts } = {}) {
+    const p = page(t, opts);
+    p.stop();
+    const control = opts.arm === 'control';
+    p.card.insertAdjacentHTML('afterbegin', block('watch', opts.arm ?? 'treatment',
+        control ? '' : `<h2>Watch meanwhile</h2><button type="button" data-next-step-watch>Watch</button>${dismiss}`,
+        control ? '' : ' data-dismiss-key="next-step-download-watch-dismissed"'));
+    if (opts.noMain) p.step('save').remove();
+    const pressed = [];
+    const pick = (id) => {
+        p.doc.getElementById('file').innerHTML = `
+            <form class="stream" id="form-stream-${id}" action="${action}"${busy ? ' data-busy="1"' : ''}><button type="submit"><span>Watch</span></button></form>
+            <div id="log-${id}">${log}</div>
+            <dialog id="download-modal-${id}"><a data-transfer-download download href="/dl">Start download</a></dialog>
+            <dialog id="download-progress"><a data-transfer-download download href="/tar">Archive</a></dialog>`;
+        p.doc.querySelector('form.stream button').addEventListener('click', (e) => { e.preventDefault(); pressed.push(id); });
+        p.async('file');
+    };
+    pick('one');
+    p.stop = initNextStep(p.card);
+    const link = (sel) => p.doc.querySelector(`${sel} a`).click();
+    return { ...p, pressed, pick, file: () => link('[id^="download-modal-"]'), archive: () => link('#download-progress') };
+}
+
+test('a video that downloads is offered to watch, by the page\'s own button', (t) => {
+    const p = videoPage(t);
+    p.file();
+    assert.deepEqual(p.visible(), ['watch']);
+    assert.deepEqual(p.calls, [shown('watch')]);
+    p.tick();
+    assert.equal(p.said(), 'Watch meanwhile');
+    // A save with the page's button is not this step's.
+    p.library('/en/lib/remove');
+    p.library('/en/lib/add');
+    assert.deepEqual([p.visible(), p.errors], [['watch'], []]);
+    p.step('watch').querySelector('[data-next-step-watch]').click();
+    assert.deepEqual(p.pressed, ['one']);
+    assert.deepEqual(p.visible(), [], 'the player takes over');
+    assert.equal(p.win.localStorage.length, 0, 'not a refusal');
+    assert.deepEqual(p.calls, [shown('watch')]);
+
+    const own = videoPage(t);
+    own.file();
+    own.doc.querySelector('form.stream span').click();
+    assert.deepEqual([own.visible(), own.pressed], [[], ['one']], 'the page\'s button, pressed by the person');
+});
+
+test('the main step where there is nothing to watch, or it was tried', (t) => {
+    for (const [name, opts] of Object.entries({
+        audio: { action: '/en/stream-audio' }, 'a player or a refusal': { log: '<div>x</div>' }, starting: { busy: true },
+        refused: { dismissed: ['next-step-download-watch-dismissed'] },
+    })) {
+        const p = videoPage(t, opts);
+        p.file();
+        assert.deepEqual(p.visible(), ['save'], name);
+        assert.deepEqual(p.calls, [shown('save')], name);
+    }
+    const archive = videoPage(t);
+    archive.archive();
+    assert.deepEqual(archive.visible(), ['save']);
+    // The main step's refusal is not the watch step's.
+    const p = videoPage(t, { dismissed: ['next-step-download-save-dismissed'] });
+    p.file();
+    assert.deepEqual(p.visible(), ['watch']);
+    p.press('watch');
+    assert.deepEqual(p.visible(), []);
+    assert.ok(Number(p.storage.localStorage.getItem('next-step-download-watch-dismissed')) > 0);
+    p.file();
+    assert.deepEqual(p.visible(), []);
+});
+
+test('a card with the watch step alone', (t) => {
+    const p = videoPage(t, { noMain: true, guest: false });
+    p.archive();
+    assert.deepEqual(p.visible(), []);
+    p.file();
+    assert.deepEqual(p.visible(), ['watch']);
+    p.library('/en/lib/remove');
+    assert.deepEqual(p.visible(), ['watch']);
+    p.press('watch');
+    p.file();
+    assert.deepEqual(p.visible(), []);
+    assert.deepEqual(p.thrown, []);
+});
+
+test('file after file: the offer to watch comes once, and goes with its file', (t) => {
+    const p = videoPage(t);
+    p.file();
+    p.pick('two');
+    assert.deepEqual(p.visible(), [], 'its button would press nothing');
+    p.file();
+    assert.deepEqual(p.visible(), ['save']);
+    p.pick('three');
+    assert.deepEqual(p.visible(), ['save'], 'the save is the torrent\'s');
+});
+
+test('control: the same steps are counted, nothing is pressed or drawn', (t) => {
+    const p = videoPage(t, { arm: 'control' });
+    p.file();
+    assert.deepEqual(p.calls, [shown('watch', 'control')]);
+    p.doc.querySelector('form.stream button').click();
+    p.archive();
+    assert.deepEqual(p.calls, [shown('watch', 'control'), shown('save', 'control')]);
+    assert.deepEqual([p.scrolls, p.win.localStorage.length], [[], 0]);
+    assert.equal(p.card.hasAttribute('data-dismiss-key'), false);
 });
 
 test('the library button as the server renders it: saved, and nothing to add', () => {

@@ -52,6 +52,9 @@ func TestNextStepsFollowTheSwitches(t *testing.T) {
 		if dl, ve := mainKey(d.NextDownload), mainKey(d.NextVideoEnd); dl != c.dl || ve != c.ve {
 			t.Errorf("%s: download %q, video end %q, want %q, %q", c.name, dl, ve, c.dl, c.ve)
 		}
+		if (d.Watch != nil) != c.ns.Download {
+			t.Errorf("%s: watch %+v", c.name, d.Watch)
+		}
 	}
 }
 

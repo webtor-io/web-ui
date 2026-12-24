@@ -2879,6 +2879,9 @@
     "nextStep.download.signInText": "Per ora è solo in questo browser. Accedi per aprirla sul telefono e su altri dispositivi senza perdere il punto di visione.",
     "nextStep.download.signIn": "Accedi",
     "nextStep.download.later": "Più tardi",
+    "nextStep.download.watchTitle": "Guarda mentre si scarica",
+    "nextStep.download.watchText": "Inizia a guardare a piena velocità, fino a {{.Rate}} Mbps. Il download continua.",
+    "nextStep.download.watchTextPlain": "Inizia a guardare subito. Il download continua.",
     "nextStep.videoEnd.text": "Resta nella tua libreria: facile da ritrovare e rivedere.",
     "nextStep.videoEnd.textGuest": "Resta nella tua libreria: facile da ritrovare e rivedere. Non serve un account.",
     "nextStep.videoEnd.replay": "Guarda di nuovo"

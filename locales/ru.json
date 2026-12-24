@@ -2944,6 +2944,9 @@
     "nextStep.download.signInText": "Сейчас она живёт только в этом браузере. Войдите — и откроете её на телефоне и других устройствах, а место, где остановились, не потеряется.",
     "nextStep.download.signIn": "Войти",
     "nextStep.download.later": "Позже",
+    "nextStep.download.watchTitle": "Смотрите, пока качается",
+    "nextStep.download.watchText": "Начните смотреть на полной скорости до {{.Rate}} Мбит/⁠с. Скачивание не прервётся.",
+    "nextStep.download.watchTextPlain": "Начните смотреть прямо сейчас. Скачивание не прервётся.",
     "nextStep.videoEnd.text": "Останется в библиотеке: легко найти и пересмотреть.",
     "nextStep.videoEnd.textGuest": "Останется в библиотеке: легко найти и пересмотреть. Аккаунт не нужен.",
     "nextStep.videoEnd.replay": "Посмотреть ещё раз"

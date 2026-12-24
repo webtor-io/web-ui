@@ -3144,9 +3144,14 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <h2>27. Next-step card after a download</h2>
     <p class="desc">
       <code>templates/partials/next_step/download.html</code>, on the resource page above the file card. Top to
-      bottom: save (signed in), save (no account), sign in (a guest, after saving), Stremio.
+      bottom: watch meanwhile (a video), save (signed in), save (no account), sign in (a guest, after saving), Stremio.
     </p>
     <div class="max-w-[680px] space-y-3">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
+        <h3 class="text-base font-semibold">Watch while it downloads</h3>
+        <p class="mt-1 text-sm text-w-sub leading-relaxed">Start watching at full speed, up to 50&nbsp;Mbps. Your download keeps going.</p>
+        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Stream</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+      </div>
       <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
         <h3 class="text-base font-semibold">Save to your library?</h3>
         <p class="mt-1 text-sm text-w-sub leading-relaxed">Come back here in one click: finish watching, download again, open it on another device.</p>
@@ -3174,7 +3179,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <div class="uikit-rule">
       Rendered <code>hidden</code>, and the root takes no display class, which would beat the attribute. No heading
       such as &ldquo;What's next&rdquo;: the card starts with its own sentence. No text names a torrent: the same card
-      stands on pages of links and clips. The control group gets an empty hidden block with the same step.
+      stands on pages of links and clips. The control group gets empty hidden blocks with the same steps.
     </div>
   </div>
 

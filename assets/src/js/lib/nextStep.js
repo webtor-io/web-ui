@@ -4,7 +4,8 @@ import { notePress, reveal } from './stickyStatus.js';
 
 // The card after a download (templates/partials/next_step/download.html,
 // docs/next_steps.md). Rendered hidden; the click that starts a download shows
-// its first step. A guest who saves goes on to the second, the sign-in.
+// one step: to watch the video meanwhile, or else the main one. A guest who
+// saves goes on to the sign-in.
 //
 // In the next-steps control group the card is an empty marker, and showing it
 // only counts it.
@@ -13,13 +14,30 @@ import { notePress, reveal } from './stickyStatus.js';
 // sits in one, which closes on that same click.
 const SAY_MS = 500;
 
+// The page's Watch button for the video that this download link is of, if nobody
+// has pressed it yet: whatever a press brings, a player or a refusal, is in the
+// file card's log. null for an archive, any other file, and a link that is not
+// in the file card's dialog (partials/file.html).
+function watchButton(link) {
+    const id = link.closest('dialog')?.id.match(/^download-modal-(.+)$/)?.[1];
+    if (!id) return null;
+    const doc = link.ownerDocument;
+    const form = doc.getElementById(`form-stream-${id}`);
+    if (!form?.getAttribute('action').endsWith('/stream-video') || form.dataset.busy) return null;
+    if (doc.getElementById(`log-${id}`)?.childElementCount) return null;
+    return form.querySelector('button[type="submit"]');
+}
+
 // Returns its teardown.
 export function initNextStep(card) {
     const doc = card.ownerDocument;
     const win = doc.defaultView;
     const control = win._nxArm === 'control';
     const steps = [...card.querySelectorAll('[data-step]')];
-    const [main, signIn] = steps; // signIn: only behind a guest's save
+    const watch = steps.find((s) => s.dataset.step === 'watch');
+    const [main, signIn] = steps.filter((s) => s !== watch); // signIn: only behind a guest's save
+    const mainKey = card.dataset.dismissKey;
+    let player = null; // the Watch button behind the watch step, once it was shown
 
     // There before its words are, so that they are read out; none in control.
     const region = doc.querySelector('[data-next-step-announce]');
@@ -34,6 +52,8 @@ export function initNextStep(card) {
     // and be shown from the first again.
     const show = (step) => {
         for (const s of steps) s.hidden = s !== step;
+        // The card is refused by the key of the step it is about to show.
+        if (!control) card.dataset.dismissKey = step === watch ? watch.dataset.dismissKey : mainKey;
         if (!offerHint(card)) return false;
         say(step);
         return true;
@@ -47,9 +67,20 @@ export function initNextStep(card) {
     // the status block listens (app/resource/status.js). The click itself is
     // left alone.
     const onClick = (e) => {
-        if (!card.hidden || !e.target.closest?.('a[data-transfer-download]')) return;
-        if (!control && stepOutdated(main.dataset.step, doc)) return;
-        if (!show(main) || control) return;
+        // Watch was pressed, the card's button or the page's: nothing to offer.
+        if (!card.hidden && player?.contains(e.target)) close();
+        const link = e.target.closest?.('a[data-transfer-download]');
+        if (!card.hidden || !link) return;
+        // Once in a page's life: someone who downloads file after file would
+        // have the page scrolled up to it each time.
+        const button = watch && !player && watchButton(link);
+        if (button && show(watch)) {
+            player = button;
+        } else {
+            if (!main || (!control && stepOutdated(main.dataset.step, doc))) return;
+            if (!show(main)) return;
+        }
+        if (control) return;
         // The card is above the file, maybe above the screen. The last press
         // reveal() knows of started the job, and a wheel over the job's log
         // since then would read as "scrolled away": this click is a press too.
@@ -61,7 +92,10 @@ export function initNextStep(card) {
     // the torrent is saved, so an answer in the library button that leaves it
     // unsaved is a save that failed. The page does not say so (app/layout.js).
     const onAsync = (e) => {
-        if (control || !card.isConnected || card.hidden || main.hidden) return;
+        if (!card.isConnected || card.hidden) return;
+        // Another file was picked: the card's button would press nothing.
+        if (player && !watch.hidden && !player.isConnected) close();
+        if (control || !main || main.hidden) return;
         if (main.dataset.step !== 'save') return;
         if (!librarySaved(doc)) {
             if (e.detail?.target?.id === 'library-button') win.toast?.error(main.querySelector('form').dataset.failed);
@@ -79,6 +113,9 @@ export function initNextStep(card) {
     };
     const onPress = (e) => {
         notePress(win); // whoever presses here is at the card, however they came
+        // The page's own button, pressed for the person: its captcha, busy state
+        // and event come with it, and onClick closes the card.
+        if (e.target.closest('[data-next-step-watch]')) player.click();
         const button = e.target.closest('[data-hint-dismiss]');
         if (!button) return;
         try {
