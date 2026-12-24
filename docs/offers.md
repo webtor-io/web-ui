@@ -166,6 +166,15 @@ price (`tierCard.PromoTrial`), and the page also asks `trialURL` with `promoOffe
 cards come from the payments client and the offers from their own background refresh, so
 while the two disagree the card keeps its direct trial checkout.
 
+**An account that already had a trial.** Patreon gives nobody a second free trial (see
+"Discount codes and the winback letter"), so a surface that must not promise one reads
+`claims.HadTrial(d)` (`services/claims/context.go`): claims-provider's
+`Context.had_trial`, true when a Patreon message with `is_free_trial` was ever seen for
+the account's address or linked Patreon id. It means something only on a free answer
+(`!claims.Paid(d)`). It is false on a paid answer, when claims-provider could not read
+it, without a claims provider, and from a claims-provider older than the field: the
+surface then speaks as if there had been no trial.
+
 Measuring (Prometheus, the counter never carries user data):
 
 ```promql

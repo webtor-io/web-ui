@@ -90,3 +90,22 @@ func TestPassUnknown(t *testing.T) {
 		}
 	}
 }
+
+func TestHadTrial(t *testing.T) {
+	free := &proto.Tier{Id: 0, Name: "free"}
+	for _, c := range []struct {
+		name string
+		d    *Data
+		want bool
+	}{
+		{"no answer", nil, false},
+		{"no context", &Data{}, false},
+		{"provider older than the field", resp(0, "free", nil), false},
+		{"no provider (makeAdminClaims)", (&Claims{}).makeAdminClaims(), false},
+		{"free, had a trial", &Data{Context: &proto.Context{Tier: free, HadTrial: true}}, true},
+	} {
+		if got := HadTrial(c.d); got != c.want {
+			t.Errorf("%s: HadTrial = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
