@@ -702,7 +702,10 @@ func TestRewardOffer(t *testing.T) {
 		{"running here", on(reward.StateActive, &id), id, mine, copied, 1, treatment, true},
 		{"running here, control", on(reward.StateActive, &id), id, mine, copied, 1, control, true},
 		{"over here", on(reward.StateEnded, &id), id, mine, copied, 1, treatment, true},
-		{"running elsewhere", on(reward.StateActive, &other), id, nil, nil, 1, treatment, false},
+		{"pending here, its pledge gone", on(reward.StatePending, &id), id, nil, &vaultModels.Resource{}, 1, treatment, false},
+		{"running here, its pledge gone", on(reward.StateActive, &id), id, nil, copied, 1, treatment, false},
+		{"over here, its pledge gone", on(reward.StateEnded, &id), id, nil, nil, 1, treatment, true},
+		{"running elsewhere", on(reward.StateActive, &other), id, mine, copied, 1, treatment, false},
 		{"spent on a banned torrent", on(reward.StateEnded, nil), id, nil, nil, 1, treatment, false},
 		{"had here, on a paid plan now", on(reward.StateNone, &id), id, mine, copied, 1, treatment, false},
 	} {

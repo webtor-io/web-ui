@@ -12,6 +12,7 @@ import (
 	"github.com/gin-contrib/multitemplate"
 	uuid "github.com/satori/go.uuid"
 	"github.com/sirupsen/logrus/hooks/test"
+	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
@@ -24,6 +25,7 @@ import (
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/template"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -104,8 +106,9 @@ func started(id string, endsIn time.Duration) *models.Reward {
 }
 
 // What the no-seeders card is given: the free copy that can be taken here, the
-// one on its way or in for this torrent, else nothing. The Vault is read only
-// when there is a copy to offer.
+// one on its way or in for this torrent, else nothing. The Vault is not read
+// for an account that has neither. Offered is a guest's question: an account
+// with nothing to take is not offered a second copy.
 func TestFreeCopyReads(t *testing.T) {
 	account, guest := &auth.User{ID: uuid.NewV4()}, &auth.User{}
 	available := reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}
@@ -117,6 +120,12 @@ func TestFreeCopyReads(t *testing.T) {
 	}
 	const other = "fedcba9876543210fedcba9876543210fedcba98"
 	none, noRow, byRow := []string(nil), []string{"GetResource", "GetRequiredVP"}, []string{"GetResource", "GetPledge"}
+	taken := func(s reward.State, id string) fakeRewards {
+		r := status(s, id)
+		r.offered = true
+		return r
+	}
+	mine := &vaultModels.Pledge{}
 	for _, c := range []struct {
 		name    string
 		u       *auth.User
@@ -126,18 +135,20 @@ func TestFreeCopyReads(t *testing.T) {
 		reads   []string
 		warns   int
 	}{
-		{"nothing for this account", account, fakeRewards{st: reward.Status{State: reward.StateNone}}, fakeVault{vp: 1}, "", none, 0},
-		{"over, here", account, status(reward.StateEnded, copyID), fakeVault{vp: 1}, "", none, 0},
-		{"on its way for another torrent", account, status(reward.StatePending, other), fakeVault{vp: 1}, "", none, 0},
-		{"in, for another torrent", account, status(reward.StateActive, other), fakeVault{vp: 1}, "", none, 0},
-		{"on its way", account, status(reward.StatePending, copyID), fakeVault{}, reward.StatePending, none, 0},
-		{"in", account, status(reward.StateActive, copyID), fakeVault{}, reward.StateActive, none, 0},
+		{"nothing for this account", account, fakeRewards{st: reward.Status{State: reward.StateNone}, offered: true}, fakeVault{vp: 1}, "", none, 0},
+		{"over, here", account, taken(reward.StateEnded, copyID), fakeVault{res: row(1, true, true), pledge: mine}, "", none, 0},
+		{"on its way for another torrent", account, taken(reward.StatePending, other), fakeVault{vp: 1}, "", []string{"GetResource"}, 0},
+		{"in, for another torrent", account, taken(reward.StateActive, other), fakeVault{res: row(1, true, true), pledge: mine}, "", byRow, 0},
+		{"on its way", account, taken(reward.StatePending, copyID), fakeVault{res: row(1, true, false), pledge: mine}, reward.StatePending, byRow, 0},
+		{"in", account, taken(reward.StateActive, copyID), fakeVault{res: row(1, true, true), pledge: mine}, reward.StateActive, byRow, 0},
+		{"in, its pledge removed", account, taken(reward.StateActive, copyID), fakeVault{res: row(1, false, true)}, "", byRow, 0},
+		{"in, its pledge and the copy gone", account, taken(reward.StateActive, copyID), fakeVault{}, "", []string{"GetResource"}, 0},
 
 		{"1 GiB", account, fakeRewards{st: available}, fakeVault{vp: 1}, reward.StateAvailable, noRow, 0},
 		{"the largest", account, fakeRewards{st: available}, fakeVault{vp: 20}, reward.StateAvailable, noRow, 0},
 		{"too large", account, fakeRewards{st: available}, fakeVault{vp: 20.01}, "", noRow, 0},
 		{"too large by its row", account, fakeRewards{st: available}, fakeVault{res: row(21, false, false), vp: 1}, "", byRow, 0},
-		{"pledged by the viewer", account, fakeRewards{st: available}, fakeVault{res: row(1, false, false), pledge: &vaultModels.Pledge{}}, "", byRow, 0},
+		{"pledged by the viewer", account, fakeRewards{st: available}, fakeVault{res: row(1, false, false), pledge: mine}, "", byRow, 0},
 		{"a finished copy", account, fakeRewards{st: available}, fakeVault{res: row(1, true, true)}, "", byRow, 0},
 		{"somebody else's transfer", account, fakeRewards{st: available}, fakeVault{res: row(1, true, false)}, reward.StateAvailable, byRow, 0},
 
@@ -185,11 +196,42 @@ func TestFreeCopyReads(t *testing.T) {
 	}{
 		{"control", &Jobs{rewards: &fakeRewards{}, vault: &fakeVault{}}, nextstep.ArmControl},
 		{"no Vault", &Jobs{rewards: &fakeRewards{}}, nextstep.ArmTreatment},
-		{"no rewards", &Jobs{vault: &fakeVault{}}, nextstep.ArmTreatment},
 	} {
 		if c.s.freeCopy(&web.Context{Arm: c.arm, User: account}, copyID) != nil {
 			t.Errorf("%s: a free copy is asked for", c.name)
 		}
+	}
+}
+
+// What New is given reaches a start: with a Vault the treatment's card asks for
+// the free copy, and a deployment without one has nothing that reads it.
+func TestNewWiresTheFreeCopy(t *testing.T) {
+	t.Chdir(t.TempDir()) // no views
+	app := cli.NewApp()
+	app.Flags = RegisterFlags(nil)
+	app.Action = func(c *cli.Context) error {
+		for _, on := range []bool{false, true} {
+			var v *vault.Vault
+			if on {
+				v = &vault.Vault{}
+			}
+			s := New(c, nil, template.NewManager[*web.Context](multitemplate.NewRenderer()), nil, nil, nil, nil, nil, nil, nil, nil, v, &reward.Service{})
+			if (s.vault != nil) != on || s.rewards == nil {
+				t.Errorf("Vault %v: jobs read the Vault %v, the rewards %v", on, s.vault != nil, s.rewards != nil)
+			}
+			if f := s.freeCopy(&web.Context{Arm: nextstep.ArmTreatment, User: &auth.User{}}, copyID); (f != nil) != on {
+				t.Errorf("Vault %v: the free copy is asked for %v", on, f != nil)
+			}
+			if !on {
+				if key := s.vaultKey(copyID); key != "" {
+					t.Errorf("no Vault: its part of the key is %q", key)
+				}
+			}
+		}
+		return nil
+	}
+	if err := app.Run([]string{"x"}); err != nil {
+		t.Fatal(err)
 	}
 }
 

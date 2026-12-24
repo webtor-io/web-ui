@@ -277,7 +277,7 @@ type WarmupSettings struct {
 	// FreeCopy is not a warm-up's either: the free Vault copy the no-seeders
 	// card offers its viewer, or the one already taken for this torrent, nil
 	// for neither. A nil func where none is offered to anyone: an embed, the
-	// control group, a deployment without Vault or rewards.
+	// control group, a deployment without Vault.
 	FreeCopy func(context.Context) *reward.Status
 }
 

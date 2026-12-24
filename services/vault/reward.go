@@ -109,7 +109,9 @@ func RewardFits(requiredVP float64, maxGB int) bool {
 // reward's own resource, in either arm, or when the free copy can be taken
 // here -- the treatment, a torrent, no pledge of the viewer's (own), no finished
 // copy (r, nil without a row), a known size within MaxGB; nil otherwise, and
-// for an account on a paid plan, whose state is none.
+// for an account on a paid plan, whose state is none. A reward still running
+// whose pledge the user has removed is nil too: it is spent, and nothing is
+// kept until its date.
 func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vaultModels.Resource, requiredVP float64, arm string) *reward.Status {
 	if st == nil {
 		return nil
@@ -119,7 +121,9 @@ func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vault
 	case reward.StateAvailable:
 		show = arm != nextstep.ArmControl && own == nil && (r == nil || !r.Vaulted) &&
 			RewardTorrent(id) && RewardFits(requiredVP, st.MaxGB)
-	case reward.StatePending, reward.StateActive, reward.StateEnded:
+	case reward.StatePending, reward.StateActive:
+		show = own != nil && rewardIsOn(st.Reward, id)
+	case reward.StateEnded:
 		show = rewardIsOn(st.Reward, id)
 	}
 	if !show {

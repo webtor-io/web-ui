@@ -49,11 +49,11 @@ type rewardFormEnv struct {
 	user func() uuid.UUID
 }
 
-func newRewardFormEnv(t *testing.T) *rewardFormEnv {
+func newRewardFormEnv(t *testing.T, args ...string) *rewardFormEnv {
 	t.Helper()
 	db := pgtest.Start(t)
 	pg := pgtest.CS(t, db)
-	_, v := pledgeVault(t, pg)
+	_, v := pledgeVault(t, pg, args...)
 	return &rewardFormEnv{
 		h:  &Handler{vault: v, rewards: openRewards(t, pg)},
 		pg: pg,
@@ -105,18 +105,32 @@ func TestPledgeFormHidesTheRewardFromControl(t *testing.T) {
 	check(nextstep.ArmTreatment, id, reward.StateAvailable)
 	check(nextstep.ArmControl, id, "")
 	e.exec(takeReward, u, id, nil)
+	e.exec(`INSERT INTO vault.resource (resource_id, required_vp, name) VALUES (?, 2, 'n')`, id)
+	e.exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, true)`, id, u)
 	check(nextstep.ArmTreatment, id, reward.StatePending)
 	check(nextstep.ArmControl, id, reward.StatePending)
 	check(nextstep.ArmTreatment, other, "")
 }
 
+// How long the copy stays is said in whole days, and never as less than it is.
+func TestPledgeFormRoundsTheDaysUp(t *testing.T) {
+	e := newRewardFormEnv(t, "--vault-resource-expire-period=36h")
+	if f := e.form(t, e.user(), fmt.Sprintf("%040x", 0x6110), "", nextstep.ArmTreatment, 0); f.KeepDays != 2 {
+		t.Errorf("kept for 36 h: %d days, want 2", f.KeepDays)
+	}
+}
+
 // surface=no-peers is written only by an offer of the free copy, and the arm is
-// a browser's: a link signed in from another browser still gets the offer, or
+// a browser's: such a link opened in another browser still gets the offer, or
 // is told why there is none. An account on a plan gets its ordinary form.
 func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 	e := newRewardFormEnv(t)
 	other := fmt.Sprintf("%040x", 0x62ff)
 	spent := func(u uuid.UUID, _ string) { e.exec(takeReward, u, other, time.Now().Add(time.Hour)) }
+	removed := func(u uuid.UUID, id string) {
+		e.exec(`INSERT INTO vault.resource (resource_id, required_vp, vaulted, expired, name) VALUES (?, 2, true, true, 'n')`, id)
+		e.exec(takeReward, u, id, time.Now().Add(time.Hour))
+	}
 	big := func(_ uuid.UUID, id string) {
 		e.exec(`INSERT INTO vault.resource (resource_id, required_vp, name) VALUES (?, 20.1, 'n')`, id)
 	}
@@ -135,6 +149,9 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 		{name: "spent, no surface", set: spent, surface: "modal"},
 		{name: "over here", query: noPeers, set: func(u uuid.UUID, id string) { e.exec(takeReward, u, id, time.Now().Add(-time.Hour)) },
 			state: reward.StateEnded, surface: "no-peers"},
+		// The pledge removed while the days run: nothing is kept until their end.
+		{name: "removed here", query: noPeers, set: removed, refused: refused, surface: "no-peers"},
+		{name: "removed here, no surface", set: removed, surface: "modal"},
 		{name: "too big", query: noPeers, set: big, refused: "vault.reward.tooBig", surface: "no-peers"},
 		{name: "too big, and spent", query: noPeers, set: func(u uuid.UUID, id string) { spent(u, id); big(u, id) }, refused: refused, surface: "no-peers"},
 		{name: "somebody else's copy", query: noPeers, set: func(_ uuid.UUID, id string) {
@@ -226,7 +243,9 @@ func TestVaultModalOffersTheRewardToFree(t *testing.T) {
 
 // The account's own free copy says what its days are, in the saved view and,
 // once they are over and the pledge lost its funding, above the ordinary form.
-// A promise that cannot be kept is answered there too.
+// The saved view then says nothing of what a pledge of points gives: no result
+// promised for a copy still to be fetched, none that stays for one with a date.
+// A promise that cannot be kept is answered above the form too.
 func TestVaultModalSaysTheRewardState(t *testing.T) {
 	tpl := rewardModal(t)
 	ends := time.Date(2026, 12, 27, 15, 4, 0, 0, time.UTC)
@@ -235,15 +254,17 @@ func TestVaultModalSaysTheRewardState(t *testing.T) {
 		return &reward.Status{State: s, Reward: &models.Reward{EndsAt: e}}
 	}
 	saved := func(st *reward.Status) *GetData {
-		return &GetData{VaultPledgeAddForm: &VaultPledgeAddForm{Funded: true, ResourceID: intentHash, Reward: st}}
+		return &GetData{VaultPledgeAddForm: &VaultPledgeAddForm{Funded: true, Vaulted: st.State != reward.StatePending, ResourceID: intentHash, Reward: st}}
 	}
+	const trying = "Vault is already trying to fetch this torrent."
+	paid := []string{"will be saved in the Vault soon", "will be kept available"}
 	over := freeForm(at(reward.StateEnded, &ends))
 	no, big := freeForm(nil), freeForm(nil)
 	no.RewardRefused, big.RewardRefused = refused, "vault.reward.tooBig"
 	checkModal(t, tpl, []modalCase{
-		{"pending", saved(at(reward.StatePending, nil)), []string{"Free copy · the days start once we have it"}, []string{"<time"}, [2]string{}},
-		{"active", saved(at(reward.StateActive, &ends)), []string{"Free copy · until " + date, modalScript}, nil, [2]string{}},
-		{"ended, not defunded yet", saved(at(reward.StateEnded, &ends)), []string{"Free days ended " + date}, nil, [2]string{}},
+		{"pending", saved(at(reward.StatePending, nil)), []string{"Free copy · the days start once we have it"}, append(paid, "<time"), [2]string{trying, "Free copy"}},
+		{"active", saved(at(reward.StateActive, &ends)), []string{"Free copy · until " + date, modalScript}, append(paid, trying), [2]string{}},
+		{"ended, not defunded yet", saved(at(reward.StateEnded, &ends)), []string{"Free days ended " + date}, append(paid, trying), [2]string{}},
 		{"ended", &GetData{VaultPledgeAddForm: over}, []string{"Free days ended " + date, modalScript, "/donate"}, []string{`name="reward"`},
 			[2]string{"Free days ended", "vault-upgrade-clicked"}},
 		{"refused", &GetData{VaultPledgeAddForm: no}, []string{"The free copy isn&#39;t available right now."}, []string{`name="reward"`},
@@ -264,7 +285,7 @@ func TestVaultRewardInEveryLocale(t *testing.T) {
 			{Funded: true, Reward: &reward.Status{State: reward.StateActive, Reward: &models.Reward{EndsAt: &ends}}},
 		} {
 			out := renderModal(t, tpl, lang, &GetData{VaultPledgeAddForm: f})
-			for _, bad := range []string{"no value", "vault.reward", "{{"} {
+			for _, bad := range []string{"no value", "vault.reward", "action.noPeers", "{{"} {
 				if strings.Contains(out, bad) {
 					t.Errorf("%s, %s: %q in\n%s", lang, f.Reward.State, bad, out)
 				}

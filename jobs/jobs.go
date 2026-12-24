@@ -172,18 +172,16 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
+		rewards:   rw,
 		secret:    c.String(common.SessionSecretFlag),
 		uploadsOn: uploads.Enabled(c),
 	}
 	if thumb.Enabled() {
 		s.poster = thumb.Generate
 	}
-	// A nil *vault.Vault or *reward.Service in the interface would not be nil.
+	// A nil *vault.Vault in the interface would not be nil.
 	if v != nil {
 		s.vault = v
-	}
-	if rw != nil {
-		s.rewards = rw
 	}
 	return s
 }

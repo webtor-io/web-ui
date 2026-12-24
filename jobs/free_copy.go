@@ -33,7 +33,7 @@ type vaultReads interface {
 // is drawn, a minute after the click. What cannot be read is no free copy: the
 // card is then the one without it.
 func (s *Jobs) freeCopy(c *web.Context, resourceID string) func(context.Context) *reward.Status {
-	if s.rewards == nil || s.vault == nil || c.Arm == nextstep.ArmControl {
+	if s.vault == nil || c.Arm == nextstep.ArmControl {
 		return nil
 	}
 	return func(ctx context.Context) *reward.Status {
@@ -64,9 +64,7 @@ func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID stri
 		}
 	}
 	switch st.State {
-	case reward.StateAvailable:
-	case reward.StatePending, reward.StateActive:
-		return vault.RewardOffer(st, resourceID, nil, nil, 0, c.Arm), nil
+	case reward.StateAvailable, reward.StatePending, reward.StateActive:
 	default:
 		return nil, nil
 	}
@@ -75,6 +73,9 @@ func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID stri
 		return nil, err
 	}
 	if r == nil {
+		if st.State != reward.StateAvailable {
+			return nil, nil // no row, so no pledge: not taken here, or removed
+		}
 		vp, err := s.vault.GetRequiredVP(ctx, c.ApiClaims, resourceID)
 		if err != nil {
 			return nil, err

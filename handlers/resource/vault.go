@@ -168,8 +168,8 @@ func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.
 		log.WithError(err).Warn("failed to read the vault reward")
 	}
 	// Only an offer of the free copy writes no-peers. The arm is a browser's,
-	// and such a link may be opened in another one, after a sign-in letter:
-	// the promise holds there too.
+	// and such a link may be opened in another one: the promise holds there
+	// too.
 	arm, promised := nextstep.FromContext(ctx).Arm, f.RewardSurface == "no-peers"
 	if promised {
 		arm = nextstep.ArmTreatment

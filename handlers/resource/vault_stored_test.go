@@ -330,7 +330,7 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 
 // pledgeVault is a Vault on pg whose rest-api (rest) has every resource at
 // 2 GiB, one file: a pledge's 2 VP, frozen for Vault's default period.
-func pledgeVault(t *testing.T, pg *cs.PG) (*httptest.Server, *vault.Vault) {
+func pledgeVault(t *testing.T, pg *cs.PG, args ...string) (*httptest.Server, *vault.Vault) {
 	t.Helper()
 	rest := viewAPI(t, map[string]any{"size": 2 << 30, "files_count": 1, "private": false, "reserved": nil})
 	ru, _ := url.Parse(rest.URL)
@@ -338,8 +338,8 @@ func pledgeVault(t *testing.T, pg *cs.PG) (*httptest.Server, *vault.Vault) {
 	for _, f := range vault.RegisterFlags(api.RegisterFlags(nil)) {
 		f.Apply(fs)
 	}
-	if err := fs.Parse([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
-		"--rapidapi-host=", "--rapidapi-key="}); err != nil {
+	if err := fs.Parse(append([]string{"--webtor-rest-api-host=" + ru.Hostname(), "--webtor-rest-api-port=" + ru.Port(),
+		"--rapidapi-host=", "--rapidapi-key="}, args...)); err != nil {
 		t.Fatal(err)
 	}
 	cc := cli.NewContext(cli.NewApp(), fs, nil)

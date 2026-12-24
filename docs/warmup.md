@@ -311,11 +311,11 @@ asked for nothing else: not in control, on a plan, under a day of
 
 | `NoPeersData.FreeCopy` | The card |
 |---|---|
-| `available`, signed in | "Save a copy for free" in place of the trial. It opens the Save to Vault window over the page (docs/vault.md, "The free copy"), whose own button starts the copy, and first closes the dialog the card may be in: that one is modal, the window is not, so it would open underneath |
-| `available`, a guest (`Offered`) | "Sign in and save for free": the sign-in, then the torrent's page with the window open |
-| `pending` on this torrent | Vault is already trying; no button and no trial |
-| `active` on this torrent | the copy is in: "Try again", as rest-api keeps its "no copy" for up to an hour (`vaultSettle`). The heading is the plain "no active seeders" |
-| nil: spent, too large, not offered, not read (a Warn, `failed to read the free vault copy`) | the treatment's card with the trial |
+| `available`, signed in | "Save a copy for free" in place of the trial. It opens the Save to Vault window over the page (docs/vault.md, "The free copy"), whose own button starts the copy, and first closes the dialog the card may be in: that one is modal, the window is not, so it would open underneath. On a page without the window, rendered before the viewer signed in in another tab, the browser follows the link to the torrent's page, which opens it |
+| `available`, a guest (`Offered`) | "Sign in and save for free": the sign-in, then the torrent's page with the window open, in the browser that asked for the sign-in (docs/vault.md, "The free copy") |
+| `pending` on this torrent, the viewer's pledge on it | Vault is already trying; no button and no trial |
+| `active` on this torrent, the viewer's pledge on it | the copy is in: "Try again", as rest-api keeps its "no copy" for up to an hour (`vaultSettle`). The heading is the plain "no active seeders" |
+| nil: spent (its pledge removed while the days run included), too large, not offered, not read (a Warn, `failed to read the free vault copy`) | the treatment's card with the trial |
 
 ## Tuning
 
