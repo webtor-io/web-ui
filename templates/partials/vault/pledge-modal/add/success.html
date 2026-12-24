@@ -4,7 +4,8 @@
 			<p class="text-sm text-w-sub">{{ t .Ctx.Lang "vault.alreadyStored" }}</p>
 		{{ else }}
 			<p class="text-sm text-w-sub">{{ t .Ctx.Lang "vault.pledgeSuccess" }}</p>
-		{{ end }}
+		{{ end }}{{ if .Data.Reward }}
+		{{ template "vault/pledge-modal/reward-line" . }}{{ end }}
 		{{/* The viewer's own pledge still frozen: when Remove will work, in
 		     place of a Remove that is certain to be refused until then. An
 		     upload's pledge is never removed: how its VP come back instead. */}}

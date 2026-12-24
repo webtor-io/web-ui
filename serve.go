@@ -597,7 +597,7 @@ func serve(c *cli.Context) error {
 	links := sess.NewResourceLinks(c)
 
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches)
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches, rewards)
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {

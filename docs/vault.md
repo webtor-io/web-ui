@@ -425,6 +425,14 @@ The lines are one partial, `vault/pledge-modal/freeze-note` (`freeze-note.html`,
 
 The pledger's view does not change: the badge "Stored in Vault", Vault's node, the hints, a link's "Vault copy of <date>", the saved view, the My Vault rows. Not changed either, and not Vault's word: Discover's "Instant" chip and Stremio's `[⚡WT]` (`docs/cache_index.md`: they never name Vault), the Save to Vault button's label (per viewer already), the JSON API's `funded_vp` (pledgers only). Umami's `stored` stays the resource's fact at render, whoever the viewer (`docs/analytics.md`). `TestPledgeModalSaysNothingOfOthers`, `TestPledgeFormPageSaysStored`, `TestPrivateRefusalPage` ("kept in Vault"), and the status's in `handlers/resource/vault_shown_test.go`.
 
+**The free copy** (`docs/rewards.md`). `VaultPledgeAddForm.Reward` is what `vault.RewardOffer` makes of the account's reward here, set last in `prepareVaultPledgeAddForm` (`addReward`):
+
+- `available`: `vault/pledge-modal/reward` (`reward.html`) in place of the points form — the days and the size, the freeze line, the button, the terms with how long the copy stays afterwards (`KeepDays`, the expire period in days) and the promo plan that keeps it. The form is `POST /vault/add` with `reward=1`, `surface` and `_csrf`, swapped into `#pledge-modal` as the ordinary one. The control arm keeps the points form.
+- taken on this torrent, in either arm: one line with its state, `vault/reward-state` (`reward-state.html`: not running yet, until when, over) — in the saved view, and above the points form once the pledge has lost its funding.
+- `?surface=no-peers`: written only by an offer of the free copy, whose link may be opened in another browser after a sign-in letter, and the arm is a browser's. So this form is the treatment's whatever the arm, and when there is nothing to offer it says so above the points form (`RewardRefused`: `vault.reward.unavailable`, or `vault.reward.tooBig` for a size over the kind's). Never on a paid plan. The surface goes on with the start; without one it is `modal`.
+
+A reward that cannot be read leaves the points form, with a Warn. Without a free copy the modal is what it was, byte for byte: `TestVaultModalWithoutRewardIsUnchanged`.
+
 ### Pledge Remove Modal — `templates/partials/vault/pledge-modal/remove.html`
 
 States: frozen; confirmation; success; error. Frozen — still reachable by its URL (`?pledge-remove-form=true`) and from a page an older deploy rendered: the same `vault.frozenFor` line with the time left (`VaultPledgeRemoveForm.FrozenFor`, `FreezePeriod`) in place of "come back later when the freeze period expires", which gave no time (`vault.frozen`, deleted).
@@ -435,7 +443,7 @@ States: frozen; confirmation; success; error. Frozen — still reachable by its 
 
 - Sets `d.Vault = s.vault != nil`
 - `prepareVaultButton` → determines button text based on pledge status
-- `prepareVaultPledgeAddForm` → calculates VP stats, required VP, torrent size; the freeze period, and `FrozenFor` of the viewer's own pledge
+- `prepareVaultPledgeAddForm` → calculates VP stats, required VP, torrent size; the freeze period, and `FrozenFor` of the viewer's own pledge; the free copy (`addReward`)
 - `prepareVaultPledgeRemoveForm` → `FrozenFor` of the viewer's pledge and the freeze period
 
 ## Vault API SDK — `services/vault/api.go`

@@ -658,10 +658,13 @@ What it does not count:
 
 ### Rewards
 
-The button after a reward's free days (`docs/rewards.md`, "The end of a reward").
+The free copy offered (`docs/rewards.md`, "The Vault reward") and the button after
+its free days ("The end of a reward").
 
 | event | props | when |
 |---|---|---|
+| `reward-offered` | `kind` (`vault`), `surface` (`modal`) | the Save to Vault modal opens with the offer, once per visit |
+| `reward-offer-click` | the same | its "Save a copy for free" |
 | `reward-end-shown` | `kind` (`vault`), `surface` (`strip`), `target` | the button comes into sight, once per visit |
 | `reward-end-click` | the same | a click on it |
 
@@ -760,7 +763,9 @@ how a browser lands in a group and how the group travels into the data.
 **The unit is the browser.** The bucket is computed from the gin session id
 (`sid`), which survives sign-in: a visitor who signs in does not jump from one
 group to the other. A person on two devices can be in different groups. What
-is offered follows the browser; what a reward state is follows the account.
+is offered follows the browser; what a reward state is follows the account. One
+link carries its offer along: the free copy's `surface=no-peers` (`docs/vault.md`,
+"The free copy").
 A browser keeps its id, and so its bucket, for 30 days from the last save of its
 session, so compare who comes back within that window.
 

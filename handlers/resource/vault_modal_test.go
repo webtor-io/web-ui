@@ -26,6 +26,8 @@ func vaultModal(t *testing.T) *template.Template {
 		"../../templates/partials/vault/pledge-modal/add/success.html",
 		"../../templates/partials/vault/pledge-modal/remove.html",
 		"../../templates/partials/vault/pledge-modal/freeze-note.html",
+		"../../templates/partials/vault/pledge-modal/reward.html",
+		"../../templates/partials/vault/reward-state.html",
 	)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -37,7 +39,7 @@ func renderModal(t *testing.T, tpl *template.Template, lang string, d *GetData) 
 	t.Helper()
 	var b bytes.Buffer
 	// The page's context, as get.html passes it: its data is the page's.
-	ctx := &w.Context{Lang: lang, Path: "/" + intentHash, Data: d}
+	ctx := &w.Context{Lang: lang, Path: "/" + intentHash, CSRF: "tok", Data: d}
 	if err := tpl.ExecuteTemplate(&b, "vault/pledge-modal", &w.CtxData{Ctx: ctx, Data: d}); err != nil {
 		t.Fatalf("execute: %v", err)
 	}

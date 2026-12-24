@@ -19,6 +19,7 @@ import (
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/offer"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -59,6 +60,7 @@ func intentFuncs(t *testing.T) template.FuncMap {
 	// Beside the point here, and the zero web.Helper has no asset map.
 	funcs["asset"] = func(string) template.HTML { return "" }
 	funcs["promoOffer"] = func() any { return nil }
+	funcs["displayTierName"] = offer.DisplayTierName
 	funcs["giftStrip"] = func(any) any { return nil }
 	return funcs
 }

@@ -55,7 +55,7 @@ func TestPledgeModalSaysNothingOfOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, v := pledgeVault(t, pgCS)
-	h := &Handler{vault: v}
+	h := &Handler{vault: v, rewards: openRewards(t, pgCS)}
 	tr := intentFuncs(t)["t"].(func(string, string) string)
 	stored, saved := tr("en", "vault.alreadyStored"), tr("en", "vault.pledgeSuccess")
 	const form, success = "?pledge-form=true", "?from=/vault/add&status=success"

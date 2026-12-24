@@ -35,6 +35,7 @@ import (
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -218,7 +219,7 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 		c.String(http.StatusOK, loc)
 	})
 	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil,
-		onboarding.New(pg, false, nil), &nextstep.Switches{Download: c.Bool("next-step-download"), VideoEnd: c.Bool("next-step-video-end")})
+		onboarding.New(pg, false, nil), &nextstep.Switches{Download: c.Bool("next-step-download"), VideoEnd: c.Bool("next-step-video-end")}, reward.New(c, pg, nil, v != nil))
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
