@@ -1,0 +1,95 @@
+# Rewards
+
+A reward is a paid feature an account uses free for a few days, once. One kind
+exists, `vault`: one torrent kept in the Vault. `services/reward` holds the
+gate, what an account's reward is now, and the start; the SQL is in
+`models/reward.go`.
+
+## Tables
+
+Migration 88.
+
+- `reward_kind` — what a kind gives: `kind`, `enabled`, `days`, `max_gb` (the
+  largest torrent). The texts take the days and the size from here.
+- `reward` — one row per started reward. One per account and per normalized
+  address: `UNIQUE (user_id, kind)`, `UNIQUE (email_norm, kind)`. The row stays
+  after the end, so there is no second one. Exported to the user
+  (`docs/data_export.md`), deleted with the account.
+
+`ends_at`:
+
+| `ends_at` | State | For `vault` |
+|---|---|---|
+| `NULL` | `pending` | started, the copy is not fetched yet: its days do not run |
+| in the future | `active` | the free days are running |
+| in the past | `ended` | over |
+
+`email_norm` is `reward.NormEmail`: trimmed and lowercased; for `gmail.com` and
+`googlemail.com` the dots and everything from `+` go too, and the domain becomes
+`gmail.com`. Other domains keep their dots and tags. It never goes to a log.
+
+`nx_bucket` is the next-steps bucket (`docs/analytics.md`) of the browser that
+started the reward, `NULL` without one. `Start` takes it from its `ctx`, so it
+must get the request's context.
+
+## The gate
+
+`reward.New` settles it at start, from the configuration. It closes the offers
+and the starts, never what is started: that runs to its `ends_at`.
+
+| Dependency | Configured by | Missing: `off` names |
+|---|---|---|
+| The launch flag | `REWARDS` (`--rewards`, bool, default off) | `REWARDS` |
+| The catalog client | `USE_PAYMENTS`, `WEBHOOK_SERVICE_HOST` | `no catalog client (USE_PAYMENTS, WEBHOOK_SERVICE_HOST)` |
+| Postgres | `PG_HOST` | `no database` |
+| A tier provider | `CLAIMS_PROVIDER_SERVICE_HOST` | `no claims provider` |
+| An account per user | `OVERRIDE_USER_EMAIL` empty | `per-user accounts (OVERRIDE_USER_EMAIL is set)` |
+| Vault, for `vault` | `vault.Configured` | `no Vault` |
+
+What the log says:
+
+| Line | Level | When |
+|---|---|---|
+| `rewards`, fields `on` (the kinds) and `off` (`kind: reasons`) | Info | once at start. `off` also names `no row in reward_kind` and `disabled in reward_kind`, as the table is at that moment |
+| `rewards: failed to read reward_kind at start` | Warn | the table could not be read: a failure, so the kind is not listed in `off` for it |
+| `rewards: promo plan has no trial, offers hidden` | Info, once per process | a loaded catalog whose promo plan has no trial the checkout can start: the end of a reward leads to that trial, so nothing is offered without it |
+
+## The switch
+
+`reward_kind` is read at most once a minute per process, so this stops new
+rewards within a minute, on every instance of the database, and leaves the
+started ones alone:
+
+```sql
+UPDATE public.reward_kind SET enabled = false WHERE kind = 'vault';
+```
+
+## Status, Offered, Start
+
+`Status(ctx, user, claims, kind)`, in this order:
+
+1. No account: `none`, with `Days` and `MaxGB` for the page to quote. No row of
+   `reward` is read.
+2. Paid (`claims.Paid`, so also "no claims to read"): `none`; a reward the
+   account had is still in `Status.Reward`.
+3. A row: its state, whatever the gate says.
+4. `available` when the gate is open, the kind is enabled, the promo plan has a
+   trial to start and no account took the kind with this address; else `none`.
+
+Rows of `reward` are not cached: a start on one pod is seen by the next request
+on any other.
+
+`Offered(ctx, kind)` is the gate, the enabled row and the trial, for a page
+whose visitor has no account yet.
+
+`Start(ctx, tx, user, claims, kind, resourceID)` checks `Status` again and writes
+the row, both in the caller's transaction. `ErrUnavailable` when the reward is
+not available or a parallel start won.
+
+`reward.Surfaces` is the closed list of places that offer a reward (`modal`,
+`no-peers`); `SurfaceOf` turns any other client-supplied value into `other`.
+
+## Measuring
+
+Started, ended and converted are counted from the `reward` table, joined to
+memberships by `user_id`, not from Umami.
