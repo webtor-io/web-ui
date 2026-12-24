@@ -256,14 +256,23 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 		if !slices.Contains(taken, string(kind)) {
 			st.State = StateAvailable
 		}
-	case r.EndsAt == nil:
-		st.State = StatePending
-	case r.EndsAt.After(time.Now()):
-		st.State = StateActive
 	default:
-		st.State = StateEnded
+		st.State = StateOf(r, time.Now())
 	}
 	return st, nil
+}
+
+// StateOf is where a started reward is at now, whoever's it is: Status says
+// none for an account on a paid plan.
+func StateOf(r *models.Reward, now time.Time) State {
+	switch {
+	case r.EndsAt == nil:
+		return StatePending
+	case r.EndsAt.After(now):
+		return StateActive
+	default:
+		return StateEnded
+	}
 }
 
 // Start writes u's reward for the resource in db, the transaction of what the

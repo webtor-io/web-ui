@@ -95,6 +95,12 @@
             {{ else }}
               {{- template "status/badge" (statusBadge "vault" "vault" (t $.Lang "vault.pledges.saved")) }}
             {{ end }}
+            {{- /* The account's free copy: what its days are. Under the pill,
+                 as Expiring's time is: on a phone the name's column is too
+                 narrow for words. */}}
+            {{- if and .Reward $.Data.IsFree }}
+            <span class="block text-[11px] leading-tight text-w-sub mt-0.5" data-vault-reward>{{ template "vault/reward-state" withContext $ .Reward }}</span>
+            {{- end }}
           </td>
         </tr>
         {{ end }}

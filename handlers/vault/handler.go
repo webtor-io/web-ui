@@ -33,6 +33,10 @@ type PledgeDisplay struct {
 	CreatedAt    string
 	ExpiresIn    time.Duration // time until resource is removed (for unfunded pledges)
 	ShowProgress bool          // funded but not yet vaulted — wire up live progress SSE
+	// Reward: the pledge is the account's free copy, nil otherwise. Said on
+	// the page of a free account alone (IsFree): on a plan it is a pledge like
+	// any other.
+	Reward *reward.Status
 }
 
 type PledgeListData struct {

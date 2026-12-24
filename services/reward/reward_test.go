@@ -525,3 +525,16 @@ func TestStartIsOncePerAccountUnderARace(t *testing.T) {
 		t.Errorf("rows %+v, want one", rs)
 	}
 }
+
+func TestStateOf(t *testing.T) {
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	at := func(d time.Duration) *time.Time { e := now.Add(d); return &e }
+	for _, c := range []struct {
+		ends *time.Time
+		want State
+	}{{nil, StatePending}, {at(time.Second), StateActive}, {at(0), StateEnded}, {at(-time.Second), StateEnded}} {
+		if got := StateOf(&models.Reward{EndsAt: c.ends}, now); got != c.want {
+			t.Errorf("ends %v: %q, want %q", c.ends, got, c.want)
+		}
+	}
+}

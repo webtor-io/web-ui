@@ -12,6 +12,7 @@ import (
 	"time"
 
 	wr "github.com/webtor-io/web-ui/handlers/resource"
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/statusview"
@@ -45,11 +46,13 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 	ih := i18n.NewHelper(i18n.New(locales.FS()))
 	wh := &web.Helper{}
 	tpl, err := template.New("index.html").Funcs(template.FuncMap{
-		"t":            ih.T,
-		"tp":           ih.Tp,
-		"langPath":     i18n.LangPath,
-		"duration":     wh.Duration,
-		"derefFloat64": wh.DerefFloat64,
+		"t":             ih.T,
+		"tp":            ih.Tp,
+		"tpHTML":        ih.TpHTML,
+		"langPath":      i18n.LangPath,
+		"duration":      wh.Duration,
+		"localTimeHTML": wh.LocalTimeHTML,
+		"derefFloat64":  wh.DerefFloat64,
 		"asset": func(name string) template.HTML {
 			return template.HTML(`<script src="/assets/` + name + `"></script>`)
 		},
@@ -57,7 +60,7 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 		"statusBadge": wr.NewHelper(testSecret).StatusBadge,
 		"withContext": func(ctx, data any) any { return map[string]any{"Ctx": ctx, "Data": data} },
 		"uploadOwned": uploads.Owned,
-	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html")
+	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html", "../../templates/partials/vault/reward-state.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -537,5 +540,48 @@ func TestVaultUploadRowIsNotRemovable(t *testing.T) {
 	}
 	if vp := rowCells(out)["upload"][2]; !strings.Contains(vp, "1.00") || strings.Contains(vp, "data-vault-frozen-left") {
 		t.Errorf("the upload's VP cell: %s", vp)
+	}
+}
+
+// The free copy's row says what its days are, under the badge, and the page
+// offers no plan in place of a table. No other row says it, nor does the page
+// of an account on a plan: that one pays for the copy now.
+func TestVaultRowSaysTheReward(t *testing.T) {
+	tpl := parseVault(t)
+	const mark = "data-vault-reward"
+	ahead, behind := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	for name, c := range map[string]struct {
+		r    *models.Reward
+		paid bool
+		want string
+	}{
+		"pending":   {r: &models.Reward{}, want: "Бесплатная копия · срок пойдёт, когда скачаем"},
+		"active":    {r: &models.Reward{EndsAt: &ahead}, want: "Бесплатная копия · до <time datetime=\"" + ahead.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"ended":     {r: &models.Reward{EndsAt: &behind}, want: "Бесплатные дни закончились <time datetime=\"" + behind.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"none":      {},
+		"on a plan": {r: &models.Reward{EndsAt: &ahead}, paid: true},
+	} {
+		d := pledgeData()
+		d.IsFree, d.Pledges = !c.paid, buildPledgeDisplay([]vault.EnrichedPledge{
+			{Pledge: vaultModels.Pledge{ResourceID: loadingHash, Resource: &vaultModels.Resource{Name: "free copy", Funded: true}, Funded: true}, Reward: c.r},
+			{Pledge: vaultModels.Pledge{ResourceID: vaultedHash, Resource: &vaultModels.Resource{Name: "other"}}},
+		}, time.Hour)
+		var page bytes.Buffer
+		if err := tpl.ExecuteTemplate(&page, "main", vaultView{Lang: "ru", CSRF: "csrf", Data: d}); err != nil {
+			t.Fatal(err)
+		}
+		out := page.String()
+		if c.want == "" {
+			if strings.Contains(out, mark) {
+				t.Errorf("%s: the page says a free copy", name)
+			}
+			continue
+		}
+		if cell := rowCells(out)["free copy"][3]; !strings.Contains(cell, mark) || !strings.Contains(cell, c.want) {
+			t.Errorf("%s: no %q in %s", name, c.want, cell)
+		}
+		if strings.Count(out, mark) != 1 || strings.Contains(out, "donate-vault") {
+			t.Errorf("%s: want one row's line and no upsell:\n%s", name, out)
+		}
 	}
 }
