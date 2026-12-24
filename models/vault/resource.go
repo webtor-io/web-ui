@@ -48,6 +48,13 @@ func GetResource(ctx context.Context, db *pg.DB, resourceID string) (*Resource, 
 	return resource, nil
 }
 
+// LockResource reads the resource and holds its row until the transaction ends.
+func LockResource(ctx context.Context, tx *pg.Tx, resourceID string) (*Resource, error) {
+	resource := &Resource{}
+	err := tx.ModelContext(ctx, resource).Where("resource_id = ?", resourceID).For("UPDATE").Select()
+	return resource, errors.Wrap(err, "failed to lock resource")
+}
+
 // CreateResource creates a new resource
 func CreateResource(ctx context.Context, db *pg.DB, resourceID string, requiredVP float64, torrentName string) (*Resource, error) {
 	resource := &Resource{

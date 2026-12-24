@@ -107,7 +107,7 @@ Located in `models/vault/`. All methods accept `ctx context.Context` and `db *pg
 
 ### UserVP — `models/vault/user_vp.go`
 
-Methods: `GetUserVP`, `CreateUserVP`, `UpdateUserVP`
+Methods: `GetUserVP`, `LockUserVP`, `CreateUserVP`, `UpdateUserVP`
 
 ### Pledge — `models/vault/pledge.go`
 
@@ -115,7 +115,7 @@ Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResou
 
 ### Resource — `models/vault/resource.go`
 
-Methods: `GetResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `RecountResourceFundedVP`, `RepairFunding`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
+Methods: `GetResource`, `LockResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `RecountResourceFundedVP`, `RepairFunding`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
 
 ### TxLog — `models/vault/tx_log.go`
 
@@ -193,9 +193,22 @@ Creates pledge in transaction with `SELECT FOR UPDATE`:
 2. Creates pledge (`funded=true`, `frozen_at=now()`)
 3. Creates tx_log entry (`OpTypeFund`, negative balance)
 4. Recounts `resource.funded_vp` (below)
-5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
+5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. `funded_at` is set anew, and with it the transfer timeout. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
 6. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
 7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's
+
+The transaction is `pledge`, shared with `CreateRewardPledge`.
+
+#### CreateRewardPledge — `services/vault/reward.go`
+
+The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. Nothing calls it yet. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
+1. The user's balance row is locked; no points are asked for
+2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
+3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
+
+Any refusal rolls everything back, the reward included. What else differs from a paid pledge:
+- The transfer is queued with `low_priority`
+- On a transfer already under way `funded_at` stays: free pledges joining one after another would keep a dead transfer from ever timing out. A paid pledge moves it, as always
 
 **`funded_vp` is counted, never added to or subtracted from**: `RecountResourceFundedVP` (`models/vault/resource.go`) sets it to the sum of the resource's funded pledges and says whether that covers `required_vp`. Every change of a pledge calls it after the change, in the same transaction; it locks the row itself. Until 2026-12-24 each caller did its own arithmetic: a pledge that had lost its points was subtracted again when it was removed, and the copy another member still paid for was marked expired and would have been deleted a week later; two pledges made at once counted as one. An account deletion takes its pledges along without a recount; the reaper's `RepairFunding` (below) sets that right within the hour.
 
@@ -236,7 +249,9 @@ Called when user's total changes. `planFunding` decides, for the pledges in crea
 Called when resource transitions to funded. Checks Vault API status:
 - If `StatusCompleted` → returns `vaulted` (caller marks the row)
 - If not found, or being deleted (statuses 4–6) → calls `PutResource` to queue, returns `started`
-- If queued, processing or failed (the Vault tries again by itself) → returns neither
+- If queued, processing or failed (the Vault tries again by itself) → returns neither. When that transfer is at low priority and this pledge is a paid one, `PutResource` is called again without `low_priority`: it raises the transfer, which stays somebody else's (not `started`)
+
+A trial that starts funding a reward's pledge meanwhile does not raise its transfer: no pledge is made, so nothing is put.
 
 ## Notification System
 
@@ -435,7 +450,7 @@ Helper methods: `IsStored()`, `IsFailed()`, `IsProcessing()`, `GetProgress()`.
 |--------|------|----------|---------|
 | `GetResource` | GET | `/resource/{id}` | Resource or 404 |
 | `GetResourceCached` | GET | `/resource/{id}` | Cached (1min TTL) |
-| `PutResource` | PUT | `/resource/{id}` | 202 Accepted |
+| `PutResource` | PUT | `/resource/{id}` | 202 Accepted. `low_priority: true` in the body for a transfer nobody pays for: the Vault runs at most `LOW_PRIORITY_MAX` (its own setting) of those at a time. `GetResource` answers the field. A Vault without it ignores it and fetches the resource as any other |
 | `DeleteResource` | DELETE | `/resource/{id}` | 202 Accepted |
 
 Constructor `NewApi` returns `nil` if `VAULT_SERVICE_HOST` is empty.

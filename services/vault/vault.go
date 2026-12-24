@@ -434,6 +434,16 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 
 // CreatePledge creates a new pledge for a resource
 func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource) (*vaultModels.Pledge, error) {
+	return s.pledge(ctx, user, resource, false, func(tx *pg.Tx) error {
+		return requireVP(ctx, tx, user.ID, resource.RequiredVP)
+	})
+}
+
+// pledge writes the user's funded pledge and sees that the Vault has the
+// resource or is fetching it, at low priority for a pledge nobody pays for.
+// check runs first in the transaction, holds the user's points row until the
+// commit and refuses the pledge with its error.
+func (s *Vault) pledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource, low bool, check func(tx *pg.Tx) error) (*vaultModels.Pledge, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, errors.New("database connection is not available")
@@ -443,8 +453,7 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	var result *vaultModels.Pledge
 	var started bool // this pledge started the transfer: see takeBackTransfer
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		// Holds the user's points row until the commit.
-		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
+		if err := check(tx); err != nil {
 			return err
 		}
 
@@ -485,14 +494,19 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 
 		// If funded_vp >= required_vp, mark resource as funded and unexpired
 		if covered {
-			err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
-			if err != nil {
-				return errors.Wrap(err, "failed to mark resource as unexpired and funded")
+			// This starts the transfer timeout anew. A free pledge that joins a
+			// transfer does not: one after another they would keep a dead one
+			// from ever timing out.
+			if !low || !resource.Loading() {
+				err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
+				if err != nil {
+					return errors.Wrap(err, "failed to mark resource as unexpired and funded")
+				}
 			}
 
 			// Put to Vault API when resource transitions to Funded state
 			var vaulted bool
-			vaulted, started, err = s.putResourceToVaultAPI(ctx, tx, resource)
+			vaulted, started, err = s.putResourceToVaultAPI(ctx, tx, resource, low)
 			if err != nil {
 				return errors.Wrap(err, "failed to sync resource with vault api")
 			}
@@ -560,16 +574,9 @@ var ErrInsufficientVP = errors.New("insufficient vault points")
 // CreatePledge in its transaction, where FOR UPDATE holds the user's row until
 // the commit (on a plain connection the lock ends with the query).
 func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float64) error {
-	userVP := &vaultModels.UserVP{}
-	err := db.ModelContext(ctx, userVP).
-		Where("user_id = ?", userID).
-		For("UPDATE").
-		Select()
-	if errors.Is(err, pg.ErrNoRows) {
-		return errors.New("user vault points not found")
-	}
+	userVP, err := vaultModels.LockUserVP(ctx, db, userID)
 	if err != nil {
-		return errors.Wrap(err, "failed to lock user vault points")
+		return err
 	}
 	if userVP.Total == nil {
 		return nil
@@ -975,8 +982,10 @@ func (s *Vault) defundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels
 
 // putResourceToVaultAPI checks and syncs resource status with Vault API:
 // vaulted says the Vault holds the whole copy, started that this call queued
-// the transfer. A copy on its way out is no copy: a PUT queues it again.
-func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *vaultModels.Resource) (vaulted, started bool, err error) {
+// the transfer. A copy on its way out is no copy: a PUT queues it again. A
+// transfer under way at low priority gets a PUT too when this pledge is not
+// low: it raises the priority and starts nothing.
+func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *vaultModels.Resource, low bool) (vaulted, started bool, err error) {
 	// Skip if Vault API is not configured
 	if s.vaultApi == nil {
 		return false, false, nil
@@ -994,7 +1003,8 @@ func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *
 	}
 
 	// If resource doesn't exist in Vault, or is being deleted, add it via PUT
-	if vaultResource == nil || vaultResource.Status >= StatusQueuedForDeletion {
+	queue := vaultResource == nil || vaultResource.Status >= StatusQueuedForDeletion
+	if queue || vaultResource.LowPriority && !low {
 		var uids []string
 		r, err := s.api.LookupResource(ctx, api.InternalClaims(), resource.ResourceID)
 		if err != nil {
@@ -1006,12 +1016,10 @@ func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *
 				return false, false, err
 			}
 		}
-		_, err = s.vaultApi.PutResource(ctx, resource.ResourceID, uids)
-		if err != nil {
-			// started: a request that failed here may have reached the Vault.
-			return false, true, errors.Wrap(err, "failed to put resource to vault api")
-		}
-		return false, true, nil
+		_, err = s.vaultApi.PutResource(ctx, resource.ResourceID, uids, low)
+		// started with an error too: a request that failed here may have
+		// reached the Vault.
+		return false, queue, errors.Wrap(err, "failed to put resource to vault api")
 	}
 
 	return false, false, nil

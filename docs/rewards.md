@@ -111,6 +111,17 @@ An ordinary row of `vault.pledge` with `amount` = `required_vp`; nothing on it
 says "reward": the pledge is the reward's when `reward` has a `vault` row of that
 user with that `resource_id`.
 
+**Where it can be taken.** One rule for every page, `vault.RewardOffer`: the
+treatment arm, a torrent (`RewardTorrent`: no home-hosted file, no link), no
+pledge of the viewer's on it, no finished copy, a known size of at most `max_gb`
+GiB (`RewardFits`). Somebody else's unfinished transfer does not matter. On the
+reward's own torrent both arms get its state, over included; an account on a paid
+plan gets nothing. The pledge checks the copy and the size again under the
+resource's lock (`CreateRewardPledge`, `docs/vault.md`).
+
+**The transfer** runs at the Vault's low priority; a paid pledge on the same
+torrent raises it. A trial the reward's own user starts meanwhile does not.
+
 **Funding.** While the reward runs, `ends_at` `NULL` or ahead, its pledge is
 funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
 `GetUserStats` leave it out (`rewardFunding`, `services/vault/reward.go`),

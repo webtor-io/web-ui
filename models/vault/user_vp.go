@@ -52,3 +52,20 @@ func GetUserVP(ctx context.Context, db *pg.DB, userID uuid.UUID) (*UserVP, error
 	}
 	return vp, nil
 }
+
+// LockUserVP reads the user's balance and holds its row until the transaction
+// ends (on a plain connection the lock ends with the query).
+func LockUserVP(ctx context.Context, db pg.DBI, userID uuid.UUID) (*UserVP, error) {
+	vp := &UserVP{}
+	err := db.ModelContext(ctx, vp).
+		Where("user_id = ?", userID).
+		For("UPDATE").
+		Select()
+	if errors.Is(err, pg.ErrNoRows) {
+		return nil, errors.New("user vault points not found")
+	}
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to lock user vault points")
+	}
+	return vp, nil
+}

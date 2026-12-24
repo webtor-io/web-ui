@@ -56,6 +56,9 @@ type Resource struct {
 	Error      string    `json:"error"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+
+	// LowPriority: nobody pays for the transfer, see PutResource.
+	LowPriority bool `json:"low_priority"`
 }
 
 // Status constants for Resource, the Vault service's own numbers.
@@ -188,18 +191,22 @@ func (s *Api) GetResourceCached(ctx context.Context, resourceID string) (*Resour
 }
 
 // uidsRequest is the pledgers' uids Vault signs with, in the order it tries
-// them.
+// them, and in PutResource the priority.
 type uidsRequest struct {
-	UIDs []string `json:"uids"`
+	UIDs        []string `json:"uids"`
+	LowPriority bool     `json:"low_priority,omitempty"`
 }
 
 // PutResource queues a resource for storage in the Vault. uids are the
-// pledgers of a private resource; nil sends no body, as for a public one.
-func (s *Api) PutResource(ctx context.Context, resourceID string, uids []string) (*Resource, error) {
+// pledgers of a private resource, nil for a public one. low is a transfer
+// nobody pays for: the Vault runs only a few of them at a time. On a transfer
+// under way a PUT without it raises the priority, and one with it changes
+// nothing. With neither there is no body.
+func (s *Api) PutResource(ctx context.Context, resourceID string, uids []string, low bool) (*Resource, error) {
 	u := fmt.Sprintf("%s/resource/%s", s.url, resourceID)
 	var body []byte
-	if uids != nil {
-		body, _ = json.Marshal(uidsRequest{uids})
+	if uids != nil || low {
+		body, _ = json.Marshal(uidsRequest{UIDs: uids, LowPriority: low})
 	}
 	resource := &Resource{}
 	_, err := s.doRequest(ctx, u, "PUT", body, resource)
@@ -214,7 +221,7 @@ func (s *Api) PutResource(ctx context.Context, resourceID string, uids []string)
 // is not an error: there is nothing to sign for.
 func (s *Api) PutResourceUIDs(ctx context.Context, resourceID string, uids []string) error {
 	u := fmt.Sprintf("%s/resource/%s/uids", s.url, resourceID)
-	body, _ := json.Marshal(uidsRequest{uids})
+	body, _ := json.Marshal(uidsRequest{UIDs: uids})
 	if _, err := s.doRequest(ctx, u, "PUT", body, nil); err != nil {
 		return errors.Wrap(err, "failed to put resource uids")
 	}
