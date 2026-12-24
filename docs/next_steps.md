@@ -154,7 +154,8 @@ guest who has said it sees the card close after the save. Where storage is
 blocked, the card stays closed until the next download.
 
 **On screen.** The card may stand above what the person sees, so it is brought
-into view, unless it is there already. The focus does not move to it; the step's
+into view, unless it is there already; the second step, taller than the first, is
+brought into view too. The focus does not move to the card; the step's
 title is said by a live region next to the card (`[data-next-step-announce]`,
 there and empty from the start), half a second later, when the download dialog
 has closed. Only when a save hides the button that has the focus does the focus
