@@ -9,15 +9,17 @@ import (
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
 type Handler struct {
-	vault *vault.Vault
-	pg    *cs.PG
-	tb    *template.BuilderWithLayout[*web.Context]
+	vault   *vault.Vault
+	pg      *cs.PG
+	tb      *template.BuilderWithLayout[*web.Context]
+	rewards *reward.Service
 }
 
 type PledgeDisplay struct {
@@ -42,10 +44,11 @@ type PledgeListData struct {
 	IsFree                bool
 }
 
-func RegisterHandler(r *gin.Engine, v *vault.Vault, tm *template.Manager[*web.Context], pg *cs.PG) {
+func RegisterHandler(r *gin.Engine, v *vault.Vault, tm *template.Manager[*web.Context], pg *cs.PG, rw *reward.Service) {
 	h := &Handler{
-		vault: v,
-		pg:    pg,
+		vault:   v,
+		pg:      pg,
+		rewards: rw,
 		tb: tm.MustRegisterViews("vault/*").
 			WithLayout("main"),
 	}

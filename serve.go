@@ -580,7 +580,7 @@ func serve(c *cli.Context) error {
 
 	// Setting VaultHandler
 	if v != nil {
-		vh.RegisterHandler(r, v, tm, pg)
+		vh.RegisterHandler(r, v, tm, pg, rewards)
 	}
 
 	// Setting the /trial short link (the Stremio paywall clip's QR code).

@@ -121,6 +121,8 @@ reward's own torrent both arms get its state, over included; an account on a pai
 plan gets nothing. The pledge checks the copy and the size again under the
 resource's lock (`CreateRewardPledge`, `docs/vault.md`).
 
+**Taking it.** `POST /vault/add` with `reward=1` (`docs/vault.md`).
+
 **The transfer** runs at the Vault's low priority; a paid pledge on the same
 torrent raises it. A trial the reward's own user starts meanwhile does not.
 

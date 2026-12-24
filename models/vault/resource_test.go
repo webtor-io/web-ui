@@ -55,3 +55,24 @@ func TestRepairFunding(t *testing.T) {
 		t.Errorf("again: repaired %v, %v; want nothing", ids, err)
 	}
 }
+
+// Two clicks on one torrent at once both make its row: the second gets the
+// first one's as it is, not an error.
+func TestCreateResourceTwice(t *testing.T) {
+	db := pgtest.Start(t)
+	ctx := context.Background()
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	if r, err := CreateResource(ctx, db, hash, 1, "first"); err != nil || r.RequiredVP != 1 || r.Name != "first" {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	if _, err := db.Exec(`UPDATE vault.resource SET funded_vp = 1, funded = true`); err != nil {
+		t.Fatal(err)
+	}
+	r, err := CreateResource(ctx, db, hash, 2, "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.RequiredVP != 1 || r.Name != "first" || !r.Funded {
+		t.Errorf("%+v, want the first row", r)
+	}
+}

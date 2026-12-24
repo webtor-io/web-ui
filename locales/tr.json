@@ -725,6 +725,8 @@
     "vault.frozenFor": "Bu taahhüt {{.Left}} daha donmuş kalacak. Her taahhüt oluşturulduktan sonra {{.Period}} boyunca donmuş kalır. Sonrasında buradan kaldırabilirsin.",
     "vault.freezeNotice": "Kaydettiğinde {{.Amount}} VP, {{.Period}} boyunca dondurulur. Sonrasında taahhüdü istediğin zaman kaldırabilirsin ve puanlar bakiyene geri döner.",
     "vault.freezeNoticeShort": "Kaydettikten sonra taahhüt {{.Period}} boyunca donmuş kalır. Sonrasında istediğin zaman kaldırabilirsin.",
+    "vault.reward.unavailable": "Ücretsiz kopya şu anda kullanılamıyor.",
+    "vault.reward.tooBig": "Bu torrent, ücretsiz kopyanın izin verdiğinden büyük.",
     "vault.private.warning": "Kaydetmek, torrentin tamamını tracker hesabınla indirir ve Webtor tracker'ının hit-and-run kurallarını denetlemez.",
     "vault.removeConfirm": "Bu torrent için taahhüdünü kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.bulkRemoveConfirm": "Seçilen taahhütler kaldırılsın mı? Vault Points bakiyene geri döner ve yeterli taahhüdü kalmayan torrentler Vault'tan kaldırılabilir. Bu işlem geri alınamaz.",

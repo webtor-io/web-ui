@@ -714,6 +714,8 @@
     "vault.frozenFor": "此承诺还将冻结 {{.Left}}。每次投入后冻结 {{.Period}}，之后可在此撤回。",
     "vault.freezeNotice": "保存会将 {{.Amount}} VP 冻结 {{.Period}}，之后可随时撤回，积分将退回余额。",
     "vault.freezeNoticeShort": "保存后承诺将冻结 {{.Period}}，之后可随时撤回。",
+    "vault.reward.unavailable": "免费副本目前不可用。",
+    "vault.reward.tooBig": "此种子超出了免费副本允许的大小。",
     "vault.private.warning": "保存会以你的 Tracker 账号下载整个种子，Webtor 不会检查你的 Tracker 的 hit-and-run 规则。",
     "vault.removeConfirm": "确定撤回对此种子的存储承诺？此操作无法撤销。",
     "vault.bulkRemoveConfirm": "撤回所选存储承诺？Vault 积分将退回余额，失去足够积分支持的种子可能从 Vault 中移除。此操作无法撤销。",

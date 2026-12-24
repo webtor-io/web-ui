@@ -55,7 +55,8 @@ func LockResource(ctx context.Context, tx *pg.Tx, resourceID string) (*Resource,
 	return resource, errors.Wrap(err, "failed to lock resource")
 }
 
-// CreateResource creates a new resource
+// CreateResource creates a resource, or returns the row somebody else's click,
+// or the user's own second one, made meanwhile.
 func CreateResource(ctx context.Context, db *pg.DB, resourceID string, requiredVP float64, torrentName string) (*Resource, error) {
 	resource := &Resource{
 		ResourceID: resourceID,
@@ -67,9 +68,13 @@ func CreateResource(ctx context.Context, db *pg.DB, resourceID string, requiredV
 		Name:       torrentName,
 	}
 
-	_, err := db.Model(resource).
+	res, err := db.Model(resource).
 		Context(ctx).
+		OnConflict("DO NOTHING").
 		Insert()
+	if err == nil && res.RowsAffected() == 0 {
+		err = db.Model(resource).Context(ctx).WherePK().Select()
+	}
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to create resource")
 	}

@@ -201,7 +201,7 @@ The transaction is `pledge`, shared with `CreateRewardPledge`.
 
 #### CreateRewardPledge — `services/vault/reward.go`
 
-The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. Nothing calls it yet. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
+The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. `POST /vault/add` with `reward=1` calls it. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
 1. The user's balance row is locked; no points are asked for
 2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
 3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
@@ -298,7 +298,7 @@ A resource written since the run listed it (a new pledge, a copy that has arrive
 
 Handler: `handlers/vault/handler.go` (registered only if vault service is not nil).
 
-Files: `handler.go`, `index.go`, `add.go`, `remove.go`.
+Files: `handler.go`, `index.go`, `add.go`, `reward.go`, `remove.go`.
 
 Auth model: the route is registered without group middleware so the GET handler can do its own auth check; mutating `POST /vault/add` and `POST /vault/remove` are gated by per-route `auth.HasAuth`. Anonymous GET requests redirect to `/login?from=vault&return-url=/vault` (lang-prefixed via `i18n.LangPath` so `/ru/vault` round-trips correctly). The login page renders a contextual info card built from `vault.signInCard.intro` + `vault.signInCard.feature1..4` keys — the same keys are also rendered on the dedicated `/instructions/vault` page, single source of truth. The `signInCard` namespace is uniform across vault/library/discover; the card descriptor (which keys to render for a given `from`) lives in `handlers/auth/handler.go::loginCardFor` so the template stays declarative.
 
@@ -309,6 +309,8 @@ Creates a new pledge. Auth required.
 - Form: `resource_id` (required)
 - Header: `X-Return-Url` for redirect
 - Calls `GetOrCreateResource` → `CreatePledge`
+- `reward=1`, optional `surface`: the account's free copy instead of points (`handlers/vault/reward.go`, `docs/rewards.md`, "The Vault reward"). `createRewardPledge` refuses a link and an upload (`RewardTorrent`), a reward that is not `available`, and a torrent the user has a pledge on, all before `CreateRewardPledge`; the refusals read `vault.reward.unavailable` or, for the size, `vault.reward.tooBig`. A finished copy in the Vault reads `unavailable` too: it is somebody else's. The arm is not asked: a link from the offer may open in a control browser. A second click, in turn or at once with the first, is answered as the first. The start is logged: `reward started` with `kind`, `surface` (`reward.SurfaceOf`) and `user_id`
+- Two requests for one torrent at once share the row the first of them made (`CreateResource`)
 - Redirects with `status=success` or `err=<message>`
 
 ### POST /vault/remove

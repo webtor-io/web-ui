@@ -725,6 +725,8 @@
     "vault.frozenFor": "Cet engagement reste gelé encore {{.Left}}. Tout engagement est gelé pendant {{.Period}} après sa création. Ensuite, vous pourrez le retirer ici.",
     "vault.freezeNotice": "L'enregistrement gèle {{.Amount}} VP pendant {{.Period}}. Ensuite, vous pourrez retirer l'engagement à tout moment et les points reviendront sur votre solde.",
     "vault.freezeNoticeShort": "Une fois enregistré, l'engagement est gelé pendant {{.Period}}. Ensuite, vous pourrez le retirer à tout moment.",
+    "vault.reward.unavailable": "La copie gratuite n'est pas disponible pour le moment.",
+    "vault.reward.tooBig": "Ce torrent est plus volumineux que ce que permet la copie gratuite.",
     "vault.private.warning": "L'enregistrement télécharge tout le torrent sous votre compte du tracker, et Webtor ne vérifie pas les règles de hit-and-run de votre tracker.",
     "vault.removeConfirm": "Êtes-vous sûr de vouloir retirer votre engagement sur ce torrent ? Cette action est irréversible.",
     "vault.bulkRemoveConfirm": "Retirer les engagements sélectionnés ? Leurs Vault Points reviennent sur votre solde, et les torrents qui n'ont plus assez d'engagements peuvent être retirés du Vault. Cette action est irréversible.",

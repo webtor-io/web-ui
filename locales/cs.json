@@ -747,6 +747,8 @@
     "vault.frozenFor": "Tento závazek zůstane zmrazený ještě {{.Left}}. Každý závazek je zmrazený {{.Period}} od vytvoření. Potom ho můžeš odebrat tady.",
     "vault.freezeNotice": "Uložením zmrazíš {{.Amount}} VP na {{.Period}}. Potom můžeš závazek kdykoli odebrat a body se vrátí na tvůj zůstatek.",
     "vault.freezeNoticeShort": "Po uložení je závazek zmrazený na {{.Period}}. Potom ho můžeš kdykoli odebrat.",
+    "vault.reward.unavailable": "Bezplatná kopie teď není dostupná.",
+    "vault.reward.tooBig": "Tento torrent je větší, než bezplatná kopie dovoluje.",
     "vault.private.warning": "Uložení stáhne celý torrent pod tvým účtem na trackeru a Webtor nekontroluje pravidla hit-and-run tvého trackeru.",
     "vault.removeConfirm": "Jsi si jistý, že chceš odebrat svůj závazek pro tento torrent? Tuto akci nelze vrátit.",
     "vault.bulkRemoveConfirm": "Odebrat vybrané závazky? Jejich Vault Points se vrátí na tvůj zůstatek a torrenty, kterým nezbude dost závazků, mohou být z Vaultu odebrány. Tuto akci nelze vrátit.",

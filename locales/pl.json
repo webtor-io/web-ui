@@ -747,6 +747,8 @@
     "vault.frozenFor": "To zobowiązanie pozostanie zamrożone jeszcze przez {{.Left}}, bo każde zobowiązanie jest zamrożone przez {{.Period}} od utworzenia. Potem możesz je wycofać tutaj.",
     "vault.freezeNotice": "Zapisanie zamrozi {{.Amount}} VP na {{.Period}}, a potem w każdej chwili możesz wycofać zobowiązanie — punkty wrócą na Twoje saldo.",
     "vault.freezeNoticeShort": "Po zapisaniu zobowiązanie jest zamrożone przez {{.Period}}, a potem możesz je w każdej chwili wycofać.",
+    "vault.reward.unavailable": "Bezpłatna kopia jest teraz niedostępna.",
+    "vault.reward.tooBig": "Ten torrent jest większy, niż pozwala bezpłatna kopia.",
     "vault.private.warning": "Zapisanie pobiera cały torrent na twoje konto na trackerze, a Webtor nie sprawdza zasad hit-and-run twojego trackera.",
     "vault.removeConfirm": "Czy na pewno chcesz wycofać swoje zobowiązanie wobec tego torrenta? Tej akcji nie można cofnąć.",
     "vault.bulkRemoveConfirm": "Wycofać zaznaczone zobowiązania? Ich Vault Points wrócą na Twoje saldo, a torrenty bez wystarczających zobowiązań mogą zostać usunięte z Vault. Tej akcji nie można cofnąć.",
