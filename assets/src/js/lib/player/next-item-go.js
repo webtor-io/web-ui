@@ -22,6 +22,12 @@ import { destroyViews, activateViews } from '../loadAsyncView';
 // the job's cached render both live about ten minutes.
 export const PREPARED_MAX_AGE_MS = 8 * 60 * 1000;
 
+// How long a prewarm that failed waits before it is tried again. The player
+// asks on every `timeupdate`, and what failed (a Turnstile check that wants a
+// click, a render that is an error card) mostly fails again: without the pause
+// one tab went on asking for as long as it played.
+export const PREWARM_RETRY_MS = 60 * 1000;
+
 // How long the next file's start may take before it is given up on. NOT the
 // 30 s a settings restart allows (background-render.js): that one re-renders a
 // file that is already playing, this one is a cold stream start -- a warm-up
@@ -106,6 +112,7 @@ export function createNextItemGo({ next, resourceID, root, getStage, getAspectRa
     navigate = (u) => window.location.assign(u) }) {
     let prepared = null;   // { doc, at, key }
     let preparing = null;  // { controller, key, promise }
+    let failed = null;     // { at, key }: the last prepare that gave nothing
     let disposed = false;
     let going = false;
     let whyNot = ''; // why the last quiet attempt produced no player
@@ -147,6 +154,7 @@ export function createNextItemGo({ next, resourceID, root, getStage, getAspectRa
             // A choice can change while either the token or the job is out.
             // Such a render must not mount or start an obsolete translation.
             if (key !== choices().key) return null;
+            failed = doc ? null : { at: now(), key };
             if (doc) {
                 prepared = { doc, at: now(), key };
                 kickTranslation(doc);
@@ -156,6 +164,10 @@ export function createNextItemGo({ next, resourceID, root, getStage, getAspectRa
         });
         return job.promise;
     };
+    // The player's way in, on every tick. `go` calls prepare() itself: a
+    // viewer who asked for the next file does not wait out the pause.
+    const prewarm = () => (failed && now() - failed.at < PREWARM_RETRY_MS && failed.key === choices().key
+        ? Promise.resolve(null) : prepare());
 
     // The ordinary way in, for everything that cannot be done quietly.
     //
@@ -239,7 +251,7 @@ export function createNextItemGo({ next, resourceID, root, getStage, getAspectRa
         catch (e) { console.error('next item: after-mount step failed', e); }
     }
 
-    return { prepare, go, isPrepared: () => !!freshPrepared(), dispose() {
+    return { prepare: prewarm, go, isPrepared: () => !!freshPrepared(), dispose() {
         disposed = true;
         preparing?.controller.abort();
         preparing = null;
