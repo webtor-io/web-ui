@@ -30,6 +30,12 @@ func (h *Handler) resourceVaulted(msg []byte) error {
 		return err
 	}
 	log.WithField("resource_id", m.ResourceID).Info("resource vaulted status updated successfully")
+	// What fails here is caught up by the next vault reap.
+	if n, err := models.StampVaultRewardEnds(ctx, db); err != nil {
+		log.WithError(err).WithField("resource_id", m.ResourceID).Warn("failed to date vault rewards")
+	} else if n > 0 {
+		log.WithField("resource_id", m.ResourceID).WithField("count", n).Info("vault reward dated")
+	}
 
 	// Notify users
 	r, err := vaultModels.GetResource(ctx, db, m.ResourceID)

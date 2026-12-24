@@ -216,8 +216,11 @@ Any refusal rolls everything back, the reward included. What else differs from a
 
 Removes pledge in transaction:
 1. Deletes pledge, creates tx_log (`OpTypeClaim`, positive balance)
-2. Recounts `resource.funded_vp`; an unfunded pledge had left it already
-3. If underfunded → marks resource expired and unfunded
+2. If the resource is not `vaulted`, deletes the pledger's reward on it that has no `ends_at` (`models.DeletePendingVaultReward`): the free copy never came, so the account can take one again (`docs/rewards.md`). The same for a transfer that timed out and for a pledger who gave up on it; a reward whose copy is in stays, dated or not
+3. Recounts `resource.funded_vp`; an unfunded pledge had left it already
+4. If underfunded → marks resource expired and unfunded
+
+It returns whether a reward went back, and logs `vault reward returned` (Info, `user_id`, `resource_id`): the row is gone, so the line is the only trace.
 
 #### GetOrCreateResource
 
@@ -283,7 +286,7 @@ Selects resources where:
 
 For each: removes pledges (returns VP), sends notifications, deletes resource. Partial failures logged and skipped.
 
-Before that, each run resyncs balances — see "Balance resync (reaper)" — and then recounts the resources that disagree with their funded pledges (`RepairFunding`): sets `funded_vp`, and takes the expired mark off a resource they cover (Info `recounted funding` with the ids). If the recount fails, nothing is reaped in that run.
+Before that, each run resyncs balances — see "Balance resync (reaper)" —, settles the rewards — "Vault reward end (reaper)" — and then recounts the resources that disagree with their funded pledges (`RepairFunding`): sets `funded_vp`, and takes the expired mark off a resource they cover (Info `recounted funding` with the ids). If the recount fails, nothing is reaped in that run.
 
 A resource written since the run listed it (a new pledge, a copy that has arrived) is left to the next run. `RemoveResource` deletes the row before it asks the Vault to delete the copy, in one transaction: a pledge made meanwhile refuses it, and the copy stays.
 
@@ -517,6 +520,21 @@ Three guards, because a lowered balance ends in content deleted from S3:
 
 Every run logs `balance resync done` with `checked` / `changed` / `lowered` / `skipped` (users whose claims failed or came with `pass_unknown`). For agents reading the log: `skipped` close to `checked` is a `part="pass"` failure in claims-provider (`claims_context_errors_total{part="pass"}`), not a wave of claims errors per user — there are no per-user lines for it.
 
+
+## Vault reward end (reaper)
+
+A reward's free days (`docs/rewards.md`) start when `resource.vaulted` arrives: `handlers/event/resource.go` calls `models.StampVaultRewardEnds`, which dates every reward whose resource is `vaulted` and that has no date yet, from `vaulted_at` (Info `vault reward dated`, or Warn `failed to date vault rewards`).
+
+Every `vault reap` run then calls `Vault.SettleRewards`:
+
+1. `StampVaultRewardEnds` again, for what the event failed to date and for a pledge that found the finished copy in the Vault. It goes by the row's `vaulted`: an event that never came leaves the row saying the transfer is on its way, for a reward as for a paid pledge, and this does not help
+2. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `recalculatePledgeFunding` on the balance read under the row's lock. A trial that raised it since the account was chosen counts
+
+Nothing else takes that funding off: `UpdateUserVP` recalculates only when the balance changes, and the end of a reward changes none.
+
+The pledge is defunded through `defundPledge`, not deleted and not just marked `funded = false`. So the resource expires now, unless somebody else still covers it, and lives out `VAULT_RESOURCE_EXPIRE_PERIOD`; a trial started meanwhile funds the same pledge again. A bare `funded = false` would leave `funded_vp` without a funded pledge: a ghost, deleted within the hour.
+
+The order in a run: balances, rewards, `RepairFunding`, the list of expired resources. A resource written after the list is skipped by that run. If the pass fails (Warn `failed to settle vault rewards`; for one account `failed to settle vault reward`), the run goes on and the free pledges stay funded until the next one. Otherwise every run logs `vault rewards settled` with `dated` and `settled`, the accounts whose funding changed.
 
 ## Links (url-import Э3)
 

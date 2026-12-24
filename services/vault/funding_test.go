@@ -43,12 +43,12 @@ func TestRemovingAnUnfundedPledgeLeavesTheResource(t *testing.T) {
 	e.defund(t, a)
 	e.wantFunding(t, "a lost its points", 1, true)
 
-	if err := e.s.RemovePledge(context.Background(), pa); err != nil {
+	if _, err := e.s.RemovePledge(context.Background(), pa); err != nil {
 		t.Fatal(err)
 	}
 	e.wantFunding(t, "a removed its pledge", 1, true)
 
-	if err := e.s.RemovePledge(context.Background(), pb); err != nil {
+	if _, err := e.s.RemovePledge(context.Background(), pb); err != nil {
 		t.Fatal(err)
 	}
 	e.wantFunding(t, "nobody pays", 0, false)

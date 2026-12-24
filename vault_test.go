@@ -32,9 +32,18 @@ type mockReaperStore struct {
 	repairErr           error
 	repaired            int
 	changedResources    map[string]*vaultModels.Resource // as read again; nil: gone
+	order               *[]string
+}
+
+// step notes what a run did, in order, for the tests that ask.
+func step(order *[]string, name string) {
+	if order != nil {
+		*order = append(*order, name)
+	}
 }
 
 func (m *mockReaperStore) RepairFunding(_ context.Context) ([]string, error) {
+	step(m.order, "repair")
 	m.repaired++
 	return nil, m.repairErr
 }
@@ -51,6 +60,7 @@ func (m *mockReaperStore) GetUserVPsWithPledges(_ context.Context) ([]vaultModel
 }
 
 func (m *mockReaperStore) GetExpiredResources(_ context.Context, _ time.Duration, _ time.Duration, _ time.Duration) ([]vaultModels.Resource, error) {
+	step(m.order, "list")
 	return m.expiredResources, m.expiredResourcesErr
 }
 
@@ -83,24 +93,32 @@ type mockReaperVault struct {
 	removePledgeErrMap map[uuid.UUID]error
 	updateUserVPIDs    []uuid.UUID
 	updateUserVPErr    error
+	settleErr          error
+	order              *[]string
+}
+
+func (m *mockReaperVault) SettleRewards(_ context.Context) (dated, settled int, err error) {
+	step(m.order, "settle")
+	return 0, 0, m.settleErr
 }
 
 func (m *mockReaperVault) UpdateUserVP(_ context.Context, user *auth.User) (*vaultModels.UserVP, error) {
+	step(m.order, "resync")
 	m.updateUserVPIDs = append(m.updateUserVPIDs, user.ID)
 	return &vaultModels.UserVP{UserID: user.ID}, m.updateUserVPErr
 }
 
-func (m *mockReaperVault) RemovePledge(_ context.Context, pledge *vaultModels.Pledge) error {
+func (m *mockReaperVault) RemovePledge(_ context.Context, pledge *vaultModels.Pledge) (bool, error) {
 	m.removePledgeCalls = append(m.removePledgeCalls, removePledgeCall{
 		pledgeID:   pledge.PledgeID,
 		resourceID: pledge.ResourceID,
 	})
 	if m.removePledgeErrMap != nil {
 		if err, ok := m.removePledgeErrMap[pledge.PledgeID]; ok {
-			return err
+			return false, err
 		}
 	}
-	return m.removePledgeErr
+	return false, m.removePledgeErr
 }
 
 func (m *mockReaperVault) RemoveResource(_ context.Context, resourceID string) error {
@@ -219,6 +237,27 @@ func TestRun_RepairFirst(t *testing.T) {
 		}
 		if store.repaired != 1 || len(v.removeResourceIDs) != want {
 			t.Errorf("repair error %v: %d repairs, removed %v; want 1 repair, %d removed", repairErr, store.repaired, v.removeResourceIDs, want)
+		}
+	}
+}
+
+// The rewards are settled on balances just brought in line, and before anything
+// is counted or listed: a resource written after the list is left to the next
+// run. A failure costs a free pledge an hour more, not the run.
+func TestRun_SettlesRewardsBeforeTheList(t *testing.T) {
+	for _, settleErr := range []error{nil, errors.New("db error")} {
+		id, vp := makeUserVP(vpPtr(250))
+		var order []string
+		v := &mockReaperVault{settleErr: settleErr, order: &order}
+		store := &mockReaperStore{userVPs: []vaultModels.UserVP{vp}, order: &order,
+			expiredResources: []vaultModels.Resource{makeResource("res1", timePtr(time.Now().Add(-8*24*time.Hour)))}}
+		r := newTestReaper(store, v, &mockReaperNotification{})
+		r.claims = &mockReaperClaims{points: map[uuid.UUID]*float64{id: vpPtr(0)}}
+		r.maxVPDrops = 10
+		r.run(context.Background())
+
+		if got := fmt.Sprint(order); got != "[resync settle repair list]" || len(v.removeResourceIDs) != 1 {
+			t.Errorf("settle error %v: %s, removed %v", settleErr, got, v.removeResourceIDs)
 		}
 	}
 }
@@ -1030,7 +1069,7 @@ type fkReaperVault struct {
 	pledges map[string]int
 }
 
-func (m *fkReaperVault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error {
+func (m *fkReaperVault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (bool, error) {
 	m.pledges[pledge.ResourceID]--
 	return m.mockReaperVault.RemovePledge(ctx, pledge)
 }

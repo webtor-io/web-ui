@@ -883,19 +883,21 @@ func (s *Vault) FrozenFor(pledge *vaultModels.Pledge) time.Duration {
 	return 0
 }
 
-// RemovePledge removes a pledge and updates the resource accordingly
-func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error {
+// RemovePledge removes a pledge and updates the resource accordingly. returned:
+// the pledge was a Vault reward's and the copy never came, so the account has
+// its reward back, in the same transaction.
+func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (returned bool, err error) {
 	if pledge == nil {
-		return errors.New("pledge is nil")
+		return false, errors.New("pledge is nil")
 	}
 
 	db := s.pg.Get()
 	if db == nil {
-		return errors.New("database connection is not available")
+		return false, errors.New("database connection is not available")
 	}
 
 	// Execute in transaction
-	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+	err = db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		// Lock the resource for update
 		resource := &vaultModels.Resource{}
 		err := tx.Model(resource).
@@ -913,6 +915,12 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) er
 		err = vaultModels.DeletePledge(ctx, tx, pledge.PledgeID)
 		if err != nil {
 			return errors.Wrap(err, "failed to delete pledge")
+		}
+		if !resource.Vaulted {
+			returned, err = models.DeletePendingVaultReward(ctx, tx, pledge.UserID, resource.ResourceID)
+			if err != nil {
+				return err
+			}
 		}
 
 		// Create tx_log entry with OpTypeClaim (positive balance - returning points)
@@ -945,11 +953,14 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) er
 	})
 
 	if err != nil {
-		return err
+		return false, err
+	}
+	if returned {
+		log.WithFields(log.Fields{"user_id": pledge.UserID, "resource_id": pledge.ResourceID}).Info("vault reward returned")
 	}
 	s.syncPrivateUIDs(ctx, pledge.ResourceID)
 
-	return nil
+	return returned, nil
 }
 
 // defundPledge removes funding from a pledge and updates the resource accordingly

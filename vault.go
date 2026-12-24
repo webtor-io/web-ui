@@ -22,9 +22,10 @@ import (
 
 // Interfaces for testability
 type reaperVault interface {
-	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error
+	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (rewardReturned bool, err error)
 	RemoveResource(ctx context.Context, resourceID string) error
 	UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels.UserVP, error)
+	SettleRewards(ctx context.Context) (dated, settled int, err error)
 }
 
 // reaperClaims answers what Vault balance a user's claims grant right now.
@@ -238,6 +239,15 @@ func (r *reaper) run(ctx context.Context) {
 	// not an hour later.
 	r.resyncUserVP(ctx)
 
+	// On the balances as they are now, and before the list below: a resource
+	// written after it is left to the next run. After a failure the free
+	// pledges stay funded until then.
+	if dated, settled, err := r.vault.SettleRewards(ctx); err != nil {
+		log.WithError(err).Warn("failed to settle vault rewards")
+	} else {
+		log.WithField("dated", dated).WithField("settled", settled).Info("vault rewards settled")
+	}
+
 	// Before anything is deleted: a wrong count marks a paid copy as expired.
 	repaired, err := r.store.RepairFunding(ctx)
 	if err != nil {
@@ -448,7 +458,7 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 
 func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout bool) {
 	// Remove pledge
-	err := r.vault.RemovePledge(ctx, &pledge)
+	_, err := r.vault.RemovePledge(ctx, &pledge)
 	if err != nil {
 		log.WithError(err).
 			WithField("resource_id", resource.ResourceID).

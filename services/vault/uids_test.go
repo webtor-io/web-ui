@@ -335,7 +335,7 @@ func TestRemovePledgeSendsOnlyUIDs(t *testing.T) {
 	pb := e.pledge(t, b, privateHash)
 	n := len(e.vault.since(0))
 
-	if err := e.s.RemovePledge(context.Background(), pb); err != nil {
+	if _, err := e.s.RemovePledge(context.Background(), pb); err != nil {
 		t.Fatal(err)
 	}
 	wantCalls(t, e.vault.since(n), vaultCall{http.MethodPut, "/resource/" + privateHash + "/uids", uidsBody(a)})
@@ -360,7 +360,7 @@ func TestPublicSendsNoUIDs(t *testing.T) {
 	a, b := e.user(t), e.user(t)
 	e.pledge(t, a, publicHash)
 	pb := e.pledge(t, b, publicHash)
-	if err := e.s.RemovePledge(context.Background(), pb); err != nil {
+	if _, err := e.s.RemovePledge(context.Background(), pb); err != nil {
 		t.Fatal(err)
 	}
 	if changed := e.defund(t, a); len(changed) != 1 {

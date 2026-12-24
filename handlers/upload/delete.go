@@ -111,7 +111,7 @@ func (h *Handler) deleteUpload(ctx context.Context, u *auth.User, ac *api.Claims
 			return err
 		}
 		for i := range pledges {
-			if err := h.vault.RemovePledge(ctx, &pledges[i]); err != nil {
+			if _, err := h.vault.RemovePledge(ctx, &pledges[i]); err != nil {
 				return err
 			}
 		}
@@ -179,7 +179,7 @@ func (h *Handler) releaseOwnPledge(ctx context.Context, db *pg.DB, u *auth.User,
 	if err != nil || p == nil {
 		return err
 	}
-	if err := h.vault.RemovePledge(ctx, p); err != nil {
+	if _, err := h.vault.RemovePledge(ctx, p); err != nil {
 		return err
 	}
 	left, err := vaultModels.GetResourcePledges(ctx, db, id)

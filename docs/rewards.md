@@ -13,8 +13,9 @@ Migration 88.
   largest torrent). The texts take the days and the size from here.
 - `reward` — one row per started reward. One per account and per normalized
   address: `UNIQUE (user_id, kind)`, `UNIQUE (email_norm, kind)`. The row stays
-  after the end, so there is no second one. Exported to the user
-  (`docs/data_export.md`), deleted with the account.
+  after the end, so there is no second one; only a `pending` reward can go back
+  ("The Vault reward"). Exported to the user (`docs/data_export.md`), deleted
+  with the account.
 
 `ends_at`:
 
@@ -71,7 +72,8 @@ pages read it at most once a minute per process, so the offers go within a minut
 UPDATE public.reward_kind SET enabled = false WHERE kind = 'vault';
 ```
 
-To end the rewards whose days already run as well:
+To end the rewards whose days already run as well (the next hourly `vault reap`
+takes the funding off):
 
 ```sql
 UPDATE public.reward SET ends_at = now() WHERE ends_at > now();
@@ -130,16 +132,23 @@ points, or a recalculation defunds it and the copy lives out the expire period.
 `RewardKeptByTrial` answers, while the reward still runs, whether the points of a
 trial would keep that pledge: older pledges come first, as in a recalculation.
 
-**Dates.**
+**The days** run from `vaulted_at`, as many as the kind gives: `ends_at` is set
+when `resource.vaulted` arrives, or by the next `vault reap`. A date once set
+stays.
 
-- `StampVaultRewardEnds` dates the rewards that have no `ends_at` and whose
-  resource is `vaulted`: `vaulted_at` plus the kind's days. A date once set stays.
-- `GetOverfundedVaultRewardUsers`: the reward is over, its pledge is still
-  funded, and the balance does not cover the funded pledges.
-- `GetVaultRewardsOf`: the rewards taken for these resources, the finished
-  included.
+**The end.** The hourly `vault reap` takes the funding off a reward that is over
+and whose pledge the balance does not cover; the copy is kept for the expire
+period, and a trial started by then funds the same pledge again. In detail:
+`docs/vault.md`, "Vault reward end (reaper)".
 
-Nothing calls the three yet.
+**The return.** A reward is spent once its copy is in the Vault. If the pledge is
+removed before that, because the transfer timed out or by the user, who can do so
+once the freeze is over, `RemovePledge` deletes the row in the same transaction:
+the state is `available` again, on any torrent, any number of times. The log says
+`vault reward returned`.
+
+`GetVaultRewardsOf`: the rewards taken for these resources, the finished
+included. Nothing calls it yet.
 
 ## The end of a reward
 

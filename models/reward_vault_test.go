@@ -79,6 +79,37 @@ func TestStampVaultRewardEnds(t *testing.T) {
 	}
 }
 
+// Only the reward on this torrent that never got its date goes.
+func TestDeletePendingVaultReward(t *testing.T) {
+	db := startTestPostgres(t)
+	ctx := context.Background()
+	execSQL(t, db, `INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`)
+	past := time.Now().Add(-time.Hour)
+	for _, c := range []struct {
+		name, kind, resource string
+		endsAt               *time.Time
+		want                 bool
+	}{
+		{"pending", "vault", "r", nil, true},
+		{"spent", "vault", "r", &past, false},
+		{"on another torrent", "vault", "other", nil, false},
+		{"another kind", "another", "r", nil, false},
+	} {
+		u := vaultReward(t, db, c.kind, c.resource, c.endsAt)
+		if got, err := DeletePendingVaultReward(ctx, db, u, "r"); err != nil || got != c.want {
+			t.Errorf("%s: %v, %v; want %v", c.name, got, err, c.want)
+		}
+		if rs, err := GetUserRewards(ctx, db, u); err != nil || (len(rs) == 0) != c.want {
+			t.Errorf("%s: left %+v, %v", c.name, rs, err)
+		}
+	}
+	u := vaultReward(t, db, "vault", "r", nil)
+	if got, err := DeletePendingVaultReward(ctx, db, uuid.NewV4(), "r"); err != nil || got {
+		t.Errorf("somebody else: %v, %v; want nothing", got, err)
+	}
+	rewardOfUser(t, db, u)
+}
+
 // Who the end pass has to take funding from: the ended reward's pledge is
 // still funded, and the balance does not cover the funded pledges.
 func TestGetOverfundedVaultRewardUsers(t *testing.T) {

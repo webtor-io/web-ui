@@ -7,6 +7,7 @@ import (
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
+	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/torrent-store/links"
 
 	"github.com/webtor-io/web-ui/models"
@@ -161,4 +162,55 @@ func (s *Vault) CreateRewardPledge(ctx context.Context, user *auth.User, resourc
 		}
 		return nil
 	})
+}
+
+// SettleRewards dates the rewards whose copy is in and was not dated when it
+// arrived, and takes the funding off those that are over. Nothing else does the
+// latter: UpdateUserVP recalculates only when the balance changes, and the end
+// of a reward changes no balance. One account's failure is logged and the rest
+// go on. settled counts the accounts whose funding changed.
+func (s *Vault) SettleRewards(ctx context.Context) (dated, settled int, err error) {
+	db := s.pg.Get()
+	if db == nil {
+		return 0, 0, errors.New("database connection is not available")
+	}
+	if dated, err = models.StampVaultRewardEnds(ctx, db); err != nil {
+		return 0, 0, err
+	}
+	ids, err := models.GetOverfundedVaultRewardUsers(ctx, db)
+	if err != nil {
+		return dated, 0, err
+	}
+	for _, id := range ids {
+		changed, err := s.settleRewardUser(ctx, id)
+		if err != nil {
+			log.WithError(err).WithField("user_id", id).Warn("failed to settle vault reward")
+			continue
+		}
+		if len(changed) > 0 {
+			settled++
+		}
+	}
+	return dated, settled, nil
+}
+
+// settleRewardUser recalculates one account's pledges on its balance as it is
+// under the lock, not as it was when the account was chosen: a trial may have
+// raised it since. What no longer fits goes through defundPledge, so the copy
+// expires and is kept for the expire period; funding taken off any other way
+// would leave a ghost, whose copy is deleted within the hour.
+func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed []string, err error) {
+	err = s.pg.Get().RunInTransaction(ctx, func(tx *pg.Tx) error {
+		vp, err := vaultModels.LockUserVP(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		changed, err = s.recalculatePledgeFunding(ctx, tx, &auth.User{ID: userID}, vp.Total)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.syncPrivateUIDs(ctx, changed...)
+	return changed, nil
 }

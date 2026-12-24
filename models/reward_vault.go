@@ -26,6 +26,18 @@ func StampVaultRewardEnds(ctx context.Context, db pg.DBI) (int, error) {
 	return res.RowsAffected(), nil
 }
 
+// DeletePendingVaultReward deletes the user's vault reward on a resource, if it
+// has no date, and says whether it did: the account can take one again.
+func DeletePendingVaultReward(ctx context.Context, db pg.DBI, userID uuid.UUID, resourceID string) (bool, error) {
+	res, err := db.ExecContext(ctx, `
+		DELETE FROM public.reward
+		WHERE user_id = ? AND kind = 'vault' AND resource_id = ? AND ends_at IS NULL`, userID, resourceID)
+	if err != nil {
+		return false, errors.Wrap(err, "failed to delete pending vault reward")
+	}
+	return res.RowsAffected() > 0, nil
+}
+
 // GetOverfundedVaultRewardUsers returns the users whose vault reward is over
 // with its pledge still funded, and whose balance does not cover their funded
 // pledges: a recalculation has something to defund. An unlimited balance
