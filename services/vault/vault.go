@@ -542,25 +542,32 @@ func (s *Vault) pledge(ctx context.Context, user *auth.User, resource *vaultMode
 
 // takeBackTransfer deletes from the Vault the transfer a rolled back pledge
 // started. Not one somebody has pledged for since: they found it queued and
-// started none of their own. The request may be over, that is one way to roll
-// back, so its context's end does not count here.
+// started none of their own. The resource's row is held until the DELETE is
+// answered: a pledge on its way is either counted here, or asks the Vault after
+// it and queues the transfer again. The request may be over, that is one way to
+// roll back, so its context's end does not count here.
 func (s *Vault) takeBackTransfer(ctx context.Context, db *pg.DB, resourceID string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	l := log.WithField("resource_id", resourceID)
-	pledgers, err := vaultModels.GetFundedPledgerIDs(ctx, db, resourceID)
+	deleted := false
+	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if _, err := vaultModels.LockResource(ctx, tx, resourceID); err != nil {
+			return err
+		}
+		pledgers, err := vaultModels.GetFundedPledgerIDs(ctx, tx, resourceID)
+		if err != nil || len(pledgers) > 0 {
+			return err
+		}
+		deleted = true
+		_, err = s.vaultApi.DeleteResource(ctx, resourceID)
+		return err
+	})
 	if err != nil {
-		l.WithError(err).Error("failed to check pledges after tx rollback, transfer left in vault")
-		return
-	}
-	if len(pledgers) > 0 {
-		return
-	}
-	if _, err := s.vaultApi.DeleteResource(ctx, resourceID); err != nil {
 		l.WithError(err).Error("failed to delete orphaned resource from vault after tx rollback")
-		return
+	} else if deleted {
+		l.Warn("deleted orphaned resource from vault after tx rollback")
 	}
-	l.Warn("deleted orphaned resource from vault after tx rollback")
 }
 
 // ErrInsufficientVP refuses a pledge the user's available points do not
@@ -885,7 +892,9 @@ func (s *Vault) FrozenFor(pledge *vaultModels.Pledge) time.Duration {
 
 // RemovePledge removes a pledge and updates the resource accordingly. returned:
 // the pledge was a Vault reward's and the copy never came, so the account has
-// its reward back, in the same transaction.
+// its reward back, in the same transaction. A pledge that is gone already
+// changes nothing: it was read earlier, and by now the account may have another
+// pledge and reward on the same resource.
 func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (returned bool, err error) {
 	if pledge == nil {
 		return false, errors.New("pledge is nil")
@@ -897,6 +906,7 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (r
 	}
 
 	// Execute in transaction
+	var removed bool
 	err = db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		// Lock the resource for update
 		resource := &vaultModels.Resource{}
@@ -912,9 +922,9 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (r
 		}
 
 		// Delete the pledge
-		err = vaultModels.DeletePledge(ctx, tx, pledge.PledgeID)
-		if err != nil {
-			return errors.Wrap(err, "failed to delete pledge")
+		removed, err = vaultModels.DeletePledge(ctx, tx, pledge.PledgeID)
+		if err != nil || !removed {
+			return err
 		}
 		if !resource.Vaulted {
 			returned, err = models.DeletePendingVaultReward(ctx, tx, pledge.UserID, resource.ResourceID)
@@ -952,7 +962,7 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (r
 		return nil
 	})
 
-	if err != nil {
+	if err != nil || !removed {
 		return false, err
 	}
 	if returned {

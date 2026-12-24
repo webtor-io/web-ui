@@ -145,7 +145,8 @@ period, and a trial started by then funds the same pledge again. In detail:
 removed before that, because the transfer timed out or by the user, who can do so
 once the freeze is over, `RemovePledge` deletes the row in the same transaction:
 the state is `available` again, on any torrent, any number of times. The log says
-`vault reward returned`.
+`vault reward returned`. A reward that lost its pledge some other way and never got
+a date is returned by the next `vault reap`, with the same line.
 
 **Letters.** The Vault's own letters (`docs/vault.md`, "Triggers"), with a line
 about the free copy for the account whose reward it is:

@@ -165,10 +165,11 @@ func (s *Vault) CreateRewardPledge(ctx context.Context, user *auth.User, resourc
 }
 
 // SettleRewards dates the rewards whose copy is in and was not dated when it
-// arrived, and takes the funding off those that are over. Nothing else does the
-// latter: UpdateUserVP recalculates only when the balance changes, and the end
-// of a reward changes no balance. One account's failure is logged and the rest
-// go on. settled counts the accounts whose funding changed.
+// arrived, then returns the ones left without a date and without a pledge, and
+// takes the funding off those that are over. Nothing else does the last:
+// UpdateUserVP recalculates only when the balance changes, and the end of a
+// reward changes no balance. One account's failure is logged and the rest go
+// on. settled counts the accounts whose funding changed.
 func (s *Vault) SettleRewards(ctx context.Context) (dated, settled int, err error) {
 	db := s.pg.Get()
 	if db == nil {
@@ -176,6 +177,13 @@ func (s *Vault) SettleRewards(ctx context.Context) (dated, settled int, err erro
 	}
 	if dated, err = models.StampVaultRewardEnds(ctx, db); err != nil {
 		return 0, 0, err
+	}
+	lost, err := models.DeleteVaultRewardsWithoutPledge(ctx, db)
+	if err != nil {
+		return dated, 0, err
+	}
+	for _, r := range lost {
+		log.WithFields(log.Fields{"user_id": r.UserID, "resource_id": *r.ResourceID}).Info("vault reward returned")
 	}
 	ids, err := models.GetOverfundedVaultRewardUsers(ctx, db)
 	if err != nil {

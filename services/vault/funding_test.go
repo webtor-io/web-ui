@@ -142,6 +142,50 @@ func TestRollbackOfAClosedRequest(t *testing.T) {
 	}
 }
 
+// Taking a transfer back and a pledge for the same resource wait for each
+// other: the pledge made first keeps the transfer, and one made later comes
+// after the DELETE and finds that there is none.
+func TestTakeBackAndAPledgeWaitForEachOther(t *testing.T) {
+	e := newUIDsEnv(t)
+	ctx := context.Background()
+	deletes := func(when string, want int) {
+		t.Helper()
+		if n := len(e.vault.with(http.MethodDelete, "/resource/"+publicHash)); n != want {
+			t.Errorf("%s: %d DELETEs, want %d", when, n, want)
+		}
+	}
+	tx, err := e.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Close() }()
+	if _, err := tx.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 1, true)`, publicHash, e.user(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.s.takeBackTransfer(ctx, e.db, publicHash)
+	}()
+	e.waitsForLock(t, "taking the transfer back")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	deletes("the pledge came first", 0)
+
+	if _, err := e.db.Exec(`DELETE FROM vault.pledge`); err != nil {
+		t.Fatal(err)
+	}
+	e.vault.onDelete = func() {
+		if _, err := e.db.Exec(`SELECT 1 FROM vault.resource WHERE resource_id = ? FOR KEY SHARE NOWAIT`, publicHash); err == nil {
+			t.Error("a pledge can be made while the transfer is being deleted")
+		}
+	}
+	e.s.takeBackTransfer(ctx, e.db, publicHash)
+	deletes("nobody's", 1)
+}
+
 // The copy goes only with its row: a pledge made meanwhile keeps both, and a
 // Vault that does not answer keeps the row for the next try.
 func TestRemoveResourceKeepsAPledgedCopy(t *testing.T) {

@@ -2,7 +2,9 @@ package vault
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -67,6 +69,21 @@ func (e *uidsEnv) written(t *testing.T, u *auth.User) (pledges, rewards int) {
 // queued is the PUTs of hash the Vault got.
 func (e *uidsEnv) queued(hash string) []vaultCall {
 	return e.vault.with(http.MethodPut, "/resource/"+hash)
+}
+
+// waitsForLock returns once a query waits for a lock, and fails the test when
+// none does.
+func (e *uidsEnv) waitsForLock(t *testing.T, what string) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for waiting := 0; waiting == 0; time.Sleep(10 * time.Millisecond) {
+		if _, err := e.db.QueryOne(pg.Scan(&waiting), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`); err != nil {
+			t.Fatal(err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s does not wait for the row", what)
+		}
+	}
 }
 
 // A free account's copy: funded without a point, queued at low priority, and
@@ -162,15 +179,7 @@ func TestRewardPledgeWaitsForTheRow(t *testing.T) {
 		_, err := e.s.CreateRewardPledge(context.Background(), e.u, stale, 20, startReward(e.u, publicHash))
 		done <- err
 	}()
-	deadline := time.Now().Add(20 * time.Second)
-	for waiting := 0; waiting == 0; time.Sleep(10 * time.Millisecond) {
-		if _, err := e.db.QueryOne(pg.Scan(&waiting), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`); err != nil {
-			t.Fatal(err)
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the pledge does not wait for the row")
-		}
-	}
+	e.waitsForLock(t, "the pledge")
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
@@ -307,11 +316,9 @@ func TestFailedRaiseDeletesNothing(t *testing.T) {
 	if _, err := e.db.Exec(`DELETE FROM vault.pledge`); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	e.vault.onPut = cancel
-	if _, err := e.s.CreatePledge(ctx, e.user(t), e.resource(t)); err == nil {
-		t.Fatal("the pledge of a closed request went through")
+	e.vault.refuse = true
+	if _, err := e.s.CreatePledge(context.Background(), e.user(t), e.resource(t)); err == nil {
+		t.Fatal("the pledge went through without the Vault")
 	}
 	if n := len(e.queued(publicHash)); n != 2 {
 		t.Errorf("%d PUTs, want the reward's and the payer's", n)
@@ -396,6 +403,28 @@ func TestRemovePledgeReturnsAnUnfinishedReward(t *testing.T) {
 	}
 }
 
+// A pledge that is gone already is removed once more, by a parallel request or
+// a list read earlier: nothing changes, whatever the account pledged for on the
+// same torrent since.
+func TestRemovingAPledgeTwice(t *testing.T) {
+	e := newFreeEnv(t)
+	old := e.rewardPledge(t, e.u, publicHash)
+	if returned, err := e.s.RemovePledge(context.Background(), old); err != nil || !returned {
+		t.Fatalf("returned %v, %v; want true", returned, err)
+	}
+	e.rewardPledge(t, e.u, publicHash)
+	if returned, err := e.s.RemovePledge(context.Background(), old); err != nil || returned {
+		t.Errorf("again: returned %v, %v; want false", returned, err)
+	}
+	if p, r := e.written(t, e.u); p != 1 || r != 1 {
+		t.Errorf("%d pledges, %d rewards; want the new ones", p, r)
+	}
+	e.wantFunding(t, "again", 1, true)
+	if n := e.count(t, `SELECT count(*) FROM vault.tx_log WHERE op_type = ?`, vaultModels.OpTypeClaim); n != 1 {
+		t.Errorf("%d claims in tx_log, want 1", n)
+	}
+}
+
 // The pledge and its reward go together or not at all, whichever of the two
 // fails.
 func TestRemovePledgeReturnsTheRewardOrNothing(t *testing.T) {
@@ -472,6 +501,19 @@ func TestSettleTakesOnlyWhatIsOver(t *testing.T) {
 	e.wantFunding(t, "one is over", 2, true)
 }
 
+// The account whose reward is over leaves the pledgers a private torrent is
+// signed with.
+func TestSettleSendsOnlyUIDs(t *testing.T) {
+	e := newFreeEnv(t)
+	payer := e.user(t)
+	e.rewardPledge(t, e.u, privateHash)
+	e.pledge(t, payer, privateHash)
+	e.endReward(t)
+	n := len(e.vault.since(0))
+	e.settle(t, "over", 0, 1)
+	wantCalls(t, e.vault.since(n), vaultCall{http.MethodPut, "/resource/" + privateHash + "/uids", uidsBody(payer)})
+}
+
 // One account that cannot be settled does not keep the others from it.
 func TestSettleGoesOnAfterAFailure(t *testing.T) {
 	e := newFreeEnv(t)
@@ -501,16 +543,30 @@ func TestSettleOnATrialGoesByAge(t *testing.T) {
 	e.wantPledge(t, "points for one", e.u, privateHash, false)
 }
 
-// Who is overfunded is a snapshot: a trial that raised the balance since then is
-// the balance that counts, and nothing is defunded.
+// Who is overfunded is a snapshot: the balance a trial is raising at that moment
+// is waited for and is the one that counts, and nothing is defunded.
 func TestSettleReadsTheBalanceUnderTheLock(t *testing.T) {
 	e := newFreeEnv(t)
 	e.rewardPledge(t, e.u, publicHash)
 	e.endReward(t)
-	e.setTotal(t, e.u, 250)
-	if changed, err := e.s.settleRewardUser(context.Background(), e.u.ID); err != nil || len(changed) != 0 {
-		t.Errorf("changed %v, %v; want nothing", changed, err)
+	tx, err := e.db.Begin()
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer func() { _ = tx.Close() }()
+	if _, err := tx.Exec(`UPDATE vault.user_vp SET total = 250 WHERE user_id = ?`, e.u.ID); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.settle(t, "a trial", 0, 0)
+	}()
+	e.waitsForLock(t, "the pass")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	<-done
 	e.wantPledge(t, "a trial", e.u, publicHash, true)
 	e.wantFunding(t, "a trial", 1, true)
 }
@@ -535,6 +591,47 @@ func TestSettleDatesWhatWasMissed(t *testing.T) {
 	e.arrived(t, 30*24*time.Hour)
 	e.settle(t, "arrived long ago", 1, 1)
 	e.wantPledge(t, "arrived long ago", e.u, publicHash, false)
+}
+
+// A reward that lost its pledge without getting a date goes back: the reaper
+// deleted a copy that arrived while it was timing the transfer out, or a
+// release that knows no rewards removed the pledge. One whose copy is still
+// there is dated first, and so is spent.
+func TestSettleReturnsARewardWithoutItsPledge(t *testing.T) {
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	e := newFreeEnv(t)
+	ctx := context.Background()
+	p := e.rewardPledge(t, e.u, publicHash)
+	e.arrived(t, time.Hour)
+	if returned, err := e.s.RemovePledge(ctx, p); err != nil || returned {
+		t.Fatalf("returned %v, %v; want false", returned, err)
+	}
+	e.settle(t, "the copy is there", 1, 0)
+	if _, r := e.written(t, e.u); r != 1 {
+		t.Fatalf("the copy is there: %d rewards, want the spent one", r)
+	}
+
+	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.RemoveResource(ctx, publicHash); err != nil {
+		t.Fatal(err)
+	}
+	e.settle(t, "the copy is gone", 0, 0)
+	if _, r := e.written(t, e.u); r != 0 {
+		t.Errorf("the copy is gone: %d rewards, want none", r)
+	}
+	var lines []string
+	for _, en := range hook.AllEntries() {
+		if en.Message == "vault reward returned" {
+			lines = append(lines, fmt.Sprint(en.Data["user_id"], " ", en.Data["resource_id"]))
+		}
+	}
+	if want := []string{e.u.ID.String() + " " + publicHash}; !slices.Equal(lines, want) {
+		t.Errorf("logged returns %v, want %v", lines, want)
+	}
+	e.rewardPledge(t, e.u, privateHash)
 }
 
 func TestRewardFits(t *testing.T) {

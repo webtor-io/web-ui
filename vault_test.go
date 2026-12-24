@@ -1154,7 +1154,7 @@ func TestReapResource_RewardLetters(t *testing.T) {
 		want      bool
 	}{
 		{name: "timed out, returned", returned: true, want: true},
-		{name: "timed out, nothing to return"},
+		{name: "timed out, spent before"},
 		{name: "timed out, not offered any more", returned: true, store: mockReaperStore{rewardOff: true}},
 		{name: "timed out, the kind unread", returned: true, store: mockReaperStore{rewardOffErr: boom}},
 		{name: "timed out, on a paid plan", returned: true, paid: true},
@@ -1174,7 +1174,7 @@ func TestReapResource_RewardLetters(t *testing.T) {
 				makePledge(uuid.NewV4(), res, other, 1, &models.User{UserID: other, Email: "other@example.com"}),
 			}}
 			store.rewards = []models.Reward{{UserID: other, ResourceID: &elsewhere}}
-			if c.expiredAt != nil && c.store.rewardsErr == nil {
+			if c.store.rewardsErr == nil {
 				store.rewards = append(store.rewards, models.Reward{UserID: mine, ResourceID: &res})
 			}
 			n := &mockReaperNotification{}
@@ -1412,6 +1412,28 @@ func TestClaimsPointsRefusesAnUnreadPass(t *testing.T) {
 	// claimsAnswer's tier has no id, and the free tier's is 0.
 	if paid, err := cp.Paid(&auth.User{Email: "b@example.com"}); err != nil || paid {
 		t.Errorf("free tier: Paid %v, %v; want false", paid, err)
+	}
+}
+
+// A letter's account is looked up by its email and its Patreon together: a plan
+// that hangs on either makes it paid.
+func TestReaperFreeAsksByEmailAndPatreon(t *testing.T) {
+	const email = "a@example.com"
+	patreon := "42"
+	f := &claimstest.Fake{}
+	f.Set(func(q *proto.GetRequest) *proto.GetResponse {
+		tier := &proto.Tier{Name: "free"}
+		if q.Email == email && q.PatreonUserId == patreon {
+			tier = &proto.Tier{Id: 2, Name: "silver"}
+		}
+		return &proto.GetResponse{Context: &proto.Context{Tier: tier}}
+	})
+	r := &reaper{claims: &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}}
+	if r.free(&models.User{Email: email, PatreonUserID: &patreon}) {
+		t.Error("a paying account is free")
+	}
+	if !r.free(&models.User{Email: "b@example.com"}) {
+		t.Error("a free account is not")
 	}
 }
 

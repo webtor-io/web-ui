@@ -38,6 +38,20 @@ func DeletePendingVaultReward(ctx context.Context, db pg.DBI, userID uuid.UUID, 
 	return res.RowsAffected() > 0, nil
 }
 
+// DeleteVaultRewardsWithoutPledge deletes the vault rewards that have no date
+// and no pledge, and returns them. A reward and its pledge are written together,
+// so such a one has lost its copy and would wait for it for ever. Their
+// ResourceID is set: a ban, which clears it, sets the date.
+func DeleteVaultRewardsWithoutPledge(ctx context.Context, db pg.DBI) ([]Reward, error) {
+	var rs []Reward
+	_, err := db.QueryContext(ctx, &rs, `
+		DELETE FROM public.reward rw
+		WHERE rw.kind = 'vault' AND rw.ends_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM vault.pledge p WHERE p.user_id = rw.user_id AND p.resource_id = rw.resource_id)
+		RETURNING rw.*`)
+	return rs, errors.Wrap(err, "failed to delete vault rewards without a pledge")
+}
+
 // GetOverfundedVaultRewardUsers returns the users whose vault reward is over
 // with its pledge still funded, and whose balance does not cover their funded
 // pledges: a recalculation has something to defund. An unlimited balance

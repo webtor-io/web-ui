@@ -199,14 +199,14 @@ func UpdatePledgeFunded(ctx context.Context, db pg.DBI, pledgeID uuid.UUID, fund
 	return nil
 }
 
-// DeletePledge deletes a pledge
-func DeletePledge(ctx context.Context, db pg.DBI, pledgeID uuid.UUID) error {
-	_, err := db.Model(&Pledge{}).
+// DeletePledge deletes a pledge and says whether there was one.
+func DeletePledge(ctx context.Context, db pg.DBI, pledgeID uuid.UUID) (bool, error) {
+	res, err := db.Model(&Pledge{}).
 		Context(ctx).
 		Where("pledge_id = ?", pledgeID).
 		Delete()
 	if err != nil {
-		return errors.Wrap(err, "failed to delete pledge")
+		return false, errors.Wrap(err, "failed to delete pledge")
 	}
-	return nil
+	return res.RowsAffected() > 0, nil
 }

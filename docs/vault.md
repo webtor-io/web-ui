@@ -195,7 +195,7 @@ Creates pledge in transaction with `SELECT FOR UPDATE`:
 4. Recounts `resource.funded_vp` (below)
 5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. `funded_at` is set anew, and with it the transfer timeout. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
 6. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
-7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's
+7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's. The resource's row is locked from that check until the Vault has answered the DELETE: a pledge under way at that moment is either counted, or asks the Vault after the DELETE and queues the transfer itself
 
 The transaction is `pledge`, shared with `CreateRewardPledge`.
 
@@ -221,6 +221,8 @@ Removes pledge in transaction:
 4. If underfunded → marks resource expired and unfunded
 
 It returns whether a reward went back, and logs `vault reward returned` (Info, `user_id`, `resource_id`): the row is gone, so the line is the only trace.
+
+Removing a pledge that is gone already changes nothing and returns `false`, without an error. The caller read the pledge earlier (two requests at once, `vault reap` walking its list), and by now the account may have a new pledge and a new reward on the same resource.
 
 #### GetOrCreateResource
 
@@ -530,7 +532,8 @@ A reward's free days (`docs/rewards.md`) start when `resource.vaulted` arrives: 
 Every `vault reap` run then calls `Vault.SettleRewards`:
 
 1. `StampVaultRewardEnds` again, for what the event failed to date and for a pledge that found the finished copy in the Vault. It goes by the row's `vaulted`: an event that never came leaves the row saying the transfer is on its way, for a reward as for a paid pledge, and this does not help
-2. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `recalculatePledgeFunding` on the balance read under the row's lock. A trial that raised it since the account was chosen counts
+2. `DeleteVaultRewardsWithoutPledge`: a reward left without a date and without its pledge goes back, with the same `vault reward returned` line as in `RemovePledge`. Two ways lead there: a copy that arrives while the reaper is timing its transfer out is deleted with the resource, and a release older than rewards, run on the same database, removes pledges without looking at `reward`. After step 1, so a reward whose copy is still there gets its date and stays spent
+3. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `recalculatePledgeFunding` on the balance read under the row's lock. A trial that raised it since the account was chosen counts
 
 Nothing else takes that funding off: `UpdateUserVP` recalculates only when the balance changes, and the end of a reward changes none.
 
