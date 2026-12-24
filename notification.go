@@ -111,11 +111,7 @@ func sendExpiringNotifications(c *cli.Context) error {
 	if !offers.Refresh(ctx) {
 		log.Info("letters: no catalog (USE_PAYMENTS, webhook), they go without the speed and the trial")
 	}
-	// Without a provider Fetch answers made-up free claims: nothing to offer by.
-	var ends rewardEndDeps
-	if claimsSvc.HasProvider() {
-		ends = rewardEndDeps{promo: offers.Promo(), linkPatreon: patreonlink.Enabled(c, pg, claimsSvc), claims: fetchClaims(claimsSvc)}
-	}
+	ends := newRewardEndDeps(c, pg, claimsSvc, offers.Promo())
 
 	for _, days := range []int{7, 3, 1} {
 		err := sendExpiringNotificationsByDays(ctx, db, expirePeriod, ns, days, ends)
@@ -276,6 +272,15 @@ type rewardEndDeps struct {
 	promo       *offer.Offer
 	linkPatreon bool
 	claims      func(u *models.User) (*claims.Data, error)
+}
+
+// newRewardEndDeps: without a provider Fetch answers made-up free claims, so
+// there is nothing to offer by.
+func newRewardEndDeps(c *cli.Context, pg *cs.PG, claimsSvc *claims.Claims, promo *offer.Offer) rewardEndDeps {
+	if !claimsSvc.HasProvider() {
+		return rewardEndDeps{}
+	}
+	return rewardEndDeps{promo: promo, linkPatreon: patreonlink.Enabled(c, pg, claimsSvc), claims: fetchClaims(claimsSvc)}
 }
 
 // rewardEndOffer is the expiring letter's block for the user's free Vault copy,

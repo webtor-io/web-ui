@@ -801,3 +801,23 @@ func TestHomeHidesPromoUnderTheRewardStrip(t *testing.T) {
 		}
 	}
 }
+
+// Without a free copy to end, the home page under the checklist is what it was
+// before there was one, byte for byte. The tails were recorded then, from the
+// same stubs: they are not recorded again.
+func TestHomeWithoutTheRewardStripIsUnchanged(t *testing.T) {
+	const open = `<div class="mt-6 w-full max-w-[680px]">`
+	const start, end = open + "\n    \n    \n    " + giftStripsMark + "\n    \n    \n    ", "</div>\n\n    \n</section>\n\n\n\n"
+	const banner = `<div id="promo-banner" class="relative max-w-[680px] mx-auto z-10" data-umami-impression="promo-shown">` + "\n        \n        " +
+		`<button data-promo-dismiss data-umami-event="promo-dismiss" class="promo-close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>` +
+		"\n        \n    </div>\n    \n    "
+	for paid, want := range map[bool]string{true: start + end, false: start + banner + end} {
+		page := renderIndexMainWith(t, nil, template.FuncMap{
+			"isPaid":     func(any) bool { return paid },
+			"promoOffer": func() bool { return true },
+		})
+		if got := page[max(strings.Index(page, open), 0):]; got != want {
+			t.Errorf("paid %v: the home page changed:\n%q\nwant\n%q", paid, got, want)
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
 	proto "github.com/webtor-io/claims-provider/proto"
+	cs "github.com/webtor-io/common-services"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/webtor-io/web-ui/models"
@@ -373,6 +374,26 @@ func TestExpiringLetterOffersTheTrialOnlyForTheReward(t *testing.T) {
 	}
 	if warned != 2 {
 		t.Errorf("%d warnings, want one per account", warned)
+	}
+}
+
+// Without a claims provider every account reads as free, so the run has nothing
+// to offer by, whatever the catalog says.
+func TestLettersOfferNothingWithoutAClaimsProvider(t *testing.T) {
+	promo := &offer.Offer{Tier: "silver", TrialDays: 7}
+	for _, host := range []string{"", "claims.invalid"} {
+		app := cli.NewApp()
+		app.Flags = claims.RegisterClientFlags(auth.RegisterFlags(nil))
+		app.Action = func(c *cli.Context) error {
+			d := newRewardEndDeps(c, &cs.PG{}, claims.New(c, claims.NewClient(c), &cs.PG{}), promo)
+			if on := host != ""; (d.promo == promo) != on || (d.claims != nil) != on || !on && d.linkPatreon {
+				t.Errorf("claims provider %q: %+v", host, d)
+			}
+			return nil
+		}
+		if err := app.Run([]string{"x", "--claims-provider-host=" + host}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

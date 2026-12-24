@@ -152,9 +152,14 @@ func (e *rewardEnv) user(t *testing.T, arm string) rewardUser {
 	return u
 }
 
-// post sends the form as u and returns the query of where it leads.
+// post sends the free copy's form as u and returns the query of where it leads.
 func (e *rewardEnv) post(u rewardUser, id, form string) url.Values {
-	req := httptest.NewRequest(http.MethodPost, "/vault/add", strings.NewReader("resource_id="+id+"&reward=1"+form))
+	return e.send(u, id, "&reward=1"+form)
+}
+
+// send is post of any pledge form.
+func (e *rewardEnv) send(u rewardUser, id, form string) url.Values {
+	req := httptest.NewRequest(http.MethodPost, "/vault/add", strings.NewReader("resource_id="+id+form))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("X-Return-Url", "/"+id)
 	w := httptest.NewRecorder()
@@ -219,6 +224,37 @@ func TestRewardPledgeStartsTheReward(t *testing.T) {
 		if len(e.puts) != n+1 || !strings.Contains(e.puts[n], `"low_priority":true`) {
 			t.Errorf("%s: the Vault got %q", c.surface, e.puts)
 		}
+	}
+}
+
+// A click on a copy that is in already, from a page opened before: it is running
+// here, so it is no refusal, and nothing is started again.
+func TestRewardPledgeOnACopyThatIsIn(t *testing.T) {
+	e := newRewardEnv(t)
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	u, id := e.user(t, nextstep.ArmTreatment), fmt.Sprintf("%040x", 0x4180)
+	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) VALUES (?0, 'vault', ?1, ?0::text, now() + interval '1 day')`, u.id, id)
+	if q := e.post(u, id, "&surface=modal"); q.Get("status") != "success" {
+		t.Errorf("%v, want success", q)
+	}
+	if n := len(rewardLines(hook)); n != 0 || len(e.puts) != 0 {
+		t.Errorf("%d lines, %d PUTs; want none", n, len(e.puts))
+	}
+}
+
+// Any other value of the field is an ordinary pledge: it asks for points.
+func TestOnlyRewardOneIsAReward(t *testing.T) {
+	e := newRewardEnv(t)
+	u := e.user(t, nextstep.ArmTreatment)
+	e.exec(t, `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 0)`, u.id)
+	for n, form := range []string{"", "&reward=", "&reward=0"} {
+		if q := e.send(u, fmt.Sprintf("%040x", 0x4190+n), form); q.Get("status") != "error" || q.Get("err") != "vault.noPoints" {
+			t.Errorf("%q: %v, want the points refused", form, q)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM reward`); n != 0 {
+		t.Errorf("%d rewards, want none", n)
 	}
 }
 
