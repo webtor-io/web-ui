@@ -55,12 +55,13 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		"demoExamples": func() []common.DemoExample {
 			return []common.DemoExample{{Kind: "torrent", URL: "magnet:?xt=urn:btih:demo"}}
 		},
-		"seoFriendly":  func(s string) string { return s },
-		"canonicalURL": func(lang, p string) string { return p },
-		"domain":       func() string { return "" },
-		"isPaid":       func(any) bool { return true },
-		"promoOffer":   func() bool { return false },
-		"giftStrip":    func(any) any { return nil },
+		"seoFriendly":    func(s string) string { return s },
+		"canonicalURL":   func(lang, p string) string { return p },
+		"domain":         func() string { return "" },
+		"isPaid":         func(any) bool { return true },
+		"promoOffer":     func() bool { return false },
+		"giftStrip":      func(any) any { return nil },
+		"rewardEndStrip": func(u, d any) any { return nil },
 		"withContext": func(ctx, data interface{}) interface{} {
 			return map[string]interface{}{"Ctx": ctx, "Data": data}
 		},
@@ -91,7 +92,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		}
 	}
 	// The strips leave a mark: where they render is TestGiftStripsOnlyOnTheHomePage's subject.
-	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}{{ define "reward/strip" }}[reward/strip {{ .Data }}]{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
 	ctx := map[string]interface{}{
@@ -768,5 +769,35 @@ func TestNoPromoBannerUnderTheGiftEndStrip(t *testing.T) {
 	job := map[string]interface{}{"Data": &indexData{Job: &struct{}{}}}
 	if page := renderIndexMainWith(t, nil, free(ended), job); !strings.Contains(page, banner) {
 		t.Error("the gift's end on the load progress, no strip there: no promo banner")
+	}
+}
+
+// Under the strip of a free Vault copy whose days are over, no promo banner:
+// both would offer the same plan's trial. The strip is the home page's alone,
+// and without one the page is what it was.
+func TestHomeHidesPromoUnderTheRewardStrip(t *testing.T) {
+	const banner, strip = `id="promo-banner"`, "[reward/strip the copy]"
+	free := func(end any) template.FuncMap {
+		return template.FuncMap{
+			"isPaid":         func(any) bool { return false },
+			"promoOffer":     func() bool { return true },
+			"rewardEndStrip": func(u, d any) any { return end },
+		}
+	}
+	ctx := map[string]interface{}{"User": "the user", "Claims": "the claims"}
+	if page := renderIndexMainWith(t, nil, free(nil), ctx); !strings.Contains(page, banner) || strings.Contains(page, "[reward/strip") {
+		t.Error("nothing over: want the promo banner alone")
+	}
+	if page := renderIndexMainWith(t, nil, free("the copy"), ctx); strings.Contains(page, banner) || !strings.Contains(page, strip) {
+		t.Errorf("the free days are over: the promo banner %v, the strip %v; want the strip alone", strings.Contains(page, banner), strings.Contains(page, strip))
+	}
+	job := map[string]interface{}{"Data": &indexData{Job: &struct{}{}}}
+	for name, page := range map[string]string{
+		"a tool page":       renderIndexMainWith(t, &hc.Tools[0], free("the copy"), ctx),
+		"the load progress": renderIndexMainWith(t, nil, free("the copy"), ctx, job),
+	} {
+		if !strings.Contains(page, banner) || strings.Contains(page, strip) {
+			t.Errorf("%s: want the promo banner and no strip", name)
+		}
 	}
 }

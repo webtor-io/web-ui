@@ -60,15 +60,18 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 		"statusBadge": wr.NewHelper(testSecret).StatusBadge,
 		"withContext": func(ctx, data any) any { return map[string]any{"Ctx": ctx, "Data": data} },
 		"uploadOwned": uploads.Owned,
+		// The strip's subject is TestVaultPageHasTheRewardStrip.
+		"rewardEndStrip": func(u, d any) any { return nil },
 	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html", "../../templates/partials/vault/reward-state.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	return tpl
+	return template.Must(tpl.Parse(`{{ define "reward/strip" }}[strip {{ .Data.Name }}]{{ end }}`))
 }
 
 type vaultView struct {
 	Lang, CSRF, ErrKey string
+	User, Claims       any
 	Data               *PledgeListData
 }
 

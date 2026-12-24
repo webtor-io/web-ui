@@ -36,8 +36,9 @@ names what is missing: `Patreon OAuth client`, `claims provider`,
 `Postgres`. Otherwise the profile button, the `/donate` hint and the welcome
 hint just are not there.
 
-1. `GET /profile/patreon/link` — where the `/donate` hint, both letters and
-   the return from `/login` lead. It starts nothing: a confirmation page
+1. `GET /profile/patreon/link` — where the `/donate` hint, the end of a free
+   Vault copy (`docs/rewards.md`), the letters and the return from `/login`
+   lead. It starts nothing: a confirmation page
    (`templates/views/patreonlink/confirm.html`, keys
    `profile.patreon.confirm*`) names the signed-in account's email and holds a
    POST form with the CSRF token. Another site can make a browser open this

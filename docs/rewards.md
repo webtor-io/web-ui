@@ -163,6 +163,7 @@ about the free copy for the account whose reward it is:
 |---|---|---|
 | saved, `vaulted.html` | `email.vaulted.rewardUntil`: until when the copy is free | `ends_at` is ahead (`rewardEnds`, `handlers/event/resource.go`) and `user.tier` is free |
 | not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the kind is enabled, the account is free by its claims |
+| about to be deleted, `expiring.html` | `email.expiring.reward`, under the list: the free days are over, the promo plan keeps the copy; with the button and the terms of "The end of a reward" | that copy is in this very letter, `vault.LoadRewardEnd` (below) has something to offer and the account is free by its claims |
 | deleted, `expired.html` | `email.expired.rewardRemoved` instead of "pledge again" | the account took the resource as its reward (`GetVaultRewardsOf`) and is free by its claims |
 
 What cannot be read makes the letter the ordinary one, with a Warn. A date set
@@ -196,6 +197,31 @@ nothing. Its events are in `docs/analytics.md`, "Rewards".
 
 The button promises that the copy stays: whoever draws it checks first that the
 trial's points are enough for that copy.
+
+**When the Vault reward's end is offered.** `vault.LoadRewardEnd`
+(`services/vault/reward_end.go`) is the one rule for the strip and the letter:
+the promo plan has a trial the checkout can start, the reward is `ended`, its copy
+is in the Vault with a deletion date ahead, and the plan's points would keep that
+copy (`RewardKeptByTrial`). The date appears when the next `vault reap` takes the
+funding off, so within an hour after the free days. While somebody else's pledge
+pays for the torrent the copy stays and there is nothing to offer. The gate does
+not matter, nor does the arm: the reward is the account's.
+
+**The strip** (`reward/strip`, `templates/partials/reward/strip.html`): whose copy
+it is, until when it is kept, and the button. It stands on the home page, where the
+promo banner is not rendered with it (both offer the same trial), and on `/vault`
+under the heading, for a free account: `rewardEndStrip $.User $.Claims`
+(`vault.Helper`), one read of `reward` for a page of a free account without one. A
+failed read is a Warn and no strip. The × hides it for good in that browser, on both
+pages (`reward-end-vault-dismissed`).
+
+**The letter** is the ordinary one about what is to be deleted (`docs/vault.md`,
+"Triggers"), 7, 3 and 1 days ahead, with a block for this copy. `notification send`
+reads the catalog once for the run and the claims, past the caches, only of the
+accounts that have something to offer. Without the catalog or the claims provider
+no letter has the block; `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the
+job's environment decide whether its hint can link Patreon. The links carry
+`utm_campaign=expiring`.
 
 The texts are `reward.end.*`, under the same typographic rules as the Friends
 Pass ones (`docs/i18n.md`, "Numbers and units").

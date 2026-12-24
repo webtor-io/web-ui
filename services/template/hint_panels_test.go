@@ -17,6 +17,7 @@ func TestHintPanelsOneStyle(t *testing.T) {
 	for _, file := range []string{
 		"partials/next_step/download.html",
 		"partials/gift/strips.html",
+		"partials/reward/strip.html",
 		"partials/resource/release_subscribe_banner.html",
 	} {
 		b, err := os.ReadFile("../../templates/" + file)

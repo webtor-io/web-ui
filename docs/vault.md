@@ -269,7 +269,7 @@ A trial that starts funding a reward's pledge meanwhile does not raise its trans
 | Transfer Timeout | `transfer-timeout-{resource_id}` | `transfer-timeout.html` | `vault reap` command |
 | Resource Expired | `expired-{resource_id}` | `expired.html` | `vault reap` command |
 
-A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`).
+A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points; and in the second, once its free days are over, what keeps the copy. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`, `TestExpiringLetterOffersTheTrialOnlyForTheReward`).
 
 ### CLI Commands
 
@@ -327,6 +327,8 @@ Removes pledges. Auth required (middleware).
 "My Vault" dashboard. Anonymous visitors are redirected to `/login?from=vault&return-url=/vault` (handler-level check in `handlers/vault/index.go`); authed users see `templates/views/vault/index.html`.
 
 Reachable from the top nav via the dedicated Vault button (`templates/partials/nav.html`, layered-diamond icon matching the canonical Vault icon used in profile and the Save-to-Vault button, visible to everyone — `aria-label="Vault"`). The library button next to it shortened from "My Library" → "Library" (key `nav.library`) to make room.
+
+Under the heading of a free account whose free copy is over and still kept, the strip with the way to keep it (`docs/rewards.md`, "The end of a reward").
 
 Dashboard shows three blocks (the third with its "remove selected"):
 1. **Content stats** (primary): Saved (vaulted), Loading (funded, transfer in progress — hidden when 0), Expiring (lost backing). Numbers tinted purple/cyan/pink to mirror the badge palette.

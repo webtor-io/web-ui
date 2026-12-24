@@ -368,7 +368,9 @@ has none.
 
 Under the gift's end strip the home page renders no promo banner
 (`views/index.html`, where the strip renders and `giftStrip` is due): both
-would offer the same plan's trial. The announce goes to paying givers, who
+would offer the same plan's trial. Nor does it under the strip of a free Vault
+copy that is over (`docs/rewards.md`, "The end of a reward").
+The announce goes to paying givers, who
 never see the banner: it keys on `paid_tier_id` (payers only), so manual
 holders, who give since webhook migration 10, do not get it and find gifting
 in the profile block (accepted 18.12). The cost: the strip's × is the

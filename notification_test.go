@@ -3,17 +3,24 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	uuid "github.com/satori/go.uuid"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
+	"github.com/urfave/cli"
 	proto "github.com/webtor-io/claims-provider/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/models/pgtest"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/offer"
@@ -234,7 +241,7 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 	}
 
 	resources := []vaultModels.Resource{{ResourceID: "res1", Name: "Sample Movie"}}
-	if err := ns.SendExpiring(addr, adminID, 3, resources); err != nil {
+	if err := ns.SendExpiring(addr, adminID, 3, resources, nil); err != nil {
 		t.Fatalf("send expiring: %v", err)
 	}
 
@@ -259,6 +266,129 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 	}
 	if len(mail.sent) != 0 {
 		t.Errorf("letters sent: %v, want none — there is no address to send to", mail.sent)
+	}
+}
+
+// The expiring letter offers the promo plan only to the free account whose copy,
+// its free days over, is in that letter. Everybody else's, and one whose claims
+// or reward cannot be read, is the ordinary letter to the byte.
+func TestExpiringLetterOffersTheTrialOnlyForTheReward(t *testing.T) {
+	const week = 7 * 24 * time.Hour
+	db := pgtest.Start(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// res1, the reward's, goes in 7 days, res2 in 3. Both accounts pledged
+	// both; the reward is the first one's.
+	exec(`INSERT INTO vault.resource (resource_id, required_vp, vaulted, vaulted_at, expired, expired_at, name) VALUES
+		('res1', 1, true, now(), true, now() - interval '1 hour', 'Sample One'),
+		('res2', 1, true, now(), true, now() - interval '97 hours', 'Sample Two')`)
+	rewarded, other := uuid.NewV4(), uuid.NewV4()
+	for _, id := range []uuid.UUID{rewarded, other} {
+		exec(`INSERT INTO "user" (user_id, email) VALUES (?, ?)`, id, id.String()+"@example.com")
+		exec(`INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?, 'res1', 1, false), (?, 'res2', 1, false)`, id, id)
+	}
+	exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) VALUES (?, 'vault', 'res1', '', now() - interval '1 hour')`, rewarded)
+
+	var asked []string
+	account := func(tier uint32, former bool, err error) func(*models.User) (*claims.Data, error) {
+		return func(u *models.User) (*claims.Data, error) {
+			asked = append(asked, u.Email)
+			return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: tier}, HadTrial: former}}, err
+		}
+	}
+	trial := &offer.Offer{Tier: "silver", PeriodDays: 30, TrialDays: 7, HasVault: true, VaultPoints: 50}
+	letters := func(days int, d rewardEndDeps) map[uuid.UUID]string {
+		t.Helper()
+		asked = nil
+		j := &memJournal{}
+		ns := notification.NewWith(j, &recordingMailer{}, nil, "https://webtor.io", "templates/notification")
+		if err := sendExpiringNotificationsByDays(context.Background(), db, week, ns, days, d); err != nil {
+			t.Fatal(err)
+		}
+		if len(j.rows) != 2 {
+			t.Fatalf("%d letters, want one per account", len(j.rows))
+		}
+		m := map[uuid.UUID]string{}
+		for _, r := range j.rows {
+			m[*r.UserID] = r.Body
+		}
+		return m
+	}
+	ordinary := map[int]string{
+		7: "<p>email.expiring.heading</p>\n<ul>\n    \n    <li><a href=\"https://webtor.io/res1\">Sample One</a></li>\n    \n</ul>\n",
+		3: "<p>email.expiring.heading</p>\n<ul>\n    \n    <li><a href=\"https://webtor.io/res2\">Sample Two</a></li>\n    \n</ul>\n",
+	}
+	mails := []string{rewarded.String() + "@example.com"}
+
+	for _, c := range []struct {
+		name  string
+		days  int
+		d     rewardEndDeps
+		asked []string
+		link  string // what the block has, "" for the ordinary letter
+	}{
+		{"free", 7, rewardEndDeps{promo: trial, claims: account(0, false, nil)}, mails, "https://webtor.io/trial?from=email-reward-end&amp;"},
+		{"had a trial", 7, rewardEndDeps{promo: trial, claims: account(0, true, nil)}, mails, "https://webtor.io/donate?"},
+		{"Patreon can be linked", 7, rewardEndDeps{promo: trial, linkPatreon: true, claims: account(0, false, nil)}, mails, "https://webtor.io/profile/patreon/link?"},
+		{"the copy is not in this letter", 3, rewardEndDeps{promo: trial, claims: account(0, false, nil)}, nil, ""},
+		{"paying", 7, rewardEndDeps{promo: trial, claims: account(2, false, nil)}, mails, ""},
+		{"claims not read", 7, rewardEndDeps{promo: trial, claims: account(0, false, errors.New("claims down"))}, mails, ""},
+		{"no trial to start", 7, rewardEndDeps{promo: &offer.Offer{Tier: "silver", HasVault: true, VaultPoints: 50}, claims: account(0, false, nil)}, nil, ""},
+		{"nothing configured", 7, rewardEndDeps{}, nil, ""},
+	} {
+		got := letters(c.days, c.d)
+		if !slices.Equal(asked, c.asked) {
+			t.Errorf("%s: claims asked about %q, want %q", c.name, asked, c.asked)
+		}
+		if got[other] != ordinary[c.days] {
+			t.Errorf("%s: the other account's letter:\n%s\nwant\n%s", c.name, got[other], ordinary[c.days])
+		}
+		block, ok := strings.CutPrefix(got[rewarded], ordinary[c.days])
+		if !ok || (block == "") != (c.link == "") || !strings.Contains(block, c.link) {
+			t.Errorf("%s: want %q after the ordinary letter:\n%s", c.name, c.link, got[rewarded])
+		}
+	}
+
+	// The read of the reward failed: the letter goes, a Warn says why, without
+	// the address.
+	exec(`ALTER TABLE reward RENAME TO away`)
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	got := letters(7, rewardEndDeps{promo: trial, claims: account(0, false, nil)})
+	if got[rewarded] != ordinary[7] || got[other] != ordinary[7] {
+		t.Errorf("an unread reward changed the letters: %q", got)
+	}
+	warned := 0
+	for _, e := range hook.AllEntries() {
+		if e.Level == log.WarnLevel && e.Data["user_id"] != nil {
+			warned++
+		}
+		if line, _ := e.String(); strings.Contains(line, "@example.com") {
+			t.Errorf("an address in the log: %s", line)
+		}
+	}
+	if warned != 2 {
+		t.Errorf("%d warnings, want one per account", warned)
+	}
+}
+
+// The command's flags are registered once each, or it dies at start; the ones
+// that say whether Patreon can be linked are among them.
+func TestNotificationSendFlags(t *testing.T) {
+	cmd := cli.Command{}
+	configureNotificationSend(&cmd)
+	fs := flag.NewFlagSet("send", flag.ContinueOnError)
+	for _, f := range cmd.Flags {
+		f.Apply(fs)
+	}
+	for _, name := range []string{auth.PatreonClientIDFlag, auth.PatreonClientSecretFlag} {
+		if fs.Lookup(name) == nil {
+			t.Errorf("no --%s", name)
+		}
 	}
 }
 

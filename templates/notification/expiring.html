@@ -4,3 +4,6 @@
     <li><a href="{{ .URL }}">{{ .Name }}</a></li>
     {{ end }}
 </ul>
+{{ with .End }}<p>{{ tp "email.expiring.reward" "Name" .Name "Tier" .Tier }}<br><a href="{{ .URL }}">{{ if .Former }}{{ tp "reward.end.keepPaid" "Tier" .Tier }}{{ else }}{{ tp "reward.end.keep" "Tier" .Tier }}{{ end }}</a></p>
+<p>{{ if .Former }}{{ with .MonthlyUSD }}{{ tp "reward.end.price" "Amount" . }}<br>{{ end }}{{ else }}{{ tn "donate.patreon.trial" .TrialDays "Tier" .Tier }}<br>{{ with .MonthlyUSD }}{{ tp "donate.patreon.trialAfter" "Amount" . }}<br>{{ end }}{{ end }}{{ if .LinkURL }}<a href="{{ .LinkURL }}">{{ t "reward.end.sameEmailOrLink" }}</a>{{ else }}{{ t "reward.end.sameEmail" }}{{ end }}</p>
+{{ end -}}
