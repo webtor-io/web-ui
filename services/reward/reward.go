@@ -26,8 +26,10 @@ import (
 
 const (
 	flag = "rewards"
-	// kindsTimeout bounds one read of reward_kind.
-	kindsTimeout = 5 * time.Second
+	// kindsTimeout bounds one read of reward_kind. No longer than the
+	// no-seeders card waits (freeCopyTimeout, jobs/scripts/action.go): the
+	// read does not hear its visitor's deadline.
+	kindsTimeout = 3 * time.Second
 )
 
 // kindsTTL: how soon a page sees a change of reward_kind. A var for the test.
@@ -69,7 +71,7 @@ type Status struct {
 	State  State
 	Days   int
 	MaxGB  int            // the largest torrent; 0 when the kind takes none
-	Reward *models.Reward // nil when the account never started one
+	Reward *models.Reward // nil when the account never started one, or is on a paid plan
 }
 
 // ErrUnavailable: the account cannot start this reward (now, or any more).
@@ -233,7 +235,7 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 	if k.MaxGB != nil {
 		st.MaxGB = *k.MaxGB
 	}
-	if !u.HasAuth() {
+	if !u.HasAuth() || claims.Paid(d) {
 		return st, nil
 	}
 	rs, err := models.GetUserRewards(ctx, db, u.ID)
@@ -243,21 +245,19 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 	if i := slices.IndexFunc(rs, func(r models.Reward) bool { return r.Kind == string(kind) }); i >= 0 {
 		st.Reward = &rs[i]
 	}
-	switch r := st.Reward; {
-	case claims.Paid(d):
-	case r == nil:
-		if !s.offered(k) {
-			break
-		}
-		taken, err := models.RewardKindsTakenByEmail(ctx, db, NormEmail(u.Email))
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(taken, string(kind)) {
-			st.State = StateAvailable
-		}
-	default:
-		st.State = StateOf(r, time.Now())
+	if st.Reward != nil {
+		st.State = StateOf(st.Reward, time.Now())
+		return st, nil
+	}
+	if !s.offered(k) {
+		return st, nil
+	}
+	taken, err := models.RewardKindsTakenByEmail(ctx, db, NormEmail(u.Email))
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(taken, string(kind)) {
+		st.State = StateAvailable
 	}
 	return st, nil
 }

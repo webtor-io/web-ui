@@ -88,9 +88,10 @@ a date would make the reward `ended`, spent without a copy.
 
 1. No account: `none`, with `Days` and `MaxGB` for the page to quote. No row of
    `reward` is read.
-2. Paid (`claims.Paid`, so also "no claims to read"): `none`; a reward the
-   account had is still in `Status.Reward`.
-3. A row: its state, whatever the gate says.
+2. Paid (`claims.Paid`, so also "no claims to read"): `none`, no row read
+   either.
+3. A row: its state, whatever the gate says. So the pages that ask read the
+   account's rows with `REWARDS` unset too: a started reward runs to its end.
 4. `available` when the gate is open, the kind is enabled, the promo plan has a
    trial to start and no account took the kind with this address; else `none`.
 
@@ -117,9 +118,11 @@ user with that `resource_id`.
 treatment arm, a torrent (`RewardTorrent`: no home-hosted file, no link), no
 pledge of the viewer's on it, no finished copy, a known size of at most `max_gb`
 GiB (`RewardFits`). Somebody else's unfinished transfer does not matter. On the
-reward's own torrent both arms get its state, over included; an account on a paid
-plan gets nothing. The pledge checks the copy and the size again under the
-resource's lock (`CreateRewardPledge`, `docs/vault.md`).
+reward's own torrent both arms get its state: while it runs, only over the viewer's
+pledge (one removed while the days run leaves the reward spent and nothing kept),
+and once it is over in any case. An account on a paid plan gets nothing. The pledge
+checks the copy and the size again under the resource's lock
+(`CreateRewardPledge`, `docs/vault.md`).
 
 **Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers
 it in place of the points form and posts `POST /vault/add` with `reward=1`. The
@@ -211,9 +214,10 @@ not matter, nor does the arm: the reward is the account's.
 it is, until when it is kept, and the button. It stands on the home page, where the
 promo banner is not rendered with it (both offer the same trial), and on `/vault`
 under the heading, for a free account: `rewardEndStrip $.User $.Claims`
-(`vault.Helper`), one read of `reward` for a page of a free account without one. A
-failed read is a Warn and no strip. The × hides it for good in that browser, on both
-pages (`reward-end-vault-dismissed`).
+(`vault.Helper`), one read of `reward` for a page of a free account without one,
+on `/vault` besides the one behind the table (`GetUserStats`). A failed read is a
+Warn and no strip. The × hides it for good in that browser, on both pages
+(`reward-end-vault-dismissed`).
 
 **The letter** is the ordinary one about what is to be deleted (`docs/vault.md`,
 "Triggers"), 7, 3 and 1 days ahead, with a block for this copy. `notification send`

@@ -228,7 +228,7 @@ func TestStatus(t *testing.T) {
 		{name: "free, all open", want: StateAvailable, offered: true},
 		{name: "anonymous", anon: true, want: StateNone, offered: true},
 		{name: "paid", claims: paid, want: StateNone, offered: true},
-		{name: "paid, its reward active", claims: paid, sql: startedBy(`now() + interval '1 hour'`), want: StateNone, reward: true, offered: true},
+		{name: "paid, its reward active", claims: paid, sql: startedBy(`now() + interval '1 hour'`), want: StateNone, offered: true},
 		{name: "no flag", args: open[1:], want: StateNone},
 		{name: "no vault", noVault: true, want: StateNone},
 		{name: "disabled", sql: `UPDATE reward_kind SET enabled = false`, want: StateNone},
@@ -278,13 +278,17 @@ func TestStatus(t *testing.T) {
 	}
 }
 
-// An anonymous visitor has no rows to read: not even a broken table fails it.
-func TestStatusReadsNoRewardsWithoutAnAccount(t *testing.T) {
+// An anonymous visitor has no rows to read, and an account on a plan has none
+// that matter: not even a broken table fails them.
+func TestStatusReadsRewardsOfFreeAccountsOnly(t *testing.T) {
 	db := pgtest.Start(t)
 	exec(t, db, `ALTER TABLE reward RENAME TO gone`)
 	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
 	if st, err := s.Status(context.Background(), &auth.User{}, nil, KindVault); err != nil || st.State != StateNone || st.Days != 3 {
 		t.Errorf("anonymous: %+v, %v", st, err)
+	}
+	if st, err := s.Status(context.Background(), &auth.User{ID: uuid.NewV4()}, paid, KindVault); err != nil || st.State != StateNone || st.Days != 3 {
+		t.Errorf("paid: %+v, %v", st, err)
 	}
 	if _, err := s.Status(context.Background(), &auth.User{ID: uuid.NewV4()}, free, KindVault); err == nil {
 		t.Error("an account whose rewards cannot be read must be an error, not none")
@@ -351,6 +355,29 @@ func TestKindsAreReadForAVisitorWhoLeft(t *testing.T) {
 	cancel()
 	if ok, err := s.Offered(ctx, KindVault); !ok || err != nil {
 		t.Errorf("offered %v, %v", ok, err)
+	}
+}
+
+// The no-seeders card waits for a visitor's reads for 3 s (docs/warmup.md), and
+// the read of the kinds does not hear the visitor's deadline: its own is no longer.
+func TestKindsDoNotOutwaitTheCard(t *testing.T) {
+	db := pgtest.Start(t)
+	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
+	s.cache.Drop("") // New has read them
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Close() }()
+	if _, err := tx.Exec(`LOCK TABLE reward_kind IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	begin := time.Now()
+	if _, err := s.Offered(context.Background(), KindVault); err == nil {
+		t.Error("the kinds were read from a locked table")
+	}
+	if d := time.Since(begin); d > 4*time.Second {
+		t.Errorf("waited %s for the kinds, want 3 s", d)
 	}
 }
 
