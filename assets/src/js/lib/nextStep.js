@@ -73,10 +73,12 @@ export function initNextStep(card) {
             close();
             return;
         }
+        reveal(card, doc); // the second step is taller: on a phone its buttons would be cut off
         // The pressed button is hidden now, and would leave the focus nowhere.
         if (focused) signIn.querySelector('a').focus({ preventScroll: true });
     };
-    const onDismiss = (e) => {
+    const onPress = (e) => {
+        notePress(win); // whoever presses here is at the card, however they came
         const button = e.target.closest('[data-hint-dismiss]');
         if (!button) return;
         try {
@@ -86,11 +88,11 @@ export function initNextStep(card) {
     };
     doc.addEventListener('click', onClick, true);
     win.addEventListener('async', onAsync);
-    card.addEventListener('click', onDismiss);
+    card.addEventListener('click', onPress);
     return () => {
         win.clearTimeout(timer);
         doc.removeEventListener('click', onClick, true);
         win.removeEventListener('async', onAsync);
-        card.removeEventListener('click', onDismiss);
+        card.removeEventListener('click', onPress);
     };
 }

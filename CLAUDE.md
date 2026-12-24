@@ -174,8 +174,8 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 |---------|---------|----------------|
 | `btn-pink` | Homepage & tools page CTAs; the one main button of a `/gift` screen | Profile, vault, auth, support form |
 | `btn-soft` | Profile, auth & support form actions | Homepage CTAs, vault/library |
-| `btn-soft-cyan` | Secondary actions in cyan (info, tools, content) | Primary actions, profile/auth |
-| `btn-accent` | Vault, library actions | Homepage, profile, auth forms |
+| `btn-soft-cyan` | Secondary actions in cyan (info, tools, content); the button of every hint panel, wherever it stands (`docs/uikit.html` §28) | Primary actions, profile/auth forms |
+| `btn-accent` | Nothing now: solid pink is for landings (`btn-pink`). Vault and library actions are `btn-soft` | Anywhere else |
 | `btn-ghost border border-w-line` | Outlined ghost (nav, downloads, secondary) | Primary actions |
 | `btn-ghost` (no border) | Tertiary actions (the single demo button, delete, logout; the demo split button is outlined) | Primary actions |
 

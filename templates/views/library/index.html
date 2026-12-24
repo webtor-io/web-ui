@@ -28,7 +28,7 @@
           <p class="text-sm text-w-sub leading-relaxed">{{ t $.Lang "guestLibrary.banner.text" }}</p>
           {{ end }}
         </div>
-        <a href="{{ signInURL $.Lang "library" $.Path }}" data-async-target="main" class="btn btn-soft btn-sm shrink-0 self-start sm:self-auto" data-umami-event="guest-library-sign-in" data-umami-event-n="{{ $n }}">{{ t $.Lang "nav.login" }}</a>
+        <a href="{{ signInURL $.Lang "library" $.Path }}" data-async-target="main" class="btn btn-soft-cyan btn-sm shrink-0 self-start sm:self-auto" data-umami-event="guest-library-sign-in" data-umami-event-n="{{ $n }}">{{ t $.Lang "nav.login" }}</a>
       </div>
       {{ "guest_library.js" | asset }}
     </div>

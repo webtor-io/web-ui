@@ -317,6 +317,21 @@ test('a card that lands above the screen is brought into view', (t) => {
     }
 });
 
+test('the second step is brought into view: it is taller than the first', (t) => {
+    const p = page(t);
+    p.win.innerHeight = 740;
+    p.card.getBoundingClientRect = () => ({ top: 500, bottom: 700, height: 200 });
+    p.download();
+    // The person scrolls to the card, then presses in it.
+    p.win.dispatchEvent(new p.win.Event('wheel'));
+    p.step('save').querySelector('form').dispatchEvent(new p.win.MouseEvent('click', { bubbles: true }));
+    p.card.getBoundingClientRect = () => ({ top: 528, bottom: 761, height: 233 });
+    p.library('/en/lib/remove');
+    assert.deepEqual(p.visible(), ['sign-in']);
+    assert.equal(p.scrolls.length, 1);
+    assert.ok(p.scrolls[0].top > 0, 'down, to its buttons');
+});
+
 test('a screen reader hears each step, once the dialog has had time to close', (t) => {
     const p = page(t);
     p.doc.getElementById('opener').focus();

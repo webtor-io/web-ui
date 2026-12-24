@@ -361,6 +361,38 @@ func TestRenderIsAHintCandidate(t *testing.T) {
 
 // Control keeps "Getting started"; treatment reads "What's next", on the card
 // and in the navbar modal alike.
+// The card has the look of every hint panel (docs/uikit.html §28), and neither
+// it nor the modal has pink. The control arm's own look is pinned byte for byte
+// in control_test.go.
+func TestChecklistIsAHintPanel(t *testing.T) {
+	tmpl := newRenderer(t)
+	class := regexp.MustCompile(`class="([^"]*)"`)
+	for _, name := range []string{"onboarding_checklist", "onboarding_checklist/modal"} {
+		// One row done, the rest to do and locked.
+		p, now := progress(24*time.Hour, true, false, false, false)
+		cl := build(p, withVault, freeUser, trialOn, nextstep.ArmTreatment, now)
+		var buf bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&buf, name, &ctxData{Ctx: &ctx{Lang: "en"}, Data: cl}); err != nil {
+			t.Fatal(err)
+		}
+		out := buf.String()
+		if name == "onboarding_checklist" && !strings.Contains(out, "border border-w-cyan/30 bg-w-cyan/5") {
+			t.Errorf("%s: no panel of the shared style", name)
+		}
+		if !strings.Contains(out, "btn-soft-cyan") {
+			t.Errorf("%s: no locked row's button", name)
+		}
+		for _, m := range class.FindAllStringSubmatch(out, -1) {
+			for _, c := range strings.Fields(m[1]) {
+				// The outlined ghost's hover is the site's, not the panel's.
+				if c == "btn-pink" || c == "btn-accent" || c == "btn-soft" || strings.Contains(c, "w-pink") && c != "hover:border-w-pink" {
+					t.Errorf("%s: pink in a hint panel: %s", name, c)
+				}
+			}
+		}
+	}
+}
+
 func TestRenderTitleFollowsArm(t *testing.T) {
 	tmpl := newRenderer(t)
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))

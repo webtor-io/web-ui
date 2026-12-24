@@ -307,7 +307,7 @@
       <strong>Rules:</strong><br>
       &bull; <code>btn-pink</code> = homepage &amp; tools page CTAs, and the one main button of a <code>/gift</code> screen (<code>btn-lg w-full</code>), only<br>
       &bull; <code>btn-soft</code> = profile &amp; support form actions (pink tint)<br>
-      &bull; <code>btn-soft-cyan</code> = secondary actions in cyan (info, tools, content)<br>
+      &bull; <code>btn-soft-cyan</code> = secondary actions in cyan (info, tools, content), and the button of every hint panel (&sect;28)<br>
       &bull; <code>btn-ghost border border-w-line</code> = outlined ghost &mdash; nav, downloads, secondary actions (hover: pink border + white text)<br>
       &bull; <code>btn-ghost</code> (no border) = tertiary actions (the single demo button, delete, logout); the demo split button is outlined
     </div>
@@ -2254,15 +2254,15 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Row states</h3>
     <div class="uikit-note mb-4">
       <table class="w-full text-sm">
-        <tr><td class="pr-4 py-1"><strong>done</strong></td><td>check-circle in <code>text-w-pink</code>; title <code>text-w-sub</code>; link keeps the pink accent</td></tr>
-        <tr><td class="pr-4 py-1"><strong>to&nbsp;do</strong></td><td>empty circle in <code>text-w-muted</code>; title <code>text-w-text</code>; link <code>text-w-pinkL</code></td></tr>
-        <tr><td class="pr-4 py-1"><strong>locked</strong></td><td>padlock in <code>text-w-muted</code>; title <code>text-w-sub</code> + <code>PRO</code> badge; link is <code>text-w-sub</code> underlined, pointing at <code>/donate</code></td></tr>
+        <tr><td class="pr-4 py-1"><strong>done</strong></td><td>check-circle in <code>text-w-cyan</code> (control arm: pink, as before, here and in the links, the dots and the locked button); title <code>text-w-sub</code>; link keeps the cyan accent</td></tr>
+        <tr><td class="pr-4 py-1"><strong>to&nbsp;do</strong></td><td>empty circle in <code>text-w-muted</code>; title <code>text-w-text</code>; link <code>text-w-cyan</code></td></tr>
+        <tr><td class="pr-4 py-1"><strong>locked</strong></td><td>padlock in <code>text-w-muted</code>; title <code>text-w-text</code> + <code>PRO</code> badge; a <code>btn btn-xs btn-soft-cyan</code> to the offer</td></tr>
       </table>
     </div>
     <p class="desc">
       <strong>Locked rows must stay legible.</strong> The temptation is to fade them out
       (<code>text-w-muted/60</code> and friends) &mdash; that lands around 2.6:1 contrast, well under
-      AA, on the one element the upsell wants clicked. Quiet means "no pink accent", not "barely
+      AA, on the one element the upsell wants clicked. Quiet means "no accent", not "barely
       visible": use the sanctioned <code>text-w-sub</code> / <code>text-w-muted</code> tokens and let
       the missing accent colour carry the hierarchy. Opacity-suffixed text tokens
       (<code>/40</code>&hellip;<code>/70</code>) are for decorative glyphs only, never body copy.
@@ -3101,33 +3101,32 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
       <code>docs/friends_pass.md</code>, &laquo;The strips&raquo;.
     </p>
     <div class="max-w-[680px]">
-      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
-        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <p class="flex-[1_1_20rem] text-sm leading-relaxed"><strong class="font-semibold">Your Silver gift ends <time class="whitespace-nowrap">January 10 at 6:04 PM</time></strong> <span class="text-w-sub">7-day free trial on Silver</span></p>
-        <a class="btn btn-soft btn-sm" href="#">Keep Silver</a>
+        <a class="btn btn-soft-cyan btn-sm" href="#">Keep Silver</a>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
-      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
-        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
         <p class="flex-[1_1_20rem] text-sm leading-relaxed"><strong class="font-semibold">Your friend's gift has ended</strong> <span class="text-w-sub">7-day free trial on Silver</span></p>
-        <a class="btn btn-soft btn-sm" href="#">Try it free</a>
+        <a class="btn btn-soft-cyan btn-sm" href="#">Try it free</a>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
-      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
-        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
         <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">You can now give friends 2&nbsp;weeks of Silver</p>
-        <a class="btn btn-soft btn-sm" href="#">Give a gift</a>
+        <a class="btn btn-soft-cyan btn-sm" href="#">Give a gift</a>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
     </div>
-    <div class="uikit-label">div.rounded-2xl.border.border-w-pink/30.bg-w-pink/10.p-3.flex.flex-wrap.items-center.gap-3 &gt; svg (18px, w-pinkL) + p + a.btn.btn-soft.btn-sm + button[data-promo-dismiss].btn.btn-ghost.btn-sm</div>
+    <div class="uikit-label">div.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-3.flex.flex-wrap.items-center.gap-3 &gt; svg (18px, w-cyan) + p + a.btn.btn-soft-cyan.btn-sm + button[data-promo-dismiss].btn.btn-ghost.btn-sm</div>
     <div class="uikit-rule">
       <strong>Not the promo slot.</strong> The promo banner hides for 14 days under
       <code>promo-dismissed</code> and shows only to whoever does not pay; a strip hides <em>for good</em> under its
       own key (<code>gift-announce-dismissed</code>, <code>gift-ending-dismissed</code>, <code>gift-ended-dismissed</code>;
       <code>app/gift/strip.js</code> &rarr; <code>initPromoBanner(el, key, Infinity)</code>). Icons: the clock before the
-      end, the gift after it and for the announce. The button is <code>btn-soft</code> on the home page too: the strip
-      is the account's, as on the profile.<br>
+      end, the gift after it and for the announce. Colours: &sect;28, on the home page and in the profile alike.<br>
       <strong>The offer is the promo plan's</strong>, not the gift's tier (only the promo plan has a trial): its trial
       line and "Keep Silver" / "Try it free" to <code>/trial?from=friends-pass-end</code>; without a trial
       "Plans"; nothing on sale, no button. No price: <code>offer.Offer</code> has none. The ended title never names the
@@ -3148,34 +3147,67 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
       bottom: save (signed in), save (no account), sign in (a guest, after saving), Stremio.
     </p>
     <div class="max-w-[680px] space-y-3">
-      <div class="rounded-2xl border border-w-line/50 bg-base-200/40 p-4 sm:p-5">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
         <h3 class="text-base font-semibold">Save to your library?</h3>
         <p class="mt-1 text-sm text-w-sub leading-relaxed">Come back here in one click: finish watching, download again, open it on another device.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-accent btn-sm">Add to library</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Add to library</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
         <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1"><a class="link link-hover text-sm" href="#">Watch on TV via Stremio</a></div>
       </div>
-      <div class="rounded-2xl border border-w-line/50 bg-base-200/40 p-4 sm:p-5">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
         <h3 class="text-base font-semibold">Save to your library?</h3>
         <p class="mt-1 text-sm text-w-sub leading-relaxed">Come back here in one click: finish watching or download again. No account needed.</p>
         <p class="mt-1 text-xs text-w-muted">Until you sign in, this library lives only in this browser and can disappear.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-accent btn-sm">Add to library</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Add to library</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
       </div>
-      <div class="rounded-2xl border border-w-line/50 bg-base-200/40 p-4 sm:p-5">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
         <h3 class="text-base font-semibold">Saved. Have your library on every device</h3>
         <p class="mt-1 text-sm text-w-sub leading-relaxed">For now it lives in this browser only. Sign in to open it on your phone and other devices and keep your place in what you watch.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft btn-sm">Sign in</button><button type="button" class="btn btn-ghost btn-sm">Later</button></div>
+        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Sign in</button><button type="button" class="btn btn-ghost btn-sm">Later</button></div>
       </div>
-      <div class="rounded-2xl border border-w-line/50 bg-base-200/40 p-4 sm:p-5">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
         <h3 class="text-base font-semibold">Watch on TV via Stremio</h3>
         <p class="mt-1 text-sm text-w-sub leading-relaxed">Connect webtor as a streaming backend and watch your library on a TV, phone or tablet.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-accent btn-sm">Set up Stremio</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Set up Stremio</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
       </div>
     </div>
-    <div class="uikit-label">div#next-step-download.rounded-2xl.border.border-w-line/50.bg-base-200/40.p-4.sm:p-5.max-sm:[&amp;_.btn]:min-h-11 &gt; div[data-step] &gt; h2 + p + (form &gt; button.btn.btn-accent.btn-sm) + button.btn.btn-ghost.btn-sm</div>
+    <div class="uikit-label">div#next-step-download.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-4.sm:p-5.max-sm:[&amp;_.btn]:min-h-11 &gt; div[data-step] &gt; h2 + p + (form &gt; button.btn.btn-soft-cyan.btn-sm) + button.btn.btn-ghost.btn-sm</div>
     <div class="uikit-rule">
       Rendered <code>hidden</code>, and the root takes no display class, which would beat the attribute. No heading
       such as &ldquo;What's next&rdquo;: the card starts with its own sentence. No text names a torrent: the same card
       stands on pages of links and clips. The control group gets an empty hidden block with the same step.
+    </div>
+  </div>
+
+  <hr class="uikit-divider">
+
+  <!-- =========================================================
+       28. HINT PANELS
+       ========================================================= -->
+  <div class="uikit-section" id="hint-panels">
+    <h2>28. Hint panels: one style</h2>
+    <p class="desc">
+      A panel that suggests what to do next looks the same everywhere: the card after a download (&sect;27), the
+      Friends Pass strips (&sect;26), the checklist (&sect;18), the season subscription
+      (<code>partials/resource/release_subscribe_banner.html</code>) and the guest library's banner
+      (<code>views/library/index.html</code>).
+    </p>
+    <div class="max-w-[680px]">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-base mb-1">1 torrent is only in this browser</h3>
+            <p class="text-sm text-w-sub leading-relaxed">Sign in and it moves to your account.</p>
+          </div>
+          <a class="btn btn-soft-cyan btn-sm shrink-0 self-start sm:self-auto" href="#">Sign in</a>
+        </div>
+      </div>
+    </div>
+    <div class="uikit-label">div.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-4.sm:p-5 (a one-line strip: p-3) &gt; heading + p.text-w-sub + .btn.btn-soft-cyan.btn-sm + .btn.btn-ghost.btn-sm</div>
+    <div class="uikit-rule">
+      <strong>No pink in a hint panel</strong>: no <code>btn-pink</code>, <code>btn-accent</code> or
+      <code>btn-soft</code>, no pink icon or link. Solid pink buttons are for landings
+      (<code>services/template/hint_panels_test.go</code>). A new panel joins that test. The next-steps control group keeps the old checklist, pink accents included. Not hint panels: the promo
+      banner and the sale strip, which sell and look like it.
     </div>
   </div>
 
