@@ -190,14 +190,17 @@ Creates pledge in transaction with `SELECT FOR UPDATE`:
 1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges, under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
 2. Creates pledge (`funded=true`, `frozen_at=now()`)
 3. Creates tx_log entry (`OpTypeFund`, negative balance)
-4. Updates `resource.funded_vp`
-5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed
+4. Recounts `resource.funded_vp` (below)
+5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
+6. A failure after that step rolls back and deletes the resource from the Vault only if this pledge queued it: a transfer or a copy that was there before is somebody else's
+
+**`funded_vp` is counted, never added to or subtracted from**: `RecountResourceFundedVP` (`models/vault/resource.go`) sets it to the sum of the resource's funded pledges and says whether that covers `required_vp`. Every change of a pledge calls it after the change, in the same transaction; it locks the row itself. Until 2026-12-24 each caller did its own arithmetic: a pledge that had lost its points was subtracted again when it was removed, and the copy another member still paid for was marked expired and would have been deleted a week later; two pledges made at once counted as one. Migration 88 recounted the stored rows.
 
 #### RemovePledge
 
 Removes pledge in transaction:
 1. Deletes pledge, creates tx_log (`OpTypeClaim`, positive balance)
-2. Updates `resource.funded_vp` (min 0)
+2. Recounts `resource.funded_vp`; an unfunded pledge had left it already
 3. If underfunded → marks resource expired and unfunded
 
 #### GetOrCreateResource
@@ -451,8 +454,9 @@ Constructor `NewApi` returns `nil` if `VAULT_SERVICE_HOST` is empty.
 | 27 | create_resource | Creates `resource` table |
 | 28 | create_tx_log | Creates `tx_log` table |
 | 29 | alter_user_vp_total_nullable | Makes `user_vp.total` nullable |
+| 88 | recount_funded_vp | Counts `funded_vp` from the funded pledges; takes the expired mark off a resource they cover |
 
-All include `update_updated_at` triggers. Down migrations drop tables or revert alterations.
+All but 88 include `update_updated_at` triggers. Down migrations drop tables or revert alterations; 88's does nothing.
 
 
 ## Transfer status as the user sees it

@@ -69,17 +69,30 @@ func CreateResource(ctx context.Context, db *pg.DB, resourceID string, requiredV
 	return resource, nil
 }
 
-// UpdateResourceFundedVP updates the funded VP amount for a resource
-func UpdateResourceFundedVP(ctx context.Context, db pg.DBI, resourceID string, fundedVP float64) error {
-	_, err := db.Model(&Resource{}).
-		Context(ctx).
-		Set("funded_vp = ?", fundedVP).
-		Where("resource_id = ?", resourceID).
-		Update()
+// RecountResourceFundedVP sets a resource's funded_vp to the sum of its funded
+// pledges and says whether that covers required_vp. Every change of a pledge
+// calls it, in the same transaction and after the change. It counts and never
+// adds or subtracts: a pledge that had lost its points was subtracted again
+// when it was removed, and that expired a copy another member paid for.
+//
+// The row is locked by a statement of its own, so that the count sees what the
+// transactions it waited for have committed. NO KEY, as a pledge just inserted
+// holds a key-share lock on the row through its foreign key: with a plain FOR
+// UPDATE two such transactions would wait for each other.
+func RecountResourceFundedVP(ctx context.Context, tx *pg.Tx, resourceID string) (fundedVP float64, covered bool, err error) {
+	_, err = tx.ExecOneContext(ctx, `SELECT 1 FROM vault.resource WHERE resource_id = ? FOR NO KEY UPDATE`, resourceID)
 	if err != nil {
-		return errors.Wrap(err, "failed to update resource funded VP")
+		return 0, false, errors.Wrap(err, "failed to lock resource")
 	}
-	return nil
+	_, err = tx.QueryOneContext(ctx, pg.Scan(&fundedVP, &covered), `
+		UPDATE vault.resource
+		SET funded_vp = (SELECT coalesce(sum(amount), 0) FROM vault.pledge WHERE resource_id = ?0 AND funded)
+		WHERE resource_id = ?0
+		RETURNING funded_vp, funded_vp >= required_vp`, resourceID)
+	if err != nil {
+		return 0, false, errors.Wrap(err, "failed to recount resource funded VP")
+	}
+	return fundedVP, covered, nil
 }
 
 // MarkResourceVaulted marks a resource as vaulted

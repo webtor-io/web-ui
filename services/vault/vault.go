@@ -424,7 +424,7 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 
 	// Execute in transaction
 	var result *vaultModels.Pledge
-	var vaultPutDone bool // tracks whether PUT was sent to vault API inside the tx
+	var started bool // this pledge started the transfer: a rollback takes it back
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		// Holds the user's points row until the commit.
 		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
@@ -461,26 +461,24 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 			return errors.Wrap(err, "failed to create fund log")
 		}
 
-		// Update resource: increase funded_vp by pledge amount
-		newFundedVP := resource.FundedVP + resource.RequiredVP
-		err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+		_, covered, err := vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 		if err != nil {
-			return errors.Wrap(err, "failed to update resource funded VP")
+			return err
 		}
 
 		// If funded_vp >= required_vp, mark resource as funded and unexpired
-		if newFundedVP >= resource.RequiredVP {
+		if covered {
 			err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
 			if err != nil {
 				return errors.Wrap(err, "failed to mark resource as unexpired and funded")
 			}
 
 			// Put to Vault API when resource transitions to Funded state
-			vaulted, err := s.putResourceToVaultAPI(ctx, tx, resource)
+			var vaulted bool
+			vaulted, started, err = s.putResourceToVaultAPI(ctx, tx, resource)
 			if err != nil {
 				return errors.Wrap(err, "failed to sync resource with vault api")
 			}
-			vaultPutDone = true
 			if vaulted {
 				err := vaultModels.UpdateResourceVaulted(ctx, tx, resource.ResourceID)
 				if err != nil {
@@ -494,8 +492,9 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	})
 
 	if err != nil {
-		// Transaction rolled back — if we already sent PUT to vault, clean up
-		if vaultPutDone && s.vaultApi != nil {
+		// Transaction rolled back: the transfer it started goes. One that was
+		// there before is somebody else's, and so is the copy.
+		if started {
 			if _, delErr := s.vaultApi.DeleteResource(ctx, resource.ResourceID); delErr != nil {
 				log.WithError(delErr).WithField("resource_id", resource.ResourceID).
 					Error("failed to delete orphaned resource from vault after tx rollback")
@@ -877,18 +876,13 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) er
 			return errors.Wrap(err, "failed to create claim log")
 		}
 
-		// Update resource: decrease funded_vp by pledge amount
-		newFundedVP := resource.FundedVP - pledge.Amount
-		if newFundedVP < 0 {
-			newFundedVP = 0
-		}
-		err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+		_, covered, err := vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 		if err != nil {
-			return errors.Wrap(err, "failed to update resource funded VP")
+			return err
 		}
 
 		// If funded_vp < required_vp, mark resource as expired and unfunded
-		if newFundedVP < resource.RequiredVP {
+		if !covered {
 			// Mark as expired
 			err = vaultModels.MarkResourceExpiredAndUnfunded(ctx, tx, resource.ResourceID)
 			if err != nil {
@@ -915,18 +909,15 @@ func (s *Vault) defundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels
 		return errors.Wrap(err, "failed to update pledge funded status")
 	}
 
-	// 2. Decrease resource funded_vp by pledge amount
-	newFundedVP := resource.FundedVP - pledge.Amount
-	err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+	// 2. Recount the resource's funded_vp without it
+	var covered bool
+	resource.FundedVP, covered, err = vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 	if err != nil {
-		return errors.Wrap(err, "failed to adjust resource funded VP")
+		return err
 	}
 
-	// Update local resource state
-	resource.FundedVP -= pledge.Amount
-
 	// 3. If funded_vp < required_vp and expired = false, mark as expired
-	if resource.FundedVP < resource.RequiredVP && !resource.Expired {
+	if !covered && !resource.Expired {
 		err = vaultModels.MarkResourceExpiredAndUnfunded(ctx, tx, resource.ResourceID)
 		if err != nil {
 			return errors.Wrap(err, "failed to mark resource as expired and unfunded")
@@ -938,44 +929,47 @@ func (s *Vault) defundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels
 	return nil
 }
 
-// putResourceToVaultAPI checks and syncs resource status with Vault API
-func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *vaultModels.Resource) (bool, error) {
+// putResourceToVaultAPI checks and syncs resource status with Vault API:
+// vaulted says the Vault holds the whole copy, started that this call queued
+// the transfer. A copy on its way out is no copy: a PUT queues it again.
+func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *vaultModels.Resource) (vaulted, started bool, err error) {
 	// Skip if Vault API is not configured
 	if s.vaultApi == nil {
-		return false, nil
+		return false, false, nil
 	}
 
 	// Get resource status from Vault API
 	vaultResource, err := s.vaultApi.GetResource(ctx, resource.ResourceID)
 	if err != nil {
-		return false, errors.Wrap(err, "failed to get resource from vault api")
+		return false, false, errors.Wrap(err, "failed to get resource from vault api")
 	}
 
 	// If resource exists in Vault and has StatusCompleted, mark as vaulted
 	if vaultResource != nil && vaultResource.Status == StatusCompleted {
-		return true, nil
+		return true, false, nil
 	}
 
-	// If resource doesn't exist in Vault, add it via PUT
-	if vaultResource == nil {
+	// If resource doesn't exist in Vault, or is being deleted, add it via PUT
+	if vaultResource == nil || vaultResource.Status >= StatusQueuedForDeletion {
 		var uids []string
 		r, err := s.api.LookupResource(ctx, api.InternalClaims(), resource.ResourceID)
 		if err != nil {
-			return false, errors.Wrap(err, "failed to look up resource")
+			return false, false, errors.Wrap(err, "failed to look up resource")
 		}
 		if r != nil && r.Private {
 			// The tx sees the new pledge: the worker's first run has a uid.
 			if uids, err = s.pledgerUIDs(ctx, tx, resource.ResourceID, uuid.Nil); err != nil {
-				return false, err
+				return false, false, err
 			}
 		}
 		_, err = s.vaultApi.PutResource(ctx, resource.ResourceID, uids)
 		if err != nil {
-			return false, errors.Wrap(err, "failed to put resource to vault api")
+			return false, false, errors.Wrap(err, "failed to put resource to vault api")
 		}
+		return false, true, nil
 	}
 
-	return false, nil
+	return false, false, nil
 }
 
 // fundPledge adds funding to a pledge and updates the resource accordingly
@@ -986,18 +980,15 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 		return errors.Wrap(err, "failed to update pledge funded status")
 	}
 
-	// 2. Increase resource funded_vp by pledge amount
-	newFundedVP := resource.FundedVP + pledge.Amount
-	err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+	// 2. Recount the resource's funded_vp with it
+	var covered bool
+	resource.FundedVP, covered, err = vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 	if err != nil {
-		return errors.Wrap(err, "failed to adjust resource funded VP")
+		return err
 	}
 
-	// Update local resource state
-	resource.FundedVP += pledge.Amount
-
 	// 3. If funded_vp >= required_vp and expired = true, mark as unexpired and funded
-	if resource.FundedVP >= resource.RequiredVP && resource.Expired {
+	if covered && resource.Expired {
 		err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
 		if err != nil {
 			return errors.Wrap(err, "failed to mark resource as unexpired")
