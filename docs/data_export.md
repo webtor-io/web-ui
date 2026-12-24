@@ -48,7 +48,8 @@ breaks consumers.
   "user_subtitles": [...],
   "access_tokens": [...],
   "private_trackers": [...],
-  "vault": { ... } | omitted
+  "vault": { ... } | omitted,
+  "rewards": [...]
 }
 ```
 
@@ -86,6 +87,7 @@ omitted entirely when the user has never used the feature.
 | `vault.balance`       | `vault.GetUserVP`                                                  |
 | `vault.pledges`       | `vault.GetUserPledges`                                             |
 | `vault.transactions`  | `vault.ListUserTxLogs`                                             |
+| `rewards`             | `models.GetUserRewards` (migration 88): the paid features the account used free for a few days, `{kind, resource_id?, started_at, ends_at?, email_norm, nx_bucket?}`, by kind, the finished included. No `ends_at` means its days do not run yet; `email_norm` is the address the "once per address" rule compares; `nx_bucket` is the next-steps bucket of the browser that started it (docs/analytics.md, "Next-steps control group") |
 
 ## Credentials
 
