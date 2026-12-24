@@ -7,27 +7,27 @@ import { libraryAddOffered, librarySaved } from './libraryAdd.js';
 import { notePress } from './stickyStatus.js';
 
 // The card as templates/partials/next_step/download.html renders it: a guest's
-// save card has a second step behind it, the control group's marker is empty.
+// save is a link to the sign-in, the control group's marker is empty.
 const block = (step, arm, body = '', attrs = '') => `<div data-step="${step}" data-umami-impression="next-step-shown" data-umami-impression-step="${step}"
     data-umami-impression-surface="download" data-umami-impression-arm="${arm}" data-impression-scope="visit"${attrs}>${body}</div>`;
 const dismiss = '<button type="button" data-hint-dismiss>No</button>';
 const addForm = '<form method="post" action="/en/lib/add" data-async-target="#library-button" data-failed="It failed"><button type="submit">Add to library</button></form>';
+const signIn = '<a href="/login" data-save-at-sign-in="1">Add to library</a>';
 function markup(main, guest, arm) {
     if (arm === 'control') return `<div id="next-step-download" hidden>${block(main, arm)}</div>`;
-    const second = main === 'save' && guest
-        ? block('sign-in', arm, `<h2>Saved. Everywhere?</h2><a href="/login">Sign in</a>${dismiss}`, ' data-dismiss-key="next-step-download-sign-in-dismissed" hidden') : '';
+    const save = guest ? signIn : addForm;
     return `<p class="sr-only" role="status" data-next-step-announce></p>
         <div id="next-step-download" data-hint="next-step" data-dismiss-key="next-step-download-${main}-dismissed" hidden>
-            ${block(main, arm, `<h2>The ${main} step</h2>${main === 'save' ? addForm : ''}${dismiss}`)}${second}
+            ${block(main, arm, `<h2>The ${main} step</h2>${main === 'save' ? save : ''}${dismiss}`)}
         </div>`;
 }
 const libraryForm = (path) => (path ? `<form method="post" action="${path}" data-async-target="#library-button"></form>` : '');
 
 // The resource page with the script started on its card. lib: the action of the
-// library button's form, none for a button that is a link or was emptied.
-function page(t, { main = 'save', guest = true, arm = 'treatment', lib = '/en/lib/add', dismissed = [], blocked = false } = {}) {
+// library button's form, none for the control group's link or an emptied button.
+function page(t, { main = 'save', guest = false, arm = 'treatment', lib = '/en/lib/add', dismissed = [], blocked = false } = {}) {
     const win = new JSDOM(`<!doctype html><main id="main">
-        <div id="library-button">${libraryForm(lib)}</div>
+        <div id="library-button">${guest ? signIn : libraryForm(lib)}</div>
         ${markup(main, guest, arm)}
         <div id="file"><button id="opener">Download</button><dialog><div id="log"></div></dialog></div>
     </main>`, { url: 'https://webtor.example/en/page' }).window;
@@ -123,27 +123,27 @@ test('no save card for a torrent already in the library', (t) => {
     assert.deepEqual(none.visible(), []);
 });
 
-test('a sign-in or Stremio card does not wait for the library button', (t) => {
-    for (const [main, guest] of [['sign-in', true], ['stremio', false]]) {
-        const p = page(t, { main, guest, lib: '' });
-        p.download();
-        assert.deepEqual(p.visible(), [main]);
-        // Nor does it end with a save: in the library since before the download.
-        p.library('/en/lib/remove');
-        assert.deepEqual(p.visible(), [main]);
-        assert.deepEqual(p.calls, [shown(main)]);
-    }
+test('a Stremio card does not wait for the library button', (t) => {
+    const p = page(t, { main: 'stremio', lib: '' });
+    p.download();
+    assert.deepEqual(p.visible(), ['stremio']);
+    // Nor does it end with a save: in the library since before the download.
+    p.library('/en/lib/remove');
+    assert.deepEqual(p.visible(), ['stremio']);
+    assert.deepEqual(p.calls, [shown('stremio')]);
 });
 
-test('no "Saved" over a torrent that was taken out of the library since', (t) => {
-    const p = page(t, { main: 'sign-in', lib: '/en/lib/remove' });
-    p.library('/en/lib/add');
+// lib/saveAtSignIn.js does the saving, once the person is back.
+test('without an account the save step leads to the sign-in', (t) => {
+    const p = page(t, { guest: true });
     p.download();
+    assert.deepEqual(p.visible(), ['save']);
+    assert.equal(p.step('save').querySelector('form'), null, 'fixture');
+    p.async(); // the button drawn again, still a link
+    assert.deepEqual(p.visible(), ['save']);
+    assert.deepEqual([p.calls, p.errors, p.thrown], [[shown('save')], [], []], 'no save, and none that failed');
+    p.press('save');
     assert.deepEqual(p.visible(), []);
-    assert.deepEqual(p.calls, []);
-    p.library('/en/lib/remove');
-    p.download();
-    assert.deepEqual(p.visible(), ['sign-in'], 'saved again: true again');
 });
 
 test('a dismissed card does not come back', (t) => {
@@ -152,24 +152,21 @@ test('a dismissed card does not come back', (t) => {
     assert.deepEqual(p.visible(), []);
     assert.deepEqual(p.calls, []);
     // The key is the step's: closing one step says nothing of another.
-    const other = page(t, { main: 'stremio', guest: false, dismissed: ['next-step-download-save-dismissed'] });
+    const other = page(t, { main: 'stremio', dismissed: ['next-step-download-save-dismissed'] });
     other.download();
     assert.deepEqual(other.visible(), ['stremio']);
 });
 
-test('saving moves a guest to the sign-in step, and counts the save', (t) => {
+test('saving closes the card, and counts the save', (t) => {
     const p = page(t);
     p.download();
     p.async('file');
     assert.deepEqual(p.visible(), ['save'], 'another part of the page was redrawn');
     p.library('/en/lib/remove');
-    assert.deepEqual(p.visible(), ['sign-in']);
-    const all = [shown('save'), DONE, shown('sign-in')];
-    assert.deepEqual(p.calls, all);
+    assert.deepEqual(p.visible(), []);
     // Nav and title come with the same answer, each with an event of its own.
     p.async();
-    assert.deepEqual(p.visible(), ['sign-in']);
-    assert.deepEqual(p.calls, all);
+    assert.deepEqual(p.calls, [shown('save'), DONE]);
 });
 
 test('a save that failed leaves the card on the save step', (t) => {
@@ -183,32 +180,30 @@ test('a save that failed leaves the card on the save step', (t) => {
     assert.deepEqual(p.visible(), ['save']);
     assert.deepEqual(p.calls, [shown('save')], 'no save counted');
     p.library('/en/lib/remove');
-    assert.deepEqual(p.visible(), ['sign-in'], 'the next try went through');
-    assert.deepEqual(p.calls.at(-2), DONE);
+    assert.deepEqual(p.visible(), [], 'the next try went through');
+    assert.deepEqual(p.calls.at(-1), DONE);
 });
 
 test('a save that failed is said, by the page\'s toast', (t) => {
-    for (const guest of [true, false]) {
-        const p = page(t, { guest });
-        p.library('');
-        assert.deepEqual(p.errors, [], 'no card yet: the page\'s own button');
-        p.library('/en/lib/add');
-        p.download();
-        p.async('file');
-        assert.deepEqual(p.errors, [], 'another part of the page was redrawn');
-        p.library('');
-        p.library('/en/lib/add');
-        assert.deepEqual(p.errors, ['It failed', 'It failed'], 'each try');
-        p.library('/en/lib/remove');
-        p.async('file');
-        p.library('/en/lib/add');
-        assert.equal(p.errors.length, 2, 'saved, then taken out of the library: neither failed');
-    }
+    const p = page(t);
+    p.library('');
+    assert.deepEqual(p.errors, [], 'no card yet: the page\'s own button');
+    p.library('/en/lib/add');
+    p.download();
+    p.async('file');
+    assert.deepEqual(p.errors, [], 'another part of the page was redrawn');
+    p.library('');
+    p.library('/en/lib/add');
+    assert.deepEqual(p.errors, ['It failed', 'It failed'], 'each try');
+    p.library('/en/lib/remove');
+    p.async('file');
+    p.library('/en/lib/add');
+    assert.equal(p.errors.length, 2, 'saved, then taken out of the library: neither failed');
     const closed = page(t);
     closed.download();
     closed.press('save');
     closed.library('');
-    const other = page(t, { main: 'stremio', guest: false });
+    const other = page(t, { main: 'stremio' });
     other.download();
     other.library('');
     const control = page(t, { arm: 'control' });
@@ -217,78 +212,30 @@ test('a save that failed is said, by the page\'s toast', (t) => {
     assert.deepEqual([closed, other, control].map((p) => p.errors), [[], [], []]);
 });
 
-test('saving closes the card of a signed-in visitor, or of a guest who said Later', (t) => {
-    for (const opts of [{ guest: false }, { dismissed: ['next-step-download-sign-in-dismissed'] }]) {
-        const p = page(t, opts);
+test('Not now closes for good', (t) => {
+    for (const [main, key] of [['save', 'next-step-download-save-dismissed'], ['stremio', 'next-step-download-stremio-dismissed']]) {
+        const p = page(t, { main });
         p.download();
-        assert.deepEqual(p.visible(), ['save']);
-        p.library('/en/lib/remove');
+        p.press(main);
         assert.deepEqual(p.visible(), []);
-        assert.deepEqual(p.calls, [shown('save'), DONE]);
+        assert.ok(Number(p.storage.localStorage.getItem(key)) > 0);
+        p.download();
+        assert.deepEqual(p.visible(), []);
     }
 });
 
-test('a save closes a card that was refused in another tab meanwhile', (t) => {
-    const p = page(t);
-    p.download();
-    p.win.localStorage.setItem('next-step-download-save-dismissed', '1');
-    p.library('/en/lib/remove');
-    assert.deepEqual(p.visible(), [], 'no second step in sight and uncounted');
-    assert.deepEqual(p.calls, [shown('save'), DONE]);
-});
-
-test('the focus of the pressed button goes on to the sign-in link', (t) => {
-    const p = page(t);
-    p.download();
-    const link = p.step('sign-in').querySelector('a');
-    const opts = [];
-    link.focus = (o) => { opts.push(o); p.win.HTMLElement.prototype.focus.call(link, o); };
-    p.step('save').querySelector('button[type="submit"]').focus();
-    p.library('/en/lib/remove');
-    assert.equal(p.doc.activeElement, link);
-    assert.deepEqual(opts, [{ preventScroll: true }]);
-});
-
-test('Not now and Later close for good', (t) => {
-    const p = page(t);
-    p.download();
-    p.press('save');
-    assert.deepEqual(p.visible(), []);
-    assert.ok(Number(p.storage.localStorage.getItem('next-step-download-save-dismissed')) > 0);
-    p.download();
-    assert.deepEqual(p.visible(), []);
-
-    const later = page(t);
-    later.download();
-    later.library('/en/lib/remove');
-    later.press('sign-in');
-    assert.deepEqual(later.visible(), []);
-    assert.ok(Number(later.storage.localStorage.getItem('next-step-download-sign-in-dismissed')) > 0);
-    assert.equal(later.storage.localStorage.getItem('next-step-download-save-dismissed'), null, 'the save step was not refused');
-
-    // A main step has no key of its own: the card's is the nearest.
-    const main = page(t, { main: 'sign-in', lib: '/en/lib/remove' });
-    main.download();
-    assert.deepEqual(main.visible(), ['sign-in']);
-    main.press('sign-in');
-    assert.deepEqual(main.visible(), []);
-    main.download();
-    assert.deepEqual(main.visible(), []);
-});
-
-test('shown again in one page load, the card starts from its first step', (t) => {
+test('shown again in one page load: counted once, a second save is a save', (t) => {
     const p = page(t);
     p.download();
     p.library('/en/lib/remove');
-    p.press('sign-in');
     // Taken out of the library with the page's button, downloaded again.
     p.library('/en/lib/add');
     p.download();
     assert.deepEqual(p.visible(), ['save']);
-    assert.deepEqual(p.calls, [shown('save'), DONE, shown('sign-in')], 'the same steps are not counted twice in a visit');
+    assert.deepEqual(p.calls, [shown('save'), DONE]);
     p.library('/en/lib/remove');
-    assert.deepEqual(p.visible(), [], 'they have said Later');
-    assert.deepEqual(p.calls.slice(3), [DONE], 'a second save is a save');
+    assert.deepEqual(p.visible(), []);
+    assert.deepEqual(p.calls, [shown('save'), DONE, DONE]);
 });
 
 test('blocked storage and no analytics: the card works, and closes', (t) => {
@@ -296,10 +243,12 @@ test('blocked storage and no analytics: the card works, and closes', (t) => {
     delete p.win.umami;
     p.download();
     assert.deepEqual(p.visible(), ['save']);
-    p.library('/en/lib/remove');
-    assert.deepEqual(p.visible(), ['sign-in']);
-    p.press('sign-in');
+    p.press('save');
     assert.deepEqual(p.visible(), []);
+    p.download();
+    p.library('/en/lib/remove');
+    assert.deepEqual(p.visible(), []);
+    assert.deepEqual(p.thrown, []);
 });
 
 test('a card that lands above the screen is brought into view', (t) => {
@@ -319,22 +268,7 @@ test('a card that lands above the screen is brought into view', (t) => {
     }
 });
 
-test('the second step is brought into view: it is taller than the first', (t) => {
-    const p = page(t);
-    p.win.innerHeight = 740;
-    p.card.getBoundingClientRect = () => ({ top: 500, bottom: 700, height: 200 });
-    p.download();
-    // The person scrolls to the card, then presses in it.
-    p.win.dispatchEvent(new p.win.Event('wheel'));
-    p.step('save').querySelector('form').dispatchEvent(new p.win.MouseEvent('click', { bubbles: true }));
-    p.card.getBoundingClientRect = () => ({ top: 528, bottom: 761, height: 233 });
-    p.library('/en/lib/remove');
-    assert.deepEqual(p.visible(), ['sign-in']);
-    assert.equal(p.scrolls.length, 1);
-    assert.ok(p.scrolls[0].top > 0, 'down, to its buttons');
-});
-
-test('a screen reader hears each step, once the dialog has had time to close', (t) => {
+test('a screen reader hears the step, once the dialog has had time to close', (t) => {
     const p = page(t);
     p.doc.getElementById('opener').focus();
     p.download();
@@ -342,9 +276,6 @@ test('a screen reader hears each step, once the dialog has had time to close', (
     p.tick();
     assert.equal(p.said(), 'The save step');
     p.library('/en/lib/remove');
-    p.tick();
-    assert.equal(p.said(), 'Saved. Everywhere?');
-    p.press('sign-in');
     assert.equal(p.said(), '', 'nothing left behind by a closed card');
     assert.equal(p.doc.activeElement.id, 'opener', 'the focus stays');
 
@@ -410,16 +341,22 @@ test('teardown stops listening', (t) => {
     assert.equal(up.storage.localStorage.length, 0);
 });
 
-// The watch step in front of the main one, and the file card of a video with
-// its Watch button. pick: another file is picked, which redraws #file.
-function videoPage(t, { action = '/en/stream-video', log = '', busy = false, ...opts } = {}) {
+// The watch step in front of the main one, with the question that putting it off
+// leads to, and the file card of a video with its Watch button. tv: false where
+// Stremio is set up. pick: another file is picked, which redraws #file.
+const answers = ['tv', 'device', 'here', 'own'].map((a) => `<button type="button" data-next-step-answer="${a}">${a}</button>`).join('');
+const key = (step) => ` data-dismiss-key="next-step-download-${step}-dismissed"`;
+const question = (arm, tv) => block('where', arm, `<h2>Where?</h2>${answers}${dismiss}`, `${key('where')} hidden`)
+    + (tv ? block('tv', arm, `<h2>On a TV</h2><a href="/en/profile#stremio">How</a>${dismiss}`, `${key('tv')} hidden`) : '')
+    + `<div data-step="bye"${key('bye')} hidden><h2>Enjoy</h2></div>`;
+function videoPage(t, { action = '/en/stream-video', log = '', busy = false, tv = true, ...opts } = {}) {
     const p = page(t, opts);
     p.stop();
-    const control = opts.arm === 'control';
-    p.card.insertAdjacentHTML('afterbegin', block('watch', opts.arm ?? 'treatment',
-        control ? '' : `<h2>Watch meanwhile</h2><button type="button" data-next-step-watch>Watch</button>${dismiss}`,
-        control ? '' : ' data-dismiss-key="next-step-download-watch-dismissed"'));
-    if (opts.noMain) p.step('save').remove();
+    const arm = opts.arm ?? 'treatment';
+    p.card.insertAdjacentHTML('afterbegin', arm === 'control' ? block('watch', arm)
+        : block('watch', arm, `<h2>Watch meanwhile</h2><button type="button" data-next-step-watch>Watch</button>${dismiss}`, key('watch')) + question(arm, tv));
+    if (arm !== 'control') p.card.insertAdjacentHTML('beforeend', '<div data-next-step-quiet><a href="/en/profile">Quiet</a></div>');
+    if (opts.noMain) p.step(opts.main ?? 'save').remove();
     const pressed = [];
     const pick = (id) => {
         p.doc.getElementById('file').innerHTML = `
@@ -433,7 +370,10 @@ function videoPage(t, { action = '/en/stream-video', log = '', busy = false, ...
     pick('one');
     p.stop = initNextStep(p.card);
     const link = (sel) => p.doc.querySelector(`${sel} a`).click();
-    return { ...p, pressed, pick, file: () => link('[id^="download-modal-"]'), archive: () => link('#download-progress') };
+    const answer = (a) => p.doc.querySelector(`[data-next-step-answer="${a}"]`).click();
+    // The video is put off: the question is up.
+    const later = () => { link('[id^="download-modal-"]'); p.press('watch'); };
+    return { ...p, pressed, pick, answer, later, file: () => link('[id^="download-modal-"]'), archive: () => link('#download-progress') };
 }
 
 test('a video that downloads is offered to watch, by the page\'s own button', (t) => {
@@ -477,14 +417,108 @@ test('the main step where there is nothing to watch, or it was tried', (t) => {
     p.file();
     assert.deepEqual(p.visible(), ['watch']);
     p.press('watch');
+    p.press('where');
     assert.deepEqual(p.visible(), []);
     assert.ok(Number(p.storage.localStorage.getItem('next-step-download-watch-dismissed')) > 0);
     p.file();
     assert.deepEqual(p.visible(), []);
 });
 
+test('later: asks where it will be watched, and the answer picks the next step', (t) => {
+    for (const [answer, step] of [['tv', 'tv'], ['device', 'save'], ['here', 'save']]) {
+        const p = videoPage(t);
+        p.later();
+        assert.deepEqual(p.visible(), ['where']);
+        assert.equal(p.doc.activeElement.dataset.nextStepAnswer, 'tv', 'the pressed button is gone, the focus is not');
+        assert.equal(p.card.querySelector('[data-next-step-quiet]').hidden, true, 'one question at a time');
+        p.tick();
+        assert.equal(p.said(), 'Where?');
+        p.answer(answer);
+        assert.deepEqual(p.visible(), [step], answer);
+        assert.ok(p.step(step).contains(p.doc.activeElement), answer);
+        assert.equal(p.card.querySelector('[data-next-step-quiet]').hidden, step !== 'save', answer);
+        assert.deepEqual(p.calls, [shown('watch'), shown('where'), shown(step)], answer);
+        p.tick();
+        assert.deepEqual(p.visible(), [step], 'only the last word goes by itself');
+        p.press(step);
+        assert.deepEqual([p.visible(), p.thrown], [[], []], answer);
+    }
+    // A save from there is a save.
+    const p = videoPage(t);
+    p.later();
+    p.answer('device');
+    p.library('/en/lib/remove');
+    assert.deepEqual([p.visible(), p.calls.at(-1)], [[], DONE]);
+});
+
+test('an answer that needs nothing from us: a word, and the card goes by itself', (t) => {
+    for (const [name, answer, opts] of [
+        ['their own player', 'own', {}],
+        ['in the library already', 'device', { lib: '/en/lib/remove' }],
+        ['the save was closed for good', 'here', { dismissed: ['next-step-download-save-dismissed'] }],
+        ['nothing to save, Stremio is offered', 'device', { main: 'stremio' }],
+        ['nothing to save, Stremio is set up', 'tv', { noMain: true, tv: false }],
+    ]) {
+        const p = videoPage(t, opts);
+        p.later();
+        p.answer(answer);
+        assert.deepEqual(p.visible(), ['bye'], name);
+        assert.deepEqual(p.calls, [shown('watch'), shown('where')], name);
+        p.tick();
+        assert.deepEqual([p.visible(), p.thrown], [[], []], name);
+    }
+    // Stremio is set up: what is saved is there, so the save is the answer.
+    const p = videoPage(t, { tv: false });
+    p.later();
+    p.answer('tv');
+    assert.deepEqual(p.visible(), ['save']);
+});
+
+test('the question comes once in a browser, and Close ends it', (t) => {
+    const p = videoPage(t);
+    p.later();
+    p.press('where');
+    assert.deepEqual(p.visible(), []);
+    p.pick('two');
+    p.file();
+    assert.deepEqual(p.visible(), ['save'], 'the main step, as after any refusal to watch');
+    const again = videoPage(t, { dismissed: ['next-step-download-watch-dismissed'] });
+    again.file();
+    assert.deepEqual(again.visible(), ['save']);
+    // Another file is picked: the question was about the one that is gone.
+    for (const answer of [null, 'tv', 'own']) {
+        const other = videoPage(t);
+        other.later();
+        if (answer) other.answer(answer);
+        other.pick('two');
+        assert.deepEqual(other.visible(), [], answer);
+    }
+    // Watch pressed on the page while the question is up: it is answered.
+    const own = videoPage(t);
+    own.later();
+    own.doc.querySelector('form.stream span').click();
+    assert.deepEqual([own.visible(), own.pressed], [[], ['one']]);
+    // Watch pressed at the last word, and a download after it: the new card is
+    // not closed by the old one's clock.
+    const word = videoPage(t);
+    word.later();
+    word.answer('own');
+    word.doc.querySelector('form.stream span').click();
+    word.archive();
+    assert.deepEqual(word.visible(), ['save']);
+    word.tick();
+    assert.deepEqual(word.visible(), ['save']);
+    // The page leaves with the last word up.
+    const left = videoPage(t);
+    left.later();
+    left.answer('own');
+    left.stop();
+    left.tick();
+    assert.deepEqual([left.visible(), left.thrown], [['bye'], []]);
+});
+
 test('a card with the watch step alone', (t) => {
-    const p = videoPage(t, { noMain: true, guest: false });
+    const p = videoPage(t, { noMain: true });
     p.archive();
     assert.deepEqual(p.visible(), []);
     p.file();
@@ -492,6 +526,7 @@ test('a card with the watch step alone', (t) => {
     p.library('/en/lib/remove');
     assert.deepEqual(p.visible(), ['watch']);
     p.press('watch');
+    p.press('where');
     p.file();
     assert.deepEqual(p.visible(), []);
     assert.deepEqual(p.thrown, []);

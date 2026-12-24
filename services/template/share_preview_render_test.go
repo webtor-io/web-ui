@@ -85,8 +85,7 @@ func shareHeadFor(t *testing.T, view string, data any, oneHint bool, arm string)
 	}
 	if _, err := tpl.Parse(`{{ define "title" }}Page{{ end }}{{ define "head_extra" }}{{ end }}` +
 		`{{ define "nav" }}{{ end }}{{ define "footer" }}{{ end }}{{ define "main" }}{{ end }}` +
-		`{{ define "open_instance_banner" }}{{ end }}{{ define "lang_suggest_banner" }}{{ end }}{{ define "sale_banner" }}{{ end }}` +
-		`{{ define "guest_library/merged" }}{{ end }}`); err != nil {
+		`{{ define "open_instance_banner" }}{{ end }}{{ define "lang_suggest_banner" }}{{ end }}{{ define "sale_banner" }}{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
 	if view != "" {

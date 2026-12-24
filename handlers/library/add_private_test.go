@@ -107,7 +107,7 @@ func TestAddButtonLink(t *testing.T) {
 		c.Request = c.Request.WithContext(ctx)
 		web.SetUserSettings(c, &models.UserSettings{UserID: userID})
 		c.Next()
-	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil, false)))
+	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil)))
 	r.POST("/lib/add", h.add)
 	for _, step := range []string{"1", ""} {
 		req := httptest.NewRequest(http.MethodPost, "/lib/add", strings.NewReader("resource_id="+id))

@@ -2709,20 +2709,6 @@
     "library.collections.err.edge": "Koleksiyon adı noktayla başlayamaz, nokta ya da boşlukla bitemez.",
     "library.collections.err.limit": "100 koleksiyonun var, bu en fazlası. Yenisini oluşturmak için birini sil.",
     "library.collections.err.taken": "Bu adda başka bir koleksiyon zaten var.",
-    "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent yalnızca bu tarayıcıda",
-        "other": "{{.Count}} torrent yalnızca bu tarayıcıda"
-    },
-    "guestLibrary.banner.text": "Giriş yapana kadar kütüphane bu tarayıcıda saklanır ve kaybolabilir: diğer cihazlarında yoktur ve tarayıcı verilerini temizlediğinde silinir. Giriş yap; kaldığın yerle birlikte hesabına taşınsın ve her cihazda açılsın.",
-    "guestLibrary.banner.compact": "Giriş yapana kadar bu kütüphane yalnızca bu tarayıcıda durur ve kaybolabilir.",
-    "guestLibrary.merged": {
-        "one": "Tamamlandı: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında.",
-        "other": "Tamamlandı: bu tarayıcıdaki {{.Count}} torrent, kaldığın yerle birlikte artık hesabında."
-    },
-    "guestLibrary.signInMoves": {
-        "one": "{{.Count}} torrent hesabına taşınacak",
-        "other": "{{.Count}} torrent hesabına taşınacak"
-    },
     "toast.addedToCollection": "Koleksiyona eklendi",
     "toast.removedFromCollection": "Koleksiyondan çıkarıldı",
     "gift.announce.weeks": {
@@ -2848,16 +2834,21 @@
     "sale.banner.dismiss": "Gizle",
     "nextStep.download.title": "Kütüphaneye kaydedilsin mi?",
     "nextStep.download.text": "Buraya tek tıkla dön: izlemeyi bitir, yeniden indir, başka bir cihazda aç.",
-    "nextStep.download.textGuest": "Buraya tek tıkla dön: izlemeyi bitir veya yeniden indir. Hesap gerekmez.",
     "nextStep.download.notNow": "Şimdi değil",
-    "nextStep.download.signInTitle": "Kaydedildi. Kütüphane her cihazda olsun",
-    "nextStep.download.signInText": "Şimdilik yalnızca bu tarayıcıda duruyor. Telefonda ve diğer cihazlarda açmak, izlemede kalınan yeri korumak için giriş yap.",
-    "nextStep.download.signIn": "Giriş yap",
-    "nextStep.download.later": "Daha sonra",
-    "nextStep.download.watchTitle": "İndirilirken izleyin",
-    "nextStep.download.watchText": "{{.Rate}} Mbps’ye varan tam hızda izlemeye başlayın. İndirme devam eder.",
-    "nextStep.download.watchTextPlain": "Hemen izlemeye başlayın. İndirme devam eder.",
+    "nextStep.download.watchTitle": "İndirilirken izle",
+    "nextStep.download.watchText": "{{.Rate}} Mbps’ye varan tam hızda izlemeye başla. İndirme devam eder.",
+    "nextStep.download.watchTextPlain": "Hemen izlemeye başla. İndirme devam eder.",
+    "nextStep.where.later": "Sonra izlerim",
+    "nextStep.where.title": "Peki nerede izleyeceksin?",
+    "nextStep.where.tv": "Televizyonda",
+    "nextStep.where.device": "Telefonda veya başka bir bilgisayarda",
+    "nextStep.where.here": "Burada, ama sonra",
+    "nextStep.where.own": "Kendi oynatıcımda",
+    "nextStep.where.tvTitle": "Televizyonda indirmene gerek yok",
+    "nextStep.where.tvText": "Webtor eklentisini Stremio'ya ekle, kütüphaneni televizyonda izle.",
+    "nextStep.where.tvPaid": "Ücretli plan gerekir.",
+    "nextStep.where.tvCta": "Nasıl kurulur",
+    "nextStep.where.bye": "Tamamdır, iyi seyirler!",
     "nextStep.videoEnd.text": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir.",
-    "nextStep.videoEnd.textGuest": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir. Hesap gerekmez.",
     "nextStep.videoEnd.replay": "Tekrar izle"
 }

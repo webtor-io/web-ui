@@ -10,7 +10,9 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM(`<!doctype html><body><div id="host"><script id="s"></script></div>
     <form class="stream-video" action="/stream-video" method="post">
         <input type="hidden" name="resource-id" value="r"><input type="hidden" name="item-id" value="ep2">
-    </form></body>`, { url: 'https://webtor.io/r?file=ep2.mkv#action=stream&decode-fallback=no_frames&decode-class=hevc10-2160' });
+    </form>
+    <div id="library-button"><form action="/lib/add"><input type="hidden" name="resource_id" value="r"><button type="submit">Add</button></form></div>
+    <a href="#" data-save-at-sign-in="other">Add</a></body>`, { url: 'https://webtor.io/r?file=ep2.mkv#action=stream&decode-fallback=no_frames&decode-class=hevc10-2160' });
 const w = dom.window;
 for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLFormElement', 'Event', 'CustomEvent', 'FormData', 'Node', 'MutationObserver', 'URLSearchParams']) {
     Object.defineProperty(globalThis, k, { value: k === 'window' ? w : w[k], configurable: true, writable: true });
@@ -34,6 +36,10 @@ test('a deep link with a fallback\'s reason restarts the file with why and witho
     installSubmitHook(w.document, w);
     const sent = [];
     const form = w.document.querySelector('form');
+    // The person left for the sign-in from this page's "Add to library".
+    w.localStorage.setItem('save-at-sign-in', JSON.stringify({ id: 'r', at: Date.now() }));
+    const saved = [];
+    w.document.querySelector('#library-button form').addEventListener('submit', (e) => { e.preventDefault(); saved.push(e.target.elements.resource_id.value); });
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         sent.push(Object.fromEntries(new w.FormData(form)));
@@ -45,4 +51,8 @@ test('a deep link with a fallback\'s reason restarts the file with why and witho
     assert.equal(sent[0]['decode-fallback'], 'no_frames');
     assert.equal(sent[0]['decode-class'], 'hevc10-2160');
     assert.equal(sent[0].decode, undefined);
+    // The page's own wiring of lib/saveAtSignIn.js, both ways.
+    assert.deepEqual([saved, w.localStorage.getItem('save-at-sign-in')], [['r'], null]);
+    w.document.querySelector('[data-save-at-sign-in]').click();
+    assert.equal(JSON.parse(w.localStorage.getItem('save-at-sign-in')).id, 'other');
 });

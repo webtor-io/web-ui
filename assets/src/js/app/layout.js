@@ -180,13 +180,6 @@ bindAsync({
             const s = document.getElementById('sale-strip');
             if (s) loadAsyncView(s, val);
         }
-        if (key === 'guestmerged') {
-            // "Your torrents moved into the account" (partials/guest_library/
-            // merged.html), outside #main too: there when this answer's
-            // request moved them, empty otherwise.
-            const g = document.getElementById('guest-library-merged');
-            if (g) loadAsyncView(g, val);
-        }
         if (key === 'lang') {
             if (val && document.documentElement.lang !== val) {
                 // Language changed via async nav. Sync <html lang> so the

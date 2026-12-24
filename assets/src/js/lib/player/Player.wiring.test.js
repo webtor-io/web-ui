@@ -7338,7 +7338,7 @@ for (const c of [
 // clip's end over the picture. The card is the Go-rendered one
 // (handlers/resource TestPlayerCardFixturesAreCurrent), the job's render --
 // the harness's #page -- in its log, #file around it, as on the page.
-const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user', 'film-guest', 'film-user', 'film-signin', 'episode-guest'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
+const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user', 'film-guest', 'film-user', 'episode-guest'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
 const cardPage = (markup) => `<div id="file">${markup}</div>`;
 function inCard(page, name) {
     const main = document.createElement('main');
@@ -7841,9 +7841,8 @@ test('player.css: the demo card -- a box of 190 px, no top bar over it, a finger
     assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
 });
 
-// The film's card is taller: a guest's is 172 px with a mouse, 157 px short.
-// Short on a phone, and in a low window, which narrows the player itself. The
-// demo's keeps its own floor (above).
+// The film's card is taller, and short on a phone and in a low window, which
+// narrows the player itself. The demo's keeps its own floor (above).
 test('player.css: the card at a film\'s end -- short on a phone and in a low window, a box it fits', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
     const SMALL = '@media (max-width: 600px), (max-height: 520px)';
@@ -7851,9 +7850,19 @@ test('player.css: the card at a film\'s end -- short on a phone and in a low win
     assert.equal((findRule(rules, box) || {})['min-height'], '242px');
     assert.equal((findRule(rules, box, [SMALL]) || {})['min-height'], '230px');
     assert.equal((findRule(rules, '.wt-page-card-text--more', [SMALL]) || {}).display, 'none');
-    assert.equal((findRule(rules, '.wt-page-card-text--note', [SMALL]) || {})['font-size'], '12px');
     const btn = findRule(rules, '.wt-page-card--end[data-step] .wt-resume-btn', [SMALL]) || {};
     assert.deepEqual([btn.padding, btn['font-size']], ['7px 14px', '13px'], 'the next card\'s compact button');
+});
+
+// One template for both places, each with its own way out.
+test('player.css: Not now is the corner card\'s, Watch again and the second paragraph the middle\'s', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const hidden = rules.filter((r) => r.decls.display === 'none').flatMap((r) => r.sel.split(',').map((x) => x.trim()));
+    for (const [sel, want] of [
+        ['.wt-page-card--end [data-demo-later]', true], ['.wt-page-card--end [data-demo-replay]', false],
+        ['.wt-page-card--credits [data-demo-replay]', true], ['.wt-page-card--credits [data-demo-later]', false],
+        ['.wt-page-card--credits .wt-page-card-text--more', true],
+    ]) assert.equal(hidden.includes(sel), want, sel);
 });
 
 // A card button's words wrap rather than run out of its card: in the audio
@@ -8353,7 +8362,7 @@ test('in iPhone fullscreen the slow start leaves it; a page without the card doe
 
 test('in iPhone fullscreen a card at the end leaves it; an end without one does not', async (t) => {
     t.after(() => destroyPlayer());
-    for (const [card, lib, want] of [['demo-guest', '', 1], ['plain', ADD, 0], ['film-guest', ADD, 1], ['film-guest', REMOVE, 0]]) {
+    for (const [card, lib, want] of [['demo-guest', '', 1], ['plain', ADD, 0], ['film-guest', SIGN_IN, 1], ['film-user', REMOVE, 0]]) {
         const p = await filmPlayer(card, lib);
         const fs = nativeFullscreen(p.video);
         await endsNow(p.video);
@@ -8370,9 +8379,12 @@ test('in iPhone fullscreen a card at the end leaves it; an end without one does 
 // (lib/nextStep.js).
 const ADD = '/en/lib/add';
 const REMOVE = '/en/lib/remove';
-const libraryForm = (action) => (action ? `<form method="post" action="${action}" data-async-target="#library-button"></form>` : '');
-// filmPlayer: a card of the page with a library button beside it, whose form
-// has this action; '' is a button that a failed save emptied.
+const SIGN_IN = 'sign-in';
+// The library button: a form with this action, a guest's link to the sign-in,
+// or '', a button that a failed save emptied.
+const libraryForm = (lib) => (lib === SIGN_IN ? '<a href="/login" data-save-at-sign-in="1">Add to library</a>'
+    : lib ? `<form method="post" action="${lib}" data-async-target="#library-button"></form>` : '');
+// filmPlayer: a card of the page with a library button beside it.
 const filmPlayer = (card, lib, prepare) => mountPlayer((page) => {
     page.video.setAttribute('controls', '');
     libraryButton(inCard(page, card), lib);
@@ -8404,12 +8416,12 @@ const SAVED = { step: 'save', surface: 'video-end', arm: 'treatment' };
 
 test('a film that ends: save to the library, inside the player', async (t) => {
     t.after(() => destroyPlayer());
-    for (const card of ['film-guest', 'film-user']) {
-        const p = await filmPlayer(card, ADD);
+    for (const [card, lib] of [['film-guest', SIGN_IN], ['film-user', ADD]]) {
+        const p = await filmPlayer(card, lib);
         await endsNow(p.video);
         assert.ok(endCard(p).closest('.wt-player-stage'), 'inside the player: in fullscreen too');
-        assert.deepEqual(actions(endCard(p)), ['save', 'replay'], card);
-        assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film', step: 'save' }]);
+        assert.deepEqual(actions(endCard(p)), ['save', 'replay', 'later'], card);
+        assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film', step: 'save', place: 'end' }]);
         assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
         destroyPlayer();
     }
@@ -8418,27 +8430,13 @@ test('a film that ends: save to the library, inside the player', async (t) => {
 test('no save card once the torrent is in the library, nor where the button was emptied', async (t) => {
     t.after(() => destroyPlayer());
     for (const lib of [REMOVE, '']) {
-        const p = await filmPlayer('film-guest', lib);
+        const p = await filmPlayer('film-user', lib);
         await endsNow(p.video);
         assert.equal(endCard(p), null, lib);
         assert.deepEqual(endShown(p), []);
         assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as without a card');
         destroyPlayer();
     }
-});
-
-test('a guest whose torrent is saved is asked to sign in, not one who took it out since', async (t) => {
-    t.after(() => destroyPlayer());
-    const p = await filmPlayer('film-signin', REMOVE);
-    await endsNow(p.video);
-    assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);
-    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film', step: 'sign-in' }]);
-    await answers(REMOVE);
-    assert.deepEqual(done(p), [], 'saved before the card: not its save');
-    p.video.dispatchEvent(new dom.window.Event('play'));
-    await answers(ADD);
-    await endsNow(p.video);
-    assert.equal(endCard(p), null, 'its "Saved" is not true any more');
 });
 
 // Control, the switch off, a member with nothing to offer: no template.
@@ -8458,25 +8456,26 @@ test('a film without a card ends as it did', async (t) => {
 // one of the episode before it.
 test('the last episode under the card of the one before it: the card, by the player\'s own next file', async (t) => {
     t.after(() => destroyPlayer());
-    const p = await filmPlayer('episode-guest', ADD);
+    const p = await filmPlayer('episode-guest', SIGN_IN);
     await endsNow(p.video);
-    assert.deepEqual(actions(endCard(p)), ['save', 'replay']);
-    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'episode', step: 'save' }]);
+    assert.deepEqual(actions(endCard(p)), ['save', 'replay', 'later']);
+    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'episode', step: 'save', place: 'end' }]);
 });
 
 // A pack of several shows can read as a film (GetData.EndKind): the player's
 // next file wins. Autoplay off, or the next file's loading alone would keep the
 // card away.
-test('an episode with a next file gets no card; a demo\'s is as it was', async (t) => {
+test('at the end of an episode with a next file the save is in the next card; a demo\'s card is as it was', async (t) => {
     t.after(() => window.localStorage.removeItem('wt-player-prefs'));
-    for (const [card, lib, want] of [['episode-guest', ADD, false], ['film-guest', ADD, false], ['film-signin', REMOVE, false], ['demo-guest', ADD, true]]) {
+    for (const [card, lib, want] of [['episode-guest', SIGN_IN, false], ['film-user', ADD, false], ['demo-guest', ADD, true]]) {
         window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
         const { p, streams } = await mountWithNext(t, (page) => libraryButton(inCard(page, card), lib));
         await endsNow(p.video);
         assert.equal(streams.length, 0, 'fixture: nothing loads');
         assert.ok(p.container.querySelector('.wt-next-card'), 'fixture: the next file is offered');
         assert.equal(!!endCard(p), want, card);
-        assert.equal(endShown(p).length, want ? 1 : 0, card);
+        assert.equal(!!saveChip(p), !want, card);
+        assert.deepEqual(endShown(p).map((e) => e.data.place), [want ? undefined : 'next'], card);
         destroyPlayer();
     }
 });
@@ -8484,7 +8483,7 @@ test('an episode with a next file gets no card; a demo\'s is as it was', async (
 // A demo's clip that breaks off: as before, whatever its place.
 test('no card for a film whose stream broke off; its real end has one', async (t) => {
     t.after(() => destroyPlayer());
-    for (const [card, lib] of [['film-guest', ADD], ['film-signin', REMOVE], ['demo-guest', ADD]]) {
+    for (const [card, lib] of [['film-user', ADD], ['demo-guest', ADD]]) {
         const p = await filmPlayer(card, lib, (page) => { page.video.dataset.duration = '45'; });
         p.video.currentTime = 14;
         await endsNow(p.video);
@@ -8496,49 +8495,33 @@ test('no card for a film whose stream broke off; its real end has one', async (t
     }
 });
 
-test('saved, by whichever button: a guest is asked to sign in, a member is done', async (t) => {
+test('saved, by whichever button: the card goes, the save is counted once', async (t) => {
     window._nxArm = 'treatment';
     t.after(() => { destroyPlayer(); delete window._nxArm; });
-    const p = await filmPlayer('film-guest', ADD);
+    const p = await filmPlayer('film-user', ADD);
     await endsNow(p.video);
     await answers(REMOVE);
-    assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);
-    const shown = [{ kind: 'film', step: 'save' }, { kind: 'film', step: 'sign-in' }];
-    assert.deepEqual(endShown(p).map((e) => e.data), shown, 'the next step is counted as shown');
+    assert.equal(endCard(p), null);
     assert.deepEqual(done(p), [SAVED], 'one answer, several events: one save');
+    assert.equal(p.video.paused, true);
     await answers(ADD);
-    assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay'], 'up already: left alone');
     await answers(REMOVE);
     assert.deepEqual(done(p), [SAVED], 'once per card');
-    assert.equal(endShown(p).length, 2);
-    destroyPlayer();
-    // Watch again pressed before the answer: it finds no card to move on.
-    const again = await filmPlayer('film-guest', ADD);
-    await endsNow(again.video);
-    again.video.dispatchEvent(new window.Event('play'));
-    await answers(REMOVE);
-    assert.equal(endCard(again), null, 'not over the film that plays');
+    assert.equal(endShown(p).length, 1);
     destroyPlayer();
     // The answer after the card has gone, as it does over a network.
-    const late = await filmPlayer('film-guest', ADD);
+    const late = await filmPlayer('film-user', ADD);
     await endsNow(late.video);
     late.video.dispatchEvent(new window.Event('play'));
     await settle();
     await answers(REMOVE);
     assert.deepEqual(done(late), [], 'no card to count it for');
-    destroyPlayer();
-    const member = await filmPlayer('film-user', ADD);
-    await endsNow(member.video);
-    await answers(REMOVE);
-    assert.equal(endCard(member), null);
-    assert.deepEqual(done(member), [SAVED]);
-    assert.equal(member.video.paused, true);
 });
 
 test('a save that failed leaves the card, and its button, as they were', async (t) => {
     window._nxArm = 'treatment';
     t.after(() => { destroyPlayer(); delete window._nxArm; });
-    const p = await filmPlayer('film-guest', ADD);
+    const p = await filmPlayer('film-user', ADD);
     await endsNow(p.video);
     const button = endCard(p).querySelector('button[type="submit"]');
     for (const lib of ['', ADD]) { // a bare error empties the library button, a redirect draws it anew
@@ -8547,7 +8530,7 @@ test('a save that failed leaves the card, and its button, as they were', async (
         assert.deepEqual(done(p), [], `"${lib}": nothing was saved`);
     }
     await answers(REMOVE);
-    assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay'], 'the next try went through');
+    assert.equal(endCard(p), null, 'the next try went through');
     assert.deepEqual(done(p), [SAVED]);
 });
 
@@ -8577,7 +8560,7 @@ test('the save button posts to the library: the page, the player and fullscreen 
         Object.assign(globalThis, saved);
         delete document.exitFullscreen;
     });
-    const p = await filmPlayer('film-guest', ADD);
+    const p = await filmPlayer('film-user', ADD);
     bindPage(t);
     await endsNow(p.video);
     const at = window.location.href;
@@ -8594,27 +8577,34 @@ test('the save button posts to the library: the page, the player and fullscreen 
     assert.equal(window.location.href, at);
     assert.equal(document.querySelector('video.player'), p.video, 'main was not redrawn');
     assert.equal(exits, 0);
-    assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);
-    await navigatesAsync(p, endCard(p).querySelector('a'));
+    assert.equal(endCard(p), null);
+});
+
+// lib/saveAtSignIn.js notes the click and saves the torrent once they are back.
+test('without an account the save leads to the sign-in, for this torrent', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await filmPlayer('film-guest', SIGN_IN);
+    bindPage(t);
+    await endsNow(p.video);
+    const link = endCard(p).querySelector('[data-demo-save]');
+    assert.equal(link.dataset.saveAtSignIn, '13579bdf02468ace13579bdf02468ace13579bdf');
+    await navigatesAsync(p, link);
 });
 
 // The page says nothing of a save that failed (app/layout.js), so the player
-// does. That it went through the page's toast says, out of sight in fullscreen;
-// a guest's next step says "Saved" itself.
+// does. That it went through the page's toast says, out of sight in fullscreen.
 test('the player says that a save failed, and in fullscreen that it went through', async (t) => {
+    const errors = windowErrors(t);
     t.after(() => { destroyPlayer(); delete document.fullscreenElement; });
     const said = (p) => p.container.querySelector('.wt-player-toast')?.textContent ?? null;
     for (const [fullscreen, card, lib, want] of [
         [true, 'film-user', REMOVE, 'Added to library'],
         [true, 'film-user', '', 'Something went wrong. Please try again.'],
-        [true, 'film-guest', ADD, 'Something went wrong. Please try again.'],
-        [true, 'film-guest', REMOVE, null],
         [false, 'film-user', REMOVE, null],
-        [false, 'film-guest', REMOVE, null],
-        [false, 'film-user', '', 'Something went wrong. Please try again.'],
-        [false, 'film-guest', ADD, 'Something went wrong. Please try again.'],
+        [false, 'film-user', ADD, 'Something went wrong. Please try again.'],
+        [false, 'film-guest', SIGN_IN, null],
     ]) {
-        const p = await filmPlayer(card, ADD);
+        const p = await filmPlayer(card, card === 'film-guest' ? SIGN_IN : ADD);
         await endsNow(p.video);
         if (fullscreen) Object.defineProperty(document, 'fullscreenElement', { value: p.container.querySelector('.wt-player-stage'), configurable: true });
         window.dispatchEvent(new CustomEvent('async', { detail: { target: document.createElement('div') } }));
@@ -8625,58 +8615,68 @@ test('the player says that a save failed, and in fullscreen that it went through
         destroyPlayer();
         delete document.fullscreenElement;
     }
+    assert.deepEqual(errors, [], 'a guest\'s card has no form to answer');
 });
 
-test('the focus of the pressed save button goes on to the sign-in link', async (t) => {
+test('the focus in the corner\'s card goes with it to the middle', async (t) => {
     t.after(() => destroyPlayer());
     const focused = [];
     const focus = dom.window.HTMLElement.prototype.focus;
     dom.window.HTMLElement.prototype.focus = function (o) { focused.push([this.dataset.umamiEventAction, o]); return focus.call(this, o); };
     t.after(() => { dom.window.HTMLElement.prototype.focus = focus; });
-    for (const inside of [true, false]) {
-        const p = await filmPlayer('film-guest', ADD);
-        await endsNow(p.video);
-        if (inside) endCard(p).querySelector('button[type="submit"]').focus();
-        focused.length = 0;
-        await answers(REMOVE);
-        assert.deepEqual(focused, inside ? [['sign-in', { preventScroll: true }]] : [], `pressed in the card: ${inside}`);
-        const link = endCard(p).querySelector('a');
-        assert.equal(document.activeElement === link, inside);
-        // What a screen reader says with it: that the save went through.
-        assert.equal(document.getElementById(link.getAttribute('aria-describedby')), endCard(p).querySelector('p'));
-        assert.match(endCard(p).querySelector('p').textContent, /^Saved\. /);
-        destroyPlayer();
+    for (const [card, lib] of [['film-guest', SIGN_IN], ['film-user', ADD]]) {
+        for (const inside of [true, false]) {
+            const p = await longFilm(card, lib);
+            await playsAt(p, 1195);
+            if (inside) cornerCard(p).querySelector('[data-demo-later]').focus();
+            focused.length = 0;
+            await endsNow(p.video);
+            assert.deepEqual(focused, inside ? [['save', { preventScroll: true }]] : [], `${card}, in the card: ${inside}`);
+            assert.equal(endCard(p).contains(document.activeElement), inside);
+            destroyPlayer();
+        }
     }
 });
 
-test('space on a button of the film\'s card presses it, the sign-in link too; elsewhere it is the player\'s', async (t) => {
+test('space on a button of the film\'s card presses it, on the sign-in link too, wherever the card is; elsewhere it is the player\'s', async (t) => {
     t.after(() => destroyPlayer());
     const space = (el, repeat = false) => {
         const e = new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat });
         el.dispatchEvent(e);
         return e.defaultPrevented;
     };
-    const p = await filmPlayer('film-guest', ADD);
-    let started = 0;
-    p.video.play = () => { started++; return Promise.resolve(); };
-    await endsNow(p.video);
-    for (const button of endCard(p).querySelectorAll('button')) assert.equal(space(button), false, 'left to the browser');
-    assert.equal(started, 0);
-    assert.equal(space(document.body), true);
-    assert.equal(started, 1);
-    // The sign-in is a link drawn as a button: a browser would scroll.
-    await answers(REMOVE);
-    const link = endCard(p).querySelector('a');
-    let clicks = 0;
-    link.addEventListener('click', (e) => { clicks++; e.preventDefault(); e.stopImmediatePropagation(); }, true);
-    assert.equal(space(link), true, 'no scroll');
-    assert.equal(clicks, 1);
-    assert.equal(space(link, true), true, 'held down: no scroll');
-    assert.equal(clicks, 1, 'held down: one press');
-    assert.equal(started, 1, 'not the player\'s');
-    destroyPlayer();
+    const pages = {
+        middle: async (card, lib) => { const p = await filmPlayer(card, lib); await endsNow(p.video); return [p, endCard(p)]; },
+        corner: async (card, lib) => { const p = await longFilm(card, lib); await playsAt(p, 1195); return [p, cornerCard(p)]; },
+        next: async (card, lib) => { const { p } = await longEpisode(t, card, lib); await playsAt(p, 1195); return [p, saveChip(p)]; },
+    };
+    for (const [place, open] of Object.entries(pages)) {
+        const [p, card] = await open('film-user', ADD);
+        let toggled = 0;
+        p.video.play = () => { toggled++; return Promise.resolve(); };
+        p.video.pause = () => { toggled++; };
+        const buttons = card.querySelectorAll('button');
+        assert.ok(buttons.length, place);
+        for (const button of buttons) assert.equal(space(button), false, `${place}: left to the browser`);
+        assert.equal(toggled, 0, place);
+        assert.equal(space(document.body), true);
+        assert.equal(toggled, 1, place);
+        destroyPlayer();
+        // The sign-in is a link drawn as a button: a browser would scroll.
+        const [guest, guestCard] = await open('film-guest', SIGN_IN);
+        guest.video.play = guest.video.pause = p.video.play;
+        const link = guestCard.querySelector('a');
+        let clicks = 0;
+        link.addEventListener('click', (e) => { clicks++; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+        assert.equal(space(link), true, `${place}: no scroll`);
+        assert.equal(clicks, 1, place);
+        assert.equal(space(link, true), true, 'held down: no scroll');
+        assert.equal(clicks, 1, 'held down: one press');
+        assert.equal(toggled, 1, `${place}: not the player's`);
+        destroyPlayer();
+    }
     const demo = await filmPlayer('demo-guest', ADD);
-    demo.video.play = p.video.play;
+    demo.video.play = () => Promise.resolve();
     await endsNow(demo.video);
     assert.equal(space(endCard(demo).querySelector('button')), true, 'a demo\'s card: as before');
 });
@@ -8687,7 +8687,7 @@ test('the end card leaves the page\'s hint alone', async (t) => {
     window._oneHint = true;
     window.sessionStorage.setItem('hint-visit', 'release-sub');
     t.after(() => { destroyPlayer(); delete window._oneHint; window.sessionStorage.removeItem('hint-visit'); });
-    const p = await filmPlayer('film-guest', ADD, () => {
+    const p = await filmPlayer('film-user', ADD, () => {
         document.body.insertAdjacentHTML('afterbegin', '<div id="banner" data-hint="release-sub" data-hint-shown></div>');
     });
     await endsNow(p.video);
@@ -8702,13 +8702,13 @@ test('the end card leaves the page\'s hint alone', async (t) => {
 
 // The card after a download (lib/nextStep.js) may be up above the player and
 // hears the same answer.
-test('one save with the page\'s card up too: each counts it, both go on to the sign-in', async (t) => {
+test('one save with the page\'s card up too: each counts it, both go', async (t) => {
     const { initNextStep } = await import('../nextStep.js');
     window._nxArm = 'treatment';
     t.after(() => { destroyPlayer(); delete window._nxArm; });
-    const p = await filmPlayer('film-guest', ADD, () => {
+    const p = await filmPlayer('film-user', ADD, () => {
         document.querySelector('main').insertAdjacentHTML('afterbegin', `<div id="next-step-download" data-hint="next-step" hidden>
-            <div data-step="save"><h2>Save?</h2></div><div data-step="sign-in" hidden><h2>Saved</h2><a href="/login">Sign in</a></div></div>
+            <div data-step="save"><h2>Save?</h2><form></form></div></div>
             <a data-transfer-download></a>`);
     });
     const card = document.getElementById('next-step-download');
@@ -8718,9 +8718,340 @@ test('one save with the page\'s card up too: each counts it, both go on to the s
     assert.ok(!card.hidden && endCard(p), 'fixture: both are up');
     await answers(REMOVE);
     assert.deepEqual(done(p).map((d) => d.surface).sort(), ['download', 'video-end']);
-    assert.equal(card.querySelector('[data-step="save"]').hidden, true);
-    assert.equal(card.querySelector('[data-step="sign-in"]').hidden, false);
-    assert.deepEqual(actions(endCard(p)), ['sign-in', 'replay']);
+    assert.deepEqual([card.hidden, endCard(p)], [true, null]);
+});
+
+// ---- the same offer before the end ---------------------------------------
+//
+// At the credits, or ten seconds before the end where they are not known: the
+// next card's own moment (next-item.js advancePlan). Small, in its corner; at
+// the end the same card is in the middle. With a next file the save is a chip
+// in the next card.
+const cornerCard = (p) => p.container.querySelector('.wt-page-card--credits');
+const saveChip = (p) => p.container.querySelector('.wt-next-card .wt-next-card-save');
+const LONG = { duration: '1200' };
+const longFilm = (card, lib, attrs) => filmPlayer(card, lib, (page) => Object.assign(page.video.dataset, LONG, attrs));
+const longEpisode = (t, card, lib, attrs) => mountWithNext(t, (page) => {
+    Object.assign(page.video.dataset, LONG, attrs);
+    libraryButton(inCard(page, card), lib);
+});
+// playsAt: the film plays at this second. The clock, the next card, the save in
+// it and its event are a frame each: longer than settle().
+async function playsAt(p, at) {
+    p.video.paused = false;
+    p.video.currentTime = at;
+    await settle();
+    await settle();
+}
+const places = (p) => endShown(p).map((e) => e.data);
+
+test('the card in the corner: at the credits, or ten seconds before the end without them, not before', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [attrs, before, at] of [[{ creditsAt: '1000' }, 998, 1001], [{}, 1188, 1191]]) {
+        for (const [card, lib] of [['film-guest', SIGN_IN], ['film-user', ADD]]) {
+            const p = await longFilm(card, lib, attrs);
+            await playsAt(p, before);
+            assert.equal(cornerCard(p), null, `${card}: not at ${before}`);
+            assert.deepEqual(places(p), []);
+            await playsAt(p, at);
+            assert.ok(cornerCard(p).closest('.wt-player-stage'), `${card}: at ${at}, inside the player`);
+            assert.equal(endCard(p), null);
+            assert.deepEqual(actions(cornerCard(p)), ['save', 'replay', 'later']);
+            assert.deepEqual(places(p), [{ kind: 'film', step: 'save', place: 'credits' }]);
+            await playsAt(p, before);
+            assert.equal(cornerCard(p), null, 'sought back');
+            await playsAt(p, at);
+            assert.ok(cornerCard(p), 'and there again');
+            assert.equal(places(p).length, 2, 'each time it comes up');
+            destroyPlayer();
+        }
+    }
+});
+
+test('at the end the corner\'s card moves to the middle, counted once', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    await playsAt(p, 1195);
+    p.video.currentTime = 1200;
+    await endsNow(p.video);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(actions(endCard(p)), ['save', 'replay', 'later']);
+    assert.deepEqual(places(p), [{ kind: 'film', step: 'save', place: 'credits' }]);
+    // The element's clock may run a little past the server's duration.
+    destroyPlayer();
+    const past = await longFilm('film-user', ADD);
+    await playsAt(past, 1195);
+    await playsAt(past, 1200.4);
+    assert.ok(cornerCard(past));
+    await endsNow(past.video);
+    assert.ok(endCard(past));
+    assert.equal(places(past).length, 1);
+    // A stream that breaks off in the credits: neither card.
+    destroyPlayer();
+    const broken = await longFilm('film-user', ADD, { creditsAt: '1000' });
+    await playsAt(broken, 1010);
+    assert.ok(cornerCard(broken));
+    broken.video.currentTime = 1030;
+    Object.defineProperty(broken.video, 'ended', { value: true, configurable: true });
+    await endsNow(broken.video);
+    assert.deepEqual([cornerCard(broken), endCard(broken)], [null, null]);
+});
+
+test('Not now in the corner: no card for this file any more, at its end either', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    await playsAt(p, 1192);
+    click(cornerCard(p).querySelector('[data-demo-later]'));
+    await settle();
+    assert.equal(cornerCard(p), null);
+    assert.equal(p.video.currentTime, 1192, 'the film goes on where it was');
+    await playsAt(p, 600);
+    await playsAt(p, 1195);
+    assert.equal(cornerCard(p), null);
+    await endsNow(p.video);
+    assert.equal(endCard(p), null);
+    assert.equal(places(p).length, 1);
+    assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as without a card');
+});
+
+test('a save from the corner: the card goes, counted once, and does not come back at the end', async (t) => {
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
+    const p = await longFilm('film-user', ADD);
+    await playsAt(p, 1192);
+    await answers(REMOVE);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(done(p), [SAVED]);
+    await playsAt(p, 1195);
+    await endsNow(p.video);
+    assert.deepEqual([cornerCard(p), endCard(p)], [null, null]);
+    assert.equal(places(p).length, 1);
+});
+
+test('under the iPhone\'s system player the corner\'s card waits: for the way out of it, or for the end', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    const fs = nativeFullscreen(p.video);
+    await playsAt(p, 1195);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(places(p), [], 'nobody would see it: not counted');
+    assert.equal(fs.exit, 0, 'nobody is taken out of the film');
+    await endsNow(p.video);
+    assert.ok(endCard(p));
+    assert.equal(fs.exit, 1);
+    assert.deepEqual(places(p).map((d) => d.place), ['end']);
+    destroyPlayer();
+    const out = await longFilm('film-user', ADD);
+    nativeFullscreen(out.video);
+    await playsAt(out, 1192);
+    out.video.webkitDisplayingFullscreen = false;
+    await playsAt(out, 1194);
+    assert.ok(cornerCard(out));
+});
+
+// Done stops the film, and a paused clock says nothing more.
+test('out of the iPhone\'s system player with the film paused: the corner\'s card and the chip come up', async (t) => {
+    t.after(() => destroyPlayer());
+    const leaves = async (video) => {
+        video.paused = true;
+        video.dispatchEvent(new dom.window.Event('pause'));
+        await settle();
+        video.webkitDisplayingFullscreen = false;
+        video.dispatchEvent(new dom.window.Event('webkitendfullscreen'));
+        await settle();
+    };
+    for (const [at, want] of [[1195, true], [600, false]]) {
+        const p = await longFilm('film-user', ADD);
+        nativeFullscreen(p.video);
+        await playsAt(p, at);
+        await leaves(p.video);
+        assert.equal(!!cornerCard(p), want, `at ${at}`);
+        assert.deepEqual(places(p).map((d) => d.place), want ? ['credits'] : []);
+        destroyPlayer();
+        const { p: ep } = await longEpisode(t, 'film-user', ADD);
+        nativeFullscreen(ep.video);
+        await playsAt(ep, at);
+        assert.equal(!!ep.container.querySelector('.wt-next-card'), want, 'fixture: the next file is offered');
+        assert.equal(saveChip(ep), null);
+        await leaves(ep.video);
+        assert.equal(!!saveChip(ep), want, `at ${at}, with a next file`);
+        assert.deepEqual(places(ep).map((d) => d.place), want ? ['next'] : []);
+        destroyPlayer();
+    }
+    // Ended there, autoplay off: the next file is offered on the page.
+    t.after(() => window.localStorage.removeItem('wt-player-prefs'));
+    window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
+    const { p } = await longEpisode(t, 'film-user', ADD);
+    nativeFullscreen(p.video);
+    await playsAt(p, 1195);
+    await endsNow(p.video);
+    assert.equal(saveChip(p), null);
+    await leaves(p.video);
+    assert.ok(saveChip(p));
+});
+
+// The card would come up over the dialog, dead: everything outside a modal
+// one is inert. A browser without :modal has no top layer for the card either.
+test('under an open modal dialog the corner\'s card waits for its close', async (t) => {
+    const { querySelector } = document;
+    t.after(() => { destroyPlayer(); delete document.querySelector; });
+    let modal = () => null;
+    document.querySelector = function (s) { return s === 'dialog:modal' ? modal() : querySelector.call(this, s); };
+    const p = await longFilm('film-user', ADD);
+    modal = () => p.modal;
+    await playsAt(p, 1192);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(places(p), []);
+    modal = () => null;
+    await playsAt(p, 1193);
+    assert.ok(cornerCard(p));
+    modal = () => p.modal;
+    await playsAt(p, 1194);
+    assert.ok(cornerCard(p), 'a dialog opened over the card: the card is under it');
+    destroyPlayer();
+    const old = await longFilm('film-user', ADD);
+    modal = () => { throw new dom.window.DOMException('unknown pseudo-class', 'SyntaxError'); };
+    await playsAt(old, 1195);
+    assert.ok(cornerCard(old));
+});
+
+test('a pause under the corner\'s card keeps the big Play', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    p.video.dispatchEvent(new dom.window.Event('play'));
+    await playsAt(p, 1195);
+    assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'fixture: it plays');
+    p.video.paused = true;
+    p.video.dispatchEvent(new dom.window.Event('pause'));
+    await settle();
+    assert.ok(cornerCard(p));
+    assert.ok(p.container.querySelector('.wt-player-big-play'));
+    // Playing on, or a seek inside the credits, is no reason to go.
+    for (const name of ['play', 'seeking']) p.video.dispatchEvent(new dom.window.Event(name));
+    await playsAt(p, 1197);
+    assert.ok(cornerCard(p));
+    assert.equal(places(p).length, 1);
+});
+
+// Control and the switch off: no template. A demo's card has no step: its end only.
+test('nothing before the end without the page\'s card, for a saved torrent, for a demo', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [card, lib] of [['plain', ADD], ['film-user', REMOVE], ['demo-guest', ADD]]) {
+        const p = await longFilm(card, lib);
+        await playsAt(p, 1195);
+        assert.equal(cornerCard(p), null, card);
+        assert.deepEqual(places(p), [], card);
+        destroyPlayer();
+        const { p: ep } = await longEpisode(t, card, lib);
+        await playsAt(ep, 1195);
+        assert.ok(ep.container.querySelector('.wt-next-card'), 'fixture: the next file is offered');
+        assert.equal(saveChip(ep), null, `${card}, with a next file`);
+        assert.deepEqual(places(ep), [], card);
+        destroyPlayer();
+    }
+});
+
+test('with a next file the save is a chip in the next card, gone once saved', async (t) => {
+    window._nxArm = 'treatment';
+    t.after(() => { delete window._nxArm; });
+    for (const attrs of [{ creditsAt: '1000' }, {}]) {
+        const { p } = await longEpisode(t, 'film-user', ADD, attrs);
+        await playsAt(p, attrs.creditsAt ? 998 : 1188);
+        assert.equal(saveChip(p), null);
+        await playsAt(p, attrs.creditsAt ? 1001 : 1191);
+        assert.deepEqual(actions(saveChip(p)), ['save'], 'the save alone');
+        assert.equal(saveChip(p).querySelector('form').getAttribute('action'), '/lib/add');
+        assert.equal(cornerCard(p), null, 'one card in the corner');
+        assert.deepEqual(places(p), [{ kind: 'film', step: 'save', place: 'next' }]);
+        await answers(REMOVE);
+        assert.equal(saveChip(p), null);
+        assert.ok(p.container.querySelector('.wt-next-card'), 'the next card stays');
+        assert.deepEqual(done(p), [SAVED], 'one answer, several events: one save');
+        destroyPlayer();
+    }
+});
+
+test('without an account the chip is the link to the sign-in', async (t) => {
+    const { p } = await longEpisode(t, 'episode-guest', SIGN_IN);
+    bindPage(t);
+    await playsAt(p, 1195);
+    assert.deepEqual(places(p), [{ kind: 'episode', step: 'save', place: 'next' }]);
+    const link = saveChip(p).querySelector('a[data-save-at-sign-in]');
+    await navigatesAsync(p, link);
+});
+
+test('the chip stays at the end and while the next file loads, and goes with a cancelled next card', async (t) => {
+    t.after(() => window.localStorage.removeItem('wt-player-prefs'));
+    window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
+    const ended = await longEpisode(t, 'film-user', ADD);
+    await playsAt(ended.p, 1195);
+    await playsAt(ended.p, 1200.4); // past the server's duration
+    assert.ok(saveChip(ended.p));
+    await endsNow(ended.p.video);
+    assert.ok(saveChip(ended.p));
+    assert.equal(places(ended.p).length, 1);
+    destroyPlayer();
+    window.localStorage.removeItem('wt-player-prefs');
+    const loads = await longEpisode(t, 'film-user', ADD);
+    await playsAt(loads.p, 1195);
+    click(loads.p.container.querySelector('.wt-next-card-go'));
+    await settle();
+    assert.equal(loads.streams.length, 1, 'fixture: the next file\'s start is under way');
+    assert.ok(saveChip(loads.p));
+    assert.equal(places(loads.p).length, 1);
+    destroyPlayer();
+    // Moved on in the middle of the film: the next card comes up loading.
+    const early = await longEpisode(t, 'film-user', ADD);
+    await playsAt(early.p, 600);
+    keydown('n');
+    await settle();
+    await settle();
+    assert.ok(saveChip(early.p));
+    assert.equal(places(early.p).length, 1);
+    destroyPlayer();
+    const { p } = await longEpisode(t, 'film-user', ADD);
+    await playsAt(p, 1195);
+    click(p.container.querySelector('.wt-next-card-link'));
+    await settle();
+    await playsAt(p, 1197);
+    await endsNow(p.video);
+    assert.deepEqual([saveChip(p), cornerCard(p), endCard(p)], [null, null, null]);
+    assert.equal(places(p).length, 1);
+});
+
+// The next card goes out of sight with its player (useDockedPopover); the move
+// is the clock's.
+test('the player scrolled out of the window: no card over the page, and the next file still comes', async (t) => {
+    const proto = dom.window.HTMLElement.prototype;
+    Object.assign(proto, { showPopover() {}, hidePopover() {}, getBoundingClientRect: () => ({ top: -900, right: 800, bottom: -450, left: 0, width: 800, height: 450 }) });
+    t.after(() => { for (const name of ['showPopover', 'hidePopover', 'getBoundingClientRect']) delete proto[name]; });
+    const { p, streams } = await longEpisode(t, 'film-user', ADD, { creditsAt: '1000' });
+    p.video.dispatchEvent(new dom.window.Event('play'));
+    await playsAt(p, 1001);
+    assert.equal(p.container.querySelector('.wt-next-card').style.visibility, 'hidden');
+    assert.equal(streams.length, 0, 'fixture: the countdown runs');
+    await playsAt(p, 1012);
+    assert.equal(streams.length, 1);
+});
+
+// The lookup can cost a request (credits.js): only for a viewer it is of use to.
+test('a guest\'s credits are looked up only where the page has the card, and bring it up', async (t) => {
+    t.after(() => destroyPlayer());
+    const stamp = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.000`;
+    const vtt = `WEBVTT\n\n${Array.from({ length: 30 }, (_, i) => `${stamp(410 + i * 20)} --> ${stamp(412 + i * 20)}\nLine\n`).join('\n')}`;
+    for (const [card, lib, want] of [['film-guest', SIGN_IN, 1], ['plain', SIGN_IN, 0], ['film-guest', '', 0], ['demo-guest', SIGN_IN, 0]]) {
+        const p = await longFilm(card, lib);
+        p.setResponse(() => ({ ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({}), text: async () => vtt }));
+        await playsAt(p, 700);
+        const asked = p.calls.length;
+        await playsAt(p, 730);
+        assert.equal(p.calls.slice(asked).length, want, `${card} ${lib}`);
+        assert.deepEqual(p.events.filter((e) => e.name === 'next-item-credits').map((e) => [e.data.found, e.data.next]), want ? [[true, false]] : []);
+        // The last line ends at 992.
+        await playsAt(p, 1000);
+        assert.equal(!!cornerCard(p), !!want, `${card} ${lib}`);
+        destroyPlayer();
+    }
 });
 
 // The give-up after a held manifest is the card's: no verdict stands in front

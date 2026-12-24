@@ -4,10 +4,11 @@
 // any answer into its target), so "no add form" does not mean "saved".
 // No imports here: every bundle that asks gets a copy.
 
-// It may be saved. Not where the button is a sign-in link, nor on an upload of
-// one's own, which is in the library from the start.
+// It may be saved; a visitor without an account signs in for it first
+// (lib/saveAtSignIn.js). Not an upload of one's own, which is in the library
+// from the start.
 export function libraryAddOffered(doc) {
-    return !!doc.querySelector('#library-button form[action$="/lib/add"]');
+    return !!doc.querySelector('#library-button form[action$="/lib/add"], #library-button [data-save-at-sign-in]');
 }
 
 // It is in the library.
@@ -16,8 +17,7 @@ export function librarySaved(doc) {
 }
 
 // The button may have been used since the server chose the step of a card:
-// nothing is left to save, or the sign-in step's "Saved" is not true any more.
-// Other steps do not depend on it.
+// nothing is left to save. Other steps do not depend on it.
 export function stepOutdated(step, doc) {
-    return (step === 'save' && !libraryAddOffered(doc)) || (step === 'sign-in' && libraryAddOffered(doc));
+    return step === 'save' && !libraryAddOffered(doc);
 }

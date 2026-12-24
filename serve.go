@@ -133,7 +133,6 @@ func configureServe(c *cli.Command) {
 	c.Flags = claims.RegisterClientFlags(c.Flags)
 	c.Flags = sess.RegisterFlags(c.Flags)
 	c.Flags = nextstep.RegisterFlags(c.Flags)
-	c.Flags = guestlib.RegisterFlags(c.Flags)
 	c.Flags = sta.RegisterFlags(c.Flags)
 	c.Flags = cs.RegisterRedisClientFlags(c.Flags)
 	c.Flags = as.RegisterFlags(c.Flags)
@@ -225,10 +224,6 @@ func serve(c *cli.Context) error {
 	redis := cs.NewRedisClient(c)
 	defer redis.Close()
 
-	// Setting the guest library: before the template manager, which needs its
-	// helper.
-	guest := guestlib.New(c, redis.Get(), pg.Get() != nil)
-
 	// Setting the next-step switches: their methods are template helpers too.
 	switches := nextstep.NewSwitches(c)
 
@@ -240,7 +235,6 @@ func serve(c *cli.Context) error {
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
-		WithHelper(guestlib.NewHelper(guest)).
 		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
@@ -421,7 +415,7 @@ func serve(c *cli.Context) error {
 
 	// Setting AuthHandlers
 	if a != nil {
-		wau.RegisterHandler(r, tm, a, redis.Get(), guest)
+		wau.RegisterHandler(r, tm, a, redis.Get())
 	}
 
 	// Setting the whole-interface auth gate (self-hosted; off by default).
@@ -489,7 +483,7 @@ func serve(c *cli.Context) error {
 	// left to do. Mounted globally, before any route is registered, because the
 	// navbar shows a progress counter on every page — and after auth, claims
 	// and the user settings, which the resolver reads.
-	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers, guest.Writes())
+	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers)
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 
 	// Mounted here for the same reason the onboarding middleware above is:
@@ -524,13 +518,10 @@ func serve(c *cli.Context) error {
 	// answers with the error page.
 	wob.RegisterHandler(r, userSettingsSvc)
 
-	// The guest library moves into the account on the first signed-in request.
-	// After auth and the access token, whose identities it tells apart, and
-	// before the routes that show a library. After the sign-in pages too: their
-	// navbar reloads itself as soon as a sign-in lands (app/nav.js), ahead of the
-	// return to the page, and a merge there would leave the page's strip without
-	// its number.
-	r.Use(w.GuestLibraryMiddleware(guest, pg), metrics.Mark("guestlib"))
+	// What was saved in this browser before signing in moves into the account on
+	// the first signed-in request. After auth and the access token, whose
+	// identities it tells apart, and before the routes that show a library.
+	r.Use(w.GuestLibraryMiddleware(guestlib.New(redis.Get()), pg), metrics.Mark("guestlib"))
 
 	// Setting JobQueues
 	queues := job.NewQueues(job.NewStorage(redis, gin.Mode()))
@@ -597,7 +588,6 @@ func serve(c *cli.Context) error {
 	// RESOURCE_LINKS_REQUIRE_SIGN_IN and MAGNET_LINKS_REQUIRE_SIGN_IN, read
 	// once for the resource, action and ext handlers below.
 	links := sess.NewResourceLinks(c)
-	links.Guest = guest
 
 	// Setting ResourceHandler
 	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches)
@@ -617,7 +607,7 @@ func serve(c *cli.Context) error {
 	uvsh.RegisterHandler(r, uvs)
 
 	// Setting WatchHistoryHandler
-	wh.RegisterHandler(r, pg, uvs, guest)
+	wh.RegisterHandler(r, pg, uvs)
 
 	// Setting SitemapHandler
 	sitemap.RegisterHandler(c, r)
@@ -707,7 +697,7 @@ func serve(c *cli.Context) error {
 	discover_watchlist.RegisterHandler(r, pg, en)
 
 	// Setting Library
-	library.RegisterHandler(c, r, tm, sapi, pg, jobs, cl, s3Cl, en, thumbnailSvc, up, links)
+	library.RegisterHandler(c, r, tm, sapi, pg, jobs, cl, s3Cl, en, thumbnailSvc, up)
 
 	// Setting UserSubtitle handler. When AWS_USER_SUBTITLE_BUCKET is not
 	// set the service is nil; RegisterHandler skips its routes and the UI

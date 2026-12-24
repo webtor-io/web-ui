@@ -16,7 +16,7 @@ import (
 func TestNextPaidOffersStremioUntilConnected(t *testing.T) {
 	db := pgtest.Start(t)
 	ctx := context.Background()
-	s := New(pgtest.CS(t, db), withVault, nil, true)
+	s := New(pgtest.CS(t, db), withVault, nil)
 	mu, _, err := models.GetOrCreateUser(ctx, db, "next-paid@example.com", nil)
 	if err != nil {
 		t.Fatal(err)

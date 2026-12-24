@@ -843,25 +843,36 @@ the ghosts) and takes it down at `play` or `seeking`; in iPhone fullscreen it ta
 of the system player first. "Watch again" is in every one (`data-demo-replay`: seek to 0 and play,
 `handleSeek(0, { play: true })`). What the file is, the page says: `data-end-kind` on the file card
 (`demo`, `film`, `episode`, `last-episode`), sent as `kind` with `demo-end-shown` each time a card
-comes up, with the card's `step` if it has one, and once more when the card moves on. A page
-without the template ends on its last frame.
+comes up, with the card's `step` and `place` if it has a step. A page without the template ends on
+its last frame.
 
 - **A demo clip's** (demo item pages only): "Try your own link", and for a guest "Sign in".
   `docs/links.md`, "Demo menu".
-- **Any other video's** has a step, `data-step` on the template: `save` ("Add to library") or, for a
-  guest with nothing to save, `sign-in`. The page renders it for an episode with another after it
-  too, and the player leaves it out where it has a next file: after a move to that file in
-  fullscreen the page's card is still the one of the episode before. Nor does it come up when the
-  library button says that the step is out of date (`lib/libraryAdd.js` `stepOutdated`), nor at an
-  `ended` before 90% of the duration: a source that dies under a run started by a seek or a resume
-  ends the run's playlist cleanly, mid-film. Once the save went through, a guest's card moves on to
-  `<template data-demo-end-sign-in>`, the focus with it if it was on the pressed button, and a
-  member's goes; either way the save is counted once, `next-step-done` with `surface` =
-  `video-end`. The player's own toast says that a save failed, which the page does not say, and in
-  fullscreen, the page's toast being out of sight, that a member's went through. Space on one of its
-  buttons presses the button, on the sign-in link too, which is drawn as one; anywhere else it is
-  the player's Play. The control group has no such template, and the card is outside the arbiter of
-  hints: `docs/next_steps.md`, "At the end of a video".
+- **Any other video's** has a step, `data-step="save"` on the template ("Add to library"; without an
+  account a link to the sign-in), and comes up before the end: `demoEnd.place`. `credits`: from the
+  next card's own moment (`advancePlan`: the start of the credits, or ten seconds before the end
+  without it) a small card in the next card's corner, box and top layer (`.wt-next-card
+  .wt-page-card--credits`, `useDockedPopover`), with "Not now" (`data-demo-later`: none for this file
+  any more) for "Watch again". `end`: at `ended` it goes on in the middle, the focus with it, if it
+  was in the card. `next`: with a next file there is no card, but the save alone
+  (`[data-demo-save]`), a chip in the next card's head, while that card is up. A pause leaves the
+  corner's card, and the big Play with it. Under the iPhone's system player it waits for the way out
+  of it (`webkitendfullscreen`, heard by itself: Done pauses the film, and a paused clock brings
+  nothing up), or for the end; the chip too. Under an open modal dialog the corner's card would lie
+  over it, inert: it comes up at the first tick after the close. A clock that runs a little past the
+  duration is the end (`advancePlan`): the card stays until `ended`, one `demo-end-shown`.
+  The player leaves it out when the library button says that the step is out of date
+  (`lib/libraryAdd.js` `stepOutdated`), and at an `ended` before 90% of the duration: a source that
+  dies under a run started by a seek or a resume ends the run's playlist cleanly, mid-film. Once the
+  save went through, the card or the chip goes, and the save is counted once, `next-step-done` with
+  `surface` = `video-end`. The player's own toast says that a save failed, which the page does not
+  say, and in fullscreen, the page's toast being out of sight, that it went through. While a docked
+  card is up the toast is over the controls (`.wt-player:has(.wt-next-card) .wt-player-toast`): the
+  card is in the top layer, over anything of the player's, and on a phone it takes all the room
+  between the player's top and the controls. Space on one
+  of its buttons presses the button, on the sign-in link too, which is drawn as one; anywhere else
+  it is the player's Play. The control group has no such template, and the card is outside the
+  arbiter of hints: `docs/next_steps.md`, "At the end of a video".
 
 **The cards' links are async navigations** (owner, 2026-12-13: "Try your own link" reloaded the
 whole page). The markup is drawn after the page's async binding (`lib/async.js` `bindAsync`), so the
@@ -887,23 +898,15 @@ card goes (a 320 px phone's 16:9 picture, 170 px, by 20 px). Measured in headles
 card 16 px under the box's top and 11 px above the controls at 320, 360, 390 and 430 px in all 12
 languages; without the floor 320-390 px fail again.
 
-A film's card says more, and does not fit that box: with every line of it, and the buttons one under
-the other, a guest's is 176-251 px tall at 320-430 px (2026-12-22). So its two buttons share a row in
-any window, and in a small one the second paragraph (`.wt-page-card-text--more`) goes, the guest's
-line about this browser (`--note`) is 12 px and the buttons are the next card's compact ones. Small is
-up to 600 px wide, a phone, or up to 520 px high: the player is never taller than the window leaves
-it, so a low window makes it narrow, and at 1280x360 a 4:3 player is 288 px wide. The whole card would
-be 251 px there; it fits from 480 px of height, from 520 with the plan box in the status bar.
+A film's card says more than fits that box. So its two buttons share a row in any window, and in a
+small one the second paragraph (`.wt-page-card-text--more`) goes and the buttons are the next card's
+compact ones. Small is up to 600 px wide, a phone, or up to 520 px high: the player is never taller
+than the window leaves it, so a low window makes it narrow, and at 1280x360 a 4:3 player is 288 px
+wide. The controls take 66 px and the card is centred over them, so the box is at least 230 px in a
+small window and 242 px in any other (`.wt-player--video:has(.wt-page-card--end[data-step])`). Both
+come from a taller card, one with a third line (2026-12-22, headless Chrome, 12 languages, 16:9, 4:3
+and 2.39:1 pictures): this one, before its save had an icon, was at most 124 px tall.
 
-| card, tallest of 12 languages | guest | member | sign-in |
-|---|---|---|---|
-| short, a phone (the buttons take two rows in de and nl up to 360 px; in it, pl and pt at 320) | 157 | 119 | 88 |
-| short, a low window with a mouse, 360-520 px high | 146 | 104 | 83 |
-| whole, a mouse, in a player from 407 px wide | 172 | 124 | 162 |
-
-The controls take 66 and the card is centred over them, so the box is at least 230 px while a short
-card is up and 242 px under a whole one (`.wt-player--video:has(.wt-page-card--end[data-step])`).
-Measured as the demo's, for 16:9, 4:3 and 2.39:1 pictures.
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of
@@ -2201,11 +2204,18 @@ what plays.
   effect: it is something to look at.
 - **Music prewarms from the middle** (`PREWARM_AT_TRACK` 0.5): 10% of a three-minute song is
   eighteen seconds, less than a cold start, and the album would stutter between tracks.
+- **Its head may hold a chip**: the save of the page's card for the end of the video ("The end of a
+  file"), across from the kicker, or under it where the words do not fit. It is as the next card is:
+  up with it, at the end and while the next file loads too, gone with it.
 - **The card is a top-layer popover** docked to the player's bottom-right corner, above the control
   bar (`useDockedPopover`): inside the frame (`overflow: hidden`) a phone-width player cut its top
   off. It follows a scroll (only its own position changes: the room it needs does not), is re-placed
-  on resize / a change of its height, and re-shown on a fullscreen change (the top layer is ordered
-  by arrival). **It stays inside the player** (`dockCard`): a card
+  on resize / a change of its height, and re-shown when fullscreen is entered (the top layer is ordered
+  by arrival) and after the player was moved into a page rendered anew (`syncPage`, `loadAsyncView`'s
+  keepJobs): out of the document a popover closes, and the `async` event that follows both moves
+  brings it back. With the player scrolled up out of the window it is not drawn (`dockCard` `out`;
+  the end card's corner too): at the window's edge it stood over the navbar. The move to the next
+  file goes by the clock, card in sight or not. **It stays inside the player** (`dockCard`): a card
   taller than the room between the top bar and the controls takes the top bar's place (the player's
   `data-docked-tall`: no title or share while it is up), and a player too short even then grows by
   what is missing (an inline `min-height`, the picture letterboxed) while it is up. On a 320-390 px
@@ -2269,6 +2279,10 @@ and discards it); a result later than 25 s before the end or earlier than 10 min
 result. Event `next-item-credits {source: loaded|fetched|none, found, lead_s}`. Container chapters
 ("End Credits") would be more exact; `content-prober` does not ask ffprobe for them yet.
 
+Looked for only where something hangs on the answer: a next file to offer, a signed-in viewer
+("Watched" and the credits, below), or a page with a step for the end of the video ("The end of a
+file"), a visitor without an account included.
+
 Between two players the new container takes the old picture's `aspect-ratio`
 (`initPlayer({ aspectRatio })`): until `canplay` reports the real one it had a default height, and
 the controls, pinned to its bottom, jumped inside the held stage. That default is 16:9 since
@@ -2294,7 +2308,8 @@ series' progress, and as the file offered for resume. It is the same moment the 
 next episode. `credits_at` is client input, so it is believed only inside the window credits can
 occupy (25 s … 10 min before the end, the bounds `credits.js` uses); outside it the 90% rule stands
 alone. The lookup therefore runs for signed-in viewers of any video, not only when there is a next
-file. `watched` is still recomputed on every update (rewinding un-watches, as before).
+file; a guest's answer is for the card alone, no mark is kept for them. `watched` is still
+recomputed on every update (rewinding un-watches, as before).
 
 ## Saved position — `useWatchHistory`
 

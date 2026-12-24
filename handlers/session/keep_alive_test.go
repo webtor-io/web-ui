@@ -8,54 +8,11 @@ import (
 	"testing"
 
 	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/common"
 )
-
-// The session outlives the guest library it names: one save a UTC day, so its key and cookie run
-// 30 days from the last guest visit, not from the last new torrent (AddResource saves only a new id).
-func TestKeepAliveSavesOnceADay(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.Use(sessions.Sessions("session", cookie.NewStore([]byte("secret"))))
-	r.GET("/", KeepAlive)
-	r.GET("/old", func(c *gin.Context) {
-		s := sessions.Default(c)
-		s.Set(keepAliveKey, "2000-01-01")
-		if err := s.Save(); err != nil {
-			t.Error(err)
-		}
-	})
-	// get sends in (nil: no cookie) and returns the session cookie of the answer, nil without one.
-	get := func(path string, in *http.Cookie) *http.Cookie {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
-		if in != nil {
-			req.AddCookie(in)
-		}
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		for _, ck := range w.Result().Cookies() {
-			if ck.Name == "session" {
-				return ck
-			}
-		}
-		return nil
-	}
-
-	first := get("/", nil)
-	if first == nil {
-		t.Fatal("the first call did not save the session")
-	}
-	if get("/", first) != nil {
-		t.Error("the session was saved again the same day")
-	}
-	if get("/", get("/old", nil)) == nil {
-		t.Error("the session was not saved on a new day")
-	}
-}
 
 // A session nobody comes back with is short; the page's request for KeepPath,
 // or any save of data, gives it its full life.
@@ -111,6 +68,9 @@ func TestNewSessionIsShortUntilKept(t *testing.T) {
 	}
 	if ck, _ := do(http.MethodGet, "/", kept); ck != nil || keep {
 		t.Errorf("a page of a kept session: cookie %v, keep %v", ck, keep)
+	}
+	if ck, _ := do(http.MethodGet, KeepPath, kept); ck != nil {
+		t.Errorf("%s of a kept session saves it again: %v", KeepPath, ck)
 	}
 	if ck, _ := do(http.MethodGet, KeepPath, nil); ck == nil || ck.MaxAge != firstMaxAge {
 		t.Errorf("%s from a browser without cookies: %v", KeepPath, ck)

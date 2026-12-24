@@ -2679,17 +2679,6 @@
     "library.collections.err.edge": "合集名称不能以点开头，也不能以点或空格结尾。",
     "library.collections.err.limit": "你已有 100 个合集，已达上限。删除一个后才能新建。",
     "library.collections.err.taken": "已有其他合集使用此名称。",
-    "guestLibrary.banner.title": {
-        "other": "{{.Count}} 个种子仅保存在此浏览器中"
-    },
-    "guestLibrary.banner.text": "登录前，媒体库保存在此浏览器中，有可能丢失：你的其他设备上看不到它，清除浏览器数据也会将其删除。登录后，它会连同你上次的观看进度一起转入你的账号，在任何设备上都能打开。",
-    "guestLibrary.banner.compact": "登录前，此媒体库仅保存在此浏览器中，有可能丢失。",
-    "guestLibrary.merged": {
-        "other": "完成：此浏览器中的 {{.Count}} 个种子已连同观看进度一起转入你的账号。"
-    },
-    "guestLibrary.signInMoves": {
-        "other": "{{.Count}} 个种子将转入你的账号"
-    },
     "toast.addedToCollection": "已加入合集",
     "toast.removedFromCollection": "已移出合集",
     "gift.announce.weeks": {
@@ -2803,16 +2792,21 @@
     "sale.banner.dismiss": "隐藏",
     "nextStep.download.title": "保存到媒体库？",
     "nextStep.download.text": "一键回到这里：接着看、重新下载，或在其他设备上打开。",
-    "nextStep.download.textGuest": "一键回到这里：接着看或重新下载。无需账号。",
     "nextStep.download.notNow": "暂不",
-    "nextStep.download.signInTitle": "已保存。让媒体库出现在你的所有设备上",
-    "nextStep.download.signInText": "目前它只保存在此浏览器中。登录后即可在手机和其他设备上打开，观看进度也不会丢失。",
-    "nextStep.download.signIn": "登录",
-    "nextStep.download.later": "稍后",
     "nextStep.download.watchTitle": "边下载边观看",
     "nextStep.download.watchText": "立即以最高 {{.Rate}} Mbps 的全速观看，下载不会中断。",
     "nextStep.download.watchTextPlain": "立即开始观看，下载不会中断。",
+    "nextStep.where.later": "我以后再看",
+    "nextStep.where.title": "那你打算在哪里看？",
+    "nextStep.where.tv": "在电视上",
+    "nextStep.where.device": "在手机或另一台电脑上",
+    "nextStep.where.here": "就在这里，晚点看",
+    "nextStep.where.own": "用自己的播放器",
+    "nextStep.where.tvTitle": "在电视上看无需下载",
+    "nextStep.where.tvText": "把 Webtor 插件添加到 Stremio，就能在电视上观看你的媒体库。",
+    "nextStep.where.tvPaid": "需要付费套餐。",
+    "nextStep.where.tvCta": "如何设置",
+    "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
-    "nextStep.videoEnd.textGuest": "它会保留在媒体库中，方便查找和重看。无需账号。",
     "nextStep.videoEnd.replay": "再看一遍"
 }

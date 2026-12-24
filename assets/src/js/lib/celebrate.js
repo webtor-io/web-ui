@@ -1,5 +1,5 @@
-// Confetti for a finished step of the checklist: a burst from `from` (the toast,
-// the strip after the first sign-in), up and towards the middle of the window.
+// Confetti for a finished step of the checklist: a burst from `from` (the toast),
+// up and towards the middle of the window.
 // Only decoration: hidden from screen readers, takes no clicks, removes itself,
 // and never runs for whoever asked for less motion.
 const COLORS = ['#e84393', '#fd79a8', '#a29bfe', '#00cec9', '#ffeaa7'];

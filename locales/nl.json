@@ -2709,20 +2709,6 @@
     "library.collections.err.edge": "De naam van een collectie mag niet met een punt beginnen of op een punt of spatie eindigen.",
     "library.collections.err.limit": "Je hebt 100 collecties, het maximum. Verwijder er een om een nieuwe te maken.",
     "library.collections.err.taken": "Een andere collectie heeft al deze naam.",
-    "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent staat alleen in deze browser",
-        "other": "{{.Count}} torrents staan alleen in deze browser"
-    },
-    "guestLibrary.banner.text": "Tot je inlogt, staat de bibliotheek in deze browser en kan die verdwijnen: op je andere apparaten staat die niet, en als je de browsergegevens wist, is die weg. Log in en de bibliotheek verhuist naar je account, inclusief de plek waar je gebleven was, en opent op elk apparaat.",
-    "guestLibrary.banner.compact": "Tot je inlogt, staat deze bibliotheek alleen in deze browser en kan die verdwijnen.",
-    "guestLibrary.merged": {
-        "one": "Klaar: {{.Count}} torrent uit deze browser staat nu in je account, inclusief de plek waar je gebleven was.",
-        "other": "Klaar: {{.Count}} torrents uit deze browser staan nu in je account, inclusief de plek waar je gebleven was."
-    },
-    "guestLibrary.signInMoves": {
-        "one": "{{.Count}} torrent verhuist naar je account",
-        "other": "{{.Count}} torrents verhuizen naar je account"
-    },
     "toast.addedToCollection": "Aan collectie toegevoegd",
     "toast.removedFromCollection": "Uit collectie gehaald",
     "gift.announce.weeks": {
@@ -2848,16 +2834,21 @@
     "sale.banner.dismiss": "Verbergen",
     "nextStep.download.title": "Opslaan in je bibliotheek?",
     "nextStep.download.text": "Met één klik weer hier: verder kijken, opnieuw downloaden, op een ander apparaat openen.",
-    "nextStep.download.textGuest": "Met één klik weer hier: verder kijken of opnieuw downloaden. Geen account nodig.",
     "nextStep.download.notNow": "Niet nu",
-    "nextStep.download.signInTitle": "Opgeslagen. Neem je bibliotheek mee op al je apparaten",
-    "nextStep.download.signInText": "Nu staat die alleen in deze browser. Log in om die op je telefoon en andere apparaten te openen en verder te gaan waar je gebleven was.",
-    "nextStep.download.signIn": "Inloggen",
-    "nextStep.download.later": "Later",
     "nextStep.download.watchTitle": "Kijk terwijl het downloadt",
     "nextStep.download.watchText": "Begin met kijken op volle snelheid, tot {{.Rate}} Mbps. De download gaat gewoon door.",
     "nextStep.download.watchTextPlain": "Begin meteen met kijken. De download gaat gewoon door.",
+    "nextStep.where.later": "Ik kijk later",
+    "nextStep.where.title": "En waar ga je kijken?",
+    "nextStep.where.tv": "Op de tv",
+    "nextStep.where.device": "Op een telefoon of een andere computer",
+    "nextStep.where.here": "Hier, maar later",
+    "nextStep.where.own": "In mijn eigen speler",
+    "nextStep.where.tvTitle": "Op de tv hoef je niet te downloaden",
+    "nextStep.where.tvText": "Voeg de Webtor-addon toe aan Stremio en bekijk je bibliotheek op de tv.",
+    "nextStep.where.tvPaid": "Hiervoor heb je een betaald plan nodig.",
+    "nextStep.where.tvCta": "Zo stel je het in",
+    "nextStep.where.bye": "Duidelijk, veel kijkplezier!",
     "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
-    "nextStep.videoEnd.textGuest": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken. Geen account nodig.",
     "nextStep.videoEnd.replay": "Opnieuw bekijken"
 }

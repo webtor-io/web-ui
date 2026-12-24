@@ -13,7 +13,6 @@ import (
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/services/adminauth"
 	"github.com/webtor-io/web-ui/services/auth"
-	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/web"
@@ -30,9 +29,6 @@ type LoginData struct {
 	// rich contextual sign-in card (vault/library/discover). The template
 	// just renders the keys — all routing logic lives here in the handler.
 	Card *LoginCard
-	// GuestCount: torrents saved in this browser that signing in moves to the
-	// account, for from=library only. 0: no line.
-	GuestCount int
 }
 
 // LoginCard carries i18n keys for the contextual info card on /login. The
@@ -47,7 +43,7 @@ type LoginCard struct {
 // loginCardFor returns the card descriptor for a given `from` value or nil if
 // the `from` doesn't drive a contextual card. Keep the allowed set explicit so
 // typos in the URL don't silently render an empty card. The next-steps control
-// group keeps the library and Vault texts it had before the guest library.
+// group keeps the library and Vault texts it had.
 func loginCardFor(from, arm string) *LoginCard {
 	vaultFeature3, libraryNote := "vault.signInCard.feature3Next", "auth.login.libraryNoteNext"
 	if arm == nextstep.ArmControl {
@@ -157,9 +153,6 @@ type Handler struct {
 	// surfaces hang on: whether an external identity provider owns identity
 	// here at all.
 	identityManagedExternally bool
-	// guest is read for counts only, never merged here (see serve.go). nil
-	// without the Redis session store.
-	guest *guestlib.Store
 }
 
 // PasswordLoginData drives templates/views/auth/password.html. Err carries an
@@ -168,7 +161,7 @@ type PasswordLoginData struct {
 	Err string
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, rdb redis.UniversalClient, guest *guestlib.Store) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, rdb redis.UniversalClient) {
 	h := &Handler{
 		tb: tm.MustRegisterViews("auth/*").WithLayout("main"),
 		// Five attempts at once, then one per five seconds. Enough that a
@@ -179,7 +172,6 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], a *auth.
 		passwordFormActive: a.AdminPasswordActive,
 
 		identityManagedExternally: a.IdentityManagedExternally(),
-		guest:                     guest,
 	}
 
 	// /login and /logout exist in both worlds: the first serves the local
@@ -290,13 +282,6 @@ func (s *Handler) renderPassword(c *gin.Context, code int, data PasswordLoginDat
 // working template.Builder to render through — see renderPassword's doc for
 // why that matters.
 func (s *Handler) loginView(c *gin.Context) (view string, data any) {
-	// /login is registered before the guest library middleware, and the navbar
-	// is drawn anew from this answer: without a count here the guest's library
-	// link would disappear. A read, so neither the flag nor the arm is asked.
-	saved := func() int { return 0 }
-	if !auth.GetUserFromContext(c).HasAuth() {
-		saved = web.CountGuestLibrary(c, s.guest)
-	}
 	if s.passwordFormActive != nil && s.passwordFormActive(c) {
 		return "auth/password", PasswordLoginData{}
 	}
@@ -312,14 +297,10 @@ func (s *Handler) loginView(c *gin.Context) (view string, data any) {
 	if c.Query("from") != "" {
 		instruction = c.Query("from")
 	}
-	d := LoginData{
+	return "auth/login", LoginData{
 		Instruction: instruction,
 		Card:        loginCardFor(instruction, nextstep.FromContext(c.Request.Context()).Arm),
 	}
-	if instruction == "library" {
-		d.GuestCount = saved()
-	}
-	return "auth/login", d
 }
 
 func (s *Handler) login(c *gin.Context) {

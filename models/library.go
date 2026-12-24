@@ -280,9 +280,7 @@ func GetLibraryByTorrentName(ctx context.Context, db *pg.DB, uID uuid.UUID, name
 	return &lib, nil
 }
 
-// AddTorrentResource stores a torrent's row (one that exists stays as it is)
-// and returns the name a library row of it takes. It writes no library row.
-func AddTorrentResource(ctx context.Context, db pg.DBI, resourceID string, info *metainfo.Info, torrentSize int64) (string, error) {
+func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string, info *metainfo.Info, displayName string, torrentSize int64) (*Library, error) {
 	name := info.NameUtf8
 	if name == "" {
 		name = info.Name
@@ -306,15 +304,7 @@ func AddTorrentResource(ctx context.Context, db pg.DBI, resourceID string, info 
 		OnConflict("DO NOTHING").
 		Insert()
 	if err != nil {
-		return "", errors.Wrap(err, "failed to insert torrent resource")
-	}
-	return name, nil
-}
-
-func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resourceID string, info *metainfo.Info, displayName string, torrentSize int64) (*Library, error) {
-	name, err := AddTorrentResource(ctx, db, resourceID, info, torrentSize)
-	if err != nil {
-		return nil, err
+		return nil, errors.Wrap(err, "failed to insert torrent resource")
 	}
 
 	if displayName == "" {
@@ -339,26 +329,18 @@ func AddTorrentToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, resource
 	return lib, nil
 }
 
-// AddLinkResource stores a link's row from rest-api's name, size, kind and
+// AddLinkToLibrary stores a link's row from rest-api's name, size, kind and
 // host. A link has no .torrent (torrent_size_bytes 0) and no upload_reserve,
 // which only uploads have. An existing row keeps its name, size and a kind it
 // has; a kind it lacks (a row from before the column) is filled, and an add
-// without a kind writes nothing over it (no host without a kind). It writes
-// no library row.
-func AddLinkResource(ctx context.Context, db pg.DBI, id, name string, size int64, kind, host string) error {
-	_, err := db.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes, link_kind, link_host)
-		VALUES (?, ?, 1, ?, 0, NULLIF(?, ''), NULLIF(?, ''))
-		ON CONFLICT (resource_id) DO UPDATE SET link_kind = EXCLUDED.link_kind, link_host = EXCLUDED.link_host
-		WHERE torrent_resource.link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`, id, name, size, kind, host)
-	return errors.Wrap(err, "failed to insert link resource")
-}
-
-// AddLinkToLibrary is AddLinkResource and the user's library row, in one
-// transaction.
+// without a kind writes nothing over it (no host without a kind).
 func AddLinkToLibrary(ctx context.Context, db *pg.DB, uID uuid.UUID, id, name string, size int64, kind, host string) error {
 	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		if err := AddLinkResource(ctx, tx, id, name, size, kind, host); err != nil {
-			return err
+		if _, err := tx.ExecContext(ctx, `INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes, torrent_size_bytes, link_kind, link_host)
+			VALUES (?, ?, 1, ?, 0, NULLIF(?, ''), NULLIF(?, ''))
+			ON CONFLICT (resource_id) DO UPDATE SET link_kind = EXCLUDED.link_kind, link_host = EXCLUDED.link_host
+			WHERE torrent_resource.link_kind IS NULL AND EXCLUDED.link_kind IS NOT NULL`, id, name, size, kind, host); err != nil {
+			return errors.Wrap(err, "failed to insert link resource")
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO library (user_id, resource_id, name, created_at) VALUES (?, ?, ?, now()) ON CONFLICT DO NOTHING`, uID, id, name); err != nil {
 			return errors.Wrap(err, "failed to insert link library entry")
@@ -398,15 +380,11 @@ type LibraryCounts struct {
 	Movies, Series, Clips, Other  int
 }
 
-// GetLibraryCounts counts every section in one pass over the user's rows, or
-// over a guest library's (guestLibrary).
-func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID, guest ...*Library) (*LibraryCounts, error) {
+// GetLibraryCounts counts every section in one pass over the user's rows.
+func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID) (*LibraryCounts, error) {
 	var c LibraryCounts
-	with := "WITH "
-	if len(guest) > 0 {
-		with = "WITH library AS (?3), "
-	}
-	_, err := db.QueryOneContext(ctx, &c, with+`r AS (
+	_, err := db.QueryOneContext(ctx, &c, `
+		WITH r AS (
 			SELECT l.resource_id, `+isClip("l")+` AS clip,
 				(SELECT count(*) FROM movie m WHERE m.resource_id = l.resource_id) AS mc,
 				(SELECT count(*) FROM series s WHERE s.resource_id = l.resource_id) AS sc
@@ -421,7 +399,7 @@ func GetLibraryCounts(ctx context.Context, db *pg.DB, uID uuid.UUID, guest ...*L
 			coalesce(sum(sc) FILTER (WHERE NOT clip AND mc = 0), 0) AS series,
 			count(*) FILTER (WHERE clip) AS clips,
 			count(*) FILTER (WHERE NOT clip AND mc = 0 AND sc = 0) AS other
-		FROM r`, uID, uploadPattern, linkPattern, guestLibrary(guest))
+		FROM r`, uID, uploadPattern, linkPattern)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to count library sections")
 	}
@@ -465,37 +443,9 @@ func GetLibraryTorrentsList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort 
 
 // GetLibraryRows is GetLibraryTorrentsList for the library page's row lists,
 // with HasPicture: only the page shows pictures, so only it pays for
-// hasPicture's probes. guest: see guestLibrary.
-func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, guest ...*Library) ([]*Library, error) {
-	return getLibraryList(ctx, db, uID, sort, kind, true, uuid.Nil, guest...)
-}
-
-// guestLibrary is a guest library (services/guestlib) as rows of the library
-// table: items' ResourceID and CreatedAt, the resource's own name, and uuid.Nil
-// for the user, whose id a visitor without an account has too. An item without
-// a torrent_resource row is left out.
-//
-// The page's queries take the items as their last argument and read this in the
-// table's place: a WITH query named library hides the table of that name from
-// the rest of the statement, so the sections, sorts, filters and counts are the
-// same SQL for a guest and an account.
-func guestLibrary(items []*Library) *orm.SafeQueryAppender {
-	ids, added := make([]string, len(items)), make([]time.Time, len(items))
-	for i, it := range items {
-		ids[i], added[i] = it.ResourceID, it.CreatedAt
-	}
-	return pg.SafeQuery(`SELECT ?::uuid AS user_id, tr.resource_id, g.created_at, tr.name
-		FROM unnest(?::text[], ?::timestamptz[]) AS g(resource_id, created_at)
-		JOIN torrent_resource tr ON tr.resource_id = g.resource_id`, uuid.Nil, pg.Array(ids), pg.Array(added))
-}
-
-// fromGuest makes q read guest in place of the library table; with no items it
-// leaves q as it is.
-func fromGuest(db *pg.DB, q *orm.Query, guest []*Library) *orm.Query {
-	if len(guest) == 0 {
-		return q
-	}
-	return q.With("library", db.Model().TableExpr("(?) AS g", guestLibrary(guest)).ColumnExpr("*"))
+// hasPicture's probes.
+func GetLibraryRows(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind) ([]*Library, error) {
+	return getLibraryList(ctx, db, uID, sort, kind, true, uuid.Nil)
 }
 
 // GetCollectionRows is GetLibraryRows of the rows in the user's collection
@@ -513,10 +463,10 @@ func GetCollectionItems(ctx context.Context, db *pg.DB, uID, collectionID uuid.U
 
 // getLibraryList lists the user's rows of kind; with a collection other than
 // uuid.Nil, only that collection's, with AddedAt.
-func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool, collection uuid.UUID, guest ...*Library) ([]*Library, error) {
+func getLibraryList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, kind LibraryKind, pictures bool, collection uuid.UUID) ([]*Library, error) {
 	var list []*Library
 
-	query := fromGuest(db, db.Model(&list), guest).
+	query := db.Model(&list).
 		Context(ctx).
 		Where("library.user_id = ?", uID).
 		Relation("Torrent").
@@ -735,11 +685,11 @@ func GetLibraryMovieList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort Sor
 }
 
 // GetLibraryMovieListFiltered is GetLibraryMovieList with every filter of
-// the library page. guest: see guestLibrary.
-func GetLibraryMovieListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter, guest ...*Library) ([]*Movie, error) {
+// the library page.
+func GetLibraryMovieListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter) ([]*Movie, error) {
 	var list []*Movie
 
-	query := fromGuest(db, db.Model(&list), guest).
+	query := db.Model(&list).
 		Context(ctx).
 		Join("join library as l").
 		JoinOn("movie.resource_id = l.resource_id").
@@ -781,11 +731,11 @@ func GetLibrarySeriesList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort So
 }
 
 // GetLibrarySeriesListFiltered is GetLibrarySeriesList with every filter of
-// the library page. guest: see guestLibrary.
-func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter, guest ...*Library) ([]*Series, error) {
+// the library page.
+func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, f LibraryFilter) ([]*Series, error) {
 	var list []*Series
 
-	query := fromGuest(db, db.Model(&list), guest).
+	query := db.Model(&list).
 		Context(ctx).
 		Join("join library as l").
 		JoinOn("series.resource_id = l.resource_id").
@@ -821,8 +771,7 @@ func GetLibrarySeriesListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID,
 
 // GetLibraryGenres returns the distinct genre slugs of the user's movies or
 // series, in no particular order: the options of the library's genre filter.
-// guest: see guestLibrary.
-func GetLibraryGenres(ctx context.Context, db *pg.DB, uID uuid.UUID, ct ContentType, guest ...*Library) ([]string, error) {
+func GetLibraryGenres(ctx context.Context, db *pg.DB, uID uuid.UUID, ct ContentType) ([]string, error) {
 	var query *orm.Query
 	switch ct {
 	case ContentTypeMovie:
@@ -841,7 +790,7 @@ func GetLibraryGenres(ctx context.Context, db *pg.DB, uID uuid.UUID, ct ContentT
 		return nil, errors.Errorf("no library genres for content type %q", ct)
 	}
 	var genres []string
-	err := fromGuest(db, query, guest).
+	err := query.
 		Context(ctx).
 		ColumnExpr("DISTINCT unnest(md.genres)").
 		Where("l.user_id = ?", uID).

@@ -10,6 +10,7 @@ import '../../lib/share/share';
 import { takesPart, whenDeclared, setPendingFallback } from '../../lib/player/decode-declaration';
 import { hasJob } from '../../lib/actionBusy';
 import { dropOwnToken } from '../../lib/historySeed';
+import { noteSaveAtSignIn, saveAtSignIn } from '../../lib/saveAtSignIn';
 // Plot clamp: when the 3-line clamped paragraph overflows, cut the text
 // at the longest fitting prefix (shared findTextCut from lib/textClamp)
 // and append a clickable inline "\u2026" that expands the full plot; an
@@ -69,6 +70,10 @@ av( async function() {
     // The × of a file or a folder of the owner's upload (partials/list.html),
     // before the #action early return.
     bindUploadFileDelete(document);
+    // A guest's "Add to library" goes through the sign-in; not awaited, the
+    // rest of the page does not wait for it.
+    noteSaveAtSignIn(document);
+    saveAtSignIn(waitForElement);
     // Before the early return below: the status mirror is for every visit to
     // this page, not only the ones that arrive with #action=stream.
     const stopSticky = initStickyStatus(document);

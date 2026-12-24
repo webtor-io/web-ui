@@ -45,19 +45,15 @@ func wantOnly(t *testing.T, n NextSteps, key StepKey, surface Surface) {
 
 func TestNextGuest(t *testing.T) {
 	guest := &auth.User{}
-	off := New(nil, withVault, nil, false)
-	on := New(nil, withVault, nil, true)
+	s := New(nil, withVault, nil)
 	for _, surface := range cardSurfaces {
-		for _, saveHere := range []bool{true, false} {
-			wantOnly(t, next(t, off, guest, nil, surface, saveHere), "", surface)
-		}
-		wantOnly(t, next(t, on, guest, nil, surface, true), StepSave, surface)
-		wantOnly(t, next(t, on, guest, nil, surface, false), StepSignIn, surface)
+		wantOnly(t, next(t, s, guest, nil, surface, true), StepSave, surface)
+		wantOnly(t, next(t, s, guest, nil, surface, false), "", surface)
 	}
 }
 
 func TestNextFreeReadsNothing(t *testing.T) {
-	s := New(nil, withVault, nil, true)
+	s := New(nil, withVault, nil)
 	u := &auth.User{ID: uuid.NewV4()}
 	// Absent claims are free too.
 	for _, d := range []*claims.Data{claimsWithTier(0), nil} {
@@ -69,7 +65,7 @@ func TestNextFreeReadsNothing(t *testing.T) {
 }
 
 func TestNextPaidVideoEndReadsNothing(t *testing.T) {
-	s := New(nil, withVault, nil, true)
+	s := New(nil, withVault, nil)
 	u := &auth.User{ID: uuid.NewV4()}
 	wantOnly(t, next(t, s, u, claimsWithTier(2), SurfaceVideoEnd, true), StepSave, SurfaceVideoEnd)
 	wantOnly(t, next(t, s, u, claimsWithTier(2), SurfaceVideoEnd, false), "", SurfaceVideoEnd)
@@ -77,7 +73,7 @@ func TestNextPaidVideoEndReadsNothing(t *testing.T) {
 
 func TestNextPaidWithoutDatabase(t *testing.T) {
 	// No host configured: Get() returns nil.
-	s := New(&cs.PG{}, withVault, nil, true)
+	s := New(&cs.PG{}, withVault, nil)
 	u := &auth.User{ID: uuid.NewV4()}
 	wantOnly(t, next(t, s, u, claimsWithTier(2), SurfaceDownload, true), StepSave, SurfaceDownload)
 	wantOnly(t, next(t, s, u, claimsWithTier(2), SurfaceDownload, false), "", SurfaceDownload)

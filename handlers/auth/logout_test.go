@@ -104,7 +104,7 @@ func logoutServer(t *testing.T, superTokens bool) *httptest.Server {
 			"asset":          func(p string) template.HTML { return template.HTML("[asset " + p + "]") },
 			"useSuperTokens": func() bool { return superTokens },
 		})
-	RegisterHandler(r, tm, svcauth.NewForAdminPasswordTest(superTokens, nil), nil, nil)
+	RegisterHandler(r, tm, svcauth.NewForAdminPasswordTest(superTokens, nil), nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
 	}

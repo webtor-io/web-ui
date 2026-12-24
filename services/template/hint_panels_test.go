@@ -14,24 +14,16 @@ import (
 func TestHintPanelsOneStyle(t *testing.T) {
 	const panel = "rounded-2xl border border-w-cyan/30 bg-w-cyan/5"
 	class := regexp.MustCompile(`class="([^"]*)"`)
-	for file, bounds := range map[string][2]string{
-		"partials/next_step/download.html":                {},
-		"partials/gift/strips.html":                       {},
-		"partials/resource/release_subscribe_banner.html": {},
-		"views/library/index.html":                        {"{{ with .Data.Guest }}", `{{ "guest_library.js" | asset }}`},
+	for _, file := range []string{
+		"partials/next_step/download.html",
+		"partials/gift/strips.html",
+		"partials/resource/release_subscribe_banner.html",
 	} {
 		b, err := os.ReadFile("../../templates/" + file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		s := string(b)
-		if bounds[0] != "" {
-			_, s, _ = strings.Cut(s, bounds[0])
-			var ok bool
-			if s, _, ok = strings.Cut(s, bounds[1]); !ok {
-				t.Fatalf("%s: the panel is not between its marks", file)
-			}
-		}
 		if !strings.Contains(s, panel) {
 			t.Errorf("%s: no panel of the shared style", file)
 		}

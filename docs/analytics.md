@@ -267,12 +267,13 @@ start a window after it. A prop of an older event came on 2026-12-16:
   demos the main part starts against the menu — `via=button` sessions against
   `via=menu` and `demo-menu-opened` sessions — and whether the button
   wins back the ~3% that pressed the single button.
-- `demo-end-shown` `{kind, step}`: a file ended and its card
+- `demo-end-shown` `{kind, step, place}`: a file ended and its card
   (`partials/file.html` `<template data-demo-end>`) came up over the picture
   (`lib/player/Player.jsx`, `pageCard`). `kind` is the file card's
   `data-end-kind`: `demo`, `film`, `episode` or `last-episode`; an event
-  without it is older than the property, and a demo's. The other kinds, and
-  `step`, which a demo's card does not have, are under "Next steps" below. Once
+  without it is older than the property, and a demo's. The other kinds, whose
+  card comes up before the end too, and `step` and `place`, which a demo's card
+  does not have, are under "Next steps" below. Once
   each time it comes up — a render
   while it is up is not another, Watch again or a seek takes it down and the
   next end is one more; not while the next file loads (the card is not drawn
@@ -460,7 +461,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `demo-end` | the end-of-demo card (`partials/file.html`); a film's card there is `library` |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
-| `library` | add to library (`partials/library/button.html`), a guest's `/lib` (`views/library/index.html`, `handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
+| `library` | add to library (`partials/library/button.html`), `/lib` without an account (`handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
@@ -497,25 +498,26 @@ which is not an event property:
 the attribute or sits in a `<template>`. "Visit" is the tab's
 `sessionStorage`: a new tab counts afresh; it is not Umami's `visit_id`.
 
-The retention blocks declare the scope, except the strip after the merge
-(`guest-library-merged`); it, and blocks that predate the scope, count once per
+The retention blocks declare the scope; blocks that predate it count once per
 page load. Who calls `trackImpressions` for the hint candidates is
 set by the page that renders them. Reach is `count(DISTINCT session_id)`, not the number of
 events.
 
-### Guest library
+### Add to library
 
 | event | props | when |
 |---|---|---|
-| `add-to-library-anonymous` | | click on "Add to library" without an account: a save where the guest library takes writes, a sign-in click otherwise |
-| `guest-library-shown` | `n`, `compact` (`0`/`1`) | impression of the banner on a guest's `/lib`, once per visit |
-| `guest-library-sign-in` | `n` | click on the banner's sign-in |
-| `guest-library-merged` | `n` | impression of the strip after the library moved into the account, once per page load: it declares no visit scope (`docs/guest_library.md` says when there is none) |
+| `add-to-library` | | click on the library button's "Add to library", signed in |
+| `add-to-library-anonymous` | | the same click without an account: it leads to the sign-in |
+| `add-to-library-at-sign-in` | | the torrent such a click was for is being saved, the person back on its page and signed in (`lib/saveAtSignIn.js`; not in the next-steps control group). The script presses the page's button, so an `add-to-library` comes right after it: do not add the two up |
 
-`n` is the number of torrents. `add-to-library-anonymous` changes its meaning
-when `GUEST_LIBRARY` is turned on, but only in the treatment arm: in the control
-group it is still a sign-in click. So the flag's date alone does not split the
-series; split it by the session's `nx_bucket` too ("Next-steps control group").
+"Add to library" in a card has events of its own ("Next steps"), and its link to
+the sign-in ends in `add-to-library-at-sign-in` just the same.
+
+For a while visitors without an account could save in their browser. Of that time
+are `guest-library-shown`, `guest-library-sign-in` and `guest-library-merged`,
+no longer sent, and, outside the control group, an `add-to-library-anonymous`
+that was the save itself.
 
 ### Onboarding checklist
 
@@ -540,11 +542,14 @@ at the end of a video sends `next-step-done` of these, and events of its own
 | event | props | when |
 |---|---|---|
 | `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
-| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `sign-in`, `later`, `open`) | a click in the card (treatment only) |
+| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `open`; an answer on `where`) | a click in the card (treatment only) |
 | `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
 
-`surface` of `-shown` and `-click` is `download`. `step` is `watch`, `save`,
-`sign-in` or `stremio`. A click with `action` = `watch` presses the page's own
+`surface` of `-shown` and `-click` is `download`. `step` is `watch`, `save` or
+`stremio`, and in treatment also `where` and `tv`, which follow a "later" to
+`watch` (its `not-now`): the answers to `where` are clicks with `action` = `tv`,
+`device`, `here` or `own`, and `not-now` for "Close". Control sends neither
+step: nobody was asked there. A click with `action` = `watch` presses the page's own
 Watch, which sends its `stream` as for any press; whether the video played is
 `stream-start` after it, in both groups. The quiet
 links under the main step have no impression: they send a click, with a `step`
@@ -556,6 +561,9 @@ with the card's button sends `next-step-click` with `action` = `save` and
 neither `add-to-library` nor `add-to-library-anonymous`, so those two alone
 undercount the saves of the treatment arm. After either one the library button
 of a member with collections may open its menu by itself: that is not a click.
+Without an account the card's save is a link to the sign-in: the same
+`next-step-click`, no `next-step-done`, and `add-to-library-at-sign-in` once they
+are back.
 
 With both cards up, the one above the player and the one inside it, one save
 gives two `next-step-done`, with different `surface`. `next-step-shown` is once
@@ -565,33 +573,39 @@ save went through on: to compare them, count sessions.
 The main metric goes by the bucket, not by `arm` ("Next-steps control group"),
 and `next-step-shown` does not compare the arms: control sends it for the step
 whose turn it is at any download, treatment only where the card did come up (not once it was
-closed for good, nor when the step no longer held: the torrent was saved, or
-taken out of the library, after the page was drawn), and once more when a
-guest's save moves the card on to `sign-in`.
+closed for good, nor when the step no longer held: the torrent was saved after
+the page was drawn).
 
 The card at the end of a video (`docs/next_steps.md`, "At the end of a video")
 sends the events of a demo clip's:
 
 | event | props | when |
 |---|---|---|
-| `demo-end-shown` | `kind` (`film`, `episode`, `last-episode`), `step` (`save`, `sign-in`) | the card came up, each time it does, and once more, with `step` = `sign-in`, when a guest's save moves it on |
-| `demo-end` | `kind`, `action` (`save`, `sign-in`, `replay`) | a click in the card |
+| `demo-end-shown` | `kind` (`film`, `episode`, `last-episode`), `step` = `save`, `place` (`credits`, `end`, `next`) | the card came up, each time it does; `place` is where it did first: in the corner at the credits, in the middle at the end, or as a chip in the next file's card. The corner's going on to the middle is not another |
+| `demo-end` | `kind`, `action` (`save`, `replay`, `later`) | a click in the card: `later` is the corner's "Not now", `replay` the middle's "Watch again"; the chip has the save alone |
 
-`kind` is what the page's file card says, and `episode` there is not an episode
-with a next one to go to: the player draws no card before a next file. It is a
-last episode that was reached by a move in fullscreen, where the page's card is
-still the previous episode's, or one whose next file the stream's start failed to
-look up. `video-end` calls both `last-episode`, so take the two kinds together
-when counting cards against ends.
+`kind` is what the page's file card says. An `episode` with `place` = `next` is
+one with a next file. With another `place` it is a last episode that was reached
+by a move in fullscreen, where the page's card is still the previous episode's,
+or one whose next file the stream's start failed to look up: `video-end` calls
+both `last-episode`, so take the two kinds together when counting such cards
+against ends. Nor does every card have an end: whoever leaves at the credits
+sends no `video-end`.
 
 They have no `arm`, and control sends neither: it has no such card. As with the
 card after a download, a save from this one is `demo-end` with `action` = `save`
 and neither `add-to-library` nor `add-to-library-anonymous`; that it went
 through is `next-step-done` with `surface` = `video-end`, by whichever button.
+Without an account it goes as after a download, by the sign-in.
 
-A click has no `step`, so divide by `action`: `save` by the `demo-end-shown` of
-the same `kind` with `step` = `save`, `sign-in` by those with `step` = `sign-in`,
-and `replay`, which is on both steps, by both together.
+A click has no `place`: divide `save` by all the `demo-end-shown` of the same
+`kind`, `later` by those with `place` = `credits`. `replay` has no exact
+denominator: a card in the middle that came from the corner was counted there.
+
+The start of the credits is looked up for this card too, so in treatment
+`next-item-credits` (`docs/player.md`) also comes from visitors without an
+account for a video without a next file, where the card offers to save its
+torrent. With a next file it comes from everyone, in both groups.
 
 A file played to its end (`lib/player/video-end.js`, the effect in
 `Player.jsx`), in both groups and whatever is switched on:
@@ -735,8 +749,7 @@ how a browser lands in a group and how the group travels into the data.
 group to the other. A person on two devices can be in different groups. What
 is offered follows the browser; what a reward state is follows the account.
 A browser keeps its id, and so its bucket, for 30 days from the last save of its
-session, and a guest's playback renews that in both arms while the guest library
-takes writes, so compare who comes back within that window.
+session, so compare who comes back within that window.
 
 **The bucket** is `nextstep.Bucket(sid)`: the first 7 hex digits of
 `md5("nextstep-v1:" + sid)` as a number, modulo 100; `-1` without a session id.
@@ -785,7 +798,7 @@ The branching so far:
 |---|---|---|
 | Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row | today's checklist: the activation window, no "Hide" |
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
-| Guest library writes: "Add to library" without an account, playback positions, the banner on `/lib` (`docs/guest_library.md`; only where writes are on: `GUEST_LIBRARY`, sessions in Redis, Postgres) | a guest saves and resumes | as with writes off: "Add to library" is a sign-in link, `POST /lib/add` answers 403, no position is written, no banner. What was saved earlier is read, removed and merged as in treatment |
+| "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |

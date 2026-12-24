@@ -22,7 +22,6 @@ func TestJobLogHostsRenderTheStage(t *testing.T) {
 		"makeJobLogURL":  func(lang string, j interface{}) string { return "/log" },
 		"useSuperTokens": func() bool { return true },
 		"has":            (&web.Helper{}).Has,
-		"tn":             func(lang, key string, n int) string { return key },
 	}
 	type actionData struct{ Job interface{} }
 	type payment struct{ InvoiceURL string }

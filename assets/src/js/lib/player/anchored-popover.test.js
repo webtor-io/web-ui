@@ -59,6 +59,18 @@ test('on screen whatever the scroll', () => {
     assert.equal(dockCard({ top: 151, right: 300, height: 400 }, { width: 300, height: 100 }, 56, 320).left, 12);
 });
 
+// Not over the page for a player that is out of sight: once the place the
+// card is docked at is under the navbar's 72 px, what is left of the player is
+// its control bar at most.
+test('out: the place above the controls is under the navbar; a player half out is not', () => {
+    const at = (bottom) => dockCard({ top: bottom - 478.1, right: 1065, width: 850, height: 478.1 }, CARD, 72, 1280).out;
+    assert.deepEqual([500, 148.1, 148, 40, -1000].map(at), [false, false, true, true, true]);
+    // The height the player grows to for the card counts.
+    const phone = { top: -40, right: 311, width: 302, height: 169.9 };
+    assert.equal(dockCard(phone, PHONE_CARD, 56, 320).out, false, 'grown to 195 px');
+    assert.equal(dockCard({ ...phone, top: -60 }, PHONE_CARD, 56, 320).out, true);
+});
+
 // The big Play is drawn at the player's centre on a pause. Under a card over
 // it, it showed as a dark rim 3-8 px below the card on a 320-390 px phone,
 // and a 600 px desktop window's card covered two thirds of it (headless
@@ -93,6 +105,24 @@ test('player.css: no top bar under a card that took its place', () => {
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
     assert.equal((findRule(rules, '.wt-player[data-docked-tall] .wt-player-top-overlay') || {}).visibility, 'hidden');
     assert.match(readFileSync(new URL('./useAnchoredPopover.js', import.meta.url), 'utf8'), /setAttribute\('data-docked-tall'/);
+});
+
+// The player's own toast ("saving failed") is in the player, and the card in
+// the top layer covers it where they meet. The one strip no card is ever in is
+// the controls': on a phone the card's top is 8-23 px under the player's.
+test('player.css: the toast is clear of a docked card', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const rem = (v) => parseFloat(v) * 16;
+    const base = findRule(rules, '.wt-player-toast');
+    const under = { ...base, ...findRule(rules, '.wt-player:has(.wt-next-card) .wt-player-toast') };
+    const height = (lines) => lines * rem(under['font-size']) * parseFloat(under['line-height']) + 2 * rem(under.padding);
+    for (const [w, h] of [[302, 169.9], [342, 192.4], [372, 209.3]]) {
+        const d = dockCard({ top: 151, right: 9 + w, width: w, height: h }, PHONE_CARD, 56, w + 18);
+        const bottom = 151 + Math.max(h, d.minHeight);
+        assert.ok(d.top - 151 < height(1), `${w}: no room for it over the card`);
+        assert.ok(bottom - rem(under.bottom) - height(3) >= d.top + PHONE_CARD.height, `${w}: three lines of it under the card`);
+    }
+    assert.equal(rem(base.bottom), CONTROLS, 'without a card: above the controls, as before');
 });
 
 // The hook and the stage, in a DOM. jsdom lays nothing out, so the sizes are
@@ -160,6 +190,97 @@ test('scrolling moves the card with the player and leaves the growth alone', (t)
     assert.equal(player.style.minHeight, '', 'gone with the card');
     assert.ok(!player.hasAttribute('data-docked-tall'));
     act(() => render(null, root));
+});
+
+// Scrolled down to the page under it, the card stood over the navbar for the
+// whole credits.
+test('a player scrolled out of the window takes its card with it, and brings it back', (t) => {
+    withPopover(t);
+    const at = { top: -400 };
+    const player = phonePlayer(at);
+    const root = document.getElementById('cards');
+    act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+    const card = root.querySelector('.wt-next-card');
+    assert.equal(card.style.visibility, 'hidden', 'it comes up out of sight');
+    for (const [top, want] of [[151, ''], [-40, ''], [-400, 'hidden'], [20, '']]) {
+        at.top = top;
+        window.dispatchEvent(new dom.window.Event('scroll'));
+        assert.equal(card.style.visibility, want, `the player at ${top}`);
+    }
+    act(() => render(null, root));
+});
+
+// The top layer is ordered by arrival. An element that goes fullscreen covers
+// the card, so it arrives again; on the way out it would arrive over a dialog
+// opened in between.
+test('the card is shown again on the way into fullscreen, not on the way out', (t) => {
+    withPopover(t);
+    const player = phonePlayer({ top: 151 });
+    const root = document.getElementById('cards');
+    act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+    let shown = 0;
+    dom.window.HTMLElement.prototype.showPopover = () => { shown += 1; };
+    t.after(() => { delete document.fullscreenElement; });
+    for (const [el, want] of [[player, 1], [null, 1]]) {
+        Object.defineProperty(document, 'fullscreenElement', { value: el, configurable: true });
+        document.dispatchEvent(new dom.window.Event('fullscreenchange'));
+        assert.equal(shown, want, el ? 'in' : 'out');
+    }
+    act(() => render(null, root));
+});
+
+// The player is moved while the card is up, into the page rendered anew: by
+// the sync after a move to the next file in fullscreen, and by an in-place
+// toggle. A popover taken out of the document closes and stays closed. Both
+// movers say 'async' on the window with the player back in the document.
+test('a card the player\'s move has closed is shown again', async (t) => {
+    withPopover(t);
+    const proto = dom.window.Element.prototype;
+    const { matches } = proto;
+    const up = new Set();
+    let shows = 0;
+    dom.window.HTMLElement.prototype.showPopover = function () {
+        assert.ok(this.isConnected, 'a browser throws');
+        shows++;
+        up.add(this);
+    };
+    dom.window.HTMLElement.prototype.hidePopover = function () { up.delete(this); };
+    proto.matches = function (s) { return s === ':popover-open' ? up.has(this) : matches.call(this, s); };
+    const saved = globalThis.DOMParser;
+    globalThis.DOMParser = dom.window.DOMParser;
+    t.after(() => { proto.matches = matches; globalThis.DOMParser = saved; });
+    const { syncPage } = await import('./next-item-go.js');
+    const { default: loadAsyncView } = await import('../loadAsyncView.js');
+    const fresh = '<div id="file"><h2>fresh</h2><div id="log-i1"></div></div>';
+    const movers = {
+        syncPage: () => syncPage('/res', { fetchImpl: async () => ({ ok: true, text: async () => fresh }) }),
+        keepJobs: () => loadAsyncView(document.getElementById('content'), fresh, { keepJobs: true }),
+    };
+    for (const [name, move] of Object.entries(movers)) {
+        const player = phonePlayer({ top: 151 });
+        const page = document.createElement('div');
+        page.id = 'content';
+        page.innerHTML = '<div id="file"><h2>old</h2><div id="log-i1"><div data-async-view="stream"></div></div></div>';
+        page.querySelector('[data-async-view]').append(document.querySelector('.wt-player-stage'), document.getElementById('cards'));
+        document.body.append(page);
+        const root = document.getElementById('cards');
+        act(() => render(h(NextCard, { visible: true, anchor: player }), root));
+        const card = root.querySelector('.wt-next-card');
+        assert.ok(up.has(card), name);
+        shows = 0;
+        window.dispatchEvent(new CustomEvent('async', { detail: { target: document.body } }));
+        assert.equal(shows, 0, `${name}: another part of the page was redrawn, the card is up`);
+        up.clear(); // what the browser does with a popover that leaves the document
+        await move();
+        assert.equal(document.querySelector('h2').textContent, 'fresh', `fixture: ${name} moved it`);
+        assert.ok(card.isConnected && up.has(card), `${name}: up again`);
+        assert.equal(player.style.minHeight, `${GROWN}px`, name);
+        act(() => render(h(NextCard, { visible: false, anchor: player }), root));
+        up.clear();
+        window.dispatchEvent(new CustomEvent('async', { detail: { target: document.body } }));
+        assert.equal(up.size, 0, `${name}: a card that is not up stays so`);
+        act(() => render(null, root));
+    }
 });
 
 // The big Play: gone while a card is over the centre, back with the card's

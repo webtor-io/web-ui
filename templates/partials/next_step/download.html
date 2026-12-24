@@ -14,10 +14,9 @@
     {{- with $main }}
     <div data-step="{{ .Key }}" data-umami-impression="next-step-shown" data-umami-impression-step="{{ .Key }}" data-umami-impression-surface="download" data-umami-impression-arm="control" data-impression-scope="visit"></div>
     {{- end }}
-    {{ "next_step.js" | asset }}
+    {{ "after_download.js" | asset }}
 </div>
 {{- else }}
-{{- $member := $.User | hasAuth }}
 {{- /* Says the step's title once the card is shown (lib/nextStep.js): a live
      region is read out only if it was there, empty, before its words, so it
      stands outside the hidden card. */}}
@@ -32,29 +31,55 @@
         <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ if .Mbps }}{{ tp $.Lang "nextStep.download.watchText" "Rate" .Mbps }}{{ else }}{{ t $.Lang "nextStep.download.watchTextPlain" }}{{ end }}</p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" class="btn btn-soft-cyan btn-sm" data-next-step-watch data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="watch">{{ t $.Lang "resource.stream" }}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.download.notNow" }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.where.later" }}</button>
         </div>
+    </div>
+    {{- /* What "later" leads to: where the video will be watched. Two answers
+         lead to the save step below, "On a TV" to Stremio, unless it is set up. */}}
+    <div data-step="where" data-umami-impression="next-step-shown" data-umami-impression-step="where" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-where-dismissed" hidden>
+        <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.where.title" }}</h2>
+        <div class="mt-3 flex flex-wrap items-center gap-2 [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
+            {{- range $answer := .Answers }}
+            <button type="button" class="btn btn-ghost btn-sm border border-w-line" data-next-step-answer="{{ $answer }}" data-umami-event="next-step-click" data-umami-event-step="where" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="{{ $answer }}">{{ t $.Lang (print "nextStep.where." $answer) }}</button>
+            {{- end }}
+            <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="where" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "resource.close" }}</button>
+        </div>
+    </div>
+    {{- if or (not ($.Claims | isPaid)) ($.Data.NextDownload.Has "stremio") }}
+    <div data-step="tv" data-umami-impression="next-step-shown" data-umami-impression-step="tv" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-tv-dismissed" hidden>
+        <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.where.tvTitle" }}</h2>
+        <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ t $.Lang "nextStep.where.tvText" }}{{ if not ($.Claims | isPaid) }} {{ t $.Lang "nextStep.where.tvPaid" }}{{ end }}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <a class="btn btn-soft-cyan btn-sm" href="{{ if $.User | hasAuth }}{{ langPath $.Lang "/profile" }}#stremio{{ else }}{{ langPath $.Lang "/webtor-stremio-addon" }}{{ end }}" data-umami-event="next-step-click" data-umami-event-step="tv" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="open">{{ t $.Lang "nextStep.where.tvCta" }}</a>
+            <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="tv" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.download.notNow" }}</button>
+        </div>
+    </div>
+    {{- end }}
+    {{- /* The answer that needs nothing from us: it goes by itself. */}}
+    <div data-step="bye" data-dismiss-key="next-step-download-bye-dismissed" hidden>
+        <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.where.bye" }}</h2>
     </div>
     {{- end }}
     {{- with $main }}
     {{- if eq .Key "save" }}
     <div data-step="save" data-umami-impression="next-step-shown" data-umami-impression-step="save" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit">
         <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.download.title" }}</h2>
-        <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ if $member }}{{ t $.Lang "nextStep.download.text" }}{{ else }}{{ t $.Lang "nextStep.download.textGuest" }}{{ end }}</p>
-        {{- if not $member }}
-        <p class="mt-1 text-xs text-w-muted">{{ t $.Lang "guestLibrary.banner.compact" }}</p>
-        {{- end }}
+        <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ t $.Lang "nextStep.download.text" }}</p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             {{- /* The library button's own form; no _csrf field: the card exists only with scripts, which send the header.
-                 data-failed: what the script says of a save that failed. */}}
+                 data-failed: what the script says of a save that failed. Without an account, its sign-in link. */}}
+            {{- if $.User | hasAuth }}
             <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath $.Lang "/lib/add" }}" data-async-target="#library-button" data-failed="{{ t $.Lang "error.generic" }}">
                 <input type="hidden" name="resource_id" value="{{ $.Data.Resource.ID }}" />
                 <button type="submit" class="btn btn-soft-cyan btn-sm" data-umami-event="next-step-click" data-umami-event-step="save" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="save">{{ t $.Lang "library.addToLibrary" }}</button>
             </form>
+            {{- else }}
+            <a class="btn btn-soft-cyan btn-sm" href="{{ signInURL $.Lang "library" $.Path }}" data-async-target="main" data-save-at-sign-in="{{ $.Data.Resource.ID }}" data-umami-event="next-step-click" data-umami-event-step="save" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="save">{{ t $.Lang "library.addToLibrary" }}</a>
+            {{- end }}
             <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="save" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.download.notNow" }}</button>
         </div>
     </div>
-    {{- else if ne .Key "sign-in" }}
+    {{- else }}
     <div data-step="{{ .Key }}" data-umami-impression="next-step-shown" data-umami-impression-step="{{ .Key }}" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit">
         <h2 class="text-base font-semibold">{{ t $.Lang .TitleKey }}</h2>
         <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ t $.Lang .DescKey }}</p>
@@ -64,27 +89,15 @@
         </div>
     </div>
     {{- end }}
-    {{- /* A guest's second step, opened once the save went through; the
-         first one where there is nothing left to save. */}}
-    {{- if or (eq .Key "sign-in") (and (eq .Key "save") (not $member)) }}
-    <div data-step="sign-in" data-umami-impression="next-step-shown" data-umami-impression-step="sign-in" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit"{{ if eq .Key "save" }} data-dismiss-key="next-step-download-sign-in-dismissed" hidden{{ end }}>
-        <h2 class="text-base font-semibold">{{ t $.Lang "nextStep.download.signInTitle" }}</h2>
-        <p class="mt-1 text-sm text-w-sub leading-relaxed">{{ t $.Lang "nextStep.download.signInText" }}</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-            <a class="btn btn-soft-cyan btn-sm" href="{{ signInURL $.Lang "library" $.Path }}" data-async-target="main" data-umami-event="next-step-click" data-umami-event-step="sign-in" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="sign-in">{{ t $.Lang "nextStep.download.signIn" }}</a>
-            <button type="button" class="btn btn-ghost btn-sm" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="sign-in" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="later">{{ t $.Lang "nextStep.download.later" }}</button>
-        </div>
-    </div>
-    {{- end }}
     {{- end }}
     {{- with $.Data.NextDownload.Quiet }}
-    <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+    <div data-next-step-quiet class="mt-3 flex flex-wrap gap-x-4 gap-y-1">
         {{- range . }}
         <a class="link link-hover text-sm max-sm:inline-flex max-sm:items-center max-sm:min-h-11" href="{{ langPath $.Lang .Path }}{{ .Fragment }}"{{ if .Async }} data-async-target="main"{{ end }} data-umami-event="next-step-click" data-umami-event-step="{{ .Key }}" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="open">{{ t $.Lang .TitleKey }}</a>
         {{- end }}
     </div>
     {{- end }}
-    {{ "next_step.js" | asset }}
+    {{ "after_download.js" | asset }}
 </div>
 {{- end }}
 {{- end }}
