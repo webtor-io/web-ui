@@ -2859,5 +2859,10 @@
     "nextStep.where.tvCta": "Zo stel je het in",
     "nextStep.where.bye": "Duidelijk, veel kijkplezier!",
     "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
-    "nextStep.videoEnd.replay": "Opnieuw bekijken"
+    "nextStep.videoEnd.replay": "Opnieuw bekijken",
+    "reward.end.keep": "Kopie behouden — {{.Tier}} gratis",
+    "reward.end.keepPaid": "Kopie behouden — {{.Tier}}",
+    "reward.end.price": "${{.Amount}}/maand, altijd opzegbaar via Patreon",
+    "reward.end.sameEmail": "Gebruik op Patreon hetzelfde e-mailadres als hier",
+    "reward.end.sameEmailOrLink": "Gebruik op Patreon hetzelfde e-mailadres als hier, of koppel eerst Patreon"
 }

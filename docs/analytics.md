@@ -656,6 +656,19 @@ What it does not count:
 - Pages without the file card (the embed), and audio files other than a demo's.
   Leave both out of the `stream-start` side of "watched to the end".
 
+### Rewards
+
+The button after a reward's free days (`docs/rewards.md`, "The end of a reward").
+
+| event | props | when |
+|---|---|---|
+| `reward-end-shown` | `kind` (`vault`), `surface` (`strip`), `target` | the button comes into sight, once per visit |
+| `reward-end-click` | the same | a click on it |
+
+`target` is `trial`, or `donate` for an account that already had its trial.
+Started, ended and converted rewards are not events: they are rows of the
+`reward` table (`docs/rewards.md`, "Measuring").
+
 ### Denominators
 
 Left out of the denominators of retention metrics:

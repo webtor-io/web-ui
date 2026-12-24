@@ -3197,5 +3197,14 @@
     "@nextStep.videoEnd.text": "End of a film, under \"Save to your library?\": why save. \"It\" is the video, link or file set on the page; do not name its type",
     "nextStep.videoEnd.text": "It stays in your library, easy to find and watch again.",
     "@nextStep.videoEnd.replay": "Button next to it: play the video again from the start",
-    "nextStep.videoEnd.replay": "Watch again"
+    "nextStep.videoEnd.replay": "Watch again",
+    "@reward.end.keep": "Button after a free Vault copy of ONE torrent ran out of its free days: starts the free trial of the paid plan {{.Tier}}, so the copy is kept. \"free\" = the trial costs nothing",
+    "reward.end.keep": "Keep the copy — {{.Tier}} free",
+    "@reward.end.keepPaid": "The same button for someone who already had that trial: leads to the paid plans, promises nothing free",
+    "reward.end.keepPaid": "Keep the copy — {{.Tier}}",
+    "reward.end.price": "${{.Amount}}/month, cancel anytime on Patreon",
+    "@reward.end.sameEmail": "Small print under the button: the membership reaches this account only through the same email",
+    "reward.end.sameEmail": "On Patreon, use the same email as here",
+    "@reward.end.sameEmailOrLink": "The same small print where a Patreon account can also be linked to this one beforehand",
+    "reward.end.sameEmailOrLink": "On Patreon, use the same email as here, or link Patreon first"
 }

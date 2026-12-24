@@ -89,6 +89,36 @@ not available or a parallel start won.
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
 `no-peers`); `SurfaceOf` turns any other client-supplied value into `other`.
 
+## The end of a reward
+
+The free days lead to the promo plan's trial. One partial draws the button, its
+terms and a hint, `reward/end-cta` (`templates/partials/reward/end_cta.html`):
+
+```
+{{ template "reward/end-cta" (withContext $ (rewardEnd $.Claims "vault" "reward-end-vault")) }}
+```
+
+`rewardEnd` returns `reward.EndCTA`; the last argument is the surface in
+`/trial?from=` (`offer.TrialFroms`, `docs/offers.md`), and an unknown one fails the
+render.
+
+| | The button | Under it |
+|---|---|---|
+| The trial is still ahead | "Keep the copy — <plan> free", to `/trial?from=<surface>` | the trial's length, the price a month after it |
+| `EndCTA.Former`: free, and the account had its trial (`claims.HadTrial`) | "Keep the copy — <plan>", to `/donate`: Patreon gives no second trial | the price a month |
+
+The price is `Offer.MonthlyUSD`, no line without one (an annual promo plan). The
+hint says to use the same email on Patreon, or to link Patreon first where that
+is possible (`EndCTA.LinkPatreon`, set in `serve.go` from `patreonlink.Enabled`).
+Without a promo plan whose trial the checkout can start the partial renders
+nothing. Its events are in `docs/analytics.md`, "Rewards".
+
+The button promises that the copy stays: whoever draws it checks first that the
+trial's points are enough for that copy.
+
+The texts are `reward.end.*`, under the same typographic rules as the Friends
+Pass ones (`docs/i18n.md`, "Numbers and units").
+
 ## Measuring
 
 Started, ended and converted are counted from the `reward` table, joined to

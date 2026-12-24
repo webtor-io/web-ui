@@ -2815,5 +2815,10 @@
     "nextStep.where.tvCta": "如何设置",
     "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
-    "nextStep.videoEnd.replay": "再看一遍"
+    "nextStep.videoEnd.replay": "再看一遍",
+    "reward.end.keep": "保留副本 — 免费试用 {{.Tier}}",
+    "reward.end.keepPaid": "保留副本 — {{.Tier}}",
+    "reward.end.price": "每月 ${{.Amount}}，可随时在 Patreon 取消",
+    "reward.end.sameEmail": "请在 Patreon 使用与此处相同的邮箱",
+    "reward.end.sameEmailOrLink": "请在 Patreon 使用与此处相同的邮箱，或先绑定 Patreon"
 }

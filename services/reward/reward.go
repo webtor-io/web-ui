@@ -95,6 +95,8 @@ type Service struct {
 	open    map[Kind]bool
 	cache   *lazymap.LazyMap[map[Kind]models.RewardKind]
 	noTrial sync.Once
+	// linkPatreon: see SetPatreonLink.
+	linkPatreon bool
 }
 
 // New settles the gate and says at start which kinds are on and what keeps

@@ -2883,5 +2883,10 @@
     "nextStep.where.tvCta": "Como configurar",
     "nextStep.where.bye": "Entendido, aproveite!",
     "nextStep.videoEnd.text": "Fica na sua biblioteca: fácil de encontrar e assistir de novo.",
-    "nextStep.videoEnd.replay": "Assistir de novo"
+    "nextStep.videoEnd.replay": "Assistir de novo",
+    "reward.end.keep": "Manter a cópia — {{.Tier}} grátis",
+    "reward.end.keepPaid": "Manter a cópia — {{.Tier}}",
+    "reward.end.price": "${{.Amount}}/mês, cancele quando quiser no Patreon",
+    "reward.end.sameEmail": "No Patreon, use o mesmo e-mail que aqui",
+    "reward.end.sameEmailOrLink": "No Patreon, use o mesmo e-mail que aqui, ou vincule o Patreon primeiro"
 }

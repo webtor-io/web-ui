@@ -81,8 +81,13 @@ func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 	}
 }
 
-// isGiftText: the Friends Pass keys under the rules above — the site's and
-// the letter before a gift ends.
+// isGiftText: the keys under the rules above — Friends Pass on the site and
+// the letter before a gift ends, and the rewards.
 func isGiftText(k string) bool {
-	return strings.HasPrefix(k, "gift.") || strings.HasPrefix(k, "profile.gift.") || strings.HasPrefix(k, "email.passEnding.")
+	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "reward.", "vault.reward."} {
+		if strings.HasPrefix(k, p) {
+			return true
+		}
+	}
+	return false
 }

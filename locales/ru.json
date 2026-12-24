@@ -2947,5 +2947,10 @@
     "nextStep.where.tvCta": "Как подключить",
     "nextStep.where.bye": "Понятно, приятного просмотра!",
     "nextStep.videoEnd.text": "Останется в библиотеке: легко найти и пересмотреть.",
-    "nextStep.videoEnd.replay": "Посмотреть ещё раз"
+    "nextStep.videoEnd.replay": "Посмотреть ещё раз",
+    "reward.end.keep": "Оставить копию — {{.Tier}} бесплатно",
+    "reward.end.keepPaid": "Оставить копию — {{.Tier}}",
+    "reward.end.price": "${{.Amount}}/мес, отменить можно в любой момент в Patreon",
+    "reward.end.sameEmail": "Оформляйте на Patreon с той же почтой, что здесь",
+    "reward.end.sameEmailOrLink": "Оформляйте на Patreon с той же почтой, что здесь, или сначала привяжите Patreon"
 }

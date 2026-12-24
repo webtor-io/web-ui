@@ -2947,5 +2947,10 @@
     "nextStep.where.tvCta": "Jak na to",
     "nextStep.where.bye": "Jasně, příjemné sledování!",
     "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
-    "nextStep.videoEnd.replay": "Přehrát znovu"
+    "nextStep.videoEnd.replay": "Přehrát znovu",
+    "reward.end.keep": "Nechat si kopii — {{.Tier}} zdarma",
+    "reward.end.keepPaid": "Nechat si kopii — {{.Tier}}",
+    "reward.end.price": "${{.Amount}}/měsíc, kdykoli zrušíte na Patreonu",
+    "reward.end.sameEmail": "Na Patreonu použijte stejný e-mail jako tady",
+    "reward.end.sameEmailOrLink": "Na Patreonu použijte stejný e-mail jako tady, nebo nejdřív propojte Patreon"
 }
