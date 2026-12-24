@@ -300,7 +300,22 @@ nobody has to wait: Vault keeps trying for `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERI
 (whole days, `WarmupSettings.VaultTryDays`; under a day the card says nothing of
 it) and a letter comes when it has the torrent, or when it gave up
 (docs/vault.md, "Notification System"). "We'll grab it" is the heading only next to the
-button that starts it. Control keeps the card it had.
+button that starts it, or once the free copy is on its way (below). Control keeps the
+card it had.
+
+**The free copy** (docs/rewards.md) on that card, for a free viewer. The wrapper asks for
+it when it draws the card, a minute after the click, for 3 s at most
+(`WarmupSettings.FreeCopy`, set per start by `Jobs.Action`; `jobs/free_copy.go`). It is
+asked for nothing else: not in control, on a plan, under a day of
+`VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD`, for another reason, in an embed.
+
+| `NoPeersData.FreeCopy` | The card |
+|---|---|
+| `available`, signed in | "Save a copy for free" in place of the trial. It opens the Save to Vault window over the page (docs/vault.md, "The free copy"), whose own button starts the copy, and first closes the dialog the card may be in: that one is modal, the window is not, so it would open underneath |
+| `available`, a guest (`Offered`) | "Sign in and save for free": the sign-in, then the torrent's page with the window open |
+| `pending` on this torrent | Vault is already trying; no button and no trial |
+| `active` on this torrent | the copy is in: "Try again", as rest-api keeps its "no copy" for up to an hour (`vaultSettle`). The heading is the plain "no active seeders" |
+| nil: spent, too large, not offered, not read (a Warn, `failed to read the free vault copy`) | the treatment's card with the trial |
 
 ## Tuning
 

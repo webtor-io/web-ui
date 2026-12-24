@@ -799,6 +799,17 @@
         "one": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dag proberen en we laten het je weten zodra hij binnen is.",
         "other": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dagen proberen en we laten het je weten zodra hij binnen is."
     },
+    "action.noPeers.wait.free": {
+        "one": "Je hoeft hier niet te wachten. Vault blijft het maximaal {{.Count}} dag proberen en we mailen je zodra de torrent binnen is.",
+        "other": "Je hoeft hier niet te wachten. Vault blijft het maximaal {{.Count}} dagen proberen en we mailen je zodra de torrent binnen is."
+    },
+    "action.noPeers.wait.freeSignIn": "Inloggen en gratis opslaan",
+    "action.noPeers.wait.freeNote": {
+        "one": "{{.Count}} dag bewaard · tot {{.GB}} GB · zonder kaart",
+        "other": "{{.Count}} dagen bewaard · tot {{.GB}} GB · zonder kaart"
+    },
+    "action.noPeers.wait.kept": "Vault probeert deze torrent al op te halen. We mailen je zodra dat gelukt is.",
+    "action.noPeers.wait.ready": "De kopie staat al in de Vault. Probeer het opnieuw: het kan tot een uur duren voordat die opent.",
     "action.noPeers.gotIt": "Begrepen",
     "action.noPeers.slowTitle": "Er zijn peers, maar de download kruipt",
     "action.noPeers.slowBody": "Hier bepaalt de zwerm het tempo, niet je abonnement: de paar peers online sturen te langzaam om het afspelen te starten.",

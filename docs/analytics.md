@@ -462,7 +462,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
 | `library` | add to library (`partials/library/button.html`), `/lib` without an account (`handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
-| `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`) |
+| `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`), the free copy on the no-seeders card (`action/errors/no_peers.html`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
 | `resource` | a resource page for a guest when resource links need sign-in (`handlers/resource/get.go`) |
@@ -663,8 +663,8 @@ its free days ("The end of a reward").
 
 | event | props | when |
 |---|---|---|
-| `reward-offered` | `kind` (`vault`), `surface` (`modal`) | the Save to Vault modal opens with the offer, once per visit |
-| `reward-offer-click` | the same | its "Save a copy for free" |
+| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown` |
+| `reward-offer-click` | the same | `modal`: its "Save a copy for free", which starts the copy. `no-peers`: the card's button, which opens that modal, a guest's by way of the sign-in |
 | `reward-end-shown` | `kind` (`vault`), `surface` (`strip`), `target` | the button comes into sight, once per visit |
 | `reward-end-click` | the same | a click on it |
 

@@ -799,6 +799,17 @@
         "one": "Speichere den Torrent in Vault, dann musst du hier nicht warten: Vault versucht es {{.Count}} Tag lang, und wir sagen dir Bescheid, sobald er geladen ist.",
         "other": "Speichere den Torrent in Vault, dann musst du hier nicht warten: Vault versucht es {{.Count}} Tage lang, und wir sagen dir Bescheid, sobald er geladen ist."
     },
+    "action.noPeers.wait.free": {
+        "one": "Du musst hier nicht warten. Vault versucht es bis zu {{.Count}} Tag lang, und sobald der Torrent geladen ist, bekommst du eine E-Mail.",
+        "other": "Du musst hier nicht warten. Vault versucht es bis zu {{.Count}} Tage lang, und sobald der Torrent geladen ist, bekommst du eine E-Mail."
+    },
+    "action.noPeers.wait.freeSignIn": "Anmelden und kostenlos speichern",
+    "action.noPeers.wait.freeNote": {
+        "one": "{{.Count}} Tag gespeichert · bis {{.GB}} GB · ohne Karte",
+        "other": "{{.Count}} Tage gespeichert · bis {{.GB}} GB · ohne Karte"
+    },
+    "action.noPeers.wait.kept": "Vault versucht bereits, diesen Torrent zu laden. Sobald es klappt, bekommst du eine E-Mail.",
+    "action.noPeers.wait.ready": "Die Kopie ist schon im Vault. Versuch es noch einmal: Es kann bis zu einer Stunde dauern, bis sie sich öffnet.",
     "action.noPeers.gotIt": "Verstanden",
     "action.noPeers.slowTitle": "Peers sind da, aber der Download kriecht",
     "action.noPeers.slowBody": "Das Tempo bestimmt hier der Schwarm, nicht dein Tarif: die wenigen Peers online liefern zu langsam, um die Wiedergabe zu starten.",

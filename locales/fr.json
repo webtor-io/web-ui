@@ -802,6 +802,19 @@
         "many": "Enregistrez le torrent dans Vault, inutile d'attendre ici : il réessaiera pendant {{.Count}} jours et nous vous préviendrons dès que ce sera fait.",
         "other": "Enregistrez le torrent dans Vault, inutile d'attendre ici : il réessaiera pendant {{.Count}} jours et nous vous préviendrons dès que ce sera fait."
     },
+    "action.noPeers.wait.free": {
+        "one": "Inutile d'attendre ici. Vault réessaiera pendant {{.Count}} jour au maximum et nous vous enverrons un e-mail dès qu'il aura le torrent.",
+        "many": "Inutile d'attendre ici. Vault réessaiera pendant {{.Count}} jours au maximum et nous vous enverrons un e-mail dès qu'il aura le torrent.",
+        "other": "Inutile d'attendre ici. Vault réessaiera pendant {{.Count}} jours au maximum et nous vous enverrons un e-mail dès qu'il aura le torrent."
+    },
+    "action.noPeers.wait.freeSignIn": "Se connecter et enregistrer gratuitement",
+    "action.noPeers.wait.freeNote": {
+        "one": "Conservée {{.Count}} jour · jusqu'à {{.GB}} Go · sans carte",
+        "many": "Conservée {{.Count}} jours · jusqu'à {{.GB}} Go · sans carte",
+        "other": "Conservée {{.Count}} jours · jusqu'à {{.GB}} Go · sans carte"
+    },
+    "action.noPeers.wait.kept": "Vault essaie déjà de télécharger ce torrent. Nous vous enverrons un e-mail dès qu'il l'aura.",
+    "action.noPeers.wait.ready": "La copie est déjà dans Vault. Réessayez : elle peut mettre jusqu'à une heure à s'ouvrir.",
     "action.noPeers.gotIt": "Compris",
     "action.noPeers.slowTitle": "Des pairs sont là, mais le téléchargement rampe",
     "action.noPeers.slowBody": "Ici le rythme est dicté par l’essaim, pas par votre offre : les quelques pairs en ligne envoient trop lentement pour démarrer la lecture.",

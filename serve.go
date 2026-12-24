@@ -545,7 +545,7 @@ func serve(c *cli.Context) error {
 	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
 	gifts.SetVault(v)
 
-	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v)
+	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v, rewards)
 
 	// Setting JobHandler
 	wj.RegisterHandler(r, queues)

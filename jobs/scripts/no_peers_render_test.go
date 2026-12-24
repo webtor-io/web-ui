@@ -11,6 +11,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 // The no-peers modal has three variants keyed on Reason; each must resolve in
@@ -30,6 +31,8 @@ func TestNoPeersModalRenders(t *testing.T) {
 		"langPath":   func(lang, p string) string { return p },
 		"promoOffer": func() *offer.Offer { return promo },
 		"trialURL":   offer.TrialURL,
+		"hasAuth":    (*web.Helper)(nil).HasAuth,
+		"signInURL":  web.SignInURL,
 	}).ParseFiles("../../templates/views/action/errors/no_peers.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)

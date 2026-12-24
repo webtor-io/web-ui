@@ -827,6 +827,21 @@
         "many": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dni, a gdy go pobierze, damy Ci znać.",
         "other": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dnia, a gdy go pobierze, damy Ci znać."
     },
+    "action.noPeers.wait.free": {
+        "one": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dzień, a gdy pobierze torrent, wyślemy Ci e-mail.",
+        "few": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail.",
+        "many": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail.",
+        "other": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dnia, a gdy pobierze torrent, wyślemy Ci e-mail."
+    },
+    "action.noPeers.wait.freeSignIn": "Zaloguj się i zapisz za darmo",
+    "action.noPeers.wait.freeNote": {
+        "one": "Przechowujemy {{.Count}} dzień · do {{.GB}} GB · bez karty",
+        "few": "Przechowujemy {{.Count}} dni · do {{.GB}} GB · bez karty",
+        "many": "Przechowujemy {{.Count}} dni · do {{.GB}} GB · bez karty",
+        "other": "Przechowujemy {{.Count}} dnia · do {{.GB}} GB · bez karty"
+    },
+    "action.noPeers.wait.kept": "Vault już próbuje pobrać ten torrent. Gdy się uda, wyślemy Ci e-mail.",
+    "action.noPeers.wait.ready": "Kopia jest już w Vault. Spróbuj ponownie: otwarcie może zająć do godziny.",
     "action.noPeers.gotIt": "Rozumiem",
     "action.noPeers.slowTitle": "Peery są, ale pobieranie ledwo się wlecze",
     "action.noPeers.slowBody": "Tempo narzuca tu rój, nie Twój plan: nieliczne peery online wysyłają dane zbyt wolno, by zacząć odtwarzanie.",

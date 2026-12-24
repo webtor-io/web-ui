@@ -984,6 +984,22 @@
         "one": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} day, and we'll let you know once it has the torrent.",
         "other": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} days, and we'll let you know once it has the torrent."
     },
+    "@action.noPeers.wait.free": "Body of the no-seeders card with a button that keeps ONE torrent in Vault at no cost; promises no result. Count is how many days Vault keeps trying.",
+    "action.noPeers.wait.free": {
+        "one": "No need to wait here. Vault keeps trying for up to {{.Count}} day, and we'll email you once it has the torrent.",
+        "other": "No need to wait here. Vault keeps trying for up to {{.Count}} days, and we'll email you once it has the torrent."
+    },
+    "@action.noPeers.wait.freeSignIn": "That button for a visitor without an account; a signed-in one gets vault.reward.button. \"save\" is save to Vault",
+    "action.noPeers.wait.freeSignIn": "Sign in and save for free",
+    "@action.noPeers.wait.freeNote": "Small print under the button: how long the copy is kept, the largest torrent, and that no payment card is asked for",
+    "action.noPeers.wait.freeNote": {
+        "one": "Kept for {{.Count}} day · up to {{.GB}} GB · no card",
+        "other": "Kept for {{.Count}} days · up to {{.GB}} GB · no card"
+    },
+    "@action.noPeers.wait.kept": "Body of the same card when the viewer has already asked for the free copy of this torrent and it is not fetched yet",
+    "action.noPeers.wait.kept": "Vault is already trying to fetch this torrent. We'll email you once it has it.",
+    "@action.noPeers.wait.ready": "Body of the same card when the copy is complete but the player has not learned of it yet; the button under it is \"Try again\"",
+    "action.noPeers.wait.ready": "The copy is already in Vault. Try again: it can take up to an hour to open.",
     "action.noPeers.gotIt": "Got it",
     "action.noPeers.slowTitle": "Peers are there, but the download is crawling",
     "action.noPeers.slowBody": "The swarm sets the pace here, not your plan: the few peers online are sending data too slowly to start playback.",

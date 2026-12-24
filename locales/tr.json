@@ -799,6 +799,17 @@
         "one": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz.",
         "other": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz."
     },
+    "action.noPeers.wait.free": {
+        "one": "Burada beklemene gerek yok. Vault en fazla {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz.",
+        "other": "Burada beklemene gerek yok. Vault en fazla {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz."
+    },
+    "action.noPeers.wait.freeSignIn": "Giriş yap ve ücretsiz kaydet",
+    "action.noPeers.wait.freeNote": {
+        "one": "{{.Count}} gün saklanır · en fazla {{.GB}} GB · kart gerekmez",
+        "other": "{{.Count}} gün saklanır · en fazla {{.GB}} GB · kart gerekmez"
+    },
+    "action.noPeers.wait.kept": "Vault bu torrenti indirmeyi zaten deniyor. İndirdiğinde sana e-posta göndeririz.",
+    "action.noPeers.wait.ready": "Kopya zaten Vault'ta. Tekrar dene: açılması bir saati bulabilir.",
     "action.noPeers.gotIt": "Anladım",
     "action.noPeers.slowTitle": "Eşler var ama indirme sürünüyor",
     "action.noPeers.slowBody": "Burada hızı planınız değil sürü belirler: çevrimiçi birkaç eş, oynatmayı başlatmak için veriyi fazla yavaş gönderiyor.",

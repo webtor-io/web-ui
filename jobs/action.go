@@ -20,7 +20,9 @@ const vaultKeyTimeout = time.Second
 
 func (s *Jobs) Action(c *web.Context, resourceID string, itemID string, action string, settings *m.StreamSettings, purge bool, vsud *m.VideoStreamUserData, forceSlow bool, debug string, archiveFormat string, selectedPaths []string) (j *job.Job, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-	as, id := scripts.Action(s.tb, s.api, s.i18n, s.userSubtitles, s.thumbnail, s.enricher, s.prefs, s.cacheIndex, c, resourceID, itemID, action, settings, nil, vsud, s.warmup, s.grace, forceSlow, purge, debug, archiveFormat, selectedPaths, s.vaultKey(resourceID))
+	warmup := s.warmup // a copy: the embed's starts share s.warmup
+	warmup.FreeCopy = s.freeCopy(c, resourceID)
+	as, id := scripts.Action(s.tb, s.api, s.i18n, s.userSubtitles, s.thumbnail, s.enricher, s.prefs, s.cacheIndex, c, resourceID, itemID, action, settings, nil, vsud, warmup, s.grace, forceSlow, purge, debug, archiveFormat, selectedPaths, s.vaultKey(resourceID))
 	j = s.q.GetOrCreate(action).Enqueue(ctx, cancel, id, as, purge, s.errorFormatter(c))
 	return
 }
@@ -28,12 +30,12 @@ func (s *Jobs) Action(c *web.Context, resourceID string, itemID string, action s
 // vaultKey reads the resource's Vault row, the read the resource page's badge
 // makes (vault.GetResource: one primary-key select, no cache).
 func (s *Jobs) vaultKey(resourceID string) string {
-	if s.vaultRead == nil {
+	if s.vault == nil {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), vaultKeyTimeout)
 	defer cancel()
-	res, err := s.vaultRead(ctx, resourceID)
+	res, err := s.vault.GetResource(ctx, resourceID)
 	if err != nil {
 		log.WithError(err).WithField("resource_id", resourceID).Warn("vault read for the action job key failed")
 	}

@@ -122,8 +122,9 @@ plan gets nothing. The pledge checks the copy and the size again under the
 resource's lock (`CreateRewardPledge`, `docs/vault.md`).
 
 **Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers
-it in place of the points form and posts `POST /vault/add` with `reward=1`. A page
-that offers the copy itself links to `/<id>?pledge-form=true&surface=no-peers`:
+it in place of the points form and posts `POST /vault/add` with `reward=1`. The
+no-seeders card (`docs/warmup.md`, "Four no-peers reasons") offers it too, to a
+guest by way of the sign-in, and links to `/<id>?pledge-form=true&surface=no-peers`:
 that form keeps the offer in the control arm too, or says why there is none.
 Its row on `/vault` says what the days are ("The free copy's row" there), by
 `StateOf`.

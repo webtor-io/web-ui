@@ -23,6 +23,8 @@ import (
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
@@ -272,6 +274,11 @@ type WarmupSettings struct {
 	// fetch a torrent nobody seeds, for the no-peers card's words. 0: the
 	// card says nothing about it.
 	VaultTryDays int
+	// FreeCopy is not a warm-up's either: the free Vault copy the no-seeders
+	// card offers its viewer, or the one already taken for this torrent, nil
+	// for neither. A nil func where none is offered to anyone: an embed, the
+	// control group, a deployment without Vault or rewards.
+	FreeCopy func(context.Context) *reward.Status
 }
 
 // SlowDownloadData is the slow-download modal's. Its speeds are in the
@@ -1178,6 +1185,9 @@ type NoPeersData struct {
 	Own bool
 	// VaultTryDays: how long Vault keeps trying (WarmupSettings).
 	VaultTryDays int
+	// FreeCopy: WarmupSettings.FreeCopy's answer, asked only for a dead swarm
+	// and a free viewer of the treatment; nil otherwise.
+	FreeCopy *reward.Status
 	// For "try again".
 	Resubmit
 }
@@ -1815,7 +1825,8 @@ type ErrorWrapperScript struct {
 	archiveFormat string
 	selectedPaths []string
 	purge         bool
-	vaultTryDays  int // WarmupSettings.VaultTryDays
+	vaultTryDays  int                                  // WarmupSettings.VaultTryDays
+	freeCopy      func(context.Context) *reward.Status // WarmupSettings.FreeCopy
 }
 
 // actionEndpoint maps the internal action id to the public POST route the
@@ -1940,6 +1951,11 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			data.Bytes = helpers.Bytes(uint64(npe.Bytes))
 			data.ElapsedSec = int(npe.Elapsed.Round(time.Second).Seconds())
 		}
+		if s.freeCopy != nil && data.Reason == "dead" && tierName == "free" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
+			copyCtx, cancel := context.WithTimeout(ctx, freeCopyTimeout)
+			data.FreeCopy = s.freeCopy(copyCtx)
+			cancel()
+		}
 		str, terr := tpl.ToString(s.c.WithData(data))
 		if terr != nil {
 			return terr
@@ -1957,6 +1973,10 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 	}
 	return err
 }
+
+// freeCopyTimeout bounds the reads behind the no-seeders card's free copy: the
+// card waits for them.
+const freeCopyTimeout = 3 * time.Second
 
 // ownKeyRefused says the refusal answered the user's own key (Р14): the
 // tracker refused, and the user has a uid, so the seeder announced with the
@@ -2088,6 +2108,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 		selectedPaths: selectedPaths,
 		purge:         purge,
 		vaultTryDays:  warmup.VaultTryDays,
+		freeCopy:      warmup.FreeCopy,
 		Script: &ActionScript{
 			tb:            tb,
 			api:           api,

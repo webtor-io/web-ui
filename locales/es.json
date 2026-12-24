@@ -799,6 +799,17 @@
         "one": "Guarda el torrent en Vault y no esperes aquí: lo intentará durante {{.Count}} día y te avisaremos cuando lo tenga.",
         "other": "Guarda el torrent en Vault y no esperes aquí: lo intentará durante {{.Count}} días y te avisaremos cuando lo tenga."
     },
+    "action.noPeers.wait.free": {
+        "one": "No hace falta que esperes aquí. Vault lo intentará durante un máximo de {{.Count}} día y te enviaremos un correo cuando lo tenga.",
+        "other": "No hace falta que esperes aquí. Vault lo intentará durante un máximo de {{.Count}} días y te enviaremos un correo cuando lo tenga."
+    },
+    "action.noPeers.wait.freeSignIn": "Iniciar sesión y guardar gratis",
+    "action.noPeers.wait.freeNote": {
+        "one": "Se guarda {{.Count}} día · hasta {{.GB}} GB · sin tarjeta",
+        "other": "Se guarda {{.Count}} días · hasta {{.GB}} GB · sin tarjeta"
+    },
+    "action.noPeers.wait.kept": "Vault ya está intentando descargar este torrent. Te enviaremos un correo cuando lo tenga.",
+    "action.noPeers.wait.ready": "La copia ya está en Vault. Inténtalo de nuevo: puede tardar hasta una hora en abrirse.",
     "action.noPeers.gotIt": "Entendido",
     "action.noPeers.slowTitle": "Hay pares, pero la descarga va muy lenta",
     "action.noPeers.slowBody": "Aquí el ritmo lo marca el enjambre, no tu plan: los pocos pares conectados envían datos demasiado despacio para empezar la reproducción.",
