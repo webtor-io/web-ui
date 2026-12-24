@@ -35,12 +35,14 @@ const (
 	FromFriendsPassEnd     = "friends-pass-end"     // the Friends Pass end strips (partials/gift/strips.html)
 	FromFriendsPassRefused = "friends-pass-refused" // the Friends Pass "not new" refusal's trial (views/gift/get.html)
 	FromPassEndingEmail    = "pass-ending-email"    // the letter three days before a Friends Pass gift ends (templates/notification/pass-ending.html)
+	FromRewardEndVault     = "reward-end-vault"     // a Vault reward's free days are over (partials/reward/end_cta.html)
+	FromRewardEndEmail     = "email-reward-end"     // the letter that such a copy is about to be removed (templates/notification/expiring.html)
 )
 
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndVault, FromRewardEndEmail,
 }
 
 // Labels for a ?from outside TrialFroms.

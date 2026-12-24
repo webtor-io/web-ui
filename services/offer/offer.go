@@ -16,6 +16,8 @@ package offer
 
 import (
 	"context"
+	"math"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -59,6 +61,9 @@ type Offer struct {
 	// tier that grants none (nil in the catalog means unlimited, so true).
 	VaultPoints int64
 	HasVault    bool
+	// MonthlyUSD is the plan's price a month as FormatUSD writes it, "" for
+	// a plan that is not monthly or has no price.
+	MonthlyUSD string
 	// TrialDays > 0 only when the plan has a trial AND the checkout can
 	// start it — a trial nobody can start is not offered.
 	TrialDays int
@@ -277,6 +282,9 @@ func (s *Service) offerFor(c *payments.Catalog, p payments.Price) *Offer {
 		o.VaultPoints = *t.VaultPoints
 		o.HasVault = *t.VaultPoints > 0
 	}
+	if p.PeriodDays == 30 && p.AmountUSD > 0 {
+		o.MonthlyUSD = FormatUSD(p.AmountUSD)
+	}
 	if s.checkout == nil {
 		return o
 	}
@@ -289,4 +297,12 @@ func (s *Service) offerFor(c *payments.Catalog, p payments.Price) *Offer {
 	}
 	o.URL = s.checkout(p.TierName, p.PeriodDays, false)
 	return o
+}
+
+// FormatUSD writes a price without its sign: "5", "4.50".
+func FormatUSD(v float64) string {
+	if v == math.Trunc(v) {
+		return strconv.FormatFloat(v, 'f', 0, 64)
+	}
+	return strconv.FormatFloat(v, 'f', 2, 64)
 }
