@@ -774,6 +774,15 @@
     "action.noPeers.vaultUse": "Guarda el torrent en Vault — descargará el archivo en cuanto aparezca un seeder.",
     "action.noPeers.altSearch": "o prueba otro torrent con más seeders",
     "action.noPeers.altSearchAlone": "Prueba otro torrent con más seeders",
+    "action.noPeers.wait.title": "Ahora no hay seeders. Lo descargaremos cuando aparezca uno",
+    "action.noPeers.wait.pitch": {
+        "one": "No hace falta que esperes aquí. Vault lo intentará durante {{.Count}} día y te enviaremos un correo cuando lo tenga. Incluido en cualquier plan de pago.",
+        "other": "No hace falta que esperes aquí. Vault lo intentará durante {{.Count}} días y te enviaremos un correo cuando lo tenga. Incluido en cualquier plan de pago."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Guarda el torrent en Vault y no esperes aquí: lo intentará durante {{.Count}} día y te avisaremos cuando lo tenga.",
+        "other": "Guarda el torrent en Vault y no esperes aquí: lo intentará durante {{.Count}} días y te avisaremos cuando lo tenga."
+    },
     "action.noPeers.gotIt": "Entendido",
     "action.noPeers.slowTitle": "Hay pares, pero la descarga va muy lenta",
     "action.noPeers.slowBody": "Aquí el ritmo lo marca el enjambre, no tu plan: los pocos pares conectados envían datos demasiado despacio para empezar la reproducción.",

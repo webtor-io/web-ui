@@ -774,6 +774,15 @@
     "action.noPeers.vaultUse": "Bewaar de torrent in Vault — hij downloadt zodra er een seeder opduikt.",
     "action.noPeers.altSearch": "of probeer een andere torrent met meer seeders",
     "action.noPeers.altSearchAlone": "Probeer een andere torrent met meer seeders",
+    "action.noPeers.wait.title": "Nu geen seeders. We halen de torrent op zodra er een verschijnt",
+    "action.noPeers.wait.pitch": {
+        "one": "Je hoeft hier niet te wachten. Vault blijft het {{.Count}} dag proberen en we mailen je zodra de torrent binnen is. Bij elk betaald plan inbegrepen.",
+        "other": "Je hoeft hier niet te wachten. Vault blijft het {{.Count}} dagen proberen en we mailen je zodra de torrent binnen is. Bij elk betaald plan inbegrepen."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dag proberen en we laten het je weten zodra hij binnen is.",
+        "other": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dagen proberen en we laten het je weten zodra hij binnen is."
+    },
     "action.noPeers.gotIt": "Begrepen",
     "action.noPeers.slowTitle": "Er zijn peers, maar de download kruipt",
     "action.noPeers.slowBody": "Hier bepaalt de zwerm het tempo, niet je abonnement: de paar peers online sturen te langzaam om het afspelen te starten.",

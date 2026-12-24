@@ -774,6 +774,17 @@
     "action.noPeers.vaultUse": "Enregistrez le torrent dans Vault — il téléchargera dès qu'un seeder apparaîtra.",
     "action.noPeers.altSearch": "ou essayez un autre torrent avec plus de seeders",
     "action.noPeers.altSearchAlone": "Essayez un autre torrent avec plus de seeders",
+    "action.noPeers.wait.title": "Aucun seeder pour le moment. Nous téléchargerons le torrent dès qu'il y en aura un",
+    "action.noPeers.wait.pitch": {
+        "one": "Inutile d'attendre ici. Vault réessaiera pendant {{.Count}} jour et nous vous enverrons un e-mail dès qu'il aura le torrent. Inclus dans tous les abonnements payants.",
+        "many": "Inutile d'attendre ici. Vault réessaiera pendant {{.Count}} jours et nous vous enverrons un e-mail dès qu'il aura le torrent. Inclus dans tous les abonnements payants.",
+        "other": "Inutile d'attendre ici. Vault réessaiera pendant {{.Count}} jours et nous vous enverrons un e-mail dès qu'il aura le torrent. Inclus dans tous les abonnements payants."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Enregistrez le torrent dans Vault, inutile d'attendre ici : il réessaiera pendant {{.Count}} jour et nous vous préviendrons dès que ce sera fait.",
+        "many": "Enregistrez le torrent dans Vault, inutile d'attendre ici : il réessaiera pendant {{.Count}} jours et nous vous préviendrons dès que ce sera fait.",
+        "other": "Enregistrez le torrent dans Vault, inutile d'attendre ici : il réessaiera pendant {{.Count}} jours et nous vous préviendrons dès que ce sera fait."
+    },
     "action.noPeers.gotIt": "Compris",
     "action.noPeers.slowTitle": "Des pairs sont là, mais le téléchargement rampe",
     "action.noPeers.slowBody": "Ici le rythme est dicté par l’essaim, pas par votre offre : les quelques pairs en ligne envoient trop lentement pour démarrer la lecture.",

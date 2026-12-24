@@ -22,7 +22,7 @@ func TestNoPeersOwnKeyFromTheRun(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p, []byte(`{{ define "main" }}own={{ .Data.Own }}{{ end }}`), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(`{{ define "main" }}own={{ .Data.Own }} days={{ .Data.VaultTryDays }}{{ end }}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
@@ -31,6 +31,8 @@ func TestNoPeersOwnKeyFromTheRun(t *testing.T) {
 		Script: job.NewScript(func(*job.Job) error { return &NoPeersError{Reason: "refused"} }),
 		c:      &web.Context{Lang: "en", ApiClaims: &api.Claims{Uid: "76543210fedcba9876543210fedcba9876543210"}},
 		action: "stream-video",
+
+		vaultTryDays: 7,
 	}
 	j := job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil)
 	o := j.ObserveLog()
@@ -50,7 +52,7 @@ func TestNoPeersOwnKeyFromTheRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if len(bodies) != 1 || bodies[0] != "own=true" {
-		t.Errorf("no-peers card %q, want one with own=true", bodies)
+	if len(bodies) != 1 || bodies[0] != "own=true days=7" {
+		t.Errorf("no-peers card %q, want one with own=true days=7", bodies)
 	}
 }

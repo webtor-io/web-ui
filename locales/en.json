@@ -950,6 +950,16 @@
     "action.noPeers.vaultUse": "Save it to Vault — it'll fetch the file as soon as a seeder shows up.",
     "action.noPeers.altSearch": "or try another torrent with more seeders",
     "action.noPeers.altSearchAlone": "Try another torrent with more seeders",
+    "@action.noPeers.wait.title": "Heading of the no-seeders card when Vault can take over: we fetch the torrent once a seeder appears. The next two are its body: for a free viewer (an offer with a button beside it) and for a paying one (Vault is theirs; the button is on the page). Count is how many days Vault keeps trying.",
+    "action.noPeers.wait.title": "No seeders right now. We'll grab it when one shows up",
+    "action.noPeers.wait.pitch": {
+        "one": "No need to wait here. Vault keeps trying for {{.Count}} day, and we'll email you once it has the torrent. Included with any paid plan.",
+        "other": "No need to wait here. Vault keeps trying for {{.Count}} days, and we'll email you once it has the torrent. Included with any paid plan."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} day, and we'll let you know once it has the torrent.",
+        "other": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} days, and we'll let you know once it has the torrent."
+    },
     "action.noPeers.gotIt": "Got it",
     "action.noPeers.slowTitle": "Peers are there, but the download is crawling",
     "action.noPeers.slowBody": "The swarm sets the pace here, not your plan: the few peers online are sending data too slowly to start playback.",

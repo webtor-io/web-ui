@@ -774,6 +774,15 @@
     "action.noPeers.vaultUse": "Speichere den Torrent in Vault — er lädt die Datei, sobald ein Seeder erscheint.",
     "action.noPeers.altSearch": "oder versuche einen anderen Torrent mit mehr Seedern",
     "action.noPeers.altSearchAlone": "Probiere einen anderen Torrent mit mehr Seedern",
+    "action.noPeers.wait.title": "Gerade keine Seeder. Wir laden den Torrent, sobald einer auftaucht",
+    "action.noPeers.wait.pitch": {
+        "one": "Du musst hier nicht warten. Vault versucht es {{.Count}} Tag lang, und sobald der Torrent geladen ist, bekommst du eine E-Mail. In jedem bezahlten Plan enthalten.",
+        "other": "Du musst hier nicht warten. Vault versucht es {{.Count}} Tage lang, und sobald der Torrent geladen ist, bekommst du eine E-Mail. In jedem bezahlten Plan enthalten."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Speichere den Torrent in Vault, dann musst du hier nicht warten: Vault versucht es {{.Count}} Tag lang, und wir sagen dir Bescheid, sobald er geladen ist.",
+        "other": "Speichere den Torrent in Vault, dann musst du hier nicht warten: Vault versucht es {{.Count}} Tage lang, und wir sagen dir Bescheid, sobald er geladen ist."
+    },
     "action.noPeers.gotIt": "Verstanden",
     "action.noPeers.slowTitle": "Peers sind da, aber der Download kriecht",
     "action.noPeers.slowBody": "Das Tempo bestimmt hier der Schwarm, nicht dein Tarif: die wenigen Peers online liefern zu langsam, um die Wiedergabe zu starten.",

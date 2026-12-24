@@ -20,10 +20,13 @@
 {{ $pitch := and $isFree (not $slow) (not $timeout) (not $refused) $offer }}
 {{ if $pitch }}{{ $pitch = $offer.HasVault }}{{ end }}
 {{ $body := or $slow $timeout $refused $pitch (not $isFree) }}
+{{/* The dead swarm's words for the next-steps treatment: nobody has to wait
+     here, Vault keeps trying and writes. Control keeps the card it had. */}}
+{{ $wait := and $body (ne $.Arm "control") (eq .Data.Reason "dead") (ge .Data.VaultTryDays 1) }}
 <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
     <div class="flex items-start gap-3 flex-wrap">
         <div class="flex items-start gap-3 flex-1 min-w-[200px]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-pinkL">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 {{ if $wait }}text-w-cyan{{ else }}text-w-pinkL{{ end }}">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
@@ -32,12 +35,13 @@
                 {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutTitle" }}
                 {{- else if $own }}{{ t $.Lang "action.noPeers.own.title" }}
                 {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedTitle" }}
+                {{- else if and $wait $pitch }}{{ t $.Lang "action.noPeers.wait.title" }}
                 {{- else }}{{ t $.Lang "action.noPeers.title" }}{{ end -}}
             </h3>
         </div>
         {{- if $pitch }}
         <div class="flex flex-col items-center gap-1 shrink-0">
-            <a class="btn btn-sm btn-soft" data-umami-event="donate-no-peers" data-umami-event-tier="{{ .Data.TierName }}" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-target="{{ if $offer.TrialDays }}trial{{ else if $offer.URL }}checkout{{ else }}donate{{ end }}" href="{{ or (trialURL $.Lang "no-peers" $offer) $offer.URL (langPath $.Lang "/donate") }}" target="_blank" rel="noopener">
+            <a class="btn btn-sm {{ if $wait }}btn-soft-cyan{{ else }}btn-soft{{ end }}" data-umami-event="donate-no-peers" data-umami-event-tier="{{ .Data.TierName }}" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-target="{{ if $offer.TrialDays }}trial{{ else if $offer.URL }}checkout{{ else }}donate{{ end }}" href="{{ or (trialURL $.Lang "no-peers" $offer) $offer.URL (langPath $.Lang "/donate") }}" target="_blank" rel="noopener">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
                     <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>
                 </svg>
@@ -56,6 +60,8 @@
         {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutBody" }}
         {{- else if $own }}{{ t $.Lang "action.noPeers.own.body" }}
         {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedBody" }}
+        {{- else if and $wait $pitch }}{{ tn $.Lang "action.noPeers.wait.pitch" .Data.VaultTryDays }}
+        {{- else if $wait }}{{ tn $.Lang "action.noPeers.wait.use" .Data.VaultTryDays }}
         {{- else if $pitch }}{{ t $.Lang "action.noPeers.vaultPitch" }}
         {{- else }}{{ t $.Lang "action.noPeers.vaultUse" }}{{ end -}}
     </p>
@@ -67,7 +73,7 @@
     {{- /* "or try another..." needs something to be an alternative TO: with no
          body sentence above (a free viewer and nothing to sell) it stands on
          its own. */}}
-    <p class="text-xs text-w-muted mt-3">{{ if $body }}{{ t $.Lang "action.noPeers.altSearch" }}{{ else }}{{ t $.Lang "action.noPeers.altSearchAlone" }}{{ end }}</p>
+    <p class="text-xs text-w-muted mt-3">{{ if and $body (not $wait) }}{{ t $.Lang "action.noPeers.altSearch" }}{{ else }}{{ t $.Lang "action.noPeers.altSearchAlone" }}{{ end }}</p>
     {{- end }}
 </div>
 
@@ -86,7 +92,7 @@
         {{- range .Data.SelectedPaths }}
         <input type="hidden" name="paths" value="{{ . }}" />
         {{- end }}
-        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-tier="{{ .Data.TierName }}">{{ t $.Lang "action.noPeers.retry" }}</button>
+        <button type="submit" class="btn btn-sm {{ if and $wait $pitch }}btn-ghost border border-w-line{{ else }}btn-soft-cyan{{ end }}" data-umami-event="no-peers-retry" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-tier="{{ .Data.TierName }}">{{ t $.Lang "action.noPeers.retry" }}</button>
     </form>
     {{- end }}
 </div>
