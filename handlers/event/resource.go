@@ -3,7 +3,9 @@ package event
 import (
 	"context"
 	"encoding/json"
+	"time"
 
+	"github.com/go-pg/pg/v10"
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/models"
@@ -70,7 +72,7 @@ func (h *Handler) resourceVaulted(msg []byte) error {
 		users = append(users, *u)
 	}
 
-	if err := notifyVaulted(h.ns, users, r); err != nil {
+	if err := notifyVaulted(h.ns, users, r, rewardEnds(ctx, db, m.ResourceID)); err != nil {
 		return err
 	}
 
@@ -79,16 +81,33 @@ func (h *Handler) resourceVaulted(msg []byte) error {
 	return nil
 }
 
+// rewardEnds is when the free days of the accounts whose Vault reward runs on
+// this resource end. A failure costs their letters the date and nothing else.
+func rewardEnds(ctx context.Context, db pg.DBI, resourceID string) map[uuid.UUID]*time.Time {
+	rs, err := models.GetVaultRewardsOf(ctx, db, []string{resourceID})
+	if err != nil {
+		log.WithError(err).WithField("resource_id", resourceID).Warn("failed to get vault rewards, letters go without a date")
+	}
+	ends := map[uuid.UUID]*time.Time{}
+	for _, r := range rs {
+		if r.EndsAt != nil && r.EndsAt.After(time.Now()) {
+			ends[r.UserID] = r.EndsAt
+		}
+	}
+	return ends
+}
+
 // vaultedNotifier is the notification service seen through the single call
 // this handler makes. It is an interface for the reason vault.go's reaper
 // uses them: the fan-out below is worth testing, and a database, a NATS
 // connection and an SMTP server are not needed to test it.
 type vaultedNotifier interface {
-	SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource) error
+	SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource, rewardEnds *time.Time) error
 }
 
 // notifyVaulted tells every user who pledged the resource that it is now in
-// the vault.
+// the vault, and those whose reward it is until when (ends). A plan started
+// meanwhile keeps the copy, so its letter names no date.
 //
 // There is deliberately no notification.Deliverable guard around the call.
 // SendVaulted goes through notification.Service.Send, which writes the feed
@@ -98,11 +117,15 @@ type vaultedNotifier interface {
 // address (the self-hosted admin's "admin" sentinel, say) would therefore
 // skip the feed entry too, and the feed entry IS the notification for
 // exactly the users who have no mailbox. Do not "restore" the check.
-func notifyVaulted(ns vaultedNotifier, users []models.User, r *vaultModels.Resource) error {
+func notifyVaulted(ns vaultedNotifier, users []models.User, r *vaultModels.Resource, ends map[uuid.UUID]*time.Time) error {
 	for i := range users {
 		u := &users[i]
 		addr := notification.RecipientEmail(u.Email, u.NotificationEmail)
-		if err := ns.SendVaulted(addr, u.UserID, r); err != nil {
+		var until *time.Time
+		if freeTier(u.Tier) {
+			until = ends[u.UserID]
+		}
+		if err := ns.SendVaulted(addr, u.UserID, r, until); err != nil {
 			return err
 		}
 	}

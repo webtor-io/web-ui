@@ -84,7 +84,7 @@ func TestRenderedBodyEscapesHostileNames(t *testing.T) {
 			// entirely -- trivially safe, and testing nothing.
 			svc := NewWith(store, mail, i18n.New(locales.FS()), "https://webtor.io", tmplDir)
 
-			if err := svc.SendVaulted("user@example.com", uuid.NewV4(), hostileResource(tt.resource)); err != nil {
+			if err := svc.SendVaulted("user@example.com", uuid.NewV4(), hostileResource(tt.resource), nil); err != nil {
 				t.Fatalf("send: %v", err)
 			}
 			if store.created == nil {

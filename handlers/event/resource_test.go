@@ -178,7 +178,7 @@ func TestNotifyVaultedReachesTheFeedForUndeliverableAddress(t *testing.T) {
 	adminID := uuid.NewV4()
 	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
-	err := notifyVaulted(ns, []models.User{{UserID: adminID, Email: "admin"}}, r)
+	err := notifyVaulted(ns, []models.User{{UserID: adminID, Email: "admin"}}, r, nil)
 	if err != nil {
 		t.Fatalf("notify vaulted: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestNotifyVaultedMailsADeliverableAddress(t *testing.T) {
 	userID := uuid.NewV4()
 	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
-	if err := notifyVaulted(ns, []models.User{{UserID: userID, Email: "viewer@example.com"}}, r); err != nil {
+	if err := notifyVaulted(ns, []models.User{{UserID: userID, Email: "viewer@example.com"}}, r, nil); err != nil {
 		t.Fatalf("notify vaulted: %v", err)
 	}
 
@@ -251,7 +251,7 @@ func TestNotifyVaultedNotifiesEveryPledger(t *testing.T) {
 		{UserID: adminID, Email: "admin"},
 		{UserID: viewerID, Email: "viewer@example.com"},
 	}
-	if err := notifyVaulted(ns, users, r); err != nil {
+	if err := notifyVaulted(ns, users, r, nil); err != nil {
 		t.Fatalf("notify vaulted: %v", err)
 	}
 
@@ -282,7 +282,7 @@ func TestNotifyVaultedPrefersNotificationAddress(t *testing.T) {
 	r := &vaultModels.Resource{ResourceID: "res1", Name: "Sample Movie"}
 
 	users := []models.User{{UserID: adminID, Email: "admin", NotificationEmail: &notify}}
-	if err := notifyVaulted(ns, users, r); err != nil {
+	if err := notifyVaulted(ns, users, r, nil); err != nil {
 		t.Fatalf("notify vaulted: %v", err)
 	}
 

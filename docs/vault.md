@@ -267,6 +267,8 @@ A trial that starts funding a reward's pledge meanwhile does not raise its trans
 | Transfer Timeout | `transfer-timeout-{resource_id}` | `transfer-timeout.html` | `vault reap` command |
 | Resource Expired | `expired-{resource_id}` | `expired.html` | `vault reap` command |
 
+A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`).
+
 ### CLI Commands
 
 **Send expiring notifications** (schedule daily via cron):

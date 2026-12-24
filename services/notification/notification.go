@@ -445,8 +445,12 @@ func (s *Service) resourceData(r *vaultModels.Resource) map[string]any {
 	}
 }
 
-func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource) error {
+// SendVaulted says the copy is in the Vault. rewardEnds is until when it is free
+// for this account, whose Vault reward it is; nil for everybody else.
+func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource, rewardEnds *time.Time) error {
 	lang := s.store.AccountLang(context.Background(), userID)
+	data := s.resourceData(r)
+	data["RewardUntil"] = giftUntil(rewardEnds)
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -454,7 +458,7 @@ func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resour
 		Key:      fmt.Sprintf("vaulted-%s", r.ResourceID),
 		Title:    s.T(lang, "email.vaulted.subject", "Name", r.Name),
 		Template: "vaulted.html",
-		Data:     s.resourceData(r),
+		Data:     data,
 	}
 	return s.Send(opts)
 }
@@ -490,13 +494,16 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 	return s.Send(opts)
 }
 
-func (s *Service) SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource) error {
+// SendTransferTimeout says the copy never came. rewardReturned: it was a Vault
+// reward's, and the account can take the reward again.
+func (s *Service) SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource, rewardReturned bool) error {
 	// durafmt speaks English only; {{.Timeout}} stays "2 days" in every
 	// language. Accepted for now -- the letter around it is localized.
 	timeoutStr := durafmt.Parse(s.transferTimeoutPeriod).LimitFirstN(2).String()
 	lang := s.store.AccountLang(context.Background(), userID)
 	data := s.resourceData(r)
 	data["Timeout"] = timeoutStr
+	data["RewardReturned"] = rewardReturned
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -572,8 +579,12 @@ func (s *Service) SendEmailVerification(to, link, lang string) error {
 	})
 }
 
-func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error {
+// SendExpired says the copy is deleted. reward: it was the account's Vault
+// reward, and there are no points to pledge again with.
+func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource, reward bool) error {
 	lang := s.store.AccountLang(context.Background(), userID)
+	data := s.resourceData(r)
+	data["Reward"] = reward
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -581,7 +592,7 @@ func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resour
 		Key:      fmt.Sprintf("expired-%s", r.ResourceID),
 		Title:    s.T(lang, "email.expired.subject", "Name", r.Name),
 		Template: "expired.html",
-		Data:     s.resourceData(r),
+		Data:     data,
 	}
 	return s.Send(opts)
 }

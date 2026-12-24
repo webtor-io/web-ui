@@ -563,7 +563,7 @@ func TestSendVaulted(t *testing.T) {
 		ResourceID: "abc123",
 		Name:       "My Torrent",
 	}
-	err := svc.SendVaulted("user@example.com", testUserID, r)
+	err := svc.SendVaulted("user@example.com", testUserID, r, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -657,7 +657,7 @@ func TestSendTransferTimeout(t *testing.T) {
 		ResourceID: "xyz789",
 		Name:       "Big Torrent",
 	}
-	err := svc.SendTransferTimeout("user@example.com", testUserID, r)
+	err := svc.SendTransferTimeout("user@example.com", testUserID, r, false)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -697,7 +697,7 @@ func TestSendExpired(t *testing.T) {
 		ResourceID: "exp456",
 		Name:       "Old Torrent",
 	}
-	err := svc.SendExpired("user@example.com", testUserID, r)
+	err := svc.SendExpired("user@example.com", testUserID, r, false)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -1295,7 +1295,7 @@ func TestSendVaultedUsesAccountLanguage(t *testing.T) {
 	svc := NewWith(store, mail, i18nSvc, "https://webtor.io", "../../templates/notification")
 
 	r := &vaultModels.Resource{ResourceID: "abc123", Name: "My Torrent"}
-	if err := svc.SendVaulted("user@example.com", testUserID, r); err != nil {
+	if err := svc.SendVaulted("user@example.com", testUserID, r, nil); err != nil {
 		t.Fatalf("send vaulted: %v", err)
 	}
 	if len(mail.calls) != 1 {

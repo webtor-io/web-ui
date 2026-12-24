@@ -147,8 +147,19 @@ once the freeze is over, `RemovePledge` deletes the row in the same transaction:
 the state is `available` again, on any torrent, any number of times. The log says
 `vault reward returned`.
 
-`GetVaultRewardsOf`: the rewards taken for these resources, the finished
-included. Nothing calls it yet.
+**Letters.** The Vault's own letters (`docs/vault.md`, "Triggers"), with a line
+about the free copy for the account whose reward it is:
+
+| Letter | The line | When |
+|---|---|---|
+| saved, `vaulted.html` | `email.vaulted.rewardUntil`: until when the copy is free | `ends_at` is ahead (`rewardEnds`, `handlers/event/resource.go`) and `user.tier` is free |
+| not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the kind is enabled, the account is free by its claims |
+| deleted, `expired.html` | `email.expired.rewardRemoved` instead of "pledge again" | the account took the resource as its reward (`GetVaultRewardsOf`) and is free by its claims |
+
+What cannot be read makes the letter the ordinary one, with a Warn. A date set
+late, by `vault reap`, sends no letter. `vault reap` does not know `REWARDS`: with
+the flag off and the kind's row still enabled the second letter promises a copy
+that is not offered, so stop the offers with the row (above).
 
 ## The end of a reward
 
