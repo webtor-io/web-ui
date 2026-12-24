@@ -58,12 +58,15 @@ type Resource struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
-// Status constants for Resource
+// Status constants for Resource, the Vault service's own numbers.
 const (
-	StatusQueued     = 0
-	StatusProcessing = 1
-	StatusCompleted  = 2
-	StatusFailed     = 3
+	StatusQueued            = 0
+	StatusProcessing        = 1
+	StatusCompleted         = 2
+	StatusFailed            = 3 // the Vault tries again by itself
+	StatusQueuedForDeletion = 4
+	StatusDeleting          = 5
+	StatusDeleteFailed      = 6
 )
 
 // Api provides methods to interact with the Vault API

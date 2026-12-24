@@ -36,13 +36,17 @@ type vaultCall struct{ method, path, body string }
 
 func (c vaultCall) String() string { return c.method + " " + c.path + " " + c.body }
 
-// fakeVault is the Vault service: it knows a resource once it was PUT and
-// answers /uids with uidsStatus.
+// fakeVault is the Vault service: it knows a resource once it was PUT, with
+// the status set for it (0, queued, without one), and answers /uids with
+// uidsStatus.
 type fakeVault struct {
 	mu         sync.Mutex
 	known      map[string]bool
+	status     map[string]int
 	calls      []vaultCall
 	uidsStatus int
+	onPut      func() // runs before a PUT of a resource is answered
+	refuse     bool   // DELETE is answered 500
 }
 
 func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -59,13 +63,29 @@ func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case r.Method == http.MethodPut:
 		f.known[id] = true
+		if f.onPut != nil {
+			f.onPut()
+		}
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = fmt.Fprintf(w, `{"resource_id":%q}`, id)
 	case r.Method == http.MethodGet && f.known[id]:
-		_, _ = fmt.Fprintf(w, `{"resource_id":%q,"status":0}`, id)
+		_, _ = fmt.Fprintf(w, `{"resource_id":%q,"status":%d}`, id, f.status[id])
+	case r.Method == http.MethodDelete && f.refuse:
+		w.WriteHeader(http.StatusInternalServerError)
+	case r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = fmt.Fprintf(w, `{"resource_id":%q}`, id)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
+}
+
+// has makes id known to the Vault with this status.
+func (f *fakeVault) has(id string, status int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.known[id] = true
+	f.status = map[string]int{id: status}
 }
 
 func (f *fakeVault) failUIDs() {

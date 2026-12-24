@@ -29,6 +29,21 @@ type mockReaperStore struct {
 	ghostResourcesErr   error
 	userVPs             []vaultModels.UserVP
 	userVPsErr          error
+	repairErr           error
+	repaired            int
+	changedResources    map[string]*vaultModels.Resource // as read again; nil: gone
+}
+
+func (m *mockReaperStore) RepairFunding(_ context.Context) ([]string, error) {
+	m.repaired++
+	return nil, m.repairErr
+}
+
+func (m *mockReaperStore) GetResource(_ context.Context, id string) (*vaultModels.Resource, error) {
+	if r, ok := m.changedResources[id]; ok {
+		return r, nil
+	}
+	return &vaultModels.Resource{ResourceID: id}, nil
 }
 
 func (m *mockReaperStore) GetUserVPsWithPledges(_ context.Context) ([]vaultModels.UserVP, error) {
@@ -187,6 +202,45 @@ func TestRun_GetExpiredResourcesError(t *testing.T) {
 
 	if len(v.removeResourceIDs) != 0 {
 		t.Errorf("expected no resources removed on error, got %d", len(v.removeResourceIDs))
+	}
+}
+
+// Nothing is deleted on a count that may be wrong.
+func TestRun_RepairFirst(t *testing.T) {
+	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
+	for _, repairErr := range []error{nil, errors.New("db error")} {
+		store := &mockReaperStore{expiredResources: []vaultModels.Resource{makeResource("res1", expired)}, repairErr: repairErr}
+		v := &mockReaperVault{}
+		newTestReaper(store, v, &mockReaperNotification{}).run(context.Background())
+
+		want := 1
+		if repairErr != nil {
+			want = 0
+		}
+		if store.repaired != 1 || len(v.removeResourceIDs) != want {
+			t.Errorf("repair error %v: %d repairs, removed %v; want 1 repair, %d removed", repairErr, store.repaired, v.removeResourceIDs, want)
+		}
+	}
+}
+
+// A resource written since the list was read -- a new pledge, a copy that has
+// arrived -- keeps its pledges and its copy.
+func TestRun_SkipsAResourceThatChanged(t *testing.T) {
+	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
+	pledge := func(id string) []vaultModels.Pledge {
+		return []vaultModels.Pledge{makePledge(uuid.NewV4(), id, uuid.NewV4(), 1, nil)}
+	}
+	store := &mockReaperStore{
+		expiredResources: []vaultModels.Resource{makeResource("written", expired), makeResource("gone", expired), makeResource("same", expired)},
+		ghostResources:   []vaultModels.Resource{makeResource("ghost-written", nil)},
+		pledgesWithUsers: map[string][]vaultModels.Pledge{"written": pledge("written"), "gone": pledge("gone"), "same": pledge("same"), "ghost-written": pledge("ghost-written")},
+		changedResources: map[string]*vaultModels.Resource{"written": {UpdatedAt: time.Now()}, "gone": nil, "ghost-written": {UpdatedAt: time.Now()}},
+	}
+	v := &mockReaperVault{}
+	newTestReaper(store, v, &mockReaperNotification{}).run(context.Background())
+
+	if len(v.removeResourceIDs) != 1 || v.removeResourceIDs[0] != "same" || len(v.removePledgeCalls) != 1 {
+		t.Errorf("removed %v and %d pledges, want only same and its pledge", v.removeResourceIDs, len(v.removePledgeCalls))
 	}
 }
 
