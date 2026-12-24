@@ -180,6 +180,8 @@ type UserStats struct {
 
 Always syncs balance first via `UpdateUserVP`. Pledges are loaded with their resources via `GetUserPledgesWithResources` so content counters can be derived in the same pass as VP totals.
 
+The pledge a running reward pays for (`docs/rewards.md`) is left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count it. `EnrichedPledge.Reward` is the user's reward on its own pledge, running or over, nil on any other.
+
 #### VaultSaved, SavedOf, LoadSaved — `services/vault/saved.go`
 
 What a Friends Pass recipient has saved, for the line about what goes once the gift ends (`docs/friends_pass.md`, «Vault at the gift's end»). `VaultSaved{Count, Bytes, DeleteAfter}`: the pledges that have a resource, their `amount` as bytes (1 VP = 1 GiB), and `DeleteAfter` = `GetExpirePeriod()` (`VAULT_RESOURCE_EXPIRE_PERIOD`); `Size()` is `helpers.Bytes`, `Days()` rounds up. `SavedOf(pledges, deleteAfter)` is nil when no pledge has a resource. `LoadSaved(ctx, db, userID, deleteAfter)` only reads (`GetUserPledgesWithResources`); unlike `GetUserStats` it never writes the balance. The profile takes the pledges `GetUserStats` already returned instead; the gift's end strip calls `LoadSaved` (`handlers/gift` `GiftVaultSaved`).
@@ -187,7 +189,7 @@ What a Friends Pass recipient has saved, for the line about what goes once the g
 #### CreatePledge
 
 Creates pledge in transaction with `SELECT FOR UPDATE`:
-1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges, under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
+1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without the one a running reward pays for), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
 2. Creates pledge (`funded=true`, `frozen_at=now()`)
 3. Creates tx_log entry (`OpTypeFund`, negative balance)
 4. Recounts `resource.funded_vp` (below)
@@ -225,9 +227,9 @@ Dynamic check: `FrozenFor(pledge)` is what is left of the freeze, `frozen_at + f
 
 #### recalculatePledgeFunding (internal)
 
-Called when user's total changes. Processes pledges in creation order (oldest first):
-- Accumulates amounts until exceeding `total`
-- Funds pledges within budget, defunds those beyond it
+Called when user's total changes. `planFunding` decides, for the pledges in creation order (oldest first), which are funded; the ones that differ are funded or defunded:
+- The pledge a running reward pays for (`rewardFunding`, `docs/rewards.md`) is funded and takes no points
+- The others are funded while `total` lasts; one that does not fit is skipped and the next tried
 
 #### putResourceToVaultAPI (internal)
 
@@ -440,7 +442,7 @@ Constructor `NewApi` returns `nil` if `VAULT_SERVICE_HOST` is empty.
 
 ## Business Rules
 
-1. **Balance**: non-negative, `NULL` = unlimited, synced with claims on every access
+1. **Balance**: non-negative, `NULL` = unlimited, synced with claims on every access; never pays for the pledge of a running reward
 2. **Pledges**: cannot exceed available VP; cannot remove frozen pledge; one per user per resource; freeze determined dynamically
 3. **Resources**: funded when `funded_vp >= required_vp`; abandoned expired resources deleted after 1 day, expired with unfunded pledges after 7 days; vaulted resources can expire if underfunded
 4. **Transactions**: all balance ops logged in tx_log; balance never zero; OpTypeFund always negative, OpTypeClaim always positive

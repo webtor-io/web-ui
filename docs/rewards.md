@@ -105,7 +105,21 @@ not available or a parallel start won.
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
 `no-peers`); `SurfaceOf` turns any other client-supplied value into `other`.
 
-## The Vault reward: its dates
+## The Vault reward
+
+An ordinary row of `vault.pledge` with `amount` = `required_vp`; nothing on it
+says "reward": the pledge is the reward's when `reward` has a `vault` row of that
+user with that `resource_id`.
+
+**Funding.** While the reward runs, `ends_at` `NULL` or ahead, its pledge is
+funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
+`GetUserStats` leave it out (`rewardFunding`, `services/vault/reward.go`),
+whatever `REWARDS` says. Once it is over the pledge is like any other: it needs
+points, or a recalculation defunds it and the copy lives out the expire period.
+`RewardKeptByTrial` answers, while the reward still runs, whether the points of a
+trial would keep that pledge: older pledges come first, as in a recalculation.
+
+**Dates.**
 
 - `StampVaultRewardEnds` dates the rewards that have no `ends_at` and whose
   resource is `vaulted`: `vaulted_at` plus the kind's days. A date once set stays.
