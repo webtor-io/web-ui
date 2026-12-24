@@ -3278,7 +3278,8 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <h2>28. Hint panels: one style</h2>
     <p class="desc">
       A panel that suggests what to do next looks the same everywhere: the card after a download (&sect;27), the
-      Friends Pass strips (&sect;26), the checklist (&sect;18) and the season subscription
+      Friends Pass strips (&sect;26), the strip of a free Vault copy that is over
+      (<code>partials/reward/strip.html</code>), the checklist (&sect;18) and the season subscription
       (<code>partials/resource/release_subscribe_banner.html</code>).
     </p>
     <div class="max-w-[680px]">
@@ -3290,6 +3291,17 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
           </div>
           <button type="button" class="btn btn-soft-cyan btn-sm shrink-0 self-start sm:self-auto">Notify me</button>
         </div>
+      </div>
+    </div>
+    <div class="max-w-[680px] mt-4">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <p class="flex-[1_1_20rem] min-w-0 break-words text-sm font-semibold leading-relaxed">Your free Vault days are over. The copy of &ldquo;sample.iso&rdquo; is kept until 30 Dec 2026</p>
+        <div class="flex flex-col items-start gap-1.5">
+          <a class="btn btn-soft-cyan btn-sm" href="#hint-panels">Keep the copy &mdash; Silver free</a>
+          <p class="text-[11px] leading-snug text-w-sub"><span class="block">7-day free trial on Silver</span><span class="block">Then $5/month, cancel anytime on Patreon</span><span class="block">On Patreon, use the same email as here</span></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
     </div>
     <div class="uikit-label">div.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-4.sm:p-5 (a one-line strip: p-3) &gt; heading + p.text-w-sub + .btn.btn-soft-cyan.btn-sm + .btn.btn-ghost.btn-sm</div>

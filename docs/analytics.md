@@ -665,7 +665,7 @@ its free days ("The end of a reward").
 |---|---|---|
 | `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown` |
 | `reward-offer-click` | the same | `modal`: its "Save a copy for free", which starts the copy. `no-peers`: the card's button, which opens that modal, a guest's by way of the sign-in |
-| `reward-end-shown` | `kind` (`vault`), `surface` (`strip`), `target` | the button comes into sight, once per visit |
+| `reward-end-shown` | `kind` (`vault`), `surface` (`strip`), `target` | the button comes into sight, once per visit: the strip on the home page or on `/vault`, unless it was dismissed. The letter about the copy's deletion has the same button without an event: its clicks are `trial shortlink` log lines with `from=email-reward-end` (`docs/offers.md`), or `/donate` with `utm_campaign=expiring` |
 | `reward-end-click` | the same | a click on it |
 
 `target` is `trial`, or `donate` for an account that already had its trial.
@@ -820,7 +820,7 @@ The branching so far:
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
-| One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
+| One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips, the free copy's end strip and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `reward-end-shown`, and `onboarding-shown` fall there | each shows by its own conditions |
 | The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: empty markers that send `next-step-shown` |
 | The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 
