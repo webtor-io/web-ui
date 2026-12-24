@@ -45,6 +45,8 @@ type fakeVault struct {
 	status     map[string]int
 	calls      []vaultCall
 	uidsStatus int
+	onPut      func() // runs before a PUT of a resource is answered
+	refuse     bool   // DELETE is answered 500
 }
 
 func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -61,12 +63,18 @@ func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case r.Method == http.MethodPut:
 		f.known[id] = true
+		if f.onPut != nil {
+			f.onPut()
+		}
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = fmt.Fprintf(w, `{"resource_id":%q}`, id)
 	case r.Method == http.MethodGet && f.known[id]:
 		_, _ = fmt.Fprintf(w, `{"resource_id":%q,"status":%d}`, id, f.status[id])
+	case r.Method == http.MethodDelete && f.refuse:
+		w.WriteHeader(http.StatusInternalServerError)
 	case r.Method == http.MethodDelete:
 		w.WriteHeader(http.StatusAccepted)
+		_, _ = fmt.Fprintf(w, `{"resource_id":%q}`, id)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}

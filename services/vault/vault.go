@@ -424,7 +424,7 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 
 	// Execute in transaction
 	var result *vaultModels.Pledge
-	var started bool // this pledge started the transfer: a rollback takes it back
+	var started bool // this pledge started the transfer: see takeBackTransfer
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		// Holds the user's points row until the commit.
 		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
@@ -485,6 +485,13 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 					return errors.Wrap(err, "failed to set resource vaulted")
 				}
 			}
+			if started {
+				// The row may remember a copy that is gone: it would say "saved",
+				// and the transfer timeout would never give the points back.
+				if err := vaultModels.MarkResourceNotVaulted(ctx, tx, resource.ResourceID); err != nil {
+					return err
+				}
+			}
 		}
 
 		result = pledge
@@ -492,22 +499,37 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	})
 
 	if err != nil {
-		// Transaction rolled back: the transfer it started goes. One that was
-		// there before is somebody else's, and so is the copy.
 		if started {
-			if _, delErr := s.vaultApi.DeleteResource(ctx, resource.ResourceID); delErr != nil {
-				log.WithError(delErr).WithField("resource_id", resource.ResourceID).
-					Error("failed to delete orphaned resource from vault after tx rollback")
-			} else {
-				log.WithField("resource_id", resource.ResourceID).
-					Warn("deleted orphaned resource from vault after tx rollback")
-			}
+			s.takeBackTransfer(ctx, db, resource.ResourceID)
 		}
 		return nil, err
 	}
 	s.syncPrivateUIDs(ctx, resource.ResourceID)
 
 	return result, nil
+}
+
+// takeBackTransfer deletes from the Vault the transfer a rolled back pledge
+// started. Not one somebody has pledged for since: they found it queued and
+// started none of their own. The request may be over, that is one way to roll
+// back, so its context's end does not count here.
+func (s *Vault) takeBackTransfer(ctx context.Context, db *pg.DB, resourceID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	l := log.WithField("resource_id", resourceID)
+	pledgers, err := vaultModels.GetFundedPledgerIDs(ctx, db, resourceID)
+	if err != nil {
+		l.WithError(err).Error("failed to check pledges after tx rollback, transfer left in vault")
+		return
+	}
+	if len(pledgers) > 0 {
+		return
+	}
+	if _, err := s.vaultApi.DeleteResource(ctx, resourceID); err != nil {
+		l.WithError(err).Error("failed to delete orphaned resource from vault after tx rollback")
+		return
+	}
+	l.Warn("deleted orphaned resource from vault after tx rollback")
 }
 
 // ErrInsufficientVP refuses a pledge the user's available points do not
@@ -964,7 +986,8 @@ func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *
 		}
 		_, err = s.vaultApi.PutResource(ctx, resource.ResourceID, uids)
 		if err != nil {
-			return false, false, errors.Wrap(err, "failed to put resource to vault api")
+			// started: a request that failed here may have reached the Vault.
+			return false, true, errors.Wrap(err, "failed to put resource to vault api")
 		}
 		return false, true, nil
 	}
@@ -1145,19 +1168,15 @@ func (s *Vault) RemoveResource(ctx context.Context, resourceID string) error {
 		return errors.New("database connection is not available")
 	}
 
-	// Delete resource from vault API
-	_, err := s.vaultApi.DeleteResource(ctx, resourceID)
-	if err != nil {
+	// The row first: a pledge made meanwhile refuses it (pledge_resource_fk),
+	// and then the copy stays too.
+	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if err := vaultModels.DeleteResource(ctx, tx, resourceID); err != nil {
+			return errors.Wrap(err, "failed to delete resource from database")
+		}
+		_, err := s.vaultApi.DeleteResource(ctx, resourceID)
 		return errors.Wrap(err, "failed to delete resource from vault api")
-	}
-
-	// Delete resource from database
-	err = vaultModels.DeleteResource(ctx, db, resourceID)
-	if err != nil {
-		return errors.Wrap(err, "failed to delete resource from database")
-	}
-
-	return nil
+	})
 }
 
 // pointsEqual compares two *float64 values, treating nil as distinct from any number

@@ -71,7 +71,8 @@ func CreateResource(ctx context.Context, db *pg.DB, resourceID string, requiredV
 
 // RecountResourceFundedVP sets a resource's funded_vp to the sum of its funded
 // pledges and says whether that covers required_vp. Every change of a pledge
-// calls it, in the same transaction and after the change. It counts and never
+// calls it, in the same transaction and after the change (an account deletion,
+// which takes the pledges along, waits for RepairFunding). It counts and never
 // adds or subtracts: a pledge that had lost its points was subtracted again
 // when it was removed, and that expired a copy another member paid for.
 //
@@ -93,6 +94,43 @@ func RecountResourceFundedVP(ctx context.Context, tx *pg.Tx, resourceID string) 
 		return 0, false, errors.Wrap(err, "failed to recount resource funded VP")
 	}
 	return fundedVP, covered, nil
+}
+
+// RepairFunding recounts the resources whose row disagrees with their funded
+// pledges, takes the expired mark off those the pledges cover, and returns the
+// ids. Two things part them: an account deletion takes its pledges along
+// without a recount, and the arithmetic RecountResourceFundedVP replaced, which
+// left copies marked for deletion with a member still paying. Resources with no
+// funded pledge are not its business: they expire, or are ghosts.
+func RepairFunding(ctx context.Context, db *pg.DB) ([]string, error) {
+	var ids []string
+	_, err := db.QueryContext(ctx, &ids, `
+		SELECT r.resource_id
+		FROM vault.resource r
+		JOIN (SELECT resource_id, sum(amount) AS funded FROM vault.pledge WHERE funded GROUP BY resource_id) p USING (resource_id)
+		WHERE r.funded_vp <> p.funded OR (r.expired AND p.funded >= r.required_vp)
+		ORDER BY r.resource_id`)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to get resources to recount")
+	}
+	for _, id := range ids {
+		err = db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+			_, covered, err := RecountResourceFundedVP(ctx, tx, id)
+			if err != nil || !covered {
+				return err
+			}
+			// funded_at anew, as when points come back.
+			_, err = tx.ExecContext(ctx, `
+				UPDATE vault.resource
+				SET expired = false, expired_at = NULL, funded = true, funded_at = now()
+				WHERE resource_id = ? AND expired`, id)
+			return errors.Wrap(err, "failed to take the expired mark off")
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return ids, nil
 }
 
 // MarkResourceVaulted marks a resource as vaulted
@@ -119,6 +157,20 @@ func UpdateResourceVaulted(ctx context.Context, db pg.DBI, resourceID string) er
 		Where("resource_id = ?", resourceID).Update()
 	if err != nil {
 		return errors.Wrap(err, "failed to update resource vaulted status")
+	}
+	return nil
+}
+
+// MarkResourceNotVaulted takes the mark back: the Vault has no copy any more.
+func MarkResourceNotVaulted(ctx context.Context, db pg.DBI, resourceID string) error {
+	_, err := db.Model(&Resource{}).
+		Context(ctx).
+		Set("vaulted = false").
+		Set("vaulted_at = NULL").
+		Where("resource_id = ?", resourceID).
+		Update()
+	if err != nil {
+		return errors.Wrap(err, "failed to mark resource as not vaulted")
 	}
 	return nil
 }
@@ -202,7 +254,7 @@ func GetGhostResources(ctx context.Context, db *pg.DB) ([]Resource, error) {
 }
 
 // DeleteResource deletes a resource
-func DeleteResource(ctx context.Context, db *pg.DB, resourceID string) error {
+func DeleteResource(ctx context.Context, db pg.DBI, resourceID string) error {
 	_, err := db.Model(&Resource{}).
 		Context(ctx).
 		Where("resource_id = ?", resourceID).

@@ -115,7 +115,7 @@ Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResou
 
 ### Resource — `models/vault/resource.go`
 
-Methods: `GetResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `UpdateResourceFundedVP`, `AdjustResourceFundedVP`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
+Methods: `GetResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `RecountResourceFundedVP`, `RepairFunding`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
 
 ### TxLog — `models/vault/tx_log.go`
 
@@ -192,9 +192,10 @@ Creates pledge in transaction with `SELECT FOR UPDATE`:
 3. Creates tx_log entry (`OpTypeFund`, negative balance)
 4. Recounts `resource.funded_vp` (below)
 5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
-6. A failure after that step rolls back and deletes the resource from the Vault only if this pledge queued it: a transfer or a copy that was there before is somebody else's
+6. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
+7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's
 
-**`funded_vp` is counted, never added to or subtracted from**: `RecountResourceFundedVP` (`models/vault/resource.go`) sets it to the sum of the resource's funded pledges and says whether that covers `required_vp`. Every change of a pledge calls it after the change, in the same transaction; it locks the row itself. Until 2026-12-24 each caller did its own arithmetic: a pledge that had lost its points was subtracted again when it was removed, and the copy another member still paid for was marked expired and would have been deleted a week later; two pledges made at once counted as one. Migration 88 recounted the stored rows.
+**`funded_vp` is counted, never added to or subtracted from**: `RecountResourceFundedVP` (`models/vault/resource.go`) sets it to the sum of the resource's funded pledges and says whether that covers `required_vp`. Every change of a pledge calls it after the change, in the same transaction; it locks the row itself. Until 2026-12-24 each caller did its own arithmetic: a pledge that had lost its points was subtracted again when it was removed, and the copy another member still paid for was marked expired and would have been deleted a week later; two pledges made at once counted as one. An account deletion takes its pledges along without a recount; the reaper's `RepairFunding` (below) sets that right within the hour.
 
 #### RemovePledge
 
@@ -231,9 +232,9 @@ Called when user's total changes. Processes pledges in creation order (oldest fi
 #### putResourceToVaultAPI (internal)
 
 Called when resource transitions to funded. Checks Vault API status:
-- If `StatusCompleted` → returns `true` (caller marks vaulted)
-- If not found → calls `PutResource` to queue, returns `false`
-- If exists but not completed → returns `false`
+- If `StatusCompleted` → returns `vaulted` (caller marks the row)
+- If not found, or being deleted (statuses 4–6) → calls `PutResource` to queue, returns `started`
+- If queued, processing or failed (the Vault tries again by itself) → returns neither
 
 ## Notification System
 
@@ -265,7 +266,9 @@ Selects resources where:
 
 For each: removes pledges (returns VP), sends notifications, deletes resource. Partial failures logged and skipped.
 
-Before that, each run resyncs balances — see "Balance resync (reaper)".
+Before that, each run resyncs balances — see "Balance resync (reaper)" — and then recounts the resources that disagree with their funded pledges (`RepairFunding`): sets `funded_vp`, and takes the expired mark off a resource they cover (Info `recounted funding` with the ids). If the recount fails, nothing is reaped in that run.
+
+A resource written since the run listed it (a new pledge, a copy that has arrived) is left to the next run. `RemoveResource` deletes the row before it asks the Vault to delete the copy, in one transaction: a pledge made meanwhile refuses it, and the copy stays.
 
 ## HTTP Endpoints
 
@@ -454,9 +457,8 @@ Constructor `NewApi` returns `nil` if `VAULT_SERVICE_HOST` is empty.
 | 27 | create_resource | Creates `resource` table |
 | 28 | create_tx_log | Creates `tx_log` table |
 | 29 | alter_user_vp_total_nullable | Makes `user_vp.total` nullable |
-| 88 | recount_funded_vp | Counts `funded_vp` from the funded pledges; takes the expired mark off a resource they cover |
 
-All but 88 include `update_updated_at` triggers. Down migrations drop tables or revert alterations; 88's does nothing.
+All include `update_updated_at` triggers. Down migrations drop tables or revert alterations.
 
 
 ## Transfer status as the user sees it

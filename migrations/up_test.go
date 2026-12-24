@@ -127,53 +127,6 @@ func TestOnboardingMarksGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 87, "SELECT 1 FROM user_settings LIMIT 1")
 }
 
-// Migration 88 counts funded_vp from the funded pledges and takes the expired
-// mark off what they cover, and off nothing else.
-func TestRecountFundedVP(t *testing.T) {
-	db := pgtest.Empty(t)
-	col := migrations.NewCollection()
-	PopulateTorrentSizeBytes(col, nil)
-	PopulateUserTiers(col, nil)
-	if err := col.DiscoverSQLMigrations("."); err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range [][]string{{"init"}, {"up", "87"}} {
-		if _, _, err := col.Run(db, a...); err != nil {
-			t.Fatalf("%v: %v", a, err)
-		}
-	}
-	if _, err := db.Exec(`
-		INSERT INTO "user" (email) SELECT n || '@example.com' FROM generate_series(1, 3) n;
-		INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp, funded, expired, expired_at, funded_at) VALUES
-			('paid',    '', 5.1, 0,    false, true,  now(), NULL),
-			('short',   '', 5.1, 5.1,  true,  false, NULL, '2026-01-01'),
-			('right',   '', 5.1, 5.1,  true,  false, NULL, '2026-01-01'),
-			('lost',    '', 5.1, 5.1,  false, true,  now(), NULL),
-			('part',    '', 5.1, 0,    false, true,  now(), NULL),
-			('nobody',  '', 5.1, 0,    false, true,  now(), NULL),
-			('ghost',   '', 5.1, 5.1,  true,  false, NULL, '2026-01-01');
-		INSERT INTO vault.pledge (resource_id, user_id, amount, funded)
-			SELECT r, u.user_id, CASE r WHEN 'part' THEN 1 ELSE 5.1 END, f FROM (VALUES ('paid', 1, true), ('paid', 2, false), ('short', 1, true), ('short', 2, true),
-				('short', 3, false), ('right', 1, true), ('lost', 1, false), ('part', 1, true), ('ghost', 1, false)) x(r, n, f)
-			JOIN "user" u ON u.email = x.n || '@example.com'`); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := col.Run(db, "up", "88"); err != nil {
-		t.Fatal(err)
-	}
-	var got string
-	if _, err := db.QueryOne(pg.Scan(&got), `
-		SELECT string_agg(concat_ws(' ', resource_id, funded_vp, CASE WHEN funded THEN 'funded' END, CASE WHEN expired THEN 'expired' END,
-			CASE WHEN expired_at IS NOT NULL THEN 'dated' END, CASE WHEN funded_at = '2026-01-01' THEN 'old' WHEN funded_at IS NOT NULL THEN 'new' END), '; ' ORDER BY resource_id)
-		FROM vault.resource`); err != nil {
-		t.Fatal(err)
-	}
-	want := "ghost 5.1 funded old; lost 5.1 expired dated; nobody 0 expired dated; paid 5.1 funded new; part 1 expired dated; right 5.1 funded old; short 10.2 funded old"
-	if got != want {
-		t.Errorf("after 88:\n%s\nwant\n%s", got, want)
-	}
-}
-
 // Migration 84 types the stored localized rows from tmdb.info and drops the
 // rows of a number some cached search reads as the other type; the downs
 // keep the row written last of a number both types hold.

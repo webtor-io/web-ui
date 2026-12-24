@@ -84,19 +84,28 @@ func TestPledgesFromAStaleRowBothCount(t *testing.T) {
 func TestRollbackKeepsSomebodyElsesCopy(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		status int // the Vault's before the pledge; -1: it does not know the resource
-		want   int // DELETEs
+		status int  // the Vault's before the pledge; -1: it does not know the resource
+		other  bool // somebody has a funded pledge by the time of the rollback
+		want   int  // DELETEs
 	}{
-		{"not in the Vault", -1, 1},
-		{"somebody's transfer", StatusProcessing, 0},
-		{"somebody's failed attempt, tried again by itself", StatusFailed, 0},
-		{"somebody's copy", StatusCompleted, 0},
-		{"being deleted", StatusDeleting, 1},
+		{"not in the Vault", -1, false, 1},
+		{"started, and somebody pledged for it since", -1, true, 0},
+		{"somebody's transfer", StatusProcessing, false, 0},
+		{"somebody's failed attempt, tried again by itself", StatusFailed, false, 0},
+		{"somebody's copy", StatusCompleted, false, 0},
+		{"being deleted", StatusDeleting, false, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := newUIDsEnv(t)
 			if c.status >= 0 {
 				e.vault.has(publicHash, c.status)
+			}
+			pledges := 0
+			if c.other {
+				pledges = 1
+				if _, err := e.db.Exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 1, true)`, publicHash, e.user(t).ID); err != nil {
+					t.Fatal(err)
+				}
 			}
 			// Fails the commit: the last thing that can go wrong.
 			if _, err := e.db.Exec(`
@@ -111,27 +120,81 @@ func TestRollbackKeepsSomebodyElsesCopy(t *testing.T) {
 			if n := len(e.vault.with(http.MethodDelete, "/resource/"+publicHash)); n != c.want {
 				t.Errorf("%d DELETEs, want %d", n, c.want)
 			}
-			if n, err := e.db.Model((*vaultModels.Pledge)(nil)).Count(); err != nil || n != 0 {
-				t.Errorf("%d pledges, %v; want none", n, err)
+			if n, err := e.db.Model((*vaultModels.Pledge)(nil)).Count(); err != nil || n != pledges {
+				t.Errorf("%d pledges, %v; want %d", n, err, pledges)
 			}
 		})
 	}
 }
 
-// A copy the Vault is deleting is no copy: the pledge asks for it again.
+// A page closed while the transfer is being queued: the pledge rolls back, and
+// the transfer the Vault may have taken goes too.
+func TestRollbackOfAClosedRequest(t *testing.T) {
+	e := newUIDsEnv(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e.vault.onPut = cancel
+	if _, err := e.s.CreatePledge(ctx, e.user(t), e.resource(t)); err == nil {
+		t.Fatal("the pledge went through")
+	}
+	if n := len(e.vault.with(http.MethodDelete, "/resource/"+publicHash)); n != 1 {
+		t.Errorf("%d DELETEs, want 1", n)
+	}
+}
+
+// The copy goes only with its row: a pledge made meanwhile keeps both, and a
+// Vault that does not answer keeps the row for the next try.
+func TestRemoveResourceKeepsAPledgedCopy(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		pledged, refuse bool
+		deletes         int
+		gone            bool
+	}{
+		{"nobody's", false, false, 1, true},
+		{"somebody pledged", true, false, 0, false},
+		{"the Vault fails", false, true, 1, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newUIDsEnv(t)
+			e.vault.has(publicHash, StatusCompleted)
+			e.vault.refuse = c.refuse
+			if c.pledged {
+				e.pledge(t, e.user(t), publicHash)
+			}
+			if err := e.s.RemoveResource(context.Background(), publicHash); (err == nil) != c.gone {
+				t.Errorf("err = %v", err)
+			}
+			if n := len(e.vault.with(http.MethodDelete, "/resource/"+publicHash)); n != c.deletes {
+				t.Errorf("%d DELETEs, want %d", n, c.deletes)
+			}
+			if r, err := vaultModels.GetResource(context.Background(), e.db, publicHash); err != nil || (r == nil) != c.gone {
+				t.Errorf("row %v, %v; want gone %v", r, err, c.gone)
+			}
+		})
+	}
+}
+
+// A copy the Vault is deleting is no copy: the pledge asks for it again, and
+// the row forgets the old one.
 func TestPledgeRequeuesADeletedCopy(t *testing.T) {
 	for status, puts := range map[int]int{
-		StatusQueued: 0, StatusProcessing: 0, StatusCompleted: 0, StatusFailed: 0,
+		-1: 1, StatusQueued: 0, StatusProcessing: 0, StatusCompleted: 0, StatusFailed: 0,
 		StatusQueuedForDeletion: 1, StatusDeleting: 1, StatusDeleteFailed: 1,
 	} {
 		e := newUIDsEnv(t)
-		e.vault.has(publicHash, status)
+		if status >= 0 {
+			e.vault.has(publicHash, status)
+		}
+		if _, err := e.db.Exec(`UPDATE vault.resource SET vaulted = true, vaulted_at = now()`); err != nil {
+			t.Fatal(err)
+		}
 		e.pledge(t, e.user(t), publicHash)
 		if n := len(e.vault.with(http.MethodPut, "/resource/"+publicHash)); n != puts {
 			t.Errorf("status %d: %d PUTs, want %d", status, n, puts)
 		}
-		if got := e.resource(t).Vaulted; got != (status == StatusCompleted) {
-			t.Errorf("status %d: vaulted = %v", status, got)
+		if r := e.resource(t); r.Vaulted != (puts == 0) || (r.VaultedAt == nil) != (puts == 1) {
+			t.Errorf("status %d: vaulted = %v at %v", status, r.Vaulted, r.VaultedAt)
 		}
 	}
 }

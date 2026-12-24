@@ -61,6 +61,8 @@ type reaperStore interface {
 	GetResourcePledgesWithUsers(ctx context.Context, resourceID string) ([]vaultModels.Pledge, error)
 	GetGhostResources(ctx context.Context) ([]vaultModels.Resource, error)
 	GetUserVPsWithPledges(ctx context.Context) ([]vaultModels.UserVP, error)
+	RepairFunding(ctx context.Context) ([]string, error)
+	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
 }
 
 // pgReaperStore wraps *pg.DB to implement reaperStore
@@ -82,6 +84,14 @@ func (s *pgReaperStore) GetUserVPsWithPledges(ctx context.Context) ([]vaultModel
 
 func (s *pgReaperStore) GetGhostResources(ctx context.Context) ([]vaultModels.Resource, error) {
 	return vaultModels.GetGhostResources(ctx, s.db)
+}
+
+func (s *pgReaperStore) RepairFunding(ctx context.Context) ([]string, error) {
+	return vaultModels.RepairFunding(ctx, s.db)
+}
+
+func (s *pgReaperStore) GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error) {
+	return vaultModels.GetResource(ctx, s.db, resourceID)
 }
 
 type reaper struct {
@@ -227,6 +237,16 @@ func (r *reaper) run(ctx context.Context) {
 	// First, so the pledges it defunds start their expire period now and
 	// not an hour later.
 	r.resyncUserVP(ctx)
+
+	// Before anything is deleted: a wrong count marks a paid copy as expired.
+	repaired, err := r.store.RepairFunding(ctx)
+	if err != nil {
+		log.WithError(err).Warn("failed to recount funding, nothing is reaped")
+		return
+	}
+	if len(repaired) > 0 {
+		log.WithField("count", len(repaired)).WithField("resource_ids", repaired).Info("recounted funding")
+	}
 
 	resources, err := r.store.GetExpiredResources(ctx, r.expirePeriod, r.abandonedExpirePeriod, r.transferTimeoutPeriod)
 	if err != nil {
@@ -383,6 +403,18 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 	log.WithField("resource_id", resource.ResourceID).
 		WithField("is_transfer_timeout", isTransferTimeout).
 		Info("processing resource")
+
+	// The list was read at the start of the run, and letters go out in
+	// between: a new pledge or a copy that has arrived writes the row.
+	now, err := r.store.GetResource(ctx, resource.ResourceID)
+	if err != nil {
+		log.WithError(err).WithField("resource_id", resource.ResourceID).Warn("failed to read resource again, skipping it")
+		return
+	}
+	if now == nil || !now.UpdatedAt.Equal(resource.UpdatedAt) {
+		log.WithField("resource_id", resource.ResourceID).Info("resource changed since it was listed, left to the next run")
+		return
+	}
 
 	// Get all pledges for this resource with user information
 	pledges, err := r.store.GetResourcePledgesWithUsers(ctx, resource.ResourceID)
