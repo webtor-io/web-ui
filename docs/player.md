@@ -2145,6 +2145,10 @@ what plays.
   superseded request. Next checks again after waiting: a subtitle/audio choice made during a cold
   start gets a new render. An obsolete result cannot start its AI translation. This preserves the
   fast path when choices have not changed.
+- A prewarm that **failed** is not tried again for a minute (`PREWARM_RETRY_MS`), unless a choice
+  changed: the player asks on every `timeupdate`, and what failed mostly fails again (an anonymous
+  viewer whose Turnstile check wants a click, a start that ends in an error card). Pressing Next, or
+  the automatic move at the end, does not wait out the pause.
 - A next file the viewer had already started asks "continue from … / start over" like any other
   file. The first version answered it silently (the settings-restart note, `markAutoResume`); that
   read as the saved position being ignored, and the question is the viewer's to answer.
