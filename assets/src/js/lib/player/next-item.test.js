@@ -81,6 +81,19 @@ test('the card is for video, in the last ten seconds when the credits are unknow
     assert.equal(countdown({ currentTime: 1190, duration: 1200 }).left, 10);
 });
 
+// The element's clock runs a little past the server's duration: the card went
+// at the first frame past it, and came up again at `ended`.
+test('a clock past the duration is the end, not a seek back', () => {
+    const base = { duration: 1200, currentTime: 1200.4, playing: true, prewarmed: false, kind: 'episode' };
+    assert.equal(advancePlan(base).card, true);
+    assert.equal(advancePlan({ ...base, creditsAt: 1000 }).card, true);
+    assert.equal(advancePlan(base).prewarm, false, 'nothing left to get ready for');
+    assert.equal(advancePlan({ ...base, kind: 'track' }).card, false);
+    // Far past it the duration is wrong: a card would stay up to the real end.
+    assert.equal(advancePlan({ ...base, currentTime: 1300 }).card, false);
+    assert.equal(advancePlan({ ...base, currentTime: 1300, creditsAt: 1000 }).card, false);
+});
+
 test('what `ended` means', () => {
     assert.equal(atEnd({ autoplay: true, autoStreak: 0, cancelled: false }), 'go');
     assert.equal(atEnd({ autoplay: true, autoStreak: 0, cancelled: true }), 'stay');

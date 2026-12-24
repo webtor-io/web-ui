@@ -2730,23 +2730,6 @@
     "library.collections.err.edge": "Le nom d'une collection ne peut pas commencer par un point ni se terminer par un point ou une espace.",
     "library.collections.err.limit": "Vous avez 100 collections, le maximum. Supprimez-en une pour en créer une autre.",
     "library.collections.err.taken": "Une autre collection porte déjà ce nom.",
-    "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent se trouve uniquement dans ce navigateur",
-        "many": "{{.Count}} torrents se trouvent uniquement dans ce navigateur",
-        "other": "{{.Count}} torrents se trouvent uniquement dans ce navigateur"
-    },
-    "guestLibrary.banner.text": "Tant que vous n'êtes pas connecté, la bibliothèque reste dans ce navigateur et peut disparaître : vos autres appareils ne l'ont pas, et effacer les données du navigateur la supprime. Connectez-vous : elle passera dans votre compte, avec l'endroit où vous vous étiez arrêté, et s'ouvrira sur n'importe quel appareil.",
-    "guestLibrary.banner.compact": "Tant que vous n'êtes pas connecté, cette bibliothèque n'existe que dans ce navigateur et peut disparaître.",
-    "guestLibrary.merged": {
-        "one": "C'est fait : {{.Count}} torrent de ce navigateur est maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté.",
-        "many": "C'est fait : {{.Count}} torrents de ce navigateur sont maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté.",
-        "other": "C'est fait : {{.Count}} torrents de ce navigateur sont maintenant dans votre compte, avec l'endroit où vous vous étiez arrêté."
-    },
-    "guestLibrary.signInMoves": {
-        "one": "{{.Count}} torrent passera dans votre compte",
-        "many": "{{.Count}} torrents passeront dans votre compte",
-        "other": "{{.Count}} torrents passeront dans votre compte"
-    },
     "toast.addedToCollection": "Ajouté à la collection",
     "toast.removedFromCollection": "Retiré de la collection",
     "gift.announce.weeks": {
@@ -2884,16 +2867,21 @@
     "sale.banner.dismiss": "Masquer",
     "nextStep.download.title": "Enregistrer dans votre bibliothèque ?",
     "nextStep.download.text": "Revenez ici en un clic : finir de regarder, télécharger à nouveau, ouvrir sur un autre appareil.",
-    "nextStep.download.textGuest": "Revenez ici en un clic : finir de regarder ou télécharger à nouveau. Aucun compte nécessaire.",
     "nextStep.download.notNow": "Pas maintenant",
-    "nextStep.download.signInTitle": "Enregistré. Gardez votre bibliothèque sur tous vos appareils",
-    "nextStep.download.signInText": "Pour l’instant, elle n’existe que dans ce navigateur. Connectez-vous pour l’ouvrir sur votre téléphone et vos autres appareils sans perdre l’endroit où vous en étiez.",
-    "nextStep.download.signIn": "Connexion",
-    "nextStep.download.later": "Plus tard",
     "nextStep.download.watchTitle": "Regardez pendant le téléchargement",
     "nextStep.download.watchText": "Commencez à regarder à pleine vitesse, jusqu’à {{.Rate}} Mbps. Le téléchargement continue.",
     "nextStep.download.watchTextPlain": "Commencez à regarder dès maintenant. Le téléchargement continue.",
+    "nextStep.where.later": "Je regarderai plus tard",
+    "nextStep.where.title": "Et où allez-vous regarder ?",
+    "nextStep.where.tv": "Sur la TV",
+    "nextStep.where.device": "Sur un téléphone ou un autre ordinateur",
+    "nextStep.where.here": "Ici, mais plus tard",
+    "nextStep.where.own": "Dans mon propre lecteur",
+    "nextStep.where.tvTitle": "Sur la TV, pas besoin de télécharger",
+    "nextStep.where.tvText": "Ajoutez l'addon Webtor à Stremio et regardez votre bibliothèque sur la TV.",
+    "nextStep.where.tvPaid": "Un abonnement payant est nécessaire.",
+    "nextStep.where.tvCta": "Comment faire",
+    "nextStep.where.bye": "C'est noté, bon visionnage !",
     "nextStep.videoEnd.text": "À retrouver et à revoir facilement dans votre bibliothèque.",
-    "nextStep.videoEnd.textGuest": "À retrouver et à revoir facilement dans votre bibliothèque. Aucun compte nécessaire.",
     "nextStep.videoEnd.replay": "Revoir"
 }

@@ -29,7 +29,6 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
-	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/web"
@@ -111,13 +110,6 @@ func funcsOf(fm template.FuncMap, h any) {
 
 func parseLibrary(t *testing.T) *template.Template {
 	t.Helper()
-	return parseLibraryView(t, "index.html")
-}
-
-// parseLibraryView parses one view of the library with its partials. One: they
-// all define "main" and "title", and the last one parsed would win.
-func parseLibraryView(t *testing.T, view string) *template.Template {
-	t.Helper()
 	locales, err := os.OpenRoot("../../locales")
 	if err != nil {
 		t.Fatal(err)
@@ -131,9 +123,8 @@ func parseLibraryView(t *testing.T, view string) *template.Template {
 	funcsOf(fm, helpers.NewSortHelper())
 	funcsOf(fm, helpers.NewMenuHelper())
 	funcsOf(fm, helpers.NewStarsHelper())
-	funcsOf(fm, guestlib.NewHelper(nil))
-	tpl, err := template.New(view).Funcs(fm).ParseFiles(
-		"../../templates/views/library/"+view,
+	tpl, err := template.New("index.html").Funcs(fm).ParseFiles(
+		"../../templates/views/library/index.html",
 		"../../templates/partials/bulk_select.html",
 		"../../templates/partials/icons.html",
 	)
@@ -579,7 +570,7 @@ func TestUploadsGoneRows(t *testing.T) {
 	}
 	// All and Other list the uploads too, marked the same.
 	for _, section := range []shared.SectionType{shared.SectionTypeUploads, shared.SectionTypeAll, shared.SectionTypeOther} {
-		items, err := h.getLibraryList(context.Background(), &auth.User{ID: u}, &shared.IndexArgs{Section: section, Sort: models.SortTypeName}, nil)
+		items, err := h.getLibraryList(context.Background(), &auth.User{ID: u}, &shared.IndexArgs{Section: section, Sort: models.SortTypeName})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -667,73 +658,4 @@ func TestLinksSectionRenders(t *testing.T) {
 			t.Errorf("no %s", want)
 		}
 	}
-}
-
-// A guest's /lib is the account's page with a banner that says where the list is
-// kept, in full or in one line, or none, and without what needs an account.
-func TestGuestLibraryView(t *testing.T) {
-	id := strings.Repeat("a", 40)
-	row := &models.Library{ResourceID: id, Name: "n", CreatedAt: time.Now(),
-		Torrent: &models.TorrentResource{Name: "n", SizeBytes: 1, FileCount: 1}}
-	tpl := withUploads(parseLibrary(t), true)
-	page := func(section shared.SectionType, g *GuestData, items ...any) string {
-		counts := models.LibraryCounts{All: 1, Torrents: 1, Movies: 1, Other: 1}
-		if len(items) == 0 {
-			counts = models.LibraryCounts{}
-		}
-		return render(t, tpl, `{{ template "main" . }}`, &web.Context{Lang: "ru", Path: "/lib/", User: &auth.User{},
-			Data: &IndexData{Args: &shared.IndexArgs{Section: section, Guest: g != nil}, Items: items, Guest: g,
-				Counts: counts}})
-	}
-	check := func(name, out string, want, not []string) {
-		t.Helper()
-		for _, s := range want {
-			if !strings.Contains(out, s) {
-				t.Errorf("%s: no %q:\n%s", name, s, out)
-			}
-		}
-		for _, s := range append(not, "<no value>") {
-			if strings.Contains(out, s) {
-				t.Errorf("%s: has %q:\n%s", name, s, out)
-			}
-		}
-	}
-	// The row and the page's own tools: tabs, sort, removing several.
-	shown := []string{`href="/ru/` + id + `"`, `href="/ru/lib/torrents"`, `href="/ru/lib/movies"`, `name="sort"`, "js-bulk-toggle", `action="/ru/lib/remove"`, "<!--bulk_select.js-->"}
-	account := []string{"/lib/collections", "/lib/uploads", "bulk-collect"}
-	signIn := []string{
-		`href="/ru/login?from=library&amp;return-url=%2Fru%2Flib%2F"`, `data-async-target="main"`,
-		`data-umami-event="guest-library-sign-in"`, `data-umami-event-n="1"`, ">Войти</a>",
-	}
-	for _, tc := range []struct {
-		name      string
-		guest     GuestData
-		want, not []string
-	}{
-		{"full", GuestData{Banner: true}, append([]string{
-			"1 торрент есть только в этом браузере",
-			"До входа библиотека хранится в этом браузере и может пропасть",
-			`data-umami-impression="guest-library-shown"`, `data-umami-impression-n="1"`, `data-umami-impression-compact="0"`,
-			`data-impression-scope="visit"`, "<!--guest_library.js-->",
-		}, signIn...), nil},
-		{"compact", GuestData{Banner: true, Compact: true}, append([]string{
-			"До входа библиотека хранится только в этом браузере",
-			`data-umami-impression="guest-library-shown"`, `data-umami-impression-n="1"`, `data-umami-impression-compact="1"`,
-			`data-impression-scope="visit"`, "<!--guest_library.js-->",
-		}, signIn...), []string{"переедет в аккаунт", "есть только в этом браузере"}},
-		{"no banner", GuestData{}, nil, []string{"guest-library-", "в этом браузере", "guest_library.js", "/login"}},
-	} {
-		check(tc.name, page(shared.SectionTypeAll, &tc.guest, row), append(tc.want, shown...), append(tc.not, account...))
-	}
-
-	// A movie card without the watched and rating badges, a Movies tab without
-	// the watched filter. An account has all of them.
-	perAccount := []string{`name="watched"`, "/mark\"", `name="rate-form"`}
-	card := `href="/ru/r-A"`
-	check("a guest's movies", page(shared.SectionTypeMovies, &GuestData{}, movie("A", "drama")), []string{card}, append(perAccount, account...))
-	check("an account's movies", page(shared.SectionTypeMovies, nil, movie("A", "drama")), append([]string{card}, perAccount...), []string{"guest-library-"})
-	check("an account's rows", page(shared.SectionTypeAll, nil, row), append(shown, account...), []string{"guest-library-"})
-	check("a guest's Other", page(shared.SectionTypeOther, &GuestData{}, row), nil, []string{"Stremio"})
-	check("a guest's empty page", page(shared.SectionTypeAll, &GuestData{}), []string{`href="/ru/"`}, []string{"/profile", "Stremio"})
-	check("an account's empty page", page(shared.SectionTypeAll, nil), []string{`href="/ru/profile#stremio"`}, nil)
 }

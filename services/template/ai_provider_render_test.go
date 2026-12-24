@@ -18,10 +18,9 @@ func renderPrivacy(t *testing.T, provider string, enabled, links bool) string {
 	t.Helper()
 	tpl, err := template.New("privacy.html").
 		Funcs(template.FuncMap{
-			"aiProvider":     func() string { return provider },
-			"aiEnabled":      func() bool { return enabled && provider != "" },
-			"linksEnabled":   func() bool { return links },
-			"guestLibraryOn": func() bool { return false },
+			"aiProvider":   func() string { return provider },
+			"aiEnabled":    func() bool { return enabled && provider != "" },
+			"linksEnabled": func() bool { return links },
 		}).
 		ParseFiles("../../templates/views/legal/privacy.html")
 	if err != nil {

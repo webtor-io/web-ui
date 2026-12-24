@@ -4,9 +4,6 @@ The library page splits one list of rows (`library`, one per user and
 resource) two ways. Design: product research "library-collections-2026-12-12",
 §3 and §6 (owner decisions of 2026-12-12).
 
-A visitor without an account gets the same page over what they saved in the
-browser, less what an account keeps: `docs/guest_library.md`, "A guest's `/lib`".
-
 ## Two groups, one row each way
 
 | Group | Section | Rows | `models` |
@@ -533,10 +530,9 @@ them), and the menu is the only way to see, rename or delete them.
   it, so `lib/demoMenu.js` closes it.
 - **The resource page** (`library/button`, owner's decision 2026-12-13,
   variant A: one button, no field or chips in the header card). Not in the
-  library: "Add to library", as before (an anonymous visitor: a save to the
-  guest library, `docs/guest_library.md`, or the sign-in where that takes no
-  writes). The add form carries `_csrf` for a visitor without an account
-  only, so their plain POST works before the scripts do; a member's goes by
+  library: "Add to library", as before (an anonymous visitor: the sign-in;
+  except in the next-steps control group, the torrent is saved once they are
+  back, `lib/saveAtSignIn.js`). The add form has no `_csrf` field: it goes by
   the header alone, which a stale tab has too.
   In it: "In library ▾", a `<details class="dropdown" data-demo-menu>`
   whose menu holds a row per collection of the viewer, ticked

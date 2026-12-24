@@ -2730,23 +2730,6 @@
     "library.collections.err.edge": "O nome de uma coleção não pode começar com ponto nem terminar com ponto ou espaço.",
     "library.collections.err.limit": "Você já tem 100 coleções, o máximo. Exclua uma para criar outra.",
     "library.collections.err.taken": "Outra coleção já tem esse nome.",
-    "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent está apenas neste navegador",
-        "many": "{{.Count}} torrents estão apenas neste navegador",
-        "other": "{{.Count}} torrents estão apenas neste navegador"
-    },
-    "guestLibrary.banner.text": "Até você entrar, a biblioteca fica neste navegador e pode sumir: ela não está nos seus outros dispositivos e, se você limpar os dados do navegador, ela é apagada. Entre e ela vai para a sua conta, junto com o ponto onde você parou, e abre em qualquer dispositivo.",
-    "guestLibrary.banner.compact": "Até você entrar, esta biblioteca fica só neste navegador e pode sumir.",
-    "guestLibrary.merged": {
-        "one": "Pronto: {{.Count}} torrent deste navegador agora está na sua conta, junto com o ponto onde você parou.",
-        "many": "Pronto: {{.Count}} torrents deste navegador agora estão na sua conta, junto com o ponto onde você parou.",
-        "other": "Pronto: {{.Count}} torrents deste navegador agora estão na sua conta, junto com o ponto onde você parou."
-    },
-    "guestLibrary.signInMoves": {
-        "one": "{{.Count}} torrent vai para a sua conta",
-        "many": "{{.Count}} torrents vão para a sua conta",
-        "other": "{{.Count}} torrents vão para a sua conta"
-    },
     "toast.addedToCollection": "Adicionado à coleção",
     "toast.removedFromCollection": "Tirado da coleção",
     "gift.announce.weeks": {
@@ -2884,16 +2867,21 @@
     "sale.banner.dismiss": "Ocultar",
     "nextStep.download.title": "Salvar na sua biblioteca?",
     "nextStep.download.text": "Volte aqui com um clique: termine de assistir, baixe de novo, abra em outro dispositivo.",
-    "nextStep.download.textGuest": "Volte aqui com um clique: termine de assistir ou baixe de novo. Não precisa de conta.",
     "nextStep.download.notNow": "Agora não",
-    "nextStep.download.signInTitle": "Salvo. Tenha sua biblioteca em todos os dispositivos",
-    "nextStep.download.signInText": "Por enquanto ela fica só neste navegador. Entre para abri-la no celular e em outros dispositivos sem perder o ponto onde você parou.",
-    "nextStep.download.signIn": "Entrar",
-    "nextStep.download.later": "Mais tarde",
     "nextStep.download.watchTitle": "Assista enquanto baixa",
     "nextStep.download.watchText": "Comece a assistir em velocidade total, até {{.Rate}} Mbps. O download continua.",
     "nextStep.download.watchTextPlain": "Comece a assistir agora mesmo. O download continua.",
+    "nextStep.where.later": "Vou assistir depois",
+    "nextStep.where.title": "E onde você vai assistir?",
+    "nextStep.where.tv": "Na TV",
+    "nextStep.where.device": "No celular ou em outro computador",
+    "nextStep.where.here": "Aqui, mas depois",
+    "nextStep.where.own": "No meu próprio player",
+    "nextStep.where.tvTitle": "Na TV não precisa baixar",
+    "nextStep.where.tvText": "Adicione o addon do Webtor ao Stremio e assista à sua biblioteca na TV.",
+    "nextStep.where.tvPaid": "Requer um plano pago.",
+    "nextStep.where.tvCta": "Como configurar",
+    "nextStep.where.bye": "Entendido, aproveite!",
     "nextStep.videoEnd.text": "Fica na sua biblioteca: fácil de encontrar e assistir de novo.",
-    "nextStep.videoEnd.textGuest": "Fica na sua biblioteca: fácil de encontrar e assistir de novo. Não precisa de conta.",
     "nextStep.videoEnd.replay": "Assistir de novo"
 }

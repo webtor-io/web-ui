@@ -81,6 +81,8 @@ export const STILL_WATCHING_AFTER = 3;
 export const PREWARM_EARLIEST_S = 480;
 // Get the next file ready this long before the credits card can offer it.
 export const PREWARM_BEFORE_CREDITS_S = 60;
+// How far the clock may run past the duration and still be at the end.
+const OVERRUN_S = 5;
 
 // `creditsAt` (film time, or null) is where the credits begin as far as the
 // subtitles can tell (credits.js). It only ever moves things EARLIER: the
@@ -90,7 +92,10 @@ export const PREWARM_BEFORE_CREDITS_S = 60;
 export function advancePlan({ currentTime, duration, playing, prewarmed, kind, creditsAt = null }) {
     const plan = { prewarm: false, card: false };
     if (!(duration > 0) || !(currentTime >= 0)) return plan;
-    const remaining = duration - currentTime;
+    // The element's clock may run a little past the server's duration: that is
+    // the end too, not a seek back. Far past it the duration is wrong, and
+    // nothing is known of the end.
+    const remaining = Math.max(0, duration - currentTime);
     // A song is three minutes: 10% of it is eighteen seconds, less than a cold
     // start takes, and the album would stutter between tracks. Music gets its
     // next file ready from the middle (still never more than five minutes
@@ -114,7 +119,7 @@ export function advancePlan({ currentTime, duration, playing, prewarmed, kind, c
     // Music has no credits to sit through and no picture to cover: the next
     // track simply plays. The card is for video.
     const inCredits = credits !== null && currentTime >= credits;
-    plan.card = kind !== 'track' && remaining >= 0 && duration > 60 && (remaining <= CARD_LEAD_S || inCredits);
+    plan.card = kind !== 'track' && duration > 60 && currentTime - duration <= OVERRUN_S && (remaining <= CARD_LEAD_S || inCredits);
     return plan;
 }
 

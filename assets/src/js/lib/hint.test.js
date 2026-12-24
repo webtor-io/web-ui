@@ -11,7 +11,7 @@ const RELEASE_SUB = '<div id="release-subscribe-banner" data-hint="release-sub">
 const REWARD = '<div data-hint="reward" data-dismiss-key="reward-fading-dismissed" hidden data-umami-impression="reward-offered"></div>';
 const step = (name, attrs = '') => `<div data-step="${name}" data-umami-impression="next-step-shown" data-umami-impression-step="${name}"
     data-umami-impression-surface="download" data-umami-impression-arm="treatment" data-impression-scope="visit"${attrs}></div>`;
-const NEXT_STEP = `<div data-hint="next-step" data-dismiss-key="next-step-download-save-dismissed" hidden>${step('save')}${step('sign-in', ' hidden')}</div>`;
+const NEXT_STEP = `<div data-hint="next-step" data-dismiss-key="next-step-download-save-dismissed" hidden>${step('save')}${step('stremio', ' hidden')}</div>`;
 const SHOWN_SAVE = ['next-step-shown', { step: 'save', surface: 'download', arm: 'treatment' }];
 
 // One page load. visit: the strongest kind this tab has already shown;
@@ -272,9 +272,9 @@ test('offerHint counts what it shows, once per visit', (t) => {
     assert.equal(p.calls.length, 1);
     // The card goes on to its next step and offers itself again.
     p.doc.querySelector('[data-step="save"]').hidden = true;
-    p.doc.querySelector('[data-step="sign-in"]').hidden = false;
+    p.doc.querySelector('[data-step="stremio"]').hidden = false;
     assert.equal(offerHint(p.el('next-step')), true);
-    assert.deepEqual(p.calls.map(([, { step: s }]) => s), ['save', 'sign-in']);
+    assert.deepEqual(p.calls.map(([, { step: s }]) => s), ['save', 'stremio']);
 });
 
 test('two copies of the module on a page keep one state', async (t) => {

@@ -73,7 +73,7 @@ func TestPledgeShortOfVPSaysNoPoints(t *testing.T) {
 		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: id})
 		c.Request = c.Request.WithContext(context.WithValue(ctx, api.ClaimsContext{}, &api.Claims{}))
 		web.SetUserSettings(c, &models.UserSettings{UserID: id})
-	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil, false)))
+	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil)))
 	r.POST("/vault/pledge/add", h.addPledge)
 	req := httptest.NewRequest(http.MethodPost, "/vault/pledge/add", strings.NewReader("resource_id="+removeT))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

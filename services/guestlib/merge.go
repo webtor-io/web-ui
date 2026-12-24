@@ -1,3 +1,9 @@
+// Package guestlib moves into the account what a visitor saved in this browser
+// before signing in: torrents and watch positions, in Redis under the session id.
+//
+// Nothing writes these keys any more. The last of them expire 30 days after the
+// release that stopped writing, and then this package goes, with
+// web.GuestLibraryMiddleware and models.MergeGuest.
 package guestlib
 
 import (
@@ -6,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/go-pg/pg/v10"
 	pkgerrors "github.com/pkg/errors"
@@ -15,56 +22,73 @@ import (
 	"github.com/webtor-io/web-ui/models"
 )
 
-// Merge moves sid's guest library and positions into userID's account
-// (models.MergeGuest); n is the guest torrents moved, first says the account had
-// none before. Nothing saved, or no
-// database configured (db nil): 0 and no write.
+// opTimeout bounds one call to Redis: what a guest saved is not worth holding a
+// page for as long as the shared client is ready to wait.
+const opTimeout = 2 * time.Second
+
+// libKey is a sorted set of resource ids, scored by the time saved in Unix
+// milliseconds.
+func libKey(sid string) string { return "guestlib:lib:" + sid }
+
+// posKey is a hash: the resource id, a NUL and the path to the position, whose
+// JSON has the names of the models.WatchHistory fields.
+func posKey(sid string) string { return "guestlib:pos:" + sid }
+
+type Store struct{ rdb redis.UniversalClient }
+
+func New(rdb redis.UniversalClient) *Store {
+	// A context deadline does not interrupt a socket read unless the client was
+	// built with ContextTimeoutEnabled, and the shared one is not: take a view of
+	// it (same pool) with short socket timeouts. Hooks added to the shared client
+	// after this do not reach the view.
+	if c, ok := rdb.(*redis.Client); ok {
+		rdb = c.WithTimeout(opTimeout)
+	}
+	return &Store{rdb: rdb}
+}
+
+// Merge moves sid's torrents and positions into userID's account
+// (models.MergeGuest); n is the torrents moved. Nothing saved, no session id
+// (sessions are not in Redis) or no database configured (db nil): 0 and no write.
 //
 // It reads, writes to the account and only then deletes, so nothing on the way
 // (a closed tab, a dead pod, a lost reply) loses the library: the keys stay, and
 // the next request repeats the merge, which changes nothing in the account.
-func (s *Store) Merge(ctx context.Context, db *pg.DB, sid string, userID uuid.UUID) (n int, first bool, err error) {
-	if s.off(sid) || db == nil {
-		return 0, false, nil
+func (s *Store) Merge(ctx context.Context, db *pg.DB, sid string, userID uuid.UUID) (n int, err error) {
+	if sid == "" || db == nil {
+		return 0, nil
 	}
 	members, fields, err := s.saved(ctx, sid)
 	if err != nil {
-		return 0, false, err
+		return 0, err
 	}
 	if len(members) == 0 && len(fields) == 0 {
-		return 0, false, nil
+		return 0, nil
 	}
 	var lib []*models.Library
-	for _, it := range items(members) {
-		lib = append(lib, &models.Library{ResourceID: it.ResourceID, CreatedAt: it.AddedAt})
+	for _, z := range members {
+		id, _ := z.Member.(string)
+		lib = append(lib, &models.Library{ResourceID: id, CreatedAt: time.UnixMilli(int64(z.Score))})
 	}
 	var pos []*models.WatchHistory
 	for field, v := range fields {
 		id, path, ok := strings.Cut(field, "\x00")
-		var p Position
+		p := &models.WatchHistory{}
 		// Deleted with the rest, or every request would read it again.
-		if err := json.Unmarshal([]byte(v), &p); !ok || err != nil {
+		if err := json.Unmarshal([]byte(v), p); !ok || err != nil {
 			log.WithError(err).Warn("failed to decode guest position")
 			continue
 		}
-		pos = append(pos, &models.WatchHistory{
-			ResourceID: id,
-			Path:       path,
-			Position:   p.Position,
-			Duration:   p.Duration,
-			Watched:    p.Watched,
-			UpdatedAt:  p.UpdatedAt,
-		})
+		p.ResourceID, p.Path = id, path
+		pos = append(pos, p)
 	}
-	n, first, err = models.MergeGuest(ctx, db, userID, lib, pos)
-	if err != nil {
-		return 0, false, err
+	if n, err = models.MergeGuest(ctx, db, userID, lib, pos); err != nil {
+		return 0, err
 	}
-	deleted, err := s.forget(ctx, sid, members, fields)
-	if err != nil || !deleted {
-		return 0, false, err
+	if err := s.forget(ctx, sid, members, fields); err != nil {
+		return 0, err
 	}
-	return n, first, nil
+	return n, nil
 }
 
 // saved reads everything in one round trip: every signed-in request asks, and
@@ -85,14 +109,11 @@ func (s *Store) saved(ctx context.Context, sid string) ([]redis.Z, map[string]st
 	return zs.Val(), all.Val(), nil
 }
 
-// forget deletes the torrents and the files saved read: another one saved since
-// stays for the next request, but a newer position of a file that was read goes
-// with it. It answers whether a torrent went, which of two requests racing after
-// a sign-in only one hears.
-func (s *Store) forget(ctx context.Context, sid string, members []redis.Z, fields map[string]string) (bool, error) {
+// forget deletes the torrents and the files saved read, and no others: during a
+// rollout a pod of the previous release may still save one.
+func (s *Store) forget(ctx context.Context, sid string, members []redis.Z, fields map[string]string) error {
 	ctx, cancel := bound(ctx)
 	defer cancel()
-	removed := new(redis.IntCmd)
 	_, err := s.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
 		// ZREM and HDEL of nothing are errors.
 		if len(members) > 0 {
@@ -100,15 +121,18 @@ func (s *Store) forget(ctx context.Context, sid string, members []redis.Z, field
 			for i, z := range members {
 				ids[i] = z.Member
 			}
-			removed = p.ZRem(ctx, libKey(sid), ids...)
+			p.ZRem(ctx, libKey(sid), ids...)
 		}
 		if len(fields) > 0 {
 			p.HDel(ctx, posKey(sid), slices.Collect(maps.Keys(fields))...)
 		}
 		return nil
 	})
-	if err != nil {
-		return false, pkgerrors.Wrap(err, "failed to delete a merged guest library")
-	}
-	return removed.Val() > 0, nil
+	return pkgerrors.Wrap(err, "failed to delete a merged guest library")
+}
+
+// bound covers what the socket timeouts do not: waiting for a pooled
+// connection, dialing and retries.
+func bound(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, opTimeout)
 }

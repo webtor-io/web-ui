@@ -142,16 +142,6 @@ func TestNextStepControlComesRightAfterTheSession(t *testing.T) {
 	}
 }
 
-// A guest is offered "Save" only where the guest library takes writes, not
-// merely where its store exists.
-func TestOnboardingGetsTheGuestWriteGate(t *testing.T) {
-	pos := callPositions(t, "serve.go", "serve")
-	gate := pos["guest.Writes"]
-	if gate == 0 || gate < pos["onboarding.New"] || gate > pos["w.OnboardingMiddleware"] {
-		t.Errorf("guest.Writes at %v; want it among the arguments of onboarding.New (%v)", gate, pos["onboarding.New"])
-	}
-}
-
 // The route that hides the checklist needs the CSRF check and the request's
 // arm, and its error page draws the navbar, with the settings, the checklist,
 // the Vault link and the unread badge of the request. All of that is mounted in serve.go and not by the handler:

@@ -95,22 +95,11 @@
     </template>
     <template data-demo-end data-step="save">
         <p class="wt-page-card-text font-semibold">Save to your library?</p>
-        <p class="wt-page-card-text wt-page-card-text--more">It stays in your library, easy to find and watch again. No account needed.</p>
-        <p class="wt-page-card-text wt-page-card-text--note">Until you sign in, this library lives only in this browser and can disappear.</p>
+        <p class="wt-page-card-text wt-page-card-text--more">It stays in your library, easy to find and watch again.</p>
         <div class="wt-page-card-row">
-            <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="/lib/add" data-async-target="#library-button" data-saved="Added to library" data-failed="Something went wrong. Please try again.">
-                <input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
-                <button type="submit" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="save">Add to library</button>
-            </form>
+            <a href="/login?from=library&amp;return-url=%2F13579bdf02468ace13579bdf02468ace13579bdf" class="wt-resume-btn wt-resume-btn--primary" data-demo-save data-async-target="main" data-save-at-sign-in="13579bdf02468ace13579bdf02468ace13579bdf" data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="save"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="16" height="16" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" /></svg>Add to library</a>
             <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="replay">Watch again</button>
-        </div>
-    </template>
-    <template data-demo-end-sign-in>
-        <p id="end-card-title" class="wt-page-card-text font-semibold">Saved. Have your library on every device</p>
-        <p class="wt-page-card-text wt-page-card-text--more">For now it lives in this browser only. Sign in to open it on your phone and other devices and keep your place in what you watch.</p>
-        <div class="wt-page-card-row">
-            <a href="/login?from=library&amp;return-url=%2F13579bdf02468ace13579bdf02468ace13579bdf" class="wt-resume-btn wt-resume-btn--primary" aria-describedby="end-card-title" data-async-target="main" data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="sign-in">Sign in</a>
-            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="replay">Watch again</button>
+            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-later data-umami-event="demo-end" data-umami-event-kind="film" data-umami-event-action="later">Not now</button>
         </div>
     </template>
     

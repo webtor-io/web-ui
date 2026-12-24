@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -163,8 +162,14 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 	r.GET(KeepPath, func(c *gin.Context) {
 		// Without the cookie this is a session of its own, and nobody's: the
 		// browser takes no cookies.
-		if _, err := c.Cookie("session"); err == nil {
-			KeepAlive(c)
+		// The save gives the session its full life.
+		if s := sessions.Default(c); s.Get(keepAliveKey) == nil {
+			if _, err := c.Cookie("session"); err == nil {
+				s.Set(keepAliveKey, true)
+				if err := s.Save(); err != nil {
+					log.WithError(err).Warn("failed to keep the session alive")
+				}
+			}
 		}
 		c.Header("Cache-Control", "no-store")
 		c.Status(http.StatusNoContent)
@@ -196,25 +201,6 @@ func ID(c *gin.Context) string {
 // csrfSaltKey is where gin-csrf keeps its salt: the first thing in any session.
 const csrfSaltKey = "csrfSalt"
 
-// keepAliveKey holds the UTC day of KeepAlive's last save.
+// keepAliveKey marks a session that KeepPath has kept. An older one holds a
+// date under it, which reads the same.
 const keepAliveKey = "keep-alive-day"
-
-// KeepAlive saves the session again, at most once a UTC day. Its Redis key and
-// its cookie live 30 days from the last save, not from the last visit, and the
-// guest library is found by the session's id: without this a guest who keeps
-// coming back would lose the library with the cookie. Call it before the answer
-// is written and before any slow work of the request: it writes the whole
-// session back as read at the start of the request, so what another request
-// saved in between (its own adds, the return address after sign-in) is lost. A
-// failed save is logged.
-func KeepAlive(c *gin.Context) {
-	s := sessions.Default(c)
-	today := time.Now().UTC().Format(time.DateOnly)
-	if s.Get(keepAliveKey) == today {
-		return
-	}
-	s.Set(keepAliveKey, today)
-	if err := s.Save(); err != nil {
-		log.WithError(err).Warn("failed to keep the session alive")
-	}
-}

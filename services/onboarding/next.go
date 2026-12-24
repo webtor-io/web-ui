@@ -23,11 +23,10 @@ const (
 	SurfaceVideoEnd Surface = "video-end"
 )
 
-// Card actions, not checklist rows; also the step values of next-step-* events.
-const (
-	StepSave   StepKey = "save"    // save this torrent: an action on the page's object, not the library step
-	StepSignIn StepKey = "sign-in" // a guest, after saving
-)
+// StepSave saves this torrent: an action on the page's object, not a checklist
+// row and not the library step; also a step value of next-step-* events. For a
+// guest it is a link to the sign-in.
+const StepSave StepKey = "save"
 
 // Def places a step on surfaces.
 type Def struct {
@@ -50,20 +49,23 @@ type NextSteps struct {
 	Quiet []Step // at most two
 }
 
+// Has says whether key is among the steps on offer.
+func (n NextSteps) Has(key StepKey) bool {
+	return n.Main != nil && n.Main.Key == key ||
+		slices.ContainsFunc(n.Quiet, func(s Step) bool { return s.Key == key })
+}
+
 // Next says what to offer this visitor next on a surface. u is never nil (a
 // guest has a zero ID); saveHere says the page's torrent can be saved and is
-// not in the visitor's library yet. The save and sign-in steps carry a Key
-// only: their wording belongs to the card. On error the result is empty, and the caller renders no card.
+// not in the visitor's library yet. The save step carries a Key only: its
+// wording belongs to the card. On error the result is empty, and the caller
+// renders no card.
 func (s *Service) Next(ctx context.Context, u *auth.User, d *claims.Data, surface Surface, saveHere bool) (NextSteps, error) {
 	if !u.HasAuth() {
-		if !s.guestLibrary {
+		if !saveHere {
 			return NextSteps{}, nil
 		}
-		key := StepSignIn
-		if saveHere {
-			key = StepSave
-		}
-		return NextSteps{Main: &Step{Key: key}}, nil
+		return NextSteps{Main: &Step{Key: StepSave}}, nil
 	}
 
 	var found []Step

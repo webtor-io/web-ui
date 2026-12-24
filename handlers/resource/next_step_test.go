@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	proto "github.com/webtor-io/claims-provider/proto"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
 )
@@ -30,7 +32,6 @@ func TestAfterDownloadCard(t *testing.T) {
 	stremio := onboarding.Step{Key: onboarding.StepStremio, TitleKey: "onboarding.stremio.title",
 		DescKey: "onboarding.stremio.desc", CTAKey: "onboarding.stremio.cta", Path: "/profile", Fragment: "#stremio"}
 	save := onboarding.Step{Key: onboarding.StepSave}
-	signIn := onboarding.Step{Key: onboarding.StepSignIn}
 
 	render := func(u *auth.User, arm string, main *onboarding.Step, quiet ...onboarding.Step) (page, card string) {
 		gd := intentPage("", false)
@@ -86,6 +87,9 @@ func TestAfterDownloadCard(t *testing.T) {
 		}
 		for _, block := range regexp.MustCompile(`<div data-step=[^>]*>`).FindAllString(card, -1) {
 			step := regexp.MustCompile(`data-step="([^"]*)"`).FindStringSubmatch(block)[1]
+			if step == "bye" { // the last word, not a step to count
+				continue
+			}
 			has(name, block, `data-umami-impression="next-step-shown"`, `data-umami-impression-step="`+step+`"`,
 				`data-umami-impression-surface="download"`, `data-umami-impression-arm="treatment"`, `data-impression-scope="visit"`)
 			hasNot(name, block, `class=`)
@@ -109,21 +113,18 @@ func TestAfterDownloadCard(t *testing.T) {
 		has(name, said, `<p class="sr-only" role="status" data-next-step-announce></p>`)
 	}
 	page, card := render(guest, nextstep.ArmTreatment, &save)
-	treatment("guest save", page, card, "save", "save", "not-now", "sign-in", "later")
-	has("guest save", card, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
-		text("nextStep.download.title"), text("nextStep.download.textGuest"), text("guestLibrary.banner.compact"),
-		// What the script says of a save that failed.
-		`data-failed="`+text("error.generic")+`"`)
-	hasNot("guest save", card, "_csrf", text("nextStep.download.text")+"<")
-	second := tag("guest save", card, `<div data-step="sign-in"[^>]*>`)
-	has("guest save: sign-in", second, ` hidden`, `data-dismiss-key="next-step-download-sign-in-dismissed"`)
-	libraryLogin(t, "guest save", card)
-	asyncLinks(t, "guest save", card, 1)
+	treatment("guest save", page, card, "save", "save", "not-now")
+	has("guest save", card, text("nextStep.download.title"), text("nextStep.download.text"))
+	hasNot("guest save", card, "<form", "/lib/add", `data-step="sign-in"`)
+	savesAtSignIn(t, "guest save", card)
 
 	page, card = render(member, nextstep.ArmTreatment, &save, stremio)
 	treatment("member save", page, card, "save", "save", "not-now", "open")
-	has("member save", card, `action="/ru/lib/add"`, text("nextStep.download.text"))
-	hasNot("member save", card, `data-step="sign-in"`, text("guestLibrary.banner.compact"), text("nextStep.download.textGuest"))
+	has("member save", card, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
+		text("nextStep.download.title"), text("nextStep.download.text"),
+		// What the script says of a save that failed.
+		`data-failed="`+text("error.generic")+`"`)
+	hasNot("member save", card, "_csrf", "/login", "data-save-at-sign-in")
 	quiet := tag("member save", card, `<a [^>]*href="/ru/profile#stremio"[^>]*>[^<]*</a>`)
 	has("member save: quiet", quiet, "Смотрите на ТВ через Stremio", `data-umami-event-step="stremio"`, `data-umami-event-action="open"`)
 	hasNot("member save: quiet", quiet, "data-async-target")
@@ -131,13 +132,7 @@ func TestAfterDownloadCard(t *testing.T) {
 	page, card = render(member, nextstep.ArmTreatment, &stremio)
 	treatment("member stremio", page, card, "stremio", "open", "not-now")
 	has("member stremio", card, text("onboarding.stremio.title"), text("onboarding.stremio.desc"), "Настроить Stremio", `href="/ru/profile#stremio"`)
-	hasNot("member stremio", card, "/lib/add", `data-step="sign-in"`, "data-async-target")
-
-	page, card = render(guest, nextstep.ArmTreatment, &signIn)
-	treatment("guest sign-in", page, card, "sign-in", "sign-in", "later")
-	hasNot("guest sign-in", tag("guest sign-in", card, `<div data-step="sign-in"[^>]*>`), "hidden")
-	hasNot("guest sign-in", card, "/lib/add")
-	libraryLogin(t, "guest sign-in", card)
+	hasNot("member stremio", card, "/lib/add", "/login", "data-async-target")
 
 	// The control group: the same data, the same step counted, nothing drawn.
 	page, card = render(guest, nextstep.ArmControl, &save)
@@ -156,10 +151,12 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	// The watch step comes before the main one, with or without a speed, and
 	// makes a card of its own where there is no main step.
+	tier := &proto.Tier{}
 	watch := func(u *auth.User, arm string, main *onboarding.Step, mbps int) (page, card string) {
 		gd := intentPage("", false)
 		gd.NextDownload, gd.Watch = onboarding.NextSteps{Main: main}, &WatchOffer{Mbps: mbps}
 		ctx := pageContext("ru", gd)
+		ctx.Claims = &claims.Data{Context: &proto.Context{Tier: tier}, Claims: &proto.Claims{Site: &proto.Site{}}}
 		ctx.User, ctx.Arm, ctx.Path = u, arm, "/"+intentHash
 		return execute(t, tpl, "main", ctx), execute(t, tpl, "next_step/download", ctx)
 	}
@@ -169,15 +166,43 @@ func TestAfterDownloadCard(t *testing.T) {
 	first := tag("watch", card, `<div data-step=[^>]*>`)
 	has("watch", first, `data-step="watch"`, `data-dismiss-key="next-step-download-watch-dismissed"`, `data-umami-impression-step="watch"`)
 	has("watch", card, text("nextStep.download.watchTitle"), "до\u00a050\u00a0Мбит/", `data-next-step-watch`, `data-umami-event-action="watch"`,
-		`data-step="save"`, `data-step="sign-in"`)
+		`data-step="save"`)
 	hasNot("watch", card, text("nextStep.download.watchTextPlain"))
 	// What its script looks for on the page (lib/nextStep.js watchButton).
 	has("watch: the file card", page, `id="download-modal-item-mp4"`, `id="form-stream-item-mp4" action="/ru/stream-video"`, `id="log-item-mp4"`)
 
 	page, card = watch(member, nextstep.ArmTreatment, nil, 0)
-	treatment("watch alone", page, card, "watch", "watch", "not-now")
-	has("watch alone", card, text("nextStep.download.watchTextPlain"))
+	// "Later" leads to the question, and "On a TV" to Stremio: for a free
+	// viewer, who hears that it takes a paid plan.
+	treatment("watch alone", page, card, "watch", "watch", "not-now", "tv", "device", "here", "own", "not-now", "open", "not-now")
+	has("watch alone", card, text("nextStep.download.watchTextPlain"), text("nextStep.where.later"), text("nextStep.where.title"),
+		text("nextStep.where.tv"), text("nextStep.where.device"), text("nextStep.where.here"), text("nextStep.where.own"),
+		text("nextStep.where.tvText")+" "+text("nextStep.where.tvPaid"), `href="/ru/profile#stremio"`, text("nextStep.where.bye"))
 	hasNot("watch alone", card, "Мбит", `data-step="save"`)
+	steps := func(card string) (keys []string) {
+		for _, m := range regexp.MustCompile(`data-step="([^"]*)"([^>]*)>`).FindAllStringSubmatch(card, -1) {
+			if keys = append(keys, m[1]); slices.Contains([]string{"where", "tv", "bye"}, m[1]) {
+				has("later: "+m[1], m[2], ` hidden`, `data-dismiss-key="next-step-download-`+m[1]+`-dismissed"`)
+			}
+		}
+		return
+	}
+	_, card = watch(guest, nextstep.ArmTreatment, &save, 50)
+	if got := steps(card); !slices.Equal(got, []string{"watch", "where", "tv", "bye", "save"}) {
+		t.Errorf("later: steps %v", got)
+	}
+	has("later: guest", card, `href="/ru/webtor-stremio-addon"`)
+	hasNot("later: guest", card, "/profile")
+	// A paying member hears of Stremio until it is set up, and of no plan.
+	tier.Id = 2
+	_, card = watch(member, nextstep.ArmTreatment, &stremio, 50)
+	has("later: paying", card, `data-step="tv"`, text("nextStep.where.tvText"))
+	hasNot("later: paying", card, text("nextStep.where.tvPaid"))
+	_, card = watch(member, nextstep.ArmTreatment, &save, 50)
+	if got := steps(card); !slices.Equal(got, []string{"watch", "where", "bye", "save"}) {
+		t.Errorf("later, Stremio set up: steps %v", got)
+	}
+	tier.Id = 0
 
 	_, card = watch(guest, nextstep.ArmControl, &save, 50)
 	if got := regexp.MustCompile(`data-step="[^"]*"`).FindAllString(card, -1); !slices.Equal(got, []string{`data-step="watch"`, `data-step="save"`}) {
@@ -197,19 +222,24 @@ func TestAfterDownloadCard(t *testing.T) {
 		ctx := pageContext("ru", gd)
 		ctx.Arm = arm
 		out := execute(t, alone, "next_step/download", ctx)
-		if !regexp.MustCompile(`\[asset:next_step\.js\]\s*</div>\s*$`).MatchString(out) {
+		if !regexp.MustCompile(`\[asset:after_download\.js\]\s*</div>\s*$`).MatchString(out) {
 			t.Errorf("%s: the script is not the card's last child:\n%s", arm, out)
 		}
 	}
 }
 
-// libraryLogin: the card's sign-in leads to the library's login and back to
-// the page.
-func libraryLogin(t *testing.T, name, card string) {
+// savesAtSignIn: the card's save is a link to the library's login and back to
+// the page, and names the torrent for lib/saveAtSignIn.js. It is the card's only
+// link.
+func savesAtSignIn(t *testing.T, name, card string) {
 	t.Helper()
-	m := regexp.MustCompile(`<a [^>]*href="([^"]*/login[^"]*)"`).FindStringSubmatch(card)
+	asyncLinks(t, name, card, 1)
+	m := regexp.MustCompile(`<a [^>]*href="([^"]*/login[^"]*)"[^>]*>`).FindStringSubmatch(card)
 	if m == nil {
 		t.Fatalf("%s: no sign-in link:\n%s", name, card)
+	}
+	if !strings.Contains(m[0], ` data-save-at-sign-in="`+intentHash+`"`) || !strings.Contains(m[0], `event-action="save"`) {
+		t.Errorf("%s: %s", name, m[0])
 	}
 	l, err := url.Parse(html.UnescapeString(m[1]))
 	if err != nil {
@@ -221,8 +251,9 @@ func libraryLogin(t *testing.T, name, card string) {
 }
 
 // The end of a video that is no demo: the file card says of which kind, and
-// carries the card the player may draw over the picture, save or sign-in
-// next to Watch again. The control group gets the attribute and no card.
+// carries the card the player may draw over the picture: save next to Watch
+// again and Not now, of which the player shows one. The control group gets the
+// attribute and no card.
 func TestEndCardForAFilm(t *testing.T) {
 	tpl := resourceTemplates(t)
 	tr := intentFuncs(t)["t"].(func(string, string) string)
@@ -230,7 +261,6 @@ func TestEndCardForAFilm(t *testing.T) {
 
 	guest, member := &auth.User{}, signedIn
 	save := &onboarding.Step{Key: onboarding.StepSave}
-	signIn := &onboarding.Step{Key: onboarding.StepSignIn}
 
 	render := func(u *auth.User, arm string, step *onboarding.Step, edit func(*GetData)) string {
 		gd := intentPage("", false)
@@ -257,10 +287,12 @@ func TestEndCardForAFilm(t *testing.T) {
 			t.Errorf("%s: end kind %q, want %q: %s", name, got, want, root)
 		}
 	}
-	// card is the one template that opens with tag; every element of it that
-	// does something names the event, the kind of end and its action.
-	card := func(name, out, tag, kind string, actions ...string) string {
+	// card is the one save template; every element of it that does something
+	// names the event, the kind of end and its action.
+	card := func(name, out, kind string) string {
 		t.Helper()
+		const tag = `<template data-demo-end data-step="save">`
+		actions := []string{"save", "replay", "later"}
 		if n := strings.Count(out, tag); n != 1 {
 			t.Fatalf("%s: %d of %s:\n%s", name, n, tag, out)
 		}
@@ -282,8 +314,15 @@ func TestEndCardForAFilm(t *testing.T) {
 				t.Errorf("%s: has %q:\n%s", name, never, c)
 			}
 		}
-		if !strings.Contains(c, "data-demo-replay") {
-			t.Errorf("%s: no Watch again:\n%s", name, c)
+		// What the player looks for, each on its own element.
+		for _, el := range []string{
+			`<(a|form) [^>]*data-demo-save[ >]`,
+			`<button [^>]*data-demo-replay [^>]*data-umami-event-action="replay">` + text("nextStep.videoEnd.replay") + `</button>`,
+			`<button [^>]*data-demo-later [^>]*data-umami-event-action="later">` + text("nextStep.download.notNow") + `</button>`,
+		} {
+			if n := len(regexp.MustCompile(el).FindAllString(c, -1)); n != 1 {
+				t.Errorf("%s: %d of %s:\n%s", name, n, el, c)
+			}
 		}
 		// Side by side: one under the other they do not fit a phone's player.
 		if row := between(c, `<div class="wt-page-card-row">`, "</div>"); strings.Count(row, "data-umami-event-action=") != len(actions) {
@@ -307,37 +346,22 @@ func TestEndCardForAFilm(t *testing.T) {
 			}
 		}
 	}
-	signInCard := func(name, out, tag string) {
-		t.Helper()
-		c := card(name, out, tag, "film", "sign-in", "replay")
-		has(name, c, text("nextStep.download.signInTitle"), text("nextStep.download.signInText"), text("nextStep.videoEnd.replay"))
-		// The focus lands on the link: its description says that the save went through.
-		has(name, c, `<p id="end-card-title" class="wt-page-card-text font-semibold">`+text("nextStep.download.signInTitle")+`</p>`,
-			`aria-describedby="end-card-title"`)
-		hasNot(name, c, "<form", "/lib/add")
-		libraryLogin(t, name, c)
-		asyncLinks(t, name, c, 1)
-	}
 
 	out := render(guest, nextstep.ArmTreatment, save, nil)
 	endKind("guest save", out, "film")
-	c := card("guest save", out, `<template data-demo-end data-step="save">`, "film", "save", "replay")
-	has("guest save", c, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `data-async-push-state="false"`,
-		`name="resource_id" value="`+intentHash+`"`, text("nextStep.download.title"), text("nextStep.videoEnd.textGuest"),
-		text("guestLibrary.banner.compact"), text("nextStep.videoEnd.replay"),
-		// What the player says of the save.
-		`data-saved="`+text("toast.addedToLibrary")+`"`, `data-failed="`+text("error.generic")+`"`)
-	signInCard("guest save: sign-in", out, `<template data-demo-end-sign-in>`)
+	c := card("guest save", out, "film")
+	has("guest save", c, text("nextStep.download.title"), text("nextStep.videoEnd.text"))
+	hasNot("guest save", c, "<form", "/lib/add")
+	savesAtSignIn(t, "guest save", c)
 
 	out = render(member, nextstep.ArmTreatment, save, nil)
 	endKind("member save", out, "film")
-	c = card("member save", out, `<template data-demo-end data-step="save">`, "film", "save", "replay")
-	has("member save", c, `action="/ru/lib/add"`, text("nextStep.videoEnd.text"))
-	hasNot("member save", out, "data-demo-end-sign-in", text("guestLibrary.banner.compact"), text("nextStep.videoEnd.textGuest"))
-
-	out = render(guest, nextstep.ArmTreatment, signIn, nil)
-	signInCard("guest sign-in", out, `<template data-demo-end data-step="sign-in">`)
-	hasNot("guest sign-in", out, "data-demo-end-sign-in", `data-step="save"`)
+	c = card("member save", out, "film")
+	has("member save", c, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `data-async-push-state="false"`,
+		`name="resource_id" value="`+intentHash+`"`, text("nextStep.download.title"), text("nextStep.videoEnd.text"),
+		// What the player says of the save.
+		`data-saved="`+text("toast.addedToLibrary")+`"`, `data-failed="`+text("error.generic")+`"`)
+	hasNot("member save", c, "/login", "data-save-at-sign-in")
 
 	for name, out := range map[string]string{
 		"no step":    render(guest, nextstep.ArmTreatment, nil, nil),
@@ -362,11 +386,10 @@ func TestEndCardForAFilm(t *testing.T) {
 	// For the last episode too, which in fullscreen ends under this card.
 	out = render(guest, nextstep.ArmTreatment, save, series(1, 2))
 	endKind("episode", out, "episode")
-	card("episode", out, `<template data-demo-end data-step="save">`, "episode", "save", "replay")
-	card("episode: sign-in", out, `<template data-demo-end-sign-in>`, "episode", "sign-in", "replay")
+	card("episode", out, "episode")
 	out = render(guest, nextstep.ArmTreatment, save, series(2, 1))
 	endKind("last episode", out, "last-episode")
-	card("last episode", out, `<template data-demo-end data-step="save">`, "last-episode", "save", "replay")
+	card("last episode", out, "last-episode")
 
 	out = render(guest, nextstep.ArmTreatment, save, func(gd *GetData) { gd.Item.MediaFormat = ra.Audio })
 	endKind("audio", out, "")

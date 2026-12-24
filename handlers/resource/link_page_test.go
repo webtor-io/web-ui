@@ -13,17 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/urfave/cli"
 	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
-	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
-	"github.com/webtor-io/web-ui/services/common"
-	"github.com/webtor-io/web-ui/services/guestlib"
 )
 
 const linkPageID = "a71016d624820123456789abcdef0123456789ab"
@@ -138,10 +133,9 @@ func TestLinkPageHeader(t *testing.T) {
 	}
 }
 
-// linkPageHandler is a Handler on a rest-api that knows linkPageID as a link's
-// one video file, with no database configured.
-func linkPageHandler(t *testing.T) *Handler {
-	t.Helper()
+// prepareGetData carries rest-api's link field to the page and still reads the
+// file the way it reads a torrent's.
+func TestPrepareGetDataCarriesTheLink(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/resource/"+linkPageID {
 			t.Errorf("unexpected rest-api call %s", r.URL)
@@ -164,13 +158,7 @@ func linkPageHandler(t *testing.T) *Handler {
 		t.Fatal(err)
 	}
 	c := cli.NewContext(cli.NewApp(), fs, nil)
-	return &Handler{api: api.New(c, srv.Client()), pg: cs.NewPG(c)}
-}
-
-// prepareGetData carries rest-api's link field to the page and still reads the
-// file the way it reads a torrent's.
-func TestPrepareGetDataCarriesTheLink(t *testing.T) {
-	s := linkPageHandler(t)
+	s := &Handler{api: api.New(c, srv.Client()), pg: cs.NewPG(c)}
 	d, err := s.prepareGetData(context.Background(), &GetArgs{ID: linkPageID, Claims: &api.Claims{}, User: &auth.User{}})
 	if err != nil {
 		t.Fatal(err)
@@ -181,89 +169,6 @@ func TestPrepareGetDataCarriesTheLink(t *testing.T) {
 	if d.Item == nil || d.Item.Name != "b.mp4" {
 		t.Errorf("item = %+v", d.Item)
 	}
-}
-
-// A guest's page knows the torrent is in their guest library, with no database
-// configured too. A refused visitor pays for the access gate's read alone.
-func TestPageInLibraryForGuest(t *testing.T) {
-	restAPI, answer := privateRestAPI(t, linkPageID)
-	answer(http.StatusOK, `{"id":"`+linkPageID+`","name":"b.mp4","multi_file":false,`+
-		`"file":{"id":"i1","name":"b.mp4","path":"/b.mp4","type":"file","media_format":"video"}}`)
-	mr := miniredis.RunT(t)
-	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
-	if _, err := g.Add(context.Background(), "sid-a", linkPageID); err != nil {
-		t.Fatal(err)
-	}
-	router := func(flags ...string) func(sid, id string) *httptest.ResponseRecorder {
-		r := newResourceRouterGuest(t, restAPI, nil, nil, &cs.PG{}, nil, nil, g, flags...)
-		return func(sid, id string) *httptest.ResponseRecorder {
-			req := httptest.NewRequest(http.MethodGet, "/"+id, nil)
-			req = req.WithContext(context.WithValue(req.Context(), session.Session{}, &session.Session{ID: sid}))
-			rec := httptest.NewRecorder()
-			r.ServeHTTP(rec, req)
-			return rec
-		}
-	}
-	get := router()
-	for _, tc := range []struct {
-		sid, id string
-		want    bool
-	}{
-		{"sid-a", linkPageID, true},
-		{"sid-b", linkPageID, false},
-		{"", linkPageID, false},
-	} {
-		rec := get(tc.sid, tc.id)
-		if got := strings.Contains(rec.Body.String(), "[inlibrary]"); rec.Code != http.StatusOK || got != tc.want {
-			t.Errorf("session %q, /%v: %d %q, want in the library %v", tc.sid, tc.id, rec.Code, rec.Body.String(), tc.want)
-		}
-	}
-	refusing := router("--" + common.ResourceLinksRequireSignIn)
-	before := mr.CommandCount()
-	if rec := refusing("sid-b", linkPageID); rec.Code == http.StatusOK {
-		t.Fatalf("refused visitor: %d", rec.Code)
-	}
-	if n := mr.CommandCount() - before; n != 1 {
-		t.Errorf("refused visitor: %d Redis commands, want 1", n)
-	}
-	mr.Close()
-	if rec := get("sid-a", linkPageID); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "[inlibrary]") {
-		t.Errorf("Redis down: %d %q, want the page, not in the library", rec.Code, rec.Body.String())
-	}
-}
-
-// With USE_DIRECT_LINKS off a guest opens what their guest library holds, the
-// session's own adds no longer holding it, and the page says it is saved.
-// Another session, and a failed read, are sent home.
-func TestDirectLinksOffOpensGuestSaved(t *testing.T) {
-	restAPI, answer := privateRestAPI(t, linkPageID)
-	answer(http.StatusOK, `{"id":"`+linkPageID+`","name":"b.mp4","multi_file":false,`+
-		`"file":{"id":"i1","name":"b.mp4","path":"/b.mp4","type":"file","media_format":"video"}}`)
-	mr := miniredis.RunT(t)
-	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
-	if _, err := g.Add(context.Background(), "sid-a", linkPageID); err != nil {
-		t.Fatal(err)
-	}
-	r := newResourceRouterGuest(t, restAPI, nil, nil, &cs.PG{}, nil, nil, g, "--"+common.UseDirectLinks+"=false")
-	get := func(sid string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/"+linkPageID, nil)
-		req = req.WithContext(context.WithValue(req.Context(), session.Session{}, &session.Session{ID: sid}))
-		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, req)
-		return rec
-	}
-	sentHome := func(name string, rec *httptest.ResponseRecorder) {
-		t.Helper()
-		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
-			t.Errorf("%s: %d to %q, want 302 to /", name, rec.Code, rec.Header().Get("Location"))
-		}
-	}
-	if rec := get("sid-a"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "[inlibrary]") {
-		t.Errorf("its guest: %d %q, want the page, in the library", rec.Code, rec.Body.String())
-	}
-	sentHome("another session", get("sid-b"))
-	mr.Close()
-	sentHome("Redis down", get("sid-a"))
 }
 
 // The host switched off (LINK_DENY_HOSTS) is rest-api's 403 link_door: the

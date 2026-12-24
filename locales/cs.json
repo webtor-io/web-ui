@@ -2782,26 +2782,6 @@
     "library.collections.err.edge": "Název kolekce nesmí začínat tečkou ani končit tečkou nebo mezerou.",
     "library.collections.err.limit": "Máš už 100 kolekcí, víc není možné. Smaž jednu a vytvoř novou.",
     "library.collections.err.taken": "Jiná kolekce už má tento název.",
-    "guestLibrary.banner.title": {
-        "one": "{{.Count}} torrent je jen v tomto prohlížeči",
-        "few": "{{.Count}} torrenty jsou jen v tomto prohlížeči",
-        "many": "{{.Count}} torrentu je jen v tomto prohlížeči",
-        "other": "{{.Count}} torrentů je jen v tomto prohlížeči"
-    },
-    "guestLibrary.banner.text": "Dokud se nepřihlásíš, je knihovna uložená v tomto prohlížeči a může zmizet: na jiných zařízeních ji nemáš a vymazání dat prohlížeče ji smaže. Přihlas se a knihovna se přesune do tvého účtu i s místem, kde jsi skončil, a otevře se na libovolném zařízení.",
-    "guestLibrary.banner.compact": "Dokud se nepřihlásíš, je tato knihovna jen v tomto prohlížeči a může zmizet.",
-    "guestLibrary.merged": {
-        "one": "Hotovo: {{.Count}} torrent z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil.",
-        "few": "Hotovo: {{.Count}} torrenty z tohoto prohlížeče jsou teď v tvém účtu — i s místem, kde jsi skončil.",
-        "many": "Hotovo: {{.Count}} torrentu z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil.",
-        "other": "Hotovo: {{.Count}} torrentů z tohoto prohlížeče je teď v tvém účtu — i s místem, kde jsi skončil."
-    },
-    "guestLibrary.signInMoves": {
-        "one": "{{.Count}} torrent se přesune do tvého účtu",
-        "few": "{{.Count}} torrenty se přesunou do tvého účtu",
-        "many": "{{.Count}} torrentu se přesune do tvého účtu",
-        "other": "{{.Count}} torrentů se přesune do tvého účtu"
-    },
     "toast.addedToCollection": "Přidáno do kolekce",
     "toast.removedFromCollection": "Odebráno z kolekce",
     "gift.announce.weeks": {
@@ -2951,16 +2931,21 @@
     "sale.banner.dismiss": "Skrýt",
     "nextStep.download.title": "Uložit do knihovny?",
     "nextStep.download.text": "Sem se vrátíš jedním kliknutím: dokoukáš, stáhneš znovu nebo to otevřeš na jiném zařízení.",
-    "nextStep.download.textGuest": "Sem se vrátíš jedním kliknutím: dokoukáš nebo stáhneš znovu. Účet nepotřebuješ.",
     "nextStep.download.notNow": "Teď ne",
-    "nextStep.download.signInTitle": "Uloženo. Měj knihovnu na všech zařízeních",
-    "nextStep.download.signInText": "Zatím je jen v tomto prohlížeči. Přihlas se, otevřeš ji i v telefonu a na dalších zařízeních a neztratíš, kde jsi při sledování skončil.",
-    "nextStep.download.signIn": "Přihlásit",
-    "nextStep.download.later": "Později",
-    "nextStep.download.watchTitle": "Sledujte už během stahování",
-    "nextStep.download.watchText": "Začněte sledovat v plné rychlosti, až {{.Rate}} Mbps. Stahování pokračuje.",
-    "nextStep.download.watchTextPlain": "Začněte sledovat hned. Stahování pokračuje.",
+    "nextStep.download.watchTitle": "Sleduj už během stahování",
+    "nextStep.download.watchText": "Začni sledovat v plné rychlosti, až {{.Rate}} Mbps. Stahování pokračuje.",
+    "nextStep.download.watchTextPlain": "Začni sledovat hned. Stahování pokračuje.",
+    "nextStep.where.later": "Podívám se později",
+    "nextStep.where.title": "A kde se budeš dívat?",
+    "nextStep.where.tv": "Na televizi",
+    "nextStep.where.device": "Na telefonu nebo jiném počítači",
+    "nextStep.where.here": "Tady, ale později",
+    "nextStep.where.own": "Ve vlastním přehrávači",
+    "nextStep.where.tvTitle": "Na televizi stahovat nemusíš",
+    "nextStep.where.tvText": "Přidej doplněk Webtor do Stremia a sleduj svou knihovnu na televizi.",
+    "nextStep.where.tvPaid": "Je potřeba placený plán.",
+    "nextStep.where.tvCta": "Jak na to",
+    "nextStep.where.bye": "Jasně, příjemné sledování!",
     "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
-    "nextStep.videoEnd.textGuest": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu. Účet nepotřebuješ.",
     "nextStep.videoEnd.replay": "Přehrát znovu"
 }

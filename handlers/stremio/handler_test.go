@@ -62,7 +62,7 @@ func TestGenerateURLSaysTheStepIsDoneOnce(t *testing.T) {
 	r.Use(func(c *gin.Context) {
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: id, Email: "s@example.com"}))
 		web.SetUserSettings(c, &models.UserSettings{UserID: id})
-	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil, false)))
+	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil)))
 	r.POST("/stremio/url/generate", (&Handler{at: at.New(pgtest.CS(t, db))}).generateUrl)
 	for _, step := range []string{"1", ""} {
 		req := httptest.NewRequest(http.MethodPost, "/stremio/url/generate", nil)

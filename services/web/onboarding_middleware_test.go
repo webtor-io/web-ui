@@ -103,7 +103,7 @@ func TestOnboardingReadsLikeAFieldInTemplates(t *testing.T) {
 
 func TestPreviewChecklistTakesTheArm(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	svc := onboarding.New(nil, true, nil, false)
+	svc := onboarding.New(nil, true, nil)
 	control := &nextstep.Assignment{Bucket: 3, Arm: nextstep.ArmControl}
 	for _, tc := range []struct {
 		name, url string
@@ -129,7 +129,7 @@ func TestPreviewChecklistTakesTheArm(t *testing.T) {
 func TestChecklistTakesTheArmOfTheRequest(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := pgtest.Start(t)
-	svc := onboarding.New(pgtest.CS(t, db), false, nil, false)
+	svc := onboarding.New(pgtest.CS(t, db), false, nil)
 	mu, _, err := models.GetOrCreateUser(context.Background(), db, "arm@example.com", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func countedOnboarding(t *testing.T, db *pg.DB) (*onboarding.Service, *queryCoun
 	t.Helper()
 	p, q := pgtest.CS(t, db), &queryCounter{}
 	p.Get().AddQueryHook(q)
-	return onboarding.New(p, false, nil, false), q
+	return onboarding.New(p, false, nil), q
 }
 
 // resolve is one request: the user row and the settings row are read again, as
@@ -366,7 +366,7 @@ func TestNoProgressIsNotDone(t *testing.T) {
 // Each answer is counted under the reason it was given for.
 func TestChecklistOutcomes(t *testing.T) {
 	// No database: a request that gets as far as the query answers nil.
-	svc := onboarding.New(&cs.PG{}, false, nil, false)
+	svc := onboarding.New(&cs.PG{}, false, nil)
 	id, at := uuid.NewV4(), time.Now()
 	fresh := &models.User{UserID: id, CreatedAt: at}
 	old := &models.User{UserID: id, CreatedAt: at.Add(-onboarding.ActivationWindow)}

@@ -56,8 +56,6 @@ type IndexData struct {
 	// WebDAV: WebDAV is on here; the empty list of collections then says
 	// that WebDAV's collections/ is empty until one is made.
 	WebDAV bool
-	// Guest is set for a visitor without an account (guest.go).
-	Guest *GuestData
 }
 
 // VaultState is the state of the user's pledge on the resource ("saved",
@@ -192,16 +190,13 @@ func (s *Handler) bindIndexArgs(c *gin.Context) (args *shared.IndexArgs) {
 
 func (s *Handler) index(c *gin.Context) {
 	u := auth.GetUserFromContext(c)
-	args := s.bindIndexArgs(c)
-	// A visitor without an account gets the same page over their own list.
-	// Everything below that asks for the user's rows asks for uuid.Nil's, and
-	// there are none.
-	var guest *GuestData
 	if !u.HasAuth() {
-		if guest = s.guest(c, args); guest == nil {
-			return
-		}
+		// Back to the same view after sign-in; the login page shows the
+		// library card.
+		web.RedirectToSignIn(c, "library")
+		return
 	}
+	args := s.bindIndexArgs(c)
 	coll := args.Section == shared.SectionTypeCollections
 	if raw := c.Query("c"); coll && raw != "" {
 		id, err := uuid.FromString(raw)
@@ -242,7 +237,7 @@ func (s *Handler) index(c *gin.Context) {
 		}
 	}
 
-	ls, err := s.getLibraryList(ctx, u, args, guest.rows())
+	ls, err := s.getLibraryList(ctx, u, args)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get library list"))
 		return
@@ -264,7 +259,7 @@ func (s *Handler) index(c *gin.Context) {
 		}
 	}
 
-	cnt, err := models.GetLibraryCounts(ctx, db, u.ID, guest.rows()...)
+	cnt, err := models.GetLibraryCounts(ctx, db, u.ID)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get library counts"))
 		return
@@ -277,7 +272,6 @@ func (s *Handler) index(c *gin.Context) {
 		Collections: cols,
 		Collection:  open,
 		WebDAV:      s.webdav,
-		Guest:       guest,
 	}
 	if coll {
 		metrics.CollectionOp(metrics.CollectionSurfaceSite, "list")
@@ -288,7 +282,7 @@ func (s *Handler) index(c *gin.Context) {
 	// The genre options come from the whole section, not from the filtered
 	// list, so picking one genre does not take the others away.
 	if ct, ok := sectionContentType[args.Section]; ok {
-		present, err := models.GetLibraryGenres(ctx, db, u.ID, ct, guest.rows()...)
+		present, err := models.GetLibraryGenres(ctx, db, u.ID, ct)
 		if err != nil {
 			_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get library genres"))
 			return
@@ -299,7 +293,7 @@ func (s *Handler) index(c *gin.Context) {
 	}
 
 	// Detect rate-form prompt (from mark-watched redirect or explicit rate badge click).
-	if u.HasAuth() && c.Query("rate-form") == "true" {
+	if c.Query("rate-form") == "true" {
 		rf := &RateFormData{}
 		if vid := c.Query("rate-video-id"); vid != "" {
 			// Explicit: user clicked the rate badge on a card.
@@ -360,28 +354,28 @@ func (s *Handler) quota(ctx context.Context, u *auth.User, cd *claims.Data, sect
 	return s.uploads.Usage(ctx, u, cd)
 }
 
-func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared.IndexArgs, guest []*models.Library) (items []any, err error) {
+func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared.IndexArgs) (items []any, err error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, errors.New("no db")
 	}
 	switch args.Section {
 	case shared.SectionTypeAll:
-		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryAll, guest)
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryAll)
 	case shared.SectionTypeTorrents:
-		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryTorrents, guest)
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryTorrents)
 	case shared.SectionTypeUploads:
-		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryUploads, guest)
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryUploads)
 	case shared.SectionTypeLinks:
-		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryLinks, guest)
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryLinks)
 	case shared.SectionTypeClips:
-		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryClips, guest)
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryClips)
 	case shared.SectionTypeOther:
-		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryOther, guest)
+		return s.getTorrentList(ctx, u.ID, db, args.Sort, models.LibraryOther)
 	case shared.SectionTypeMovies:
-		return s.getMovieList(ctx, u.ID, db, args.Sort, libraryFilter(args), guest)
+		return s.getMovieList(ctx, u.ID, db, args.Sort, libraryFilter(args))
 	case shared.SectionTypeSeries:
-		return s.getSeriesList(ctx, u.ID, db, args.Sort, libraryFilter(args), guest)
+		return s.getSeriesList(ctx, u.ID, db, args.Sort, libraryFilter(args))
 	case shared.SectionTypeCollections:
 		// The list of collections has no rows.
 		if args.Collection == uuid.Nil {
@@ -396,8 +390,8 @@ func (s *Handler) getLibraryList(ctx context.Context, u *auth.User, args *shared
 	return
 }
 
-func (s *Handler) getTorrentList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, kind models.LibraryKind, guest []*models.Library) (items []any, err error) {
-	ls, err := models.GetLibraryRows(ctx, db, id, sort, kind, guest...)
+func (s *Handler) getTorrentList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, kind models.LibraryKind) (items []any, err error) {
+	ls, err := models.GetLibraryRows(ctx, db, id, sort, kind)
 	if err != nil {
 		return
 	}
@@ -419,8 +413,8 @@ func libraryFilter(args *shared.IndexArgs) models.LibraryFilter {
 	return models.LibraryFilter{Watched: string(args.Watched), Genre: args.Genre}
 }
 
-func (s *Handler) getMovieList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, f models.LibraryFilter, guest []*models.Library) (items []any, err error) {
-	ls, err := models.GetLibraryMovieListFiltered(ctx, db, id, sort, f, guest...)
+func (s *Handler) getMovieList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, f models.LibraryFilter) (items []any, err error) {
+	ls, err := models.GetLibraryMovieListFiltered(ctx, db, id, sort, f)
 	if err != nil {
 		return
 	}
@@ -431,8 +425,8 @@ func (s *Handler) getMovieList(ctx context.Context, id uuid.UUID, db *pg.DB, sor
 	return
 }
 
-func (s *Handler) getSeriesList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, f models.LibraryFilter, guest []*models.Library) (items []any, err error) {
-	ls, err := models.GetLibrarySeriesListFiltered(ctx, db, id, sort, f, guest...)
+func (s *Handler) getSeriesList(ctx context.Context, id uuid.UUID, db *pg.DB, sort models.SortType, f models.LibraryFilter) (items []any, err error) {
+	ls, err := models.GetLibrarySeriesListFiltered(ctx, db, id, sort, f)
 	if err != nil {
 		return
 	}

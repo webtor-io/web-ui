@@ -1,11 +1,11 @@
-import { isDismissed, offerHint, withdrawHint } from './hint.js';
+import { offerHint, withdrawHint } from './hint.js';
 import { librarySaved, stepOutdated } from './libraryAdd.js';
 import { notePress, reveal } from './stickyStatus.js';
 
 // The card after a download (templates/partials/next_step/download.html,
 // docs/next_steps.md). Rendered hidden; the click that starts a download shows
-// one step: to watch the video meanwhile, or else the main one. A guest who
-// saves goes on to the sign-in.
+// one step: to watch the video meanwhile, or else the main one. "Later" to the
+// first asks where the video will be watched, and the answer picks what is next.
 //
 // In the next-steps control group the card is an empty marker, and showing it
 // only counts it.
@@ -13,6 +13,8 @@ import { notePress, reveal } from './stickyStatus.js';
 // A change under an open modal dialog is not read out, and the download link
 // sits in one, which closes on that same click.
 const SAY_MS = 500;
+// How long the last word stays, after an answer that needs nothing from us.
+const BYE_MS = 4000;
 
 // The page's Watch button for the video that this download link is of, if nobody
 // has pressed it yet: whatever a press brings, a player or a refusal, is in the
@@ -34,31 +36,44 @@ export function initNextStep(card) {
     const win = doc.defaultView;
     const control = win._nxArm === 'control';
     const steps = [...card.querySelectorAll('[data-step]')];
-    const watch = steps.find((s) => s.dataset.step === 'watch');
-    const [main, signIn] = steps.filter((s) => s !== watch); // signIn: only behind a guest's save
+    const [watch, where, tv, bye] = ['watch', 'where', 'tv', 'bye'].map((name) => steps.find((s) => s.dataset.step === name));
+    const main = steps.find((s) => ![watch, where, tv, bye].includes(s));
+    const quiet = card.querySelector('[data-next-step-quiet]');
     const mainKey = card.dataset.dismissKey;
     let player = null; // the Watch button behind the watch step, once it was shown
 
     // There before its words are, so that they are read out; none in control.
     const region = doc.querySelector('[data-next-step-announce]');
     let timer;
+    let byeTimer;
     const say = (step) => {
         win.clearTimeout(timer);
         if (!region) return;
         region.textContent = '';
         if (step) timer = win.setTimeout(() => { region.textContent = step.querySelector('h2').textContent; }, SAY_MS);
     };
-    // Every step set each time: the card may have been closed on the second one
-    // and be shown from the first again.
+    // Every step set each time: the card may have been closed on the other one.
     const show = (step) => {
-        for (const s of steps) s.hidden = s !== step;
         // The card is refused by the key of the step it is about to show.
-        if (!control) card.dataset.dismissKey = step === watch ? watch.dataset.dismissKey : mainKey;
+        if (!control) card.dataset.dismissKey = step.dataset.dismissKey ?? mainKey;
+        for (const s of steps) s.hidden = s !== step;
+        if (quiet) quiet.hidden = step !== watch && step !== main;
         if (!offerHint(card)) return false;
         say(step);
         return true;
     };
+    // The answer to "where will you watch it" picks the step after it.
+    const answered = (answer) => {
+        const save = main?.dataset.step === 'save' && !stepOutdated('save', doc) ? main : null;
+        const next = { tv: tv ?? save, device: save, here: save }[answer];
+        // Nothing to offer, or it was closed for good before.
+        if (next && show(next)) return focusOn(next);
+        if (show(bye)) byeTimer = win.setTimeout(close, BYE_MS);
+    };
+    // The button just pressed is out of sight: the focus would be lost with it.
+    const focusOn = (step) => step.querySelector('a, button').focus({ preventScroll: true });
     const close = () => {
+        win.clearTimeout(byeTimer);
         say(null);
         withdrawHint(card);
     };
@@ -91,36 +106,36 @@ export function initNextStep(card) {
     // one counts as well while the card is up. The save step is up only until
     // the torrent is saved, so an answer in the library button that leaves it
     // unsaved is a save that failed. The page does not say so (app/layout.js).
+    // Without an account the step has no form, it leads to the sign-in.
     const onAsync = (e) => {
         if (!card.isConnected || card.hidden) return;
-        // Another file was picked: the card's button would press nothing.
-        if (player && !watch.hidden && !player.isConnected) close();
+        // Another file was picked: the card's button would press nothing, and the
+        // question was about the file that is gone.
+        if (player && main?.hidden !== false && !player.isConnected) close();
         if (control || !main || main.hidden) return;
-        if (main.dataset.step !== 'save') return;
+        const form = main.querySelector('form');
+        if (!form) return;
         if (!librarySaved(doc)) {
-            if (e.detail?.target?.id === 'library-button') win.toast?.error(main.querySelector('form').dataset.failed);
+            if (e.detail?.target?.id === 'library-button') win.toast?.error(form.dataset.failed);
             return;
         }
         win.umami?.track('next-step-done', { step: 'save', surface: 'download', arm: win._nxArm });
-        const focused = main.contains(doc.activeElement);
-        if (!signIn || isDismissed(signIn) || !show(signIn)) {
-            close();
-            return;
-        }
-        reveal(card, doc); // the second step is taller: on a phone its buttons would be cut off
-        // The pressed button is hidden now, and would leave the focus nowhere.
-        if (focused) signIn.querySelector('a').focus({ preventScroll: true });
+        close();
     };
     const onPress = (e) => {
         notePress(win); // whoever presses here is at the card, however they came
         // The page's own button, pressed for the person: its captcha, busy state
         // and event come with it, and onClick closes the card.
         if (e.target.closest('[data-next-step-watch]')) player.click();
+        const answer = e.target.closest('[data-next-step-answer]');
+        if (answer) return answered(answer.dataset.nextStepAnswer);
         const button = e.target.closest('[data-hint-dismiss]');
         if (!button) return;
         try {
             win.localStorage.setItem(button.closest('[data-dismiss-key]').dataset.dismissKey, String(Date.now()));
         } catch { /* no storage: closed until the next download */ }
+        // "Later" is said once in a browser, so the question comes once too.
+        if (where && watch.contains(button) && show(where)) return focusOn(where);
         close();
     };
     doc.addEventListener('click', onClick, true);
@@ -128,6 +143,7 @@ export function initNextStep(card) {
     card.addEventListener('click', onPress);
     return () => {
         win.clearTimeout(timer);
+        win.clearTimeout(byeTimer);
         doc.removeEventListener('click', onClick, true);
         win.removeEventListener('async', onAsync);
         card.removeEventListener('click', onPress);

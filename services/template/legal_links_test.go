@@ -22,7 +22,6 @@ func renderLegalWith(t *testing.T, file string, links, linkVault bool) string {
 			"linksEnabled":     func() bool { return links },
 			"linkVaultEnabled": func() bool { return linkVault },
 			"domain":           func() string { return "https://example.org" },
-			"guestLibraryOn":   func() bool { return false },
 		}).
 		ParseFiles("../../templates/views/legal/" + file)
 	if err != nil {
@@ -120,7 +119,7 @@ func TestPrivacySaysClipPicture(t *testing.T) {
 	if strings.Contains(off, "a post without one gets a frame") {
 		t.Error("links off: privacy speaks of a post's picture")
 	}
-	if !strings.Contains(on, "Last updated: December 23, 2026") {
+	if !strings.Contains(on, "Last updated: December 24, 2026") {
 		t.Error("privacy's Last updated is not the release day")
 	}
 }

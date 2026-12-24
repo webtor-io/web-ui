@@ -4,15 +4,18 @@ import (
 	"context"
 	"html/template"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	uuid "github.com/satori/go.uuid"
+	proto "github.com/webtor-io/claims-provider/proto"
 	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	w "github.com/webtor-io/web-ui/services/web"
 )
@@ -323,49 +326,52 @@ func TestLibraryButtonOwnUpload(t *testing.T) {
 	}
 }
 
-// The button of a visitor without an account: with the gate open, "Add to
-// library" posts and counts as add-to-library-anonymous; saved, "In library"
-// with the removal and no collections; with it closed, the sign-in as before.
+// Without an account "Add to library" is the sign-in and back to the page. The
+// torrent it names is saved by lib/saveAtSignIn.js then; the control group's
+// link names none.
 func TestLibraryButtonGuest(t *testing.T) {
-	render := func(on, in bool, arm string, user ...*auth.User) string {
-		tpl, err := template.New("button.html").Funcs(intentFuncs(t)).
-			Funcs(template.FuncMap{"guestLibraryOn": func() bool { return on }}).
-			ParseFiles("../../templates/partials/library/button.html")
-		if err != nil {
-			t.Fatal(err)
+	res := &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: torrentT}}
+	tpl, err := template.New("button.html").Funcs(intentFuncs(t)).ParseFiles("../../templates/partials/library/button.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for arm, saves := range map[string]bool{nextstep.ArmTreatment: true, "": true, nextstep.ArmControl: false} {
+		ctx := &w.Context{Lang: "en", CSRF: "tok", Path: "/" + torrentT, User: &auth.User{}, Arm: arm}
+		out := execute(t, tpl, "library/button", &w.CtxData{Ctx: ctx, Data: res})
+		if !strings.Contains(out, `href="/login?from=library&return-url=%2f`+torrentT+`"`) ||
+			!strings.Contains(out, `data-umami-event="add-to-library-anonymous"`) ||
+			strings.Contains(out, "<form") || strings.Contains(out, "/lib/") {
+			t.Errorf("arm %q: %q", arm, out)
 		}
-		ctx := &w.Context{Lang: "en", CSRF: "tok", Path: "/" + torrentT, User: append(user, &auth.User{})[0], Arm: arm}
-		return execute(t, tpl, "library/button", &w.CtxData{Ctx: ctx,
-			Data: &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: torrentT}, InLibrary: in}})
+		if strings.Contains(out, ` data-save-at-sign-in="`+torrentT+`"`) != saves || strings.Contains(out, "data-save-at-sign-in") != saves {
+			t.Errorf("arm %q: saves at the sign-in, want %v: %q", arm, saves, out)
+		}
 	}
-	out := render(true, false, nextstep.ArmTreatment)
-	if !strings.Contains(out, `action="/lib/add"`) || !strings.Contains(out, `data-umami-event="add-to-library-anonymous"`) ||
-		// A plain POST, without JS or before the scripts bind, has only the field.
-		!strings.Contains(out, `<input type="hidden" name="_csrf" value="tok" />`) || strings.Contains(out, "/login") {
-		t.Errorf("gate open: %q", out)
-	}
-	// No _csrf field for a member: gin-csrf reads it before the header the
-	// script sends, so a stale tab's would refuse a request the header lets
+	// A member's form has no _csrf field: gin-csrf reads it before the header
+	// the script sends, so a stale tab's would refuse a request the header lets
 	// through.
-	if out := render(true, false, "", signedIn); !strings.Contains(out, `action="/lib/add"`) || strings.Contains(out, "_csrf") {
+	out := libraryButton(t, signedIn, res)
+	if !strings.Contains(out, `action="/lib/add"`) || strings.Contains(out, "_csrf") || strings.Contains(out, "data-save-at-sign-in") {
 		t.Errorf("member: %q", out)
 	}
-	out = render(true, true, "")
-	if !strings.Contains(out, "In library") || !strings.Contains(out, `action="/lib/remove"`) || strings.Contains(out, "/lib/collections") {
-		t.Errorf("gate open, saved: %q", out)
-	}
-	// Closed by the flag, or for the control arm: the sign-in link.
-	for name, out := range map[string]string{
-		"gate closed": render(false, false, ""),
-		"control":     render(true, false, nextstep.ArmControl),
-	} {
-		if !strings.Contains(out, `href="/login?from=library&return-url=%2f`+torrentT+`"`) || strings.Contains(out, `action="/lib/add"`) {
-			t.Errorf("%s: %q", name, out)
+}
+
+// A save may finish the library step of the checklist: the button's container
+// asks for the nav, whose counter shows it, as #content does.
+func TestLibraryButtonUpdatesTheNav(t *testing.T) {
+	tpl := resourceTemplates(t)
+	update := regexp.MustCompile(`data-async-update-nav="[^"]*"`)
+	for name, enriched := range map[string]bool{"plain": false, "enriched": true} {
+		gd := intentPage("", false)
+		if enriched {
+			gd.Movie = creditsMovie("tt1")
 		}
-	}
-	// What the control arm saved earlier can still be removed.
-	out = render(true, true, nextstep.ArmControl)
-	if !strings.Contains(out, "In library") || !strings.Contains(out, `action="/lib/remove"`) {
-		t.Errorf("control, saved: %q", out)
+		ctx := pageContext("en", gd)
+		ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
+		out := execute(t, tpl, "main", ctx)
+		want := update.FindString(openTag(t, out, `id="content"`))
+		if got := update.FindString(openTag(t, out, `id="library-button"`)); want == "" || got != want {
+			t.Errorf("%s: #library-button has %q, #content %q", name, got, want)
+		}
 	}
 }

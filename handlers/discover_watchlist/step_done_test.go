@@ -31,7 +31,7 @@ func TestAddSaysTheStepIsDoneOnce(t *testing.T) {
 	r.Use(func(c *gin.Context) {
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: id, Email: "w@example.com"}))
 		web.SetUserSettings(c, &models.UserSettings{UserID: id})
-	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil, false)))
+	}, web.OnboardingMiddleware(onboarding.New(pgtest.CS(t, db), true, nil)))
 	RegisterHandler(r, pgtest.CS(t, db), nil)
 	for i, want := range []successBody{{Added: true, StepDone: true}, {}, {Added: true}} {
 		w := httptest.NewRecorder()

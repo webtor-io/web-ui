@@ -7,19 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
 
-	"github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
-	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
 )
@@ -33,7 +29,7 @@ func mainKey(n onboarding.NextSteps) onboarding.StepKey {
 
 // A guest: Next answers without reading anything.
 func TestNextStepsFollowTheSwitches(t *testing.T) {
-	s := &Handler{ob: onboarding.New(nil, false, nil, true)}
+	s := &Handler{ob: onboarding.New(nil, false, nil)}
 	for _, c := range []struct {
 		name      string
 		ns        nextstep.Switches
@@ -41,7 +37,7 @@ func TestNextStepsFollowTheSwitches(t *testing.T) {
 		dl, ve    onboarding.StepKey // "" — no card
 	}{
 		{"download", nextstep.Switches{Download: true}, false, onboarding.StepSave, ""},
-		{"download, saved", nextstep.Switches{Download: true}, true, onboarding.StepSignIn, ""},
+		{"download, saved", nextstep.Switches{Download: true}, true, "", ""},
 		{"video end", nextstep.Switches{VideoEnd: true}, false, "", onboarding.StepSave},
 		{"off", nextstep.Switches{}, false, "", ""},
 	} {
@@ -58,36 +54,24 @@ func TestNextStepsFollowTheSwitches(t *testing.T) {
 	}
 }
 
-// The page asks once it knows whether the torrent is saved, for a guest too:
-// their library is read after the database's part of the page.
-func TestPageAsksNextAfterTheGuestLibrary(t *testing.T) {
+// The page asks for the cards of a visitor without an account too, with no
+// database.
+func TestPageOffersAGuestToSave(t *testing.T) {
 	restAPI, answer := privateRestAPI(t, linkPageID)
 	answer(http.StatusOK, `{"id":"`+linkPageID+`","name":"b.mp4","multi_file":false,`+
 		`"file":{"id":"i1","name":"b.mp4","path":"/b.mp4","type":"file","media_format":"video"}}`)
-	mr := miniredis.RunT(t)
-	g := guestlib.NewForTest(redis.NewClient(&redis.Options{Addr: mr.Addr()}), true)
-	if _, err := g.Add(context.Background(), "sid-saved", linkPageID); err != nil {
-		t.Fatal(err)
-	}
-	r := newResourceRouterGuest(t, restAPI, nil, nil, &cs.PG{}, nil, nil, g, "--next-step-download", "--next-step-video-end")
-	for sid, want := range map[string]string{
-		"sid-new":   "[download=save][videoend=save]",
-		"sid-saved": "[download=sign-in][videoend=sign-in]",
-	} {
-		req := httptest.NewRequest(http.MethodGet, "/"+linkPageID, nil)
-		req = req.WithContext(context.WithValue(req.Context(), session.Session{}, &session.Session{ID: sid}))
-		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
-			t.Errorf("%s: %d %q, want %s", sid, rec.Code, rec.Body.String(), want)
-		}
+	r := newResourceRouterFlags(t, restAPI, nil, nil, &cs.PG{}, nil, nil, "--next-step-download", "--next-step-video-end")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/"+linkPageID, nil))
+	if want := "[download=save][videoend=save]"; rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("%d %q, want %s", rec.Code, rec.Body.String(), want)
 	}
 }
 
 func TestNextStepsAFailedReadLeavesNoCard(t *testing.T) {
 	db := pgtest.Start(t)
 	s := &Handler{
-		ob: onboarding.New(pgtest.CS(t, db), false, nil, false),
+		ob: onboarding.New(pgtest.CS(t, db), false, nil),
 		ns: &nextstep.Switches{Download: true},
 	}
 	u := &auth.User{ID: uuid.NewV4(), Email: "next-fail@example.com"}

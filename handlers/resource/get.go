@@ -168,6 +168,11 @@ type WatchOffer struct {
 	Mbps int // the free window's speed; 0 for a viewer without one
 }
 
+// Answers are those to "where will you watch it", asked of whoever puts the
+// offer off: each a text nextStep.where.<answer> and what lib/nextStep.js
+// does next.
+func (*WatchOffer) Answers() []string { return []string{"tv", "device", "here", "own"} }
+
 // EndKind is how the end of the page's file is to be treated: "demo" for a
 // demo's video or audio, scripts.VideoEndKind for any other video, "" for
 // anything else.
@@ -743,11 +748,6 @@ func (s *Handler) get(c *gin.Context) {
 	}
 	if d.Resource.Private {
 		noStoreNoIndex(c)
-	}
-	// A guest's library is in Redis, not in the database. A failed read is
-	// "not saved", never an error page.
-	if !args.User.HasAuth() {
-		d.Resource.InLibrary = s.links.GuestSaved(c, d.Resource.ID)
 	}
 	d.Demo = sv.DemoOf(s.demos, args.ID)
 	s.nextSteps(ctx, args.User, uclaims.GetFromContext(c), d)

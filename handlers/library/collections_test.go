@@ -89,28 +89,21 @@ func newCollectionsEnv(t *testing.T) *collectionsEnv {
 // [err=the context's ErrKey].
 func (e *collectionsEnv) stubIndex(t *testing.T) {
 	t.Helper()
-	stubView(t, e.r, e.h, "index", `[refused={{ .Data.RefusedName }}][err={{ .ErrKey }}]`)
-}
-
-// stubView makes body the library's only view, name. The test's directory is
-// another one from here on.
-func stubView(t *testing.T, r *gin.Engine, h *Handler, name, body string) {
-	t.Helper()
 	dir := t.TempDir()
-	view := filepath.Join(dir, "templates/views/library/"+name+".html")
+	view := filepath.Join(dir, "templates/views/library/index.html")
 	for _, d := range []string{filepath.Dir(view), filepath.Join(dir, "templates/partials")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(view, []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(view, []byte(`[refused={{ .Data.RefusedName }}][err={{ .ErrKey }}]`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
 	re := multitemplate.NewRenderer()
-	r.HTMLRender = re
+	e.r.HTMLRender = re
 	tm := tmpl.NewManager[*web.Context](re)
-	h.tb = tm.MustRegisterViews("library/*")
+	e.h.tb = tm.MustRegisterViews("library/*")
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
 	}

@@ -31,8 +31,6 @@ Not candidates, so never hidden and never in the way:
   above the player would make the player jump;
 - offers of speed and of a paid plan: the promo banner, the sale strip, the
   download nudge, the status box, the limit window, the player's label;
-- the guest library's banner on `/lib` and the strip after its move into the
-  account;
 - sections of the profile (the person came there for them) and the Vault window.
 
 ### Markup
@@ -129,8 +127,7 @@ under it. One step is in sight at a time.
 
 | main step | who | shown at a download, unless closed before |
 |---|---|---|
-| `save` | anyone whose library does not have the page's torrent | only while the library button still has its "add" form: it may have been used since the page was drawn |
-| `sign-in` | a guest with nothing to save here | not while the library button has its "add" form: the step begins with "Saved", and the torrent has been taken out of the library since |
+| `save` | anyone whose library does not have the page's torrent | only while the library button still offers to add it: it may have been used since the page was drawn |
 | `stremio` | a paying member who has not connected it, with nothing to save | always |
 
 **Watch meanwhile.** The step is on every page with the card (`GetData.Watch`);
@@ -156,34 +153,42 @@ which the download goes on. A paid plan and a link's page have no such window an
 get the text without a speed. After the window the video and an unfinished
 download share the plan's rate.
 
-**Two steps for a guest.** Once the save went through, the card moves on to
-`sign-in`; a member's card closes. "Went through" means that the library button
+**A save.** For a member the step is the library button's own form, and once the
+save went through the card closes. "Went through" means that the library button
 has its "remove" form (`lib/libraryAdd.js`). The "add" form being gone proves
-nothing: a refused save empties the button. After a failure the card stays on
-`save`, its button works again, and the page's toast says that something went
-wrong (the form's `data-failed`): the page itself toasts a save that went
-through and no other (`app/layout.js`). A card closed before the answer says
-nothing. The page's own library button moves the card on just the same. For a
-member with collections the library button's menu may open by itself after a
-save from the card, as it does after "Add to library".
+nothing: a refused save empties the button. After a failure the card stays, its
+button works again, and the page's toast says that something went wrong (the
+form's `data-failed`): the page itself toasts a save that went through and no
+other (`app/layout.js`). A card closed before the answer says nothing. A save
+with the page's own library button closes the card just the same. For a member
+with collections the library button's menu may open by itself after a save from
+the card, as it does after "Add to library".
+
+**Without an account** a save goes through the sign-in, wherever "Add to library"
+stands: the library button, this card, the one at the end of a video. It is a
+link to `/login?from=library` with `data-save-at-sign-in="<resource id>"`. The
+click leaves a note in `localStorage` (`lib/saveAtSignIn.js`), and once the
+person is back on that torrent's page signed in, the script presses the page's
+own "Add to library" for them and drops the note. Not on another torrent's page,
+and not an hour after the click. Where the torrent is in the account's library
+already, there is nothing to press and the note only goes. Without storage the
+person presses again. The library button of the control group has no such
+attribute: a plain link to the sign-in.
 
 **The card's form answers into `#library-button`**, like the button's own. A
 redraw of `main` would stop a playing video and make the status block forget that
 a download is running.
 
-**Closing is for good**, per step and place: "Not now" and "Later" write
-`next-step-download-<step>-dismissed` to `localStorage`. A guest's second step has
-a key of its own, so "Later" does not take away the next offer to save, and a
-guest who has said it sees the card close after the save. Where storage is
+**Closing is for good**, per step and place: "Not now", as
+"I'll watch it later" and "Close", writes `next-step-download-<step>-dismissed` to `localStorage`. Where storage is
 blocked, the card stays closed until the next download.
 
 **On screen.** The card may stand above what the person sees, so it is brought
-into view, unless it is there already; the second step, taller than the first, is
-brought into view too. The focus does not move to the card; the step's
-title is said by a live region next to the card (`[data-next-step-announce]`,
-there and empty from the start), half a second later, when the download dialog
-has closed. Only when a save hides the button that has the focus does the focus
-go on, to the sign-in link. A card that closes sends it nowhere.
+into view, unless it is there already. The focus does not move to the card; the
+step's title is said by a live region next to the card
+(`[data-next-step-announce]`, there and empty from the start), half a second
+later, when the download dialog has closed. A card that closes sends the focus
+nowhere.
 
 **In control** there is no card. `Next` is asked all the same, and the page
 carries empty markers with the names of the watch step and the main one; a
@@ -192,79 +197,112 @@ download only counts the one whose turn it is, as
 and with which step, the card would have had its chance. The events are in
 `docs/analytics.md`, "Next steps".
 
+**Later.** The way out of the watch step is "I'll watch it later", and it leads to
+a question in the same card, `where`: where will you watch it. Each answer is a
+button (`WatchOffer.Answers`, texts `nextStep.where.<answer>`), and
+`lib/nextStep.js` picks what comes after it:
+
+| answer | then |
+|---|---|
+| `tv` | `tv`: a TV needs no download, the Webtor addon in Stremio shows the library there. For a paying member who has set it up there is no such step, and the save comes instead |
+| `device`, `here` | the main step, where it is a save that still holds and was not closed for good before |
+| `own` | `bye`: a last word, and the card goes by itself after 4 s |
+
+Where there is nothing to offer after an answer, it is `bye` too. "Close" ends
+the question. Since "later" is for good, like any "Not now", the question comes
+once in a browser, unless storage is blocked. The quiet links are out of sight
+on these steps, and the focus goes to the first button of the step that follows a
+press. `tv` leads a member to `/profile#stremio` and a visitor without an account
+to the addon's page; that it takes a paid plan is said to whoever has none. It
+does not promise the page's torrent on the TV: Stremio shows what the library
+could match.
+
 ## At the end of a video
 
-With `NEXT_STEP_VIDEO_END` a video that has played to its end offers a next step
-inside the player, over the last frame, in the place and the style of a demo
-clip's card (`docs/player.md`, "The end of a file"). In fullscreen too; an
-iPhone's own fullscreen player, over which nothing of the page can lie, is left
-for it.
+With `NEXT_STEP_VIDEO_END` a video offers to save its torrent, inside the player,
+so in fullscreen too. By the end itself many have left, so the offer comes up at
+the credits, at the moment and in the place of the next file's card
+(`docs/player.md`, "Next episode / next track").
 
-**What it offers** is decided on the server, by `Next` for this surface: `save`
-to anyone whose library does not have the page's torrent, `sign-in` to a guest
-with nothing to save, nothing to anyone else. "Watch again" is always next to it.
-There is no "Later": the card goes when the film plays or is wound back, and
-comes up again at the next end, unless the torrent was saved since: after a
-guest's save and "Watch again" there is none, the sign-in included.
+| place | when | what |
+|---|---|---|
+| `credits` | from the known start of the credits, or ten seconds before the end without it | a small card in the player's corner: the save and "Not now" |
+| `end` | the file has ended | the same card in the middle, over the last frame, in the style of a demo clip's (`docs/player.md`, "The end of a file"): the save, "Watch again" and a line on what the library is for |
+| `next` | the player has a next file: while its card is up | the save alone, a chip in that card |
 
-**Counted** as `demo-end-shown` with the card's `step`, again when a guest's save
-moves it on, `demo-end` for a click, and `next-step-done` for a save that went
-through (`docs/analytics.md`, "Next steps").
+**To whom** is decided on the server, by `Next` for this surface: `save` to
+anyone whose library does not have the page's torrent, nothing to anyone else.
+The page renders one template for all three places, `<template data-demo-end
+data-step="save">` in the file card (`templates/partials/file.html`), and the
+player draws a copy of it (`lib/player/Player.jsx`, `pageCard`): the save is the
+library button's form, or without an account the link to the sign-in ("After a
+download", "Without an account"); `player.css` hides the way out that belongs to
+the other place. What the chip shows is the part marked `data-demo-save`.
 
-The page renders it into the file card (`templates/partials/file.html`), and the
-player draws a copy (`lib/player/Player.jsx`, `pageCard`):
+The page renders the template for any video but a demo's, an episode with another
+after it too (the file card's `data-end-kind` is `film`, `episode` or
+`last-episode`), and the player decides. After a move to the next file in
+fullscreen the page's file card is still the previous file's until fullscreen is
+left, and whoever watches the last episode there gets the card of the episode
+before it: the same torrent, the same offer. A demo clip's card has no step: it
+comes up at the end only and asks none of this.
 
-| template | what it is |
-|---|---|
-| `<template data-demo-end data-step="save">` | the save, with the library button's own form; a guest also reads that this library lives in this browser only |
-| `<template data-demo-end-sign-in>` | next to a guest's `save`: the step after it |
-| `<template data-demo-end data-step="sign-in">` | that same step at once, where a guest has nothing to save |
+**There is none**
 
-**When it comes up:** at the player's `ended`. The page renders the templates for
-any video but a demo's, an episode with another after it too (the file card's
-`data-end-kind` is `film`, `episode` or `last-episode`), and the player decides.
-After a move to the next file in fullscreen the page's file card is still the
-previous file's until fullscreen is left, and whoever watches the last episode
-there gets the card of the episode before it: the same torrent, the same offer.
-There is no card
+- once the library button no longer offers to add the torrent, as for the card
+  after a download: it may have been used since the page was drawn, or an
+  earlier save emptied it;
+- after "Not now", for as long as this player is on the page, at the end either;
+- where the stream broke off instead of ending: an `ended` before 90% of the
+  duration;
+- while an iPhone's own fullscreen player is up, over which nothing of the page
+  can lie. The end of the file leaves that player for the card, the credits do
+  not: the card is there once the viewer has left it.
 
-- where the player has a next file: the move to it is the next step;
-- where the stream broke off instead: an `ended` before 90% of the duration;
-- for `save` without the "add" form in the library button, for `sign-in` with
-  it, as for the card after a download: the button may have been used since the
-  page was drawn, or an earlier save emptied it.
+**It goes** from the corner when the viewer is back before the credits, and from
+the middle when the film plays or is wound back; it comes up again at the next
+credits or end. A pause leaves the corner's card, and the big Play with it. At the
+end the corner's card moves to the middle, and the focus with it, if it was in
+the card. The chip lives and goes with the next file's card.
 
-A demo clip's card has no step and asks none of this.
+**Counted** as `demo-end-shown` with the card's `step` and `place`, once each time
+it comes up (the move from the corner to the middle is not another), `demo-end`
+for a click, and `next-step-done` for a save that went through
+(`docs/analytics.md`, "Next steps").
 
-**After a save**, from the card or from the page's own button, the card moves on
-to `sign-in` for a guest and closes for a member. What counts as saved, and what
-a failure leaves, is as after a download: the library button's "remove" form, and
-the card with its button. The form answers into `#library-button`, so the film's
-page, the player and fullscreen stay. That a save failed the player says itself,
-in fullscreen or not, since the page does not. That it went through the page's
-toast says; in fullscreen, where neither it nor the library button can be seen,
-the player says "Added to library" to a member (the form's `data-failed` and
-`data-saved`), and a guest's next step begins with "Saved" itself. If the save hid
-the button that had the focus, the focus goes on to the sign-in link, and a
-screen reader hears the step's title with it (`aria-describedby`).
+**After a save**, from the card or from the page's own button, the card or the
+chip closes. What counts as saved, and what a failure leaves, is as after a
+download: the library button's "remove" form, and the card with its button. The
+form answers into `#library-button`, so the film's page, the player and
+fullscreen stay. That a save failed the player says itself, in fullscreen or not,
+since the page does not. That it went through the page's toast says; in
+fullscreen, where neither it nor the library button can be seen, the player says
+it (the form's `data-failed` and `data-saved`).
 
 **Outside the arbiter.** The card carries no `data-hint` and is never offered: it
 lies over the picture, competes with nothing on the page, and hiding a banner
 above the player for it would make the player jump. So it may be up together with
-the card after a download. One save moves both on, and each sends its own
+the card after a download. One save closes both, and each sends its own
 `next-step-done`, with its `surface`; one that failed is said by both and counted
 by neither.
 
-**In control**, and with the switch off, the page has neither template, and a
-film ends on its last frame as before. The file card's `data-end-kind` is there
-for everyone, for `video-end` (`docs/analytics.md`, "Next steps").
+**In control**, and with the switch off, the page has no template: a film ends on
+its last frame, and the next file's card has no chip, as before. The file card's
+`data-end-kind` is there for everyone, for `video-end` (`docs/analytics.md`,
+"Next steps").
 
 **Limits**
 
 - The player's own next file decides, whatever the page calls the video. An
   episode whose next file the stream's start failed to look up gets the card.
+- The start of the credits is a guess where the file has no chapters
+  (`docs/player.md`, "Credits from subtitle timings"). A wrong one costs a card
+  that comes early.
+- "Not now" is not remembered: a reload, or a restart of the stream, which brings
+  a new player, offers again.
 - "Watch again" or Play while the save is on its way takes the card away, and the
   message with it: the player says neither that it failed nor, in fullscreen,
-  that it went through, and sends no `next-step-done`.
+  that it went through, and sends no `next-step-done`. The chip pressed just
+  before the move to the next file goes the same way, with its card.
 - An answer that never reaches the library button (no network, a session that has
   ended) leaves the card as it is, and nothing in the player says so.

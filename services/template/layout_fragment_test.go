@@ -14,7 +14,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/gift"
 	"github.com/webtor-io/web-ui/handlers/library/helpers"
 	"github.com/webtor-io/web-ui/handlers/resource"
-	"github.com/webtor-io/web-ui/services/guestlib"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/recommendations"
@@ -26,9 +25,8 @@ import (
 )
 
 // xhr renders view through the manager's async path with the given layout
-// headers and returns the recorded answer. setup is what a middleware left in
-// the request.
-func xhr(tm *template.Manager[*web.Context], view string, headers map[string]string, setup ...func(*gin.Context)) *httptest.ResponseRecorder {
+// headers and returns the recorded answer.
+func xhr(tm *template.Manager[*web.Context], view string, headers map[string]string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
@@ -36,33 +34,8 @@ func xhr(tm *template.Manager[*web.Context], view string, headers map[string]str
 	for k, v := range headers {
 		c.Request.Header.Set(k, v)
 	}
-	for _, f := range setup {
-		f(c)
-	}
 	tm.Build(view).WithLayout("main").HTML(http.StatusOK, web.NewContext(c))
 	return rec
-}
-
-// appManager is a manager over the app's templates (the working directory is
-// the repo's root). They call every helper, so each has to be there to parse
-// them; a zero-value one is not for executing.
-func appManager() *template.Manager[*web.Context] {
-	return template.NewManager[*web.Context](multitemplate.NewRenderer()).
-		WithHelper(&web.Helper{}).
-		WithHelper(&umami.Helper{}).
-		WithHelper(&recommendations.Helper{}).
-		WithHelper(&i18n.Helper{}).
-		WithHelper(&turnstile.Helper{}).
-		WithHelper(stremio.NewHelper()).
-		WithHelper(&offer.Helper{}).
-		WithHelper(helpers.NewStarsHelper()).
-		WithHelper(helpers.NewMenuHelper()).
-		WithHelper(helpers.NewSortHelper()).
-		WithHelper(helpers.NewVideoContentHelper()).
-		WithHelper(action.NewHelper()).
-		WithHelper(resource.NewHelper("secret")).
-		WithHelper(&gift.Helper{}).
-		WithHelper(guestlib.NewHelper(nil))
 }
 
 // A block asking a page it does not belong to for its fragment: the five
@@ -76,7 +49,21 @@ func appManager() *template.Manager[*web.Context] {
 func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
 	t.Chdir("../..")
 	gin.SetMode(gin.TestMode)
-	tm := appManager()
+	tm := template.NewManager[*web.Context](multitemplate.NewRenderer()).
+		WithHelper(&web.Helper{}).
+		WithHelper(&umami.Helper{}).
+		WithHelper(&recommendations.Helper{}).
+		WithHelper(&i18n.Helper{}).
+		WithHelper(&turnstile.Helper{}).
+		WithHelper(stremio.NewHelper()).
+		WithHelper(&offer.Helper{}).
+		WithHelper(helpers.NewStarsHelper()).
+		WithHelper(helpers.NewMenuHelper()).
+		WithHelper(helpers.NewSortHelper()).
+		WithHelper(helpers.NewVideoContentHelper()).
+		WithHelper(action.NewHelper()).
+		WithHelper(resource.NewHelper("secret")).
+		WithHelper(&gift.Helper{})
 	for _, p := range []string{"*", "ext/*", "auth/*", "discover/*"} {
 		tm.MustRegisterViews(p)
 	}

@@ -66,7 +66,7 @@ func marked(t *testing.T, db *pg.DB, u *auth.User) bool {
 
 func TestGetMarksDoneOnlyInTreatment(t *testing.T) {
 	db := pgtest.Start(t)
-	s := New(pgtest.CS(t, db), false, nil, false)
+	s := New(pgtest.CS(t, db), false, nil)
 
 	done := account(t, db, "done@example.com", "free")
 	doFreeSteps(t, db, done)
@@ -87,7 +87,7 @@ func TestGetMarksDoneOnlyInTreatment(t *testing.T) {
 // mark to clear, so the page must not leave one after it.
 func TestGetDoesNotMarkATierThatChanged(t *testing.T) {
 	db := pgtest.Start(t)
-	s := New(pgtest.CS(t, db), withVault, nil, false)
+	s := New(pgtest.CS(t, db), withVault, nil)
 	u := account(t, db, "upgrade@example.com", "free")
 	doFreeSteps(t, db, u)
 	setTier(t, db, u, "silver")
@@ -101,7 +101,7 @@ func TestGetDoesNotMarkATierThatChanged(t *testing.T) {
 func TestGetDoesNotMarkAPaidAccountWithPaidStepsLeft(t *testing.T) {
 	ctx := context.Background()
 	db := pgtest.Start(t)
-	s := New(pgtest.CS(t, db), withVault, nil, false)
+	s := New(pgtest.CS(t, db), withVault, nil)
 	u := account(t, db, "paid@example.com", "silver")
 	doFreeSteps(t, db, u)
 	if cl := get(t, s, u, claimsWithTier(2), nextstep.ArmTreatment); cl == nil || marked(t, db, u) {
