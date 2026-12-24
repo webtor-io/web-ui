@@ -3,7 +3,7 @@
 A reward is a paid feature an account uses free for a few days, once. One kind
 exists, `vault`: one torrent kept in the Vault. `services/reward` holds the
 gate, what an account's reward is now, and the start; the SQL is in
-`models/reward.go`.
+`models/reward.go` and, for what the Vault needs, `models/reward_vault.go`.
 
 ## Tables
 
@@ -23,6 +23,10 @@ Migration 88.
 | `NULL` | `pending` | started, the copy is not fetched yet: its days do not run |
 | in the future | `active` | the free days are running |
 | in the past | `ended` | over |
+
+A torrent that is banned or in the stoplist spends the reward used on it:
+`PurgeResourceByID` clears `resource_id` and ends the reward, the row stays.
+Whoever reads `resource_id` has to expect `NULL`.
 
 `email_norm` is `reward.NormEmail`: trimmed, lowercased, without the `+tag` (when
 something stands before it); for `gmail.com` and `googlemail.com` the dots go too,
@@ -100,6 +104,17 @@ not available or a parallel start won.
 
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
 `no-peers`); `SurfaceOf` turns any other client-supplied value into `other`.
+
+## The Vault reward: its dates
+
+- `StampVaultRewardEnds` dates the rewards that have no `ends_at` and whose
+  resource is `vaulted`: `vaulted_at` plus the kind's days. A date once set stays.
+- `GetOverfundedVaultRewardUsers`: the reward is over, its pledge is still
+  funded, and the balance does not cover the funded pledges.
+- `GetVaultRewardsOf`: the rewards taken for these resources, the finished
+  included.
+
+Nothing calls the three yet.
 
 ## The end of a reward
 
