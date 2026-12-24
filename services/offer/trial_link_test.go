@@ -48,6 +48,20 @@ func TestTrialURLKnowsEverySurface(t *testing.T) {
 	}
 }
 
+// The values stay in sent letters and in the counter's history: a renamed one
+// breaks both.
+func TestRewardEndSurfacesAreListed(t *testing.T) {
+	trial := &Offer{TrialDays: 7, URL: "u"}
+	for from, want := range map[string]string{
+		FromRewardEndVault: "/ru/trial?from=reward-end-vault",
+		FromRewardEndEmail: "/ru/trial?from=email-reward-end",
+	} {
+		if got, err := TrialURL("ru", from, trial); err != nil || got != want {
+			t.Errorf("TrialURL(%q) = %q, %v; want %q", from, got, err, want)
+		}
+	}
+}
+
 // A surface outside the list fails the render — with or without a trial —
 // rather than send clicks nobody can attribute.
 func TestTrialURLRejectsAnUnknownSurface(t *testing.T) {

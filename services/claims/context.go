@@ -57,3 +57,9 @@ func asTime(ts *timestamppb.Timestamp) *time.Time {
 	t := ts.AsTime()
 	return &t
 }
+
+// HadTrial: the account already had the membership's free trial once, so it
+// cannot start another. It means something only on a free answer (!Paid(d)).
+// false on a paid one, without an answer or a provider, and from a provider
+// that could not read it or is older than the field.
+func HadTrial(d *Data) bool { return d.GetContext().GetHadTrial() }

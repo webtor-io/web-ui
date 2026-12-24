@@ -107,7 +107,7 @@ Located in `models/vault/`. All methods accept `ctx context.Context` and `db *pg
 
 ### UserVP — `models/vault/user_vp.go`
 
-Methods: `GetUserVP`, `CreateUserVP`, `UpdateUserVP`
+Methods: `GetUserVP`, `LockUserVP`, `CreateUserVP`, `UpdateUserVP`
 
 ### Pledge — `models/vault/pledge.go`
 
@@ -115,7 +115,7 @@ Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResou
 
 ### Resource — `models/vault/resource.go`
 
-Methods: `GetResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `RecountResourceFundedVP`, `RepairFunding`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
+Methods: `GetResource`, `LockResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `RecountResourceFundedVP`, `RepairFunding`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
 
 ### TxLog — `models/vault/tx_log.go`
 
@@ -180,6 +180,8 @@ type UserStats struct {
 
 Always syncs balance first via `UpdateUserVP`. Pledges are loaded with their resources via `GetUserPledgesWithResources` so content counters can be derived in the same pass as VP totals.
 
+The pledge a running reward pays for (`docs/rewards.md`) is left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count it. `EnrichedPledge.Reward` is the user's reward on its own pledge, running or over, nil on any other.
+
 #### VaultSaved, SavedOf, LoadSaved — `services/vault/saved.go`
 
 What a Friends Pass recipient has saved, for the line about what goes once the gift ends (`docs/friends_pass.md`, «Vault at the gift's end»). `VaultSaved{Count, Bytes, DeleteAfter}`: the pledges that have a resource, their `amount` as bytes (1 VP = 1 GiB), and `DeleteAfter` = `GetExpirePeriod()` (`VAULT_RESOURCE_EXPIRE_PERIOD`); `Size()` is `helpers.Bytes`, `Days()` rounds up. `SavedOf(pledges, deleteAfter)` is nil when no pledge has a resource. `LoadSaved(ctx, db, userID, deleteAfter)` only reads (`GetUserPledgesWithResources`); unlike `GetUserStats` it never writes the balance. The profile takes the pledges `GetUserStats` already returned instead; the gift's end strip calls `LoadSaved` (`handlers/gift` `GiftVaultSaved`).
@@ -187,13 +189,26 @@ What a Friends Pass recipient has saved, for the line about what goes once the g
 #### CreatePledge
 
 Creates pledge in transaction with `SELECT FOR UPDATE`:
-1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges, under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
+1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without the one a running reward pays for), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
 2. Creates pledge (`funded=true`, `frozen_at=now()`)
 3. Creates tx_log entry (`OpTypeFund`, negative balance)
 4. Recounts `resource.funded_vp` (below)
-5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
+5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. `funded_at` is set anew, and with it the transfer timeout. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
 6. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
-7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's
+7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's. The resource's row is locked from that check until the Vault has answered the DELETE: a pledge under way at that moment is either counted, or asks the Vault after the DELETE and queues the transfer itself
+
+The transaction is `pledge`, shared with `CreateRewardPledge`.
+
+#### CreateRewardPledge — `services/vault/reward.go`
+
+The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. Nothing calls it yet. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
+1. The user's balance row is locked; no points are asked for
+2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
+3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
+
+Any refusal rolls everything back, the reward included. What else differs from a paid pledge:
+- The transfer is queued with `low_priority`
+- On a transfer already under way `funded_at` stays: free pledges joining one after another would keep a dead transfer from ever timing out. A paid pledge moves it, as always
 
 **`funded_vp` is counted, never added to or subtracted from**: `RecountResourceFundedVP` (`models/vault/resource.go`) sets it to the sum of the resource's funded pledges and says whether that covers `required_vp`. Every change of a pledge calls it after the change, in the same transaction; it locks the row itself. Until 2026-12-24 each caller did its own arithmetic: a pledge that had lost its points was subtracted again when it was removed, and the copy another member still paid for was marked expired and would have been deleted a week later; two pledges made at once counted as one. An account deletion takes its pledges along without a recount; the reaper's `RepairFunding` (below) sets that right within the hour.
 
@@ -201,8 +216,13 @@ Creates pledge in transaction with `SELECT FOR UPDATE`:
 
 Removes pledge in transaction:
 1. Deletes pledge, creates tx_log (`OpTypeClaim`, positive balance)
-2. Recounts `resource.funded_vp`; an unfunded pledge had left it already
-3. If underfunded → marks resource expired and unfunded
+2. If the resource is not `vaulted`, deletes the pledger's reward on it that has no `ends_at` (`models.DeletePendingVaultReward`): the free copy never came, so the account can take one again (`docs/rewards.md`). The same for a transfer that timed out and for a pledger who gave up on it; a reward whose copy is in stays, dated or not
+3. Recounts `resource.funded_vp`; an unfunded pledge had left it already
+4. If underfunded → marks resource expired and unfunded
+
+It returns whether a reward went back, and logs `vault reward returned` (Info, `user_id`, `resource_id`): the row is gone, so the line is the only trace.
+
+Removing a pledge that is gone already changes nothing and returns `false`, without an error. The caller read the pledge earlier (two requests at once, `vault reap` walking its list), and by now the account may have a new pledge and a new reward on the same resource.
 
 #### GetOrCreateResource
 
@@ -225,16 +245,18 @@ Dynamic check: `FrozenFor(pledge)` is what is left of the freeze, `frozen_at + f
 
 #### recalculatePledgeFunding (internal)
 
-Called when user's total changes. Processes pledges in creation order (oldest first):
-- Accumulates amounts until exceeding `total`
-- Funds pledges within budget, defunds those beyond it
+Called when user's total changes. `planFunding` decides, for the pledges in creation order (oldest first), which are funded; the ones that differ are funded or defunded:
+- The pledge a running reward pays for (`rewardFunding`, `docs/rewards.md`) is funded and takes no points
+- The others are funded while `total` lasts; one that does not fit is skipped and the next tried
 
 #### putResourceToVaultAPI (internal)
 
 Called when resource transitions to funded. Checks Vault API status:
 - If `StatusCompleted` → returns `vaulted` (caller marks the row)
 - If not found, or being deleted (statuses 4–6) → calls `PutResource` to queue, returns `started`
-- If queued, processing or failed (the Vault tries again by itself) → returns neither
+- If queued, processing or failed (the Vault tries again by itself) → returns neither. When that transfer is at low priority and this pledge is a paid one, `PutResource` is called again without `low_priority`: it raises the transfer, which stays somebody else's (not `started`)
+
+A trial that starts funding a reward's pledge meanwhile does not raise its transfer: no pledge is made, so nothing is put.
 
 ## Notification System
 
@@ -246,6 +268,8 @@ Called when resource transitions to funded. Checks Vault API status:
 | Expiring Resources | `expiring-{days}` | `expiring.html` | Periodic CLI command, <7/3/1 days |
 | Transfer Timeout | `transfer-timeout-{resource_id}` | `transfer-timeout.html` | `vault reap` command |
 | Resource Expired | `expired-{resource_id}` | `expired.html` | `vault reap` command |
+
+A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`).
 
 ### CLI Commands
 
@@ -266,7 +290,7 @@ Selects resources where:
 
 For each: removes pledges (returns VP), sends notifications, deletes resource. Partial failures logged and skipped.
 
-Before that, each run resyncs balances — see "Balance resync (reaper)" — and then recounts the resources that disagree with their funded pledges (`RepairFunding`): sets `funded_vp`, and takes the expired mark off a resource they cover (Info `recounted funding` with the ids). If the recount fails, nothing is reaped in that run.
+Before that, each run resyncs balances — see "Balance resync (reaper)" —, settles the rewards — "Vault reward end (reaper)" — and then recounts the resources that disagree with their funded pledges (`RepairFunding`): sets `funded_vp`, and takes the expired mark off a resource they cover (Info `recounted funding` with the ids). If the recount fails, nothing is reaped in that run.
 
 A resource written since the run listed it (a new pledge, a copy that has arrived) is left to the next run. `RemoveResource` deletes the row before it asks the Vault to delete the copy, in one transaction: a pledge made meanwhile refuses it, and the copy stays.
 
@@ -433,14 +457,14 @@ Helper methods: `IsStored()`, `IsFailed()`, `IsProcessing()`, `GetProgress()`.
 |--------|------|----------|---------|
 | `GetResource` | GET | `/resource/{id}` | Resource or 404 |
 | `GetResourceCached` | GET | `/resource/{id}` | Cached (1min TTL) |
-| `PutResource` | PUT | `/resource/{id}` | 202 Accepted |
+| `PutResource` | PUT | `/resource/{id}` | 202 Accepted. `low_priority: true` in the body for a transfer nobody pays for: the Vault runs at most `LOW_PRIORITY_MAX` (its own setting) of those at a time. `GetResource` answers the field. A Vault without it ignores it and fetches the resource as any other |
 | `DeleteResource` | DELETE | `/resource/{id}` | 202 Accepted |
 
 Constructor `NewApi` returns `nil` if `VAULT_SERVICE_HOST` is empty.
 
 ## Business Rules
 
-1. **Balance**: non-negative, `NULL` = unlimited, synced with claims on every access
+1. **Balance**: non-negative, `NULL` = unlimited, synced with claims on every access; never pays for the pledge of a running reward
 2. **Pledges**: cannot exceed available VP; cannot remove frozen pledge; one per user per resource; freeze determined dynamically
 3. **Resources**: funded when `funded_vp >= required_vp`; abandoned expired resources deleted after 1 day, expired with unfunded pledges after 7 days; vaulted resources can expire if underfunded
 4. **Transactions**: all balance ops logged in tx_log; balance never zero; OpTypeFund always negative, OpTypeClaim always positive
@@ -500,6 +524,22 @@ Three guards, because a lowered balance ends in content deleted from S3:
 
 Every run logs `balance resync done` with `checked` / `changed` / `lowered` / `skipped` (users whose claims failed or came with `pass_unknown`). For agents reading the log: `skipped` close to `checked` is a `part="pass"` failure in claims-provider (`claims_context_errors_total{part="pass"}`), not a wave of claims errors per user — there are no per-user lines for it.
 
+
+## Vault reward end (reaper)
+
+A reward's free days (`docs/rewards.md`) start when `resource.vaulted` arrives: `handlers/event/resource.go` calls `models.StampVaultRewardEnds`, which dates every reward whose resource is `vaulted` and that has no date yet, from `vaulted_at` (Info `vault reward dated`, or Warn `failed to date vault rewards`).
+
+Every `vault reap` run then calls `Vault.SettleRewards`:
+
+1. `StampVaultRewardEnds` again, for what the event failed to date and for a pledge that found the finished copy in the Vault. It goes by the row's `vaulted`: an event that never came leaves the row saying the transfer is on its way, for a reward as for a paid pledge, and this does not help
+2. `DeleteVaultRewardsWithoutPledge`: a reward left without a date and without its pledge goes back, with the same `vault reward returned` line as in `RemovePledge`. Two ways lead there: a copy that arrives while the reaper is timing its transfer out is deleted with the resource, and a release older than rewards, run on the same database, removes pledges without looking at `reward`. After step 1, so a reward whose copy is still there gets its date and stays spent
+3. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `recalculatePledgeFunding` on the balance read under the row's lock. A trial that raised it since the account was chosen counts
+
+Nothing else takes that funding off: `UpdateUserVP` recalculates only when the balance changes, and the end of a reward changes none.
+
+The pledge is defunded through `defundPledge`, not deleted and not just marked `funded = false`. So the resource expires now, unless somebody else still covers it, and lives out `VAULT_RESOURCE_EXPIRE_PERIOD`; a trial started meanwhile funds the same pledge again. A bare `funded = false` would leave `funded_vp` without a funded pledge: a ghost, deleted within the hour.
+
+The order in a run: balances, rewards, `RepairFunding`, the list of expired resources. A resource written after the list is skipped by that run. If the pass fails (Warn `failed to settle vault rewards`; for one account `failed to settle vault reward`), the run goes on and the free pledges stay funded until the next one. Otherwise every run logs `vault rewards settled` with `dated` and `settled`, the accounts whose funding changed.
 
 ## Links (url-import Э3)
 

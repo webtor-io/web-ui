@@ -26,6 +26,9 @@ const opTypeAbuseRefund int16 = 4
 // back, then the pledges themselves are dropped (FK ON DELETE
 // RESTRICT). The vault.resource row goes next.
 //
+// A reward taken for the resource is spent: its row stays, over and
+// without the hash (docs/rewards.md).
+//
 // Two consumers today:
 //   - handlers/event/banned.go on the NATS `resource.banned` broadcast
 //     from abuse-store (live ban path)
@@ -60,6 +63,11 @@ func PurgeResourceByID(ctx context.Context, db *pg.DB, infohash string) error {
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM vault.resource WHERE resource_id = ?`, infohash); err != nil {
 			return errors.Wrap(err, "failed to delete vault.resource row")
+		}
+		// LEAST skips a NULL ends_at: a reward whose copy was still on its way
+		// ends now as well.
+		if _, err := tx.ExecContext(ctx, `UPDATE public.reward SET resource_id = NULL, ends_at = LEAST(ends_at, now()) WHERE resource_id = ?`, infohash); err != nil {
+			return errors.Wrap(err, "failed to clear reward rows")
 		}
 
 		// media_info cascades to movie, series (→ episode), episode,

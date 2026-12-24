@@ -3,6 +3,7 @@ package data_export
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -155,6 +156,69 @@ func TestExportCarriesTheOnboardingMarks(t *testing.T) {
 		}
 		if _, ok := top.UserSettings["onboarding_hidden_at"]; ok != marked {
 			t.Errorf("marked %v: user_settings.onboarding_hidden_at present = %v", marked, ok)
+		}
+	}
+}
+
+// The export carries the account's own rewards. Bucket 0 is a bucket, not a
+// missing one; an account without rewards has an empty list, not null.
+func TestExportRewards(t *testing.T) {
+	ctx := context.Background()
+	db := pgtest.Start(t)
+	ends := time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC)
+	id, zero := "4000000000000000000000000000000000000001", 0
+	for _, c := range []struct {
+		name string
+		r    *models.Reward
+		want map[string]any
+	}{
+		{"finished", &models.Reward{ResourceID: &id, EndsAt: &ends, NxBucket: &zero}, map[string]any{
+			"kind": "vault", "resource_id": id, "ends_at": "2027-01-05T12:00:00Z", "nx_bucket": 0.0}},
+		{"not ready, no bucket", &models.Reward{ResourceID: &id}, map[string]any{"kind": "vault", "resource_id": id}},
+		{"none", nil, nil},
+	} {
+		u, _, err := models.GetOrCreateUser(ctx, db, uuid.NewV4().String()+"@example.com", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.r != nil {
+			c.r.UserID, c.r.Kind, c.r.EmailNorm = u.UserID, "vault", u.Email
+			if err := models.CreateReward(ctx, db, c.r); err != nil {
+				t.Fatal(err)
+			}
+			c.want["email_norm"] = u.Email
+		}
+		exp, err := Build(ctx, db, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(exp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var top struct {
+			Rewards []map[string]any `json:"rewards"`
+		}
+		if err := json.Unmarshal(b, &top); err != nil {
+			t.Fatal(err)
+		}
+		if c.r == nil {
+			if top.Rewards == nil || len(top.Rewards) != 0 {
+				t.Errorf("%s: rewards %v, want []", c.name, top.Rewards)
+			}
+			continue
+		}
+		if len(top.Rewards) != 1 {
+			t.Errorf("%s: rewards %v, want the account's one", c.name, top.Rewards)
+			continue
+		}
+		got := top.Rewards[0]
+		if at, err := time.Parse(time.RFC3339, fmt.Sprint(got["started_at"])); err != nil || !at.Equal(c.r.StartedAt) {
+			t.Errorf("%s: started_at %v, want %v", c.name, got["started_at"], c.r.StartedAt)
+		}
+		delete(got, "started_at")
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

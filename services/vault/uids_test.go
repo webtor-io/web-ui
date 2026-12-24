@@ -38,15 +38,17 @@ func (c vaultCall) String() string { return c.method + " " + c.path + " " + c.bo
 
 // fakeVault is the Vault service: it knows a resource once it was PUT, with
 // the status set for it (0, queued, without one), and answers /uids with
-// uidsStatus.
+// uidsStatus. A resource is low_priority while every PUT of it said so.
 type fakeVault struct {
 	mu         sync.Mutex
 	known      map[string]bool
 	status     map[string]int
+	high       map[string]bool
 	calls      []vaultCall
 	uidsStatus int
 	onPut      func() // runs before a PUT of a resource is answered
-	refuse     bool   // DELETE is answered 500
+	onDelete   func() // and before a DELETE
+	refuse     bool   // both are answered 500
 }
 
 func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -61,18 +63,24 @@ func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.uidsStatus != http.StatusOK {
 			_, _ = w.Write([]byte(`{"error":"boom"}`))
 		}
+	case r.Method != http.MethodGet && f.refuse:
+		w.WriteHeader(http.StatusInternalServerError)
 	case r.Method == http.MethodPut:
 		f.known[id] = true
+		if !strings.Contains(string(b), `"low_priority":true`) {
+			f.high[id] = true
+		}
 		if f.onPut != nil {
 			f.onPut()
 		}
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = fmt.Fprintf(w, `{"resource_id":%q}`, id)
 	case r.Method == http.MethodGet && f.known[id]:
-		_, _ = fmt.Fprintf(w, `{"resource_id":%q,"status":%d}`, id, f.status[id])
-	case r.Method == http.MethodDelete && f.refuse:
-		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = fmt.Fprintf(w, `{"resource_id":%q,"status":%d,"low_priority":%v}`, id, f.status[id], !f.high[id])
 	case r.Method == http.MethodDelete:
+		if f.onDelete != nil {
+			f.onDelete()
+		}
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = fmt.Fprintf(w, `{"resource_id":%q}`, id)
 	default:
@@ -84,7 +92,7 @@ func (f *fakeVault) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (f *fakeVault) has(id string, status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.known[id] = true
+	f.known[id], f.high[id] = true, true
 	f.status = map[string]int{id: status}
 }
 
@@ -132,7 +140,7 @@ type uidsEnv struct {
 func newUIDsEnv(t *testing.T, args ...string) *uidsEnv {
 	e := &uidsEnv{db: pgtest.Start(t), sealStatus: http.StatusNoContent}
 	rest := httptest.NewServer(http.HandlerFunc(e.serveRest))
-	fv := &fakeVault{known: map[string]bool{}, uidsStatus: http.StatusOK}
+	fv := &fakeVault{known: map[string]bool{}, high: map[string]bool{}, uidsStatus: http.StatusOK}
 	srv := httptest.NewServer(fv)
 	for _, s := range []*httptest.Server{rest, srv} {
 		t.Cleanup(s.Close)
@@ -331,7 +339,7 @@ func TestRemovePledgeSendsOnlyUIDs(t *testing.T) {
 	pb := e.pledge(t, b, privateHash)
 	n := len(e.vault.since(0))
 
-	if err := e.s.RemovePledge(context.Background(), pb); err != nil {
+	if _, err := e.s.RemovePledge(context.Background(), pb); err != nil {
 		t.Fatal(err)
 	}
 	wantCalls(t, e.vault.since(n), vaultCall{http.MethodPut, "/resource/" + privateHash + "/uids", uidsBody(a)})
@@ -356,7 +364,7 @@ func TestPublicSendsNoUIDs(t *testing.T) {
 	a, b := e.user(t), e.user(t)
 	e.pledge(t, a, publicHash)
 	pb := e.pledge(t, b, publicHash)
-	if err := e.s.RemovePledge(context.Background(), pb); err != nil {
+	if _, err := e.s.RemovePledge(context.Background(), pb); err != nil {
 		t.Fatal(err)
 	}
 	if changed := e.defund(t, a); len(changed) != 1 {

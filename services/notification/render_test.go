@@ -1,9 +1,11 @@
 package notification
 
 import (
+	"html/template"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	uuid "github.com/satori/go.uuid"
 
@@ -164,5 +166,75 @@ func TestVaultTemplatesRenderLocalized(t *testing.T) {
 				t.Errorf("body carries a raw message key -- a key is missing from the bundle:\n%s", body)
 			}
 		})
+	}
+}
+
+// Without a reward the three Vault letters are what they always were, to the
+// byte. With one the letter says what became of the free copy, in every language:
+// until when it is kept, that it can be taken again (no points were spent, none
+// are returned), or that it is gone, without "pledge again" to an account that
+// has nothing to pledge.
+func TestVaultLettersTellTheRewardApart(t *testing.T) {
+	bundle := i18n.New(os.DirFS("../../locales"))
+	res := &vaultModels.Resource{ResourceID: "abc123", Name: "My Torrent"}
+	const link = `<a href="https://webtor.io/abc123">https://webtor.io/abc123</a></p>` + "\n"
+	ends := time.Date(2026, 12, 30, 18, 4, 0, 0, time.FixedZone("", 3*60*60))
+	date := "2026-12-30\u00a015:04\u00a0UTC"
+
+	for _, l := range []struct {
+		name  string
+		send  func(s *Service, reward bool) error
+		plain map[string]string // the body without a reward
+		key   string            // what the reward's letter says
+		gone  string            // and what it no longer does
+	}{
+		{"vaulted", func(s *Service, reward bool) error {
+			if reward {
+				return s.SendVaulted("a@example.com", testUserID, res, &ends)
+			}
+			return s.SendVaulted("a@example.com", testUserID, res, nil)
+		}, map[string]string{
+			"en": "<p>Your resource My Torrent has been vaulted!</p>\n<p>You can access it here: " + link,
+			"ru": "<p>Ваш ресурс My Torrent сохранён в Vault!</p>\n<p>Он доступен по ссылке: " + link,
+		}, "email.vaulted.rewardUntil", ""},
+		{"expired", func(s *Service, reward bool) error {
+			return s.SendExpired("a@example.com", testUserID, res, reward)
+		}, map[string]string{
+			"en": "<p>Your resource My Torrent has expired.</p>\n<p>Unfortunately, the torrent has been removed from the Vault. If you still need it, simply pledge again.</p>\n<p>Resource link: " + link,
+			"ru": "<p>Срок хранения ресурса My Torrent истёк.</p>\n<p>К сожалению, торрент удалён из Vault. Если он вам ещё нужен, просто внесите пледж снова.</p>\n<p>Ссылка на ресурс: " + link,
+		}, "email.expired.rewardRemoved", "email.expired.removed"},
+		{"transfer timeout", func(s *Service, reward bool) error {
+			return s.SendTransferTimeout("a@example.com", testUserID, res, reward)
+		}, map[string]string{
+			"en": "<p>We were unable to transfer your resource My Torrent to the Vault within 2 days.</p>\n<p>There were no seeders available to download the data from.</p>\n<p>All your Vault points have been returned.</p>\n<p>Resource link: " + link + "<p>Please try to find another torrent or try again later.</p>\n",
+			"ru": "<p>Мы не смогли перенести ваш ресурс My Torrent в Vault за 2 days.</p>\n<p>Не нашлось сидеров, у которых можно было бы скачать данные.</p>\n<p>Все ваши очки Vault возвращены.</p>\n<p>Ссылка на ресурс: " + link + "<p>Попробуйте найти другой торрент или повторите попытку позже.</p>\n",
+		}, "email.transfer_timeout.rewardReturned", "email.transfer_timeout.points_returned"},
+	} {
+		for _, lang := range i18n.SupportedLangs {
+			store := &mockStore{accountLang: lang}
+			s := newTestService(store, &mockMailer{}, "../../templates/notification")
+			s.i18n = bundle
+			body := func(reward bool) string {
+				t.Helper()
+				if err := l.send(s, reward); err != nil {
+					t.Fatal(err)
+				}
+				return store.created.Body
+			}
+			line := func(key string) string {
+				return "<p>" + template.HTMLEscapeString(s.T(lang, key, "Date", date)) + "</p>\n"
+			}
+			plain := body(false)
+			if want, ok := l.plain[lang]; ok && plain != want {
+				t.Errorf("%s %s without a reward:\n%s\nwant\n%s", l.name, lang, plain, want)
+			}
+			want := plain + line(l.key)
+			if l.gone != "" {
+				want = strings.Replace(plain, line(l.gone), line(l.key), 1)
+			}
+			if got := body(true); got != want || got == plain || strings.Contains(got, "email.") || strings.Contains(got, "<no value>") {
+				t.Errorf("%s %s with a reward:\n%s\nwant\n%s", l.name, lang, got, want)
+			}
+		}
 	}
 }

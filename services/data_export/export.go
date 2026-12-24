@@ -64,6 +64,9 @@ type Export struct {
 	// does (TorznabIndexerItem.HasAPIKey).
 	PrivateTrackers []api.PrivateTrackerRecord `json:"private_trackers"` // always an array; hosts only, no URLs
 	Vault           *VaultData                 `json:"vault,omitempty"`
+	// Rewards are the paid features the account used free for a few days,
+	// the finished ones included.
+	Rewards []RewardItem `json:"rewards"`
 }
 
 type UserData struct {
@@ -318,6 +321,15 @@ type VaultTxLog struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type RewardItem struct {
+	Kind       string     `json:"kind"`
+	ResourceID *string    `json:"resource_id,omitempty"`
+	StartedAt  time.Time  `json:"started_at"`
+	EndsAt     *time.Time `json:"ends_at,omitempty"`
+	EmailNorm  string     `json:"email_norm"`
+	NxBucket   *int       `json:"nx_bucket,omitempty"`
+}
+
 // Build assembles a fresh Export for the given user. Pure function — takes
 // the *pg.DB the handler already has and returns the populated struct ready
 // for json.Marshal. Errors are wrapped per CLAUDE.md guidance: only the
@@ -376,6 +388,9 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		return nil, err
 	}
 	if err := exp.fillVault(ctx, db, u.UserID); err != nil {
+		return nil, err
+	}
+	if err := exp.fillRewards(ctx, db, u.UserID); err != nil {
 		return nil, err
 	}
 	return exp, nil
@@ -836,6 +851,25 @@ func (e *Export) fillVault(ctx context.Context, db *pg.DB, uID uuid.UUID) error 
 		})
 	}
 	e.Vault = v
+	return nil
+}
+
+func (e *Export) fillRewards(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
+	rows, err := models.GetUserRewards(ctx, db, uID)
+	if err != nil {
+		return err
+	}
+	e.Rewards = make([]RewardItem, 0, len(rows))
+	for _, r := range rows {
+		e.Rewards = append(e.Rewards, RewardItem{
+			Kind:       r.Kind,
+			ResourceID: r.ResourceID,
+			StartedAt:  r.StartedAt,
+			EndsAt:     r.EndsAt,
+			EmailNorm:  r.EmailNorm,
+			NxBucket:   r.NxBucket,
+		})
+	}
 	return nil
 }
 

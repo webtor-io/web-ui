@@ -305,7 +305,7 @@ func (s *Handler) removePledge(ctx context.Context, resourceID string, u *auth.U
 	if frozen {
 		return libapi.NewError(http.StatusConflict, libapi.CodeConflict, "the pledge is frozen and cannot be removed yet", nil)
 	}
-	if err := s.vault.RemovePledge(ctx, p); err != nil {
+	if _, err := s.vault.RemovePledge(ctx, p); err != nil {
 		return libapi.NewError(http.StatusInternalServerError, libapi.CodeInternal, "failed to remove the pledge", err)
 	}
 	return nil

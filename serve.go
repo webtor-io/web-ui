@@ -76,6 +76,7 @@ import (
 	rec "github.com/webtor-io/web-ui/services/recommendations"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
+	"github.com/webtor-io/web-ui/services/reward"
 	s3svc "github.com/webtor-io/web-ui/services/s3"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
@@ -154,6 +155,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = vault.RegisterFlags(c.Flags)
 	c.Flags = npg.RegisterFlags(c.Flags)
 	c.Flags = gift.RegisterFlags(c.Flags)
+	c.Flags = reward.RegisterFlags(c.Flags)
 	c.Flags = usv.RegisterFlags(c.Flags)
 	c.Flags = thumb.RegisterFlags(c.Flags)
 	c.Flags = donate.RegisterFlags(c.Flags)
@@ -214,11 +216,14 @@ func serve(c *cli.Context) error {
 	// claims. The pass client needs only the webhook host; the giver block and
 	// the announce also need the catalog client.
 	passCl := npg.NewPass(c)
-	var giftOffers *offer.Service
+	var catalogOffers *offer.Service
 	if payClient != nil {
-		giftOffers = offers
+		catalogOffers = offers
 	}
-	gifts := gift.New(c, passCl, giftOffers)
+	gifts := gift.New(c, passCl, catalogOffers)
+
+	// Rewards: settled here for the same reason, off without REWARDS.
+	rewards := reward.New(c, pg, catalogOffers, vault.Configured(c))
 
 	// Setting Redis
 	redis := cs.NewRedisClient(c)
@@ -235,6 +240,7 @@ func serve(c *cli.Context) error {
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
+		WithHelper(reward.NewHelper(rewards)).
 		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
@@ -397,6 +403,7 @@ func serve(c *cli.Context) error {
 		uc.RegisterHandler(r)
 	}
 	r.Use(metrics.Mark("claims"))
+	rewards.SetPatreonLink(patreonlink.Enabled(c, pg, uc))
 
 	// Setting S3 Client
 	s3Cl := cs.NewS3Client(c, cl)

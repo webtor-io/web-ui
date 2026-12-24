@@ -129,7 +129,7 @@ When `retrieveTorrentItems` returns a "permanent rejection" error during classif
 
 Both trigger `models.PurgeResourceByID` which:
 1. Refunds funded vault pledges via `vault.tx_log` (OpTypeAbuseRefund=4)
-2. Drops `vault.pledge` then `vault.resource`
+2. Drops `vault.pledge` then `vault.resource`, and takes the hash off a reward used on it, which is over from then on (`docs/rewards.md`)
 3. `DELETE FROM media_info` (CASCADE clears movie, series, episode, resource_metadata, ai_enrich.verdict, ai_enrich.pack)
 4. Explicit deletes on library, watch_history, cache_index, torrent_resource, user_subtitle, ai_enrich.query
 

@@ -108,7 +108,7 @@ func (h *Handler) deletePledge(ctx context.Context, resourceID string, user *aut
 	}
 
 	// Remove the pledge
-	err = h.vault.RemovePledge(ctx, pledge)
+	_, err = h.vault.RemovePledge(ctx, pledge)
 	if err != nil {
 		return errors.Wrap(err, "failed to remove pledge")
 	}

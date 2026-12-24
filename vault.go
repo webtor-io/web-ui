@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -11,25 +12,30 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/notification"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
 // Interfaces for testability
 type reaperVault interface {
-	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error
+	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (rewardReturned bool, err error)
 	RemoveResource(ctx context.Context, resourceID string) error
 	UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels.UserVP, error)
+	SettleRewards(ctx context.Context) (dated, settled int, err error)
 }
 
-// reaperClaims answers what Vault balance a user's claims grant right now.
+// reaperClaims answers what a user's claims grant right now: the Vault balance,
+// and whether the account is paid.
 type reaperClaims interface {
 	Points(user *auth.User) (*float64, error)
+	Paid(user *auth.User) (bool, error)
 }
 
 type claimsPoints struct {
@@ -37,10 +43,23 @@ type claimsPoints struct {
 }
 
 // errPassUnknown: the claims could not read the gift pass, so their points
-// may lack the gift's. The resync takes it as a failed lookup.
+// may lack the gift's. It is taken as a failed lookup.
 var errPassUnknown = errors.New("claims could not read the gift pass")
 
 func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
+	d, err := c.get(user)
+	if err != nil {
+		return nil, err
+	}
+	return vault.PointsFromClaims(d), nil
+}
+
+func (c *claimsPoints) Paid(user *auth.User) (bool, error) {
+	d, err := c.get(user)
+	return claims.Paid(d), err
+}
+
+func (c *claimsPoints) get(user *auth.User) (*claims.Data, error) {
 	d, err := c.cl.Get(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID})
 	if err != nil {
 		return nil, err
@@ -48,12 +67,12 @@ func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 	if claims.PassUnknown(d) {
 		return nil, errPassUnknown
 	}
-	return vault.PointsFromClaims(d), nil
+	return d, nil
 }
 
 type reaperNotification interface {
-	SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource) error
-	SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error
+	SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource, rewardReturned bool) error
+	SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource, reward bool) error
 }
 
 type reaperStore interface {
@@ -63,6 +82,8 @@ type reaperStore interface {
 	GetUserVPsWithPledges(ctx context.Context) ([]vaultModels.UserVP, error)
 	RepairFunding(ctx context.Context) ([]string, error)
 	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
+	GetVaultRewardsOf(ctx context.Context, resourceID string) ([]models.Reward, error)
+	VaultRewardEnabled(ctx context.Context) (bool, error)
 }
 
 // pgReaperStore wraps *pg.DB to implement reaperStore
@@ -92,6 +113,17 @@ func (s *pgReaperStore) RepairFunding(ctx context.Context) ([]string, error) {
 
 func (s *pgReaperStore) GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error) {
 	return vaultModels.GetResource(ctx, s.db, resourceID)
+}
+
+func (s *pgReaperStore) GetVaultRewardsOf(ctx context.Context, resourceID string) ([]models.Reward, error) {
+	return models.GetVaultRewardsOf(ctx, s.db, []string{resourceID})
+}
+
+func (s *pgReaperStore) VaultRewardEnabled(ctx context.Context) (bool, error) {
+	ks, err := models.GetRewardKinds(ctx, s.db)
+	return slices.ContainsFunc(ks, func(k models.RewardKind) bool {
+		return k.Kind == string(reward.KindVault) && k.Enabled
+	}), err
 }
 
 type reaper struct {
@@ -237,6 +269,15 @@ func (r *reaper) run(ctx context.Context) {
 	// First, so the pledges it defunds start their expire period now and
 	// not an hour later.
 	r.resyncUserVP(ctx)
+
+	// On the balances as they are now, and before the list below: a resource
+	// written after it is left to the next run. After a failure the free
+	// pledges stay funded until then.
+	if dated, settled, err := r.vault.SettleRewards(ctx); err != nil {
+		log.WithError(err).Warn("failed to settle vault rewards")
+	} else {
+		log.WithField("dated", dated).WithField("settled", settled).Info("vault rewards settled")
+	}
 
 	// Before anything is deleted: a wrong count marks a paid copy as expired.
 	repaired, err := r.store.RepairFunding(ctx)
@@ -430,8 +471,9 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 		Info("found pledges for resource")
 
 	// Remove all pledges and send notifications
+	rewarded := r.rewardedWith(ctx, resource.ResourceID)
 	for _, pledge := range pledges {
-		r.removePledgeAndNotify(ctx, pledge, resource, isTransferTimeout)
+		r.removePledgeAndNotify(ctx, pledge, resource, isTransferTimeout, rewarded[pledge.UserID])
 	}
 
 	// Delete the resource
@@ -446,9 +488,39 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 	log.WithField("resource_id", resource.ResourceID).Info("deleted resource")
 }
 
-func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout bool) {
+// rewardedWith is whose Vault reward the resource was. A failure costs them only
+// the wording of the letter, as in the two below.
+func (r *reaper) rewardedWith(ctx context.Context, resourceID string) map[uuid.UUID]bool {
+	rs, err := r.store.GetVaultRewardsOf(ctx, resourceID)
+	if err != nil {
+		log.WithError(err).WithField("resource_id", resourceID).Warn("failed to get vault rewards for the letters")
+	}
+	rewarded := map[uuid.UUID]bool{}
+	for _, rw := range rs {
+		rewarded[rw.UserID] = true
+	}
+	return rewarded
+}
+
+func (r *reaper) rewardOffered(ctx context.Context) bool {
+	on, err := r.store.VaultRewardEnabled(ctx)
+	if err != nil {
+		log.WithError(err).Warn("failed to read reward kinds for a letter")
+	}
+	return err == nil && on
+}
+
+func (r *reaper) free(u *models.User) bool {
+	paid, err := r.claims.Paid(&auth.User{ID: u.UserID, Email: u.Email, PatreonUserID: u.PatreonUserID})
+	if err != nil {
+		log.WithError(err).WithField("user_id", u.UserID).Warn("failed to get claims for a letter")
+	}
+	return err == nil && !paid
+}
+
+func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout, rewarded bool) {
 	// Remove pledge
-	err := r.vault.RemovePledge(ctx, &pledge)
+	returned, err := r.vault.RemovePledge(ctx, &pledge)
 	if err != nil {
 		log.WithError(err).
 			WithField("resource_id", resource.ResourceID).
@@ -477,17 +549,23 @@ func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.P
 	// the check.
 	addr := notification.RecipientEmail(pledge.User.Email, pledge.User.NotificationEmail)
 
-	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout)
+	// A free account's letter about its reward speaks of the free copy, not of
+	// points. After a timeout it says the copy can be taken again, so that has
+	// to be true.
+	if isTransferTimeout {
+		rewarded = returned && r.rewardOffered(ctx)
+	}
+	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout, rewarded && r.free(pledge.User))
 }
 
-func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout bool) {
+func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout, reward bool) {
 	var err error
 	var action string
 	if isTransferTimeout {
-		err = r.notification.SendTransferTimeout(email, userID, &resource)
+		err = r.notification.SendTransferTimeout(email, userID, &resource, reward)
 		action = "transfer timeout"
 	} else {
-		err = r.notification.SendExpired(email, userID, &resource)
+		err = r.notification.SendExpired(email, userID, &resource, reward)
 		action = "expiration"
 	}
 

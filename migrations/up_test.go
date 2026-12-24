@@ -127,6 +127,12 @@ func TestOnboardingMarksGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 87, "SELECT 1 FROM user_settings LIMIT 1")
 }
 
+// Migration 88's foreign key locks "user" against writers, which every
+// sign-up and tier change is. It gives up the same way.
+func TestRewardGivesUpOnALock(t *testing.T) {
+	giveUpOnALock(t, 88, `LOCK TABLE "user" IN ROW EXCLUSIVE MODE`)
+}
+
 // Migration 84 types the stored localized rows from tmdb.info and drops the
 // rows of a number some cached search reads as the other type; the downs
 // keep the row written last of a number both types hold.

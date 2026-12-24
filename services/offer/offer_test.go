@@ -58,16 +58,16 @@ func TestPromo(t *testing.T) {
 		{"no webhook configured", New(nil, checkoutAll), nil},
 		{"catalog not loaded yet", New(&fakeSource{c: prodCatalog()}, checkoutAll), nil},
 		{"promo with trial", loaded(prodCatalog(), checkoutAll),
-			&Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true, TrialDays: 7, URL: "co:silver:30:true"}},
+			&Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true, MonthlyUSD: "5", TrialDays: 7, URL: "co:silver:30:true"}},
 		// A trial the checkout cannot start is not offered; the plan still is.
 		{"trial without a trial checkout", loaded(prodCatalog(), func(tier string, p int, trial bool) string {
 			if trial {
 				return ""
 			}
 			return checkoutAll(tier, p, trial)
-		}), &Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true, URL: "co:silver:30:false"}},
+		}), &Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true, MonthlyUSD: "5", URL: "co:silver:30:false"}},
 		{"no direct checkout at all", loaded(prodCatalog(), nil),
-			&Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true}},
+			&Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true, MonthlyUSD: "5"}},
 		{"no promo plan", loaded(func() *payments.Catalog {
 			c := prodCatalog()
 			c.Prices[1].IsPromo = false
@@ -85,6 +85,26 @@ func TestPromo(t *testing.T) {
 		got := c.svc.Promo()
 		if (got == nil) != (c.want == nil) || (got != nil && *got != *c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// The price is quoted "a month", so only a monthly plan with a price has one.
+func TestPromoQuotesItsMonthlyPrice(t *testing.T) {
+	for _, c := range []struct {
+		period int
+		amount float64
+		want   string
+	}{
+		{30, 5, "5"},
+		{30, 4.5, "4.50"},
+		{365, 45, ""},
+		{30, 0, ""},
+	} {
+		cat := prodCatalog()
+		cat.Prices[1].PeriodDays, cat.Prices[1].AmountUSD = c.period, c.amount
+		if o := loaded(cat, checkoutAll).Promo(); o == nil || o.MonthlyUSD != c.want {
+			t.Errorf("%d days for %v: %+v, want MonthlyUSD %q", c.period, c.amount, o, c.want)
 		}
 	}
 }

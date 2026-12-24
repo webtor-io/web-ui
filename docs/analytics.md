@@ -656,6 +656,19 @@ What it does not count:
 - Pages without the file card (the embed), and audio files other than a demo's.
   Leave both out of the `stream-start` side of "watched to the end".
 
+### Rewards
+
+The button after a reward's free days (`docs/rewards.md`, "The end of a reward").
+
+| event | props | when |
+|---|---|---|
+| `reward-end-shown` | `kind` (`vault`), `surface` (`strip`), `target` | the button comes into sight, once per visit |
+| `reward-end-click` | the same | a click on it |
+
+`target` is `trial`, or `donate` for an account that already had its trial.
+Started, ended and converted rewards are not events: they are rows of the
+`reward` table (`docs/rewards.md`, "Measuring").
+
 ### Denominators
 
 Left out of the denominators of retention metrics:
@@ -777,6 +790,7 @@ itself is counted whenever there is a `sid`, whatever the gate and the share.
 | Umami session data `nx_bucket` | the number, only when it is 0 or more; a row of the "First touch" table above. Sent with the layout's identify on every full page load, kept by the upsert |
 | log line `trial shortlink` | `nx_bucket` |
 | `webui_trial_shortlink_total` | the `arm` label (docs/metrics.md) |
+| the column `reward.nx_bucket` | the bucket of the browser that started the reward, `NULL` without one (docs/rewards.md) |
 | events of a "what next" surface | the property `arm`: `onboarding-shown`, `-hide` and `-show` ("Onboarding checklist"), `next-step-shown`, `-click` and `-done` ("Next steps"). In the browser it is `window._nxArm` |
 
 **How to branch.** The arm of a request is in its context, never recomputed.

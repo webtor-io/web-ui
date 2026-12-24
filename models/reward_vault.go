@@ -1,0 +1,79 @@
+package models
+
+import (
+	"context"
+
+	"github.com/go-pg/pg/v10"
+	"github.com/pkg/errors"
+	uuid "github.com/satori/go.uuid"
+)
+
+// The kind is a literal in this SQL: services/reward, which names it, imports
+// this package.
+
+// StampVaultRewardEnds gives the vault rewards without a date theirs, once the
+// copy is in the Vault: the kind's days from the resource's vaulted_at. It
+// returns how many it dated.
+func StampVaultRewardEnds(ctx context.Context, db pg.DBI) (int, error) {
+	res, err := db.ExecContext(ctx, `
+		UPDATE public.reward rw SET ends_at = r.vaulted_at + make_interval(days => k.days)
+		FROM vault.resource r, public.reward_kind k
+		WHERE rw.kind = 'vault' AND rw.ends_at IS NULL AND k.kind = rw.kind
+			AND r.resource_id = rw.resource_id AND r.vaulted`)
+	if err != nil {
+		return 0, errors.Wrap(err, "failed to stamp vault reward ends")
+	}
+	return res.RowsAffected(), nil
+}
+
+// DeletePendingVaultReward deletes the user's vault reward on a resource, if it
+// has no date, and says whether it did: the account can take one again.
+func DeletePendingVaultReward(ctx context.Context, db pg.DBI, userID uuid.UUID, resourceID string) (bool, error) {
+	res, err := db.ExecContext(ctx, `
+		DELETE FROM public.reward
+		WHERE user_id = ? AND kind = 'vault' AND resource_id = ? AND ends_at IS NULL`, userID, resourceID)
+	if err != nil {
+		return false, errors.Wrap(err, "failed to delete pending vault reward")
+	}
+	return res.RowsAffected() > 0, nil
+}
+
+// DeleteVaultRewardsWithoutPledge deletes the vault rewards that have no date
+// and no pledge, and returns them. A reward and its pledge are written together,
+// so such a one has lost its copy and would wait for it for ever. Their
+// ResourceID is set: a ban, which clears it, sets the date.
+func DeleteVaultRewardsWithoutPledge(ctx context.Context, db pg.DBI) ([]Reward, error) {
+	var rs []Reward
+	_, err := db.QueryContext(ctx, &rs, `
+		DELETE FROM public.reward rw
+		WHERE rw.kind = 'vault' AND rw.ends_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM vault.pledge p WHERE p.user_id = rw.user_id AND p.resource_id = rw.resource_id)
+		RETURNING rw.*`)
+	return rs, errors.Wrap(err, "failed to delete vault rewards without a pledge")
+}
+
+// GetOverfundedVaultRewardUsers returns the users whose vault reward is over
+// with its pledge still funded, and whose balance does not cover their funded
+// pledges: a recalculation has something to defund. An unlimited balance
+// (total NULL) covers everything.
+func GetOverfundedVaultRewardUsers(ctx context.Context, db pg.DBI) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	_, err := db.QueryContext(ctx, &ids, `
+		SELECT rw.user_id FROM public.reward rw
+		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id AND p.funded
+		JOIN vault.user_vp vp ON vp.user_id = rw.user_id
+		WHERE rw.kind = 'vault' AND rw.ends_at <= now()
+			AND vp.total < (SELECT sum(q.amount) FROM vault.pledge q WHERE q.user_id = rw.user_id AND q.funded)`)
+	return ids, errors.Wrap(err, "failed to get overfunded vault reward users")
+}
+
+// GetVaultRewardsOf returns the vault rewards taken for these resources, the
+// finished included.
+func GetVaultRewardsOf(ctx context.Context, db pg.DBI, resourceIDs []string) ([]Reward, error) {
+	if len(resourceIDs) == 0 {
+		return nil, nil
+	}
+	var rs []Reward
+	err := db.ModelContext(ctx, &rs).Where("kind = 'vault'").Where("resource_id IN (?)", pg.In(resourceIDs)).Select()
+	return rs, errors.Wrap(err, "failed to get vault rewards of resources")
+}

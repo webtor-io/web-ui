@@ -56,7 +56,8 @@ membership provider. Change both together.
   code travels in request bodies only.
 - `services/offer` — turns the catalog into offers:
   - `Promo()` — the promo plan as an `Offer` (`RateMbps`, `VaultPoints`/`HasVault`,
-    `TrialDays`, `URL`), or nil.
+    `TrialDays`, `URL`, and `MonthlyUSD`, the price of a monthly plan as `FormatUSD`
+    writes it), or nil.
   - `HasPlans()` — there is something to sell at all.
   - `TrialDays(tier)` — the trial on that tier's plan, for post-purchase copy.
   - `FreeRateMbps()` — the free tier's speed cap, 0 when there is none to state (no
@@ -96,6 +97,8 @@ Two rules fall out of this:
 | Friends Pass strips (`partials/gift/strips.html`) | the gift's recipient: ≤3 days before its end, except those who pay for a lower tier; ≤14 days after | the tier and the date / "your friend's gift has ended" + the promo plan's trial | `gift-ending-shown`, `gift-ending-click`, `gift-ended-shown`, `gift-ended-click` | `friends-pass-end` |
 | Friends Pass "not new" refusal (`views/gift/get.html`) | a signed-in visitor whose account is older than the gift link, not paying, when the promo plan has a trial the checkout can start | "you can try <the promo plan> another way:" + its trial | — (`gift-refused-shown {reason: not_new}` is the page's) | `friends-pass-refused` |
 | Friends Pass ending letter (`templates/notification/pass-ending.html`, cron `notification send`; `docs/friends_pass.md`, «The ending letter») | the gift's recipient, once per account, in the daily run within 3 days before the gift ends; not those who pay for a tier under it | the free cap the account goes back to and what stops working, then the promo plan's trial, or "Choose a plan" (`/donate`) without one; no catalog — no speed, no trial | none: a letter. Every link carries `utm_campaign=pass-ending`; on `/trial` it reaches the `trial shortlink` log line and counts as `campaign="other"`, the checkout never sees it | `pass-ending-email` (link built in Go: the domain and `offer.TrialPath`) |
+| Reward end, Vault (`partials/reward/end_cta.html`) | free, whose free Vault copy is past its free days and still kept; only when the promo plan has a trial the checkout can start | "keep the copy — <the promo plan> free", under it the trial's length and what follows it (`donate.patreon.trialAfter`, `Offer.MonthlyUSD`). An account that already had a trial (`claims.HadTrial`): the same button without "free", to `/donate`, and the monthly price | `reward-end-shown`, `reward-end-click` | `reward-end-vault` |
+| Reward end letter (`templates/notification/expiring.html`) | the same account, in the letter that this copy is about to be removed | the same | none: a letter | `email-reward-end` (link built in Go: the domain and `offer.TrialPath`) |
 | `/donate` Patreon link (under the `#patreon` card) | signed in, free | none — a question and a link to link the Patreon account paid from; not an upsell, carries no catalog figures. Gate: `patreonlink.Enabled` (the same predicate that mounts the routes) | `donate-patreon-link` | — |
 | `/speedtest` plans | everyone | tiers and caps from the catalog | `donate-speedtest` | — (links `/donate`, starts no trial) |
 | `/watch-torrents-ios` comparison (`about/sections.html`, `Cap`) | everyone | the free cap and that a plan raises it; only with `hasPlans` and a capped free tier | — | — |
@@ -106,7 +109,8 @@ starts the promo plan's trial links to **`/trial?from=<surface>`** (next section
 without a trial the checkout can start, to the plan's own checkout; without a
 checkout, to `/donate`. `/donate` is the fallback, not the default.
 
-One letter starts a trial: the Friends Pass ending letter, through
+Two letters start a trial: the one about a reward's copy, through
+`/trial?from=email-reward-end`, and the Friends Pass ending letter, through
 `/trial?from=pass-ending-email` (the site's domain prefixed in Go, no language prefix;
 `/trial` redirects on the server, so the letter's utm never reaches Umami: the
 `from` is what tells the letter from the end strip in the counter). The winback letter sells a discount on a particular
@@ -134,7 +138,7 @@ modal, `/speedtest`, Vault, profile sections, the AI-subtitles and Discover AI l
 
 **The surfaces are a closed list**, `offer.TrialFroms` (`services/offer/trial_link.go`):
 `promo-banner`, `download-nudge`, `limit-modal`, `status-bar`, `player-label`, `grace`,
-`no-peers`, `onboarding`, `donate`, `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`. The query string is client-supplied, so anything else is counted as `other`
+`no-peers`, `onboarding`, `donate`, `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`, `reward-end-vault`, `email-reward-end`. The query string is client-supplied, so anything else is counted as `other`
 (its raw value, cut to 64 bytes, goes to the log line as `from_raw` — that is how a link
 placed by hand in a post or a listing shows up), and a visit without `from` — the
 Stremio clip, a typed `webtor.io/trial` — as `none`.
@@ -165,6 +169,15 @@ On `/donate` the card's trial is the promo plan's only when `is_promo` is on its
 price (`tierCard.PromoTrial`), and the page also asks `trialURL` with `promoOffer`: the
 cards come from the payments client and the offers from their own background refresh, so
 while the two disagree the card keeps its direct trial checkout.
+
+**An account that already had a trial.** Patreon gives nobody a second free trial (see
+"Discount codes and the winback letter"), so a surface that must not promise one reads
+`claims.HadTrial(d)` (`services/claims/context.go`): claims-provider's
+`Context.had_trial`, true when a Patreon message with `is_free_trial` was ever seen for
+the account's address or linked Patreon id. It means something only on a free answer
+(`!claims.Paid(d)`). It is false on a paid answer, when claims-provider could not read
+it, without a claims provider, and from a claims-provider older than the field: the
+surface then speaks as if there had been no trial.
 
 Measuring (Prometheus, the counter never carries user data):
 
