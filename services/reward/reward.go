@@ -26,11 +26,12 @@ import (
 
 const (
 	flag = "rewards"
-	// kindsTTL: how soon a change of reward_kind is seen.
-	kindsTTL = time.Minute
 	// kindsTimeout bounds one read of reward_kind.
 	kindsTimeout = 5 * time.Second
 )
+
+// kindsTTL: how soon a page sees a change of reward_kind. A var for the test.
+var kindsTTL = time.Minute
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f, cli.BoolFlag{
@@ -168,16 +169,20 @@ func (s *Service) kinds(ctx context.Context, db pg.DBI) (map[Kind]models.RewardK
 		// Others wait for this read: a visitor who leaves must not fail it.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), kindsTimeout)
 		defer cancel()
-		ks, err := models.GetRewardKinds(ctx, db)
-		if err != nil {
-			return nil, err
-		}
-		m := make(map[Kind]models.RewardKind, len(ks))
-		for _, k := range ks {
-			m[Kind(k.Kind)] = k
-		}
-		return m, nil
+		return readKinds(ctx, db)
 	})
+}
+
+func readKinds(ctx context.Context, db pg.DBI) (map[Kind]models.RewardKind, error) {
+	ks, err := models.GetRewardKinds(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	m := make(map[Kind]models.RewardKind, len(ks))
+	for _, k := range ks {
+		m[Kind(k.Kind)] = k
+	}
+	return m, nil
 }
 
 // offered: the gate is open, the kind's row is enabled, and the promo plan
@@ -216,15 +221,14 @@ func (s *Service) Status(ctx context.Context, u *auth.User, d *claims.Data, kind
 	if db == nil {
 		return &Status{Kind: kind, State: StateNone}, nil
 	}
-	return s.status(ctx, db, u, d, kind)
-}
-
-func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims.Data, kind Kind) (*Status, error) {
 	ks, err := s.kinds(ctx, db)
 	if err != nil {
 		return nil, err
 	}
-	k := ks[kind]
+	return s.status(ctx, db, u, d, kind, ks[kind])
+}
+
+func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims.Data, kind Kind, k models.RewardKind) (*Status, error) {
 	st := &Status{Kind: kind, State: StateNone, Days: k.Days}
 	if k.MaxGB != nil {
 		st.MaxGB = *k.MaxGB
@@ -263,15 +267,20 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 }
 
 // Start writes u's reward for the resource in db, the transaction of what the
-// reward pays for, and reads there too: a second connection per open
-// transaction could exhaust the pool. ErrUnavailable when Status is not
-// available or a parallel start won; the latter has aborted the transaction.
-// ctx is the request's: the next-steps bucket is taken from it.
+// reward pays for, and reads there too, reward_kind past the cache: an open
+// transaction must not wait for another connection, its own or that of a page
+// loading the kinds, or enough of them exhaust the pool. ErrUnavailable when
+// Status is not available or a parallel start won; the latter has aborted the
+// transaction. ctx is the request's: the next-steps bucket is taken from it.
 func (s *Service) Start(ctx context.Context, db pg.DBI, u *auth.User, d *claims.Data, kind Kind, resourceID string) (*models.Reward, error) {
 	if resourceID == "" {
 		return nil, errors.Errorf("reward: %s needs a resource", kind)
 	}
-	st, err := s.status(ctx, db, u, d, kind)
+	ks, err := readKinds(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.status(ctx, db, u, d, kind, ks[kind])
 	if err != nil {
 		return nil, err
 	}
@@ -290,14 +299,20 @@ func (s *Service) Start(ctx context.Context, db pg.DBI, u *auth.User, d *claims.
 	return r, nil
 }
 
-// NormEmail folds the addresses of one mailbox into one: case and spaces for
-// any, dots, +tags and googlemail.com for Gmail.
+// NormEmail folds the addresses of one mailbox into one: case, spaces and the
+// +tag for any domain, dots and googlemail.com for Gmail. It is only the key
+// of "once per address": no mail goes there.
 func NormEmail(email string) string {
 	email = strings.ToLower(strings.TrimSpace(email))
-	local, domain, _ := strings.Cut(email, "@")
-	if domain != "gmail.com" && domain != "googlemail.com" {
+	local, domain, ok := strings.Cut(email, "@")
+	if !ok {
 		return email
 	}
-	local, _, _ = strings.Cut(local, "+")
-	return strings.ReplaceAll(local, ".", "") + "@gmail.com"
+	if i := strings.Index(local, "+"); i > 0 {
+		local = local[:i]
+	}
+	if domain == "gmail.com" || domain == "googlemail.com" {
+		local, domain = strings.ReplaceAll(local, ".", ""), "gmail.com"
+	}
+	return local + "@" + domain
 }

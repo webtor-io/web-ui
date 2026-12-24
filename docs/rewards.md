@@ -24,9 +24,12 @@ Migration 88.
 | in the future | `active` | the free days are running |
 | in the past | `ended` | over |
 
-`email_norm` is `reward.NormEmail`: trimmed and lowercased; for `gmail.com` and
-`googlemail.com` the dots and everything from `+` go too, and the domain becomes
-`gmail.com`. Other domains keep their dots and tags. It never goes to a log.
+`email_norm` is `reward.NormEmail`: trimmed, lowercased, without the `+tag` (when
+something stands before it); for `gmail.com` and `googlemail.com` the dots go too,
+and the domain becomes `gmail.com`. Other domains keep their dots. It is only the
+key of "once per address": no mail goes there, and it never goes to a log. The
+rows keep the value they were written with, so a change of the rule needs a
+backfill.
 
 `nx_bucket` is the next-steps bucket (`docs/analytics.md`) of the browser that
 started the reward, `NULL` without one. `Start` takes it from its `ctx`, so it
@@ -56,13 +59,22 @@ What the log says:
 
 ## The switch
 
-`reward_kind` is read at most once a minute per process, so this stops new
-rewards within a minute, on every instance of the database, and leaves the
-started ones alone:
+This stops new rewards on every process that uses the database and leaves the
+started ones alone. `Start` reads `reward_kind` itself, so it refuses at once;
+pages read it at most once a minute per process, so the offers go within a minute:
 
 ```sql
 UPDATE public.reward_kind SET enabled = false WHERE kind = 'vault';
 ```
+
+To end the rewards whose days already run as well:
+
+```sql
+UPDATE public.reward SET ends_at = now() WHERE ends_at > now();
+```
+
+Leave the rows with `ends_at` `NULL` alone: that copy is still being fetched, and
+a date would make the reward `ended`, spent without a copy.
 
 ## Status, Offered, Start
 

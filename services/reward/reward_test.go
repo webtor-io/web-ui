@@ -115,10 +115,14 @@ func TestNormEmail(t *testing.T) {
 	for in, want := range map[string]string{
 		" Foo.Bar+news@Gmail.COM ":       "foobar@gmail.com",
 		"f.o.o@googlemail.com":           "foo@gmail.com",
-		"A.B+c@example.com":              "a.b+c@example.com",
-		"X.Y+z@privaterelay.appleid.com": "x.y+z@privaterelay.appleid.com",
+		"A.B+c@example.com":              "a.b@example.com",
+		"a.b+c+d@example.com":            "a.b@example.com",
+		"X.Y+z@privaterelay.appleid.com": "x.y@privaterelay.appleid.com",
 		"a.b@gmail.com.example.com":      "a.b@gmail.com.example.com",
-		"no-at-sign":                     "no-at-sign",
+		// Nothing before the tag: not one mailbox for all of them.
+		"+x@example.com": "+x@example.com",
+		"+x@gmail.com":   "+x@gmail.com",
+		"no-at+sign":     "no-at+sign",
 	} {
 		if got := NormEmail(in); got != want {
 			t.Errorf("NormEmail(%q) = %q, want %q", in, got, want)
@@ -298,11 +302,20 @@ func TestStatusWithoutADatabase(t *testing.T) {
 	}
 }
 
+// The switch in reward_kind: a running process sees it when kindsTTL is over,
+// a start at once.
 func TestKindsAreReadOncePerMinute(t *testing.T) {
 	db := pgtest.Start(t)
 	u := addUser(t, db, "a@example.com")
 	p := pgtest.CS(t, db)
 	s := newService(t, open, p, promo(7), true)
+	ttl := kindsTTL
+	defer func() { kindsTTL = ttl }()
+	if ttl > time.Minute {
+		t.Errorf("the kinds are kept for %s, docs/rewards.md promises a minute", ttl)
+	}
+	kindsTTL = 50 * time.Millisecond
+	short := newService(t, open, p, promo(7), true)
 	state := func(s *Service) State {
 		t.Helper()
 		st, err := s.Status(context.Background(), u, free, KindVault)
@@ -311,15 +324,22 @@ func TestKindsAreReadOncePerMinute(t *testing.T) {
 		}
 		return st.State
 	}
-	if got := state(s); got != StateAvailable {
-		t.Fatalf("before: %s", got)
+	for _, s := range []*Service{s, short} {
+		if got := state(s); got != StateAvailable {
+			t.Fatalf("before: %s", got)
+		}
 	}
 	exec(t, db, `UPDATE reward_kind SET enabled = false`)
 	if got := state(s); got != StateAvailable {
 		t.Errorf("within the minute: %s, want the kinds read before", got)
 	}
-	if got := state(newService(t, open, p, promo(7), true)); got != StateNone {
-		t.Errorf("a fresh read: %s, want none", got)
+	if _, err := start(context.Background(), s, db, u, free, testResource); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("a start within the minute: %v, want ErrUnavailable", err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); state(short) != StateNone; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("a running service never read the kinds again")
+		}
 	}
 }
 
@@ -407,8 +427,10 @@ func TestStartRefuses(t *testing.T) {
 	db := pgtest.Start(t)
 	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
 	ctx := context.Background()
-	if _, err := start(ctx, s, db, addUser(t, db, "ab@gmail.com"), free, testResource); err != nil {
-		t.Fatal(err)
+	for _, email := range []string{"ab@gmail.com", "a.b+1@example.com"} {
+		if _, err := start(ctx, s, db, addUser(t, db, email), free, testResource); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, c := range []struct {
 		name     string
@@ -418,6 +440,7 @@ func TestStartRefuses(t *testing.T) {
 		unavail  bool
 	}{
 		{"an address that took it", addUser(t, db, "a.b+1@gmail.com"), free, testResource, true},
+		{"an address that took it, not Gmail", addUser(t, db, "a.b+2@example.com"), free, testResource, true},
 		{"paid", addUser(t, db, "paid@example.com"), paid, testResource, true},
 		{"no claims", addUser(t, db, "nil@example.com"), nil, testResource, true},
 		{"no resource", addUser(t, db, "none@example.com"), free, "", false},
@@ -434,13 +457,17 @@ func TestStartRefuses(t *testing.T) {
 	}
 }
 
-// Start reads and writes in the caller's transaction: a second one there sees
-// the first and leaves the transaction usable, and a rollback takes the
-// reward with it.
+// Start reads and writes in the caller's transaction, never on a connection of
+// its own: a second one there sees the first and leaves the transaction
+// usable, and a rollback takes the reward with it.
 func TestStartStaysInTheTransaction(t *testing.T) {
 	db := pgtest.Start(t)
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
+	p := pgtest.CS(t, db)
+	s := newService(t, open, p, promo(7), true)
 	u := addUser(t, db, "a@example.com")
+	if err := p.Get().Close(); err != nil { // the service's own pool: any read there fails
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	boom := errors.New("boom")
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
