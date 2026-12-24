@@ -795,13 +795,13 @@
     "action.noPeers.vaultPitch": "Vault uloží torrent a stáhne ho, jakmile se objeví seeder — v každém placeném plánu.",
     "action.noPeers.vaultUse": "Ulož torrent do Vaultu — stáhne soubor, jakmile se objeví seeder.",
     "action.noPeers.altSearch": "nebo zkus jiný torrent s více seedery",
-    "action.noPeers.altSearchAlone": "Zkuste jiný torrent s více seedery",
-    "action.noPeers.wait.title": "Teď nejsou žádní seedeři. Torrent stáhneme, až se objeví",
+    "action.noPeers.altSearchAlone": "Zkus jiný torrent s více seedery",
+    "action.noPeers.wait.title": "Teď nejsou žádní seedeři. Jakmile se nějaký objeví, torrent stáhneme",
     "action.noPeers.wait.pitch": {
-        "one": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} den, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu.",
-        "few": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dny, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu.",
-        "many": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dne, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu.",
-        "other": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dní, a až torrent stáhne, pošleme ti e-mail. V každém placeném plánu."
+        "one": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} den, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu.",
+        "few": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dny, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu.",
+        "many": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dne, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu.",
+        "other": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dní, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu."
     },
     "action.noPeers.wait.use": {
         "one": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} den, a až ho stáhne, dáme ti vědět.",

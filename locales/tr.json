@@ -773,7 +773,7 @@
     "action.noPeers.vaultPitch": "Vault torrenti saklar ve seeder göründüğü anda indirir — her ücretli planda var.",
     "action.noPeers.vaultUse": "Torrenti Vault'a kaydet — seeder göründüğünde dosyayı indirir.",
     "action.noPeers.altSearch": "veya daha fazla seeder'i olan başka bir torrent dene",
-    "action.noPeers.altSearchAlone": "Daha çok seeder'ı olan başka bir torrent deneyin",
+    "action.noPeers.altSearchAlone": "Daha çok seeder'ı olan başka bir torrent dene",
     "action.noPeers.wait.title": "Şu an seeder yok. Biri göründüğünde indireceğiz",
     "action.noPeers.wait.pitch": {
         "one": "Burada beklemene gerek yok. Vault {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz. Her ücretli planda var.",

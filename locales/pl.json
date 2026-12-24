@@ -795,13 +795,13 @@
     "action.noPeers.vaultPitch": "Vault zapisuje torrent i pobiera go, gdy tylko pojawi się seeder — w każdym płatnym planie.",
     "action.noPeers.vaultUse": "Zapisz torrent w Vault — pobierze plik, gdy tylko pojawi się seeder.",
     "action.noPeers.altSearch": "albo spróbuj innego torrenta z większą liczbą seederów",
-    "action.noPeers.altSearchAlone": "Spróbuj innego torrenta z większą liczbą seedów",
+    "action.noPeers.altSearchAlone": "Spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.wait.title": "Teraz nie ma seederów. Pobierzemy torrent, gdy się pojawią",
     "action.noPeers.wait.pitch": {
-        "one": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dzień, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie.",
-        "few": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie.",
-        "many": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie.",
-        "other": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dnia, a gdy pobierze torrent, wyślemy Ci e-mail. W każdym płatnym planie."
+        "one": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dzień, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu.",
+        "few": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu.",
+        "many": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu.",
+        "other": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dnia, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu."
     },
     "action.noPeers.wait.use": {
         "one": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dzień, a gdy go pobierze, damy Ci znać.",
