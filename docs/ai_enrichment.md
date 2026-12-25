@@ -117,7 +117,7 @@ Result on the 1/256 sample, main → branch: 15,562 → 10,429 movie rows, 259 �
 
 Result on the 1/256 sample, main → branch: 15,562 → 10,357 movie rows, 259 → 175 files without a row, 16,330 → 3,457 rows sharing a mapped series' (season, episode). 184 resources change type. Three linked series packs leave series, all with garbage seasons on main: the motocross day, the mixed 6-file tokusatsu pack and the clip pack. 16 clip and course packs that main kept series through misread seasons still become films, +1,527 movie rows.
 
-Regression coverage: `services/enrich/title_match_test.go` (single word: `TestSingleWordQuery`, `TestSearchAllMappers_OriginalTitle`, `TestTMDBMap_SingleWordOriginalTitle`; a rejection cached with its id: `TestTMDBMap_RejectedMatchJudgedAgain`; a low-signal rejection stays a miss: `TestTMDBMap_LowSignalRejectionStaysMiss`); every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`); the cleanup listing: `TestListMetadataMatchesOriginalTitle` (`models/match_audit_test.go`).
+Regression coverage: `services/enrich/title_match_test.go` (single word: `TestSingleWordQuery`, `TestSearchAllMappers_OriginalTitle`, `TestTMDBMap_SingleWordOriginalTitle`; a rejection cached with its id: `TestTMDBMap_RejectedMatchJudgedAgain`; a low-signal rejection stays a miss: `TestTMDBMap_LowSignalRejectionStaysMiss`); every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`); the cleanup listing and detach: `TestListMetadataMatchesOriginalTitle`, `TestDetachOnlyTheJudgedLink` (`models/match_audit_test.go`).
 
 ### Repairing already-stored false positives
 
@@ -132,6 +132,8 @@ The code change stops *new* and *cache-hit* FPs but does not detach matches alre
 # a legit match elsewhere)
 ./server enrich cleanup-matches --apply
 ```
+
+Only the link that was judged goes: a row enriched again between the scan and the detach keeps the link it got meanwhile.
 
 In-cluster, mirror the metadata-only backfill pattern:
 
