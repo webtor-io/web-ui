@@ -100,13 +100,13 @@ func TestTitle(t *testing.T) {
 	}
 }
 
-// Asked about no title: the try that runs, whatever closes the offers, else what
-// an account may still do.
+// Asked about no title: how many may still be chosen, and once none may, the try
+// that runs, whatever closes the offers.
 func TestTitleOfNoneInParticular(t *testing.T) {
 	db := pgtest.Start(t)
 	s := newOpen(t, db)
 	const day = 24 * time.Hour
-	run, over := chosen("tt1", 10*time.Minute, day), chosen("tt1", 5*day, -time.Hour)
+	run, run3, over := chosen("tt1", 10*time.Minute, day), chosen("tt3", 10*time.Minute, day), chosen("tt1", 5*day, -time.Hour)
 	for _, c := range []struct {
 		name  string
 		guest bool
@@ -122,6 +122,9 @@ func TestTitleOfNoneInParticular(t *testing.T) {
 		{name: "running, no terms", d: noTerms, own: []models.Reward{run}, state: StateActive, title: "tt1"},
 		{name: "over", own: []models.Reward{over}, state: StateUsed},
 		{name: "one of two is over", d: titles(2), own: []models.Reward{over}, state: StateAvailable, left: 1},
+		// What a press on another title does: it spends the try that is left.
+		{name: "one of two is running", d: titles(2), own: []models.Reward{run}, state: StateAvailable, left: 1},
+		{name: "two of two, one running", d: titles(2), own: []models.Reward{over, run3}, state: StateActive, title: "tt3"},
 		{name: "on a plan", d: paid, own: []models.Reward{run}, state: StateNone},
 	} {
 		u := &auth.User{}

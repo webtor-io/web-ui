@@ -49,16 +49,17 @@ func (t *Title) Left() int {
 func (t *Title) ChangeMinutes() int { return int(TitleChange.Minutes()) }
 
 // Title is Status of a Stremio title and whether the latest try may still move
-// to it. contentID "" asks about none in particular: the answer is then the
-// latest try while it runs, whatever closes the offers.
+// to it. contentID "" asks about none in particular: with no try left the answer
+// is then the latest one while it runs, whatever closes the offers.
 func (s *Service) Title(ctx context.Context, u *auth.User, d *claims.Data, contentID string) (*Title, error) {
 	st, err := s.Status(ctx, u, d, KindStremio, Ref{ContentID: contentID})
 	if err != nil {
 		return nil, err
 	}
 	t, r := &Title{Status: st}, st.latest
-	// One that was ended early is over, however young it is.
-	if st.Reward != nil || r == nil || StateOf(r, time.Now()) != StateActive {
+	// A try that is left goes before what the latest one allows. One that was
+	// ended early is over, however young it is.
+	if st.State == StateAvailable || st.Reward != nil || r == nil || StateOf(r, time.Now()) != StateActive {
 		return t, nil
 	}
 	if contentID == "" {

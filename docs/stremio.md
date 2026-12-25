@@ -91,7 +91,7 @@ says what there is of a title to try ([below](#the-trial-title)):
 | `stremioTitle` (`reward.Helper`) | The panel |
 |---|---|
 | a try is left (`Left`) | how many movies or episodes, in words, and that the choice is made by pressing play in Stremio and may be changed for `ChangeMinutes` |
-| `active` | until when the chosen one is open; another release if it does not play |
+| `active`: none is left, the latest one runs | until when the chosen one is open; another release if it does not play |
 | `used` | that the try is over and a subscription is needed |
 | `nil`: on a plan, nothing is offered, the read failed, the next-steps control group | no panel, not a byte |
 

@@ -182,8 +182,10 @@ younger than `TitleChange`. `Days` and `Rate` are then that try's.
 | `used`, `none` | does not |
 
 A title whose own try is over is never moved to. With `contentID` `""` it answers for no
-title in particular: the account's latest try while it runs, whatever closes the offers,
-else what `Status` says of the zero `Ref`.
+title in particular: `available` while a try is left, for that is what a press on another
+title spends; then the account's latest try while it runs, whatever closes the offers;
+else what `Status` says of the zero `Ref`. So where the terms give more than one title,
+the site shows the end date of the last one alone.
 
 `ChooseTitle` is that press: `started`, `changed`, or `open` when the title is the
 account's already, or `ErrUnavailable`. A try that is left is spent before the latest one
