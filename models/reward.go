@@ -34,10 +34,11 @@ func CreateReward(ctx context.Context, db pg.DBI, r *Reward) error {
 	return errors.Wrap(err, "failed to create reward")
 }
 
-// GetUserRewards returns the user's rewards, the finished included, by kind.
+// GetUserRewards returns the user's rewards, the finished included, by kind,
+// oldest first.
 func GetUserRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]Reward, error) {
 	var rs []Reward
-	err := db.ModelContext(ctx, &rs).Where("user_id = ?", userID).Order("kind").Select()
+	err := db.ModelContext(ctx, &rs).Where("user_id = ?", userID).Order("kind", "started_at").Select()
 	return rs, errors.Wrap(err, "failed to get user rewards")
 }
 

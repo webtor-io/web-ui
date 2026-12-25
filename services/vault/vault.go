@@ -299,8 +299,8 @@ func (s *Vault) UpdateUserVPIfExists(ctx context.Context, user *auth.User) (*vau
 // IsPledgeFrozen is mildly expensive and used both for stats counting and
 // per-row badge rendering, so we compute it once and pass it on. FrozenFor
 // is the time left, from the same computation (the dashboard row says it).
-// Reward is the user's Vault reward when this is its pledge, running or over;
-// nil otherwise.
+// Reward is the user's Vault reward this is the pledge of, running or over; nil
+// without one.
 type EnrichedPledge struct {
 	Pledge    vaultModels.Pledge
 	IsFrozen  bool
@@ -309,7 +309,7 @@ type EnrichedPledge struct {
 }
 
 // UserStats represents user vault points statistics. The points leave out the
-// pledge a running Vault reward pays for; the counts of resources do not.
+// pledges running Vault rewards pay for; the counts of resources do not.
 type UserStats struct {
 	Total         *float64 // Total vault points (nil if unlimited)
 	Frozen        float64  // Points in frozen and funded pledges
@@ -347,11 +347,11 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to get user pledges")
 	}
-	rw, err := vaultReward(ctx, db, user.ID)
+	rewards, err := vaultRewards(ctx, db, user.ID)
 	if err != nil {
 		return nil, nil, err
 	}
-	free := rewardFunding(rw, time.Now())
+	free := rewardFunding(rewards, time.Now())
 
 	// Calculate statistics in application
 	stats := &UserStats{
@@ -368,14 +368,11 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 		frozenFor := s.FrozenFor(&pledge)
 		isFrozen := frozenFor > 0
 
-		ep := EnrichedPledge{Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor}
-		if rewardIsOn(rw, pledge.ResourceID) {
-			ep.Reward = rw
-		}
-		enriched = append(enriched, ep)
+		enriched = append(enriched, EnrichedPledge{
+			Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor, Reward: rewardOn(rewards, pledge.ResourceID)})
 
 		// The balance pays for this one.
-		paid := pledge.Funded && pledge.ResourceID != free
+		paid := pledge.Funded && !free[pledge.ResourceID]
 
 		// Frozen: sum of paid pledges that are frozen
 		if isFrozen && paid {
@@ -584,7 +581,7 @@ func (s *Vault) takeBackTransfer(ctx context.Context, db *pg.DB, resourceID stri
 var ErrInsufficientVP = errors.New("insufficient vault points")
 
 // requireVP refuses with ErrInsufficientVP when the user's available points
-// -- the total less the funded pledges, without the one a running reward pays
+// -- the total less the funded pledges, without those a running reward pays
 // for -- are under required; unlimited points (total NULL) cover anything. The
 // one place they are counted for a pledge: createUpload asks before the seal,
 // CreatePledge in its transaction, where FOR UPDATE holds the user's row until
@@ -601,14 +598,14 @@ func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float6
 	if err := db.ModelContext(ctx, &pledges).Where("user_id = ?", userID).Select(); err != nil {
 		return errors.Wrap(err, "failed to get user pledges")
 	}
-	rw, err := vaultReward(ctx, db, userID)
+	rewards, err := vaultRewards(ctx, db, userID)
 	if err != nil {
 		return err
 	}
-	free := rewardFunding(rw, time.Now())
+	free := rewardFunding(rewards, time.Now())
 	funded := float64(0)
 	for _, p := range pledges {
-		if p.Funded && p.ResourceID != free {
+		if p.Funded && !free[p.ResourceID] {
 			funded += p.Amount
 		}
 	}
@@ -1084,7 +1081,7 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 }
 
 // recalculatePledgeFunding recalculates which pledges should be funded based
-// on user's total points and reward (planFunding) and returns the resources
+// on user's total points and rewards (planFunding) and returns the resources
 // whose funding it changed.
 func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, total *float64) ([]string, error) {
 	// Get all user pledges ordered by creation time (ascending)
@@ -1092,11 +1089,11 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get user pledges")
 	}
-	rw, err := vaultReward(ctx, tx, user.ID)
+	rewards, err := vaultRewards(ctx, tx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	plan := planFunding(pledges, total, rewardFunding(rw, time.Now()))
+	plan := planFunding(pledges, total, rewardFunding(rewards, time.Now()))
 	var changed []string
 
 	// Process each pledge in order

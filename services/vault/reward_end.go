@@ -11,6 +11,7 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
@@ -26,18 +27,31 @@ type RewardEnd struct {
 	KeptUntil  time.Time
 }
 
-// LoadRewardEnd is what the end of the user's reward has to offer at now, nil
-// for nothing: promo has no trial to start or not the points for this copy, the
-// days are not over, the pledge or the copy is gone, or the copy is still paid
-// for, by that pledge until the next vault reap or by somebody else's (it has no
-// expired_at then).
+// LoadRewardEnd is what the end of the user's rewards has to offer at now: the
+// oldest one's that has something, nil for nothing.
 func LoadRewardEnd(ctx context.Context, db *pg.DB, userID uuid.UUID, promo *offer.Offer, expirePeriod time.Duration, now time.Time) (*RewardEnd, error) {
 	if !offer.StartsTrial(promo) {
 		return nil, nil
 	}
-	r, err := vaultReward(ctx, db, userID)
-	if err != nil || r == nil || r.ResourceID == nil || reward.StateOf(r, now) != reward.StateUsed {
+	rs, err := vaultRewards(ctx, db, userID)
+	if err != nil {
 		return nil, err
+	}
+	for i := range rs {
+		if e, err := rewardEnd(ctx, db, &rs[i], promo, expirePeriod, now); err != nil || e != nil {
+			return e, err
+		}
+	}
+	return nil, nil
+}
+
+// rewardEnd is what the end of r has to offer, nil for nothing: promo has not
+// the points for this copy, the days are not over, the pledge or the copy is
+// gone, or the copy is still paid for, by that pledge until the next vault reap
+// or by somebody else's (it has no expired_at then).
+func rewardEnd(ctx context.Context, db *pg.DB, r *models.Reward, promo *offer.Offer, expirePeriod time.Duration, now time.Time) (*RewardEnd, error) {
+	if r.ResourceID == nil || reward.StateOf(r, now) != reward.StateUsed {
+		return nil, nil
 	}
 	res, err := vaultModels.GetResource(ctx, db, *r.ResourceID)
 	if err != nil || res == nil || !res.Vaulted || res.ExpiredAt == nil {
@@ -51,7 +65,7 @@ func LoadRewardEnd(ctx context.Context, db *pg.DB, userID uuid.UUID, promo *offe
 	if promo.HasVault && points == 0 { // unlimited
 		points = math.Inf(1)
 	}
-	kept, err := RewardKeptByTrial(ctx, db, userID, points)
+	kept, err := RewardKeptByTrial(ctx, db, r.UserID, res.ResourceID, points)
 	if err != nil || !kept {
 		return nil, err
 	}

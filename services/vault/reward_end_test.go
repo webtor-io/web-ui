@@ -64,6 +64,19 @@ func TestLoadRewardEnd(t *testing.T) {
 	}
 	offered("over")
 
+	// An older one with nothing to offer does not hide it: one that still runs,
+	// and one that is over with no copy in the Vault.
+	if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days, started_at, ends_at)
+		SELECT user_id, kind, '` + privateHash + `', email_norm, days, started_at - interval '1 day', now() + interval '1 hour' FROM reward`); err != nil {
+		t.Fatal(err)
+	}
+	offered("beside one that runs")
+	e.endReward(t)
+	offered("beside one without a copy")
+	if _, err := e.db.Exec(`DELETE FROM reward WHERE resource_id = ?`, privateHash); err != nil {
+		t.Fatal(err)
+	}
+
 	for name, promo := range map[string]*offer.Offer{
 		"no catalog":           nil,
 		"no trial":             {Tier: "silver", HasVault: true, VaultPoints: 1},

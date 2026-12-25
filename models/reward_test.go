@@ -39,16 +39,24 @@ func TestCreateReward(t *testing.T) {
 		}
 	}
 
-	got, err := GetUserRewards(ctx, db, a)
-	if err != nil || len(got) != 2 {
-		t.Fatalf("rewards %+v, %v; want two", got, err)
+	before := &Reward{UserID: a, Kind: "vault", EmailNorm: "a@example.com", Days: 3, StartedAt: time.Now().Add(-time.Hour)}
+	if err := CreateReward(ctx, db, before); err != nil {
+		t.Fatal(err)
 	}
-	// The film's first: by kind.
+
+	got, err := GetUserRewards(ctx, db, a)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("rewards %+v, %v; want three", got, err)
+	}
+	// The film's first: by kind. Then the oldest.
 	if r := got[0]; r.RewardID != running.RewardID || r.ResourceID != nil || r.ContentID == nil || *r.ContentID != content ||
 		r.Days != 5 || r.Rate == nil || *r.Rate != rate || r.EndsAt == nil || !r.EndsAt.Equal(ends) || r.NxBucket != nil {
 		t.Errorf("running: %+v", r)
 	}
-	if r := got[1]; r.RewardID != pending.RewardID || r.Kind != "vault" || r.ResourceID == nil || *r.ResourceID != id || r.ContentID != nil ||
+	if got[1].RewardID != before.RewardID {
+		t.Errorf("second %+v, want the older of the kind", got[1])
+	}
+	if r := got[2]; r.RewardID != pending.RewardID || r.Kind != "vault" || r.ResourceID == nil || *r.ResourceID != id || r.ContentID != nil ||
 		r.Days != 3 || r.Rate != nil || r.EndsAt != nil || r.EmailNorm != "a@example.com" || r.NxBucket == nil || *r.NxBucket != 0 {
 		t.Errorf("pending: %+v", r)
 	}

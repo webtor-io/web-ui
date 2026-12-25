@@ -2,6 +2,7 @@ package vault
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -26,45 +27,47 @@ var ErrRewardStored = errors.New("the Vault has the copy already")
 // reward takes, or of unknown size.
 var ErrRewardTooBig = errors.New("torrent is larger than the reward takes")
 
-// vaultReward is the user's Vault reward, or nil. Its row holds whatever
-// REWARDS says: the switch closes the offers, not what is started.
-func vaultReward(ctx context.Context, db pg.DBI, userID uuid.UUID) (*models.Reward, error) {
+// vaultRewards are the user's Vault rewards, oldest first. Their rows hold
+// whatever REWARDS and the claims say: those close the offers, not what is
+// started.
+func vaultRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]models.Reward, error) {
 	rs, err := models.GetUserRewards(ctx, db, userID)
-	if err != nil {
-		return nil, err
-	}
-	for i := range rs {
-		if rs[i].Kind == string(reward.KindVault) {
-			return &rs[i], nil
+	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != string(reward.KindVault) }), err
+}
+
+// rewardOn is the one of rs taken for this resource, or nil. A banned one is no
+// longer known.
+func rewardOn(rs []models.Reward, resourceID string) *models.Reward {
+	for i, r := range rs {
+		if r.ResourceID != nil && *r.ResourceID == resourceID {
+			return &rs[i]
 		}
 	}
-	return nil, nil
+	return nil
 }
 
-// rewardIsOn: r was taken for this resource. A banned one is no longer known.
-func rewardIsOn(r *models.Reward, resourceID string) bool {
-	return r != nil && r.ResourceID != nil && *r.ResourceID == resourceID
-}
-
-// rewardFunding is the resource whose pledge r pays for now -- the copy is
-// still on its way, or the days run -- or "".
-func rewardFunding(r *models.Reward, now time.Time) string {
-	if r == nil || r.ResourceID == nil || r.EndsAt != nil && !r.EndsAt.After(now) {
-		return ""
+// rewardFunding is the resources whose pledges rs pay for now: the copy is
+// still on its way, or the days run.
+func rewardFunding(rs []models.Reward, now time.Time) map[string]bool {
+	free := map[string]bool{}
+	for i, r := range rs {
+		if r.ResourceID != nil && reward.StateOf(&rs[i], now) != reward.StateUsed {
+			free[*r.ResourceID] = true
+		}
 	}
-	return *r.ResourceID
+	return free
 }
 
-// planFunding says which of the pledges, given oldest first, are funded. The
-// one on free (rewardFunding) is, and takes no points. The others are while
-// total lasts: one that does not fit is skipped and the next tried. A nil total
-// is unlimited.
-func planFunding(pledges []vaultModels.Pledge, total *float64, free string) []bool {
+// planFunding says which of the pledges, given oldest first, are funded. Those
+// on free (rewardFunding) are, and take no points. The others are while total
+// lasts: one that does not fit is skipped and the next tried. A nil total is
+// unlimited.
+func planFunding(pledges []vaultModels.Pledge, total *float64, free map[string]bool) []bool {
 	plan := make([]bool, len(pledges))
 	var taken float64
 	for i, p := range pledges {
 		switch {
-		case p.ResourceID == free:
+		case free[p.ResourceID]:
 			plan[i] = true
 		case total == nil || taken+p.Amount <= *total:
 			plan[i] = true
@@ -74,20 +77,16 @@ func planFunding(pledges []vaultModels.Pledge, total *float64, free string) []bo
 	return plan
 }
 
-// RewardKeptByTrial: a trial with trialVP points would keep the copy of the
-// user's reward once the reward is over. False without a reward or its pledge.
-func RewardKeptByTrial(ctx context.Context, db pg.DBI, userID uuid.UUID, trialVP float64) (bool, error) {
-	r, err := vaultReward(ctx, db, userID)
-	if err != nil {
-		return false, err
-	}
+// RewardKeptByTrial: a trial with trialVP points would keep the user's free copy
+// of the resource once no reward pays for anything. False without its pledge.
+func RewardKeptByTrial(ctx context.Context, db pg.DBI, userID uuid.UUID, resourceID string, trialVP float64) (bool, error) {
 	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, userID)
 	if err != nil {
 		return false, err
 	}
-	plan := planFunding(pledges, &trialVP, "")
+	plan := planFunding(pledges, &trialVP, nil)
 	for i := range pledges {
-		if rewardIsOn(r, pledges[i].ResourceID) {
+		if pledges[i].ResourceID == resourceID {
 			return plan[i], nil
 		}
 	}
@@ -105,13 +104,13 @@ func RewardFits(requiredVP float64, maxGB int) bool {
 	return requiredVP > 0 && requiredVP <= float64(maxGB)
 }
 
-// RewardOffer is what st means for resource id: st itself when this is the
-// reward's own resource, in either arm, or when the free copy can be taken
-// here -- the treatment, a torrent, no pledge of the viewer's (own), no finished
-// copy (r, nil without a row), a known size within MaxGB; nil otherwise, and
-// for an account on a paid plan, whose state is none. A reward still running
-// whose pledge the user has removed is nil too: it is spent, and nothing is
-// kept until its date.
+// RewardOffer is what st, the status on resource id, means for a page: st itself
+// when a reward of the account's was taken here, in either arm, or when the free
+// copy can be taken here -- the treatment, a torrent, no pledge of the viewer's
+// (own), no finished copy (r, nil without a row), a known size within MaxGB; nil
+// otherwise, and for an account on a paid plan, whose state is none. A reward
+// still running whose pledge the user has removed is nil too: it is spent, and
+// nothing is kept until its date.
 func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vaultModels.Resource, requiredVP float64, arm string) *reward.Status {
 	if st == nil {
 		return nil
@@ -122,9 +121,9 @@ func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vault
 		show = arm != nextstep.ArmControl && own == nil && (r == nil || !r.Vaulted) &&
 			RewardTorrent(id) && RewardFits(requiredVP, st.MaxGB)
 	case reward.StatePending, reward.StateActive:
-		show = own != nil && rewardIsOn(st.Reward, id)
+		show = own != nil
 	case reward.StateUsed:
-		show = rewardIsOn(st.Reward, id)
+		show = st.Reward != nil
 	}
 	if !show {
 		return nil

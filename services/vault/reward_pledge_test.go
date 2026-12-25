@@ -675,10 +675,10 @@ func TestRewardTorrent(t *testing.T) {
 
 // What a page shows of the account's reward on a torrent.
 func TestRewardOffer(t *testing.T) {
-	id, other := publicHash, privateHash
+	const id = publicHash
 	const link = "a71016d62482fedcba9876543210fedcba987654"
-	on := func(state reward.State, id *string) *reward.Status {
-		return &reward.Status{State: state, MaxGB: 20, Reward: &models.Reward{ResourceID: id}}
+	on := func(state reward.State) *reward.Status {
+		return &reward.Status{State: state, MaxGB: 20, Reward: &models.Reward{}}
 	}
 	available := &reward.Status{State: reward.StateAvailable, MaxGB: 20}
 	mine := &vaultModels.Pledge{}
@@ -706,16 +706,15 @@ func TestRewardOffer(t *testing.T) {
 		{"control", available, id, nil, nil, 1, control, false},
 		{"not offered", &reward.Status{State: reward.StateNone, MaxGB: 20}, id, nil, nil, 1, treatment, false},
 		{"no status", nil, id, nil, nil, 1, treatment, false},
-		{"pending here", on(reward.StatePending, &id), id, mine, &vaultModels.Resource{Funded: true}, 1, treatment, true},
-		{"running here", on(reward.StateActive, &id), id, mine, copied, 1, treatment, true},
-		{"running here, control", on(reward.StateActive, &id), id, mine, copied, 1, control, true},
-		{"over here", on(reward.StateUsed, &id), id, mine, copied, 1, treatment, true},
-		{"pending here, its pledge gone", on(reward.StatePending, &id), id, nil, &vaultModels.Resource{}, 1, treatment, false},
-		{"running here, its pledge gone", on(reward.StateActive, &id), id, nil, copied, 1, treatment, false},
-		{"over here, its pledge gone", on(reward.StateUsed, &id), id, nil, nil, 1, treatment, true},
-		{"running elsewhere", on(reward.StateActive, &other), id, mine, copied, 1, treatment, false},
-		{"spent on a banned torrent", on(reward.StateUsed, nil), id, nil, nil, 1, treatment, false},
-		{"had here, on a paid plan now", on(reward.StateNone, &id), id, mine, copied, 1, treatment, false},
+		{"pending here", on(reward.StatePending), id, mine, &vaultModels.Resource{Funded: true}, 1, treatment, true},
+		{"running here", on(reward.StateActive), id, mine, copied, 1, treatment, true},
+		{"running here, control", on(reward.StateActive), id, mine, copied, 1, control, true},
+		{"over here", on(reward.StateUsed), id, mine, copied, 1, treatment, true},
+		{"pending here, its pledge gone", on(reward.StatePending), id, nil, &vaultModels.Resource{}, 1, treatment, false},
+		{"running here, its pledge gone", on(reward.StateActive), id, nil, copied, 1, treatment, false},
+		{"over here, its pledge gone", on(reward.StateUsed), id, nil, nil, 1, treatment, true},
+		{"no tries left", &reward.Status{State: reward.StateUsed, MaxGB: 20}, id, mine, copied, 1, treatment, false},
+		{"had here, on a paid plan now", on(reward.StateNone), id, mine, copied, 1, treatment, false},
 	} {
 		want := c.st
 		if !c.show {
