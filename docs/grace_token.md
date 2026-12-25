@@ -173,7 +173,7 @@ Issues grace tokens for free-tier users (anon + authenticated `role=free|nobody`
 Files:
 - `services/api/api.go` — `secret` field on `Api`; `Rules []Rule` field on the outgoing `Claims` struct
 - `services/api/grace.go` — `Rule`, `GraceClaims`, `NewGraceClaims` (the grace claims with the primary's `sessionID` and `domain`), `SignClaims` (signs an arbitrary `jwt.Claims` payload; used to mint the inner grace token)
-- `jobs/jobs.go` — three CLI flags (`GRACE_RULES_ENABLED`, `GRACE_DURATION_SEC`, `GRACE_RATE`) wired into `GraceSettings`
+- `jobs/jobs.go` — `GRACE_RULES_ENABLED` (`common.GraceRulesEnabledFlag`: the try of a film reads it too), `GRACE_DURATION_SEC` and `GRACE_RATE` wired into `GraceSettings`
 - `jobs/scripts/grace.go` — `GraceSettings`, `isFreeTier(c)`, `applyGraceRules(sc, hash, c)`: signs the inner grace token (bound to the viewer's session and domain) and sets `c.ApiClaims.Rules` BEFORE the export call, plus surfaces `GraceDurationSec`/`GraceFreeRateMbps` for the template/JS
 - `jobs/scripts/action.go`:
   - `StreamContent` — `GraceDurationSec`, `GraceFreeRateMbps` fields surfaced to template/JS

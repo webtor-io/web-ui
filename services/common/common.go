@@ -447,6 +447,11 @@ var (
 	MagnetLinksRequireSignIn = "magnet-links-require-sign-in"
 )
 
+// GraceRulesEnabledFlag answers "does a free viewer's stream start with a fast
+// window?" (GRACE_RULES_ENABLED, docs/grace_token.md). The stream jobs set the
+// window, and the try of a film (services/reward) is a window of the whole file.
+const GraceRulesEnabledFlag = "grace-rules-enabled"
+
 // LinksFlag answers "does the form pass an http(s) link to rest-api?" (LINKS).
 // rest-api decides whether it opens one (LINK_DOORS).
 const LinksFlag = "links"
@@ -662,6 +667,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Name:   DisableEmbedFlag,
 			Usage:  "disable embed",
 			EnvVar: "DISABLE_EMBED",
+		},
+		cli.BoolFlag{
+			Name:   GraceRulesEnabledFlag,
+			Usage:  "enable grace rules",
+			EnvVar: "GRACE_RULES_ENABLED",
 		},
 	)
 

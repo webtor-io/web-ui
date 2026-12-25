@@ -21,6 +21,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 )
@@ -46,7 +47,7 @@ const (
 )
 
 // Kinds are the kinds this build offers. A kind joins with its surface.
-var Kinds = []Kind{KindVault}
+var Kinds = []Kind{KindVault, KindFilm}
 
 // State is what a reward of a kind is for an account now, on a Ref.
 type State string
@@ -84,7 +85,7 @@ type Status struct {
 	Used      int            // tries this account and this address took
 	Days      int            // the reward's own when there is one, else the terms'
 	MaxGB     int            // the largest torrent; 0: none set, and the Vault then offers nothing
-	Rate      uint64         // Mbit/s, as Days; 0: the kind does not change the speed
+	Rate      uint64         // Mbit/s, as Days; 0: none set, and a film is then not offered
 	Reward    *models.Reward // the account's own on this Ref; nil otherwise
 }
 
@@ -93,7 +94,7 @@ var ErrUnavailable = errors.New("reward is not available")
 
 // Surfaces are the places that offer a reward: the closed set of the surface
 // property and log field.
-var Surfaces = []string{"modal", "no-peers"}
+var Surfaces = []string{"modal", "no-peers", "grace"}
 
 // SurfaceOf bounds a client-supplied surface: one of Surfaces as is, anything
 // else "other".
@@ -124,6 +125,10 @@ func New(c *cli.Context, pg *cs.PG, offers *offer.Service, vaultOn bool) *Servic
 		m := missing(c, pg, offers)
 		if k == KindVault && !vaultOn {
 			m = append(m, "no Vault")
+		}
+		// The whole film at full speed is that window, only longer.
+		if k == KindFilm && !c.Bool(common.GraceRulesEnabledFlag) {
+			m = append(m, "GRACE_RULES_ENABLED")
 		}
 		s.open[k] = len(m) == 0
 		if len(m) == 0 {
@@ -159,9 +164,10 @@ func missing(c *cli.Context, pg *cs.PG, offers *offer.Service) []string {
 }
 
 // offered: the gate is open, the account's tier has terms for the kind, and the
-// promo plan has a trial to go on with when the free days end.
+// promo plan has a trial to go on with when the free days end. Terms without a
+// speed give a film nothing.
 func (s *Service) offered(kind Kind, terms *proto.Trial) bool {
-	if !s.open[kind] || terms == nil {
+	if !s.open[kind] || terms == nil || kind == KindFilm && terms.GetRate() == 0 {
 		return false
 	}
 	// Read before the promo plan: a catalog that arrives in between is not

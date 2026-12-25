@@ -31,7 +31,6 @@ const (
 	warmupNoPeersTimeoutSecFlag     = "warmup-no-peers-timeout-sec"
 	warmupSlowPeersTimeoutSecFlag   = "warmup-slow-peers-timeout-sec"
 	warmupSeederProbeTimeoutSecFlag = "warmup-seeder-probe-timeout-sec"
-	graceRulesEnabledFlag           = "grace-rules-enabled"
 	graceDurationSecFlag            = "grace-duration-sec"
 	graceRateFlag                   = "grace-rate"
 )
@@ -61,11 +60,6 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Usage:  "warmup seeder fast-path probe budget (sec): time to wait for the first stats SSE event; if all head/tail pieces are already Complete on the pod, the full torrent warmup is skipped. 0 disables the probe.",
 			EnvVar: "WARMUP_SEEDER_PROBE_TIMEOUT_SEC",
 			Value:  3,
-		},
-		cli.BoolFlag{
-			Name:   graceRulesEnabledFlag,
-			Usage:  "enable grace rules",
-			EnvVar: "GRACE_RULES_ENABLED",
 		},
 		cli.IntFlag{
 			Name:   graceDurationSecFlag,
@@ -168,7 +162,7 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			VaultTryDays:          int(c.Duration(vault.VaultResourceTransferTimeoutPeriodFlag) / (24 * time.Hour)),
 		},
 		grace: scripts.GraceSettings{
-			Enabled:     c.Bool(graceRulesEnabledFlag),
+			Enabled:     c.Bool(common.GraceRulesEnabledFlag),
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
