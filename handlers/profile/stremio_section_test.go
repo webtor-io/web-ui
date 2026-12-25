@@ -96,6 +96,27 @@ func TestStremioBlockTokenLeadsWithDeepLink(t *testing.T) {
 	}
 }
 
+// The block without a word about a trial title, in both its states: what the
+// control group and an account on a plan see, byte for byte as it was before
+// there was one. The golden is not recorded again.
+func TestStremioBlockWithoutATrialIsUnchanged(t *testing.T) {
+	tmpl := newStremioRenderer(t)
+	var got strings.Builder
+	for _, lang := range []string{"en", "ru"} {
+		for _, token := range []string{"", "/s/abc/manifest.json"} {
+			got.WriteString("=== " + lang + ", addon URL: " + token + "\n" + renderStremio(t, tmpl, lang, token))
+		}
+	}
+	const golden = "testdata/stremio_block.golden.html"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.String() != string(want) {
+		t.Errorf("the block changed from %s:\n%s", golden, got.String())
+	}
+}
+
 // Both forms post on their own without JS too, so each carries the page's
 // CSRF token: without it the POST is a 400 (the async path adds a header).
 func TestStremioFormsCarryCSRF(t *testing.T) {

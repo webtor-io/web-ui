@@ -1,9 +1,14 @@
 package stremio
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/webtor-io/web-ui/services/auth"
 )
 
 func TestNewManifest(t *testing.T) {
@@ -186,5 +191,29 @@ func TestManifestDescriptionKeepsToTheFacts(t *testing.T) {
 	}
 	if !strings.Contains(d, "needs a paid webtor plan") {
 		t.Errorf("description should say that playing through Webtor needs a paid plan: %q", d)
+	}
+}
+
+// The manifest without a trial title to offer, without an addon token and with
+// one, byte for byte as Stremio has installed it. The golden is not recorded
+// again.
+func TestManifestIsUnchanged(t *testing.T) {
+	var got bytes.Buffer
+	for _, hasToken := range []bool{false, true} {
+		m, err := NewManifest("https://webtor.io", &auth.User{}, hasToken).GetManifest(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.NewEncoder(&got).Encode(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const golden = "testdata/manifest.golden.jsonl"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.String() != string(want) {
+		t.Errorf("the manifest changed from %s:\n%s", golden, got.String())
 	}
 }
