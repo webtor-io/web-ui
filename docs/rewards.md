@@ -261,6 +261,36 @@ the caches:
 Without a claims provider no such letter goes. The links carry
 `utm_campaign=reward-ending`.
 
+## The film reward
+
+One file of a torrent plays at the reward's own `rate` to its end, any number of
+times, until `ends_at`: `days` from the start, set at once, since there is nothing to
+fetch. How a stream gets that speed: `docs/grace_token.md`, "The window of one start".
+
+**Taking it.** `POST /stream-video/film`, form `resource-id` and `item-id`, is the only
+place that writes the row (`handlers/action/film.go`). Starting a stream never does:
+it reads the state. The page asks first and then starts the stream again, whatever the
+answer: that start shows what is true.
+
+| Answer, always without a body | When |
+|---|---|
+| 204 | the reward is started, one `reward started` in the log (`kind`, `surface` = `grace`, `user_id`). Or it already runs on this file: a double press, a second tab. Or the account is on a plan (`claims.Paid`, so also "no claims to read"): no row, its own speed is there |
+| 400 | an id that is not 40 lower-case hex digits, which no start would ever ask about. Or the CSRF check of every page's POST, with the current token in the answer |
+| 401 | a guest |
+| 404 | no Postgres |
+| 409 | not to be had: no tries left, the days on this file are over, no terms, the gate is closed |
+| 500 | the start failed; nothing is spent |
+
+The arm is not checked, as with `POST /vault/add`: only the treatment is offered it.
+
+**Spent once.** The row is written for the file it was asked for and never returned:
+another file of the same torrent is another try. Presses at once wait for the address
+(`Start`), and those that find the row there answer 204 without a second one, though
+the terms may give more tries.
+
+**The end.** After `ends_at` the next start of the file has the ordinary window. A
+stream started before it plays on until its token expires.
+
 ## Measuring
 
 Started, ended and converted are counted from the `reward` table, joined to

@@ -78,7 +78,7 @@ time never reaches its end, so every segment is fast, no popup comes up, and the
 page takes the player to be inside the window to the last frame.
 
 The start only reads the reward (`reward.Service.Status`, bounded by
-`vaultKeyTimeout`), it never begins one. It is read for a free viewer's
+`vaultKeyTimeout`), it never begins one: `POST /stream-video/film` does. It is read for a free viewer's
 `stream-video` while the window is on, one query for an account and none for a
 guest. In the control group a guest is not asked about, and of an account's reward
 only a running one counts. A read that failed is a Warn and the ordinary window.
