@@ -678,7 +678,12 @@ deleted has no event: a click there is a `trial shortlink` log line with
 | event | props | when |
 |---|---|---|
 | `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled |
-| `reward-offer-click` | the same | `modal`: its "Save a copy for free", which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
+| `reward-offer-click` | the same | `modal`: its button, which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
+| `donate-vault` | `surface` (`vault-window`, `vault-page`), `target` (`trial`, `donate`) | the plan button of the Save to Vault window and of an empty My Vault (`docs/offers.md`, "Surfaces"). Without `surface`, with `tier=free`: the upsell card of an empty My Vault as it was, of the control group and of a deployment without trials |
+
+The window's other buttons keep the events they had: `vault-store-confirmed`,
+`vault-cancelled`, `vault-pledge-*`; `vault-upgrade-clicked` is now a member's only
+outside the control group, on "Compare plans".
 
 Started, ended and converted rewards are not events: they are rows of the
 `reward` table (`docs/rewards.md`, "Measuring").
@@ -839,7 +844,7 @@ how a browser lands in a group and how the group travels into the data.
 group to the other. A person on two devices can be in different groups. What
 is offered follows the browser; what a reward state is follows the account. One
 link carries its offer along: the trial copy's `surface=no-peers` (`docs/vault.md`,
-"The free copy").
+"The framed window").
 A browser keeps its id, and so its bucket, for 30 days from the last save of its
 session, so compare who comes back within that window.
 

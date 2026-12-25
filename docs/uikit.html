@@ -3330,9 +3330,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
       <strong>No pink in a hint panel</strong>: no <code>btn-pink</code>, <code>btn-accent</code> or
       <code>btn-soft</code>, no pink icon or link. Solid pink buttons are for landings
       (<code>services/template/hint_panels_test.go</code>). A new panel joins that test. The next-steps control group keeps the old checklist, pink accents included. Not hint panels: the promo
-      banner and the sale strip, which sell and look like it, and the offer cards (&sect;29). The free copy in the Save to Vault modal
-      (<code>partials/vault/pledge-modal/reward.html</code>) has no panel of its own but the panel's cyan: a
-      <code>badge badge-sm</code> with its days and size, and <code>.btn.btn-soft-cyan</code>.
+      banner and the sale strip, which sell and look like it, and the offer cards (&sect;29).
     </div>
   </div>
 
@@ -3402,12 +3400,43 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
         <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Got it</button><form method="dialog"><button type="submit" class="btn btn-ghost border border-w-line">Try again</button></form></div>
       </div>
       </div>
+    <div class="uikit-label mt-6 mb-2">With the bar of the space it takes: there is room, and there is none</div>
+      <div class="flex flex-wrap items-start gap-4">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:510px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <div class="offer-card-text">
+            <p>We'll download the torrent and keep it with us. The files will open right away, even if the seeders disappear.</p>
+            <div class="mt-3 flex flex-wrap justify-between gap-x-3"><span class="text-base-content">Takes 34&nbsp;GB</span><span>181 of 250&nbsp;GB free</span></div>
+            <div class="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true"><span class="bg-w-muted" style="width:27%"></span><span class="bg-w-cyan" style="width:13%"></span></div>
+            <p class="mt-3 text-xs">Kept while your subscription is active. You can remove it after 24&nbsp;h to free the space.</p>
+          </div>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Fetch in the background and notify me</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Cancel</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:246px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <div class="offer-card-text">
+            <p>Not enough space: the torrent takes 34&nbsp;GB, and your Vault has 12&nbsp;of&nbsp;250&nbsp;GB free.</p>
+            <div class="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true"><span class="bg-w-muted" style="width:95%"></span></div>
+            <p class="mt-3"><a class="underline" href="#offer-card">Remove something from Vault</a> or get a larger plan: it holds 1000&nbsp;GB.</p>
+          </div>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>Fetch in the background and notify me</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-ghost border border-w-line offer-card-plan" href="#offer-card">Compare plans</a><button type="button" class="btn btn-ghost text-w-sub">Cancel</button></div>
+      </div>
+      </div>
+    <div class="uikit-label">The window: div.offer-card.modal-box.bg-w-surface.border.border-w-line.rounded-2xl.p-4.max-w-[34rem]. The bar: div.mt-2.flex.h-2.overflow-hidden.rounded-full.bg-white/10[aria-hidden] &gt; span.bg-w-muted (taken) + span.bg-w-cyan (this one), widths in percent; the words above it say the same</div>
     <div class="uikit-label">div.offer-card &gt; (div.offer-card-in &gt; svg + h3 + p.offer-card-text + (div.offer-card-act &gt; button.btn.btn-soft-cyan) + p.offer-card-hint) + (div.offer-card-foot &gt; a.btn.btn-soft-cyan.btn-line.btn-glint.offer-card-plan + button.btn.btn-ghost.text-w-sub + (form &gt; button.btn.btn-ghost.border.border-w-line))</div>
     <div class="uikit-note">
       <table class="w-full text-sm">
         <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card</code></td><td>the outer element. No box of its own: the place gives the border, the ground and the padding, and the width too (a block, a <code>.modal-box</code>; in <code>w-fit</code> or <code>inline-flex</code> it collapses to nothing)</td></tr>
         <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-in</code></td><td>the inner frame, from 26rem. Its children in order: <code>svg</code>, a title <code>h2</code>&ndash;<code>h4</code>, <code>-text</code>, <code>-act</code>, <code>-hint</code></td></tr>
-        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-text</code></td><td>the text: 14px, <code>w-sub</code></td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-text</code></td><td>the text: 14px, <code>w-sub</code>. A <code>&lt;div&gt;</code> when it is more than a paragraph</td></tr>
         <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-act</code></td><td>around the action button, or the <code>&lt;form&gt;</code> it is in: under the text and 44px high, from 36rem beside the title and 36px</td></tr>
         <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-hint</code></td><td>the small line: 12px</td></tr>
         <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-foot</code></td><td>the lower row of buttons, links and forms: on the right, 36px; under 26rem they share the row, 44px</td></tr>
@@ -3425,7 +3454,9 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
       <code>btn-circle</code>. An icon in a button is <code>size-4 shrink-0</code>.<br>
       <strong>About Vault</strong> the two buttons are shared (<code>partials/vault/cta.html</code>): <code>vault/start-label</code>, "Fetch in the
       background and notify me" and the bell, and <code>vault/plan-cta</code>, how much Vault the plan gives and its trial or price. The action that
-      cannot be taken here stays in its place, disabled; the text says why, and the plan button beside it is filled. Icons from
+      cannot be taken here stays in its place, disabled; the text says why, and the plan button beside it is filled. Used by the no-seeders
+      card (&sect;9.12), the Save to Vault window (<code>partials/vault/pledge-modal/card.html</code>) and an empty My Vault. A member's Vault is a
+      bar, in gigabytes, not a table of points. Icons from
       <code>partials/icons.html</code>: <code>clock</code> for waiting, <code>vault</code> for a copy, <code>bell</code> in the button.<br>
       <strong>No pink</strong>, and not the cyan ground of a hint panel (&sect;28): a new card joins
       <code>TestOfferCardsOneStyle</code> (<code>services/template/hint_panels_test.go</code>). The site's own

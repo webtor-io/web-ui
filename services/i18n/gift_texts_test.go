@@ -85,7 +85,7 @@ func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 // in advance ("s Silver" is wrong), so a noun stands between them. The texts
 // about a trial copy say "ty", as most of the site does.
 func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
-	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|ete|jte)(\P{L}|$)`)
+	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|[eě]te|[jr]te)(\P{L}|$)`)
 	for k, v := range localeFiles(t)["cs"] {
 		if bare.MatchString(v) {
 			t.Errorf("%s: %q", k, v)

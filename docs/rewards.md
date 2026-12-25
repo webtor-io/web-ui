@@ -175,14 +175,16 @@ what a page has to say to this account about this torrent, the first that holds:
 The pledge checks the copy and the size again under the resource's lock
 (`CreateRewardPledge`, `docs/vault.md`).
 
-**Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers
-it in place of the points form and posts `POST /vault/add` with `reward=1`. The
+**Taking it.** The Save to Vault modal (`docs/vault.md`, "The framed window") offers
+it with its terms and posts `POST /vault/add` with `reward=1`; where it cannot be taken
+the modal says which of the reasons above it is, and that a subscription is the way. The
 no-seeders card (`docs/warmup.md`, "Four no-peers reasons") posts the same itself, and
 the modal opens with the result. For a private torrent it opens the modal first, which
 says what the download does. A guest goes through the sign-in to
 `/<id>?pledge-form=true&surface=no-peers`, where the modal's form is sent for them
 (`docs/next_steps.md`, "Without an account"), not for a private torrent. By that link the
-modal keeps the offer in the control arm too, or says why there is none.
+modal is the treatment's in the control arm too. An empty `/vault` says the terms while a
+trial can be had, or that it is spent (`docs/vault.md`, "GET /vault").
 Its row on `/vault` says what the days are ("The trial copy's row" there), by
 `StateOf`.
 

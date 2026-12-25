@@ -531,7 +531,7 @@ func TestVaultModalForAMember(t *testing.T) {
 		keeps  = "Хранится, пока действует подписка."
 		freeze = "Убрать можно через 24" + nb + "ч, место освободится."
 		start  = `<span>Загрузить в фоне и оповестить</span>`
-		vault_ = `class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">Сохранить в Vault</button>`
+		stored = `class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">Сохранить в Vault</button>`
 	)
 	bar := func(used, takes string) string {
 		return `<span class="bg-w-muted" style="width:` + used + `%"></span><span class="bg-w-cyan" style="width:` + takes + `%"></span>`
@@ -549,9 +549,9 @@ func TestVaultModalForAMember(t *testing.T) {
 		"no room, the largest plan":   {[]string{remove + ", чтобы освободить место.", windowAct}, []string{"Сравнить", "побольше"}},
 		"no room anywhere":            {[]string{"торрент займёт 1100" + nb + "ГБ", windowAct}, []string{"Сравнить", "побольше", "Уберите"}},
 		"unlimited":                   {[]string{"Займёт 103" + nb + "ГБ", `/ru/vault/add"`, keeps}, []string{"свободно", "bg-w-muted", " disabled"}},
-		"an upload":                   {[]string{"Не все файлы загрузились до конца.", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), "После сохранения добавлять", vault_}, []string{"Скачаем торрент", freeze, start}},
+		"an upload":                   {[]string{"Не все файлы загрузились до конца.", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), "После сохранения добавлять", stored}, []string{"Скачаем торрент", freeze, start}},
 		"an upload, no room":          {[]string{"недостаточно Vault Points", "Займёт 34" + nb + "ГБ", bar("95", "0"), remove, `disabled>Сохранить в Vault</button>`}, []string{"Не хватает места", start}},
-		"a link":                      {[]string{"Копия в Vault: ", "Займёт 34" + nb + "ГБ", freeze, vault_}, []string{"Скачаем торрент", start}},
+		"a link":                      {[]string{"Копия в Vault: ", "Займёт 34" + nb + "ГБ", freeze, stored}, []string{"Скачаем торрент", start}},
 		"an empty upload":             {[]string{"сохранять нечего"}, []string{"/vault/add", "btn-soft-cyan"}},
 		"saved now":                   {[]string{"Файлы отправлены в Vault", freezeNote, "vault-pledge-confirmed", `querySelector("#pledge-button").reload()`}, []string{removeAsk}},
 		"saved":                       {[]string{"Это уже в Vault", removeAsk, "vault-pledge-confirmed"}, []string{freezeNote}},
@@ -567,6 +567,8 @@ func TestVaultModalForAMember(t *testing.T) {
 		out := face(t, tpl, "ru", name)
 		checkFace(t, name, out, c.has, append(c.hasNot, "btn-glint", "donate-vault", "/trial"))
 	}
+	// Points without a plan keep it all the same.
+	checkFace(t, "room, no plan", renderWindow(t, tpl, "ru", nextstep.ArmTreatment, freeViewer, &GetData{VaultPledgeAddForm: memberForm(181, 250, 34)}), []string{freeze, `/ru/vault/add"`}, []string{keeps, " disabled"})
 	// A deployment that sells nothing: no subscription to speak of.
 	checkFace(t, "unlimited, nothing on sale", face(t, modalWith(t, nil), "ru", "unlimited"), []string{freeze}, []string{keeps, "свободно", "bg-w-muted"})
 }
