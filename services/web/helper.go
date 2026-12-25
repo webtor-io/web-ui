@@ -554,7 +554,7 @@ func (s *Helper) Now() time.Time {
 	return time.Now()
 }
 
-// NewYear reports whether the home page wears its New Year look
+// NewYear reports whether the hero wears its New Year look
 // (views/index.html, "hero_snow").
 func (s *Helper) NewYear() bool {
 	return isNewYear(time.Now())
