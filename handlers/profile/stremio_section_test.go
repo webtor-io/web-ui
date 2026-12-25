@@ -235,7 +235,7 @@ func TestStremioTrialPanel(t *testing.T) {
 				}
 				// The first of the block's own: the form, or the script with the URL.
 				panel := rest[:regexp.MustCompile(`<form|<script`).FindStringIndex(rest)[0]]
-				m := regexp.MustCompile(`(?s)^\s*<div class="offer-card-in [^"]*border[^"]*">\s*<svg .*?</svg>\s*<h3>(.*?)</h3>\s*<p class="offer-card-text">([^<]*)</p>`).FindStringSubmatch(panel)
+				m := regexp.MustCompile(`(?s)^\s*<div class="offer-card-in [^"]*border[^"]*">\s*<svg .*?</svg>\s*<h3[^>]*>(.*?)</h3>\s*<p class="offer-card-text">([^<]*)</p>`).FindStringSubmatch(panel)
 				if m == nil {
 					t.Fatalf("%s: not an icon, a title and a text in a frame:\n%s", name, panel)
 				}
