@@ -2463,36 +2463,6 @@ input:-webkit-autofill:focus {
   .hero-ny .hero-dust-track i:nth-child(n) { animation: none; }
 }
 
-/* New Year, every page: a tree after the navbar logo, on its baseline, 9 x 13
-   cells of 2px. Its lights take turns: ::before is the other half lit, over
-   the tree. Part of the link's box, so the bar makes room for it. */
-.logo-ny {
-  position: relative;
-  padding-right: 25px;
-}
-.logo-ny::before,
-.logo-ny::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 11px;
-  width: 18px;
-  height: 26px;
-  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 9 13%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffc27a%22 d=%22M4 0h1v1h-1zM3 1h3v1h-3z%22/%3E%3Cpath fill=%22%234fbf97%22 d=%22M4 2h1v1h-1zM3 3h3v1h-3zM3 4h1v1h-1zM5 4h2v1h-2zM2 6h5v1h-5zM3 7h3v1h-3zM7 7h1v1h-1zM1 9h3v1h-3zM5 9h3v1h-3zM1 10h1v1h-1zM3 10h3v1h-3zM7 10h2v1h-2z%22/%3E%3Cpath fill=%22%23fff3e4%22 d=%22M2 4h1v1h-1zM1 7h1v1h-1zM0 10h1v1h-1z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M4 4h1v1h-1zM6 7h1v1h-1zM2 10h1v1h-1z%22/%3E%3Cpath fill=%22%232f8f70%22 d=%22M3 5h3v1h-3zM2 7h1v1h-1zM2 8h5v1h-5zM4 9h1v1h-1zM6 10h1v1h-1zM0 11h9v1h-9z%22/%3E%3Cpath fill=%22%23a8744f%22 d=%22M3 12h3v1h-3z%22/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-}
-.logo-ny::before {
-  z-index: 1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 9 13%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%232f8f70%22 d=%22M4 4h1v1h-1zM6 7h1v1h-1zM2 10h1v1h-1z%22/%3E%3Cpath fill=%22%23ffc27a%22 d=%22M2 7h1v1h-1zM4 9h1v1h-1zM6 10h1v1h-1z%22/%3E%3C/svg%3E");
-  animation: logo-ny-lights 2.8s step-end infinite;
-}
-@keyframes logo-ny-lights {
-  0%  { opacity: 1; }
-  50% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .logo-ny::before { animation: none; }
-}
-
 .upload-dashed {
   border: 2px dashed rgba(232, 67, 147, 0.3);
   transition: all 0.3s;
