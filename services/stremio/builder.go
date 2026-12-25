@@ -15,6 +15,7 @@ import (
 	"github.com/webtor-io/web-ui/services/common"
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
+	"github.com/webtor-io/web-ui/services/reward"
 	tn "github.com/webtor-io/web-ui/services/torznab"
 )
 
@@ -60,8 +61,12 @@ func NewBuilder(c *cli.Context, pg *cs.PG, cl *http.Client, rapi *api.Api, reque
 	}
 }
 
-func (s *Builder) BuildManifestService(u *auth.User, hasToken bool) (ManifestService, error) {
-	return NewManifest(s.domain, u, hasToken), nil
+// BuildManifestService: try is the offer of a title without a plan, "" when
+// there is none.
+func (s *Builder) BuildManifestService(u *auth.User, hasToken bool, try string) (ManifestService, error) {
+	m := NewManifest(s.domain, u, hasToken)
+	m.try = try
+	return m, nil
 }
 
 func (s *Builder) BuildCatalogService(u *auth.User) (CatalogService, error) {
@@ -152,7 +157,9 @@ func (s *Builder) BuildPollStreamsService(ctx context.Context, u *auth.User) (St
 	return NewDedupStream(cs), nil
 }
 
-func (s *Builder) BuildStreamsService(ctx context.Context, u *auth.User, lr *lr.LinkResolver, apiClaims *api.Claims, cla *claims.Data, token string) (StreamsService, error) {
+// BuildStreamsService: title is where the account stands with the title the list
+// is asked for, nil when that is not known.
+func (s *Builder) BuildStreamsService(ctx context.Context, u *auth.User, lr *lr.LinkResolver, apiClaims *api.Claims, cla *claims.Data, token string, title *reward.Title) (StreamsService, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, errors.New("database not initialized")
@@ -189,6 +196,7 @@ func (s *Builder) BuildStreamsService(ctx context.Context, u *auth.User, lr *lr.
 	ps := NewPreferredStream(ds, db, u, cla)
 	lfs := NewLangFilterStream(ps, db, u)
 	es := NewEnrichStream(lfs, lr, u, cla, s.domain, token, s.secret)
+	es.title = title
 
 	return es, nil
 }

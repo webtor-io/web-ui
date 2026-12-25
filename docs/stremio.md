@@ -43,9 +43,19 @@ has. "Paid" is spelled out because Free is a plan too in Webtor's own words
 and the third benefit) and llms.txt say the same; none of them names a
 streaming backend.
 
+**With a title to try** ([below](#the-trial-title)) one more sentence follows
+that one: "Try one movie or episode without a subscription.", the English
+`stremio.try.offer` with the count as a word and the full stop added here. It
+goes by what the tier's terms give (`Resources`), not by what this account has
+left: the card describes the addon, and its version does not go back once the
+try is spent. An account on a plan, an instance that offers nothing and a read
+that failed get the text without it. A manifest asked for without a token is
+answered as to a guest, so addon catalogues list the sentence too.
+
 `manifestVersion` goes up whenever the text changes (0.0.2 → 0.1.0 with this
-one): Stremio keeps the manifest it installed, and the version is what makes
-clients and catalogues refetch it. The `stremioAddonsConfig` signature is
+one; `manifestTryVersion`, 0.2.0, is of the text with the offer, and the two go
+up together): Stremio keeps the manifest it installed, and the version is what
+makes clients and catalogues refetch it. The `stremioAddonsConfig` signature is
 issued for the addon by its catalogue and was left as it is.
 
 ## Install flow (profile block)
@@ -100,8 +110,26 @@ Library + AddonComposite + TorznabComposite   // library, addons, indexers
   → DedupStream                 // dedupe by infohash (first wins)
   → PreferredStream             // keep only enabled resolutions …
   → LangFilterStream            // … and the preferred audio language
-  → EnrichStream                // attach the /resolve URL + ⚡ cache marker
+  → EnrichStream                // attach the /resolve URL + the label
 ```
+
+**The label** is the first line of a stream's name, and all a TV shows of who plays
+it, in a narrow column: short, and in English in every language
+(`EnrichStream.updateStreamName`).
+
+| Label | A press of play |
+|---|---|
+| `[RD]`, `[TB]` | plays from the account's own backend, which has the file |
+| `[WT]` | plays through Webtor, on a plan |
+| `[WT trial]` | plays through Webtor without a plan: the title is the one the account [tries](#the-trial-title), or a press makes it so |
+| `[P2P]` | nothing the account has serves it: [the clip](#the-paywall-clip) |
+
+`⚡` before the letters (`[⚡RD]`, `[⚡WT trial]`) is a file in the cache; such streams go
+first within their resolution, for a title on a trial as for a plan. The label asks what
+the press will ask: the handler reads `Title` for the id of the list, and
+`requiresPayment` of the availability check is whether that title does not play. A title
+that could not be read, or whose id is too long for the token, is labelled as without
+trials. `TestStreamListSaysWhatAPressGets` holds the two together.
 
 **Torznab indexers are a source, not a feature of their own.** They enter the
 pipeline as one more `StreamsService` and every layer below treats them like
@@ -545,7 +573,8 @@ through Webtor in any release for a few days. How many titles, for how long and 
 speed are the terms of its tier; what the states mean and what the days are:
 `docs/rewards.md`, "A title in Stremio". Here is how a press of play is one.
 
-There is no button: the title is chosen by the player's `GET` of a `/resolve` link. The
+There is no button, only the label `[WT trial]` in the list of streams: the title is
+chosen by the player's `GET` of a `/resolve` link. The
 link's token names the title in `cid`, the id the stream list was asked for (`tt…`, or
 `tt…:season:episode`; up to 128 bytes, a longer one is left out). A token minted before
 that has none and gets the clip: a new one comes with the next opening of the list.

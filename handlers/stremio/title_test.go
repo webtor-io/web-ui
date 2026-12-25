@@ -2,14 +2,18 @@ package stremio
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
@@ -22,13 +26,17 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
+	ci "github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/i18n"
+	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	co "github.com/webtor-io/web-ui/services/link_resolver/common"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
 	"github.com/webtor-io/web-ui/services/reward"
+	"github.com/webtor-io/web-ui/services/stremio"
 )
 
 const (
@@ -304,19 +312,25 @@ func (trialCatalog) Catalog(context.Context) (*payments.Catalog, error) {
 	}, nil
 }
 
-// openRewards is the real service with every kind on.
-func openRewards(t *testing.T, db *pg.DB) *reward.Service {
+// configured is an instance with every kind of reward on.
+func configured(t *testing.T) *cli.Context {
 	t.Helper()
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
 	for _, f := range reward.RegisterFlags(claims.RegisterClientFlags(auth.RegisterFlags(common.RegisterFlags(nil)))) {
 		f.Apply(fs)
 	}
-	if err := fs.Parse([]string{"--rewards", "--claims-provider-host=cp", "--override-user-email="}); err != nil {
+	if err := fs.Parse([]string{"--rewards", "--claims-provider-host=cp", "--override-user-email=", "--secret=" + testSecret}); err != nil {
 		t.Fatal(err)
 	}
+	return cli.NewContext(cli.NewApp(), fs, nil)
+}
+
+// openRewards is the real service with every kind on.
+func openRewards(t *testing.T, db *pg.DB) *reward.Service {
+	t.Helper()
 	offers := offer.New(trialCatalog{}, func(string, int, bool) string { return "https://checkout.example/" })
 	offers.Refresh(context.Background())
-	return reward.New(cli.NewContext(cli.NewApp(), fs, nil), pgtest.CS(t, db), offers, false)
+	return reward.New(configured(t), pgtest.CS(t, db), offers, false)
 }
 
 // An evening with the addon, on the real rewards: whenever Webtor's link goes
@@ -385,6 +399,124 @@ func TestResolveSpendsOneTry(t *testing.T) {
 		}
 		if got != c.want || on != c.on {
 			t.Errorf("%s: %q, rows on %q; want %q, on %q", c.name, got, on, c.want, c.on)
+		}
+	}
+}
+
+// A stream list and a press of what it shows, all but the addon and the link on
+// the real thing: a stream says "trial" exactly while a press of it gets Webtor's
+// link.
+func TestStreamListSaysWhatAPressGets(t *testing.T) {
+	db := pgtest.Start(t)
+	rewards := openRewards(t, db)
+	free := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_STREMIO, Resources: 1, Days: 3, Rate: new(uint64(50))})
+	u := &models.User{Email: "viewer@example.com"}
+	if _, err := db.QueryOne(pg.Scan(&u.UserID), `INSERT INTO "user" (email) VALUES (?) RETURNING user_id`, u.Email); err != nil {
+		t.Fatal(err)
+	}
+	addon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"streams":[{"name":"Addon\n1080p","infoHash":"` + testHash + `","fileIdx":3}]}`))
+	}))
+	defer addon.Close()
+	if err := models.CreateStremioAddonUrl(context.Background(), db, u.UserID, addon.URL+"/manifest.json", nil); err != nil {
+		t.Fatal(err)
+	}
+	c, pgc := configured(t), pgtest.CS(t, db)
+	h := &Handler{
+		b:      stremio.NewBuilder(c, pgc, addon.Client(), nil, nil, nil, nil),
+		lr:     lr.New(addon.Client(), pgc, nil, ci.New(c, pgc)),
+		titles: rewards,
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/stremio/stream/:type/*id", h.stream)
+	list := func(id string) (label, token string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/stremio/stream/series/"+id+".json", nil)
+		ctx := context.WithValue(req.Context(), auth.UserContext{}, u)
+		ctx = context.WithValue(ctx, claims.Context{}, free)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req.WithContext(ctx))
+		var got stremio.StreamsResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Streams) != 1 {
+			t.Fatalf("%s: %d %s, %v; want one stream", id, w.Code, w.Body, err)
+		}
+		label, _, _ = strings.Cut(got.Streams[0].Name, "\n")
+		return label, path.Base(got.Streams[0].Url)
+	}
+	clips := clipsIn(t, "en")
+	for _, s := range []struct {
+		name  string
+		later time.Duration // since the press before
+		title string
+		label string
+		want  string
+	}{
+		{name: "a try is left", title: "tt1:1:1", label: "[WT trial]", want: "webtor"},
+		{name: "chosen", title: "tt1:1:1", label: "[WT trial]", want: "webtor"},
+		{name: "the choice can change", later: 10 * time.Minute, title: "tt1:1:2", label: "[WT trial]", want: "webtor"},
+		{name: "and no more", later: 21 * time.Minute, title: "tt1:1:1", label: "[P2P]", want: "clip"},
+		{name: "the chosen one still", title: "tt1:1:2", label: "[WT trial]", want: "webtor"},
+		{name: "until its days end", later: 72 * time.Hour, title: "tt1:1:2", label: "[P2P]", want: "clip"},
+	} {
+		if _, err := db.Exec(`UPDATE reward SET started_at = started_at - ?0::interval, ends_at = ends_at - ?0::interval`, s.later.String()); err != nil {
+			t.Fatal(err)
+		}
+		label, token := list(s.title)
+		got := went(resolveWith(t, resolveCase{res: webtorLink(), promo: trialPlan, clips: clips, token: token, titles: rewards,
+			user: u, apiClaims: &api.Claims{Rate: "5M"}, userClaims: free}))
+		if label != s.label || got != s.want {
+			t.Errorf("%s: %q goes to %q, want %q to %q", s.name, label, got, s.label, s.want)
+		}
+	}
+}
+
+// The addon's card offers what the tier gives, whatever this account has left of
+// it, and is today's when nothing is offered here or that could not be read. Terms
+// alone are no offer: a closed gate answers "none" with them.
+func TestManifestSaysWhatTheTierGives(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ask := func(ts titles) string {
+		t.Helper()
+		h := &Handler{b: &stremio.Builder{}, titles: ts, tr: i18n.NewHelper(i18n.New(os.DirFS("../../locales")))}
+		r := gin.New()
+		r.GET("/stremio/manifest.json", h.manifest)
+		req := httptest.NewRequest(http.MethodGet, "/stremio/manifest.json", nil)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), auth.UserContext{}, &models.User{})))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status %d", w.Code)
+		}
+		return w.Body.String()
+	}
+	today := ask(nil)
+	gives := func(s reward.State, resources int) *fakeTitles {
+		f := inState(s)
+		f.title.Resources, f.title.Used = resources, min(resources, 1)
+		return f
+	}
+	failing := gives(reward.StateAvailable, 1)
+	failing.err = errors.New("database down")
+	for name, c := range map[string]struct {
+		titles *fakeTitles
+		want   string // "": today's manifest
+	}{
+		"available":        {gives(reward.StateAvailable, 2), "two\u00a0movies or episodes"},
+		"running":          {gives(reward.StateActive, 1), "one\u00a0movie or episode"},
+		"used":             {gives(reward.StateUsed, 1), "one\u00a0movie or episode"},
+		"the gate closed":  {gives(reward.StateNone, 1), ""},
+		"running, no more": {gives(reward.StateActive, 0), ""},
+		"not read":         {failing, ""},
+	} {
+		got := ask(c.titles)
+		if len(c.titles.asked) != 1 || c.titles.asked[0] != "" {
+			t.Errorf("%s: asked about %q, want about no title in particular", name, c.titles.asked)
+		}
+		if c.want == "" && got != today {
+			t.Errorf("%s: not today's manifest: %s", name, got)
+		}
+		if c.want != "" && (!strings.Contains(got, "Try "+c.want+" without a subscription.") || !strings.Contains(got, `"version":"0.2.0"`)) {
+			t.Errorf("%s: no offer of %q in %s", name, c.want, got)
 		}
 	}
 }

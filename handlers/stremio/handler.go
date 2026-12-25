@@ -20,6 +20,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	sv "github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/i18n"
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	co "github.com/webtor-io/web-ui/services/link_resolver/common"
 	"github.com/webtor-io/web-ui/services/metrics"
@@ -43,6 +44,7 @@ type Handler struct {
 	offers promoSource
 	clips  *paywallClips
 	titles titles
+	tr     *i18n.Helper
 }
 
 // resolver is what /resolve needs from the LinkResolver.
@@ -52,7 +54,7 @@ type resolver interface {
 	PickPrimaryFileIdx(ctx context.Context, apiClaims *api.Claims, hash string) (int, error)
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *stremio.Builder, pg *cs.PG, lr *lr.LinkResolver, offers *offer.Service, rewards *reward.Service) error {
+func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *stremio.Builder, pg *cs.PG, lr *lr.LinkResolver, offers *offer.Service, rewards *reward.Service, i18nSvc *i18n.Service) error {
 	clips, err := loadPaywallClips(paywallDir, c.String(sv.DomainFlag))
 	if err != nil {
 		return err
@@ -68,6 +70,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *strem
 		offers: offers,
 		clips:  clips,
 		titles: rewards,
+		tr:     i18n.NewHelper(i18nSvc),
 	}
 
 	gr := r.Group("/stremio")
@@ -120,7 +123,13 @@ func (s *Handler) regenerateUrl(c *gin.Context) {
 func (s *Handler) manifest(c *gin.Context) {
 	user := auth.GetUserFromContext(c)
 	hasToken := c.Query(sv.AccessTokenParamName) != ""
-	mas, err := s.b.BuildManifestService(user, hasToken)
+	// The card is about the addon, and in English alone: it says what the tier
+	// gives, whatever this account has left of it.
+	try := ""
+	if t := s.readTitle(c.Request.Context(), user, claims.GetFromContext(c), ""); t != nil && t.State != reward.StateNone && t.Resources > 0 {
+		try = s.tr.Tnw(i18n.DefaultLang, "stremio.try.offer", t.Resources)
+	}
+	mas, err := s.b.BuildManifestService(user, hasToken, try)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to build manifest service"))
 		return
@@ -172,7 +181,8 @@ func (s *Handler) stream(c *gin.Context) {
 	user := auth.GetUserFromContext(c)
 	apiClaims := api.GetClaimsFromContext(c)
 	cla := claims.GetFromContext(c)
-	sts, err := s.b.BuildStreamsService(c.Request.Context(), user, s.lr, apiClaims, cla, c.Query(sv.AccessTokenParamName))
+	title := s.readTitle(c.Request.Context(), user, cla, id)
+	sts, err := s.b.BuildStreamsService(c.Request.Context(), user, s.lr, apiClaims, cla, c.Query(sv.AccessTokenParamName), title)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to build streams service"))
 		return
@@ -301,15 +311,11 @@ func (s *Handler) resolve(c *gin.Context) {
 	var title *reward.Title
 	try := "" // for the log: where the account stands with the title
 	cid, _ := jwtClaims["cid"].(string)
-	if s.titles != nil && cid != "" {
-		t, err := s.titles.Title(c.Request.Context(), user, userClaims, cid)
-		if err != nil {
-			log.WithError(err).
-				WithField("hash", hash).
-				Warn("failed to read the trial title")
-		} else {
-			title, try = t, string(t.State)
-		}
+	if cid != "" {
+		title = s.readTitle(c.Request.Context(), user, userClaims, cid)
+	}
+	if title != nil {
+		try = string(title.State)
 	}
 	// Only a GET chooses a title: Stremio sends HEAD on its own, before the
 	// next episode. A link given to a HEAD without the choice written down

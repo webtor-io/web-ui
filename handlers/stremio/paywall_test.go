@@ -118,6 +118,7 @@ type resolveCase struct {
 
 	hash       string // "": testHash
 	cid        string
+	token      string // "": one of hash and cid
 	titles     titles
 	user       *models.User // nil: an account of its own
 	apiClaims  *api.Claims
@@ -140,14 +141,17 @@ func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	if method == "" {
 		method = http.MethodGet
 	}
-	hash, user := rc.hash, rc.user
+	hash, user, token := rc.hash, rc.user, rc.token
 	if hash == "" {
 		hash = testHash
+	}
+	if token == "" {
+		token = playbackToken(t, hash, rc.cid)
 	}
 	if user == nil {
 		user = &models.User{UserID: uuid.FromStringOrNil("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Email: "viewer@example.com"}
 	}
-	req := httptest.NewRequest(method, "/stremio/resolve/"+playbackToken(t, hash, rc.cid), nil)
+	req := httptest.NewRequest(method, "/stremio/resolve/"+token, nil)
 	ctx := context.WithValue(req.Context(), auth.UserContext{}, user)
 	ctx = context.WithValue(ctx, api.ClaimsContext{}, rc.apiClaims)
 	ctx = context.WithValue(ctx, claims.Context{}, rc.userClaims)

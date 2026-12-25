@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/i18n"
 )
 
 func TestNewManifest(t *testing.T) {
@@ -179,18 +181,56 @@ func TestManifest_CatalogIDConstant(t *testing.T) {
 // the addon card must not promise an instant start. Nor may it quote the
 // site's free cap: streams through Webtor's servers need a paid plan here.
 func TestManifestDescriptionKeepsToTheFacts(t *testing.T) {
-	m, err := NewManifest("https://webtor.io", nil, false).GetManifest(context.Background())
+	for _, try := range []string{"", offerOf(1), offerOf(2)} {
+		d := strings.ToLower(manifestWith(t, try).Description)
+		for _, banned := range []string{"instant", "no downloading", "just click and play", "mbit/s", "free plan"} {
+			if strings.Contains(d, banned) {
+				t.Errorf("description says %q: %q", banned, d)
+			}
+		}
+		if !strings.Contains(d, "needs a paid webtor plan") {
+			t.Errorf("description should say that playing through Webtor needs a paid plan: %q", d)
+		}
+	}
+}
+
+// offerOf is the offer of n titles as the handler gives it to the manifest.
+func offerOf(n int) string {
+	return i18n.NewHelper(i18n.New(os.DirFS("../../locales"))).Tnw("en", "stremio.try.offer", n)
+}
+
+func manifestWith(t *testing.T, try string) *ManifestResponse {
+	t.Helper()
+	ms, err := (&Builder{domain: "https://webtor.io"}).BuildManifestService(&auth.User{}, true, try)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := strings.ToLower(m.Description)
-	for _, banned := range []string{"instant", "no downloading", "just click and play", "mbit/s", "free plan"} {
-		if strings.Contains(d, banned) {
-			t.Errorf("description says %q: %q", banned, d)
-		}
+	m, err := ms.GetManifest(context.Background())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(d, "needs a paid webtor plan") {
-		t.Errorf("description should say that playing through Webtor needs a paid plan: %q", d)
+	return m
+}
+
+// An offer is one more sentence after today's text and another version, by which
+// Stremio takes the new text; nothing else of the manifest changes.
+func TestManifestOffersATry(t *testing.T) {
+	plain := manifestWith(t, "")
+	if plain.Version != "0.1.0" || plain.Description != manifestDescription {
+		t.Errorf("without an offer: %s %q", plain.Version, plain.Description)
+	}
+	for n, want := range map[int]string{
+		1: " Try one\u00a0movie or episode without a subscription.",
+		2: " Try two\u00a0movies or episodes without a subscription.",
+	} {
+		m := manifestWith(t, offerOf(n))
+		if m.Version != "0.2.0" || m.Description != manifestDescription+want {
+			t.Errorf("%d: %s %q, want 0.2.0 ending in %q", n, m.Version, m.Description, want)
+		}
+		m.Version, m.Description = plain.Version, plain.Description
+		if !reflect.DeepEqual(m, plain) {
+			t.Errorf("%d: more than the version and the text changed: %+v", n, m)
+		}
 	}
 }
 
