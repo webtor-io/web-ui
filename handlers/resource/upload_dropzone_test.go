@@ -38,7 +38,7 @@ func dropzoneCtx(t *testing.T, ctx *w.Context, enabled bool) string {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "gift/strips")
+	stubTemplates(t, tpl, "hero_backdrop", "hero_snow", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "gift/strips")
 	return execute(t, tpl, "main", ctx)
 }
 

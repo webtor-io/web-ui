@@ -2285,6 +2285,187 @@ input:-webkit-autofill:focus {
   .hero-dust .spark > b { display: none; }
 }
 
+/* ===== New Year hero =====
+   Home and tool pages two weeks around 1 January (web.Helper.NewYear puts .hero-ny
+   on the hero <section> and renders "hero_snow"): snow falls over the
+   backdrop, and the dust that drifts to the left carries toys. Waves, light
+   and type are the everyday ones.
+
+   Turns are discrete (steps): 30 degrees a tick for a toy, 45 for a flake, so
+   "+" and "x" take turns. All of them counter-clockwise. Falling and drifting
+   stay smooth: on a video site a jerky fall reads as lag.
+
+   The fall is animated on `translate`, never on `transform`: `rotate` is
+   applied outside `transform`, so a transform would be turned with the flake
+   and every tick would throw it across the hero. */
+.hero-snow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 866px;
+  overflow: hidden;
+  pointer-events: none;
+  /* in from under the navbar, out above the form; dimmed behind the text */
+  -webkit-mask-image:
+    linear-gradient(180deg, transparent 60px, #000 170px, #000 60%, transparent 92%),
+    linear-gradient(90deg, #000 calc(50% - 540px), rgba(0,0,0,.4) calc(50% - 360px), rgba(0,0,0,.4) calc(50% + 360px), #000 calc(50% + 540px));
+  mask-image:
+    linear-gradient(180deg, transparent 60px, #000 170px, #000 60%, transparent 92%),
+    linear-gradient(90deg, #000 calc(50% - 540px), rgba(0,0,0,.4) calc(50% - 360px), rgba(0,0,0,.4) calc(50% + 360px), #000 calc(50% + 540px));
+  mask-composite: intersect;
+}
+/* Far snow: one 540x420 tile of 3px squares, moved by exactly one tile. */
+.hero-snow::before {
+  content: "";
+  position: absolute;
+  inset: -420px -40px 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22540%22 height=%22420%22 fill=%22%23dfe6ff%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill-opacity=%220.3%22 d=%22M192 243h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.22%22 d=%22M90 315h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.34%22 d=%22M378 129h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.26%22 d=%22M81 63h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.2%22 d=%22M432 234h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.32%22 d=%22M57 180h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.24%22 d=%22M222 144h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.28%22 d=%22M174 30h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.18%22 d=%22M525 309h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.3%22 d=%22M327 336h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.22%22 d=%22M408 372h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.27%22 d=%22M498 162h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.33%22 d=%22M363 30h3v3h-3z%22/%3E%3Cpath fill-opacity=%220.2%22 d=%22M261 24h3v3h-3z%22/%3E%3C/svg%3E") 0 0 / 540px 420px;
+  animation:
+    hero-snow-far 38s linear infinite,
+    hero-snow-sway 17s ease-in-out infinite;
+  will-change: transform, translate;
+}
+.hero-snow i {
+  position: absolute;
+  left: var(--x);
+  top: -12px;
+  width: 9px;
+  height: 9px;
+  opacity: var(--o);
+  background:
+    linear-gradient(#eef2ff, #eef2ff) 50% / 9px 3px no-repeat,
+    linear-gradient(#eef2ff, #eef2ff) 50% / 3px 9px no-repeat;
+  animation:
+    hero-snow-fall var(--d) linear var(--t) infinite,
+    hero-snow-turn var(--r) steps(8) var(--t) infinite;
+}
+.hero-snow .dot {
+  width: 3px;
+  height: 3px;
+  background: #eef2ff;
+  animation: hero-snow-fall var(--d) linear var(--t) infinite;
+}
+@keyframes hero-snow-far {
+  to { transform: translate3d(0, 420px, 0); }
+}
+@keyframes hero-snow-sway {
+  0%, 100% { translate: -14px; }
+  50%      { translate: 14px; }
+}
+/* a flake fades in over a third of its fall: none appears at full strength */
+@keyframes hero-snow-fall {
+  0%, 11%   { opacity: 0; }
+  42%, 68%  { opacity: var(--o); }
+  92%, 100% { opacity: 0; }
+  to        { translate: var(--dx) 900px; }
+}
+@keyframes hero-snow-turn {
+  to { rotate: -360deg; }
+}
+
+/* Toys: the whole near dust and every second mid particle, --w x --h cells of
+   --px each. They ride the dust's own tracks; the bob gives way to the turn. */
+.hero-ny .dust-near { --px: 2px; }
+.hero-ny .dust-mid { --px: 1.5px; }
+.hero-ny .dust-near i,
+.hero-ny .dust-mid i:nth-child(2n) {
+  /* the band's last quarter is its fade: a toy there would lose its foot */
+  top: calc(6% + var(--y) * .74);
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  background: 0 0 / 100% 100% no-repeat;
+  box-shadow: none;
+  opacity: .8;
+  animation: hero-toy-turn calc(var(--d) * 2.4) steps(12) calc(var(--t) * 2.4) infinite;
+}
+.hero-ny .dust-mid i:nth-child(2n) { opacity: .5; }
+@keyframes hero-toy-turn {
+  to { rotate: -360deg; }
+}
+/* no twinkle: next to snow a white plus flashing up reads as a flake from
+   nowhere */
+.hero-ny .hero-dust .spark > b { display: none; }
+/* tree, gift, second gift, ball, cane, star, snowman */
+.hero-ny .dust-near i:nth-child(1),
+.hero-ny .dust-near i:nth-child(7),
+.hero-ny .dust-mid i:nth-child(8) {
+  --w: 11;
+  --h: 14;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 11 14%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffc27a%22 d=%22M5 0h1v1h-1zM4 1h3v1h-3zM3 7h1v1h-1zM7 10h1v1h-1z%22/%3E%3Cpath fill=%22%234fbf97%22 d=%22M5 2h1v1h-1zM4 3h3v1h-3zM3 4h2v1h-2zM6 4h2v1h-2zM3 6h5v1h-5zM2 7h1v1h-1zM4 7h3v1h-3zM8 7h1v1h-1zM2 9h7v1h-7zM1 10h2v1h-2zM4 10h3v1h-3zM8 10h2v1h-2z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M5 4h1v1h-1zM3 10h1v1h-1z%22/%3E%3Cpath fill=%22%232f8f70%22 d=%22M4 5h3v1h-3zM3 8h5v1h-5zM1 11h9v1h-9z%22/%3E%3Cpath fill=%22%23a79fff%22 d=%22M7 7h1v1h-1z%22/%3E%3Cpath fill=%22%23a8744f%22 d=%22M5 12h1v1h-1zM5 13h1v1h-1z%22/%3E%3C/svg%3E");
+}
+.hero-ny .dust-near i:nth-child(2),
+.hero-ny .dust-near i:nth-child(8),
+.hero-ny .dust-mid i:nth-child(14) {
+  --w: 11;
+  --h: 11;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 11 11%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffc27a%22 d=%22M2 0h2v1h-2zM7 0h2v1h-2zM1 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM2 2h7v1h-7zM5 3h1v1h-1zM5 4h1v1h-1zM5 5h1v1h-1zM5 6h1v1h-1zM5 7h1v1h-1zM5 8h1v1h-1zM5 9h1v1h-1zM5 10h1v1h-1z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M0 3h5v1h-5zM6 3h5v1h-5zM0 4h5v1h-5zM6 4h5v1h-5zM1 6h4v1h-4zM6 6h4v1h-4zM1 7h4v1h-4zM6 7h4v1h-4zM1 8h4v1h-4zM6 8h4v1h-4zM1 9h4v1h-4zM6 9h4v1h-4z%22/%3E%3Cpath fill=%22%23c93a80%22 d=%22M0 5h5v1h-5zM6 5h5v1h-5zM1 10h4v1h-4zM6 10h4v1h-4z%22/%3E%3C/svg%3E");
+}
+.hero-ny .dust-near i:nth-child(5),
+.hero-ny .dust-mid i:nth-child(6) {
+  --w: 11;
+  --h: 11;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 11 11%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23fff3e4%22 d=%22M2 0h2v1h-2zM7 0h2v1h-2zM1 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM2 2h7v1h-7zM5 3h1v1h-1zM5 4h1v1h-1zM5 5h1v1h-1zM5 6h1v1h-1zM5 7h1v1h-1zM5 8h1v1h-1zM5 9h1v1h-1zM5 10h1v1h-1z%22/%3E%3Cpath fill=%22%23a79fff%22 d=%22M0 3h5v1h-5zM6 3h5v1h-5zM0 4h5v1h-5zM6 4h5v1h-5zM1 6h4v1h-4zM6 6h4v1h-4zM1 7h4v1h-4zM6 7h4v1h-4zM1 8h4v1h-4zM6 8h4v1h-4zM1 9h4v1h-4zM6 9h4v1h-4z%22/%3E%3Cpath fill=%22%237a70e0%22 d=%22M0 5h5v1h-5zM6 5h5v1h-5zM1 10h4v1h-4zM6 10h4v1h-4z%22/%3E%3C/svg%3E");
+}
+.hero-ny .dust-near i:nth-child(3),
+.hero-ny .dust-mid i:nth-child(4) {
+  --w: 9;
+  --h: 10;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 9 10%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffc27a%22 d=%22M4 0h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM3 2h3v1h-3zM1 6h7v1h-7z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M2 3h5v1h-5zM1 4h1v1h-1zM3 4h5v1h-5zM1 5h1v1h-1zM3 5h5v1h-5zM1 7h7v1h-7zM1 8h6v1h-6zM2 9h2v1h-2z%22/%3E%3Cpath fill=%22%23fff3e4%22 d=%22M2 4h1v1h-1zM2 5h1v1h-1z%22/%3E%3Cpath fill=%22%23c93a80%22 d=%22M7 8h1v1h-1zM4 9h3v1h-3z%22/%3E%3C/svg%3E");
+}
+.hero-ny .dust-near i:nth-child(6),
+.hero-ny .dust-mid i:nth-child(10) {
+  --w: 6;
+  --h: 10;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 6 10%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23fff3e4%22 d=%22M1 0h1v1h-1zM4 0h1v1h-1zM0 2h2v1h-2zM4 2h2v1h-2zM4 4h2v1h-2zM4 6h2v1h-2zM4 8h2v1h-2z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M2 0h2v1h-2zM0 1h2v1h-2zM4 1h2v1h-2zM4 3h2v1h-2zM4 5h2v1h-2zM4 7h2v1h-2zM4 9h2v1h-2z%22/%3E%3C/svg%3E");
+}
+.hero-ny .dust-mid i:nth-child(2),
+.hero-ny .dust-mid i:nth-child(12) {
+  --w: 9;
+  --h: 9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 9 9%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffc27a%22 d=%22M4 0h1v1h-1zM4 1h1v1h-1zM3 2h3v1h-3zM0 3h9v1h-9zM1 4h3v1h-3zM5 4h3v1h-3zM2 5h5v1h-5zM2 6h5v1h-5zM1 7h3v1h-3zM5 7h3v1h-3zM1 8h1v1h-1zM7 8h1v1h-1z%22/%3E%3Cpath fill=%22%23fff3e4%22 d=%22M4 4h1v1h-1z%22/%3E%3C/svg%3E");
+}
+.hero-ny .dust-near i:nth-child(4) {
+  --w: 9;
+  --h: 12;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 9 12%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23a79fff%22 d=%22M2 0h5v1h-5zM2 1h5v1h-5z%22/%3E%3Cpath fill=%22%237a70e0%22 d=%22M1 2h7v1h-7z%22/%3E%3Cpath fill=%22%23fff3e4%22 d=%22M2 3h5v1h-5zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h2v1h-2zM5 5h2v1h-2zM1 7h4v1h-4zM6 7h2v1h-2zM0 8h4v1h-4zM5 8h4v1h-4zM0 9h9v1h-9zM0 10h4v1h-4zM5 10h4v1h-4zM1 11h7v1h-7z%22/%3E%3Cpath fill=%22%231a2235%22 d=%22M3 4h1v1h-1zM5 4h1v1h-1zM4 8h1v1h-1zM4 10h1v1h-1z%22/%3E%3Cpath fill=%22%23ffc27a%22 d=%22M4 5h1v1h-1z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M3 6h3v1h-3zM5 7h1v1h-1z%22/%3E%3C/svg%3E");
+}
+/* The headline's gradient line keeps its 3:1 with toys behind it: the band is
+   dimmer in the headline column, and on wide screens the dust fades there once
+   more, so toys pass behind the words. Below 1080px the column is the whole
+   viewport (see "Hero wave band"), so there the toys themselves are fainter:
+   a tool page's headline is one gradient line right on the band. */
+.hero-ny .hero-wave { --hero-col-k: .45; }
+@media (max-width: 1079px) {
+  .hero-ny .dust-near i { opacity: .32; }
+  .hero-ny .dust-mid i:nth-child(2n) { opacity: .24; }
+}
+@media (min-width: 1080px) {
+  .hero-ny .hero-dust {
+    -webkit-mask-image:
+      linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent),
+      linear-gradient(90deg, #000 calc(50% - 500px), rgba(0,0,0,.35) calc(50% - 370px), rgba(0,0,0,.35) calc(50% + 370px), #000 calc(50% + 500px));
+    mask-image:
+      linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent),
+      linear-gradient(90deg, #000 calc(50% - 500px), rgba(0,0,0,.35) calc(50% - 370px), rgba(0,0,0,.35) calc(50% + 370px), #000 calc(50% + 500px));
+    mask-composite: intersect;
+  }
+}
+@media (max-width: 640px) {
+  .hero-snow { height: 894px; }
+  .hero-snow i:nth-child(2n) { display: none; }
+  /* no room beside the headline: half the toys, and smaller */
+  .hero-ny .dust-near { --px: 1.5px; }
+  .hero-ny .dust-near i { opacity: .5; }
+  .hero-ny .dust-mid i:nth-child(2n) { opacity: .35; }
+  .hero-ny .dust-near i:nth-child(2n) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-snow::before,
+  .hero-snow i,
+  .hero-ny .hero-dust-track i:nth-child(n) { animation: none; }
+}
+
 .upload-dashed {
   border: 2px dashed rgba(232, 67, 147, 0.3);
   transition: all 0.3s;
