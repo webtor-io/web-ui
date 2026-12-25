@@ -170,6 +170,15 @@ func TestRequireVPLeavesTheRewardOut(t *testing.T) {
 	if err := requireVP(ctx, e.db, u.ID, 1); !errors.Is(err, ErrInsufficientVP) {
 		t.Errorf("over: %v, want %v", err, ErrInsufficientVP)
 	}
+
+	// A pledge made on points takes them, though the total is smaller by now.
+	if _, err := e.db.Exec(`DELETE FROM public.reward`); err != nil {
+		t.Fatal(err)
+	}
+	e.setTotal(t, u, 0.5)
+	if err := requireVP(ctx, e.db, u.ID, 0.5); !errors.Is(err, ErrInsufficientVP) {
+		t.Errorf("no trial's: %v, want %v", err, ErrInsufficientVP)
+	}
 }
 
 // The points a page shows leave out the pledges the rewards pay for, and each of

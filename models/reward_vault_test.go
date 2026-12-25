@@ -156,8 +156,9 @@ func TestDeleteVaultRewardsWithoutPledge(t *testing.T) {
 	if !sameUsers(got, want) {
 		t.Errorf("deleted %v, want those without a pledge: %v", got, want)
 	}
-	if rs, err := GetVaultRewardsOf(ctx, db, []string{"r"}); err != nil || len(rs) != 2 {
-		t.Errorf("left %+v, %v; want the first and the spent", rs, err)
+	var left []uuid.UUID
+	if _, err := db.Query(&left, `SELECT user_id FROM reward WHERE kind = ?`, RewardVault); err != nil || len(left) != 2 {
+		t.Errorf("left %v, %v; want the first and the spent", left, err)
 	}
 }
 
@@ -224,13 +225,23 @@ func sameUsers(a, b []uuid.UUID) bool {
 	return reflect.DeepEqual(set(a), set(b))
 }
 
+// Those with their own pledge: not when it is removed, nor when the torrent was
+// saved again on points.
 func TestGetVaultRewardsOf(t *testing.T) {
 	db := startTestPostgres(t)
 	ctx := context.Background()
 	past := time.Now().Add(-time.Hour)
-	a, b := vaultReward(t, db, RewardVault, "r1", nil), vaultReward(t, db, RewardVault, "r2", &past)
-	vaultReward(t, db, RewardVault, "r3", nil)
-	vaultReward(t, db, RewardFilm, "r1", nil)
+	execSQL(t, db, `INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp) VALUES ('r1', '', 1, 1), ('r2', '', 1, 1), ('r3', '', 1, 1)`)
+	pledged := func(kind RewardKind, id string, endsAt *time.Time) uuid.UUID {
+		u := vaultReward(t, db, kind, id, endsAt)
+		execSQL(t, db, `INSERT INTO vault.pledge (resource_id, user_id, amount, created_at) SELECT resource_id, user_id, 1, started_at FROM reward WHERE user_id = ?`, u)
+		return u
+	}
+	a, b := pledged(RewardVault, "r1", nil), pledged(RewardVault, "r2", &past)
+	pledged(RewardVault, "r3", nil)
+	pledged(RewardFilm, "r1", nil)
+	vaultReward(t, db, RewardVault, "r1", nil)
+	execSQL(t, db, `UPDATE vault.pledge SET created_at = created_at + interval '1 second' WHERE user_id = ?`, pledged(RewardVault, "r1", nil))
 
 	rs, err := GetVaultRewardsOf(ctx, db, []string{"r1", "r2", "nobody's"})
 	if err != nil {

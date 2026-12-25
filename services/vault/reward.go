@@ -102,10 +102,28 @@ func planFunding(pledges []vaultModels.Pledge, total *float64, rs []models.Rewar
 	return plan
 }
 
+// heldBy says which of the pledges, in the same order, total holds as they are:
+// one without funding takes no points and is not held.
+func heldBy(pledges []vaultModels.Pledge, total *float64, rs []models.Reward) []bool {
+	var funded []vaultModels.Pledge
+	for _, p := range pledges {
+		if p.Funded {
+			funded = append(funded, p)
+		}
+	}
+	plan, held := planFunding(funded, total, rs), make([]bool, len(pledges))
+	for i, p := range pledges {
+		if p.Funded {
+			held[i], plan = plan[0], plan[1:]
+		}
+	}
+	return held
+}
+
 // RewardStays: on the balance as it is (vault.user_vp; no row: 0) the account
-// keeps r's copy once its days are over. The copies still on trial at that
-// moment take nothing: they come after it in freeLast. False without a pledge on
-// its torrent.
+// keeps r's copy once its days are over, as settleRewardUser will decide it. The
+// copies still on trial at that moment take nothing: they come after it in
+// freeLast. False without a funded pledge on its torrent.
 func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error) {
 	if r.ResourceID == nil {
 		return false, nil
@@ -126,9 +144,9 @@ func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error)
 		vp = &vaultModels.UserVP{Total: new(float64)}
 	}
 	pledges = freeLast(pledges, rs)
-	for i, funded := range planFunding(pledges, vp.Total, nil) {
+	for i, held := range heldBy(pledges, vp.Total, nil) {
 		if pledges[i].ResourceID == *r.ResourceID {
-			return funded, nil
+			return held, nil
 		}
 	}
 	return false, nil
@@ -304,18 +322,16 @@ func (s *Vault) SettleRewards(ctx context.Context, known map[uuid.UUID]bool) (da
 	return dated, settled, nil
 }
 
-// settleRewardUser recalculates one account's pledges on its balance as it is
-// under the lock, not as it was when the account was chosen: a trial may have
-// raised it since. A trial copy's pledge that loses its funding here goes in the
-// same transaction. One that had lost it before stays: a plan paid for it, and
-// what a plan leaves behind is kept for the expire period.
+// settleRewardUser ends the account's trial copies that are past their days and
+// not held by its balance as it is under the lock, not as it was when the account
+// was chosen: a plan may have raised it since. The other pledges keep what they
+// have: no copy paid for makes room here for one that waits for points. A trial
+// copy that had lost its funding before stays: a plan paid for it, and what a
+// plan leaves behind is kept for the expire period.
 func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed []string, err error) {
 	err = s.pg.Get().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		vp, err := vaultModels.LockUserVP(ctx, tx, userID)
 		if err != nil {
-			return err
-		}
-		if changed, err = s.recalculatePledgeFunding(ctx, tx, &auth.User{ID: userID}, nil, vp.Total); err != nil {
 			return err
 		}
 		pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, userID)
@@ -326,14 +342,24 @@ func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed
 		if err != nil {
 			return err
 		}
-		for _, p := range pledges {
-			r := rewardOf(rs, &p)
-			if r == nil || reward.StateOf(r, time.Now()) != reward.StateUsed || !slices.Contains(changed, p.ResourceID) {
+		pledges = freeLast(pledges, rs)
+		for i, held := range heldBy(pledges, vp.Total, rs) {
+			p := &pledges[i]
+			r := rewardOf(rs, p)
+			if held || !p.Funded || r == nil {
 				continue
+			}
+			resource := &vaultModels.Resource{}
+			if err := tx.ModelContext(ctx, resource).Where("resource_id = ?", p.ResourceID).For("UPDATE").Select(); err != nil {
+				return errors.Wrap(err, "failed to lock resource")
+			}
+			if err := s.defundPledge(ctx, tx, p, resource); err != nil {
+				return errors.Wrap(err, "failed to defund pledge")
 			}
 			if err := vaultModels.EndFreeCopy(ctx, tx, userID, p.ResourceID, *r.EndsAt); err != nil {
 				return err
 			}
+			changed = append(changed, p.ResourceID)
 		}
 		return nil
 	})

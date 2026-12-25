@@ -381,8 +381,9 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 		enriched = append(enriched, EnrichedPledge{
 			Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor, Reward: trial})
 
-		// The balance pays for this one.
-		paid := pledge.Funded && !onTrial(rewards, &pledge)
+		// The balance pays for this one: not for a trial copy, nor for one past
+		// its days that is about to go.
+		paid := pledge.Funded && !onTrial(rewards, &pledge) && trial == nil
 
 		// Frozen: sum of paid pledges that are frozen
 		if isFrozen && paid {
@@ -592,7 +593,7 @@ var ErrInsufficientVP = errors.New("insufficient vault points")
 
 // requireVP refuses with ErrInsufficientVP when the user's available points
 // -- the total less the funded pledges, without those a running reward pays
-// for -- are under required; unlimited points (total NULL) cover anything. The
+// for and the finished trial copies the total does not hold -- are under required; unlimited points (total NULL) cover anything. The
 // one place they are counted for a pledge: createUpload asks before the seal,
 // CreatePledge in its transaction, where FOR UPDATE holds the user's row until
 // the commit (on a plain connection the lock ends with the query).
@@ -604,17 +605,19 @@ func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float6
 	if userVP.Total == nil {
 		return nil
 	}
-	var pledges []vaultModels.Pledge
-	if err := db.ModelContext(ctx, &pledges).Where("user_id = ?", userID).Select(); err != nil {
-		return errors.Wrap(err, "failed to get user pledges")
+	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, userID)
+	if err != nil {
+		return err
 	}
 	rewards, err := vaultRewards(ctx, db, userID)
 	if err != nil {
 		return err
 	}
 	funded := float64(0)
-	for _, p := range pledges {
-		if p.Funded && !onTrial(rewards, &p) {
+	pledges = freeLast(pledges, rewards)
+	for i, held := range heldBy(pledges, userVP.Total, rewards) {
+		p := &pledges[i]
+		if p.Funded && !onTrial(rewards, p) && (held || rewardOf(rewards, p) == nil) {
 			funded += p.Amount
 		}
 	}
@@ -1114,7 +1117,7 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 // on user's total points and rewards (planFunding) and returns the resources
 // whose funding it changed. A trial copy past its days that the balance before
 // did not hold either keeps its funding: what a plan never paid for is not kept
-// after it, SettleRewards ends it. nil, unlimited, held them all.
+// after it, SettleRewards ends it. nil, unlimited, held all that were funded.
 func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, before, total *float64) ([]string, error) {
 	// Get all user pledges ordered by creation time (ascending)
 	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, user.ID)
@@ -1126,7 +1129,7 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 		return nil, err
 	}
 	pledges = freeLast(pledges, rewards)
-	plan, held := planFunding(pledges, total, rewards), planFunding(pledges, before, rewards)
+	plan, held := planFunding(pledges, total, rewards), heldBy(pledges, before, rewards)
 	var changed []string
 
 	// Process each pledge in order

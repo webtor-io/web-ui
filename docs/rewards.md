@@ -203,14 +203,16 @@ torrent raises it. A trial the reward's own user starts meanwhile does not.
 **Funding.** While the reward runs, `ends_at` `NULL` or ahead, its pledge is
 funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
 `GetUserStats` leave it out (`onTrial`, `services/vault/reward.go`),
-whatever `REWARDS` says. Once it is over the pledge needs points. Several rewards of
+whatever `REWARDS` says. Once it is over the pledge needs points; one the balance
+does not hold is about to go and takes none (`heldBy`). Several rewards of
 an account run side by side, each paying for its own pledge.
 
 Points go to the ordinary pledges first, by age, and to those started as a reward
 after them, in the order their days end (`freeLast`): a trial never pushes out a copy
 the account pays for. `RewardStays` answers whether the balance as it is keeps the
 reward's copy once its days are over, by the same order; the letters and the row on
-`/vault` ask it.
+`/vault` ask it. Only funded pledges count there, as in the pass that ends the copy:
+an ordinary pledge that waits for points takes none.
 
 **The days** run from `vaulted_at`, as many as the row has: `ends_at` is set
 when `resource.vaulted` arrives, or by the next `vault reap`. A date once set
