@@ -1,0 +1,179 @@
+=== asked
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Remove Vault Pledge
+</h3>
+
+		<p class="pt-4 pb-2 text-sm text-w-sub">
+			Are you sure you want to remove your pledge for this torrent? This action cannot be undone.
+		</p>
+
+		<div class="modal-action justify-center">
+			<form action="/vault/remove" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+				<input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
+				<button type="submit" class="btn btn-soft" data-umami-event="vault-pledge-remove-confirmed">
+					Remove Pledge
+				</button>
+			</form>
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-pledge-remove-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== frozen
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Remove Vault Pledge
+</h3>
+
+		<div class="pt-1 pb-2">
+			
+
+
+
+	
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>This pledge is frozen for another 13 h 20 min. Every pledge stays frozen for 24 h after it is made. After that you can remove it here.</span>
+</p>
+
+
+
+		</div>
+
+		<div class="modal-action justify-center">
+			<form method="dialog">
+				<button class="btn btn-soft" data-umami-event="vault-pledge-frozen-acknowledged">Got it!</button>
+			</form>
+		</div>
+	
+
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== an upload
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Remove Vault Pledge
+</h3>
+
+		
+		<p class="pt-4 pb-2 text-sm text-w-sub">
+			Once saved, files can no longer be added or deleted. To get the VP back, delete them with “Delete all”.
+		</p>
+		<div class="modal-action justify-center">
+			<form method="dialog">
+				<button class="btn btn-soft">Got it!</button>
+			</form>
+		</div>
+	
+
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== removed
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Remove Vault Pledge
+</h3>
+
+	<p class="pt-4 pb-2 text-sm text-w-sub">
+		Your pledge has been successfully removed and your Vault Points have been returned to your account. The torrent may be removed from the Vault if it&#39;s no longer funded. You can always pledge your points again if needed.
+	</p>
+
+	<div class="modal-action justify-center">
+		<form method="dialog">
+			<button class="btn btn-soft" data-umami-event="vault-pledge-remove-success-confirmed">Got it!</button>
+		</form>
+	</div>
+	<script>
+		document.querySelector("#pledge-button").reload();
+	</script>
+	
+
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== refused
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Remove Vault Pledge
+</h3>
+
+		<p class="pt-4 pb-2 text-sm text-w-sub">
+			Unfortunately, your pledge could not be removed due to an error:
+		</p>
+		
+			<div class="progress-alert progress-alert-oneline closeable mb-4">
+				<pre>You don&#39;t have enough Vault Points to store this.</pre>
+			</div>
+		
+		<div class="modal-action justify-center">
+			<form method="dialog">
+				<button class="btn btn-soft" data-umami-event="vault-pledge-remove-error-confirmed">Ok</button>
+			</form>
+		</div>
+	
+
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+

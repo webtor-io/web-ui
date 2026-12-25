@@ -52,6 +52,10 @@ func TestNoPeersCardGolden(t *testing.T) {
 	offered := dead
 	offered.FreeCopy = &reward.Status{State: reward.StateAvailable}
 	slow := NoPeersData{Reason: "slow", Peers: 3, Seeders: 1, Leechers: 2, Bytes: "340 KiB", BytesRaw: 340 * 1024, ElapsedSec: 120}
+	timeout := NoPeersData{Reason: "timeout", Peers: 7, Seeders: 2, Leechers: 5, Bytes: "6.0 MiB", BytesRaw: 6 * 1024 * 1024, ElapsedSec: 180}
+	refused := NoPeersData{Reason: "refused", ElapsedSec: 60}
+	own := refused
+	own.Own = true
 	for _, c := range []struct {
 		name, arm, tier string
 		d               NoPeersData
@@ -61,7 +65,10 @@ func TestNoPeersCardGolden(t *testing.T) {
 		{"treatment_dead_free", nextstep.ArmTreatment, "free", dead},
 		{"treatment_dead_silver", nextstep.ArmTreatment, "silver", offered},
 		{"treatment_dead_silver_unread", nextstep.ArmTreatment, "silver", dead},
-		{"treatment_slow_free", nextstep.ArmTreatment, "free", slow},
+		{"control_slow_free", nextstep.ArmControl, "free", slow},
+		{"control_timeout_free", nextstep.ArmControl, "free", timeout},
+		{"control_refused_free", nextstep.ArmControl, "free", refused},
+		{"control_own_free", nextstep.ArmControl, "free", own},
 	} {
 		c.d.TierName = c.tier
 		golden := "testdata/no_peers_" + c.name + ".golden.html"

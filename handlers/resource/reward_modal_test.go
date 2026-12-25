@@ -333,3 +333,29 @@ func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 		t.Errorf("the modal changed from %s:\n%s", golden, b.String())
 	}
 }
+
+// The same for the control group's removal, in its five states.
+func TestVaultRemovalIsUnchanged(t *testing.T) {
+	tpl := vaultModal(t)
+	var b strings.Builder
+	for _, c := range []struct {
+		name string
+		f    *VaultPledgeRemoveForm
+	}{
+		{"asked", &VaultPledgeRemoveForm{ResourceID: intentHash, FreezePeriod: freezePeriod}},
+		{"frozen", &VaultPledgeRemoveForm{ResourceID: intentHash, FrozenFor: frozenLeft, FreezePeriod: freezePeriod}},
+		{"an upload", &VaultPledgeRemoveForm{ResourceID: pledgeUpload, FreezePeriod: freezePeriod}},
+		{"removed", &VaultPledgeRemoveForm{Status: "success", ResourceID: intentHash, FreezePeriod: freezePeriod}},
+		{"refused", &VaultPledgeRemoveForm{Status: "error", ErrKey: "vault.noPoints", ResourceID: intentHash, FreezePeriod: freezePeriod}},
+	} {
+		b.WriteString("=== " + c.name + "\n" + renderModal(t, tpl, "en", &GetData{VaultPledgeRemoveForm: c.f}))
+	}
+	const golden = "testdata/vault_removal.golden.html"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(want) {
+		t.Errorf("the removal changed from %s:\n%s", golden, b.String())
+	}
+}

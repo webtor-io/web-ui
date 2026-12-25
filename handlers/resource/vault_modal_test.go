@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/webtor-io/web-ui/services/nextstep"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -39,7 +40,7 @@ func renderModal(t *testing.T, tpl *template.Template, lang string, d *GetData) 
 	t.Helper()
 	var b bytes.Buffer
 	// The page's context, as get.html passes it: its data is the page's.
-	ctx := &w.Context{Lang: lang, Path: "/" + intentHash, CSRF: "tok", Data: d}
+	ctx := &w.Context{Lang: lang, Arm: nextstep.ArmControl, Path: "/" + intentHash, CSRF: "tok", Data: d}
 	if err := tpl.ExecuteTemplate(&b, "vault/pledge-modal", &w.CtxData{Ctx: ctx, Data: d}); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
