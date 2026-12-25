@@ -605,16 +605,11 @@ func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float6
 	if userVP.Total == nil {
 		return nil
 	}
-	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, userID)
-	if err != nil {
-		return err
-	}
-	rewards, err := vaultRewards(ctx, db, userID)
+	pledges, rewards, err := spendingOrder(ctx, db, userID)
 	if err != nil {
 		return err
 	}
 	funded := float64(0)
-	pledges = freeLast(pledges, rewards)
 	for i, held := range heldBy(pledges, userVP.Total, rewards) {
 		p := &pledges[i]
 		if p.Funded && !onTrial(rewards, p) && (held || rewardOf(rewards, p) == nil) {
@@ -1119,16 +1114,10 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 // did not hold either keeps its funding: what a plan never paid for is not kept
 // after it, SettleRewards ends it. nil, unlimited, held all that were funded.
 func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, before, total *float64) ([]string, error) {
-	// Get all user pledges ordered by creation time (ascending)
-	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, user.ID)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to get user pledges")
-	}
-	rewards, err := vaultRewards(ctx, tx, user.ID)
+	pledges, rewards, err := spendingOrder(ctx, tx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	pledges = freeLast(pledges, rewards)
 	plan, held := planFunding(pledges, total, rewards), heldBy(pledges, before, rewards)
 	var changed []string
 

@@ -83,6 +83,22 @@ func freeLast(pledges []vaultModels.Pledge, rs []models.Reward) []vaultModels.Pl
 	return append(paid, free...)
 }
 
+// spendingOrder reads the user's pledges, in the order points are spent
+// (freeLast), and Vault rewards. The rewards first: a removal or a ban does not
+// wait for the balance's lock, and a trial's pledge read before its reward went
+// would pass for an ordinary one and take the points of another copy.
+func spendingOrder(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]vaultModels.Pledge, []models.Reward, error) {
+	rs, err := vaultRewards(ctx, db, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return freeLast(pledges, rs), rs, nil
+}
+
 // planFunding says which of the pledges, given in the order points are spent,
 // are funded. Those one of rs pays for (onTrial) are, and take no points. The
 // others are while total lasts: one that does not fit is skipped and the next
@@ -128,11 +144,7 @@ func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error)
 	if r.ResourceID == nil {
 		return false, nil
 	}
-	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, r.UserID)
-	if err != nil {
-		return false, err
-	}
-	rs, err := vaultRewards(ctx, db, r.UserID)
+	pledges, _, err := spendingOrder(ctx, db, r.UserID)
 	if err != nil {
 		return false, err
 	}
@@ -143,7 +155,6 @@ func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error)
 	if vp == nil {
 		vp = &vaultModels.UserVP{Total: new(float64)}
 	}
-	pledges = freeLast(pledges, rs)
 	for i, held := range heldBy(pledges, vp.Total, nil) {
 		if pledges[i].ResourceID == *r.ResourceID {
 			return held, nil
@@ -334,15 +345,10 @@ func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed
 		if err != nil {
 			return err
 		}
-		pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, userID)
+		pledges, rs, err := spendingOrder(ctx, tx, userID)
 		if err != nil {
 			return err
 		}
-		rs, err := vaultRewards(ctx, tx, userID)
-		if err != nil {
-			return err
-		}
-		pledges = freeLast(pledges, rs)
 		for i, held := range heldBy(pledges, vp.Total, rs) {
 			p := &pledges[i]
 			r := rewardOf(rs, p)
@@ -350,7 +356,11 @@ func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed
 				continue
 			}
 			resource := &vaultModels.Resource{}
-			if err := tx.ModelContext(ctx, resource).Where("resource_id = ?", p.ResourceID).For("UPDATE").Select(); err != nil {
+			err := tx.ModelContext(ctx, resource).Where("resource_id = ?", p.ResourceID).For("UPDATE").Select()
+			if errors.Is(err, pg.ErrNoRows) {
+				continue // banned while this waited, its pledges with it
+			}
+			if err != nil {
 				return errors.Wrap(err, "failed to lock resource")
 			}
 			if err := s.defundPledge(ctx, tx, p, resource); err != nil {

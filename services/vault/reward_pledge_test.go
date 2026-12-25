@@ -788,6 +788,80 @@ func TestThePassLeavesACopyKeptOnAPlan(t *testing.T) {
 	e.wantNoPledge(t, "no room for the second", e.u, second)
 }
 
+// beforeQuery runs do once, before the n-th query to come.
+type beforeQuery struct {
+	n  int
+	do func()
+}
+
+func (b *beforeQuery) BeforeQuery(ctx context.Context, _ *pg.QueryEvent) (context.Context, error) {
+	if b.n--; b.n == 0 {
+		b.do()
+	}
+	return ctx, nil
+}
+
+func (b *beforeQuery) AfterQuery(context.Context, *pg.QueryEvent) error { return nil }
+
+// A trial removed by hand while the account's pledges and rewards are being read
+// is not taken for an ordinary pledge, which would come before the copy the
+// points hold.
+func TestATrialRemovedMeanwhileIsNoOrdinaryPledge(t *testing.T) {
+	e := newFreeEnv(t)
+	ctx := context.Background()
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	second, err := vaultModels.GetUserResourcePledge(ctx, e.db, e.u.ID, privateHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.db.AddQueryHook(&beforeQuery{n: 2, do: func() {
+		if back, err := e.s.RemovePledge(ctx, second); err != nil || !back {
+			t.Errorf("removed: the try is back %v, %v", back, err)
+		}
+	}})
+	pledges, rs, err := spendingOrder(ctx, e.db, e.u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pledges {
+		if rewardOf(rs, &p) == nil {
+			t.Errorf("the pledge on %s is no trial's", p.ResourceID)
+		}
+	}
+	e.wantNoPledge(t, "removed", e.u, privateHash)
+}
+
+// A torrent banned while the pass waits for its row costs the account's other
+// copies nothing: they end in the same pass.
+func TestSettleGoesOnWhenATorrentIsBannedMeanwhile(t *testing.T) {
+	e := newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, publicHash, 2*time.Hour) // the first of the two in the pass
+	e.endOf(t, privateHash, time.Hour)
+	tx, err := e.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Close() }()
+	if _, err := tx.Exec(`DELETE FROM vault.pledge WHERE resource_id = ?0; DELETE FROM vault.resource WHERE resource_id = ?0`, publicHash); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.settle(t, "one is banned", 0, 1)
+	}()
+	e.waitsForLock(t, "the pass")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	e.wantNoPledge(t, "one is banned", e.u, privateHash)
+	e.wantReaped(t, "one is banned", privateHash)
+}
+
 // The points of a plan smaller than a trial copy past its days are free at once,
 // before the pass takes the copy away.
 func TestATrialCopyAboutToGoTakesNoPoints(t *testing.T) {
