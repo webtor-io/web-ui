@@ -60,6 +60,8 @@ func intentFuncs(t *testing.T) template.FuncMap {
 	// Beside the point here, and the zero web.Helper has no asset map.
 	funcs["asset"] = func(string) template.HTML { return "" }
 	funcs["promoOffer"] = func() any { return nil }
+	funcs["hasPlans"] = func() bool { return false }
+	funcs["vaultCTA"] = offer.NewHelper(nil, nil).VaultCTA
 	funcs["displayTierName"] = offer.DisplayTierName
 	funcs["giftStrip"] = func(any) any { return nil }
 	return funcs

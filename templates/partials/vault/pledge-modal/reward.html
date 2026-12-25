@@ -1,39 +1,5 @@
-{{/* The account's free copy (docs/rewards.md), offered in place of the points
-     form: what it is, the button that takes it, then the terms. The window's
-     own events say modal; the hidden surface is where the viewer came from.
-     Cyan, as every hint panel (docs/uikit.html, 28). */}}
-{{ define "vault/pledge-modal/reward" }}{{ $l := .Ctx.Lang }}{{ $r := .Data.Reward }}
-<div class="pt-4" data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit">
-	<span class="badge badge-sm bg-w-cyan/10 border-w-cyan/30 text-w-cyan">{{ tn $l "vault.reward.days" $r.Days }} · {{ tp $l "vault.reward.upTo" "GB" $r.MaxGB }}</span>
-	<p class="mt-3 text-sm">{{ t $l "vault.reward.lead" }}</p>
-	{{ if .Data.Private }}
-		<p class="mt-3 text-sm text-w-sub">{{ t $l "vault.private.warning" }}</p>
-	{{ end }}
-	{{ with .Data.FreezePeriod }}
-		{{ template "vault/pledge-modal/freeze-note" (tp $l "vault.freezeNoticeShort" "Period" (duration $l .)) }}
-	{{ end }}
-	<form class="mt-6 text-center" action="{{ langPath $l "/vault/add" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
-		<input type="hidden" name="resource_id" value="{{ .Data.ResourceID }}" />
-		<input type="hidden" name="reward" value="1" />
-		<input type="hidden" name="surface" value="{{ .Data.RewardSurface }}" />
-		<input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
-		<button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal">{{ t $l "vault.reward.button" }}</button>
-	</form>
-	<p class="mt-2 text-center text-sm text-w-sub">{{ t $l "vault.reward.noCard" }}</p>
-	<p class="mt-4 text-[11px] leading-snug text-w-sub">
-		{{ tp $l "vault.reward.terms" "GB" $r.MaxGB "Keep" (tn $l "vault.reward.days" .Data.KeepDays) }}
-		{{ with promoOffer }}{{ tp $l "vault.reward.keepWith" "Tier" (displayTierName .Tier) }}{{ end }}
-		{{ t $l "vault.reward.back" }}
-	</p>
-	<form method="dialog" class="mt-4 text-center">
-		<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">{{ t $l "vault.cancel" }}</button>
-	</form>
-	{{ "private_refusal.js" | asset }}
-</div>
-{{ end }}
-
-{{/* The state of the viewer's own trial copy in the saved view
-     (add/success.html), called with the modal's context. */}}
+{{/* The state of the viewer's own trial copy in the saved view (docs/rewards.md),
+     called with the modal's context. */}}
 {{ define "vault/pledge-modal/reward-line" -}}
 <div class="pt-2 text-sm" data-vault-reward>{{ template "vault/reward-state" withContext .Ctx .Data.Reward }}{{ "private_refusal.js" | asset }}</div>
 {{- end }}

@@ -152,6 +152,33 @@ func TestTrialDays(t *testing.T) {
 // "Upgrade" is offered only toward a plan that downloads faster. In the live
 // catalog gold (100) is the fastest plan on sale; sparkling is unlimited but
 // has no price, so it does not count.
+func TestVaultAbove(t *testing.T) {
+	soldOut := prodCatalog()
+	soldOut.Prices[3].Available = new(false) // gold
+	unlimited := prodCatalog()
+	unlimited.Prices = append(unlimited.Prices, payments.Price{TierID: 6, TierName: "sparkling", PeriodDays: 30})
+	var none *Service
+	for _, c := range []struct {
+		name string
+		svc  *Service
+		vp   float64
+		want int64
+	}{
+		{"the smallest", loaded(prodCatalog(), nil), 49.9, 50},
+		{"exactly", loaded(prodCatalog(), nil), 50, 50},
+		{"the next one", loaded(prodCatalog(), nil), 50.1, 250},
+		{"larger than any", loaded(prodCatalog(), nil), 1000.1, 0},
+		{"not on sale", loaded(soldOut, nil), 251, 0},
+		{"an unlimited one is no number", loaded(unlimited, nil), 1001, 0},
+		{"no catalog", New(nil, nil), 1, 0},
+		{"no offers", none, 1, 0},
+	} {
+		if got := c.svc.VaultAbove(c.vp); got != c.want {
+			t.Errorf("%s: %d GB, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 func TestFasterOnSale(t *testing.T) {
 	unavailable := false
 	soldOut := prodCatalog()

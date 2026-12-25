@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	w "github.com/webtor-io/web-ui/services/web"
 )
@@ -28,7 +29,10 @@ func vaultModal(t *testing.T) *template.Template {
 		"../../templates/partials/vault/pledge-modal/remove.html",
 		"../../templates/partials/vault/pledge-modal/freeze-note.html",
 		"../../templates/partials/vault/pledge-modal/reward.html",
+		"../../templates/partials/vault/pledge-modal/card.html",
 		"../../templates/partials/vault/reward-state.html",
+		"../../templates/partials/vault/cta.html",
+		"../../templates/partials/icons.html",
 	)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -36,11 +40,18 @@ func vaultModal(t *testing.T) *template.Template {
 	return tpl
 }
 
+// renderModal is the control group's window.
 func renderModal(t *testing.T, tpl *template.Template, lang string, d *GetData) string {
+	t.Helper()
+	return renderWindow(t, tpl, lang, nextstep.ArmControl, nil, d)
+}
+
+// renderWindow is the window of a viewer with these claims, nil without any.
+func renderWindow(t *testing.T, tpl *template.Template, lang, arm string, c *claims.Data, d *GetData) string {
 	t.Helper()
 	var b bytes.Buffer
 	// The page's context, as get.html passes it: its data is the page's.
-	ctx := &w.Context{Lang: lang, Arm: nextstep.ArmControl, Path: "/" + intentHash, CSRF: "tok", Data: d}
+	ctx := &w.Context{Lang: lang, Arm: arm, Claims: c, Path: "/" + intentHash, CSRF: "tok", Data: d}
 	if err := tpl.ExecuteTemplate(&b, "vault/pledge-modal", &w.CtxData{Ctx: ctx, Data: d}); err != nil {
 		t.Fatalf("execute: %v", err)
 	}

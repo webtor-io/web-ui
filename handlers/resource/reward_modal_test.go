@@ -24,7 +24,10 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/payments"
 	"github.com/webtor-io/web-ui/services/reward"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 // openRewards is the reward service with everything it needs configured.
@@ -48,16 +51,29 @@ type rewardFormEnv struct {
 	pg   *cs.PG
 	exec func(q string, args ...any)
 	user func() uuid.UUID
+	// points is how much of a Vault the claims give an account from its next
+	// form on, nil for no limit; 0 when not set.
+	points map[uuid.UUID]*uint64
 }
 
-func newRewardFormEnv(t *testing.T, args ...string) *rewardFormEnv {
+func newRewardFormEnv(t *testing.T) *rewardFormEnv {
 	t.Helper()
 	db := pgtest.Start(t)
 	pg := pgtest.CS(t, db)
-	_, v := pledgeVault(t, pg, args...)
+	points := map[uuid.UUID]*uint64{}
+	provider := &claimstest.Fake{}
+	provider.Set(func(r *proto.GetRequest) *proto.GetResponse {
+		total, ok := points[uuid.FromStringOrNil(strings.TrimSuffix(r.GetEmail(), "@example.com"))]
+		if !ok {
+			total = new(uint64)
+		}
+		return &proto.GetResponse{Context: &proto.Context{Tier: &proto.Tier{}}, Claims: &proto.Claims{Vault: &proto.Vault{Points: total}}}
+	})
+	_, v := pledgeVault(t, pg, claimstest.Serve(t, provider, &cs.PG{}))
 	return &rewardFormEnv{
-		h:  &Handler{vault: v, rewards: openRewards(t, pg)},
-		pg: pg,
+		points: points,
+		h:      &Handler{vault: v, rewards: openRewards(t, pg)},
+		pg:     pg,
 		exec: func(q string, args ...any) {
 			t.Helper()
 			if _, err := db.Exec(q, args...); err != nil {
@@ -86,48 +102,76 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 const (
 	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 'vault', ?1, ?0::text, 3, ?2)`
 	noPeers    = "&surface=no-peers"
-	refused    = "vault.reward.unavailable"
 )
 
-// The free copy is offered in the treatment only; a control browser gets the
-// form it always had. One already taken is on its torrent's form in both.
+// The treatment is told what it can have here and how much space it takes; a
+// control browser gets the form it always had. A trial copy already taken is on
+// its torrent's form in both.
 func TestPledgeFormHidesTheRewardFromControl(t *testing.T) {
 	e := newRewardFormEnv(t)
 	u, id, other := e.user(), fmt.Sprintf("%040x", 0x6100), fmt.Sprintf("%040x", 0x6101)
-	check := func(arm, id string, want reward.State) {
+	check := func(arm, id string, want vault.Reason) {
 		t.Helper()
 		f := e.form(t, u, id, "", arm, 0)
-		var got reward.State
-		if f.Reward != nil {
-			got = f.Reward.State
-		}
-		if got != want || f.RewardRefused != "" || f.RewardSurface != "modal" || f.KeepDays != 7 {
-			t.Errorf("%s: reward %q, refused %q, surface %q, kept %d days; want reward %q", arm, got, f.RewardRefused, f.RewardSurface, f.KeepDays, want)
+		if f.Reason != want || f.RewardSurface != "modal" || (f.Space == nil) != (arm == nextstep.ArmControl) {
+			t.Errorf("%s: reason %q, surface %q, space %+v; want reason %q", arm, f.Reason, f.RewardSurface, f.Space, want)
 		}
 	}
-	check(nextstep.ArmTreatment, id, reward.StateAvailable)
+	check(nextstep.ArmTreatment, id, vault.ReasonTry)
 	check(nextstep.ArmControl, id, "")
 	e.exec(takeReward, u, id, nil)
 	e.exec(`INSERT INTO vault.resource (resource_id, required_vp, name) VALUES (?, 2, 'n')`, id)
 	e.exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, true)`, id, u)
-	check(nextstep.ArmTreatment, id, reward.StatePending)
-	check(nextstep.ArmControl, id, reward.StatePending)
-	check(nextstep.ArmTreatment, other, "")
+	check(nextstep.ArmTreatment, id, vault.ReasonOwn)
+	check(nextstep.ArmControl, id, vault.ReasonOwn)
+	check(nextstep.ArmTreatment, other, vault.ReasonUsed)
+	check(nextstep.ArmControl, other, "")
 }
 
-// How long the copy stays is said in whole days, and never as less than it is.
-func TestPledgeFormRoundsTheDaysUp(t *testing.T) {
-	e := newRewardFormEnv(t, "--vault-resource-expire-period=36h")
-	if f := e.form(t, e.user(), fmt.Sprintf("%040x", 0x6110), "", nextstep.ArmTreatment, 0); f.KeepDays != 2 {
-		t.Errorf("kept for 36 h: %d days, want 2", f.KeepDays)
+// The saved view of a trial copy says its date as long as the copy goes on it:
+// in the hour between the end and the deletion, and on a plan whose points are
+// taken. A copy the points keep is a pledge like any other.
+func TestPledgeFormSaysATrialCopyThatGoes(t *testing.T) {
+	e := newRewardFormEnv(t)
+	const pledged = `INSERT INTO vault.pledge (resource_id, user_id, amount, funded, created_at) VALUES (?, ?, 2, true, now() - interval '2 hours')`
+	for n, c := range []struct {
+		name  string
+		tier  uint32
+		total *uint64
+		ends  time.Duration
+		want  vault.Reason
+		state reward.State
+	}{
+		{"on", 0, new(uint64), time.Hour, vault.ReasonOwn, reward.StateActive},
+		{"over, not deleted yet", 0, new(uint64), -time.Minute, vault.ReasonOwn, reward.StateUsed},
+		{"on a plan without the points", 2, new(uint64(1)), time.Hour, vault.ReasonOwn, reward.StateActive},
+		{"on a plan that keeps it", 2, nil, time.Hour, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, id := e.user(), fmt.Sprintf("%040x", 0x6180+n)
+			e.exec(`INSERT INTO vault.resource (resource_id, required_vp, funded, vaulted, name) VALUES (?, 2, true, true, 'n')`, id)
+			e.exec(pledged, id, u)
+			e.exec(takeReward, u, id, time.Now().Add(c.ends))
+			e.points[u] = c.total
+			f := e.form(t, u, id, "", nextstep.ArmTreatment, c.tier)
+			var state reward.State
+			if f.Reward != nil {
+				state = f.Reward.State
+			}
+			if f.Reason != c.want || state != c.state || !f.Funded {
+				t.Errorf("reason %q, state %q, funded %v; want %q, %q", f.Reason, state, f.Funded, c.want, c.state)
+			}
+		})
 	}
 }
 
-// surface=no-peers is written only by an offer of the free copy, and the arm is
+// surface=no-peers is written only by an offer of the trial copy, and the arm is
 // a browser's: such a link opened in another browser still gets the offer, or
-// is told why there is none. An account on a plan gets its ordinary form.
+// is told why there is none, in the window of the offer. An account on a plan
+// gets the same window about its own space.
 func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 	e := newRewardFormEnv(t)
+	tpl := rewardModal(t)
 	other := fmt.Sprintf("%040x", 0x62ff)
 	spent := func(u uuid.UUID, _ string) { e.exec(takeReward, u, other, time.Now().Add(time.Hour)) }
 	removed := func(u uuid.UUID, id string) {
@@ -141,31 +185,31 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 		name, query string
 		tier        uint32
 		set         func(u uuid.UUID, id string)
-		state       reward.State
-		refused     string
+		reason      vault.Reason
 		surface     string
 	}{
-		{name: "offered", query: noPeers, state: reward.StateAvailable, surface: "no-peers"},
+		{name: "offered", query: noPeers, reason: vault.ReasonTry, surface: "no-peers"},
 		{name: "no surface", surface: "modal"},
 		{name: "an unknown surface", query: "&surface=x", surface: "other"},
-		{name: "spent", query: noPeers, set: spent, refused: refused, surface: "no-peers"},
+		{name: "spent", query: noPeers, set: spent, reason: vault.ReasonUsed, surface: "no-peers"},
 		{name: "spent, no surface", set: spent, surface: "modal"},
 		{name: "over here", query: noPeers, set: func(u uuid.UUID, id string) { e.exec(takeReward, u, id, time.Now().Add(-time.Hour)) },
-			refused: refused, surface: "no-peers"},
+			reason: vault.ReasonUsed, surface: "no-peers"},
 		// The pledge removed while the days run: nothing is kept until their end.
-		{name: "removed here", query: noPeers, set: removed, refused: refused, surface: "no-peers"},
+		{name: "removed here", query: noPeers, set: removed, reason: vault.ReasonUsed, surface: "no-peers"},
 		{name: "removed here, no surface", set: removed, surface: "modal"},
-		{name: "too big", query: noPeers, set: big, refused: "vault.reward.tooBig", surface: "no-peers"},
-		{name: "too big, and spent", query: noPeers, set: func(u uuid.UUID, id string) { spent(u, id); big(u, id) }, refused: refused, surface: "no-peers"},
+		{name: "too big", query: noPeers, set: big, reason: vault.ReasonTooBig, surface: "no-peers"},
+		{name: "too big, and spent", query: noPeers, set: func(u uuid.UUID, id string) { spent(u, id); big(u, id) }, reason: vault.ReasonUsed, surface: "no-peers"},
 		{name: "somebody else's copy", query: noPeers, set: func(_ uuid.UUID, id string) {
 			e.exec(`INSERT INTO vault.resource (resource_id, required_vp, vaulted, name) VALUES (?, 2, true, 'n')`, id)
-		}, refused: refused, surface: "no-peers"},
+		}, reason: vault.ReasonPlan, surface: "no-peers"},
 		{name: "a pledge of one's own", query: noPeers, set: func(u uuid.UUID, id string) {
 			e.exec(`INSERT INTO vault.resource (resource_id, required_vp, name) VALUES (?, 2, 'n')`, id)
 			e.exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, false)`, id, u)
-		}, refused: refused, surface: "no-peers"},
+		}, reason: vault.ReasonPlan, surface: "no-peers"},
 		{name: "on a plan", query: noPeers, tier: 2, surface: "no-peers"},
-		// Last: the read fails from here on, and the form is the ordinary one.
+		// Last: the read fails from here on, and the subscription is the way
+		// that holds for sure.
 		{name: "not read", set: func(uuid.UUID, string) {
 			gone := pgtest.CS(t, e.pg.Get()) // the reward service's own pool
 			if err := gone.Get().Close(); err != nil {
@@ -173,7 +217,7 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 			}
 			e.h.rewards = openRewards(t, gone)
 		}, surface: "modal"},
-		{name: "not read, promised", query: noPeers, refused: refused, surface: "no-peers"},
+		{name: "not read, promised", query: noPeers, reason: vault.ReasonPlan, surface: "no-peers"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			u, id := e.user(), fmt.Sprintf("%040x", 0x6200+n)
@@ -181,76 +225,378 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 				c.set(u, id)
 			}
 			f := e.form(t, u, id, c.query, nextstep.ArmControl, c.tier)
-			var state reward.State
-			if f.Reward != nil {
-				state = f.Reward.State
+			if f.Reason != c.reason || f.RewardSurface != c.surface {
+				t.Errorf("reason %q, surface %q; want %q, %q", f.Reason, f.RewardSurface, c.reason, c.surface)
 			}
-			if state != c.state || f.RewardRefused != c.refused || f.RewardSurface != c.surface {
-				t.Errorf("reward %q, refused %q, surface %q; want %q, %q, %q", state, f.RewardRefused, f.RewardSurface, c.state, c.refused, c.surface)
+			promised := c.surface == "no-peers"
+			if out := renderModal(t, tpl, "en", &GetData{VaultPledgeAddForm: f}); (f.Space != nil) != promised || strings.Contains(out, "offer-card-in") != promised {
+				t.Errorf("in the offer's window: want %v:\n%s", promised, out)
 			}
 		})
 	}
 }
 
-// rewardModal is vaultModal with the catalog's promo plan and the scripts by
-// name.
+// A start of the trial copy that was refused, in another tab or over the size:
+// the window that says why and sells the plan is the answer, not an error. Any
+// other refusal is one, and so is every one in the control group.
+func TestVaultModalAfterARefusal(t *testing.T) {
+	e := newRewardFormEnv(t)
+	u, id := e.user(), fmt.Sprintf("%040x", 0x6300)
+	const after = "&from=/vault/add&status=error&err="
+	for _, c := range []struct {
+		name, arm, query string
+		tier             uint32
+		spent            bool
+		status           string
+	}{
+		{"can still be taken", nextstep.ArmTreatment, after + "vault.reward.unavailable", 0, false, "error"},
+		{"spent", nextstep.ArmTreatment, after + "vault.reward.unavailable", 0, true, ""},
+		{"spent, over the size", nextstep.ArmTreatment, after + "vault.reward.tooBig", 0, true, ""},
+		{"another reason", nextstep.ArmTreatment, after + "vault.noPoints", 0, true, "error"},
+		{"on a plan", nextstep.ArmTreatment, after + "vault.reward.unavailable", 2, true, "error"},
+		{"control", nextstep.ArmControl, after + "vault.reward.unavailable", 0, true, "error"},
+		{"control, promised", nextstep.ArmControl, noPeers + after + "vault.reward.unavailable", 0, true, ""},
+	} {
+		if c.spent {
+			e.exec(`DELETE FROM reward WHERE user_id = ?`, u)
+			e.exec(takeReward, u, fmt.Sprintf("%040x", 0x63ff), nil)
+		}
+		if f := e.form(t, u, id, c.query, c.arm, c.tier); f.Status != c.status || (f.ErrKey != "") != (c.status != "") {
+			t.Errorf("%s: status %q, error %q; want status %q", c.name, f.Status, f.ErrKey, c.status)
+		}
+	}
+}
+
+// windowOffers is a catalog that says how much Vault every plan has.
+func windowOffers(edit ...func(*payments.Catalog)) *offer.Service {
+	c := &payments.Catalog{
+		Prices: []payments.Price{
+			{TierID: 1, TierName: "bronze", PeriodDays: 365, AmountUSD: 18},
+			{TierID: 2, TierName: "silver", PeriodDays: 30, AmountUSD: 5, TrialDays: 7, IsPromo: true},
+			{TierID: 3, TierName: "gold", PeriodDays: 30, AmountUSD: 15},
+		},
+		Tiers: []payments.Tier{
+			{TierID: 0, Name: "free", VaultPoints: new(int64)},
+			{TierID: 1, Name: "bronze", VaultPoints: new(int64(50))},
+			{TierID: 2, Name: "silver", VaultPoints: new(int64(250))},
+			{TierID: 3, Name: "gold", VaultPoints: new(int64(1000))},
+		},
+	}
+	for _, f := range edit {
+		f(c)
+	}
+	s := offer.New(catalogSource{c}, func(tier string, _ int, _ bool) string { return "https://pay.example/" + tier })
+	s.Refresh(context.Background())
+	return s
+}
+
+// rewardModal is vaultModal with the plans on sale (nil: none) and the scripts
+// by name.
 func rewardModal(t *testing.T) *template.Template {
 	t.Helper()
+	return modalWith(t, windowOffers())
+}
+
+func modalWith(t *testing.T, offers *offer.Service) *template.Template {
+	t.Helper()
+	oh := offer.NewHelper(offers, nil)
 	return vaultModal(t).Funcs(template.FuncMap{
-		"promoOffer": liveOffers().Promo,
-		"asset":      func(name string) template.HTML { return template.HTML(name) },
+		"hasPlans": oh.HasPlans,
+		"vaultCTA": oh.VaultCTA,
+		"asset":    func(name string) template.HTML { return template.HTML(name) },
 	})
 }
 
 // modalScript counts the offer and localizes the date.
 const modalScript = "private_refusal.js"
 
-// freeForm is a free account's: no points, and st as its free copy.
-func freeForm(st *reward.Status) *VaultPledgeAddForm {
-	return &VaultPledgeAddForm{Available: f64(0), Total: f64(0), Required: 1, TorrentSizeGB: 1, ResourceID: intentHash,
-		FreezePeriod: freezePeriod, Reward: st, RewardSurface: "modal", KeepDays: 7}
+// The viewers of the window: a free account, one that had the plan's trial, a
+// member.
+var (
+	freeViewer, formerViewer, memberViewer = claimstest.Free(), claimstest.Free(), claimstest.Free()
+
+	_ = func() bool {
+		formerViewer.Context.HadTrial, memberViewer.Context.Tier.Id = true, 2
+		return true
+	}()
+)
+
+// freeForm is a free account's form: no points, and trial terms of 7 days and
+// 20 GB.
+func freeForm(why vault.Reason, st reward.State, required float64) *VaultPledgeAddForm {
+	f := memberForm(0, 0, required)
+	f.Reason, f.Reward = why, &reward.Status{Kind: reward.KindVault, State: st, Resources: 1, Days: 7, MaxGB: 20}
+	return f
 }
 
-// A free viewer's Vault button opens the free copy's terms and the button that
-// starts it, not the "not enough points" upsell. The hidden surface is where
-// the viewer came from; the window's own events say modal.
-func TestVaultModalOffersTheRewardToFree(t *testing.T) {
+// memberForm is the form of an account with so much of its Vault free.
+func memberForm(available, total, required float64) *VaultPledgeAddForm {
+	return withSpace(&VaultPledgeAddForm{Available: &available, Total: &total, Required: required, ResourceID: intentHash,
+		FreezePeriod: freezePeriod, RewardSurface: "modal"})
+}
+
+func withSpace(f *VaultPledgeAddForm) *VaultPledgeAddForm {
+	f.Space = newVaultSpace(f.Available, f.Total, f.Required, windowOffers().VaultAbove)
+	return f
+}
+
+// savedForm is the saved view, over the trial copy st when there is one.
+func savedForm(st *reward.Status) *VaultPledgeAddForm {
+	f := memberForm(100, 250, 2)
+	f.Funded = true
+	if st != nil {
+		f.Reason, f.Reward = vault.ReasonOwn, st
+	}
+	return f
+}
+
+// windowFace is one state of the window.
+type windowFace struct {
+	name string
+	c    *claims.Data
+	d    *GetData
+}
+
+// windowFaces are the states of both windows, one for every row of the table in
+// docs/vault.md, "Pledge Add Modal".
+func windowFaces() []windowFace {
+	ends := time.Date(2026, 12, 27, 15, 4, 0, 0, time.UTC)
+	add := func(f *VaultPledgeAddForm, edit ...func(*VaultPledgeAddForm)) *GetData {
+		for _, e := range edit {
+			e(f)
+		}
+		return &GetData{VaultPledgeAddForm: f, TorrentStatus: &TorrentStatus{State: "idle", vaultRow: "idle"}}
+	}
+	remove := func(f VaultPledgeRemoveForm) *GetData {
+		if f.ResourceID == "" {
+			f.ResourceID = intentHash
+		}
+		f.FreezePeriod = freezePeriod
+		return &GetData{VaultPledgeRemoveForm: &f}
+	}
+	id := func(id string) func(*VaultPledgeAddForm) { return func(f *VaultPledgeAddForm) { f.ResourceID = id } }
+	private := func(f *VaultPledgeAddForm) { f.Private = true }
+	upload, link := id(pledgeUpload), id("a71016d624820123456789abcdef0123456789ab")
+	return []windowFace{
+		{"try", freeViewer, add(freeForm(vault.ReasonTry, reward.StateAvailable, 11.2))},
+		{"try, private", freeViewer, add(freeForm(vault.ReasonTry, reward.StateAvailable, 11.2), private)},
+		{"too big", freeViewer, add(freeForm(vault.ReasonTooBig, reward.StateAvailable, 34))},
+		{"used", freeViewer, add(freeForm(vault.ReasonUsed, reward.StateUsed, 11.2))},
+		{"used, had the trial", formerViewer, add(freeForm(vault.ReasonUsed, reward.StateUsed, 11.2))},
+		{"plan", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateNone, 300))},
+		{"room", memberViewer, add(memberForm(181, 250, 34))},
+		{"room, private", memberViewer, add(memberForm(181, 250, 34), private)},
+		{"no room", memberViewer, add(memberForm(12, 250, 34))},
+		{"no room anywhere", memberViewer, add(memberForm(12, 250, 1100))},
+		{"room on a larger plan alone", memberViewer, add(memberForm(12, 250, 300))},
+		{"no room, the largest plan", memberViewer, add(memberForm(12, 1000, 34))},
+		{"unlimited", memberViewer, add(withSpace(addForm(nil)))},
+		{"an upload", memberViewer, add(memberForm(181, 250, 34), upload, func(f *VaultPledgeAddForm) { f.UploadIncomplete = true })},
+		{"an upload, no room", memberViewer, add(memberForm(12, 250, 34), upload)},
+		{"a link", memberViewer, add(memberForm(181, 250, 34), link)},
+		{"an empty upload", memberViewer, add(memberForm(181, 250, 0), upload, func(f *VaultPledgeAddForm) { f.UploadEmpty = true })},
+		{"saved now", memberViewer, add(savedForm(nil), func(f *VaultPledgeAddForm) { f.Status, f.FrozenFor = "success", frozenLeft })},
+		{"saved", memberViewer, add(savedForm(nil), func(f *VaultPledgeAddForm) { f.Vaulted = true })},
+		{"an upload, saved", memberViewer, add(savedForm(nil), upload)},
+		{"own, on its way", freeViewer, add(savedForm(&reward.Status{State: reward.StatePending, Reward: &models.Reward{}}))},
+		{"own, in", freeViewer, add(savedForm(&reward.Status{State: reward.StateActive, Reward: &models.Reward{EndsAt: &ends}}))},
+		{"own, on a plan", memberViewer, add(savedForm(&reward.Status{State: reward.StateActive, Reward: &models.Reward{EndsAt: &ends}}))},
+		{"refused", memberViewer, add(memberForm(181, 250, 34), func(f *VaultPledgeAddForm) { f.Status, f.ErrKey = "error", "vault.noPoints" })},
+		{"refused, private", memberViewer, add(memberForm(181, 250, 34), private, func(f *VaultPledgeAddForm) { f.Status, f.ErrKey = "error", "error.vault_private_no_record" })},
+		{"remove", memberViewer, remove(VaultPledgeRemoveForm{})},
+		{"remove, frozen", memberViewer, remove(VaultPledgeRemoveForm{FrozenFor: frozenLeft})},
+		{"remove, an upload", memberViewer, remove(VaultPledgeRemoveForm{ResourceID: pledgeUpload})},
+		{"removed", memberViewer, remove(VaultPledgeRemoveForm{Status: "success"})},
+		{"not removed", memberViewer, remove(VaultPledgeRemoveForm{Status: "error", ErrKey: "error.not_found"})},
+	}
+}
+
+// face is the treatment's window of a state, in the language.
+func face(t *testing.T, tpl *template.Template, lang, name string) string {
+	t.Helper()
+	for _, f := range windowFaces() {
+		if f.name == name {
+			return renderWindow(t, tpl, lang, nextstep.ArmTreatment, f.c, f.d)
+		}
+	}
+	t.Fatalf("no window %q", name)
+	return ""
+}
+
+func checkFace(t *testing.T, name, out string, has, hasNot []string) {
+	t.Helper()
+	for _, s := range has {
+		if !strings.Contains(out, s) {
+			t.Errorf("%s: no %q:\n%s", name, s, out)
+		}
+	}
+	for _, s := range hasNot {
+		if strings.Contains(out, s) {
+			t.Errorf("%s: %q is there:\n%s", name, s, out)
+		}
+	}
+}
+
+// Every state of the treatment's window is one card of the offer's frame, in
+// cyan, with nothing of the old box; the control group's has none of the frame.
+// The words are there in every language.
+func TestVaultWindowFrame(t *testing.T) {
 	tpl := rewardModal(t)
-	f := freeForm(&reward.Status{Kind: reward.KindVault, State: reward.StateAvailable, Days: 3, MaxGB: 20})
-	f.RewardSurface = "no-peers"
-	out := renderModal(t, tpl, "ru", &GetData{VaultPledgeAddForm: f})
-	for _, want := range []string{
-		`action="/ru/vault/add"`, `data-async-target="#pledge-modal"`, `name="resource_id" value="` + intentHash + `"`,
-		`name="reward" value="1"`, `name="surface" value="no-peers"`, `name="_csrf" value="tok"`,
-		`data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit"`,
-		`data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal"`,
-		"3" + nb + "дня · до 20" + nb + "ГБ", "Сохранить копию бесплатно", "Карта не нужна", "хранится ещё 7" + nb + "дней.",
-		"Оставить её можно с Silver", "бесплатную копию можно взять снова", freezeNote, "Отмена", modalScript,
+	old := []string{"<table", "bg-w-card", `btn-soft"`, `btn-soft `, "w-pink", "modal-action"}
+	for _, f := range windowFaces() {
+		for _, lang := range allLangs {
+			out := renderWindow(t, tpl, lang, nextstep.ArmTreatment, f.c, f.d)
+			name := lang + ", " + f.name
+			for _, one := range []string{`class="offer-card modal-box `, `class="offer-card-in"`, `class="offer-card-foot"`, "<h3>", `<dialog class="modal" open>`} {
+				if n := strings.Count(out, one); n != 1 {
+					t.Errorf("%s: %d of %q, want one", name, n, one)
+				}
+			}
+			if in := out[strings.Index(out, "offer-card-in"):]; strings.Index(in, "<svg") > strings.Index(in, "<h3>") {
+				t.Errorf("%s: no icon before the title", name)
+			}
+			checkFace(t, name, out, nil, append([]string{"<no value>", "{{", ">vault.", ">action.", ">error.", ".."}, old...))
+		}
+		checkFace(t, f.name+", control", renderModal(t, tpl, "en", f.d), []string{"modal-action", "bg-w-card"}, []string{"offer-card", "btn-soft-cyan"})
+	}
+
+	// After a removal, on the page a guest came back to, both forms are here.
+	both := &GetData{VaultPledgeAddForm: memberForm(181, 250, 34), VaultPledgeRemoveForm: &VaultPledgeRemoveForm{ResourceID: intentHash}}
+	checkFace(t, "both", renderWindow(t, tpl, "en", nextstep.ArmTreatment, memberViewer, both), []string{removeForm}, []string{storeForm})
+}
+
+const (
+	windowAct = `<button type="button" class="btn btn-soft-cyan" disabled><span>Загрузить в фоне и оповестить</span>`
+	planFill  = `<a class="btn btn-soft-cyan btn-glint offer-card-plan" href="`
+	planLine  = `<a class="btn btn-soft-cyan btn-glint btn-line offer-card-plan" href="`
+	planEvent = `data-umami-event="donate-vault" data-umami-event-surface="vault-window" data-umami-event-target="`
+)
+
+// A viewer without a plan is offered the trial copy, or told what stands in its
+// way with the numbers of the terms, and the plan button is first in the lower
+// row: an outline beside an action that works, filled beside one that does not.
+func TestVaultModalSaysWhy(t *testing.T) {
+	const (
+		trialURL = `/ru/trial?from=vault-window"`
+		trial    = "250" + nb + "ГБ в Vault — 7" + nb + "дней" + nb + "бесплатно"
+		need     = "Для загрузки в Vault (наше облачное хранилище) нужна подписка."
+		more     = "Для дальнейшей загрузки в Vault (наше облачное хранилище) нужна подписка."
+		lead     = "Загрузим торрент в наше облачное хранилище и пришлём письмо. Файлы будут открываться сразу, даже если сиды пропадут. Пробная загрузка — до 20" + nb + "ГБ, хранится 7" + nb + "дней."
+	)
+	tpl := rewardModal(t)
+	for name, c := range map[string]struct{ has, hasNot []string }{
+		"try": {[]string{lead, storeForm[:8] + `/ru/vault/add"`, `name="reward" value="1"`, `name="surface" value="modal"`, `name="_csrf" value="tok"`,
+			`name="resource_id" value="` + intentHash + `"`, planLine + trialURL, trial, planEvent + `trial"`, modalScript,
+			`data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit"`,
+			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal"><span>Загрузить в фоне и оповестить</span>`},
+			[]string{" disabled", planFill, need, freezeNote, "Карта не нужна", "трекера"}},
+		"try, private": {[]string{lead, `name="reward"`, "При сохранении весь торрент"}, nil},
+		"too big":      {[]string{"Пробная загрузка — до 20" + nb + "ГБ, а в этом торренте 34" + nb + "ГБ. " + need, planFill + trialURL, trial}, nil},
+		"used":         {[]string{more, planFill + trialURL, trial}, []string{need}},
+		"used, had the trial": {[]string{more, planFill + `/ru/donate"`, "250" + nb + "ГБ в Vault — $5" + nb + "в" + nb + "месяц", planEvent + `donate"`},
+			[]string{"/trial", "бесплатно"}},
+		"plan":            {[]string{need, planFill + `/ru/donate"`, ">Оформить подписку</a>"}, []string{"/trial", "250"}},
+		"own, on its way": {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
+		"own, in":         {[]string{`Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
 	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("no %q:\n%s", want, out)
+		out := face(t, tpl, "ru", name)
+		off := !strings.HasPrefix(name, "try") && !strings.HasPrefix(name, "own")
+		if off {
+			c.has = append(c.has, windowAct)
+			c.hasNot = append(c.hasNot, `name="reward"`, "/vault/add", "reward-offered", "btn-line")
+		}
+		checkFace(t, name, out, c.has, append(c.hasNot, "Vault Points", "vault-upgrade-clicked"))
+		if n := strings.Count(out, "btn-glint"); n != 1 {
+			t.Errorf("%s: %d glints, want one", name, n)
+		}
+		if !strings.HasPrefix(strings.TrimSpace(out[strings.Index(out, `class="offer-card-foot">`)+len(`class="offer-card-foot">`):]), "<a class=") {
+			t.Errorf("%s: the plan button is not the first of the lower row", name)
 		}
 	}
-	for _, not := range []string{"недостаточно Vault Points", "/donate", "vault-store-confirmed", "btn-soft ", "w-pinkL"} {
-		if strings.Contains(out, not) {
-			t.Errorf("%q is there:\n%s", not, out)
+	// A member's own trial copy, when the points do not keep it: nothing to sell.
+	checkFace(t, "own, on a plan", face(t, tpl, "ru", "own, on a plan"), []string{"Пробная копия · до "}, []string{"donate-vault", "btn-glint"})
+
+	// Nothing on sale: the same words without the button.
+	bare := modalWith(t, nil)
+	checkFace(t, "try, nothing on sale", face(t, bare, "ru", "try"), []string{lead, `name="reward"`}, []string{"donate-vault", "btn-glint"})
+	checkFace(t, "plan, nothing on sale", face(t, bare, "ru", "plan"), []string{need, windowAct}, []string{"donate-vault", "btn-glint"})
+}
+
+// A member sees how much of the Vault the torrent takes: a button where it
+// fits, else what to do about it.
+func TestVaultModalForAMember(t *testing.T) {
+	const (
+		remove = `<a href='/ru/vault' class='underline'>Уберите что-нибудь из Vault</a>`
+		larger = "озьмите тариф побольше: на нём помещается 1000" + nb + "ГБ."
+		keeps  = "Хранится, пока действует подписка."
+		freeze = "Убрать можно через 24" + nb + "ч, место освободится."
+		start  = `<span>Загрузить в фоне и оповестить</span>`
+		vault_ = `class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">Сохранить в Vault</button>`
+	)
+	bar := func(used, takes string) string {
+		return `<span class="bg-w-muted" style="width:` + used + `%"></span><span class="bg-w-cyan" style="width:` + takes + `%"></span>`
+	}
+	compare := `<a class="btn btn-ghost border border-w-line offer-card-plan" href="/ru/donate" data-async-target="main" data-umami-event="vault-upgrade-clicked">Сравнить тарифы</a>`
+	tpl := rewardModal(t)
+	for name, c := range map[string]struct{ has, hasNot []string }{
+		"room": {[]string{"Скачаем торрент и сохраним у нас.", "Займёт 34" + nb + "ГБ", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), keeps + " " + freeze, `/ru/vault/add"`, start,
+			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">`},
+			[]string{" disabled", "Vault Points", "Сравнить", `name="reward"`, "трекера"}},
+		"room, private": {[]string{"При сохранении весь торрент", `/ru/vault/add"`}, nil},
+		"no room": {[]string{"Не хватает места: торрент займёт 34" + nb + "ГБ, а в Vault свободно 12" + nb + "из" + nb + "250" + nb + "ГБ.", bar("95", "0"), remove + " или в" + larger, compare, windowAct},
+			[]string{"/vault/add", "Займёт", keeps, freeze, "Vault Points"}},
+		"room on a larger plan alone": {[]string{"В" + larger, compare, windowAct}, []string{"Уберите"}},
+		"no room, the largest plan":   {[]string{remove + ", чтобы освободить место.", windowAct}, []string{"Сравнить", "побольше"}},
+		"no room anywhere":            {[]string{"торрент займёт 1100" + nb + "ГБ", windowAct}, []string{"Сравнить", "побольше", "Уберите"}},
+		"unlimited":                   {[]string{"Займёт 103" + nb + "ГБ", `/ru/vault/add"`, keeps}, []string{"свободно", "bg-w-muted", " disabled"}},
+		"an upload":                   {[]string{"Не все файлы загрузились до конца.", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), "После сохранения добавлять", vault_}, []string{"Скачаем торрент", freeze, start}},
+		"an upload, no room":          {[]string{"недостаточно Vault Points", "Займёт 34" + nb + "ГБ", bar("95", "0"), remove, `disabled>Сохранить в Vault</button>`}, []string{"Не хватает места", start}},
+		"a link":                      {[]string{"Копия в Vault: ", "Займёт 34" + nb + "ГБ", freeze, vault_}, []string{"Скачаем торрент", start}},
+		"an empty upload":             {[]string{"сохранять нечего"}, []string{"/vault/add", "btn-soft-cyan"}},
+		"saved now":                   {[]string{"Файлы отправлены в Vault", freezeNote, "vault-pledge-confirmed", `querySelector("#pledge-button").reload()`}, []string{removeAsk}},
+		"saved":                       {[]string{"Это уже в Vault", removeAsk, "vault-pledge-confirmed"}, []string{freezeNote}},
+		"an upload, saved":            {[]string{"data-upload-delete", "После сохранения добавлять"}, []string{removeAsk}},
+		"refused":                     {[]string{"не удалось сохранить в Vault из-за ошибки", "недостаточно Vault Points", "vault-pledge-error-confirmed"}, []string{"/vault/add", "vault-private-refused-shown"}},
+		"refused, private":            {[]string{`data-umami-impression="vault-private-refused-shown" data-umami-impression-code="private_torrent" data-umami-impression-reason="no_record"`, modalScript}, nil},
+		"remove":                      {[]string{"Вы уверены", `/ru/vault/remove"`, "vault-pledge-remove-confirmed", "vault-pledge-remove-cancelled"}, []string{"/vault/add"}},
+		"remove, frozen":              {[]string{"Вклад заморожен ещё на 13", "vault-pledge-frozen-acknowledged"}, []string{"/vault/remove"}},
+		"remove, an upload":           {[]string{"После сохранения добавлять"}, []string{"/vault/remove", "vault-pledge-"}},
+		"removed":                     {[]string{"Торрент убран из Vault", "vault-pledge-remove-success-confirmed", `querySelector("#pledge-button").reload()`}, []string{"/vault/remove"}},
+		"not removed":                 {[]string{"не удалось убрать из Vault из-за ошибки", "vault-pledge-remove-error-confirmed"}, []string{"/vault/remove", ".reload()"}},
+	} {
+		out := face(t, tpl, "ru", name)
+		checkFace(t, name, out, c.has, append(c.hasNot, "btn-glint", "donate-vault", "/trial"))
+	}
+	// A deployment that sells nothing: no subscription to speak of.
+	checkFace(t, "unlimited, nothing on sale", face(t, modalWith(t, nil), "ru", "unlimited"), []string{freeze}, []string{keeps, "свободно", "bg-w-muted"})
+}
+
+// What it takes is always more than what is free where it does not fit, and
+// never more where it does.
+func TestNewVaultSpace(t *testing.T) {
+	above := windowOffers().VaultAbove
+	for name, c := range map[string]struct {
+		available, total *float64
+		required         float64
+		want             VaultSpace
+	}{
+		"fits":                    {f64(181.4), f64(250), 34.6, VaultSpace{Size: "34", Free: "181", Total: "250", Used: 27, Takes: 13, Fits: true, Removable: true}},
+		"fits exactly":            {f64(34.6), f64(250), 34.6, VaultSpace{Size: "34", Free: "34", Total: "250", Used: 86, Takes: 13, Fits: true, Removable: true}},
+		"a little short":          {f64(12.4), f64(250), 12.5, VaultSpace{Size: "13", Free: "12", Total: "250", Used: 95, Removable: true, Larger: 1000}},
+		"the smallest that holds": {f64(10), f64(50), 210, VaultSpace{Size: "210", Free: "10", Total: "50", Used: 80, Larger: 250}},
+		"not beside the rest":     {f64(9), f64(50), 210, VaultSpace{Size: "210", Free: "9", Total: "50", Used: 82, Larger: 1000}},
+		"larger than any":         {f64(0), f64(250), 1001, VaultSpace{Size: "1001", Free: "0", Total: "250", Used: 100}},
+		"a speck":                 {f64(250), f64(250), 0.01, VaultSpace{Size: "0.1", Free: "250", Total: "250", Takes: 1, Fits: true, Removable: true}},
+		"a plan without a Vault":  {f64(0), f64(0), 2, VaultSpace{Size: "2", Free: "0", Total: "0", Larger: 50}},
+		"unlimited":               {nil, nil, 34.6, VaultSpace{Size: "34", Fits: true}},
+	} {
+		if got := newVaultSpace(c.available, c.total, c.required, above); *got != c.want {
+			t.Errorf("%s: %+v, want %+v", name, *got, c.want)
 		}
-	}
-	const warning = "При сохранении весь торрент"
-	if strings.Contains(out, warning) {
-		t.Error("the private torrent's warning on a public one")
-	}
-	f.Private, f.FreezePeriod = true, 0
-	out = renderModal(t, tpl, "ru", &GetData{VaultPledgeAddForm: f})
-	if !strings.Contains(out, warning) || strings.Contains(out, freezeNote) {
-		t.Errorf("private, no freeze configured: want the warning and no freeze:\n%s", out)
 	}
 }
 
-// The account's own trial copy says what its days are in the saved view, which
-// then says nothing of what a pledge of points gives: no result promised for a
-// copy still to be fetched, none that stays for one with a date. A promise that
-// cannot be kept is answered above the form.
+// The control group's saved view says the same of a trial copy, in its own box.
 func TestVaultModalSaysTheRewardState(t *testing.T) {
 	tpl := rewardModal(t)
 	ends := time.Date(2026, 12, 27, 15, 4, 0, 0, time.UTC)
@@ -259,45 +605,22 @@ func TestVaultModalSaysTheRewardState(t *testing.T) {
 		return &reward.Status{State: s, Reward: &models.Reward{EndsAt: e}}
 	}
 	saved := func(st *reward.Status) *GetData {
-		return &GetData{VaultPledgeAddForm: &VaultPledgeAddForm{Funded: true, Vaulted: st.State != reward.StatePending, ResourceID: intentHash, Reward: st}}
+		f := savedForm(st)
+		f.Vaulted = st.State != reward.StatePending
+		return &GetData{VaultPledgeAddForm: f}
 	}
 	const trying = "Vault is already trying to fetch this torrent."
 	paid := []string{"will be saved in the Vault soon", "will be kept available"}
-	no, big := freeForm(nil), freeForm(nil)
-	no.RewardRefused, big.RewardRefused = refused, "vault.reward.tooBig"
 	checkModal(t, tpl, []modalCase{
 		{"pending", saved(at(reward.StatePending, nil)), []string{"Trial copy · the days start once we have it"}, append(paid, "<time"), [2]string{trying, "Trial copy"}},
 		{"active", saved(at(reward.StateActive, &ends)), []string{"Trial copy · until " + date, modalScript}, append(paid, trying), [2]string{}},
 		{"over, not deleted yet", saved(at(reward.StateUsed, &ends)), []string{"Trial copy · until " + date}, append(paid, trying), [2]string{}},
-		{"refused", &GetData{VaultPledgeAddForm: no}, []string{"The free copy isn&#39;t available right now."}, []string{`name="reward"`},
-			[2]string{"The free copy", "vault-upgrade-clicked"}},
-		{"too big", &GetData{VaultPledgeAddForm: big}, []string{"This torrent is larger than the free copy allows."}, []string{`name="reward"`},
-			[2]string{"This torrent is larger", "vault-upgrade-clicked"}},
 	})
 }
 
-func TestVaultRewardInEveryLocale(t *testing.T) {
-	tpl := rewardModal(t)
-	ends := time.Now()
-	for _, lang := range allLangs {
-		for _, f := range []*VaultPledgeAddForm{
-			freeForm(&reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}),
-			{Funded: true, Reward: &reward.Status{State: reward.StatePending, Reward: &models.Reward{}}},
-			{Funded: true, Reward: &reward.Status{State: reward.StateActive, Reward: &models.Reward{EndsAt: &ends}}},
-		} {
-			out := renderModal(t, tpl, lang, &GetData{VaultPledgeAddForm: f})
-			for _, bad := range []string{"no value", "vault.reward", "action.noPeers", "{{"} {
-				if strings.Contains(out, bad) {
-					t.Errorf("%s, %s: %q in\n%s", lang, f.Reward.State, bad, out)
-				}
-			}
-		}
-	}
-}
-
-// The modal of a viewer without a free copy, in every state it had before the
-// free copy, byte for byte. The golden was recorded then: it is not recorded
-// again.
+// The control group's modal, in every state it had before the trial copy, byte
+// for byte, and so it is when the account could have one. The golden was
+// recorded then: it is not recorded again.
 func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 	tpl := vaultModal(t)
 	private, link, incomplete := addForm(f64(250)), addForm(f64(250)), uploadAddForm(f64(250))
@@ -305,7 +628,7 @@ func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 	link.ResourceID = "a71016d624820123456789abcdef0123456789ab"
 	empty := uploadAddForm(f64(250))
 	empty.UploadEmpty = true
-	var b strings.Builder
+	var b, can strings.Builder
 	for _, c := range []struct {
 		name string
 		f    *VaultPledgeAddForm
@@ -322,15 +645,20 @@ func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 		{"an upload, stored", &VaultPledgeAddForm{Funded: true, Vaulted: true, FreezePeriod: freezePeriod, ResourceID: pledgeUpload}},
 		{"refused", &VaultPledgeAddForm{Status: "error", ErrKey: "vault.noPoints", ResourceID: intentHash}},
 	} {
-		b.WriteString("=== " + c.name + "\n" + renderModal(t, tpl, "en", &GetData{VaultPledgeAddForm: c.f, TorrentStatus: &TorrentStatus{State: "idle", vaultRow: "idle"}}))
+		d := &GetData{VaultPledgeAddForm: c.f, TorrentStatus: &TorrentStatus{State: "idle", vaultRow: "idle"}}
+		b.WriteString("=== " + c.name + "\n" + renderModal(t, tpl, "en", d))
+		c.f.Reward = &reward.Status{Kind: reward.KindVault, State: reward.StateAvailable, Resources: 1, Days: 3, MaxGB: 20}
+		can.WriteString("=== " + c.name + "\n" + renderModal(t, tpl, "en", d))
 	}
 	const golden = "testdata/vault_modal.golden.html"
 	want, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.String() != string(want) {
-		t.Errorf("the modal changed from %s:\n%s", golden, b.String())
+	for who, got := range map[string]string{"an account": b.String(), "one that can have a trial copy": can.String()} {
+		if got != string(want) {
+			t.Errorf("%s: the modal changed from %s:\n%s", who, golden, got)
+		}
 	}
 }
 

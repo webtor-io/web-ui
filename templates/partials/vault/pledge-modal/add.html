@@ -34,14 +34,7 @@
 				<button class="btn btn-soft">{{ t .Ctx.Lang "vault.ok" }}</button>
 			</form>
 		</div>
-	{{ else if and .Data.Reward (eq .Data.Reward.State "available") }}
-		{{ template "vault/pledge-modal/reward" . }}
 	{{ else }}
-		{{- /* Why there is no trial copy here though a link promised it: above the
-		     form as it is. */ -}}
-		{{ if .Data.RewardRefused }}
-		<p class="pt-4 text-sm">{{ t .Ctx.Lang .Data.RewardRefused }}</p>
-		{{- end }}
 		{{ if .Data.Available }}
 			{{ if ge (derefFloat64 .Data.Available) .Data.Required }}
 				<p class="pt-4 pb-2 text-sm text-w-sub">

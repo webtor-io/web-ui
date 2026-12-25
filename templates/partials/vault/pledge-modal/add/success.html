@@ -1,7 +1,25 @@
 {{ define "vault/pledge-modal/add/success" }}
 	<div class="py-4">
-		{{ if .Data.Reward }}
-			{{- /* The viewer's free copy: neither text below is true of it. A
+		{{ template "vault/pledge-modal/saved-text" . }}
+	</div>
+	<div class="modal-action justify-center">
+		<form method="dialog">
+			<button class="btn btn-soft" data-umami-event="vault-pledge-confirmed">{{ t .Ctx.Lang "vault.gotIt" }}</button>
+		</form>
+		{{ if and (not .Data.FrozenFor) (not (uploadOwned .Data.ResourceID)) }}
+		<form method="get" action="{{ langPath .Ctx.Lang .Ctx.Path }}" data-async-target="#pledge-modal" data-async-push-state="false">
+			<input type="hidden" name="pledge-remove-form" value="true" />
+			<button type="submit" class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-pledge-remove-requested">{{ t .Ctx.Lang "vault.removePledge" }}</button>
+		</form>
+		{{ end }}
+	</div>
+	{{ template "vault/pledge-modal/saved-scripts" . }}
+{{ end }}
+
+{{/* What the saved view says, in either window. */}}
+{{ define "vault/pledge-modal/saved-text" -}}
+		{{ if eq .Data.Reason "own" }}
+			{{- /* The viewer's trial copy: neither text below is true of it. A
 			     transfer still on its way may never end, and the copy is
 			     kept until its date, which the line says. */}}
 			{{ if eq .Data.Reward.State "pending" }}<p class="text-sm text-w-sub">{{ t .Ctx.Lang "action.noPeers.wait.kept" }}</p>{{ end }}
@@ -19,18 +37,10 @@
 		{{ else if .Data.FrozenFor }}
 			{{ template "vault/pledge-modal/frozen-for" . }}
 		{{ end }}
-	</div>
-	<div class="modal-action justify-center">
-		<form method="dialog">
-			<button class="btn btn-soft" data-umami-event="vault-pledge-confirmed">{{ t .Ctx.Lang "vault.gotIt" }}</button>
-		</form>
-		{{ if and (not .Data.FrozenFor) (not (uploadOwned .Data.ResourceID)) }}
-		<form method="get" action="{{ langPath .Ctx.Lang .Ctx.Path }}" data-async-target="#pledge-modal" data-async-push-state="false">
-			<input type="hidden" name="pledge-remove-form" value="true" />
-			<button type="submit" class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-pledge-remove-requested">{{ t .Ctx.Lang "vault.removePledge" }}</button>
-		</form>
-		{{ end }}
-	</div>
+{{- end }}
+
+{{/* The page behind it after a save. */}}
+{{ define "vault/pledge-modal/saved-scripts" -}}
 	<script>
 		document.querySelector("#pledge-button").reload();
 	</script>
@@ -44,4 +54,4 @@
 		document.querySelectorAll("[data-upload-state]").forEach((el) => { el.textContent = {{ t .Ctx.Lang "upload.state.frozen" }}; });
 	</script>
 	{{ end }}
-{{ end }}
+{{- end }}

@@ -112,7 +112,7 @@ func isGiftText(k string) bool {
 // plan, and only the plan's own trial says "free". The second half of the button,
 // the term with "free" or the price with its period, does not break.
 func TestTrialWords(t *testing.T) {
-	about := regexp.MustCompile(`^(vault\.plan\.|email\.rewardEnding\.|action\.noPeers\.wait\.|(vault\.startInBackground|vault\.reward\.(kept|limit|pending|until)|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
+	about := regexp.MustCompile(`^(vault\.plan\.|vault\.reward\.|email\.rewardEnding\.|action\.noPeers\.wait\.|(vault\.startInBackground|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
 	free := regexp.MustCompile(`(?i)бесплатн`)
 	tail := regexp.MustCompile(`— [^|]*`)
 	for lang, msgs := range localeFiles(t) {

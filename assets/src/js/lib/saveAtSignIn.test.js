@@ -14,7 +14,7 @@ const form = (path, id = ID) => `<form method="post" action="/en/lib/${path}"><i
 const saved = form('collections/add') + form('remove');
 
 // The no-seeders card's link and the forms the Save to Vault window can come
-// with: the trial's (vault/pledge-modal/reward.html), the points one, the "need
+// with: the trial's (vault/pledge-modal/card.html), the points one, the "need
 // a plan" window's, which only closes it.
 const vaultLink = `<a href="/login" data-save-at-sign-in="${ID}" data-save-to="vault"><span>Fetch in the background</span></a>`;
 const points = (id = ID) => `<form method="post" action="/vault/add"><input type="hidden" name="resource_id" value="${id}"><button type="submit">Store</button></form>`;
