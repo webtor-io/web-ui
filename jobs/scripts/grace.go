@@ -1,11 +1,17 @@
 package scripts
 
 import (
+	"math"
+
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/web"
 )
+
+// WholeFilmSec is a window longer than any file: the try of a film.
+const WholeFilmSec = math.MaxInt32
 
 // GraceSettings groups grace-rule tuning knobs so call-sites pass a single
 // value rather than three loose flags. Wired from CLI/env in jobs.New() and
@@ -21,12 +27,15 @@ type GraceSettings struct {
 	// Rate is the privileged rate string (e.g. "50M") embedded in the inner
 	// grace JWT. THP swaps to this rate while inside the window.
 	Rate string
+	// Film is the viewer's try of this very file, for the page. nil: nobody
+	// asked, it could not be read, or the control group without a running one.
+	Film *reward.Status
 }
 
-// isFreeTier returns true for both anonymous and explicitly-free authenticated
+// IsFreeTier returns true for both anonymous and explicitly-free authenticated
 // users. ApiClaims.Role mirrors claims-provider tier (or empty for anon), so
 // this check is the single source of truth for "should we issue grace?".
-func isFreeTier(c *web.Context) bool {
+func IsFreeTier(c *web.Context) bool {
 	return c == nil || isFreeRole(c.ApiClaims)
 }
 
@@ -75,6 +84,7 @@ func (s *ActionScript) applyGraceRules(sc *StreamContent, hash string, c *web.Co
 	// replay path with no THP changes.
 	c.ApiClaims.Hash = hash
 	sc.GraceDurationSec = s.grace.DurationSec
+	sc.Film = s.grace.Film
 	// The tier's number as the claim carries it ("5M" -> 5): the rate the
 	// viewer continues at, in the limiter's megabit like every speed the
 	// page shows (statusview.RateMbps).

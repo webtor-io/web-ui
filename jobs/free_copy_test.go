@@ -34,17 +34,21 @@ const copyID = "0123456789abcdef0123456789abcdef01234567"
 
 var errRead = errors.New("read failed")
 
-// fakeRewards answers with st, whoever asks about the Vault reward on copyID.
+// fakeRewards answers with st, whoever asks about the Vault reward on copyID or
+// the film reward on its file filmID; reads counts the questions.
 type fakeRewards struct {
-	st   reward.Status
-	fail bool
+	st    reward.Status
+	fail  bool
+	reads int
 }
 
 func (s *fakeRewards) Status(_ context.Context, _ *auth.User, _ *claims.Data, kind reward.Kind, ref reward.Ref) (*reward.Status, error) {
+	s.reads++
 	if s.fail {
 		return nil, errRead
 	}
-	if want := (reward.Ref{ResourceID: copyID}); kind != reward.KindVault || ref != want {
+	asked := map[reward.Kind]reward.Ref{reward.KindVault: {ResourceID: copyID}, reward.KindFilm: {ResourceID: copyID, ContentID: filmID}}
+	if want, ok := asked[kind]; !ok || ref != want {
 		return nil, fmt.Errorf("asked for %s on %v", kind, ref)
 	}
 	st := s.st

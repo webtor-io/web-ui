@@ -24,6 +24,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
@@ -79,6 +80,8 @@ type StreamContent struct {
 	// ApiClaims.Rate (statusview.RateMbps). Shown on the "Continue at X Mbps" secondary CTA. Zero
 	// when the claim is missing/unparseable — template hides the line.
 	GraceFreeRateMbps int
+	// Film is GraceSettings.Film. The page asks FilmOffer.
+	Film *reward.Status
 	// SubtitleOpts carries the viewer-specific inputs of the subtitle
 	// ladder (preferred language, translate/paid gating, display names).
 	// Computed in a later task; the zero value keeps template calls to
@@ -149,6 +152,25 @@ type StreamContent struct {
 	// (data-audio-class). "" for a start that declared no audio token, and
 	// for audio the transcoder did not change.
 	AudioClass string
+}
+
+// FilmOffer is the try the popup at the end of the window offers; nil: it says
+// that full speed takes a subscription. Only a file known to need more than the
+// plan's speed gains by it (StatusOverCap).
+func (sc *StreamContent) FilmOffer() *reward.Status {
+	if sc.Film == nil || sc.Film.State != reward.StateAvailable || !sc.StatusOverCap {
+		return nil
+	}
+	return sc.Film
+}
+
+// GraceMinutes is the window in whole minutes, rounded up; 0 without one and for
+// the whole file, whose window has no end and so no popup.
+func (sc *StreamContent) GraceMinutes() int {
+	if sc.GraceDurationSec == WholeFilmSec {
+		return 0
+	}
+	return (sc.GraceDurationSec + 59) / 60
 }
 
 // VideoRoute is the transcoder session's route ("" without a session or
@@ -661,7 +683,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// the export call so rest-api carries them into every signed URL token
 	// it returns. THP reads them off the segment-request token. See
 	// docs/grace_token.md.
-	graceMode := s.grace.Enabled && isFreeTier(c)
+	graceMode := s.grace.Enabled && IsFreeTier(c)
 	if graceMode {
 		s.applyGraceRules(sc, resourceID, c)
 		s.setCapCard(sc, c, dsd != nil)
@@ -1769,7 +1791,7 @@ func (s *ActionScript) statusStallSub(c *web.Context, bps int64) string {
 	if c == nil || c.ApiClaims == nil || s.i18n == nil {
 		return ""
 	}
-	return statusview.StallSub(s.i18n.Localizer(c.Lang), c.Lang, !isFreeTier(c),
+	return statusview.StallSub(s.i18n.Localizer(c.Lang), c.Lang, !IsFreeTier(c),
 		statusview.RateMbps(c.ApiClaims.Rate), statusview.BitsToMbps(float64(bps)))
 }
 

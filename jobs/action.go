@@ -15,14 +15,15 @@ import (
 
 // vaultKeyTimeout bounds the Vault read of the action key; past it the key
 // is VaultKey's "unknown" and the job runs. Every start waits for it,
-// anonymous ones included, and the read is one primary-key select.
+// anonymous ones included, and the read is one primary-key select. A free
+// account's video waits as long for its try (graceFor).
 const vaultKeyTimeout = time.Second
 
 func (s *Jobs) Action(c *web.Context, resourceID string, itemID string, action string, settings *m.StreamSettings, purge bool, vsud *m.VideoStreamUserData, forceSlow bool, debug string, archiveFormat string, selectedPaths []string) (j *job.Job, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	warmup := s.warmup // a copy: the embed's starts share s.warmup
 	warmup.FreeCopy = s.freeCopy(c, resourceID)
-	as, id := scripts.Action(s.tb, s.api, s.i18n, s.userSubtitles, s.thumbnail, s.enricher, s.prefs, s.cacheIndex, c, resourceID, itemID, action, settings, nil, vsud, warmup, s.grace, forceSlow, purge, debug, archiveFormat, selectedPaths, s.vaultKey(resourceID))
+	as, id := scripts.Action(s.tb, s.api, s.i18n, s.userSubtitles, s.thumbnail, s.enricher, s.prefs, s.cacheIndex, c, resourceID, itemID, action, settings, nil, vsud, warmup, s.graceFor(c, resourceID, itemID, action), forceSlow, purge, debug, archiveFormat, selectedPaths, s.vaultKey(resourceID))
 	j = s.q.GetOrCreate(action).Enqueue(ctx, cancel, id, as, purge, s.errorFormatter(c))
 	return
 }

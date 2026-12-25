@@ -63,6 +63,36 @@ Grace JWT claims:
 }
 ```
 
+## The window of one start
+
+`Jobs.graceFor` (`jobs/film.go`) settles it for every start; the shared settings
+stay as they are.
+
+| The start | `duration_sec` | Rate of the grace token |
+|---|---|---|
+| a video whose `film` reward is running on this very file (`docs/rewards.md`, "The film reward") | `scripts.WholeFilmSec`, 2147483647: longer than any file | the reward's own `rate` |
+| any other of a free viewer | `GRACE_DURATION_SEC` | `GRACE_RATE` |
+
+Neither thp nor the player knows a whole film from an ordinary window: the movie
+time never reaches its end, so every segment is fast, no popup comes up, and the
+page takes the player to be inside the window to the last frame.
+
+The start only reads the reward (`reward.Service.Status`, bounded by
+`vaultKeyTimeout`), it never begins one. It is read for a free viewer's
+`stream-video` while the window is on, one query for an account and none for a
+guest. In the control group a guest is not asked about, and of an account's reward
+only a running one counts. A read that failed is a Warn and the ordinary window.
+
+What was read goes to the page as `StreamContent.Film`. `StreamContent.FilmOffer`
+is the reward the popup may offer: one still `available`, on a file known to need
+more than the plan's speed (`StatusOverCap`). A file the plan's speed is enough
+for, and one of unknown bitrate, would gain nothing by it.
+`StreamContent.GraceMinutes` is the ordinary window in whole minutes, 0 for the
+whole film.
+
+The job's id says nothing of the window, so a start that has to see a reward just
+begun asks past the stored job (`purge=true`).
+
 ## Session (2026-09-26)
 
 The grace token carries the primary token's `sessionID` and `domain`, named
@@ -174,9 +204,10 @@ Files:
 - `services/api/api.go` — `secret` field on `Api`; `Rules []Rule` field on the outgoing `Claims` struct
 - `services/api/grace.go` — `Rule`, `GraceClaims`, `NewGraceClaims` (the grace claims with the primary's `sessionID` and `domain`), `SignClaims` (signs an arbitrary `jwt.Claims` payload; used to mint the inner grace token)
 - `jobs/jobs.go` — `GRACE_RULES_ENABLED` (`common.GraceRulesEnabledFlag`: the try of a film reads it too), `GRACE_DURATION_SEC` and `GRACE_RATE` wired into `GraceSettings`
-- `jobs/scripts/grace.go` — `GraceSettings`, `isFreeTier(c)`, `applyGraceRules(sc, hash, c)`: signs the inner grace token (bound to the viewer's session and domain) and sets `c.ApiClaims.Rules` BEFORE the export call, plus surfaces `GraceDurationSec`/`GraceFreeRateMbps` for the template/JS
+- `jobs/film.go` — `graceFor`: the window of one start (above)
+- `jobs/scripts/grace.go` — `GraceSettings`, `WholeFilmSec`, `IsFreeTier(c)`, `applyGraceRules(sc, hash, c)`: signs the inner grace token (bound to the viewer's session and domain) and sets `c.ApiClaims.Rules` BEFORE the export call, plus surfaces `GraceDurationSec`/`GraceFreeRateMbps` for the template/JS
 - `jobs/scripts/action.go`:
-  - `StreamContent` — `GraceDurationSec`, `GraceFreeRateMbps` fields surfaced to template/JS
+  - `StreamContent` — `GraceDurationSec`, `GraceFreeRateMbps`, `Film` fields surfaced to template/JS
   - `streamContent` — `applyGraceRules` invoked once at the top, before any rest-api call
   - Step 3 bandwidth check — cached/rate-limit branch gated on `!graceMode`
 - `templates/views/action/stream_video.html` + `stream_audio.html` — `data-grace-duration-sec` attribute on player tag; on the video page, with a grace window, outside an embed and with something faster on sale, the buffering label's card for the answered popup as `data-cap-card-*` (`StreamContent.CapCard`, docs/player.md "Buffering label"); `#grace-cta` popup on video page — a native `<dialog class="modal">` opened with `showModal()` like the player's captions and embed dialogs (2026-09-26): the top layer, so nothing clips it (the absolutely placed card before it was cut by the player's rounded `overflow:hidden` frame), centred on the screen, shown over a fullscreen player without leaving fullscreen; Esc is the close (the answer "dismiss"), focus starts on "continue at N Mbps" (title + body + the promo plan's CTA — `offer.keepFullSpeed` with `offer.trialNote` under it, rendered only when there is a catalog to sell from — + `Continue at <rate> Mbps` secondary + dismiss X). An embed has no grace window and so no popup: its stream job runs with `GraceSettings{}` (`jobs/scripts/embed.go`)
@@ -247,7 +278,7 @@ Web-ui flags (CLI / env):
 | Flag | Env | Default | Notes |
 |---|---|---|---|
 | `--grace-rules-enabled` | `GRACE_RULES_ENABLED` | false | Master kill switch |
-| `--grace-duration-sec` | `GRACE_DURATION_SEC` | 1200 | Grace window in movie-time seconds |
+| `--grace-duration-sec` | `GRACE_DURATION_SEC` | 1200 | Grace window in movie-time seconds; a film being tried has its own ("The window of one start") |
 | `--grace-rate` | `GRACE_RATE` | `50M` | Token rate inside grace |
 
 THP picks up the rules automatically — no flag, behaviour is gated by presence of rules in the claim. With flag OFF in web-ui, no rules ever reach THP and the rewriter short-circuits on `findGraceRule == nil`.
