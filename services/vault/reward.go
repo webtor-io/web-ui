@@ -123,7 +123,7 @@ func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vault
 			RewardTorrent(id) && RewardFits(requiredVP, st.MaxGB)
 	case reward.StatePending, reward.StateActive:
 		show = own != nil && rewardIsOn(st.Reward, id)
-	case reward.StateEnded:
+	case reward.StateUsed:
 		show = rewardIsOn(st.Reward, id)
 	}
 	if !show {
@@ -141,7 +141,7 @@ func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vault
 // insert takes a shared lock on that row, and two pledges asking for the full
 // one after it would block each other. Any refusal leaves nothing written,
 // ErrRewardStored and ErrRewardTooBig included.
-func (s *Vault) CreateRewardPledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource, maxGB int, start func(db pg.DBI) error) (*vaultModels.Pledge, error) {
+func (s *Vault) CreateRewardPledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource, maxGB int, start func(tx *pg.Tx) error) (*vaultModels.Pledge, error) {
 	// Makes the balance row of an account that never came to the Vault.
 	if _, err := s.UpdateUserVP(ctx, user); err != nil {
 		return nil, errors.Wrap(err, "failed to update user vault points")

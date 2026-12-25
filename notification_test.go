@@ -292,7 +292,7 @@ func TestExpiringLetterOffersTheTrialOnlyForTheReward(t *testing.T) {
 		exec(`INSERT INTO "user" (user_id, email) VALUES (?, ?)`, id, id.String()+"@example.com")
 		exec(`INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?, 'res1', 1, false), (?, 'res2', 1, false)`, id, id)
 	}
-	exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) VALUES (?, 'vault', 'res1', '', now() - interval '1 hour')`, rewarded)
+	exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?, 'vault', 'res1', '', 3, now() - interval '1 hour')`, rewarded)
 
 	var asked []string
 	account := func(tier uint32, former bool, err error) func(*models.User) (*claims.Data, error) {

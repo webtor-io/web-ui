@@ -36,7 +36,7 @@ func LoadRewardEnd(ctx context.Context, db *pg.DB, userID uuid.UUID, promo *offe
 		return nil, nil
 	}
 	r, err := vaultReward(ctx, db, userID)
-	if err != nil || r == nil || r.ResourceID == nil || reward.StateOf(r, now) != reward.StateEnded {
+	if err != nil || r == nil || r.ResourceID == nil || reward.StateOf(r, now) != reward.StateUsed {
 		return nil, err
 	}
 	res, err := vaultModels.GetResource(ctx, db, *r.ResourceID)

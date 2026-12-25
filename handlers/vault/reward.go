@@ -23,11 +23,11 @@ func (h *Handler) createRewardPledge(ctx context.Context, resourceID string, use
 		return true, nil
 	}
 	if errors.Is(err, reward.ErrUnavailable) {
-		st, err := h.rewards.Status(ctx, user, d, reward.KindVault)
+		st, err := h.rewards.Status(ctx, user, d, reward.KindVault, reward.Ref{ResourceID: resourceID})
 		if err != nil {
 			return false, err
 		}
-		if (st.State == reward.StatePending || st.State == reward.StateActive) && st.Reward.ResourceID != nil && *st.Reward.ResourceID == resourceID {
+		if st.State == reward.StatePending || st.State == reward.StateActive {
 			return false, nil
 		}
 	}
@@ -46,7 +46,8 @@ func (h *Handler) startReward(ctx context.Context, resourceID string, user *auth
 	if !vault.RewardTorrent(resourceID) {
 		return reward.ErrUnavailable
 	}
-	st, err := h.rewards.Status(ctx, user, d, reward.KindVault)
+	ref := reward.Ref{ResourceID: resourceID}
+	st, err := h.rewards.Status(ctx, user, d, reward.KindVault, ref)
 	if err != nil {
 		return err
 	}
@@ -64,8 +65,8 @@ func (h *Handler) startReward(ctx context.Context, resourceID string, user *auth
 	if own != nil {
 		return reward.ErrUnavailable
 	}
-	_, err = h.vault.CreateRewardPledge(ctx, user, resource, st.MaxGB, func(db pg.DBI) error {
-		_, err := h.rewards.Start(ctx, db, user, d, reward.KindVault, resourceID)
+	_, err = h.vault.CreateRewardPledge(ctx, user, resource, st.MaxGB, func(tx *pg.Tx) error {
+		_, err := h.rewards.Start(ctx, tx, user, d, reward.KindVault, ref)
 		return err
 	})
 	return err

@@ -30,7 +30,7 @@ func pledger(t *testing.T, db *pg.DB, reward bool) uuid.UUID {
 	}
 	if reward {
 		hash := rewardHash
-		if err := models.CreateReward(ctx, db, &models.Reward{UserID: id, Kind: "vault", ResourceID: &hash, EmailNorm: email}); err != nil {
+		if err := models.CreateReward(ctx, db, &models.Reward{UserID: id, Kind: "vault", ResourceID: &hash, EmailNorm: email, Days: 5}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,21 +48,20 @@ func rewardEnv(t *testing.T) (*Handler, *pg.DB, *memJournal) {
 }
 
 // The days of a reward start when its copy is in: resource.vaulted dates it,
-// the kind's days from vaulted_at.
+// its days from vaulted_at.
 func TestResourceVaultedDatesTheVaultReward(t *testing.T) {
 	h, db, _ := rewardEnv(t)
 	u := pledger(t, db, true)
 	if err := h.resourceVaulted([]byte(`{"resource_id":"` + rewardHash + `"}`)); err != nil {
 		t.Fatal(err)
 	}
-	var days int
 	var at time.Time
-	if _, err := db.QueryOne(pg.Scan(&days, &at), `SELECT k.days, r.vaulted_at FROM reward_kind k, vault.resource r WHERE k.kind = 'vault'`); err != nil {
+	if _, err := db.QueryOne(pg.Scan(&at), `SELECT vaulted_at FROM vault.resource`); err != nil {
 		t.Fatal(err)
 	}
 	rs, err := models.GetUserRewards(context.Background(), db, u)
-	if err != nil || len(rs) != 1 || rs[0].EndsAt == nil || !rs[0].EndsAt.Equal(at.Add(time.Duration(days)*24*time.Hour)) {
-		t.Errorf("rewards %+v, %v; want one ending %d days after %v", rs, err, days, at)
+	if err != nil || len(rs) != 1 || rs[0].EndsAt == nil || !rs[0].EndsAt.Equal(at.Add(5*24*time.Hour)) {
+		t.Errorf("rewards %+v, %v; want one ending 5 days after %v", rs, err, at)
 	}
 }
 

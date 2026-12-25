@@ -1200,7 +1200,7 @@ func TestReaperStoreReadsRewards(t *testing.T) {
 	s := &pgReaperStore{db: db}
 	ctx := context.Background()
 	if _, err := db.Exec(`WITH u AS (INSERT INTO "user" (email) VALUES ('a@example.com') RETURNING user_id)
-		INSERT INTO reward (user_id, kind, resource_id, email_norm) SELECT user_id, 'vault', 'res1', '' FROM u`); err != nil {
+		INSERT INTO reward (user_id, kind, resource_id, email_norm, days) SELECT user_id, 'vault', 'res1', '', 3 FROM u`); err != nil {
 		t.Fatal(err)
 	}
 	if rs, err := s.GetVaultRewardsOf(ctx, "res1"); err != nil || len(rs) != 1 {

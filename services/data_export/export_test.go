@@ -172,9 +172,9 @@ func TestExportRewards(t *testing.T) {
 		r    *models.Reward
 		want map[string]any
 	}{
-		{"finished", &models.Reward{ResourceID: &id, EndsAt: &ends, NxBucket: &zero}, map[string]any{
+		{"finished", &models.Reward{ResourceID: &id, EndsAt: &ends, NxBucket: &zero, Days: 3}, map[string]any{
 			"kind": "vault", "resource_id": id, "ends_at": "2027-01-05T12:00:00Z", "nx_bucket": 0.0}},
-		{"not ready, no bucket", &models.Reward{ResourceID: &id}, map[string]any{"kind": "vault", "resource_id": id}},
+		{"not ready, no bucket", &models.Reward{ResourceID: &id, Days: 3}, map[string]any{"kind": "vault", "resource_id": id}},
 		{"none", nil, nil},
 	} {
 		u, _, err := models.GetOrCreateUser(ctx, db, uuid.NewV4().String()+"@example.com", nil)

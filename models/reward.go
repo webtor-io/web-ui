@@ -9,19 +9,8 @@ import (
 	uuid "github.com/satori/go.uuid"
 )
 
-// RewardKind is what a reward of the kind gives (migration 88). Enabled off
-// stops new ones; the started run to their end.
-type RewardKind struct {
-	tableName struct{} `pg:"reward_kind"`
-
-	Kind    string `pg:"kind,pk"`
-	Enabled bool   `pg:"enabled,use_zero"`
-	Days    int    `pg:"days"`
-	MaxGB   *int   `pg:"max_gb"` // the largest torrent; nil when the kind takes none
-}
-
-// Reward is a paid feature an account uses free for a few days, once per
-// account and per address.
+// Reward is a paid feature an account uses free for a few days, on one content.
+// It keeps the terms it was started on.
 type Reward struct {
 	tableName struct{} `pg:"reward"`
 
@@ -29,22 +18,19 @@ type Reward struct {
 	UserID     uuid.UUID  `pg:"user_id,type:uuid"`
 	Kind       string     `pg:"kind"`
 	ResourceID *string    `pg:"resource_id"`
+	ContentID  *string    `pg:"content_id"` // the file or the title it is on; nil when the torrent says it all
 	StartedAt  time.Time  `pg:"started_at,default:now()"`
 	EndsAt     *time.Time `pg:"ends_at"` // nil: started, its days do not run yet
+	Days       int        `pg:"days"`
+	Rate       *uint64    `pg:"rate"` // Mbit/s; nil: the kind does not change the speed
 	EmailNorm  string     `pg:"email_norm"`
 	NxBucket   *int       `pg:"nx_bucket"` // nil: the browser had no next-steps bucket
 }
 
-// ErrRewardTaken: this account or this address had a reward of the kind.
-var ErrRewardTaken = errors.New("reward already taken")
-
-// CreateReward writes r and fills its RewardID and, when zero, StartedAt. In
-// a transaction ErrRewardTaken has aborted it, like any failed statement.
+// CreateReward writes r and fills its RewardID and, when zero, StartedAt. Days
+// has to be set: a zero goes as DEFAULT, and the database refuses it.
 func CreateReward(ctx context.Context, db pg.DBI, r *Reward) error {
 	_, err := db.ModelContext(ctx, r).Insert()
-	if isUniqueViolation(err) {
-		return ErrRewardTaken
-	}
 	return errors.Wrap(err, "failed to create reward")
 }
 
@@ -55,17 +41,14 @@ func GetUserRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]Reward,
 	return rs, errors.Wrap(err, "failed to get user rewards")
 }
 
-// GetRewardKinds returns every kind, by name.
-func GetRewardKinds(ctx context.Context, db pg.DBI) ([]RewardKind, error) {
-	var ks []RewardKind
-	err := db.ModelContext(ctx, &ks).Order("kind").Select()
-	return ks, errors.Wrap(err, "failed to get reward kinds")
-}
-
-// RewardKindsTakenByEmail returns the kinds any account took with this
-// normalized address, by name.
-func RewardKindsTakenByEmail(ctx context.Context, db pg.DBI, emailNorm string) ([]string, error) {
-	var kinds []string
-	err := db.ModelContext(ctx, (*Reward)(nil)).Column("kind").Where("email_norm = ?", emailNorm).Order("kind").Select(&kinds)
-	return kinds, errors.Wrap(err, "failed to get reward kinds taken by email")
+// GetKindRewards returns the rewards of the kind this account took, and any
+// account with this normalized address: one that is both is there once.
+func GetKindRewards(ctx context.Context, db pg.DBI, userID uuid.UUID, emailNorm, kind string) ([]Reward, error) {
+	var rs []Reward
+	err := db.ModelContext(ctx, &rs).
+		Where("kind = ?", kind).
+		Where("user_id = ? OR email_norm = ?", userID, emailNorm).
+		Order("started_at").
+		Select()
+	return rs, errors.Wrap(err, "failed to get rewards of a kind")
 }

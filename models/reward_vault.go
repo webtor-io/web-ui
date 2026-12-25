@@ -12,13 +12,13 @@ import (
 // this package.
 
 // StampVaultRewardEnds gives the vault rewards without a date theirs, once the
-// copy is in the Vault: the kind's days from the resource's vaulted_at. It
-// returns how many it dated.
+// copy is in the Vault: the reward's own days from the resource's vaulted_at.
+// It returns how many it dated.
 func StampVaultRewardEnds(ctx context.Context, db pg.DBI) (int, error) {
 	res, err := db.ExecContext(ctx, `
-		UPDATE public.reward rw SET ends_at = r.vaulted_at + make_interval(days => k.days)
-		FROM vault.resource r, public.reward_kind k
-		WHERE rw.kind = 'vault' AND rw.ends_at IS NULL AND k.kind = rw.kind
+		UPDATE public.reward rw SET ends_at = r.vaulted_at + make_interval(days => rw.days)
+		FROM vault.resource r
+		WHERE rw.kind = 'vault' AND rw.ends_at IS NULL
 			AND r.resource_id = rw.resource_id AND r.vaulted`)
 	if err != nil {
 		return 0, errors.Wrap(err, "failed to stamp vault reward ends")
@@ -52,14 +52,14 @@ func DeleteVaultRewardsWithoutPledge(ctx context.Context, db pg.DBI) ([]Reward, 
 	return rs, errors.Wrap(err, "failed to delete vault rewards without a pledge")
 }
 
-// GetOverfundedVaultRewardUsers returns the users whose vault reward is over
-// with its pledge still funded, and whose balance does not cover their funded
-// pledges: a recalculation has something to defund. An unlimited balance
-// (total NULL) covers everything.
+// GetOverfundedVaultRewardUsers returns the users, each once, who have a vault
+// reward that is over with its pledge still funded, and whose balance does not
+// cover their funded pledges: a recalculation has something to defund. An
+// unlimited balance (total NULL) covers everything.
 func GetOverfundedVaultRewardUsers(ctx context.Context, db pg.DBI) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	_, err := db.QueryContext(ctx, &ids, `
-		SELECT rw.user_id FROM public.reward rw
+		SELECT DISTINCT rw.user_id FROM public.reward rw
 		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id AND p.funded
 		JOIN vault.user_vp vp ON vp.user_id = rw.user_id
 		WHERE rw.kind = 'vault' AND rw.ends_at <= now()

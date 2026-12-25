@@ -10,12 +10,17 @@ import (
 	uuid "github.com/satori/go.uuid"
 )
 
-// vaultReward writes a new user's reward of the kind on a resource.
+// vaultReward writes a new user's reward of the kind on a resource, of 3 days.
 func vaultReward(t *testing.T, db *pg.DB, kind, resourceID string, endsAt *time.Time) uuid.UUID {
+	t.Helper()
+	return rewardOf(t, db, kind, resourceID, 3, endsAt)
+}
+
+func rewardOf(t *testing.T, db *pg.DB, kind, resourceID string, days int, endsAt *time.Time) uuid.UUID {
 	t.Helper()
 	email := uuid.NewV4().String() + "@example.com"
 	u := createTestUser(t, db, email)
-	if err := CreateReward(context.Background(), db, &Reward{UserID: u, Kind: kind, ResourceID: &resourceID, EmailNorm: email, EndsAt: endsAt}); err != nil {
+	if err := CreateReward(context.Background(), db, &Reward{UserID: u, Kind: kind, ResourceID: &resourceID, EmailNorm: email, Days: days, EndsAt: endsAt}); err != nil {
 		t.Fatal(err)
 	}
 	return u
@@ -38,35 +43,30 @@ func execSQL(t *testing.T, db *pg.DB, q string, args ...any) {
 	}
 }
 
-// A reward's days run from the moment its copy is in the Vault, as many as the
-// kind gives, and a date once set stays.
+// A reward's days run from the moment its copy is in the Vault, as many as it
+// was started on, and a date once set stays.
 func TestStampVaultRewardEnds(t *testing.T) {
 	db := startTestPostgres(t)
 	ctx := context.Background()
 	at := time.Now().Add(-time.Hour).Truncate(time.Second)
-	execSQL(t, db, `INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`)
-	// Written anew, the vault kind is no longer the first row a join meets.
-	execSQL(t, db, `UPDATE reward_kind SET days = days WHERE kind = 'vault'`)
 	execSQL(t, db, `INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp, funded, vaulted, vaulted_at)
 		VALUES ('ready', '', 1, 1, true, true, ?0), ('loading', '', 1, 1, true, false, NULL)`, at)
 	dated := at.Add(12 * time.Hour)
-	ready, loading := vaultReward(t, db, "vault", "ready", nil), vaultReward(t, db, "vault", "loading", nil)
+	five, two := rewardOf(t, db, "vault", "ready", 5, nil), rewardOf(t, db, "vault", "ready", 2, nil)
+	loading := vaultReward(t, db, "vault", "loading", nil)
 	before, another := vaultReward(t, db, "vault", "ready", &dated), vaultReward(t, db, "another", "ready", nil)
 
-	var days int
-	if _, err := db.QueryOne(pg.Scan(&days), `SELECT days FROM reward_kind WHERE kind = 'vault'`); err != nil {
-		t.Fatal(err)
+	if n, err := StampVaultRewardEnds(ctx, db); err != nil || n != 2 {
+		t.Fatalf("stamped %d, %v; want 2", n, err)
 	}
-	if n, err := StampVaultRewardEnds(ctx, db); err != nil || n != 1 {
-		t.Fatalf("stamped %d, %v; want 1", n, err)
-	}
-	ends := at.AddDate(0, 0, days)
+	inFive, inTwo := at.AddDate(0, 0, 5), at.AddDate(0, 0, 2)
 	for _, c := range []struct {
 		name string
 		user uuid.UUID
 		want *time.Time
 	}{
-		{"the copy is in", ready, &ends},
+		{"the copy is in, 5 days", five, &inFive},
+		{"the copy is in, 2 days", two, &inTwo},
 		{"the copy is on its way", loading, nil},
 		{"dated before", before, &dated},
 		{"another kind", another, nil},
@@ -85,7 +85,6 @@ func TestStampVaultRewardEnds(t *testing.T) {
 func TestDeletePendingVaultReward(t *testing.T) {
 	db := startTestPostgres(t)
 	ctx := context.Background()
-	execSQL(t, db, `INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`)
 	past := time.Now().Add(-time.Hour)
 	for _, c := range []struct {
 		name, kind, resource string
@@ -117,7 +116,6 @@ func TestDeletePendingVaultReward(t *testing.T) {
 func TestDeleteVaultRewardsWithoutPledge(t *testing.T) {
 	db := startTestPostgres(t)
 	ctx := context.Background()
-	execSQL(t, db, `INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`)
 	execSQL(t, db, `INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp) VALUES ('r', '', 1, 1), ('other', '', 1, 1)`)
 	past := time.Now().Add(-time.Hour)
 	var want []uuid.UUID
@@ -166,7 +164,6 @@ func TestGetOverfundedVaultRewardUsers(t *testing.T) {
 	db := startTestPostgres(t)
 	past, ahead := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	zero, one, two := 0., 1., 2.
-	execSQL(t, db, `INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`)
 	execSQL(t, db, `INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp) VALUES ('r', '', 1, 1), ('other', '', 1, 1)`)
 	var want []uuid.UUID
 	for _, c := range []struct {
@@ -195,12 +192,21 @@ func TestGetOverfundedVaultRewardUsers(t *testing.T) {
 			want = append(want, u)
 		}
 	}
+	// Two copies over at once: one user, once.
+	both := vaultReward(t, db, "vault", "r", &past)
+	other := "other"
+	if err := CreateReward(context.Background(), db, &Reward{UserID: both, Kind: "vault", ResourceID: &other, EmailNorm: "both", Days: 3, EndsAt: &past}); err != nil {
+		t.Fatal(err)
+	}
+	execSQL(t, db, `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 0)`, both)
+	execSQL(t, db, `INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES ('r', ?0, 1, true), ('other', ?0, 1, true)`, both)
+	want = append(want, both)
 	got, err := GetOverfundedVaultRewardUsers(context.Background(), db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !sameUsers(got, want) {
-		t.Errorf("got %v, want the first two: %v", got, want)
+		t.Errorf("got %v, want the first two and the last, each once: %v", got, want)
 	}
 }
 
@@ -218,7 +224,6 @@ func sameUsers(a, b []uuid.UUID) bool {
 func TestGetVaultRewardsOf(t *testing.T) {
 	db := startTestPostgres(t)
 	ctx := context.Background()
-	execSQL(t, db, `INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`)
 	past := time.Now().Add(-time.Hour)
 	a, b := vaultReward(t, db, "vault", "r1", nil), vaultReward(t, db, "vault", "r2", &past)
 	vaultReward(t, db, "vault", "r3", nil)
@@ -240,8 +245,9 @@ func TestGetVaultRewardsOf(t *testing.T) {
 	}
 }
 
-// A banned torrent leaves no hash in the reward table, and the reward is
-// spent: the row stays and is over. Another torrent's reward is not touched.
+// A banned torrent leaves neither its hash nor its file in the reward table,
+// and the reward is spent: the row stays and is over. Another torrent's reward
+// is not touched.
 func TestPurgeSpendsTheReward(t *testing.T) {
 	db := startTestPostgres(t)
 	past, ahead := time.Now().Add(-time.Hour).Truncate(time.Second), time.Now().Add(time.Hour).Truncate(time.Second)
@@ -251,20 +257,22 @@ func TestPurgeSpendsTheReward(t *testing.T) {
 	for u, r := range map[uuid.UUID]string{loading: "banned", running: "banned", over: "banned", kept: "kept"} {
 		execSQL(t, db, `INSERT INTO vault.pledge (resource_id, user_id, amount) VALUES (?, ?, 1)`, r, u)
 	}
+	film := vaultReward(t, db, "film", "banned", &ahead)
+	execSQL(t, db, `UPDATE reward SET content_id = 'file' WHERE user_id IN (?, ?)`, film, kept)
 	if err := PurgeResourceByID(context.Background(), db, "banned"); err != nil {
 		t.Fatal(err)
 	}
 	soon := time.Now().Add(time.Minute) // the server's clock is not this one
-	for name, u := range map[string]uuid.UUID{"loading": loading, "running": running, "over": over} {
+	for name, u := range map[string]uuid.UUID{"loading": loading, "running": running, "over": over, "film": film} {
 		r := rewardOfUser(t, db, u)
-		if r.ResourceID != nil || r.EndsAt == nil || r.EndsAt.After(soon) {
-			t.Errorf("%s: resource %v, ends at %v; want none, over", name, r.ResourceID, r.EndsAt)
+		if r.ResourceID != nil || r.ContentID != nil || r.EndsAt == nil || r.EndsAt.After(soon) {
+			t.Errorf("%s: resource %v, content %v, ends at %v; want none, over", name, r.ResourceID, r.ContentID, r.EndsAt)
 		}
 		if u == over && !r.EndsAt.Equal(past) {
 			t.Errorf("over: ends at %v, want the old %v", r.EndsAt, past)
 		}
 	}
-	if r := rewardOfUser(t, db, kept); r.ResourceID == nil || r.EndsAt != nil {
+	if r := rewardOfUser(t, db, kept); r.ResourceID == nil || r.ContentID == nil || r.EndsAt != nil {
 		t.Errorf("another torrent's reward: %+v, want it untouched", r)
 	}
 }

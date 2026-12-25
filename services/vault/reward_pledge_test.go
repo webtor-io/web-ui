@@ -23,11 +23,19 @@ import (
 
 const lowBody = `{"uids":null,"low_priority":true}`
 
-// startReward is the start CreateRewardPledge is given: it writes u's reward.
-func startReward(u *auth.User, hash string) func(pg.DBI) error {
-	return func(db pg.DBI) error {
-		return models.CreateReward(context.Background(), db, &models.Reward{
-			UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String()})
+// startReward is the start CreateRewardPledge is given: it writes u's reward,
+// one to an account, as reward.Service on terms of one try.
+func startReward(u *auth.User, hash string) func(*pg.Tx) error {
+	return func(tx *pg.Tx) error {
+		rs, err := models.GetUserRewards(context.Background(), tx, u.ID)
+		if err != nil {
+			return err
+		}
+		if len(rs) > 0 {
+			return reward.ErrUnavailable
+		}
+		return models.CreateReward(context.Background(), tx, &models.Reward{
+			UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3})
 	}
 }
 
@@ -94,11 +102,11 @@ func TestRewardPledgeAtZeroPoints(t *testing.T) {
 	if _, err := e.db.Exec(`DELETE FROM vault.user_vp`); err != nil {
 		t.Fatal(err)
 	}
-	start := func(db pg.DBI) error {
+	start := func(tx *pg.Tx) error {
 		if _, err := e.db.Exec(`SELECT 1 FROM vault.user_vp FOR UPDATE NOWAIT`); err == nil {
 			t.Error("the balance row is free while the reward starts")
 		}
-		return startReward(e.u, publicHash)(db)
+		return startReward(e.u, publicHash)(tx)
 	}
 	p, err := e.s.CreateRewardPledge(context.Background(), e.u, e.resource(t), 20, start)
 	if err != nil {
@@ -127,17 +135,17 @@ func TestPrivateRewardPledgeCarriesUIDsAndLow(t *testing.T) {
 // Refused on the row as it is under the lock, not as the page saw it: nothing
 // is written and the Vault hears nothing. The start's own refusal comes first.
 func TestRewardPledgeRefusals(t *testing.T) {
-	taken := func(pg.DBI) error { return models.ErrRewardTaken }
+	taken := func(*pg.Tx) error { return reward.ErrUnavailable }
 	for _, c := range []struct {
 		name  string
 		set   string // changes the resource after it was read
-		start func(pg.DBI) error
+		start func(*pg.Tx) error
 		want  error
 	}{
 		{"a finished copy", `vaulted = true, vaulted_at = now()`, nil, ErrRewardStored},
 		{"too big", `required_vp = 20.000000001`, nil, ErrRewardTooBig},
 		{"unknown size", `required_vp = 0`, nil, ErrRewardTooBig},
-		{"taken", `vaulted = true, vaulted_at = now()`, taken, models.ErrRewardTaken},
+		{"taken", `vaulted = true, vaulted_at = now()`, taken, reward.ErrUnavailable},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := newFreeEnv(t)
@@ -208,8 +216,8 @@ func TestRewardPledgeTwiceKeepsOne(t *testing.T) {
 		switch {
 		case err == nil:
 			ok++
-		case !errors.Is(err, models.ErrRewardTaken):
-			t.Errorf("%v, want %v", err, models.ErrRewardTaken)
+		case !errors.Is(err, reward.ErrUnavailable):
+			t.Errorf("%v, want %v", err, reward.ErrUnavailable)
 		}
 	}
 	if p, r := e.written(t, e.u); ok != 1 || p != 1 || r != 1 {
@@ -701,12 +709,12 @@ func TestRewardOffer(t *testing.T) {
 		{"pending here", on(reward.StatePending, &id), id, mine, &vaultModels.Resource{Funded: true}, 1, treatment, true},
 		{"running here", on(reward.StateActive, &id), id, mine, copied, 1, treatment, true},
 		{"running here, control", on(reward.StateActive, &id), id, mine, copied, 1, control, true},
-		{"over here", on(reward.StateEnded, &id), id, mine, copied, 1, treatment, true},
+		{"over here", on(reward.StateUsed, &id), id, mine, copied, 1, treatment, true},
 		{"pending here, its pledge gone", on(reward.StatePending, &id), id, nil, &vaultModels.Resource{}, 1, treatment, false},
 		{"running here, its pledge gone", on(reward.StateActive, &id), id, nil, copied, 1, treatment, false},
-		{"over here, its pledge gone", on(reward.StateEnded, &id), id, nil, nil, 1, treatment, true},
+		{"over here, its pledge gone", on(reward.StateUsed, &id), id, nil, nil, 1, treatment, true},
 		{"running elsewhere", on(reward.StateActive, &other), id, mine, copied, 1, treatment, false},
-		{"spent on a banned torrent", on(reward.StateEnded, nil), id, nil, nil, 1, treatment, false},
+		{"spent on a banned torrent", on(reward.StateUsed, nil), id, nil, nil, 1, treatment, false},
 		{"had here, on a paid plan now", on(reward.StateNone, &id), id, mine, copied, 1, treatment, false},
 	} {
 		want := c.st
