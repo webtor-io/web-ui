@@ -729,6 +729,10 @@
     "vault.reward.ended": "免费天数已于 {{.Date}} 结束",
     "vault.reward.unavailable": "免费副本目前不可用。",
     "vault.reward.tooBig": "此种子超出了免费副本允许的大小。",
+    "vault.plan.trial": {
+        "other": "Vault {{.GB}} GB — 免费 {{.Count}} 天"
+    },
+    "vault.plan.price": "Vault {{.GB}} GB — 每月 ${{.Amount}}",
     "vault.private.warning": "保存会以你的 Tracker 账号下载整个种子，Webtor 不会检查你的 Tracker 的 hit-and-run 规则。",
     "vault.removeConfirm": "确定撤回对此种子的存储承诺？此操作无法撤销。",
     "vault.bulkRemoveConfirm": "撤回所选存储承诺？Vault 积分将退回余额，失去足够积分支持的种子可能从 Vault 中移除。此操作无法撤销。",

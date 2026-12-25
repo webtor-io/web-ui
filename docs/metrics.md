@@ -69,10 +69,10 @@ value would be a series kept for the life of the process.
   (`offer.TrialFroms`: `promo-banner`, `download-nudge`, `limit-modal`,
   `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`,
   `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`,
-  `reward-end-vault`, `email-reward-end`) keep their name, a visit without
-  the parameter is `none`, anything else `other`. Both are bounded inside
+  `reward-end-vault`, `email-reward-end`, `vault-window`, `vault-page`) keep
+  their name, a visit without the parameter is `none`, anything else `other`. Both are bounded inside
   `metrics.TrialShortlink`, which takes the raw query values — at most
-  3 × 3 × 16 = 144 series. `arm` is bounded in the same function
+  3 × 3 × 18 = 162 series. `arm` is bounded in the same function
   (`control`, anything else `treatment`), so the limit is
   3 × 3 × 16 × 2 = 288 series. A new surface is a new
   entry in `offer.TrialFroms`, never a value passed through.

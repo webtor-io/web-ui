@@ -3,6 +3,7 @@ package vault
 import (
 	"context"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -231,4 +232,27 @@ func TestRewardKeptByTrial(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("the pledge is removed", u, publicHash, 250, false)
+}
+
+func TestGB(t *testing.T) {
+	for _, c := range []struct {
+		v    float64
+		up   bool
+		want string
+	}{
+		{20.1, true, "21"}, {20.1, false, "20"}, {11.9, false, "11"}, {10, true, "10"}, {250, false, "250"},
+		{5.01, true, "5.1"}, {5.19, false, "5.1"}, {5, true, "5"}, {9.95, true, "10"},
+		{0.02, true, "0.1"}, {0.02, false, "0.1"}, {0, false, "0"},
+	} {
+		if got := GB(c.v, c.up); got != c.want {
+			t.Errorf("GB(%v, %v) = %s, want %s", c.v, c.up, got, c.want)
+		}
+	}
+	// A size of one decimal is itself both ways: 1.1*10 is not above 11.
+	for i := 1; i < 100; i++ {
+		want := strconv.FormatFloat(float64(i)/10, 'f', -1, 64)
+		if up, down := GB(float64(i)/10, true), GB(float64(i)/10, false); up != want || down != want {
+			t.Errorf("GB(%s) = %s up, %s down", want, up, down)
+		}
+	}
 }

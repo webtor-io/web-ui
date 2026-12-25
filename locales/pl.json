@@ -765,6 +765,13 @@
     "vault.reward.ended": "Darmowe dni skończyły się {{.Date}}",
     "vault.reward.unavailable": "Bezpłatna kopia jest teraz niedostępna.",
     "vault.reward.tooBig": "Ten torrent jest większy, niż pozwala bezpłatna kopia.",
+    "vault.plan.trial": {
+        "one": "{{.GB}} GB w Vault — {{.Count}} dzień za darmo",
+        "few": "{{.GB}} GB w Vault — {{.Count}} dni za darmo",
+        "many": "{{.GB}} GB w Vault — {{.Count}} dni za darmo",
+        "other": "{{.GB}} GB w Vault — {{.Count}} dnia za darmo"
+    },
+    "vault.plan.price": "{{.GB}} GB w Vault — ${{.Amount}} miesięcznie",
     "vault.private.warning": "Zapisanie pobiera cały torrent na twoje konto na trackerze, a Webtor nie sprawdza zasad hit-and-run twojego trackera.",
     "vault.removeConfirm": "Czy na pewno chcesz wycofać swoje zobowiązanie wobec tego torrenta? Tej akcji nie można cofnąć.",
     "vault.bulkRemoveConfirm": "Wycofać zaznaczone zobowiązania? Ich Vault Points wrócą na Twoje saldo, a torrenty bez wystarczających zobowiązań mogą zostać usunięte z Vault. Tej akcji nie można cofnąć.",

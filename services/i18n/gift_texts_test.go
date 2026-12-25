@@ -42,11 +42,11 @@ func TestGiftTermPhrasesRenderInEveryLocale(t *testing.T) {
 	}
 }
 
-// U+00A0 after every number in the Friends Pass texts: the term never breaks.
+// U+00A0 after every number in the texts of isGiftText: the term never breaks.
 // donate.patreon.trial is the main button of the "not new" refusal on /gift.
 // A digit inside a name ("S3 and devices") is not a number.
 func TestGiftTextsKeepNumbersWithTheirWords(t *testing.T) {
-	split := regexp.MustCompile(`(\b\d+|\{\{\.Count\}\}) \p{L}`)
+	split := regexp.MustCompile(`(\b\d+|\{\{\.(Count|GB|Size|Total|Rate)\}\}) \p{L}`)
 	for lang, msgs := range localeFiles(t) {
 		for k, v := range msgs {
 			if (isGiftText(k) || k == "donate.patreon.trial") && split.MatchString(v) {
@@ -97,12 +97,45 @@ func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
 }
 
 // isGiftText: the keys under the rules above — Friends Pass on the site and
-// the letter before a gift ends, and the rewards.
+// the letter before a gift ends, the rewards and Vault's plan button.
 func isGiftText(k string) bool {
-	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "reward.", "vault.reward."} {
+	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "reward.", "vault.reward.", "vault.plan."} {
 		if strings.HasPrefix(k, p) {
 			return true
 		}
 	}
 	return false
+}
+
+// The plan button names what it gives, not the plan, and only the trial's says
+// "free". Its second half, the term with "free" or the price with its period,
+// does not break.
+func TestTrialWords(t *testing.T) {
+	free := regexp.MustCompile(`(?i)бесплатн`)
+	tail := regexp.MustCompile(`— [^|]*`)
+	for lang, msgs := range localeFiles(t) {
+		for k, v := range msgs {
+			if !strings.HasPrefix(k, "vault.plan.") {
+				continue
+			}
+			if strings.Contains(v, "{{.Tier}}") {
+				t.Errorf("%s %s: names the plan: %q", lang, k, v)
+			}
+			if lang == "ru" && free.MatchString(v) != (k == "vault.plan.trial") {
+				t.Errorf("%s %s: %q", lang, k, v)
+			}
+			if k != "vault.plan.trial" && k != "vault.plan.price" {
+				continue
+			}
+			tails := tail.FindAllString(v, -1)
+			if len(tails) == 0 {
+				t.Errorf("%s %s: no second half: %q", lang, k, v)
+			}
+			for _, s := range tails {
+				if strings.Contains(strings.TrimPrefix(s, "— "), " ") {
+					t.Errorf("%s %s: breaks: %q", lang, k, s)
+				}
+			}
+		}
+	}
 }

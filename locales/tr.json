@@ -741,6 +741,11 @@
     "vault.reward.ended": "Ücretsiz günler {{.Date}} tarihinde bitti",
     "vault.reward.unavailable": "Ücretsiz kopya şu anda kullanılamıyor.",
     "vault.reward.tooBig": "Bu torrent, ücretsiz kopyanın izin verdiğinden büyük.",
+    "vault.plan.trial": {
+        "one": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz",
+        "other": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz"
+    },
+    "vault.plan.price": "Vault'ta {{.GB}} GB — ayda ${{.Amount}}",
     "vault.private.warning": "Kaydetmek, torrentin tamamını tracker hesabınla indirir ve Webtor tracker'ının hit-and-run kurallarını denetlemez.",
     "vault.removeConfirm": "Bu torrent için taahhüdünü kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.bulkRemoveConfirm": "Seçilen taahhütler kaldırılsın mı? Vault Points bakiyene geri döner ve yeterli taahhüdü kalmayan torrentler Vault'tan kaldırılabilir. Bu işlem geri alınamaz.",

@@ -2,7 +2,9 @@ package vault
 
 import (
 	"context"
+	"math"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -102,6 +104,24 @@ func RewardTorrent(resourceID string) bool {
 // RewardFits: the size is known and is at most maxGB. A point is a GiB.
 func RewardFits(requiredVP float64, maxGB int) bool {
 	return requiredVP > 0 && requiredVP <= float64(maxGB)
+}
+
+// GB is a size for people (a point is a GiB): whole from 10, one decimal below,
+// rounded up or down. Something is never "0".
+func GB(v float64, up bool) string {
+	parts := 10.0
+	if v >= 10 {
+		parts = 1
+	}
+	round := math.Floor
+	if up {
+		round = math.Ceil
+	}
+	r := round(v*parts) / parts
+	if v > 0 && r == 0 {
+		r = 0.1
+	}
+	return strconv.FormatFloat(r, 'f', -1, 64)
 }
 
 // RewardOffer is what st, the status on resource id, means for a page: st itself

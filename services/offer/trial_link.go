@@ -37,12 +37,14 @@ const (
 	FromPassEndingEmail    = "pass-ending-email"    // the letter three days before a Friends Pass gift ends (templates/notification/pass-ending.html)
 	FromRewardEndVault     = "reward-end-vault"     // a Vault reward's free days are over (partials/reward/end_cta.html)
 	FromRewardEndEmail     = "email-reward-end"     // the letter that such a copy is about to be removed (templates/notification/expiring.html)
+	FromVaultWindow        = "vault-window"         // the plan button of a Save to Vault window (VaultCTA)
+	FromVaultPage          = "vault-page"           // the plan button of the empty /vault (VaultCTA)
 )
 
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndVault, FromRewardEndEmail,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndVault, FromRewardEndEmail, FromVaultWindow, FromVaultPage,
 }
 
 // Labels for a ?from outside TrialFroms.

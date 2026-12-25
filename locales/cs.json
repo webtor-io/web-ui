@@ -765,6 +765,13 @@
     "vault.reward.ended": "Dny zdarma skončily {{.Date}}",
     "vault.reward.unavailable": "Bezplatná kopie teď není dostupná.",
     "vault.reward.tooBig": "Tento torrent je větší, než bezplatná kopie dovoluje.",
+    "vault.plan.trial": {
+        "one": "{{.GB}} GB ve Vaultu — {{.Count}} den zdarma",
+        "few": "{{.GB}} GB ve Vaultu — {{.Count}} dny zdarma",
+        "many": "{{.GB}} GB ve Vaultu — {{.Count}} dne zdarma",
+        "other": "{{.GB}} GB ve Vaultu — {{.Count}} dní zdarma"
+    },
+    "vault.plan.price": "{{.GB}} GB ve Vaultu — ${{.Amount}} měsíčně",
     "vault.private.warning": "Uložení stáhne celý torrent pod tvým účtem na trackeru a Webtor nekontroluje pravidla hit-and-run tvého trackeru.",
     "vault.removeConfirm": "Jsi si jistý, že chceš odebrat svůj závazek pro tento torrent? Tuto akci nelze vrátit.",
     "vault.bulkRemoveConfirm": "Odebrat vybrané závazky? Jejich Vault Points se vrátí na tvůj zůstatek a torrenty, kterým nezbude dost závazků, mohou být z Vaultu odebrány. Tuto akci nelze vrátit.",

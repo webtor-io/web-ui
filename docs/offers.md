@@ -64,8 +64,15 @@ membership provider. Change both together.
     catalog, no free tier, or an uncapped one). For copy that quotes the cap — the
     `/watch-torrents-ios` comparison (`docs/tool_pages.md`) — instead of a number typed
     into eleven locales.
-  - `Helper` — `promoOffer`, `hasPlans`, `freeRateMbps`, `downloadPitch`, `speedUp` for
-    templates.
+  - `VaultCTAOf(promo, former, from, vp)` — the button that sells the promo plan's Vault,
+    nil when the plan has none. Its words name what the plan gives, never the plan:
+    `vault.plan.trial` ("{N} GB in Vault — {D} days free", to `/trial?from=`) while the
+    trial can start and the account has not had one, else `vault.plan.price` (the same with
+    the monthly price, to `/donate`). A Vault that would not hold a torrent of `vp` points,
+    one without a limit or a plan without a monthly price: `GB` is 0, and the button is the
+    plain "Get a plan" (`vault.dashboard.upsellCTA`), to `/donate`.
+  - `Helper` — `promoOffer`, `hasPlans`, `freeRateMbps`, `downloadPitch`, `speedUp`,
+    `vaultCTA` for templates.
   - The catalog is refreshed in the background (`Start()`), and a failed refresh keeps
     the last good one. Nothing on the stream or download path ever waits on the webhook.
 - `handlers/donate` — `Checkout(c)` builds the provider checkout for a plan (trial
@@ -138,7 +145,8 @@ modal, `/speedtest`, Vault, profile sections, the AI-subtitles and Discover AI l
 
 **The surfaces are a closed list**, `offer.TrialFroms` (`services/offer/trial_link.go`):
 `promo-banner`, `download-nudge`, `limit-modal`, `status-bar`, `player-label`, `grace`,
-`no-peers`, `onboarding`, `donate`, `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`, `reward-end-vault`, `email-reward-end`. The query string is client-supplied, so anything else is counted as `other`
+`no-peers`, `onboarding`, `donate`, `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`, `reward-end-vault`, `email-reward-end`,
+`vault-window`, `vault-page`. The query string is client-supplied, so anything else is counted as `other`
 (its raw value, cut to 64 bytes, goes to the log line as `from_raw` — that is how a link
 placed by hand in a post or a listing shows up), and a visit without `from` — the
 Stremio clip, a typed `webtor.io/trial` — as `none`.

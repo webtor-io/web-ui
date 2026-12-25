@@ -742,6 +742,12 @@
     "vault.reward.ended": "Les jours gratuits ont pris fin le {{.Date}}",
     "vault.reward.unavailable": "La copie gratuite n'est pas disponible pour le moment.",
     "vault.reward.tooBig": "Ce torrent est plus volumineux que ce que permet la copie gratuite.",
+    "vault.plan.trial": {
+        "one": "{{.GB}} Go dans Vault — {{.Count}} jour gratuit",
+        "many": "{{.GB}} Go dans Vault — {{.Count}} jours gratuits",
+        "other": "{{.GB}} Go dans Vault — {{.Count}} jours gratuits"
+    },
+    "vault.plan.price": "{{.GB}} Go dans Vault — ${{.Amount}} par mois",
     "vault.private.warning": "L'enregistrement télécharge tout le torrent sous votre compte du tracker, et Webtor ne vérifie pas les règles de hit-and-run de votre tracker.",
     "vault.removeConfirm": "Êtes-vous sûr de vouloir retirer votre engagement sur ce torrent ? Cette action est irréversible.",
     "vault.bulkRemoveConfirm": "Retirer les engagements sélectionnés ? Leurs Vault Points reviennent sur votre solde, et les torrents qui n'ont plus assez d'engagements peuvent être retirés du Vault. Cette action est irréversible.",

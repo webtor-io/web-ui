@@ -741,6 +741,11 @@
     "vault.reward.ended": "Gratis dagen geëindigd op {{.Date}}",
     "vault.reward.unavailable": "De gratis kopie is nu niet beschikbaar.",
     "vault.reward.tooBig": "Deze torrent is groter dan de gratis kopie toestaat.",
+    "vault.plan.trial": {
+        "one": "{{.GB}} GB in Vault — {{.Count}} dag gratis",
+        "other": "{{.GB}} GB in Vault — {{.Count}} dagen gratis"
+    },
+    "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} per maand",
     "vault.private.warning": "Opslaan downloadt de hele torrent onder je trackeraccount, en Webtor controleert de hit-and-run-regels van je tracker niet.",
     "vault.removeConfirm": "Weet je zeker dat je je toezegging voor deze torrent wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "vault.bulkRemoveConfirm": "Geselecteerde toezeggingen verwijderen? Hun Vault Points gaan terug naar je saldo, en torrents zonder voldoende toezeggingen kunnen uit de Vault worden verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
