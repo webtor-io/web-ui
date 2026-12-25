@@ -902,8 +902,6 @@
     "@vault.reward.pending": "State line of a trial copy still being downloaded: its days are counted from the moment the copy is complete in the Vault",
     "vault.reward.until": "Trial copy · until {{.Date}}",
     "@vault.reward.until": "State line of a trial copy that is in the Vault. {{.Date}} is a date without the time",
-    "vault.reward.ended": "Free days ended {{.Date}}",
-    "@vault.reward.ended": "State line after the last free day; the copy may still be in the Vault for some days. {{.Date}} is a date without the time",
     "vault.reward.unavailable": "The free copy isn't available right now.",
     "vault.reward.tooBig": "This torrent is larger than the free copy allows.",
     "vault.plan.trial": {
@@ -3258,16 +3256,5 @@
     "@nextStep.videoEnd.text": "End of a film, under \"Save to your library?\": why save. \"It\" is the video, link or file set on the page; do not name its type",
     "nextStep.videoEnd.text": "It stays in your library, easy to find and watch again.",
     "@nextStep.videoEnd.replay": "Button next to it: play the video again from the start",
-    "nextStep.videoEnd.replay": "Watch again",
-    "@reward.strip.vault": "Strip on the home page and on the Vault page once the free days of ONE torrent's copy are over: it is not deleted yet. {{.Name}} is the torrent; {{.Date}} is a date without the time, no full stop right after it. The button beside it is reward.end.keep.",
-    "reward.strip.vault": "Your free Vault days are over. The copy of “{{.Name}}” is kept until {{.Date}}",
-    "@reward.end.keep": "Button after a free Vault copy of ONE torrent ran out of its free days: starts the free trial of the paid plan {{.Tier}}, so the copy is kept. \"free\" = the trial costs nothing",
-    "reward.end.keep": "Keep the copy — {{.Tier}} free",
-    "@reward.end.keepPaid": "The same button for someone who already had that trial: leads to the paid plans, promises nothing free",
-    "reward.end.keepPaid": "Keep the copy — {{.Tier}}",
-    "reward.end.price": "${{.Amount}}/month, cancel anytime on Patreon",
-    "@reward.end.sameEmail": "Small print under the button: the membership reaches this account only through the same email",
-    "reward.end.sameEmail": "On Patreon, use the same email as here",
-    "@reward.end.sameEmailOrLink": "The same small print where a Patreon account can also be linked to this one beforehand",
-    "reward.end.sameEmailOrLink": "On Patreon, use the same email as here, or link Patreon first"
+    "nextStep.videoEnd.replay": "Watch again"
 }

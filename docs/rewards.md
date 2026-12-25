@@ -160,10 +160,9 @@ user with that `resource_id`.
 treatment arm, a torrent (`RewardTorrent`: no home-hosted file, no link), no
 pledge of the viewer's on it, no finished copy, a known size of at most `MaxGB`
 GiB (`RewardFits`). Somebody else's unfinished transfer does not matter. On the
-reward's own torrent both arms get its state: while it runs, only over the viewer's
-pledge (one removed while the days run leaves the reward spent and nothing kept),
-and once it is over in any case. An account on a paid plan gets nothing. The pledge
-checks the copy and the size again under the resource's lock
+reward's own torrent both arms get its state, but only over the viewer's pledge:
+without one the reward is spent and nothing is kept. An account on a paid plan gets
+nothing. The pledge checks the copy and the size again under the resource's lock
 (`CreateRewardPledge`, `docs/vault.md`).
 
 **Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers
@@ -171,7 +170,7 @@ it in place of the points form and posts `POST /vault/add` with `reward=1`. The
 no-seeders card (`docs/warmup.md`, "Four no-peers reasons") offers it too, to a
 guest by way of the sign-in, and links to `/<id>?pledge-form=true&surface=no-peers`:
 that form keeps the offer in the control arm too, or says why there is none.
-Its row on `/vault` says what the days are ("The free copy's row" there), by
+Its row on `/vault` says what the days are ("The trial copy's row" there), by
 `StateOf`.
 
 **The transfer** runs at the Vault's low priority; a paid pledge on the same
@@ -235,54 +234,6 @@ the claims read past the caches:
 
 Without a claims provider no such letter goes. The links carry
 `utm_campaign=reward-ending`.
-
-## The end of a reward
-
-The free days lead to the promo plan's trial. One partial draws the button, its
-terms and a hint, `reward/end-cta` (`templates/partials/reward/end_cta.html`):
-
-```
-{{ template "reward/end-cta" (withContext $ (rewardEnd $.Claims "vault" "reward-end-vault")) }}
-```
-
-`rewardEnd` returns `reward.EndCTA`; the last argument is the surface in
-`/trial?from=` (`offer.TrialFroms`, `docs/offers.md`), and an unknown one fails the
-render.
-
-| | The button | Under it |
-|---|---|---|
-| The trial is still ahead | "Keep the copy — <plan> free", to `/trial?from=<surface>` | the trial's length, the price a month after it |
-| `EndCTA.Former`: free, and the account had its trial (`claims.HadTrial`) | "Keep the copy — <plan>", to `/donate`: Patreon gives no second trial | the price a month |
-
-The price is `Offer.MonthlyUSD`, no line without one (an annual promo plan). The
-hint says to use the same email on Patreon, or to link Patreon first where that
-is possible (`EndCTA.LinkPatreon`, set in `serve.go` from `patreonlink.Enabled`).
-Without a promo plan whose trial the checkout can start the partial renders
-nothing. Its events are in `docs/analytics.md`, "Rewards".
-
-The button promises that the copy stays: whoever draws it checks first that the
-trial's points are enough for that copy.
-
-**When the Vault reward's end is offered.** `vault.LoadRewardEnd`
-(`services/vault/reward_end.go`) is the rule for the strip:
-the promo plan has a trial the checkout can start, the reward is `used`, its copy
-is in the Vault with a deletion date ahead, and the plan's points would keep that
-copy (`RewardKeptByTrial`). Of several such rewards it is the oldest. The date appears when the next `vault reap` takes the
-funding off, so within an hour after the free days. While somebody else's pledge
-pays for the torrent the copy stays and there is nothing to offer. The gate does
-not matter, nor does the arm: the reward is the account's.
-
-**The strip** (`reward/strip`, `templates/partials/reward/strip.html`): whose copy
-it is, until when it is kept, and the button. It stands on the home page, where the
-promo banner is not rendered with it (both offer the same trial), and on `/vault`
-under the heading, for a free account: `rewardEndStrip $.User $.Claims`
-(`vault.Helper`), one read of `reward` for a page of a free account without one,
-on `/vault` besides the one behind the table (`GetUserStats`). A failed read is a
-Warn and no strip. The × hides it for good in that browser, on both pages
-(`reward-end-vault-dismissed`).
-
-The texts are `reward.end.*`, under the same typographic rules as the Friends
-Pass ones (`docs/i18n.md`, "Numbers and units").
 
 ## Measuring
 

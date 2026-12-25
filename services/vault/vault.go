@@ -368,8 +368,19 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 		frozenFor := s.FrozenFor(&pledge)
 		isFrozen := frozenFor > 0
 
+		var trial *models.Reward
+		if r := rewardOf(rewards, &pledge); r != nil && pledge.Funded {
+			stays, err := RewardStays(ctx, db, r)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !stays {
+				trial = r
+			}
+		}
+
 		enriched = append(enriched, EnrichedPledge{
-			Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor, Reward: rewardOn(rewards, pledge.ResourceID)})
+			Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor, Reward: trial})
 
 		// The balance pays for this one.
 		paid := pledge.Funded && !free[pledge.ResourceID]

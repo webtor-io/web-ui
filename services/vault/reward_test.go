@@ -182,11 +182,6 @@ func TestStatsLeaveTheRewardOut(t *testing.T) {
 		if len(ps) != 2 {
 			t.Errorf("%s: %d pledges, want 2", when, len(ps))
 		}
-		for _, p := range ps {
-			if p.Reward == nil || *p.Reward.ResourceID != p.Pledge.ResourceID {
-				t.Errorf("%s: the pledge on %s has reward %+v, want its own", when, p.Pledge.ResourceID, p.Reward)
-			}
-		}
 	}
 	check("running, frozen", time.Hour, 0, 0, 0, 2)
 	check("running", 0, 0, 0, 0, 2)
@@ -194,19 +189,46 @@ func TestStatsLeaveTheRewardOut(t *testing.T) {
 	check("over, frozen", time.Hour, 2, 2, 0, 0)
 	check("over", 0, 0, 2, 2, 0)
 
-	// A pledge without one of its own is no reward's.
-	if _, err := e.db.Exec(`DELETE FROM public.reward WHERE resource_id = ?`, publicHash); err != nil {
-		t.Fatal(err)
-	}
-	_, ps, err := e.s.GetUserStats(context.Background(), e.u)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range ps {
-		if (p.Reward != nil) != (p.Pledge.ResourceID == privateHash) {
-			t.Errorf("one reward left: the pledge on %s has %+v", p.Pledge.ResourceID, p.Reward)
+	// The pledge comes with its reward while the copy is to be deleted at the end
+	// of its days: not when the points keep it, nor when it has lost its funding.
+	with := func(when string, points uint64, want ...string) {
+		t.Helper()
+		e.answer(t, points, false)
+		_, ps, err := e.s.GetUserStats(context.Background(), e.u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, p := range ps {
+			if p.Reward != nil && *p.Reward.ResourceID == p.Pledge.ResourceID {
+				got = append(got, p.Pledge.ResourceID)
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q have a reward, want %q", when, got, want)
 		}
 	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := e.db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	with("over, points for both", 2)
+	exec(`UPDATE public.reward SET ends_at = now() + interval '1 hour'`)
+	with("running, points for both", 2)
+	with("running, no points", 0, publicHash, privateHash)
+	with("running, points for one", 1, privateHash)
+	exec(`UPDATE public.reward SET ends_at = now() - interval '1 minute'`)
+	with("over, points for one", 1, privateHash)
+	exec(`DELETE FROM public.reward WHERE resource_id = ?`, publicHash)
+	with("one is no trial's", 1, privateHash)
+	exec(`UPDATE vault.pledge SET funded = false`)
+	with("not funded", 1)
+	exec(`UPDATE vault.pledge SET funded = true, created_at = now()`)
+	with("made after the end", 1)
 }
 
 // What the balance does to a trial copy once its days are over, asked at any time
@@ -281,35 +303,6 @@ func TestRewardStays(t *testing.T) {
 	if got, err := RewardStays(ctx, e.db, &models.Reward{UserID: two.ID}); err != nil || got {
 		t.Errorf("its torrent is banned: %v, %v; want false", got, err)
 	}
-}
-
-// What the points of a trial would do to the pledge on a free copy, asked while
-// the reward still runs.
-func TestRewardKeptByTrial(t *testing.T) {
-	e := newUIDsEnv(t)
-	u, other := e.user(t), e.user(t)
-	e.pledge(t, u, privateHash) // older than the reward's
-	e.pledge(t, u, publicHash)
-	e.reward(t, u, publicHash, nil)
-	e.reward(t, u, privateHash, nil)
-	check := func(when string, u *auth.User, id string, points float64, want bool) {
-		t.Helper()
-		if got, err := RewardKeptByTrial(context.Background(), e.db, u.ID, id, points); err != nil || got != want {
-			t.Errorf("%s: %v, %v; want %v", when, got, err, want)
-		}
-	}
-	check("points for both", u, publicHash, 2, true)
-	check("the older one takes the points", u, publicHash, 1, false)
-	check("the older one", u, privateHash, 1, true)
-	check("somebody else's pledge", other, publicHash, 2, false)
-	if _, err := e.db.Exec(`UPDATE vault.pledge SET amount = 5 WHERE resource_id = ?`, privateHash); err != nil {
-		t.Fatal(err)
-	}
-	check("the older one does not fit and is skipped", u, publicHash, 2, true)
-	if _, err := e.db.Exec(`DELETE FROM vault.pledge WHERE user_id = ? AND resource_id = ?`, u.ID, publicHash); err != nil {
-		t.Fatal(err)
-	}
-	check("the pledge is removed", u, publicHash, 250, false)
 }
 
 func TestGB(t *testing.T) {

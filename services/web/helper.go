@@ -398,6 +398,13 @@ func (s *Helper) IsPaid(c *claims.Data) bool {
 	return c.Context.Tier.Id != 0
 }
 
+// HadTrial: the account is on no plan and has spent the plan's trial, so
+// nothing it is offered may say "free".
+// Template usage: {{ hadTrial $.Claims }}
+func (s *Helper) HadTrial(c *claims.Data) bool {
+	return !claims.Paid(c) && claims.HadTrial(c)
+}
+
 // UploadCap is the account's upload quota for people ("50 GB"), or "" with
 // no claims to read the tier from.
 // Template usage: {{ with uploadCap $.Claims }}

@@ -37,17 +37,6 @@ func vaultRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]models.Re
 	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != string(reward.KindVault) }), err
 }
 
-// rewardOn is the one of rs taken for this resource, or nil. A banned one is no
-// longer known.
-func rewardOn(rs []models.Reward, resourceID string) *models.Reward {
-	for i, r := range rs {
-		if r.ResourceID != nil && *r.ResourceID == resourceID {
-			return &rs[i]
-		}
-	}
-	return nil
-}
-
 // rewardFunding is the resources whose pledges rs pay for now: the copy is
 // still on its way, or the days run.
 func rewardFunding(rs []models.Reward, now time.Time) map[string]bool {
@@ -149,22 +138,6 @@ func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error)
 	return false, nil
 }
 
-// RewardKeptByTrial: a trial with trialVP points would keep the user's free copy
-// of the resource once no reward pays for anything. False without its pledge.
-func RewardKeptByTrial(ctx context.Context, db pg.DBI, userID uuid.UUID, resourceID string, trialVP float64) (bool, error) {
-	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, userID)
-	if err != nil {
-		return false, err
-	}
-	plan := planFunding(pledges, &trialVP, nil)
-	for i := range pledges {
-		if pledges[i].ResourceID == resourceID {
-			return plan[i], nil
-		}
-	}
-	return false, nil
-}
-
 // RewardTorrent: a reward keeps torrents only, neither home-hosted files nor
 // links.
 func RewardTorrent(resourceID string) bool {
@@ -195,12 +168,12 @@ func GB(v float64, up bool) string {
 }
 
 // RewardOffer is what st, the status on resource id, means for a page: st itself
-// when a reward of the account's was taken here, in either arm, or when the free
-// copy can be taken here -- the treatment, a torrent, no pledge of the viewer's
-// (own), no finished copy (r, nil without a row), a known size within MaxGB; nil
-// otherwise, and for an account on a paid plan, whose state is none. A reward
-// still running whose pledge the user has removed is nil too: it is spent, and
-// nothing is kept until its date.
+// when a reward of the account's was taken here and its pledge (own) is there, in
+// either arm, or when the free copy can be taken here -- the treatment, a torrent,
+// no pledge of the viewer's, no finished copy (r, nil without a row), a known size
+// within MaxGB; nil otherwise, and for an account on a paid plan, whose state is
+// none. A reward without its pledge, over or removed by the user, is spent, and
+// nothing is kept.
 func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vaultModels.Resource, requiredVP float64, arm string) *reward.Status {
 	if st == nil {
 		return nil
@@ -210,10 +183,8 @@ func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vault
 	case reward.StateAvailable:
 		show = arm != nextstep.ArmControl && own == nil && (r == nil || !r.Vaulted) &&
 			RewardTorrent(id) && RewardFits(requiredVP, st.MaxGB)
-	case reward.StatePending, reward.StateActive:
-		show = own != nil
-	case reward.StateUsed:
-		show = st.Reward != nil
+	case reward.StatePending, reward.StateActive, reward.StateUsed:
+		show = own != nil && st.Reward != nil
 	}
 	if !show {
 		return nil

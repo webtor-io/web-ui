@@ -738,7 +738,6 @@
     "vault.reward.back": "İndiremezsek ücretsiz kopyayı yeniden kullanabilirsin.",
     "vault.reward.pending": "Deneme kopyası · günler, kopya hazır olunca başlar",
     "vault.reward.until": "Deneme kopyası · {{.Date}} tarihine kadar",
-    "vault.reward.ended": "Ücretsiz günler {{.Date}} tarihinde bitti",
     "vault.reward.unavailable": "Ücretsiz kopya şu anda kullanılamıyor.",
     "vault.reward.tooBig": "Bu torrent, ücretsiz kopyanın izin verdiğinden büyük.",
     "vault.plan.trial": {
@@ -2898,11 +2897,5 @@
     "nextStep.where.tvCta": "Nasıl kurulur",
     "nextStep.where.bye": "Tamamdır, iyi seyirler!",
     "nextStep.videoEnd.text": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir.",
-    "nextStep.videoEnd.replay": "Tekrar izle",
-    "reward.strip.vault": "Ücretsiz Vault günlerin bitti. “{{.Name}}” kopyası {{.Date}} tarihine kadar saklanacak.",
-    "reward.end.keep": "Kopyayı sakla — {{.Tier}} ücretsiz",
-    "reward.end.keepPaid": "Kopyayı sakla — {{.Tier}}",
-    "reward.end.price": "Ayda ${{.Amount}}, Patreon'dan istediğin zaman iptal",
-    "reward.end.sameEmail": "Patreon'da buradakiyle aynı e-postayı kullan",
-    "reward.end.sameEmailOrLink": "Patreon'da buradakiyle aynı e-postayı kullan veya önce Patreon'u bağla"
+    "nextStep.videoEnd.replay": "Tekrar izle"
 }

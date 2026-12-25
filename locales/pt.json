@@ -739,7 +739,6 @@
     "vault.reward.back": "Se não conseguirmos baixar, você poderá usar a cópia gratuita de novo.",
     "vault.reward.pending": "Cópia de teste · os dias contam a partir do momento em que ela estiver pronta",
     "vault.reward.until": "Cópia de teste · até {{.Date}}",
-    "vault.reward.ended": "Os dias grátis terminaram em {{.Date}}",
     "vault.reward.unavailable": "A cópia gratuita não está disponível no momento.",
     "vault.reward.tooBig": "Este torrent é maior do que a cópia gratuita permite.",
     "vault.plan.trial": {
@@ -2926,11 +2925,5 @@
     "nextStep.where.tvCta": "Como configurar",
     "nextStep.where.bye": "Entendido, aproveite!",
     "nextStep.videoEnd.text": "Fica na sua biblioteca: fácil de encontrar e assistir de novo.",
-    "nextStep.videoEnd.replay": "Assistir de novo",
-    "reward.strip.vault": "Seus dias grátis no Vault acabaram. A cópia de “{{.Name}}” fica salva até {{.Date}}",
-    "reward.end.keep": "Manter a cópia — {{.Tier}} grátis",
-    "reward.end.keepPaid": "Manter a cópia — {{.Tier}}",
-    "reward.end.price": "${{.Amount}}/mês, cancele quando quiser no Patreon",
-    "reward.end.sameEmail": "No Patreon, use o mesmo e-mail que aqui",
-    "reward.end.sameEmailOrLink": "No Patreon, use o mesmo e-mail que aqui, ou vincule o Patreon primeiro"
+    "nextStep.videoEnd.replay": "Assistir de novo"
 }

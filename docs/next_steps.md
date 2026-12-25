@@ -20,7 +20,7 @@ renders each block by the block's own conditions, as without the arbiter.
 | 1 | `next-step` | the card after a download: an answer to what the person has just done |
 | 2 | `reward` | an offer that comes with the resource's live status |
 | 3 | `release-sub` | the season subscription banner, while it is an offer |
-| 4 | `strip` | the Friends Pass strips and the strip of a free Vault copy that is over (`docs/rewards.md`, "The end of a reward") |
+| 4 | `strip` | the Friends Pass strips |
 | 5 | `onboarding` | the checklist on the home page |
 
 Between two of one kind, the first in the page wins.

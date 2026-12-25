@@ -110,8 +110,6 @@ type Service struct {
 	offers  *offer.Service
 	open    map[Kind]bool
 	noTrial sync.Once
-	// linkPatreon: see SetPatreonLink.
-	linkPatreon bool
 }
 
 // New settles the gate and says at start which kinds are on and what keeps

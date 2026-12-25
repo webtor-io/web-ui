@@ -726,7 +726,6 @@
     "vault.reward.back": "如果下载失败，你可以再次使用免费副本。",
     "vault.reward.pending": "试用副本 · 下载完成后开始计算天数",
     "vault.reward.until": "试用副本 · 保留至 {{.Date}}",
-    "vault.reward.ended": "免费天数已于 {{.Date}} 结束",
     "vault.reward.unavailable": "免费副本目前不可用。",
     "vault.reward.tooBig": "此种子超出了免费副本允许的大小。",
     "vault.plan.trial": {
@@ -2850,11 +2849,5 @@
     "nextStep.where.tvCta": "如何设置",
     "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
-    "nextStep.videoEnd.replay": "再看一遍",
-    "reward.strip.vault": "免费 Vault 天数已结束。“{{.Name}}”的副本将保留至 {{.Date}}",
-    "reward.end.keep": "保留副本 — 免费试用 {{.Tier}}",
-    "reward.end.keepPaid": "保留副本 — {{.Tier}}",
-    "reward.end.price": "每月 ${{.Amount}}，可随时在 Patreon 取消",
-    "reward.end.sameEmail": "请在 Patreon 使用与此处相同的邮箱",
-    "reward.end.sameEmailOrLink": "请在 Patreon 使用与此处相同的邮箱，或先绑定 Patreon"
+    "nextStep.videoEnd.replay": "再看一遍"
 }

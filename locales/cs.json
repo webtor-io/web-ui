@@ -762,7 +762,6 @@
     "vault.reward.back": "Když se ji nepodaří stáhnout, můžeš bezplatnou kopii použít znovu.",
     "vault.reward.pending": "Zkušební kopie · dny začnou běžet, až ji stáhneme",
     "vault.reward.until": "Zkušební kopie · do {{.Date}}",
-    "vault.reward.ended": "Dny zdarma skončily {{.Date}}",
     "vault.reward.unavailable": "Bezplatná kopie teď není dostupná.",
     "vault.reward.tooBig": "Tento torrent je větší, než bezplatná kopie dovoluje.",
     "vault.plan.trial": {
@@ -2994,11 +2993,5 @@
     "nextStep.where.tvCta": "Jak na to",
     "nextStep.where.bye": "Jasně, příjemné sledování!",
     "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
-    "nextStep.videoEnd.replay": "Přehrát znovu",
-    "reward.strip.vault": "Dny zdarma ve Vaultu skončily. Kopie „{{.Name}}“ zůstane uložená do {{.Date}}",
-    "reward.end.keep": "Nechat si kopii — {{.Tier}} zdarma",
-    "reward.end.keepPaid": "Nechat si kopii — {{.Tier}}",
-    "reward.end.price": "${{.Amount}}/měsíc, kdykoli zrušíš na Patreonu",
-    "reward.end.sameEmail": "Na Patreonu použij stejný e-mail jako tady",
-    "reward.end.sameEmailOrLink": "Na Patreonu použij stejný e-mail jako tady, nebo nejdřív propoj Patreon"
+    "nextStep.videoEnd.replay": "Přehrát znovu"
 }

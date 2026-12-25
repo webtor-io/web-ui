@@ -151,7 +151,7 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 		{name: "spent", query: noPeers, set: spent, refused: refused, surface: "no-peers"},
 		{name: "spent, no surface", set: spent, surface: "modal"},
 		{name: "over here", query: noPeers, set: func(u uuid.UUID, id string) { e.exec(takeReward, u, id, time.Now().Add(-time.Hour)) },
-			state: reward.StateUsed, surface: "no-peers"},
+			refused: refused, surface: "no-peers"},
 		// The pledge removed while the days run: nothing is kept until their end.
 		{name: "removed here", query: noPeers, set: removed, refused: refused, surface: "no-peers"},
 		{name: "removed here, no surface", set: removed, surface: "modal"},
@@ -247,11 +247,10 @@ func TestVaultModalOffersTheRewardToFree(t *testing.T) {
 	}
 }
 
-// The account's own free copy says what its days are, in the saved view and,
-// once they are over and the pledge lost its funding, above the ordinary form.
-// The saved view then says nothing of what a pledge of points gives: no result
-// promised for a copy still to be fetched, none that stays for one with a date.
-// A promise that cannot be kept is answered above the form too.
+// The account's own trial copy says what its days are in the saved view, which
+// then says nothing of what a pledge of points gives: no result promised for a
+// copy still to be fetched, none that stays for one with a date. A promise that
+// cannot be kept is answered above the form.
 func TestVaultModalSaysTheRewardState(t *testing.T) {
 	tpl := rewardModal(t)
 	ends := time.Date(2026, 12, 27, 15, 4, 0, 0, time.UTC)
@@ -264,15 +263,12 @@ func TestVaultModalSaysTheRewardState(t *testing.T) {
 	}
 	const trying = "Vault is already trying to fetch this torrent."
 	paid := []string{"will be saved in the Vault soon", "will be kept available"}
-	over := freeForm(at(reward.StateUsed, &ends))
 	no, big := freeForm(nil), freeForm(nil)
 	no.RewardRefused, big.RewardRefused = refused, "vault.reward.tooBig"
 	checkModal(t, tpl, []modalCase{
 		{"pending", saved(at(reward.StatePending, nil)), []string{"Trial copy · the days start once we have it"}, append(paid, "<time"), [2]string{trying, "Trial copy"}},
 		{"active", saved(at(reward.StateActive, &ends)), []string{"Trial copy · until " + date, modalScript}, append(paid, trying), [2]string{}},
-		{"ended, not defunded yet", saved(at(reward.StateUsed, &ends)), []string{"Free days ended " + date}, append(paid, trying), [2]string{}},
-		{"ended", &GetData{VaultPledgeAddForm: over}, []string{"Free days ended " + date, modalScript, "/donate"}, []string{`name="reward"`},
-			[2]string{"Free days ended", "vault-upgrade-clicked"}},
+		{"over, not deleted yet", saved(at(reward.StateUsed, &ends)), []string{"Trial copy · until " + date}, append(paid, trying), [2]string{}},
 		{"refused", &GetData{VaultPledgeAddForm: no}, []string{"The free copy isn&#39;t available right now."}, []string{`name="reward"`},
 			[2]string{"The free copy", "vault-upgrade-clicked"}},
 		{"too big", &GetData{VaultPledgeAddForm: big}, []string{"This torrent is larger than the free copy allows."}, []string{`name="reward"`},
@@ -286,7 +282,6 @@ func TestVaultRewardInEveryLocale(t *testing.T) {
 	for _, lang := range allLangs {
 		for _, f := range []*VaultPledgeAddForm{
 			freeForm(&reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}),
-			freeForm(&reward.Status{State: reward.StateUsed, Reward: &models.Reward{EndsAt: &ends}}),
 			{Funded: true, Reward: &reward.Status{State: reward.StatePending, Reward: &models.Reward{}}},
 			{Funded: true, Reward: &reward.Status{State: reward.StateActive, Reward: &models.Reward{EndsAt: &ends}}},
 		} {

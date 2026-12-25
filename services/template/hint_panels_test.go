@@ -15,7 +15,6 @@ func TestHintPanelsOneStyle(t *testing.T) {
 	const panel = "rounded-2xl border border-w-cyan/30 bg-w-cyan/5"
 	for _, file := range []string{
 		"partials/gift/strips.html",
-		"partials/reward/strip.html",
 		"partials/resource/release_subscribe_banner.html",
 	} {
 		if !strings.Contains(panelWithoutPink(t, file), panel) {

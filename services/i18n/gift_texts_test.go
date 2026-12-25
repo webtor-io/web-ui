@@ -82,24 +82,24 @@ func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 }
 
 // Czech "s" turns into "se" before some words, and the plan's name is not known
-// in advance ("s Silver" is wrong), so a noun stands between them. The rewards'
-// texts say "ty", as most of the site does.
+// in advance ("s Silver" is wrong), so a noun stands between them. The texts
+// about a trial copy say "ty", as most of the site does.
 func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
 	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|ete|jte)(\P{L}|$)`)
 	for k, v := range localeFiles(t)["cs"] {
 		if bare.MatchString(v) {
 			t.Errorf("%s: %q", k, v)
 		}
-		if (strings.HasPrefix(k, "reward.") || strings.HasPrefix(k, "vault.reward.")) && formal.MatchString(v) {
+		if (strings.HasPrefix(k, "vault.reward.") || strings.HasPrefix(k, "email.rewardEnding.")) && formal.MatchString(v) {
 			t.Errorf("%s: %q, want the informal address", k, v)
 		}
 	}
 }
 
 // isGiftText: the keys under the rules above — Friends Pass on the site and
-// the letter before a gift ends, the rewards and Vault's plan button.
+// the letter before a gift ends, the trial copy and Vault's plan button.
 func isGiftText(k string) bool {
-	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "reward.", "vault.reward.", "vault.plan."} {
+	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "vault.reward.", "vault.plan."} {
 		if strings.HasPrefix(k, p) {
 			return true
 		}

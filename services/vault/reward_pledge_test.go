@@ -997,7 +997,7 @@ func TestRewardOffer(t *testing.T) {
 		{"over here", on(reward.StateUsed), id, mine, copied, 1, treatment, true},
 		{"pending here, its pledge gone", on(reward.StatePending), id, nil, &vaultModels.Resource{}, 1, treatment, false},
 		{"running here, its pledge gone", on(reward.StateActive), id, nil, copied, 1, treatment, false},
-		{"over here, its pledge gone", on(reward.StateUsed), id, nil, nil, 1, treatment, true},
+		{"over here, its pledge gone", on(reward.StateUsed), id, nil, nil, 1, treatment, false},
 		{"no tries left", &reward.Status{State: reward.StateUsed, MaxGB: 20}, id, mine, copied, 1, treatment, false},
 		{"had here, on a paid plan now", on(reward.StateNone), id, mine, copied, 1, treatment, false},
 	} {

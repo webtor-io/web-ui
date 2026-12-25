@@ -240,8 +240,6 @@ func serve(c *cli.Context) error {
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
-		WithHelper(reward.NewHelper(rewards)).
-		WithHelper(vault.NewHelper(c, pg, offers)).
 		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
@@ -404,7 +402,6 @@ func serve(c *cli.Context) error {
 		uc.RegisterHandler(r)
 	}
 	r.Use(metrics.Mark("claims"))
-	rewards.SetPatreonLink(patreonlink.Enabled(c, pg, uc))
 
 	// Setting S3 Client
 	s3Cl := cs.NewS3Client(c, cl)

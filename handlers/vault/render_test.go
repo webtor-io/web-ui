@@ -60,13 +60,11 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 		"statusBadge": wr.NewHelper(testSecret).StatusBadge,
 		"withContext": func(ctx, data any) any { return map[string]any{"Ctx": ctx, "Data": data} },
 		"uploadOwned": uploads.Owned,
-		// The strip's subject is TestVaultPageHasTheRewardStrip.
-		"rewardEndStrip": func(u, d any) any { return nil },
 	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html", "../../templates/partials/vault/reward-state.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	return template.Must(tpl.Parse(`{{ define "reward/strip" }}[strip {{ .Data.Name }}]{{ end }}`))
+	return tpl
 }
 
 type vaultView struct {
@@ -546,26 +544,24 @@ func TestVaultUploadRowIsNotRemovable(t *testing.T) {
 	}
 }
 
-// The free copy's row says what its days are, under the badge, and the page
-// offers no plan in place of a table. No other row says it, nor does the page
-// of an account on a plan: that one pays for the copy now.
+// The trial copy's row says what its days are, under the badge, and the page
+// offers no plan in place of a table. Over, it says the same date: the copy goes
+// with the next run. No other row says it.
 func TestVaultRowSaysTheReward(t *testing.T) {
 	tpl := parseVault(t)
 	const mark = "data-vault-reward"
 	ahead, behind := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
 	for name, c := range map[string]struct {
 		r    *models.Reward
-		paid bool
 		want string
 	}{
-		"pending":   {r: &models.Reward{}, want: "Пробная копия · срок пойдёт, когда скачаем"},
-		"active":    {r: &models.Reward{EndsAt: &ahead}, want: "Пробная копия · до <time datetime=\"" + ahead.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
-		"ended":     {r: &models.Reward{EndsAt: &behind}, want: "Бесплатные дни закончились <time datetime=\"" + behind.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
-		"none":      {},
-		"on a plan": {r: &models.Reward{EndsAt: &ahead}, paid: true},
+		"pending": {r: &models.Reward{}, want: "Пробная копия · срок пойдёт, когда скачаем"},
+		"active":  {r: &models.Reward{EndsAt: &ahead}, want: "Пробная копия · до <time datetime=\"" + ahead.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"ended":   {r: &models.Reward{EndsAt: &behind}, want: "Пробная копия · до <time datetime=\"" + behind.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"none":    {},
 	} {
 		d := pledgeData()
-		d.IsFree, d.Pledges = !c.paid, buildPledgeDisplay([]vault.EnrichedPledge{
+		d.IsFree, d.Pledges = true, buildPledgeDisplay([]vault.EnrichedPledge{
 			{Pledge: vaultModels.Pledge{ResourceID: loadingHash, Resource: &vaultModels.Resource{Name: "free copy", Funded: true}, Funded: true}, Reward: c.r},
 			{Pledge: vaultModels.Pledge{ResourceID: vaultedHash, Resource: &vaultModels.Resource{Name: "other"}}},
 		}, time.Hour)

@@ -738,7 +738,6 @@
     "vault.reward.back": "Als het downloaden niet lukt, kun je de gratis kopie opnieuw gebruiken.",
     "vault.reward.pending": "Proefkopie · de dagen gaan in zodra de kopie klaar is",
     "vault.reward.until": "Proefkopie · tot {{.Date}}",
-    "vault.reward.ended": "Gratis dagen geëindigd op {{.Date}}",
     "vault.reward.unavailable": "De gratis kopie is nu niet beschikbaar.",
     "vault.reward.tooBig": "Deze torrent is groter dan de gratis kopie toestaat.",
     "vault.plan.trial": {
@@ -2898,11 +2897,5 @@
     "nextStep.where.tvCta": "Zo stel je het in",
     "nextStep.where.bye": "Duidelijk, veel kijkplezier!",
     "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
-    "nextStep.videoEnd.replay": "Opnieuw bekijken",
-    "reward.strip.vault": "Je gratis Vault-dagen zijn voorbij. De kopie van ‘{{.Name}}’ blijft bewaard tot {{.Date}}",
-    "reward.end.keep": "Kopie behouden — {{.Tier}} gratis",
-    "reward.end.keepPaid": "Kopie behouden — {{.Tier}}",
-    "reward.end.price": "${{.Amount}}/maand, altijd opzegbaar via Patreon",
-    "reward.end.sameEmail": "Gebruik op Patreon hetzelfde e-mailadres als hier",
-    "reward.end.sameEmailOrLink": "Gebruik op Patreon hetzelfde e-mailadres als hier, of koppel eerst Patreon"
+    "nextStep.videoEnd.replay": "Opnieuw bekijken"
 }
