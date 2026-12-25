@@ -109,3 +109,26 @@ func TestHadTrial(t *testing.T) {
 		}
 	}
 }
+
+// Terms are those of the kind asked for, and there are none without an answer,
+// in an answer older than the field and in the made-up one.
+func TestTrialTerms(t *testing.T) {
+	film := &proto.Trial{Kind: "film", Resources: 2, Days: 5}
+	both := &Data{Claims: &proto.Claims{Trials: []*proto.Trial{{Kind: "vault", Resources: 1, Days: 3}, film}}}
+	for _, c := range []struct {
+		name string
+		d    *Data
+		want *proto.Trial
+	}{
+		{"no answer", nil, nil},
+		{"no claims", &Data{}, nil},
+		{"no terms", &Data{Claims: &proto.Claims{}}, nil},
+		{"no provider", (&Claims{}).makeAdminClaims(), nil},
+		{"another kind", &Data{Claims: &proto.Claims{Trials: both.Claims.Trials[:1]}}, nil},
+		{"two kinds", both, film},
+	} {
+		if got := TrialTerms(c.d, "film"); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
