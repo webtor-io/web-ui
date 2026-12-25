@@ -2,6 +2,7 @@ package template_test
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"os"
@@ -10,15 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	ra "github.com/webtor-io/rest-api/services"
-	"github.com/webtor-io/web-ui/handlers/action"
-	"github.com/webtor-io/web-ui/jobs/scripts"
-	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/offer/offertest"
-	"github.com/webtor-io/web-ui/services/stremio"
-	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/reward"
 )
 
 var (
@@ -85,74 +82,25 @@ func checkTrialCTA(t *testing.T, name, lang, from, out, target, href string) {
 	}
 }
 
-// The grace popup over the player starts the trial through /trial.
+// The grace popup over the player starts the trial through /trial, in both
+// groups and whatever it says; its own offer, the sign-in included, has no
+// target and is no such link.
 func TestGracePopupStartsTheTrialThroughTrial(t *testing.T) {
-	helper := action.NewHelper()
-	echo := func(lang, key string) string { return key }
-	echoVariadic := func(lang, key string, args ...interface{}) string { return key }
+	svc := i18n.New(os.DirFS("../../locales"))
 	for _, c := range offerCases {
-		o := c.o
-		funcs := template.FuncMap{
-			"getSubtitles":       helper.GetSubtitles,
-			"getAudioTracks":     helper.GetAudioTracks,
-			"hasControls":        helper.HasControls,
-			"getDurationSec":     helper.GetDurationSec,
-			"userSubtitleView":   helper.UserSubtitleView,
-			"subtitleLangGroups": helper.SubtitleLangGroups,
-			"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
-			"originCode":         helper.OriginCode,
-			"originCodeForBadge": helper.OriginCodeForBadge,
-			"originKey":          helper.OriginKey,
-			"originHintKey":      helper.OriginHintKey,
-			"propertyTags":       helper.PropertyTags,
-			"audioSuffix":        helper.AudioSuffix,
-			"langDisplay":        stremio.NewHelper().LangDisplay,
-			"langDisplayIn":      stremio.NewHelper().LangDisplayIn,
-			"domain":             func() string { return "https://example.com" },
-			"langPath":           i18n.LangPath,
-			"json":               func(v interface{}) template.JS { return template.JS("{}") },
-			"asset":              func(p string) template.HTML { return template.HTML(p) },
-			"hasAuth":            func(interface{}) bool { return false },
-			"promoOffer":         func() *offer.Offer { return o },
-			"trialURL":           offer.TrialURL,
-			"tn":                 func(lang, key string, n int, args ...any) string { return key },
-			"withContext":        func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
-			"t":                  echo,
-			"tp":                 echoVariadic,
-			"tpHTML":             func(lang, key string, args ...interface{}) template.HTML { return template.HTML(key) },
-			"uploadOwned":        uploads.Owned,
-
-			"embedEnabled": func() bool { return true },
-		}
-		tpl, err := template.New("stream_video.html").Funcs(funcs).ParseFiles("../../templates/views/action/stream_video.html")
-		if err != nil {
-			t.Fatalf("parse: %v", err)
-		}
-		if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-			t.Fatal(err)
-		}
-		data := &scripts.StreamContent{
-			ExportTag:           &ra.ExportTag{},
-			Resource:            &ra.ResourceResponse{},
-			Item:                &ra.ListItem{PathStr: "movie.mkv"},
-			Title:               "Movie",
-			EIURL:               "http://ei.example.com",
-			VideoStreamUserData: &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
-			Settings:            &models.StreamSettings{},
-			ExternalData:        &models.ExternalData{},
-			GraceDurationSec:    60,
-			GraceFreeRateMbps:   5,
-		}
-		for _, lang := range []string{"en", "ru", "pt"} {
-			var buf bytes.Buffer
-			if err := tpl.ExecuteTemplate(&buf, "main", map[string]interface{}{"Data": data, "Lang": lang, "User": nil}); err != nil {
-				t.Fatalf("%s: execute: %v", c.name, err)
+		for _, arm := range []string{nextstep.ArmControl, nextstep.ArmTreatment} {
+			for _, signedIn := range []bool{false, true} {
+				for _, film := range []*reward.Status{nil, filmTry(reward.StateAvailable)} {
+					for _, lang := range []string{"en", "ru", "pt"} {
+						out := popupOf(t, svc, c.o, popupViewer(lang, arm, signedIn), film)
+						name := fmt.Sprintf("grace/%s, %s, signed in %v, a try %v", c.name, arm, signedIn, film != nil)
+						if out == "" {
+							t.Fatalf("%s: the grace popup did not render", name)
+						}
+						checkTrialCTA(t, name, lang, offer.FromGrace, out, c.target, c.href)
+					}
+				}
 			}
-			out := buf.String()
-			if !strings.Contains(out, `id="grace-cta"`) {
-				t.Fatalf("%s: the grace popup did not render", c.name)
-			}
-			checkTrialCTA(t, "grace/"+c.name, lang, offer.FromGrace, out, c.target, c.href)
 		}
 	}
 }
@@ -195,7 +143,7 @@ func TestPromoBannerStartsTheTrialThroughTrial(t *testing.T) {
 	}
 }
 
-var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"|vaultCTA\s+\([^)]*\)\s+"([^"]*)"`)
+var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"|(?:vaultCTA|speedCTA\s+\$\.Lang|speedCTA\s+\$l)\s+\([^)]*\)\s+"([^"]*)"`)
 
 // anchorTags returns the <a …> opening tags of a template's source, each up
 // to the first ">" outside a {{ … }} action.
@@ -226,8 +174,8 @@ func anchorTags(src string) []string {
 
 // Every template, the deployment-provided extend.html included when it is
 // there: a link whose umami target can be "trial" takes its href from
-// trialURL, and every trialURL and vaultCTA call names a surface of
-// offer.TrialFroms.
+// trialURL, and every trialURL, vaultCTA and speedCTA call names a
+// surface of offer.TrialFroms.
 // The render tests above and in jobs/scripts, handlers/donate and
 // services/onboarding prove the links per surface; this catches the next
 // surface that forgets the helper, before anyone writes its test.

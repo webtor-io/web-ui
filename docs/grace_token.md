@@ -210,10 +210,33 @@ Files:
   - `StreamContent` — `GraceDurationSec`, `GraceFreeRateMbps`, `Film` fields surfaced to template/JS
   - `streamContent` — `applyGraceRules` invoked once at the top, before any rest-api call
   - Step 3 bandwidth check — cached/rate-limit branch gated on `!graceMode`
-- `templates/views/action/stream_video.html` + `stream_audio.html` — `data-grace-duration-sec` attribute on player tag; on the video page, with a grace window, outside an embed and with something faster on sale, the buffering label's card for the answered popup as `data-cap-card-*` (`StreamContent.CapCard`, docs/player.md "Buffering label"); `#grace-cta` popup on video page — a native `<dialog class="modal">` opened with `showModal()` like the player's captions and embed dialogs (2026-09-26): the top layer, so nothing clips it (the absolutely placed card before it was cut by the player's rounded `overflow:hidden` frame), centred on the screen, shown over a fullscreen player without leaving fullscreen; Esc is the close (the answer "dismiss"), focus starts on "continue at N Mbps" (title + body + the promo plan's CTA — `offer.keepFullSpeed` with `offer.trialNote` under it, rendered only when there is a catalog to sell from — + `Continue at <rate> Mbps` secondary + dismiss X). An embed has no grace window and so no popup: its stream job runs with `GraceSettings{}` (`jobs/scripts/embed.go`)
+- `templates/views/action/stream_video.html` + `stream_audio.html` — `data-grace-duration-sec` attribute on player tag; on the video page, with a grace window, outside an embed and with something faster on sale, the buffering label's card for the answered popup as `data-cap-card-*` (`StreamContent.CapCard`, docs/player.md "Buffering label"); `#grace-cta` popup on video page — a native `<dialog class="modal">` opened with `showModal()` like the player's captions and embed dialogs (2026-09-26): the top layer, so nothing clips it (the absolutely placed card before it was cut by the player's rounded `overflow:hidden` frame), centred on the screen, shown over a fullscreen player without leaving fullscreen; Esc is the close (the answer "dismiss"), focus starts on the card itself. What it says: "The popup" below. An embed has no grace window and so no popup: its stream job runs with `GraceSettings{}` (`jobs/scripts/embed.go`)
 - `templates/views/action/errors/slow_download.html` — simplified: rate-limited branch removed, BT-slow only. Since 2026-09-26 the BT-slow check never reads the swarm's speed as the cap (`buildSlowDownloadData`): a free viewer under grace no longer gets "you have ~5 Mbps" and a trial button upfront when the swarm is what falls short — 674 such modals a week before, 4 trial clicks from them. The popup at the end of the grace window stays the stream's first offer, always.
 - `assets/src/js/lib/player/Player.jsx` — `useEffect` toggles `#grace-cta` visibility when `state.currentTime` (movie-time, includes seek offset) crosses `graceDurationSec`; wires dismiss + continue-slow handlers with Umami. **The popup stops the film** until the viewer answers it (`player/grace-hold.js`, see "The popup holds the film" below). It also marks the `<video>` for the resource page's transfer status (`lib/playerActivity.js`): `data-grace-cta-shown` once the popup is up, `data-grace-cta-hold` while it holds playback, `data-grace-cta-answered="continue|dismiss"` when the viewer answers it (the trial link is no answer: it opens a new tab and the popup stays). See "The popup and the transfer status's plan box" below
-- `locales/{11 langs}.json` — `action.grace.{title,body,continue,continueWithRate,dismiss}` keys
+- `locales/*.json` — `reward.film.*`, `grace.plan.*` and `action.grace.{continue,continueWithRate}`; the popup as it was: `action.grace.{title,body,dismiss}`
+
+### The popup
+
+`#grace-cta` in `action/stream_video.html`, drawn while the start has an ordinary
+window (`StreamContent.GraceMinutes`): not for a whole film. It says one of:
+
+| Who | Title | Action | Plan button under it |
+|---|---|---|---|
+| an account with a try of this file (`StreamContent.FilmOffer`) | watch the rest at full speed | "Watch the rest at full speed", `.film-start` | an outline |
+| a guest with one | the same | "Sign in and watch the rest", `.film-sign-in`: to the sign-in in this tab and back to this file, playing | an outline |
+| anyone else: the try is spent, there are no terms, the file does not need the speed or its bitrate is not known | the trial minutes are over | "Watch at full speed", disabled; the text says a subscription is needed | filled |
+
+They are drawn by `partials/action/grace_popup.html` in the offer card's frame
+(docs/uikit.html §29), the same in shape: an action, and under it the plan button
+(`partials/offer/speed-cta.html`, docs/offers.md) and "Continue at N Mbps". There is
+no close button: that answer is the close. Esc still is one ("dismiss"). The minutes
+come from the window, the speed of the try from its terms, the plan's from the
+catalog. Nothing on sale: a try is offered without a plan button.
+
+The popup as it was, with its close button and `offer.keepFullSpeed`, stays for the
+control group (docs/analytics.md, "Next-steps control group"), and for everybody where
+there is neither a try nor a plan on sale: a card saying that a subscription is needed
+would have nowhere to send. `TestGracePopupControlIsUnchanged` holds it to the byte.
 
 ### The popup holds the film
 
@@ -301,6 +324,7 @@ Kill switch: flip flag OFF. No DB migration, instant rollback.
 | Event | Source | When |
 |---|---|---|
 | `grace-soft-cta-shown` | client (Player.jsx) | First time `state.currentTime` ≥ `graceDurationSec` — `paused: true` when the popup stopped a playing film (since 2026-09-26; `false` for a film already paused — by the viewer, or by a session seek through hls.js, whose held run shows on the click); `fs`: the fullscreen it found — `none`, `element` (the page's, the popup is drawn over it), `native` (the iPhone's system player, left for the popup and re-entered on the answer, since 2026-10-29) |
-| `grace-soft-cta-click` | client | Dismiss X or "Continue at slow speed" — `action: dismiss\|continue`; `via: button\|play` (Play while the popup is up counts as `continue`); `paused` — the popup held playback and this answer resumed it |
-| `donate-grace` | client (popup link) | promo-plan CTA click — `tier: free\|anon`, `target: trial\|checkout\|donate` |
+| `grace-soft-cta-click` | client | The close or "Continue at N Mbps" — `action: dismiss\|continue`; the close is Esc alone where the popup has no × (everybody but the control group), so compare the groups by both answers together; `via: button\|play` (Play while the popup is up counts as `continue`); `paused` — the popup held playback and this answer resumed it |
+| `donate-grace` | client (popup link) | promo-plan CTA click — `tier: free\|anon`, `target: trial\|checkout\|donate`; outside the control group a viewer who has had the trial goes to `donate` |
+| `reward-offer-click` | client (popup button) | `kind: film`, `surface: grace` — "Watch the rest at full speed", or a guest's sign-in (docs/analytics.md, "Rewards") |
 | `slow-download-shown` | client (existing) | After Sprint 2 only fires for BT-slow — interpret accordingly. `measured_mbps`/`required_mbps` are in 2^20-bit megabits since 2026-09-29 (10^6 before: 4.6% higher for the same stream; `docs/warmup.md`, "Units") |

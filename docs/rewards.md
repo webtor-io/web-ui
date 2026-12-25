@@ -283,6 +283,9 @@ answer: that start shows what is true.
 
 The arm is not checked, as with `POST /vault/add`: only the treatment is offered it.
 
+**Where it is offered.** In the popup at the end of the free window, to an account and
+to a guest (docs/grace_token.md, "The popup"), and nowhere else.
+
 **Spent once.** The row is written for the file it was asked for and never returned:
 another file of the same torrent is another try. Presses at once wait for the address
 (`Start`), and those that find the row there answer 204 without a second one, though

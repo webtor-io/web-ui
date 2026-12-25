@@ -107,7 +107,7 @@ func renderStreamVideoForEmbed(t *testing.T, enabled bool, magnet, id string) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
 	data := &scripts.StreamContent{
