@@ -584,3 +584,25 @@ func TestVaultRowSaysTheReward(t *testing.T) {
 		}
 	}
 }
+
+// The empty page of the control group, of a free account and of one on a plan,
+// byte for byte as it was before there was a trial copy. The golden is not
+// recorded again.
+func TestEmptyVaultIsUnchanged(t *testing.T) {
+	tpl := parseVault(t)
+	var b strings.Builder
+	for _, free := range []bool{true, false} {
+		b.WriteString(map[bool]string{true: "=== free\n", false: "=== on a plan\n"}[free])
+		if err := tpl.ExecuteTemplate(&b, "main", vaultView{Lang: "en", CSRF: "csrf", Data: &PledgeListData{Stats: &vault.UserStats{}, IsFree: free}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const golden = "testdata/empty_vault.golden.html"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(want) {
+		t.Errorf("the empty page changed from %s:\n%s", golden, b.String())
+	}
+}
