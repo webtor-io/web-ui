@@ -4,10 +4,12 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"html/template"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -28,6 +30,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/onboarding"
@@ -52,6 +55,7 @@ func (rewardCatalog) Catalog(context.Context) (*payments.Catalog, error) {
 // knows none, and puts are the bodies it was sent.
 type rewardEnv struct {
 	db *pg.DB
+	h  *Handler
 	r  *gin.Engine
 
 	mu   sync.Mutex
@@ -112,6 +116,8 @@ func newRewardEnv(t *testing.T) *rewardEnv {
 		vault:   vault.New(c, vault.NewApi(c, http.DefaultClient), claimstest.Serve(t, noPoints, &cs.PG{}), http.DefaultClient, pgCS, api.New(c, http.DefaultClient)),
 		rewards: reward.New(c, pgCS, offers, true),
 	}
+
+	e.h = h
 
 	gin.SetMode(gin.TestMode)
 	e.r = gin.New()
@@ -366,4 +372,118 @@ func TestRewardPledgeRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An empty My Vault offers a viewer without a plan the trial copy while they can
+// have it, and the plan alone once it is spent. Where neither can be said, on a
+// plan and in the control group the page is as it was, and control never reads
+// the reward.
+func TestEmptyVault(t *testing.T) {
+	e := newRewardEnv(t)
+	offers := offer.New(catalogOf{&payments.Catalog{
+		Tiers:  []payments.Tier{{TierID: 2, Name: "silver", VaultPoints: new(int64(250))}},
+		Prices: []payments.Price{{TierID: 2, TierName: "silver", PeriodDays: 30, AmountUSD: 5, IsPromo: true, TrialDays: 7}},
+	}}, func(string, int, bool) string { return "https://checkout.example/" })
+	offers.Refresh(context.Background())
+	tpl := parseVault(t).Funcs(template.FuncMap{"vaultCTA": offer.NewHelper(offers, nil).VaultCTA})
+	open, closed := pgtest.CS(t, e.db), pgtest.CS(t, e.db)
+	if err := closed.Get().Close(); err != nil {
+		t.Fatal(err)
+	}
+	page := func(lang, arm string, d *claims.Data, u uuid.UUID, db *cs.PG) (string, *PledgeListData) {
+		t.Helper()
+		e.h.rewards = openRewards(t, db, offers)
+		data := &PledgeListData{Stats: &vault.UserStats{}, IsFree: !claims.Paid(d)}
+		e.h.addReward(context.Background(), &web.Context{Arm: arm, Claims: d}, &auth.User{ID: u, Email: u.String() + "@example.com"}, data)
+		var b strings.Builder
+		if err := tpl.ExecuteTemplate(&b, "main", vaultView{Lang: lang, CSRF: "csrf", Claims: d, Data: data}); err != nil {
+			t.Fatal(err)
+		}
+		return b.String(), data
+	}
+	can := func(edit func(*claims.Data)) *claims.Data {
+		d := claimstest.Free(&proto.Trial{Kind: "vault", Resources: 1, Days: 3, MaxGb: new(uint32(20))})
+		if edit != nil {
+			edit(d)
+		}
+		return d
+	}
+	had := func(d *claims.Data) { d.Context.HadTrial = true }
+	fresh, spent := e.user(t, "").id, e.user(t, "").id
+	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 'vault', ?1, ?0::text, 3, now())`, spent, vaultedHash)
+	today := map[string]string{}
+	for _, tier := range []string{"free", "plan"} {
+		d := can(func(d *claims.Data) { d.Context.Tier.Id = map[string]uint32{"free": 0, "plan": 2}[tier] })
+		today[tier], _ = page("en", nextstep.ArmControl, d, fresh, open)
+	}
+	const (
+		act  = `<a class="btn btn-soft-cyan" href="/" data-async-target="main" data-umami-event="vault-empty-open-torrent">Open a torrent</a>`
+		more = `You need a subscription to fetch more torrents to Vault (our cloud storage).`
+		plan = `data-umami-event="donate-vault" data-umami-event-surface="vault-page"`
+		nb   = "\u00a0"
+	)
+	for _, c := range []struct {
+		name, arm   string
+		d           *claims.Data
+		u           uuid.UUID
+		db          *cs.PG
+		reason      vault.Reason
+		has, hasNot []string
+	}{
+		{"try", nextstep.ArmTreatment, can(nil), fresh, open, vault.ReasonTry, []string{act, plan, "Trial download: up to 20" + nb + "GB, kept for 3" + nb + "days.",
+			`btn-glint btn-line offer-card-plan" href="/trial?from=vault-page"`, "250" + nb + "GB in Vault"}, []string{more}},
+		{"used", nextstep.ArmTreatment, can(nil), spent, open, vault.ReasonUsed, []string{more, plan, `btn-glint offer-card-plan" href="/trial?from=vault-page"`}, []string{act, "Trial download"}},
+		{"used, had the trial", nextstep.ArmTreatment, can(had), spent, open, vault.ReasonUsed, []string{more, plan, `btn-glint offer-card-plan" href="/donate"`, "$5" + nb + "a" + nb + "month"}, []string{act}},
+		{"no trials here", nextstep.ArmTreatment, claimstest.Free(), fresh, open, vault.ReasonPlan, []string{today["free"]}, nil},
+		{"not read", nextstep.ArmTreatment, can(nil), fresh, closed, vault.ReasonPlan, []string{today["free"]}, nil},
+		{"on a plan", nextstep.ArmTreatment, can(func(d *claims.Data) { d.Context.Tier.Id = 2 }), fresh, closed, "", []string{today["plan"]}, nil},
+		{"control", nextstep.ArmControl, can(nil), fresh, closed, "", []string{today["free"]}, nil},
+	} {
+		hook := logtest.NewGlobal()
+		out, data := page("en", c.arm, c.d, c.u, c.db)
+		warned := slices.ContainsFunc(hook.AllEntries(), func(e *log.Entry) bool { return e.Message == "failed to read the vault reward" })
+		if data.Reason != c.reason {
+			t.Errorf("%s: reason %q, want %q", c.name, data.Reason, c.reason)
+		}
+		if warned != (c.name == "not read") {
+			t.Errorf("%s: warned %v", c.name, warned)
+		}
+		for _, s := range c.has {
+			if !strings.Contains(out, s) {
+				t.Errorf("%s: no %q:\n%s", c.name, s, out)
+			}
+		}
+		for _, s := range append(c.hasNot, "<no value>") {
+			if strings.Contains(out, s) {
+				t.Errorf("%s: %q is there:\n%s", c.name, s, out)
+			}
+		}
+		if framed := c.reason == vault.ReasonTry || c.reason == vault.ReasonUsed; strings.Count(out, `class="offer-card-in"`) != map[bool]int{true: 1}[framed] || framed && strings.Contains(out, "part of a paid") {
+			t.Errorf("%s: in the offer's frame: want %v:\n%s", c.name, framed, out)
+		}
+	}
+	for _, lang := range i18n.SupportedLangs {
+		for _, u := range []uuid.UUID{fresh, spent} {
+			if out, _ := page(lang, nextstep.ArmTreatment, can(nil), u, open); strings.Contains(out, ">vault.") || strings.Contains(out, "<no value>") || !strings.Contains(out, "offer-card-in") {
+				t.Errorf("%s: a text is missing:\n%s", lang, out)
+			}
+		}
+	}
+}
+
+type catalogOf struct{ c *payments.Catalog }
+
+func (s catalogOf) Catalog(context.Context) (*payments.Catalog, error) { return s.c, nil }
+
+// openRewards is a reward service with everything it needs configured.
+func openRewards(t *testing.T, pg *cs.PG, offers *offer.Service) *reward.Service {
+	t.Helper()
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	for _, f := range reward.RegisterFlags(claims.RegisterClientFlags(auth.RegisterFlags(nil))) {
+		f.Apply(fs)
+	}
+	if err := fs.Parse([]string{"--rewards", "--claims-provider-host=cp", "--override-user-email="}); err != nil {
+		t.Fatal(err)
+	}
+	return reward.New(cli.NewContext(cli.NewApp(), fs, nil), pg, offers, true)
 }

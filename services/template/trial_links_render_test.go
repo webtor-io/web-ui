@@ -274,18 +274,18 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The public templates call trialURL for every surface but the six
+	// The public templates call trialURL for every surface but the five
 	// without a literal call: onboarding (a path set in Go,
 	// services/onboarding), the status bar (a link built in Go and carried
 	// over the status SSE, services/statusview), the promo banner, whose
-	// template the deployment provides, the two letters, pass-ending and
+	// template the deployment provides, and the two letters, pass-ending and
 	// reward-ending (the site's domain and offer.TrialPath,
-	// services/notification), and My Vault. The player's buffering label is both: built in Go for the status's label,
+	// services/notification). The player's buffering label is both: built in Go for the status's label,
 	// and by trialURL in action/stream_video.html for the lock after the
 	// grace answer.
 	for _, f := range offer.TrialFroms {
 		if f == offer.FromOnboarding || f == offer.FromStatusBar || f == offer.FromPromoBanner || f == offer.FromPassEndingEmail ||
-			f == offer.FromRewardEndEmail || f == offer.FromVaultPage {
+			f == offer.FromRewardEndEmail {
 			continue
 		}
 		if !used[f] {

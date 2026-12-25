@@ -14,7 +14,9 @@ import (
 	wr "github.com/webtor-io/web-ui/handlers/resource"
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -47,6 +49,7 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 	wh := &web.Helper{}
 	tpl, err := template.New("index.html").Funcs(template.FuncMap{
 		"t":             ih.T,
+		"tn":            ih.Tn,
 		"tp":            ih.Tp,
 		"tpHTML":        ih.TpHTML,
 		"langPath":      i18n.LangPath,
@@ -60,7 +63,9 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 		"statusBadge": wr.NewHelper(testSecret).StatusBadge,
 		"withContext": func(ctx, data any) any { return map[string]any{"Ctx": ctx, "Data": data} },
 		"uploadOwned": uploads.Owned,
-	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html", "../../templates/partials/vault/reward-state.html")
+		"hadTrial":    wh.HadTrial,
+		"vaultCTA":    offer.NewHelper(nil, nil).VaultCTA,
+	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html", "../../templates/partials/vault/reward-state.html", "../../templates/partials/vault/cta.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -69,7 +74,8 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 
 type vaultView struct {
 	Lang, CSRF, ErrKey string
-	User, Claims       any
+	User               any
+	Claims             *claims.Data
 	Data               *PledgeListData
 }
 

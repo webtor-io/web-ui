@@ -33,9 +33,8 @@ type PledgeDisplay struct {
 	CreatedAt    string
 	ExpiresIn    time.Duration // time until resource is removed (for unfunded pledges)
 	ShowProgress bool          // funded but not yet vaulted — wire up live progress SSE
-	// Reward: the pledge is the account's free copy, nil otherwise. Said on
-	// the page of a free account alone (IsFree): on a plan it is a pledge like
-	// any other.
+	// Reward: the pledge is the account's trial copy and goes when its days
+	// are over, nil otherwise (vault.EnrichedPledge.Reward).
 	Reward *reward.Status
 }
 
@@ -46,6 +45,11 @@ type PledgeListData struct {
 	ExpirePeriod          time.Duration
 	TransferTimeoutPeriod time.Duration
 	IsFree                bool
+	// Reason is what an empty page offers a viewer without a plan, and Reward
+	// the trial it is of (vault.RewardReason); "" when there are pledges and in
+	// the control group.
+	Reason vault.Reason
+	Reward *reward.Status
 }
 
 func RegisterHandler(r *gin.Engine, v *vault.Vault, tm *template.Manager[*web.Context], pg *cs.PG, rw *reward.Service) {
