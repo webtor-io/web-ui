@@ -2286,7 +2286,7 @@ input:-webkit-autofill:focus {
 }
 
 /* ===== New Year hero =====
-   The home page two weeks around 1 January (web.Helper.NewYear puts .hero-ny
+   Home and tool pages two weeks around 1 January (web.Helper.NewYear puts .hero-ny
    on the hero <section> and renders "hero_snow"): snow falls over the
    backdrop, and the dust that drifts to the left carries toys. Waves, light
    and type are the everyday ones.
@@ -2433,11 +2433,12 @@ input:-webkit-autofill:focus {
 /* The headline's gradient line keeps its 3:1 with toys behind it: the band is
    dimmer in the headline column, and on wide screens the dust fades there once
    more, so toys pass behind the words. Below 1080px the column is the whole
-   viewport (see "Hero wave band"), so there the toys themselves are fainter. */
+   viewport (see "Hero wave band"), so there the toys themselves are fainter:
+   a tool page's headline is one gradient line right on the band. */
 .hero-ny .hero-wave { --hero-col-k: .45; }
 @media (max-width: 1079px) {
-  .hero-ny .dust-near i { opacity: .5; }
-  .hero-ny .dust-mid i:nth-child(2n) { opacity: .35; }
+  .hero-ny .dust-near i { opacity: .32; }
+  .hero-ny .dust-mid i:nth-child(2n) { opacity: .24; }
 }
 @media (min-width: 1080px) {
   .hero-ny .hero-dust {
@@ -2455,6 +2456,8 @@ input:-webkit-autofill:focus {
   .hero-snow i:nth-child(2n) { display: none; }
   /* no room beside the headline: half the toys, and smaller */
   .hero-ny .dust-near { --px: 1.5px; }
+  .hero-ny .dust-near i { opacity: .5; }
+  .hero-ny .dust-mid i:nth-child(2n) { opacity: .35; }
   .hero-ny .dust-near i:nth-child(2n) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

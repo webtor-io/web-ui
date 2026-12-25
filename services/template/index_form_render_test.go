@@ -111,27 +111,27 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 	return buf.String()
 }
 
-// The New Year look is the home page's, and only in season (web.Helper.NewYear;
-// its dates are web.TestIsNewYear's subject). Snow and the class that turns
+// The New Year look is on the home and the tool pages, only in season
+// (web.Helper.NewYear; its dates are web.TestIsNewYear's subject). Snow and the class that turns
 // dust into toys come and go together.
 func TestNewYearHero(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		tool   *hc.Tool
 		season bool
-		want   bool
 	}{
-		{"home in season", nil, true, true},
-		{"home out of season", nil, false, false},
-		{"tool page in season", &hc.Tools[0], true, false},
+		{"home in season", nil, true},
+		{"home out of season", nil, false},
+		{"tool page in season", &hc.Tools[0], true},
+		{"tool page out of season", &hc.Tools[0], false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			page := renderIndexMainWith(t, tc.tool, template.FuncMap{"newYear": func() bool { return tc.season }})
-			if got := strings.Contains(page, "[hero_snow]"); got != tc.want {
-				t.Errorf("snow = %v, want %v", got, tc.want)
+			if got := strings.Contains(page, "[hero_snow]"); got != tc.season {
+				t.Errorf("snow = %v, want %v", got, tc.season)
 			}
-			if got := strings.Contains(page, `<section class="hero-ny flex`); got != tc.want {
-				t.Errorf("hero-ny = %v, want %v", got, tc.want)
+			if got := strings.Contains(page, `<section class="hero-ny flex`); got != tc.season {
+				t.Errorf("hero-ny = %v, want %v", got, tc.season)
 			}
 		})
 	}
