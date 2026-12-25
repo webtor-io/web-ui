@@ -81,7 +81,7 @@ func TestGraceFor(t *testing.T) {
 			if c.film == active {
 				want.DurationSec, want.Rate = math.MaxInt32, "40M"
 			}
-			want.Film = got.Film
+			want.Film, want.Key = got.Film, got.Key // the key: TestActionIDFollowsTheTry
 			if got != want {
 				t.Errorf("window %+v, want %+v", got, want)
 			}
@@ -99,8 +99,61 @@ func TestGraceFor(t *testing.T) {
 	defer hook.Reset()
 	s := &Jobs{rewards: &fakeRewards{fail: true}, grace: on}
 	got := s.graceFor(&web.Context{Arm: treatment, User: account, ApiClaims: &api.Claims{Role: "free"}}, copyID, filmID, video)
-	if es := hook.AllEntries(); got != on || len(es) != 1 || es[0].Level != log.WarnLevel {
+	want := on
+	want.Key = got.Key
+	if es := hook.AllEntries(); got != want || len(es) != 1 || es[0].Level != log.WarnLevel {
 		t.Errorf("a failed read: %+v, logged %v", got, es)
+	}
+}
+
+// What was read of the try is in the job's id, so that no start is answered with
+// the player of another window or another popup: a failed read is not a try, a
+// try that has begun is not the start before it, one arm's popup is not the
+// other's. Every other start keeps the id it had. (As in
+// TestActionIDFollowsVaultRead, a bucket rolling between two ids fails it once.)
+func TestActionIDFollowsTheTry(t *testing.T) {
+	account := &auth.User{ID: uuid.NewV4()}
+	vsud := models.NewVideoStreamUserData(copyID, filmID, &models.StreamSettings{})
+	start := func(arm, role, action string, rewards *fakeRewards) (got, plain string) {
+		t.Helper()
+		c := &web.Context{Lang: "en", Arm: arm, User: account, ApiClaims: &api.Claims{Role: role, SessionID: "s"}}
+		s := &Jobs{q: job.NewQueues(&storedRun{}), i18n: &i18n.Service{}, rewards: rewards, grace: scripts.GraceSettings{Enabled: true, DurationSec: 1200, Rate: "50M"}}
+		j, err := s.Action(c, copyID, filmID, action, &models.StreamSettings{}, false, vsud, false, "", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, plain = scripts.Action(nil, nil, nil, nil, nil, nil, nil, nil, c, copyID, filmID, action, &models.StreamSettings{}, nil, vsud, scripts.WarmupSettings{}, scripts.GraceSettings{}, false, false, "", "", nil, "")
+		return j.ID, plain
+	}
+	in := func(state reward.State) *fakeRewards { return &fakeRewards{st: reward.Status{State: state, Rate: 40}} }
+	const treatment, control, video = nextstep.ArmTreatment, nextstep.ArmControl, "stream-video"
+
+	seen := map[string]string{}
+	for _, c := range []struct {
+		name, arm string
+		rewards   *fakeRewards
+	}{
+		{"not read", treatment, &fakeRewards{fail: true}},
+		{"a try left", treatment, in(reward.StateAvailable)},
+		{"running", treatment, in(reward.StateActive)},
+		{"spent", treatment, in(reward.StateUsed)},
+		{"control, not read", control, &fakeRewards{fail: true}},
+		{"control, a try left", control, in(reward.StateAvailable)},
+		{"control, running", control, in(reward.StateActive)},
+	} {
+		id, _ := start(c.arm, "free", video, c.rewards)
+		if other, ok := seen[id]; ok {
+			t.Errorf("%q is answered with the player of %q", c.name, other)
+		}
+		seen[id] = c.name
+		if again, _ := start(c.arm, "free", video, c.rewards); again != id {
+			t.Errorf("%s: two ids for one start", c.name)
+		}
+	}
+	for _, c := range [][2]string{{"free", "download"}, {"silver", video}} {
+		if id, plain := start(treatment, c[0], c[1], in(reward.StateActive)); id != plain {
+			t.Errorf("%s, %s: id %s, want the one it had %s", c[0], c[1], id, plain)
+		}
 	}
 }
 

@@ -30,6 +30,9 @@ type GraceSettings struct {
 	// Film is the viewer's try of this very file, for the page. nil: nobody
 	// asked, it could not be read, or the control group without a running one.
 	Film *reward.Status
+	// Key is this window's part of the action job's id (Jobs.graceFor), "" where
+	// nothing but the settings decided it. Built and placed as VaultKey's.
+	Key string
 }
 
 // IsFreeTier returns true for both anonymous and explicitly-free authenticated

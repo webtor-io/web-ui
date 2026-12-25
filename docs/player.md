@@ -99,8 +99,9 @@ press is swallowed, Enter included), it does two things in turn:
 1. `POST /stream-video/film` (`startFilm`). 204, 401 and 409 are the server's word on how it stands, and
    the next start of the stream shows it, so all three go on. A 400 with a fresh `X-CSRF-Token` is sent once
    more with that token. Anything else, or 10 s of silence, is a failure.
-2. the stream's background restart (`background-restart.js`, below), `purge=true`: the job of the ordinary
-   window is cached for minutes, and its replay would be that window again. The new player takes the
+2. the stream's background restart (`background-restart.js`, below), `purge=true` as every restart; a start
+   without it is not answered with the player of the ordinary window either (docs/grace_token.md, "The
+   window of one start"). The new player takes the
    popup away with the old one and stands at the viewer's place, playing — unless the viewer has
    answered the popup meanwhile and paused. Its window is the whole film; refused (409), its own popup
    says that a subscription is needed.

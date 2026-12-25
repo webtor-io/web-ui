@@ -90,8 +90,11 @@ for, and one of unknown bitrate, would gain nothing by it.
 `StreamContent.GraceMinutes` is the ordinary window in whole minutes, 0 for the
 whole film.
 
-The job's id says nothing of the window, so a start that has to see a reward just
-begun asks past the stored job (`purge=true`).
+What decided is in the job's id (`GraceSettings.Key`, beside `scripts.VaultKey`): the
+arm, whose popup it is, and the reward's state, or `unknown` for a read that failed.
+So a start after the reward began, or after a read that failed, is never answered
+with the stored player of the start before it, and needs no `purge=true` for that.
+Every other start keeps the id it had.
 
 ## Session (2026-09-26)
 

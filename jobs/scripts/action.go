@@ -2123,7 +2123,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 	// NUL join: no path may alias another selection (or the other key parts)
 	// through plain concatenation.
 	selectedPathsKey := strings.Join(selectedPaths, "\x00")
-	id = fmt.Sprintf("%x", sha1.Sum([]byte(vaultKey+resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
+	id = fmt.Sprintf("%x", sha1.Sum([]byte(vaultKey+grace.Key+resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
 	return &ErrorWrapperScript{
 		tb:            tb,
 		c:             c,
