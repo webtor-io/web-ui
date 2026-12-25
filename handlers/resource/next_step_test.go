@@ -4,6 +4,7 @@ import (
 	"html"
 	"html/template"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -225,6 +226,38 @@ func TestAfterDownloadCard(t *testing.T) {
 		if !regexp.MustCompile(`\[asset:after_download\.js\]\s*</div>\s*$`).MatchString(out) {
 			t.Errorf("%s: the script is not the card's last child:\n%s", arm, out)
 		}
+	}
+}
+
+// The control group's marker, byte for byte: how the card looks to the others
+// is no reason for it to change. The golden is not recorded again.
+func TestAfterDownloadControlIsUnchanged(t *testing.T) {
+	tpl := resourceTemplates(t).Funcs(template.FuncMap{"asset": func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }})
+	save, stremio := &onboarding.Step{Key: onboarding.StepSave}, &onboarding.Step{Key: onboarding.StepStremio}
+	var b strings.Builder
+	for _, c := range []struct {
+		name  string
+		user  *auth.User
+		main  *onboarding.Step
+		watch *WatchOffer
+	}{
+		{"guest, save", &auth.User{}, save, nil},
+		{"guest, watch and save", &auth.User{}, save, &WatchOffer{Mbps: 50}},
+		{"member, stremio", signedIn, stremio, nil},
+	} {
+		gd := intentPage("", false)
+		gd.NextDownload, gd.Watch = onboarding.NextSteps{Main: c.main}, c.watch
+		ctx := pageContext("ru", gd)
+		ctx.User, ctx.Arm, ctx.Path = c.user, nextstep.ArmControl, "/"+intentHash
+		b.WriteString("=== " + c.name + "\n" + execute(t, tpl, "next_step/download", ctx))
+	}
+	const golden = "testdata/next_step_control.golden.html"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(want) {
+		t.Errorf("the control marker changed from %s:\n%s", golden, b.String())
 	}
 }
 
