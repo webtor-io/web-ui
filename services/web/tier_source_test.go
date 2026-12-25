@@ -54,6 +54,8 @@ func TestViewer(t *testing.T) {
 	period := func(state string) *claims.Data {
 		return &claims.Data{Context: &claimsproto.Context{Tier: silver, TierPeriod: &claimsproto.TierPeriod{Source: "patreon", State: state}}}
 	}
+	giftOverTrial := period("trial")
+	giftOverTrial.Context.Pass = pass
 	h := &Helper{}
 	for _, tc := range []struct {
 		name string
@@ -71,6 +73,8 @@ func TestViewer(t *testing.T) {
 		{"plan without an honest date", signedIn, period(""), "paid"},
 		{"plan, period not read", signedIn, &claims.Data{Context: &claimsproto.Context{Tier: silver}}, "paid"},
 		{"gift", signedIn, &claims.Data{Context: &claimsproto.Context{Tier: silver, Pass: pass}}, "gift"},
+		{"gift over a trial", signedIn, giftOverTrial, "gift"},
+		{"no account, a gift in the claims", &auth.User{}, giftOverTrial, "guest"},
 		{"no claims to read, as tier", signedIn, nil, "free"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -334,12 +334,13 @@ rendered (`GetData.VaultStored`, `handlers/resource`).
   pledges are gone (expiring) is `1` too.
 - `stored=0`: no row, or neither.
 - no `stored`: nothing was read — no Vault on the instance, or the read
-  failed. Not a `0`.
+  failed. Not a `0`. The no-seeders card's button (next) has none either.
 
 `vault-clicked` with `location=no-peers` is the button of the no-seeders card
 for a viewer on a plan (`docs/warmup.md`, "Four no-peers reasons"). It carries
 no `stored`, being drawn by the start's job and not by the page: leave it out
-of a count by `stored`. The next step, `vault-store-confirmed`, has the page's.
+of a count by `stored`, as the query below does. The next step,
+`vault-store-confirmed`, has the page's.
 A free viewer's button there is `reward-offer-click` ("Rewards" below).
 
 `stored` is the resource's fact at render, whoever the viewer: the row as
@@ -375,12 +376,15 @@ WITH ev AS MATERIALIZED (
     AND created_at >= '<from>' AND created_at < '<to>'
     AND event_name IN ('vault-clicked', 'vault-clicked-anonymous', 'vault-store-confirmed')),
 d AS MATERIALIZED (
-  SELECT website_event_id, string_value FROM event_data
+  SELECT website_event_id, data_key, string_value FROM event_data
   WHERE created_at >= '<from>' AND created_at < '<to>'
-    AND data_key = 'stored' AND website_event_id IN (SELECT event_id FROM ev))
-SELECT ev.event_name, d.string_value AS stored, count(*) AS events,
+    AND data_key IN ('stored', 'location') AND website_event_id IN (SELECT event_id FROM ev))
+SELECT ev.event_name, s.string_value AS stored, count(*) AS events,
        count(DISTINCT ev.session_id) AS sessions
-FROM ev LEFT JOIN d ON d.website_event_id = ev.event_id
+FROM ev
+LEFT JOIN d s ON s.website_event_id = ev.event_id AND s.data_key = 'stored'
+LEFT JOIN d l ON l.website_event_id = ev.event_id AND l.data_key = 'location'
+WHERE l.string_value IS DISTINCT FROM 'no-peers'
 GROUP BY 1, 2 ORDER BY 1, 2;
 ```
 
@@ -733,10 +737,10 @@ is enough:
 
 - It stands beside `window._tier` and changes when that does: with the navbar
   of any page swapped in, the one after a sign-in without a reload included.
-- Break down the event, not the session. The identify on sign-in
-  (`app/nav.js`) goes out before the new navbar is in, so the session data of
-  that browser keeps `guest` (and the old `tier`, `is_authed`, `user_id`)
-  until its next full page load. The events after the sign-in are right.
+- The session data of a browser that signs in in the page follows once the new
+  navbar is in (`app/nav.js`). Before `viewer` was added that identify went out
+  too early: the guest's `tier`, `is_authed` and `user_id` stayed in the
+  session data until the next full page load. The events were right.
 - A trial cancelled while it runs is `trial`, not a cancelled plan. Patreon
   says so only when the trial runs out ("Trial cancelled" in
   `docs/offers.md`), so its last message is still marked as a trial, and
@@ -748,6 +752,9 @@ is enough:
   trial it cannot date (past its days with the first charge not in yet, no
   start, a read that failed) has no `trial` state and counts as `paid`.
   A past trial it could not read counts as `free`.
+- A declined card takes the tier away while Patreon retries it
+  (`docs/offers.md`): until the payment goes through the account is `free`, or
+  `former` after a trial, though its membership has not ended.
 - Without a claims provider nobody pays: the made-up claims are named "free",
   and a signed-in viewer is `free`. So is the administrator of an instance
   without accounts; until the administrator's password is entered there, the
