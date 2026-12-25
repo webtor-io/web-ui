@@ -558,8 +558,8 @@ func TestVaultRowSaysTheReward(t *testing.T) {
 		paid bool
 		want string
 	}{
-		"pending":   {r: &models.Reward{}, want: "Бесплатная копия · срок пойдёт, когда скачаем"},
-		"active":    {r: &models.Reward{EndsAt: &ahead}, want: "Бесплатная копия · до <time datetime=\"" + ahead.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"pending":   {r: &models.Reward{}, want: "Пробная копия · срок пойдёт, когда скачаем"},
+		"active":    {r: &models.Reward{EndsAt: &ahead}, want: "Пробная копия · до <time datetime=\"" + ahead.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
 		"ended":     {r: &models.Reward{EndsAt: &behind}, want: "Бесплатные дни закончились <time datetime=\"" + behind.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
 		"none":      {},
 		"on a plan": {r: &models.Reward{EndsAt: &ahead}, paid: true},

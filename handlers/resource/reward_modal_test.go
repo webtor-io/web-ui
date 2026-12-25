@@ -268,8 +268,8 @@ func TestVaultModalSaysTheRewardState(t *testing.T) {
 	no, big := freeForm(nil), freeForm(nil)
 	no.RewardRefused, big.RewardRefused = refused, "vault.reward.tooBig"
 	checkModal(t, tpl, []modalCase{
-		{"pending", saved(at(reward.StatePending, nil)), []string{"Free copy · the days start once we have it"}, append(paid, "<time"), [2]string{trying, "Free copy"}},
-		{"active", saved(at(reward.StateActive, &ends)), []string{"Free copy · until " + date, modalScript}, append(paid, trying), [2]string{}},
+		{"pending", saved(at(reward.StatePending, nil)), []string{"Trial copy · the days start once we have it"}, append(paid, "<time"), [2]string{trying, "Trial copy"}},
+		{"active", saved(at(reward.StateActive, &ends)), []string{"Trial copy · until " + date, modalScript}, append(paid, trying), [2]string{}},
 		{"ended, not defunded yet", saved(at(reward.StateUsed, &ends)), []string{"Free days ended " + date}, append(paid, trying), [2]string{}},
 		{"ended", &GetData{VaultPledgeAddForm: over}, []string{"Free days ended " + date, modalScript, "/donate"}, []string{`name="reward"`},
 			[2]string{"Free days ended", "vault-upgrade-clicked"}},

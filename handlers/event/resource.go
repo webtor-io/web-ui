@@ -11,6 +11,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/notification"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 type resourceVaultedMsg struct {
@@ -81,16 +82,24 @@ func (h *Handler) resourceVaulted(msg []byte) error {
 	return nil
 }
 
-// rewardEnds is when the free days of the accounts whose Vault reward runs on
-// this resource end. A failure costs their letters the date and nothing else.
+// rewardEnds is when the trial copies of this resource are deleted, by account;
+// one whose points keep the copy has no date. A failure costs their letters the
+// date and nothing else.
 func rewardEnds(ctx context.Context, db pg.DBI, resourceID string) map[uuid.UUID]*time.Time {
 	rs, err := models.GetVaultRewardsOf(ctx, db, []string{resourceID})
 	if err != nil {
 		log.WithError(err).WithField("resource_id", resourceID).Warn("failed to get vault rewards, letters go without a date")
 	}
 	ends := map[uuid.UUID]*time.Time{}
-	for _, r := range rs {
-		if r.EndsAt != nil && r.EndsAt.After(time.Now()) {
+	for i := range rs {
+		r := &rs[i]
+		if r.EndsAt == nil || !r.EndsAt.After(time.Now()) {
+			continue
+		}
+		stays, err := vault.RewardStays(ctx, db, r)
+		if err != nil {
+			log.WithError(err).WithField("user_id", r.UserID).Warn("failed to tell whether a trial copy stays, the letter goes without a date")
+		} else if !stays {
 			ends[r.UserID] = r.EndsAt
 		}
 	}
@@ -106,8 +115,7 @@ type vaultedNotifier interface {
 }
 
 // notifyVaulted tells every user who pledged the resource that it is now in
-// the vault, and those whose reward it is until when (ends). A plan started
-// meanwhile keeps the copy, so its letter names no date.
+// the vault, and those whose trial copy it is until when (ends).
 //
 // There is deliberately no notification.Deliverable guard around the call.
 // SendVaulted goes through notification.Service.Send, which writes the feed
@@ -121,11 +129,7 @@ func notifyVaulted(ns vaultedNotifier, users []models.User, r *vaultModels.Resou
 	for i := range users {
 		u := &users[i]
 		addr := notification.RecipientEmail(u.Email, u.NotificationEmail)
-		var until *time.Time
-		if freeTier(u.Tier) {
-			until = ends[u.UserID]
-		}
-		if err := ns.SendVaulted(addr, u.UserID, r, until); err != nil {
+		if err := ns.SendVaulted(addr, u.UserID, r, ends[u.UserID]); err != nil {
 			return err
 		}
 	}

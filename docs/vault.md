@@ -269,10 +269,11 @@ A trial that starts funding a reward's pledge meanwhile does not raise its trans
 |---------|-----|----------|------|
 | Resource Vaulted | `vaulted-{resource_id}` | `vaulted.html` | Event `resource.vaulted` |
 | Expiring Resources | `expiring-{days}` | `expiring.html` | Periodic CLI command, <7/3/1 days |
+| Trial copy ending | `reward-ending-{resource_id}` | `reward-ending.html` | The same command, 24 to 48 hours before the end of a trial copy the balance does not keep |
 | Transfer Timeout | `transfer-timeout-{resource_id}` | `transfer-timeout.html` | `vault reap` command |
 | Resource Expired | `expired-{resource_id}` | `expired.html` | `vault reap` command |
 
-A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points; and in the second, once its free days are over, what keeps the copy. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`, `TestExpiringLetterOffersTheTrialOnlyForTheReward`).
+An account whose trial copy the resource is (`docs/rewards.md`, "Letters") gets its own line in the first and in the transfer timeout: the date the copy is deleted, and that another can be taken. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`).
 
 ### CLI Commands
 

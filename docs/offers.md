@@ -105,7 +105,7 @@ Two rules fall out of this:
 | Friends Pass "not new" refusal (`views/gift/get.html`) | a signed-in visitor whose account is older than the gift link, not paying, when the promo plan has a trial the checkout can start | "you can try <the promo plan> another way:" + its trial | — (`gift-refused-shown {reason: not_new}` is the page's) | `friends-pass-refused` |
 | Friends Pass ending letter (`templates/notification/pass-ending.html`, cron `notification send`; `docs/friends_pass.md`, «The ending letter») | the gift's recipient, once per account, in the daily run within 3 days before the gift ends; not those who pay for a tier under it | the free cap the account goes back to and what stops working, then the promo plan's trial, or "Choose a plan" (`/donate`) without one; no catalog — no speed, no trial | none: a letter. Every link carries `utm_campaign=pass-ending`; on `/trial` it reaches the `trial shortlink` log line and counts as `campaign="other"`, the checkout never sees it | `pass-ending-email` (link built in Go: the domain and `offer.TrialPath`) |
 | Reward end, Vault (`partials/reward/strip.html` with `end_cta.html`; home page, `/vault`) | free, whose free Vault copy is past its free days and still kept (`vault.LoadRewardEnd`); only when the promo plan has a trial the checkout can start and the points for that copy | "keep the copy — <the promo plan> free", under it the trial's length and what follows it (`donate.patreon.trialAfter`, `Offer.MonthlyUSD`). An account that already had a trial (`claims.HadTrial`): the same button without "free", to `/donate`, and the monthly price | `reward-end-shown`, `reward-end-click` | `reward-end-vault` |
-| Reward end letter (`templates/notification/expiring.html`) | the same account, in the letter that this copy is about to be removed | the same | none: a letter, `utm_campaign=expiring` on its links | `email-reward-end` (link built in Go: the domain and `offer.TrialPath`) |
+| Trial copy ending letter (`templates/notification/reward-ending.html`, cron `notification send`; `docs/rewards.md`, "Letters") | free, 24 to 48 hours before their trial Vault copy is deleted | the plan button's words (`VaultCTAOf` above) | none: a letter, `utm_campaign=reward-ending` on its links | `email-reward-end` (link built in Go: the domain and `VaultCTA.URL`) |
 | `/donate` Patreon link (under the `#patreon` card) | signed in, free | none — a question and a link to link the Patreon account paid from; not an upsell, carries no catalog figures. Gate: `patreonlink.Enabled` (the same predicate that mounts the routes) | `donate-patreon-link` | — |
 | `/speedtest` plans | everyone | tiers and caps from the catalog | `donate-speedtest` | — (links `/donate`, starts no trial) |
 | `/watch-torrents-ios` comparison (`about/sections.html`, `Cap`) | everyone | the free cap and that a plan raises it; only with `hasPlans` and a capped free tier | — | — |
@@ -116,11 +116,11 @@ starts the promo plan's trial links to **`/trial?from=<surface>`** (next section
 without a trial the checkout can start, to the plan's own checkout; without a
 checkout, to `/donate`. `/donate` is the fallback, not the default.
 
-Two letters start a trial: the one about a reward's copy, through
+Two letters start a trial: the one before a trial Vault copy is deleted, through
 `/trial?from=email-reward-end`, and the Friends Pass ending letter, through
 `/trial?from=pass-ending-email` (the site's domain prefixed in Go, no language prefix;
 `/trial` redirects on the server, so the letter's utm never reaches Umami: the
-`from` is what tells the letter from the end strip in the counter). The winback letter sells a discount on a particular
+`from` is what tells a letter in the counter). The winback letter sells a discount on a particular
 plan (a direct checkout, below), the welcome letter manages a membership already
 bought.
 

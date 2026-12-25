@@ -601,7 +601,7 @@ func TestSendExpiring(t *testing.T) {
 		{ResourceID: "res1", Name: "Torrent 1"},
 		{ResourceID: "res2", Name: "Torrent 2"},
 	}
-	err := svc.SendExpiring("user@example.com", testUserID, 7, resources, nil)
+	err := svc.SendExpiring("user@example.com", testUserID, 7, resources)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -630,7 +630,7 @@ func TestSendExpiring_EmptyResources(t *testing.T) {
 	mail := &mockMailer{}
 	svc := newTestService(store, mail, tmplDir)
 
-	err := svc.SendExpiring("user@example.com", testUserID, 3, []vaultModels.Resource{}, nil)
+	err := svc.SendExpiring("user@example.com", testUserID, 3, []vaultModels.Resource{})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

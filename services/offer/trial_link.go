@@ -36,7 +36,7 @@ const (
 	FromFriendsPassRefused = "friends-pass-refused" // the Friends Pass "not new" refusal's trial (views/gift/get.html)
 	FromPassEndingEmail    = "pass-ending-email"    // the letter three days before a Friends Pass gift ends (templates/notification/pass-ending.html)
 	FromRewardEndVault     = "reward-end-vault"     // a Vault reward's free days are over (partials/reward/end_cta.html)
-	FromRewardEndEmail     = "email-reward-end"     // the letter that such a copy is about to be removed (templates/notification/expiring.html)
+	FromRewardEndEmail     = "email-reward-end"     // the letter that a trial Vault copy is about to be deleted (templates/notification/reward-ending.html)
 	FromVaultWindow        = "vault-window"         // the plan button of a Save to Vault window (VaultCTA)
 	FromVaultPage          = "vault-page"           // the plan button of the empty /vault (VaultCTA)
 )

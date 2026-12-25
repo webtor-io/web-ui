@@ -1,0 +1,6 @@
+<p><a href="{{ .URL }}">{{ tp "email.rewardEnding.subject" "Name" .Name }}</a></p>
+<p>{{ tp "email.rewardEnding.until" "Date" .Date }}</p>
+{{ with .Plan }}<p>{{ t "email.rewardEnding.keep" }}<br><a href="{{ $.PlanURL }}">{{ if .TrialDays }}{{ tn "vault.plan.trial" .TrialDays "GB" .GB }}{{ else if .GB }}{{ tp "vault.plan.price" "GB" .GB "Amount" .Amount }}{{ else }}{{ t "vault.dashboard.upsellCTA" }}{{ end }}</a></p>
+{{ if $.OwnEmail }}<p>{{ t "email.rewardEnding.sameEmail" }}</p>
+{{ end }}{{ end }}{{ with .VaultURL }}<p>{{ t "email.rewardEnding.room" }}<br><a href="{{ . }}">{{ t "vault.dashboard.title" }}</a></p>
+{{ end -}}

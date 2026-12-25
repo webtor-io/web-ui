@@ -208,19 +208,33 @@ the state is `available` again, on any torrent, any number of times. The log say
 `vault reward returned`. A reward that lost its pledge some other way and never got
 a date is returned by the next `vault reap`, with the same line.
 
-**Letters.** The Vault's own letters (`docs/vault.md`, "Triggers"), with a line
-about the free copy for the account whose reward it is:
+**Letters**, to the account whose trial copy it is. The first two are the Vault's own
+(`docs/vault.md`, "Triggers") with one line changed:
 
-| Letter | The line | When |
+| Letter | What it says | When |
 |---|---|---|
-| saved, `vaulted.html` | `email.vaulted.rewardUntil`: until when the copy is free | `ends_at` is ahead (`rewardEnds`, `handlers/event/resource.go`) and `user.tier` is free |
+| saved, `vaulted.html` | `email.vaulted.rewardUntil`: when the copy is deleted | `ends_at` is ahead and the balance does not keep the copy (`rewardEnds`, `handlers/event/resource.go`) |
 | not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the account is free by its claims and they have terms for `vault` (`VaultTry`) |
-| about to be deleted, `expiring.html` | `email.expiring.reward`, under the list: the free days are over, the promo plan keeps the copy; with the button and the terms of "The end of a reward" | that copy is in this very letter, `vault.LoadRewardEnd` (below) has something to offer and the account is free by its claims |
+| about to be deleted, `reward-ending.html` | when the copy is deleted, and how to keep it (below) | the daily `notification send`, for an end between 24 and 48 hours ahead (`sendRewardEndings`), while the pledge and the copy are there and the balance does not keep it (`RewardStays`) |
 
-What cannot be read makes the letter the ordinary one, with a Warn. A date set
-late, by `vault reap`, sends no letter. `vault reap` does not know `REWARDS`: with
-the flag off and the terms still in the claims the second letter promises a copy
+What cannot be read makes the first two the ordinary letters, with a Warn. A date set
+late, by `vault reap`, sends no "saved" letter. `vault reap` does not know `REWARDS`:
+with the flag off and the terms still in the claims the second letter promises a copy
 that is not offered, so stop the offers with the terms ("The switch").
+
+The third goes once a copy: the key is `reward-ending-<resource_id>`, and the hour the
+window is counted from leaves no gap between two daily runs. A reward of one day never
+gets into the window: its "saved" letter has said the date. Under the date it says, by
+the claims read past the caches:
+
+| The account | The letter | Link |
+|---|---|---|
+| free | `email.rewardEnding.keep` and the plan button's words (`offer.VaultCTAOf`, `docs/offers.md`), then `email.rewardEnding.sameEmail`: a subscription is found by the account's email address, so not when the letter goes to a separate one for notifications | `/trial?from=email-reward-end`, or `/donate` after a trial |
+| on a plan that would hold the copy, its points taken | `email.rewardEnding.room` | `/vault` |
+| on a plan too small for it, or the claims failed (Warn), or no plan with Vault to sell | nothing more | |
+
+Without a claims provider no such letter goes. The links carry
+`utm_campaign=reward-ending`.
 
 ## The end of a reward
 
@@ -250,7 +264,7 @@ The button promises that the copy stays: whoever draws it checks first that the
 trial's points are enough for that copy.
 
 **When the Vault reward's end is offered.** `vault.LoadRewardEnd`
-(`services/vault/reward_end.go`) is the one rule for the strip and the letter:
+(`services/vault/reward_end.go`) is the rule for the strip:
 the promo plan has a trial the checkout can start, the reward is `used`, its copy
 is in the Vault with a deletion date ahead, and the plan's points would keep that
 copy (`RewardKeptByTrial`). Of several such rewards it is the oldest. The date appears when the next `vault reap` takes the
@@ -266,14 +280,6 @@ under the heading, for a free account: `rewardEndStrip $.User $.Claims`
 on `/vault` besides the one behind the table (`GetUserStats`). A failed read is a
 Warn and no strip. The × hides it for good in that browser, on both pages
 (`reward-end-vault-dismissed`).
-
-**The letter** is the ordinary one about what is to be deleted (`docs/vault.md`,
-"Triggers"), 7, 3 and 1 days ahead, with a block for this copy. `notification send`
-reads the catalog once for the run and the claims, past the caches, only of the
-accounts that have something to offer. Without the catalog or the claims provider
-no letter has the block; `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the
-job's environment decide whether its hint can link Patreon. The links carry
-`utm_campaign=expiring`.
 
 The texts are `reward.end.*`, under the same typographic rules as the Friends
 Pass ones (`docs/i18n.md`, "Numbers and units").

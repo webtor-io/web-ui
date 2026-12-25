@@ -242,74 +242,77 @@ func TestVaultLettersTellTheRewardApart(t *testing.T) {
 	}
 }
 
-// Without a free copy the expiring letter is what it always was, to the byte.
-// With one, a block follows the same list in every language: whose copy it is,
-// the promo plan's trial with its terms, and no trial for an account that had
-// its own.
-func TestExpiringLetterRewardBlock(t *testing.T) {
-	bundle := i18n.New(os.DirFS("../../locales"))
+// The expiring letter lists what goes and offers nothing, a trial copy or not:
+// the bytes it always had.
+func TestExpiringLetter(t *testing.T) {
 	list := []vaultModels.Resource{{ResourceID: "abc123", Name: `My <b>"Torrent"</b>`}, {ResourceID: "def456", Name: "Other"}}
 	const items = "<ul>\n    \n    <li><a href=\"https://webtor.io/abc123\">My &lt;b&gt;&#34;Torrent&#34;&lt;/b&gt;</a></li>\n    \n    <li><a href=\"https://webtor.io/def456\">Other</a></li>\n    \n</ul>\n"
-	plain := map[string]string{
+	for lang, want := range map[string]string{
 		"en": "<p>Your resources will disappear in 7 days:</p>\n" + items,
 		"ru": "<p>Ваши ресурсы исчезнут через 7\u00a0дн.:</p>\n" + items,
-	}
-	promo := &offer.Offer{Tier: "silver", PeriodDays: 30, TrialDays: 7, MonthlyUSD: "5"}
-	const (
-		utm   = "utm_source=webtor&amp;utm_medium=email&amp;utm_campaign=expiring"
-		trial = `<a href="https://webtor.io/trial?from=email-reward-end&amp;` + utm + `">`
-		plans = `<a href="https://webtor.io/donate?` + utm + `">`
-		link  = `<a href="https://webtor.io/profile/patreon/link?` + utm + `">`
-	)
-	for _, lang := range i18n.SupportedLangs {
+	} {
 		store := &mockStore{accountLang: lang}
 		s := newTestService(store, &mockMailer{}, "../../templates/notification")
-		s.i18n = bundle
-		send := func(r *RewardEndOffer) string {
-			t.Helper()
-			if err := s.SendExpiring("a@example.com", testUserID, 7, list, r); err != nil {
+		s.i18n = i18n.New(os.DirFS("../../locales"))
+		if err := s.SendExpiring("a@example.com", testUserID, 7, list); err != nil {
+			t.Fatal(err)
+		}
+		if got := store.created.Body; got != want {
+			t.Errorf("%s:\n%s\nwant\n%s", lang, got, want)
+		}
+	}
+}
+
+// Every form of the letter before a trial copy is deleted, in every language:
+// all its words are there, and none names a plan.
+func TestRewardEndingLetterInEveryLocale(t *testing.T) {
+	bundle := i18n.New(os.DirFS("../../locales"))
+	h := i18n.NewHelper(bundle)
+	ends := time.Date(2026, 12, 30, 18, 4, 0, 0, time.FixedZone("", 3*60*60))
+	const date, utm = "2026-12-30\u00a015:04\u00a0UTC", "utm_source=webtor&amp;utm_medium=email&amp;utm_campaign=reward-ending"
+	promo := &offer.Offer{Tier: "silver", TrialDays: 7, HasVault: true, VaultPoints: 50, MonthlyUSD: "5"}
+	plan := func(former bool, size float64) *offer.VaultCTA {
+		return offer.VaultCTAOf(promo, former, offer.FromRewardEndEmail, size)
+	}
+	for _, lang := range i18n.SupportedLangs {
+		p := func(text string) string { return "<p>" + template.HTMLEscapeString(text) }
+		link := func(url, text string) string {
+			return "<br><a href=\"https://webtor.io" + url + utm + "\">" + template.HTMLEscapeString(text) + "</a></p>\n"
+		}
+		keep, same := p(h.T(lang, "email.rewardEnding.keep")), p(h.T(lang, "email.rewardEnding.sameEmail"))+"</p>\n"
+		subject := h.Tp(lang, "email.rewardEnding.subject", "Name", "My Torrent")
+		head := "<p><a href=\"https://webtor.io/abc123\">" + template.HTMLEscapeString(subject) + "</a></p>\n" +
+			p(h.Tp(lang, "email.rewardEnding.until", "Date", date)) + "</p>\n"
+		for name, c := range map[string]struct {
+			l    RewardEndingLetter
+			want string
+		}{
+			"trial": {RewardEndingLetter{Plan: plan(false, 2), OwnEmail: true},
+				keep + link("/trial?from=email-reward-end&amp;", h.Tn(lang, "vault.plan.trial", 7, "GB", int64(50))) + same},
+			"former": {RewardEndingLetter{Plan: plan(true, 2), OwnEmail: true},
+				keep + link("/donate?", h.Tp(lang, "vault.plan.price", "GB", int64(50), "Amount", "5")) + same},
+			"larger than the plan": {RewardEndingLetter{Plan: plan(false, 60), OwnEmail: true},
+				keep + link("/donate?", h.T(lang, "vault.dashboard.upsellCTA")) + same},
+			"another address": {RewardEndingLetter{Plan: plan(true, 60)}, keep + link("/donate?", h.T(lang, "vault.dashboard.upsellCTA"))},
+			"room":            {RewardEndingLetter{Room: true}, p(h.T(lang, "email.rewardEnding.room")) + link("/vault?", h.T(lang, "vault.dashboard.title"))},
+			"nothing":         {RewardEndingLetter{OwnEmail: true}, ""},
+		} {
+			store := &mockStore{accountLang: lang}
+			s := newTestService(store, &mockMailer{}, "../../templates/notification")
+			s.i18n = bundle
+			c.l.ResourceID, c.l.Name, c.l.EndsAt = "abc123", "My Torrent", ends
+			if err := s.SendRewardEnding("a@example.com", testUserID, c.l); err != nil {
 				t.Fatal(err)
 			}
-			return store.created.Body
-		}
-		base := send(nil)
-		if want, ok := plain[lang]; ok && base != want {
-			t.Errorf("%s without a free copy:\n%s\nwant\n%s", lang, base, want)
-		}
-		h := i18n.NewHelper(bundle)
-		text := func(key string, args ...any) string { return template.HTMLEscapeString(h.Tp(lang, key, args...)) }
-		terms := template.HTMLEscapeString(h.Tn(lang, "donate.patreon.trial", 7, "Tier", "Silver"))
-		for _, c := range []struct {
-			name           string
-			former, linked bool
-			has, hasNot    []string
-		}{
-			{"trial ahead", false, false, []string{trial + text("reward.end.keep", "Tier", "Silver") + "</a>", terms, text("donate.patreon.trialAfter", "Amount", "5"), text("reward.end.sameEmail")},
-				[]string{plans, link}},
-			{"Patreon can be linked", false, true, []string{trial, link + text("reward.end.sameEmailOrLink") + "</a>"}, []string{plans}},
-			{"former", true, false, []string{plans + text("reward.end.keepPaid", "Tier", "Silver") + "</a>", text("reward.end.price", "Amount", "5"), text("reward.end.sameEmail")},
-				[]string{"/trial", terms, text("reward.end.keep", "Tier", "Silver"), text("donate.patreon.trialAfter", "Amount", "5")}},
-		} {
-			got := send(&RewardEndOffer{Name: list[0].Name, Promo: promo, Former: c.former, LinkPatreon: c.linked})
-			block, ok := strings.CutPrefix(got, base)
-			if !ok {
-				t.Fatalf("%s %s: the list changed:\n%s", lang, c.name, got)
+			got := store.created.Body
+			if got != head+c.want || store.created.Title != subject {
+				t.Errorf("%s %s: %q\n%s\nwant\n%s", lang, name, store.created.Title, got, head+c.want)
 			}
-			for _, want := range append(c.has, text("email.expiring.reward", "Name", list[0].Name, "Tier", "Silver")) {
-				if !strings.Contains(block, want) {
-					t.Errorf("%s %s: no %s in\n%s", lang, c.name, want, block)
+			for _, bad := range []string{"{{", "<no value>", "email.", "vault.", "Silver", "silver"} {
+				if strings.Contains(got, bad) || strings.Contains(store.created.Title, bad) {
+					t.Errorf("%s %s: %s in\n%s", lang, name, bad, got)
 				}
 			}
-			for _, bad := range append(c.hasNot, "<b>", "email.", "reward.end", "donate.patreon", "<no value>") {
-				if strings.Contains(strings.ReplaceAll(block, "from=email-reward-end", ""), bad) {
-					t.Errorf("%s %s: %s in\n%s", lang, c.name, bad, block)
-				}
-			}
-		}
-		// An annual plan has no monthly price: no line for it.
-		annual := send(&RewardEndOffer{Name: "n", Promo: &offer.Offer{Tier: "silver", TrialDays: 7}})
-		if strings.Contains(annual, "$") || !strings.Contains(annual, terms) {
-			t.Errorf("%s without a monthly price:\n%s", lang, annual)
 		}
 	}
 }
