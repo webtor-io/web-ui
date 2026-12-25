@@ -224,11 +224,14 @@ func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.
 }
 
 // saysWhy: the window's own words answer this refusal of a trial copy, with the
-// numbers and the way on, better than an error does.
+// numbers and the way on, better than an error does. A viewer who has taken the
+// plan meanwhile gets their own space in it (none is read for the control group).
 func (f *VaultPledgeAddForm) saysWhy(errKey string) bool {
 	switch f.Reason {
 	case vault.ReasonTooBig, vault.ReasonUsed, vault.ReasonPlan:
 		return errKey == "vault.reward.unavailable" || errKey == "vault.reward.tooBig"
+	case "":
+		return f.Space != nil && errKey == "vault.reward.unavailable"
 	}
 	return false
 }

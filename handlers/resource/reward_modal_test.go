@@ -238,8 +238,9 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 }
 
 // A start of the trial copy that was refused, in another tab or over the size:
-// the window that says why and sells the plan is the answer, not an error. Any
-// other refusal is one, and so is every one in the control group.
+// the window that says why and sells the plan is the answer, not an error, and
+// to a viewer who has taken the plan meanwhile the window with their own space.
+// Any other refusal is one, and so is every one in the control group.
 func TestVaultModalAfterARefusal(t *testing.T) {
 	e := newRewardFormEnv(t)
 	u, id := e.user(), fmt.Sprintf("%040x", 0x6300)
@@ -254,7 +255,9 @@ func TestVaultModalAfterARefusal(t *testing.T) {
 		{"spent", nextstep.ArmTreatment, after + "vault.reward.unavailable", 0, true, ""},
 		{"spent, over the size", nextstep.ArmTreatment, after + "vault.reward.tooBig", 0, true, ""},
 		{"another reason", nextstep.ArmTreatment, after + "vault.noPoints", 0, true, "error"},
-		{"on a plan", nextstep.ArmTreatment, after + "vault.reward.unavailable", 2, true, "error"},
+		{"a plan was taken in another tab", nextstep.ArmTreatment, after + "vault.reward.unavailable", 2, false, ""},
+		{"on a plan, short of points", nextstep.ArmTreatment, after + "vault.noPoints", 2, false, "error"},
+		{"on a plan, control", nextstep.ArmControl, after + "vault.reward.unavailable", 2, false, "error"},
 		{"control", nextstep.ArmControl, after + "vault.reward.unavailable", 0, true, "error"},
 		{"control, promised", nextstep.ArmControl, noPeers + after + "vault.reward.unavailable", 0, true, ""},
 	} {
@@ -487,7 +490,10 @@ func TestVaultModalSaysWhy(t *testing.T) {
 	tpl := rewardModal(t)
 	for name, c := range map[string]struct{ has, hasNot []string }{
 		"try": {[]string{lead, storeForm[:8] + `/ru/vault/add"`, `name="reward" value="1"`, `name="surface" value="modal"`, `name="_csrf" value="tok"`,
-			`name="resource_id" value="` + intentHash + `"`, planLine + trialURL, trial, planEvent + `trial"`, modalScript,
+			`name="resource_id" value="` + intentHash + `"`, planLine + trialURL, trial, planEvent + `trial"`,
+			// The script counts what its parent and all below it declare: it stands
+			// in the block that carries the impression.
+			"</div>\n    " + modalScript + "\n    " + `<form class="offer-card-act"`,
 			`data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit"`,
 			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal"><span>Загрузить в фоне и оповестить</span>`},
 			[]string{" disabled", planFill, need, freezeNote, "Карта не нужна", "трекера"}},

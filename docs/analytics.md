@@ -677,7 +677,7 @@ deleted has no event: a click there is a `trial shortlink` log line with
 
 | event | props | when |
 |---|---|---|
-| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled |
+| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit; it does for a guest back from the sign-in too, though the copy then starts by itself, with no click. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled |
 | `reward-offer-click` | the same | `modal`: its button, which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
 | `donate-vault` | `surface` (`vault-window`, `vault-page`), `target` (`trial`, `donate`) | the plan button of the Save to Vault window and of an empty My Vault (`docs/offers.md`, "Surfaces"). Without `surface`, with `tier=free`: the upsell card of an empty My Vault as it was, of the control group and of a deployment without trials |
 

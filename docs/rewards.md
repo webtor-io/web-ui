@@ -241,8 +241,10 @@ that is not offered, so stop the offers with the terms ("The switch").
 
 The third goes once a copy: the key is `reward-ending-<resource_id>`, and the hour the
 window is counted from leaves no gap between two daily runs. A reward of one day never
-gets into the window: its "saved" letter has said the date. Under the date it says, by
-the claims read past the caches:
+gets into the window: its "saved" letter has said the date. Nor does an account that
+lost, inside the last day, the plan that kept its copy: by then the only word of the
+date is the row on `/vault`. Under the date the letter says, by the claims read past
+the caches:
 
 | The account | The letter | Link |
 |---|---|---|
