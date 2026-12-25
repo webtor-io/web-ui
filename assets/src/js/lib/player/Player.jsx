@@ -447,9 +447,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (sessionSeekingRef.current || graceHoldRef.current.isActive()) return false;
         return !!v.paused || (v.readyState || 0) < 3;
     };
-    // Where the viewer is in the film. While a session seek is out, that is where
-    // it goes: the element and the offset stay at the old place until its POST
-    // answers (seekPosRef, below: the timeline shows the target).
+    // Where the viewer is in the film. During a session seek that is where it
+    // goes, as the timeline shows it (seekPosRef, below): the element and the
+    // offset are the old run's until the POST answers, and the element's time is
+    // nobody's until the new run plays.
     const placeNow = () => (sessionSeekingRef.current ? seekPosRef.current.currentTime
         : ((videoRef.current && videoRef.current.currentTime) || 0) + seekOffsetRef.current);
     if (!recoverPolicyRef.current) {

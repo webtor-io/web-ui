@@ -6749,6 +6749,7 @@ test('the prompt answered "Continue", the film plays on: its place is carried', 
     assert.equal(p.video.dataset.runOffset, '600', 'the new run starts at the saved place');
     p.video.paused = false;
     p.video.currentTime = 20;
+    p.video.dispatchEvent(new dom.window.Event('playing')); // the seek is over
     window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
     await settle();
     assert.equal(rec.got.length, 1);
