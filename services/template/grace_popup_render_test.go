@@ -203,7 +203,8 @@ func TestGracePopupFaces(t *testing.T) {
 			}
 			count(`<svg `, 1)
 			count("film-start", is(c.face == start))
-			count(`film-failed" role="status" hidden>`, is(c.face == start))
+			// A live region is read out only if it was there, empty, before its words.
+			count(`film-failed empty:mt-0!" role="status" data-failed="Не получилось включить полную скорость. Попробуйте ещё раз."></p>`, is(c.face == start))
 			count(`<a class="btn btn-soft-cyan film-sign-in" href="/ru/login?from=film&amp;return-url=`, is(c.face == signIn))
 			count("/login", is(c.face == signIn))
 			count(`<button type="button" class="btn btn-soft-cyan" disabled>`, is(c.face == plan))
@@ -363,9 +364,8 @@ func TestGracePopupNumbers(t *testing.T) {
 	const need, off = " Чтобы смотреть дальше на полной скорости, нужна подписка.", " Смотреть на полной скорости"
 	try := filmTry(reward.StateAvailable)
 	for name, c := range map[string]struct{ got, want string }{
-		"a guest": {render("ru", false, try, 1260), title + over + " Войдите в аккаунт, и до конца будет до 40" + mbps + "." + " Войти и досмотреть" + planButton + slow},
-		"an account": {render("ru", true, try, 1260), title + over + " Можно включить до 40" + mbps + " до конца видео." + " Досмотреть на полной скорости" +
-			" Не получилось включить полную скорость. Попробуйте ещё раз." + planButton + slow},
+		"a guest":    {render("ru", false, try, 1260), title + over + " Войдите в аккаунт, и до конца будет до 40" + mbps + "." + " Войти и досмотреть" + planButton + slow},
+		"an account": {render("ru", true, try, 1260), title + over + " Можно включить до 40" + mbps + " до конца видео." + " Досмотреть на полной скорости" + planButton + slow},
 		"21 minutes": {render("ru", true, nil, 1260), "Пробная 21" + nb + "минута закончилась" + need + off + planButton + slow},
 		"20 minutes": {render("ru", false, nil, 1200), "Пробные 20" + nb + "минут закончились" + need + off + planButton + slow},
 	} {

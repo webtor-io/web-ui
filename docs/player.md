@@ -106,7 +106,8 @@ press is swallowed, Enter included), it does two things in turn:
    answered the popup meanwhile and paused. Its window is the whole film; refused (409), its own popup
    says that a subscription is needed.
 
-A failure of either shows the popup's line (`.film-failed`) and frees the button; a job that ends in a
+A failure of either fills the popup's line (`.film-failed`, a live region: there and empty from the start) and
+frees the button; a job that ends in a
 card of its own (an error, no peers, a slow swarm) is a failure too, as the visible start that shows such
 a card takes the player away. No recovery card: the old player is alive, and `start`'s `onFailed` gives it
 back to its guards and to its own recovery. What its stream reported meanwhile (the session gone, loading

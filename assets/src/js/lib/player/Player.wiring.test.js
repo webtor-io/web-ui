@@ -10435,7 +10435,7 @@ test('player.css: the stage between two players is black only while it is empty'
 // a <dialog> without a close button, the try's button (a guest's is a link to the
 // sign-in), the plan button, "Watch at N Mbps". The window of the fixture is
 // 1200 s, the film a transcoder session's.
-const FILM_BUTTON = '<button type="button" class="film-start">Watch the rest</button><p class="film-failed" role="status" hidden>Try again</p>';
+const FILM_BUTTON = '<button type="button" class="film-start">Watch the rest</button><p class="film-failed" role="status" data-failed="Try again"></p>';
 const SIGN_IN_LINK = '<a class="film-sign-in" href="/login?from=film">Sign in</a>';
 const NEED_PLAN = '<button type="button" disabled>Watch at full speed</button>';
 function filmDialog(page, action, sec = 1200) {
@@ -10606,11 +10606,11 @@ test('film: refused by the start after the press, the new player says so at the 
 test('film: not started, or the stream did not come back -- the line, no card, and the button works again', async (t) => {
     for (const [name, opts, starts] of [['the server failed', { film: 500 }, 0], ['the stream\'s start failed', { start: 503 }, 1]]) await t.test(name, async (t) => {
         const f = await mountFilm(t, { ...opts, prepare: (page) => page.video.setAttribute('controls', '') });
-        assert.equal(f.line().hidden, true);
+        assert.equal(f.line().textContent, '');
         f.press();
         await settle();
         assert.equal(f.starts().length, starts);
-        assert.equal(f.line().hidden, false);
+        assert.equal(f.line().textContent, 'Try again');
         assert.ok(graceCta().open);
         assert.equal(f.p.container.querySelector('.wt-recover'), null, 'the old player is alive: no card');
         f.press();

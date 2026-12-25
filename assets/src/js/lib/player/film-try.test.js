@@ -102,7 +102,7 @@ test('the popup\'s button: busy from the press, a second press swallowed, free a
     assert.ok(filmPopup(el, { onSignIn: () => went++ }));
     el.querySelector('a').click();
     assert.equal(went, 1);
-    el.innerHTML = '<button type="button" class="film-start">Watch</button><p class="film-failed" role="status" hidden>No</p>';
+    el.innerHTML = '<button type="button" class="film-start">Watch</button><p class="film-failed" role="status" data-failed="No"></p>';
     const [btn, line] = el.children;
     let starts = 0;
     const film = filmPopup(el, { onStart: () => starts++ });
@@ -111,13 +111,15 @@ test('the popup\'s button: busy from the press, a second press swallowed, free a
     assert.equal(starts, 1);
     assert.ok(btn.classList.contains('btn-busy') && btn.querySelector('.loading'));
     assert.equal(btn.getAttribute('aria-busy'), 'true');
-    assert.equal(line.hidden, true);
+    assert.equal(line.textContent, '');
     film.failed();
     assert.equal(btn.outerHTML.includes('loading'), false);
     assert.equal(btn.classList.contains('btn-busy'), false);
     assert.equal(btn.getAttribute('aria-busy'), 'false');
-    assert.equal(line.hidden, false);
+    assert.equal(line.textContent, 'No');
     btn.click();
     assert.equal(starts, 2);
-    assert.equal(line.hidden, true, 'said again only if it fails again');
+    assert.equal(line.textContent, '', 'said again only if it fails again');
+    assert.equal(line, el.lastChild, 'the same live region all along, never hidden: its words are read out as they come');
+    assert.equal(line.hidden, false);
 });

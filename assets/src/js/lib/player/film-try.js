@@ -69,7 +69,8 @@ export function filmPopup(el, { onSignIn, onStart }) {
         for (const a of ['aria-busy', 'aria-disabled']) btn.setAttribute(a, busy);
         if (busy) btn.prepend(spinner);
         else spinner.remove();
-        el.querySelector('.film-failed').hidden = busy;
+        const line = el.querySelector('.film-failed');
+        line.textContent = busy ? '' : line.dataset.failed;
     };
     btn.addEventListener('click', () => {
         if (btn.classList.contains('btn-busy')) return;

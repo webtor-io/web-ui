@@ -16,7 +16,8 @@
         {{- else if .User | hasAuth }}
         <p class="offer-card-text">{{ tn $l "reward.film.windowOver" $d.GraceMinutes }} {{ tp $l "reward.film.member" "Rate" $film.Rate }}</p>
         <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan film-start" data-umami-event="reward-offer-click" data-umami-event-kind="film" data-umami-event-surface="grace">{{ t $l "reward.film.start" }}</button></div>
-        <p class="offer-card-hint film-failed" role="status" hidden>{{ t $l "reward.film.failed" }}</p>
+        {{- /* A live region is read out only if it was there, empty, before its words. */}}
+        <p class="offer-card-hint film-failed empty:mt-0!" role="status" data-failed="{{ t $l "reward.film.failed" }}"></p>
         {{- else }}
         <p class="offer-card-text">{{ tn $l "reward.film.windowOver" $d.GraceMinutes }} {{ tp $l "reward.film.guest" "Rate" $film.Rate }}</p>
         {{- /* In this tab, and back to this video: a name may hold & and #, so it is escaped before signInURL escapes the whole. */}}
