@@ -60,6 +60,7 @@ func intentFuncs(t *testing.T) template.FuncMap {
 	funcs["asset"] = func(string) template.HTML { return "" }
 	funcs["promoOffer"] = func() any { return nil }
 	funcs["giftStrip"] = func(any) any { return nil }
+	funcs["newYear"] = func() bool { return false }
 	return funcs
 }
 
@@ -178,7 +179,7 @@ func TestProgressPageKeepsTheToolPage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "private/refusal", "upload/log", "gift/strips")
+	stubTemplates(t, tpl, "hero_backdrop", "hero_snow", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "private/refusal", "upload/log", "gift/strips")
 	j := &job.Job{ID: "j1", Queue: "load"}
 	render := func(instruction string) (title, main string) {
 		ctx := &w.Context{Lang: "en", Data: newPostData(j, &PostArgs{Instruction: instruction})}
