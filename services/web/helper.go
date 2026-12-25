@@ -554,6 +554,19 @@ func (s *Helper) Now() time.Time {
 	return time.Now()
 }
 
+// NewYear reports whether the home page wears its New Year look
+// (views/index.html, "hero_snow").
+func (s *Helper) NewYear() bool {
+	return isNewYear(time.Now())
+}
+
+// isNewYear holds for the two weeks on either side of 1 January, every year:
+// 18 December to 14 January, both days included, in UTC.
+func isNewYear(t time.Time) bool {
+	_, m, d := t.UTC().Date()
+	return m == time.December && d >= 18 || m == time.January && d <= 14
+}
+
 // LocalTimeHTML is the package's LocalTimeHTML for templates: a moment that
 // lib/localDate.js rewrites into the viewer's zone. For a moment no handler
 // prepares, such as the sale's end in the layout's strip.
