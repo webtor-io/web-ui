@@ -276,8 +276,9 @@ type WarmupSettings struct {
 	VaultTryDays int
 	// FreeCopy is not a warm-up's either: the free Vault copy the no-seeders
 	// card offers its viewer, or the one already taken for this torrent, nil
-	// for neither. A nil func where none is offered to anyone: an embed, the
-	// control group, a deployment without Vault.
+	// for neither. On a plan, the copy points pay for in the same states, with
+	// no Days or MaxGB. A nil func where none is offered to anyone: an embed,
+	// the control group, a deployment without Vault.
 	FreeCopy func(context.Context) *reward.Status
 }
 
@@ -1186,7 +1187,7 @@ type NoPeersData struct {
 	// VaultTryDays: how long Vault keeps trying (WarmupSettings).
 	VaultTryDays int
 	// FreeCopy: WarmupSettings.FreeCopy's answer, asked only for a dead swarm
-	// and a free viewer of the treatment; nil otherwise.
+	// and a viewer of the treatment; nil otherwise.
 	FreeCopy *reward.Status
 	// For "try again".
 	Resubmit
@@ -1951,7 +1952,7 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			data.Bytes = helpers.Bytes(uint64(npe.Bytes))
 			data.ElapsedSec = int(npe.Elapsed.Round(time.Second).Seconds())
 		}
-		if s.freeCopy != nil && data.Reason == "dead" && tierName == "free" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
+		if s.freeCopy != nil && data.Reason == "dead" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
 			copyCtx, cancel := context.WithTimeout(ctx, freeCopyTimeout)
 			data.FreeCopy = s.freeCopy(copyCtx)
 			cancel()
@@ -1974,7 +1975,7 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 	return err
 }
 
-// freeCopyTimeout bounds the reads behind the no-seeders card's free copy: the
+// freeCopyTimeout bounds the reads behind the no-seeders card's Vault copy: the
 // card waits for them.
 const freeCopyTimeout = 3 * time.Second
 

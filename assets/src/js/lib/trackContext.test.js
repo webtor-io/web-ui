@@ -51,6 +51,20 @@ test('eventDefaults carries tier_source only when the page sets one', (t) => {
     }
 });
 
+// viewer is the page's word (nav.html), read at every event: the navbar
+// swapped in after a sign-in changes it without a reload. A page that says
+// nothing sends no viewer: undefined does not survive JSON.stringify.
+test('eventDefaults carries the viewer the page says, as it is now', (t) => {
+    t.after(() => { delete globalThis.window; delete globalThis.document; });
+    globalThis.document = {documentElement: {lang: 'en'}};
+    globalThis.window = {_viewer: 'guest'};
+    assert.equal(eventDefaults().viewer, 'guest');
+    window._viewer = 'trial';
+    assert.equal(eventDefaults().viewer, 'trial');
+    globalThis.window = {};
+    assert.equal('viewer' in JSON.parse(JSON.stringify(eventDefaults())), false);
+});
+
 function fakeWindow(href, referrer, store = new Map()) {
     return {
         location: {href},

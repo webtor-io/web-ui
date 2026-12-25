@@ -2,6 +2,7 @@
 <script>
     window._tier = "{{ .Claims | tierName }}";
     window._tierSource = "{{ .Claims | tierSource }}";
+    window._viewer = "{{ .Claims | viewer .User }}";
     window._isNewUser = {{ .User.IsNew }};
     {{- if .User | hasAuth }}
     window._userId = "{{ .User.ID }}";

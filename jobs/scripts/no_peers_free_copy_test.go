@@ -43,11 +43,14 @@ func noPeersCard(t *testing.T) func(lang, arm string, u *auth.User, d NoPeersDat
 	}
 }
 
-// The card without a free copy, byte for byte as it was before there was one.
-// The goldens were recorded then: they are not recorded again.
+// The card without a free copy, byte for byte as it was before there was one,
+// and the one for a viewer on a plan, with the button and, unread, without it.
+// The goldens are not recorded again.
 func TestNoPeersCardGolden(t *testing.T) {
 	card := noPeersCard(t)
 	dead := NoPeersData{Reason: "dead", ElapsedSec: 60}
+	offered := dead
+	offered.FreeCopy = &reward.Status{State: reward.StateAvailable}
 	slow := NoPeersData{Reason: "slow", Peers: 3, Seeders: 1, Leechers: 2, Bytes: "340 KiB", BytesRaw: 340 * 1024, ElapsedSec: 120}
 	for _, c := range []struct {
 		name, arm, tier string
@@ -56,7 +59,8 @@ func TestNoPeersCardGolden(t *testing.T) {
 		{"control_dead_free", nextstep.ArmControl, "free", dead},
 		{"control_dead_silver", nextstep.ArmControl, "silver", dead},
 		{"treatment_dead_free", nextstep.ArmTreatment, "free", dead},
-		{"treatment_dead_silver", nextstep.ArmTreatment, "silver", dead},
+		{"treatment_dead_silver", nextstep.ArmTreatment, "silver", offered},
+		{"treatment_dead_silver_unread", nextstep.ArmTreatment, "silver", dead},
 		{"treatment_slow_free", nextstep.ArmTreatment, "free", slow},
 	} {
 		c.d.TierName = c.tier
@@ -65,14 +69,19 @@ func TestNoPeersCardGolden(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := card("en", c.arm, &auth.User{}, c.d); got != strings.TrimSpace(string(want)) {
+		u := &auth.User{}
+		if c.d.FreeCopy != nil {
+			u.ID = uuid.NewV4()
+		}
+		if got := card("en", c.arm, u, c.d); got != strings.TrimSpace(string(want)) {
 			t.Errorf("the card changed from %s:\n%s", golden, got)
 		}
 	}
 }
 
-// Only the card that says Vault keeps trying asks for a free copy, and only
-// for a free viewer of the treatment; it waits for the answer for 3 s at most.
+// Only the card that says Vault keeps trying asks for the viewer's copy, on a
+// plan or free, and only in the treatment; it waits for the answer for 3 s at
+// most.
 func TestFreeCopyIsOnlyForTheTreatmentsDeadCard(t *testing.T) {
 	dead := &NoPeersError{Reason: "dead"}
 	for _, c := range []struct {
@@ -87,7 +96,7 @@ func TestFreeCopyIsOnlyForTheTreatmentsDeadCard(t *testing.T) {
 		{"refused", &NoPeersError{Reason: "refused"}, nil, 0},
 		{"a bare deadline", context.DeadlineExceeded, nil, 0},
 		{"control", dead, func(s *ErrorWrapperScript) { s.c.Arm = nextstep.ArmControl }, 0},
-		{"on a plan", dead, func(s *ErrorWrapperScript) { s.c.Claims.Context.Tier.Name = "silver" }, 0},
+		{"on a plan", dead, func(s *ErrorWrapperScript) { s.c.Claims.Context.Tier.Name = "silver" }, 1},
 		{"Vault does not keep trying", dead, func(s *ErrorWrapperScript) { s.vaultTryDays = 0 }, 0},
 		{"no free copies here", dead, func(s *ErrorWrapperScript) { s.freeCopy = nil }, 0},
 	} {
@@ -133,6 +142,7 @@ func freeCopyCard(st reward.State) NoPeersData {
 // goes by way of the sign-in, back to this torrent with the window open.
 func TestFreeCopyButtonOpensTheVaultWindow(t *testing.T) {
 	card := noPeersCard(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
 	const window, retry = "?pledge-form=true&surface=no-peers", `class="btn btn-sm btn-ghost border border-w-line" data-umami-event="no-peers-retry"`
 	for _, lang := range i18n.SupportedLangs {
 		page := i18n.LangPath(lang, "/"+cardID)
@@ -149,7 +159,7 @@ func TestFreeCopyButtonOpensTheVaultWindow(t *testing.T) {
 				[]string{"#pledge-modal"}},
 		} {
 			out := card(lang, nextstep.ArmTreatment, c.u, freeCopyCard(reward.StateAvailable))
-			for _, w := range append(c.want, "btn-soft-cyan", `data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"`, retry) {
+			for _, w := range append(c.want, html.EscapeString(h.T(lang, "action.noPeers.wait.title")), "btn-soft-cyan", `data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"`, retry) {
 				if !strings.Contains(out, w) {
 					t.Errorf("%s, %s: no %q:\n%s", lang, c.name, w, out)
 				}
@@ -175,9 +185,41 @@ func TestFreeCopyButtonOpensTheVaultWindow(t *testing.T) {
 	}
 }
 
-// A free copy already taken for this torrent: the card says where it is, and
-// neither offers nor sells. "Try again" is the button to press then.
-func TestFreeCopyAlreadyRunning(t *testing.T) {
+// On a plan the same button opens the same window, for points: nothing in the
+// address, the words or the events speaks of the free copy. The heading does
+// not promise to fetch the torrent: the points are counted only in the window.
+func TestPlanButtonOpensTheVaultWindow(t *testing.T) {
+	card := noPeersCard(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	for _, lang := range i18n.SupportedLangs {
+		out := card(lang, nextstep.ArmTreatment, &auth.User{ID: uuid.NewV4()},
+			NoPeersData{TierName: "silver", Reason: "dead", FreeCopy: &reward.Status{State: reward.StateAvailable}})
+		for _, w := range []string{
+			`href="` + i18n.LangPath(lang, "/"+cardID) + `?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'"`,
+			`data-umami-event="vault-clicked" data-umami-event-location="no-peers">` + html.EscapeString(h.T(lang, "vault.keepAvailable")) + `</a>`,
+			html.EscapeString(h.T(lang, "action.noPeers.title")),
+			template.HTMLEscapeString(string(h.Tn(lang, "action.noPeers.wait.use", 7))),
+			`class="btn btn-sm btn-ghost border border-w-line" data-umami-event="no-peers-retry"`,
+		} {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s: no %q:\n%s", lang, w, out)
+			}
+		}
+		for _, b := range []string{html.EscapeString(h.T(lang, "action.noPeers.wait.title")), "surface", "reward-", "/login", "/trial", "donate-no-peers", "GB", "action.noPeers.", "vault.keepAvailable", "<no value>"} {
+			if strings.Contains(out, b) {
+				t.Errorf("%s: %q in the card:\n%s", lang, b, out)
+			}
+		}
+		if n := strings.Count(out, "btn-soft-cyan"); n != 1 {
+			t.Errorf("%s: %d filled buttons, want the Vault's alone", lang, n)
+		}
+	}
+}
+
+// A copy already asked for on this torrent, free or on a plan: the card says
+// where it is, and neither offers nor sells. "Try again" is the button to press
+// then.
+func TestCopyAlreadyRunning(t *testing.T) {
 	card := noPeersCard(t)
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
 	for _, lang := range i18n.SupportedLangs {
@@ -186,18 +228,22 @@ func TestFreeCopyAlreadyRunning(t *testing.T) {
 			// "We'll grab it when one shows up" is not said of a copy that is in.
 			reward.StateActive: {"action.noPeers.title", "action.noPeers.wait.ready"},
 		} {
-			out := card(lang, nextstep.ArmTreatment, &auth.User{ID: uuid.NewV4()}, freeCopyCard(st))
-			for _, k := range []string{key.title, key.body} {
-				if text := h.T(lang, k); text == k || !strings.Contains(out, html.EscapeString(text)) {
-					t.Errorf("%s, %s: no %s (%q):\n%s", lang, st, k, text, out)
+			for _, tier := range []string{"free", "silver"} {
+				d := freeCopyCard(st)
+				d.TierName = tier
+				out := card(lang, nextstep.ArmTreatment, &auth.User{ID: uuid.NewV4()}, d)
+				for _, k := range []string{key.title, key.body} {
+					if text := h.T(lang, k); text == k || !strings.Contains(out, html.EscapeString(text)) {
+						t.Errorf("%s, %s, %s: no %s (%q):\n%s", lang, tier, st, k, text, out)
+					}
 				}
-			}
-			if !strings.Contains(out, `class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry"`) {
-				t.Errorf("%s, %s: no filled retry:\n%s", lang, st, out)
-			}
-			for _, b := range []string{"reward-offer-click", "reward-offered", "/trial", "donate-no-peers"} {
-				if strings.Contains(out, b) {
-					t.Errorf("%s, %s: %q in the card", lang, st, b)
+				if !strings.Contains(out, `class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry"`) {
+					t.Errorf("%s, %s, %s: no filled retry:\n%s", lang, tier, st, out)
+				}
+				for _, b := range []string{"reward-offer-click", "reward-offered", "vault-clicked", "/trial", "donate-no-peers"} {
+					if strings.Contains(out, b) {
+						t.Errorf("%s, %s, %s: %q in the card", lang, tier, st, b)
+					}
 				}
 			}
 		}

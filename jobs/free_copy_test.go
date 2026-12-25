@@ -13,6 +13,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	"github.com/sirupsen/logrus/hooks/test"
 	"github.com/urfave/cli"
+	proto "github.com/webtor-io/claims-provider/proto"
 
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
@@ -179,7 +180,7 @@ func TestFreeCopyReads(t *testing.T) {
 			}
 			warns := 0
 			for _, e := range hook.AllEntries() {
-				if e.Message == "failed to read the free vault copy" && e.Level.String() == "warning" {
+				if e.Message == "failed to read the vault copy" && e.Level.String() == "warning" {
 					warns++
 				}
 			}
@@ -201,6 +202,74 @@ func TestFreeCopyReads(t *testing.T) {
 			t.Errorf("%s: a free copy is asked for", c.name)
 		}
 	}
+}
+
+// On a plan the card is given where the viewer's own pledge on the torrent is.
+// Without one, or with one that lost its points while nobody fetches the
+// torrent, it is offered to save it, whatever the size and whoever else keeps
+// it. The rewards, which fail here, are not asked.
+func TestPlanCopyReads(t *testing.T) {
+	account := &auth.User{ID: uuid.NewV4()}
+	mine := &vaultModels.Pledge{}
+	row := func(funded, vaulted bool) *vaultModels.Resource {
+		return &vaultModels.Resource{ResourceID: copyID, RequiredVP: 1000, Funded: funded, Vaulted: vaulted}
+	}
+	expired := row(true, false)
+	expired.Expired = true
+	byRow := []string{"GetResource", "GetPledge"}
+	for _, c := range []struct {
+		name  string
+		u     *auth.User
+		id    string
+		vault fakeVault
+		want  reward.State // "" is the card without a button
+		reads []string
+		warns int
+	}{
+		{"not in the Vault", account, copyID, fakeVault{}, reward.StateAvailable, byRow[:1], 0},
+		{"somebody else's transfer", account, copyID, fakeVault{res: row(true, false)}, reward.StateAvailable, byRow, 0},
+		{"somebody else's copy", account, copyID, fakeVault{res: row(true, true)}, reward.StateAvailable, byRow, 0},
+		{"on its way", account, copyID, fakeVault{res: row(true, false), pledge: mine}, reward.StatePending, byRow, 0},
+		{"in", account, copyID, fakeVault{res: row(true, true), pledge: mine}, reward.StateActive, byRow, 0},
+		{"in, its points lost", account, copyID, fakeVault{res: row(false, true), pledge: mine}, reward.StateActive, byRow, 0},
+		{"not in, its points lost", account, copyID, fakeVault{res: row(false, false), pledge: mine}, reward.StateAvailable, byRow, 0},
+		{"not in, expired", account, copyID, fakeVault{res: expired, pledge: mine}, reward.StateAvailable, byRow, 0},
+		{"a link", account, "a71016d62482fedcba9876543210fedcba987654", fakeVault{}, "", nil, 0},
+		{"no account", &auth.User{}, copyID, fakeVault{}, "", nil, 0},
+		{"GetResource fails", account, copyID, fakeVault{fail: "GetResource"}, "", byRow[:1], 1},
+		{"GetPledge fails", account, copyID, fakeVault{res: row(true, false), fail: "GetPledge"}, "", byRow, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hook := test.NewGlobal()
+			defer hook.Reset()
+			s := &Jobs{rewards: &fakeRewards{fail: "Status"}, vault: &c.vault}
+			st := s.freeCopy(&web.Context{Arm: nextstep.ArmTreatment, User: c.u, Claims: onTier(2, "silver")}, c.id)(context.Background())
+			if st == nil {
+				st = &reward.Status{}
+			}
+			if st.State != c.want {
+				t.Errorf("state %q, want %q", st.State, c.want)
+			}
+			if !slices.Equal(c.vault.reads, c.reads) {
+				t.Errorf("Vault reads %v, want %v", c.vault.reads, c.reads)
+			}
+			if n := len(hook.AllEntries()); n != c.warns {
+				t.Errorf("%d log lines, want %d", n, c.warns)
+			}
+		})
+	}
+
+	// The claims made up without a claims provider are named "free": the card
+	// is the free viewer's, and so are the reads.
+	v := &fakeVault{}
+	s := &Jobs{rewards: &fakeRewards{st: reward.Status{State: reward.StateNone}}, vault: v}
+	if st := s.freeCopy(&web.Context{Arm: nextstep.ArmTreatment, User: account, Claims: onTier(1, "free")}, copyID)(context.Background()); st != nil || v.reads != nil {
+		t.Errorf("no claims provider: %+v, Vault reads %v, want neither", st, v.reads)
+	}
+}
+
+func onTier(id uint32, name string) *claims.Data {
+	return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: id, Name: name}}}
 }
 
 // What New is given reaches a start: with a Vault the treatment's card asks for

@@ -100,8 +100,8 @@ func TestNoPeersModalRenders(t *testing.T) {
 		{"dead", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.Reason = "dead"; d.ElapsedSec = 60; return d },
 			[]string{"We&#39;ll grab it when one shows up", "keeps trying for 7\u00a0days", "email you", "btn-sm btn-soft-cyan\" data-umami-event=\"donate-no-peers", `href="/trial?from=no-peers"`, "7 days free · cancel anytime", "Try another torrent", "btn-ghost border border-w-line\" data-umami-event=\"no-peers-retry"},
 			[]string{"no active seeders", "Vault saves the torrent", "or try another", "text-w-pinkL"}},
-		// Vault is theirs, but nothing is saved yet and the card has no button:
-		// the heading promises nothing, the words say what to do.
+		// Vault is theirs, but their copy was not read, so the card has no
+		// button: the heading promises nothing, the words say what to do.
 		{"dead", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.TierName = "silver"; d.Reason = "dead"; return d },
 			[]string{"no active seeders", "Save it to Vault and don&#39;t wait here", "keeps trying for 7\u00a0days"},
 			[]string{"grab it when one", "email you", "donate-no-peers", "days free"}},

@@ -83,7 +83,7 @@ All tables in `vault` schema.
 |---------|----------|-------------|--------------|
 | 1 | OpTypeChangeTier | Tier change | +/- |
 | 2 | OpTypeFund | Pledge creation | always - |
-| 3 | OpTypeClaim | Pledge removal | always + |
+| 3 | OpTypeClaim | Pledge removal, or its replacement by a new one | always + |
 
 Logging rules: no tx_log for unlimited (NULL) or free tier (0) transitions.
 
@@ -111,7 +111,7 @@ Methods: `GetUserVP`, `LockUserVP`, `CreateUserVP`, `UpdateUserVP`
 
 ### Pledge — `models/vault/pledge.go`
 
-Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResourcePledges`, `GetUserResourcePledge`, `GetFundedResourcePledges`, `GetUserPledgesOrderedByCreation`, `CreatePledge`, `UpdatePledgeFunded`, `DeletePledge`, `SumFundedPledgesForResource`
+Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResourcePledges`, `GetUserResourcePledge`, `GetFundedResourcePledges`, `GetUserPledgesOrderedByCreation`, `CreatePledge`, `UpdatePledgeFunded`, `DeletePledge`, `DeleteUnfundedPledge`, `SumFundedPledgesForResource`
 
 ### Resource — `models/vault/resource.go`
 
@@ -190,12 +190,13 @@ What a Friends Pass recipient has saved, for the line about what goes once the g
 
 Creates pledge in transaction with `SELECT FOR UPDATE`:
 1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without the one a running reward pays for), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
-2. Creates pledge (`funded=true`, `frozen_at=now()`)
-3. Creates tx_log entry (`OpTypeFund`, negative balance)
-4. Recounts `resource.funded_vp` (below)
-5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. `funded_at` is set anew, and with it the transfer timeout. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
-6. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
-7. A failure after step 5 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's. The resource's row is locked from that check until the Vault has answered the DELETE: a pledge under way at that moment is either counted, or asks the Vault after the DELETE and queues the transfer itself
+2. Deletes the user's own pledge on the resource if it lost its points (`DeleteUnfundedPledge`, with its `OpTypeClaim` in the tx_log): a user has one pledge per resource (`pledge_resource_user_unique`), and points that came back without a balance change (another pledge removed) do not fund it again by themselves. A funded pledge stays, and a second one is refused by the index. The resource's row is locked first, in `RemovePledge`'s order: the other way round a removal of the same pledge would deadlock with this. `POST /api/v1/vault/pledges` still answers 409 to any pledge the user has
+3. Creates pledge (`funded=true`, `frozen_at=now()`)
+4. Creates tx_log entry (`OpTypeFund`, negative balance)
+5. Recounts `resource.funded_vp` (below)
+6. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. `funded_at` is set anew, and with it the transfer timeout. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
+7. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
+8. A failure after step 6 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's. The resource's row is locked from that check until the Vault has answered the DELETE: a pledge under way at that moment is either counted, or asks the Vault after the DELETE and queues the transfer itself
 
 The transaction is `pledge`, shared with `CreateRewardPledge`.
 

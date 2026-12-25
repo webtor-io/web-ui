@@ -23,15 +23,16 @@ av(async function() {
         });
     }
     const self = this;
-    window.addEventListener('auth', function() {
-        // Re-identify so the now-authed tier/is_authed/user_id props refresh
-        // in session_data; the session is keyed by the hashed _sessionID that
-        // every pageview and event also carries (lib/umami.js), so it is the
-        // same Umami session before and after auth.
+    window.addEventListener('auth', async function() {
+        // Re-identify so the now-authed tier/is_authed/user_id/viewer props
+        // refresh in session_data, once the new navbar has brought them
+        // (partials/nav.html); the session is keyed by the hashed _sessionID
+        // that every pageview and event also carries (lib/umami.js), so it is
+        // the same Umami session before and after auth.
+        await self.reload();
         if (window.umami && window._sessionID) {
             window.umami.identify(window._sessionID);
         }
-        self.reload();
     }, { once: true });
 });
 

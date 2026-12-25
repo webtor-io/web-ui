@@ -27,6 +27,7 @@ export function eventDefaults() {
         is_referral: isReferralVisit(),
         lang: document.documentElement.lang || 'en',
         ...(window._tierSource ? { tier_source: window._tierSource } : {}),
+        viewer: window._viewer,
     };
 }
 
