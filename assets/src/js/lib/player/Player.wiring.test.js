@@ -174,7 +174,7 @@ function mount({ tracks = [], hlsTracks = [], tag = 'video' } = {}) {
     const calls = [];
     let respond = () => ({ ok: true, status: 200, headers: new dom.window.Headers() });
     globalThis.fetch = (url, params) => {
-        calls.push({ url, params, body: params && params.body ? (params.body instanceof dom.window.FormData ? Object.fromEntries(params.body) : JSON.parse(params.body)) : null });
+        calls.push({ url, params, body: params && params.body ? (params.body instanceof dom.window.FormData || params.body instanceof URLSearchParams ? Object.fromEntries(params.body) : JSON.parse(params.body)) : null });
         return Promise.resolve(respond(url, params, calls.length));
     };
     window.fetch = globalThis.fetch;
@@ -10427,4 +10427,275 @@ test('player.css: the stage between two players is black only while it is empty'
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
     assert.equal(findRule(rules, '.wt-player-stage--switching').background, undefined);
     assert.equal(findRule(rules, '.wt-player-stage--empty').background, '#000');
+});
+
+// ---- full speed for the rest of the file, from the grace popup (film-try.js) --
+//
+// The popup as partials/action/grace_popup.html renders it for a file with a try:
+// a <dialog> without a close button, the try's button (a guest's is a link to the
+// sign-in), the plan button, "Watch at N Mbps". The window of the fixture is
+// 1200 s, the film a transcoder session's.
+const FILM_BUTTON = '<button type="button" class="film-start">Watch the rest</button><p class="film-failed" role="status" hidden>Try again</p>';
+const SIGN_IN_LINK = '<a class="film-sign-in" href="/login?from=film">Sign in</a>';
+const NEED_PLAN = '<button type="button" disabled>Watch at full speed</button>';
+function filmDialog(page, action, sec = 1200) {
+    page.video.dataset.graceDurationSec = String(sec);
+    page.container.insertAdjacentHTML('beforeend', `<dialog id="grace-cta" data-upsell-surface="grace"><div tabindex="-1">${action}
+        <a class="offer-card-plan" href="/trial?from=grace" target="_blank">plan</a><button type="button" class="grace-cta-continue">5 Mbps</button></div></dialog>`);
+}
+const accountNote = () => JSON.parse(window.localStorage.getItem(RESTART_NOTE_KEY) || 'null');
+const byAPopup = (p) => p.events.filter((e) => e.name === 'reward-offered').map((e) => e.data);
+const cancel = () => {
+    const e = new dom.window.Event('cancel', { cancelable: true });
+    graceCta().dispatchEvent(e);
+    return e;
+};
+// mountFilm: the player past the window, its popup up, over a page whose start
+// form and jobs answer: `film` POST /stream-video/film (a status, or a promise of
+// one), `start` the stream's own start; deliver() ends the job with a new player,
+// whose own popup is `html`.
+async function mountFilm(t, { film = 204, start = 200, action = FILM_BUTTON, at = 1205, prepare = null } = {}) {
+    withHlsJs(t);
+    cleanRestart();
+    window.localStorage.removeItem(RESTART_NOTE_KEY);
+    stubDialog(t);
+    const saved = { ES: window.EventSource, form: globalThis.FormData, parser: globalThis.DOMParser };
+    globalThis.FormData = dom.window.FormData;
+    globalThis.DOMParser = dom.window.DOMParser;
+    window._userId = 'u1';
+    const streams = [];
+    window.EventSource = class { constructor() { streams.push(this); } close() {} };
+    // The elements played but the first one (playback() below is its own).
+    const played = [];
+    const proto = dom.window.HTMLMediaElement.prototype;
+    const play = proto.play;
+    proto.play = function record() { played.push(this); return Promise.resolve(); };
+    t.after(() => {
+        destroyPlayer();
+        proto.play = play;
+        cleanRestart();
+        window.localStorage.removeItem(RESTART_NOTE_KEY);
+        delete window._userId;
+        window.EventSource = saved.ES;
+        globalThis.FormData = saved.form;
+        globalThis.DOMParser = saved.parser;
+        window.dispatchEvent(new CustomEvent('player_ready'));
+    });
+    const p = await mountPlayer((page) => {
+        sessionPlayer(page);
+        page.modal.dataset.itemId = 'item';
+        pageStartForm(page, 'item');
+        filmDialog(page, action);
+        page.setResponse((url) => {
+            if (url === '/stream-video/film') return Promise.resolve(film).then((status) => ({ status, headers: new dom.window.Headers() }));
+            if (String(url).endsWith('/stream-video')) return { ok: start === 200, status: start, text: async () => '<div data-async-progress-log="/job/film"></div>' };
+            return { ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({ offset: 0 }) };
+        });
+        if (prepare) prepare(page);
+    });
+    const log = playback(p.video);
+    if (at) await playPast(p, at);
+    return {
+        p, log, played,
+        press: () => click(document.querySelector('.film-start')),
+        asked: () => p.calls.filter((c) => c.url === '/stream-video/film').map((c) => c.body),
+        starts: () => p.calls.filter((c) => String(c.url).endsWith('/stream-video')).map((c) => c.body),
+        line: () => document.querySelector('.film-failed'),
+        deliver: async (html = '', sec = 2147483647) => {
+            streams.at(-1).onmessage({ data: JSON.stringify({ level: 'rendertemplate', body: `<div><video class="player" controls autoplay data-resource-id="res" data-item-id="item" data-path="movie.mkv" data-duration="3600" data-grace-duration-sec="${sec}"></video>${html}</div>` }) });
+            await settle();
+            await settle();
+            return p.container.querySelector('video.player');
+        },
+    };
+}
+
+test('film: the sign-in leaves the place and the file for an hour, and does not touch the click; an answer here takes it back', async (t) => {
+    const { p } = await mountFilm(t, { action: SIGN_IN_LINK });
+    assert.ok(graceCta().open, 'fixture: the popup is up');
+    assert.deepEqual(byAPopup(p), [{ kind: 'film', surface: 'grace' }]);
+    const link = document.querySelector('.film-sign-in');
+    let prevented = null;
+    document.addEventListener('click', (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    const now = Date.now();
+    click(link);
+    assert.equal(prevented, false, 'the link goes where it goes');
+    const { until, ...note } = accountNote();
+    assert.deepEqual(note, { resourceID: 'res', path: 'movie.mkv', at: 1205, play: true, grace: '', film: 'item' });
+    assert.ok(Math.abs(until - now - 3600000) < 1000, 'for an hour');
+    assert.equal(restartNote(), null, 'not in the tab\'s own storage');
+    assert.ok(graceCta().open, 'no answer yet');
+    // Back by the browser's Back, and Esc.
+    cancel();
+    assert.equal(accountNote(), null);
+});
+
+test('film: back in another tab, the player goes to the place without a question, once', async (t) => {
+    withHlsJs(t);
+    cleanRestart();
+    t.after(() => { destroyPlayer(); cleanRestart(); });
+    window.localStorage.setItem(RESTART_NOTE_KEY, JSON.stringify({
+        resourceID: 'res', path: 'movie.mkv', at: 1872, play: true, grace: '', until: Date.now() + 60000,
+    }));
+    const p = await mountPlayer((page) => sessionPlayer(page));
+    await settle();
+    assert.equal(seekPosts(p).length, 1);
+    assert.ok(String(seekPosts(p)[0].url).endsWith('t=1872'));
+    assert.equal(p.container.querySelector('.wt-resume-prompt'), null);
+    assert.equal(accountNote(), null, 'taken once');
+});
+
+// Nothing was started (refused, or back without signing in): the place is past the
+// window, so the popup is due with the first render, while the page still keeps
+// the player hidden (app/action.js) -- and a modal dialog nobody sees holds the page.
+test('film: back with nothing started, the popup is up at once, over a player the page shows for it', async (t) => {
+    let shown = 0;
+    const onShow = () => { assert.equal(graceCta().open, false, 'shown first'); shown++; };
+    window.addEventListener('player_show', onShow);
+    t.after(() => window.removeEventListener('player_show', onShow));
+    const { p } = await mountFilm(t, {
+        action: NEED_PLAN, at: 0,
+        prepare: (page) => {
+            page.video.setAttribute('controls', '');
+            window.localStorage.setItem(RESTART_NOTE_KEY, JSON.stringify({ resourceID: 'res', path: 'movie.mkv', at: 1500, play: true, grace: '', until: Date.now() + 60000 }));
+        },
+    });
+    assert.ok(graceCta().open);
+    assert.equal(shown, 1);
+    assert.equal(p.container.querySelector('.wt-player-time span').textContent, '25:00');
+    assert.deepEqual(byAPopup(p), [], 'this one offers no try');
+});
+
+test('film: one press asks and starts the stream again in place, the popup open until the new player', async (t) => {
+    const { p, press, asked, starts, deliver, played } = await mountFilm(t);
+    press();
+    press();
+    assert.ok(document.querySelector('.film-start').classList.contains('btn-busy'));
+    await settle();
+    assert.deepEqual(asked(), [{ 'resource-id': 'res', 'item-id': 'item' }], 'one request for two presses');
+    assert.equal(starts().length, 1);
+    assert.equal(starts()[0].purge, 'true', 'past the job of the ordinary window');
+    assert.equal(starts()[0]['item-id'], 'item');
+    assert.ok(graceCta().open, 'open while the stream starts');
+    assert.equal(p.video.paused, true);
+    const next = await deliver();
+    assert.notEqual(next, p.video);
+    assert.equal(graceCta(), null, 'gone with the old player');
+    assert.equal(next.currentTime, 1205);
+    assert.deepEqual(played, [next], 'and plays');
+    assert.equal('graceCtaAnswered' in next.dataset, false);
+    assert.equal(p.events.find((e) => e.name === 'grace-soft-cta-click'), undefined, 'not an answer');
+});
+
+test('film: refused by the start after the press, the new player says so at the same place', async (t) => {
+    const { press, deliver } = await mountFilm(t, { film: 409 });
+    press();
+    await settle();
+    const next = await deliver(`<dialog id="grace-cta"><div>${NEED_PLAN}<button type="button" class="grace-cta-continue"></button></div></dialog>`, 1200);
+    assert.equal(document.querySelectorAll('#grace-cta').length, 1);
+    assert.ok(graceCta().open);
+    assert.equal(next.dataset.graceDurationSec, '1200');
+});
+
+test('film: not started, or the stream did not come back -- the line, no card, and the button works again', async (t) => {
+    for (const [name, opts, starts] of [['the server failed', { film: 500 }, 0], ['the stream\'s start failed', { start: 503 }, 1]]) await t.test(name, async (t) => {
+        const f = await mountFilm(t, { ...opts, prepare: (page) => page.video.setAttribute('controls', '') });
+        assert.equal(f.line().hidden, true);
+        f.press();
+        await settle();
+        assert.equal(f.starts().length, starts);
+        assert.equal(f.line().hidden, false);
+        assert.ok(graceCta().open);
+        assert.equal(f.p.container.querySelector('.wt-recover'), null, 'the old player is alive: no card');
+        f.press();
+        await settle();
+        assert.equal(f.asked().length, 2, 'asked again');
+        // Answered after it: the film plays, and the player recovers by itself as
+        // any other -- a session gone now is restarted, not swallowed.
+        click(document.querySelector('.grace-cta-continue'));
+        await settle();
+        assert.equal(f.p.video.paused, false);
+        const before = f.starts().length;
+        window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+        await settle();
+        assert.equal(f.starts().length, before + 1);
+    });
+});
+
+test('film: the popup closed while it starts -- the film plays, and the new player stands where it is by then', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { film: new Promise((r) => { answer = r; }) });
+    f.press();
+    cancel();
+    await settle();
+    assert.equal(graceCta().open, false);
+    assert.equal(f.p.video.paused, false, 'the film plays meanwhile');
+    answer(204);
+    await settle();
+    assert.equal(f.starts().length, 1);
+    f.p.video.currentTime = 1230;
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, 1230);
+});
+
+test('film: closed and paused while it is asked for -- the new player is paused too', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { film: new Promise((r) => { answer = r; }) });
+    f.press();
+    cancel();
+    await settle();
+    f.p.video.pause();
+    await settle();
+    answer(204);
+    await settle();
+    await f.deliver();
+    assert.deepEqual(f.played, []);
+});
+
+test('film: Next while it is asked for -- this file is not started again', async (t) => {
+    let answer;
+    const f = await mountFilm(t, {
+        film: new Promise((r) => { answer = r; }),
+        prepare: (page) => {
+            Object.assign(page.video.dataset, { nextItemId: 'i2', nextPath: 'ep2.mkv', nextKind: 'episode' });
+            // What canMoveOn looks for.
+            page.container.insertAdjacentHTML('beforeend', '<div id="content"></div>');
+            page.container.querySelector('form.stream-video').setAttribute('data-async-target', '#content');
+        },
+    });
+    f.press();
+    keydown('n');
+    await settle();
+    answer(204);
+    await settle();
+    assert.deepEqual(f.starts().map((b) => b['item-id']), ['i2'], 'the next file\'s start, and no other');
+});
+
+test('film: the whole file inside the window -- no popup and no lock, whatever the time', async (t) => {
+    const { p, clock } = await mountLabelled(t, (page) => filmDialog(page, NEED_PLAN, 2147483647));
+    const activity = createPlayerActivity(document);
+    t.after(() => activity.stop());
+    publishPlayerLabel(CAP_LABEL);
+    await filmPlays(p, clock, 7000);
+    await filmStalls(p, clock);
+    assert.equal(graceCta().open, false);
+    assert.equal(activity.inGrace(), true);
+    assert.equal(activity.graceOfferDue(), false);
+    assert.ok(bufferingPill(p), 'fixture: it buffers');
+    assert.equal(lockButton(p), null);
+});
+
+test('film: a popup without a close button -- Esc is "dismiss", and space on its button is the button\'s', async (t) => {
+    const { p, log } = await mountFilm(t, { action: NEED_PLAN });
+    const space = new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    document.querySelector('.grace-cta-continue').dispatchEvent(space);
+    await settle();
+    assert.equal(space.defaultPrevented, false);
+    assert.equal(graceClick(p), undefined, 'not Play');
+    assert.equal(cancel().defaultPrevented, true);
+    await settle();
+    assert.equal(graceCta().open, false);
+    assert.equal(graceClick(p).data.action, 'dismiss');
+    assert.equal(log.play, 1, 'the film goes on');
 });

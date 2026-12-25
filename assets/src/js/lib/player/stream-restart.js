@@ -18,7 +18,10 @@
 //      Written only for a place the viewer is at (Player.jsx decides): past
 //      the resume question and past 0. A session found dead at mounting (a
 //      replayed job) has no such place, and a note there would stand in for
-//      the saved position the next player must still offer;
+//      the saved position the next player must still offer. The grace popup
+//      writes one too for a viewer it sends to the sign-in (film-try.js): in
+//      localStorage and for an hour -- the sign-in link of a letter opens in
+//      another tab -- with the file it is to give full speed, `film`;
 //   2. the restart, `purge=true` on every path: a finished job is replayed
 //      to whoever asks for its id, and the id changes only every 10 min on
 //      the site, every hour in the embed (jobs/scripts Action / Embed) -- a
@@ -55,6 +58,8 @@ export const NOTE_KEY = 'wt-stream-restart';
 // The note waits this long for the next player: a stream job takes a
 // median 58 s from the click to the first frame, its slow third minutes.
 export const NOTE_TTL_MS = 10 * 60 * 1000;
+// Over a sign-in: a letter to open, the time saveAtSignIn.js gives it.
+export const SIGN_IN_TTL_MS = 60 * 60 * 1000;
 // Marks the purge field this restart put on the page's start form; the next
 // player takes it off (Player.jsx), so the viewer's own next press of the
 // button is an ordinary start again.
@@ -67,6 +72,14 @@ export function fileKey(resourceID, path) {
 export function safeSessionStorage(win = typeof window !== 'undefined' ? window : null) {
     try {
         return win ? win.sessionStorage : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+export function safeLocalStorage(win = typeof window !== 'undefined' ? window : null) {
+    try {
+        return win ? win.localStorage : null;
     } catch (e) {
         return null;
     }
@@ -112,13 +125,14 @@ export function recordRestart(storage, key, now = Date.now()) {
 const GRACE_ANSWERS = new Set(['continue', 'dismiss']);
 
 // writeNote: grace is the viewer's answer to this player's grace popup
-// ('continue' | 'dismiss'), '' where there was none.
-export function writeNote(storage, { resourceID, path, at, play, grace = '' }, now = Date.now()) {
+// ('continue' | 'dismiss'), '' where there was none. film: the item id of the
+// file to ask full speed for on the way back (film-try.js startFilmAtReturn).
+export function writeNote(storage, { resourceID, path, at, play, grace = '', film }, now = Date.now(), ttl = NOTE_TTL_MS) {
     if (!storage || !resourceID) return false;
     try {
         storage.setItem(NOTE_KEY, JSON.stringify({
             resourceID, path: path || '', at: Math.max(0, Number(at) || 0), play: !!play,
-            grace: GRACE_ANSWERS.has(grace) ? grace : '', until: now + NOTE_TTL_MS,
+            grace: GRACE_ANSWERS.has(grace) ? grace : '', until: now + ttl, film,
         }));
         return true;
     } catch (e) {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import {
-    AUTO_RESTART_EVERY_MS, BUDGET_KEY, NOTE_KEY, NOTE_TTL_MS, PURGE_MARK,
+    AUTO_RESTART_EVERY_MS, BUDGET_KEY, NOTE_KEY, NOTE_TTL_MS, SIGN_IN_TTL_MS, PURGE_MARK,
     canAutoRestart, recordRestart, writeNote, takeNote, restartURL, restartStream, clearPurgeMarks, markNextStart,
     createRecoveryPolicy, fileKey,
 } from './stream-restart.js';
@@ -62,6 +62,21 @@ test('note: the next player of the same file takes it once, fresh', () => {
     assert.equal(takeNote(s, 'res1', 'a.mkv', NOTE_TTL_MS + 1), null, 'stale');
     assert.equal(s.getItem(NOTE_KEY), null, 'and gone');
     assert.equal(takeNote(null, 'res1', 'a.mkv'), null);
+});
+
+// Written in another tab's time: over a sign-in, an hour, with the file full
+// speed is asked for. A restart's own is what it was.
+test('note: one over a sign-in lives an hour and names the file; a restart\'s keeps its ten minutes', () => {
+    const s = page().localStorage;
+    const min = 60 * 1000;
+    const away = { resourceID: 'res1', path: 'a.mkv', at: 1200, play: true, film: 'item' };
+    writeNote(s, away, 0, SIGN_IN_TTL_MS);
+    assert.equal(JSON.parse(s.getItem(NOTE_KEY)).film, 'item');
+    assert.deepEqual(takeNote(s, 'res1', 'a.mkv', 59 * min), { at: 1200, play: true, grace: '' });
+    writeNote(s, away, 0, SIGN_IN_TTL_MS);
+    assert.equal(takeNote(s, 'res1', 'a.mkv', 61 * min), null);
+    writeNote(s, { resourceID: 'res1', path: 'a.mkv', at: 60, play: false }, 0);
+    assert.equal(s.getItem(NOTE_KEY), `{"resourceID":"res1","path":"a.mkv","at":60,"play":false,"grace":"","until":${NOTE_TTL_MS}}`);
 });
 
 // The grace popup's answer rides along: the restarted player does not ask

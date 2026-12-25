@@ -11,6 +11,7 @@ import { takesPart, whenDeclared, setPendingFallback } from '../../lib/player/de
 import { hasJob } from '../../lib/actionBusy';
 import { dropOwnToken } from '../../lib/historySeed';
 import { noteSaveAtSignIn, saveAtSignIn } from '../../lib/saveAtSignIn';
+import { startFilmAtReturn } from '../../lib/player/film-try';
 // Plot clamp: when the 3-line clamped paragraph overflows, cut the text
 // at the longest fitting prefix (shared findTextCut from lib/textClamp)
 // and append a clickable inline "\u2026" that expands the full plot; an
@@ -183,6 +184,9 @@ av( async function() {
     try {
         if (takesPart(window)) await whenDeclared(window, 300);
     } catch (e) { /* start anyway */ }
+    // Back from the sign-in the grace popup sent a guest to: full speed for the
+    // rest of this file is asked for first, and the start waits for the answer.
+    await startFilmAtReturn(form);
     form.requestSubmit();
     if (modal) {
         window.addEventListener('player_ready', function () {
