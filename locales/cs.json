@@ -915,6 +915,33 @@
     "action.grace.continue": "Pokračovat pomalou rychlostí",
     "action.grace.continueWithRate": "Pokračovat rychlostí {{.Rate}} Mbps",
     "action.grace.dismiss": "Zavřít",
+    "reward.film.title": "Dokoukej toto video v plné rychlosti",
+    "reward.film.windowOver": {
+        "one": "{{.Count}} zkušební minuta v plné rychlosti skončila.",
+        "few": "{{.Count}} zkušební minuty v plné rychlosti skončily.",
+        "many": "{{.Count}} zkušební minuty v plné rychlosti skončilo.",
+        "other": "{{.Count}} zkušebních minut v plné rychlosti skončilo."
+    },
+    "reward.film.guest": "Přihlas se a zbytek poběží rychlostí až {{.Rate}} Mbps.",
+    "reward.film.member": "Zbytek videa si můžeš pustit rychlostí až {{.Rate}} Mbps.",
+    "reward.film.signIn": "Přihlásit se a dokoukat",
+    "reward.film.start": "Dokoukat v plné rychlosti",
+    "reward.film.failed": "Plnou rychlost se nepodařilo zapnout. Zkus to znovu.",
+    "grace.plan.title": {
+        "one": "{{.Count}} zkušební minuta skončila",
+        "few": "{{.Count}} zkušební minuty skončily",
+        "many": "{{.Count}} zkušební minuty skončilo",
+        "other": "{{.Count}} zkušebních minut skončilo"
+    },
+    "grace.plan.need": "Pro další sledování v plné rychlosti potřebuješ předplatné.",
+    "grace.plan.watch": "Sledovat v plné rychlosti",
+    "grace.plan.trial": {
+        "one": "Každé video až {{.Rate}} Mbps — {{.Count}} den zdarma",
+        "few": "Každé video až {{.Rate}} Mbps — {{.Count}} dny zdarma",
+        "many": "Každé video až {{.Rate}} Mbps — {{.Count}} dne zdarma",
+        "other": "Každé video až {{.Rate}} Mbps — {{.Count}} dní zdarma"
+    },
+    "grace.plan.price": "Každé video až {{.Rate}} Mbps — ${{.Amount}} měsíčně",
     "action.stream.audio": "Audio",
     "action.stream.subtitles": "Titulky",
     "action.stream.subtitleDelay": "Posun",

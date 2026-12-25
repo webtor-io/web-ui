@@ -915,6 +915,33 @@
     "action.grace.continue": "Kontynuuj w wolnym tempie",
     "action.grace.continueWithRate": "Kontynuuj z {{.Rate}} Mbps",
     "action.grace.dismiss": "Zamknij",
+    "reward.film.title": "Obejrzyj resztę tego wideo z pełną prędkością",
+    "reward.film.windowOver": {
+        "one": "{{.Count}} minuta próbna z pełną prędkością się skończyła.",
+        "few": "{{.Count}} minuty próbne z pełną prędkością się skończyły.",
+        "many": "{{.Count}} minut próbnych z pełną prędkością się skończyło.",
+        "other": "{{.Count}} minuty próbnej z pełną prędkością się skończyło."
+    },
+    "reward.film.guest": "Zaloguj się, a reszta będzie odtwarzana z prędkością do {{.Rate}} Mbps.",
+    "reward.film.member": "Możesz obejrzeć resztę wideo z prędkością do {{.Rate}} Mbps.",
+    "reward.film.signIn": "Zaloguj się i obejrzyj resztę",
+    "reward.film.start": "Obejrzyj resztę z pełną prędkością",
+    "reward.film.failed": "Nie udało się włączyć pełnej prędkości. Spróbuj ponownie.",
+    "grace.plan.title": {
+        "one": "{{.Count}} minuta próbna się skończyła",
+        "few": "{{.Count}} minuty próbne się skończyły",
+        "many": "{{.Count}} minut próbnych się skończyło",
+        "other": "{{.Count}} minuty próbnej się skończyło"
+    },
+    "grace.plan.need": "Aby dalej oglądać z pełną prędkością, potrzebujesz subskrypcji.",
+    "grace.plan.watch": "Oglądaj z pełną prędkością",
+    "grace.plan.trial": {
+        "one": "Wszystkie wideo do {{.Rate}} Mbps — {{.Count}} dzień za darmo",
+        "few": "Wszystkie wideo do {{.Rate}} Mbps — {{.Count}} dni za darmo",
+        "many": "Wszystkie wideo do {{.Rate}} Mbps — {{.Count}} dni za darmo",
+        "other": "Wszystkie wideo do {{.Rate}} Mbps — {{.Count}} dnia za darmo"
+    },
+    "grace.plan.price": "Wszystkie wideo do {{.Rate}} Mbps — ${{.Amount}} miesięcznie",
     "action.stream.audio": "Audio",
     "action.stream.subtitles": "Napisy",
     "action.stream.subtitleDelay": "Przesunięcie",

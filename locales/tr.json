@@ -875,6 +875,27 @@
     "action.grace.continue": "Yavaş hızda devam et",
     "action.grace.continueWithRate": "{{.Rate}} Mbps ile devam et",
     "action.grace.dismiss": "Kapat",
+    "reward.film.title": "Bu videonun kalanını tam hızda izle",
+    "reward.film.windowOver": {
+        "one": "Tam hızdaki {{.Count}} dakikalık denemen bitti.",
+        "other": "Tam hızdaki {{.Count}} dakikalık denemen bitti."
+    },
+    "reward.film.guest": "Giriş yap, kalanını {{.Rate}} Mbps'ye varan hızda izle.",
+    "reward.film.member": "Videonun kalanını {{.Rate}} Mbps'ye varan hızda izleyebilirsin.",
+    "reward.film.signIn": "Giriş yap ve kalanını izle",
+    "reward.film.start": "Kalanını tam hızda izle",
+    "reward.film.failed": "Tam hıza geçilemedi. Tekrar dene.",
+    "grace.plan.title": {
+        "one": "{{.Count}} dakikalık denemen bitti",
+        "other": "{{.Count}} dakikalık denemen bitti"
+    },
+    "grace.plan.need": "Tam hızda izlemeye devam etmek için abonelik gerekir.",
+    "grace.plan.watch": "Tam hızda izle",
+    "grace.plan.trial": {
+        "one": "Tüm videolar {{.Rate}} Mbps'ye kadar — {{.Count}} gün ücretsiz",
+        "other": "Tüm videolar {{.Rate}} Mbps'ye kadar — {{.Count}} gün ücretsiz"
+    },
+    "grace.plan.price": "Tüm videolar {{.Rate}} Mbps'ye kadar — ayda ${{.Amount}}",
     "action.stream.audio": "Ses",
     "action.stream.subtitles": "Altyazı",
     "action.stream.subtitleDelay": "Gecikme",

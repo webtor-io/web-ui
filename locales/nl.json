@@ -875,6 +875,27 @@
     "action.grace.continue": "Doorgaan op lage snelheid",
     "action.grace.continueWithRate": "Doorgaan op {{.Rate}} Mbps",
     "action.grace.dismiss": "Sluiten",
+    "reward.film.title": "Bekijk de rest van deze video op volle snelheid",
+    "reward.film.windowOver": {
+        "one": "Je {{.Count}} proefminuut op volle snelheid is voorbij.",
+        "other": "Je {{.Count}} proefminuten op volle snelheid zijn voorbij."
+    },
+    "reward.film.guest": "Log in en bekijk de rest op maximaal {{.Rate}} Mbps.",
+    "reward.film.member": "Je kunt de rest van de video op maximaal {{.Rate}} Mbps bekijken.",
+    "reward.film.signIn": "Inloggen en de rest bekijken",
+    "reward.film.start": "De rest op volle snelheid bekijken",
+    "reward.film.failed": "Overschakelen naar volle snelheid is niet gelukt. Probeer het opnieuw.",
+    "grace.plan.title": {
+        "one": "Je {{.Count}} proefminuut is voorbij",
+        "other": "Je {{.Count}} proefminuten zijn voorbij"
+    },
+    "grace.plan.need": "Om op volle snelheid verder te kijken heb je een abonnement nodig.",
+    "grace.plan.watch": "Op volle snelheid kijken",
+    "grace.plan.trial": {
+        "one": "Alle video's tot {{.Rate}} Mbps — {{.Count}} dag gratis",
+        "other": "Alle video's tot {{.Rate}} Mbps — {{.Count}} dagen gratis"
+    },
+    "grace.plan.price": "Alle video's tot {{.Rate}} Mbps — ${{.Amount}} per maand",
     "action.stream.audio": "Audio",
     "action.stream.subtitles": "Ondertitels",
     "action.stream.subtitleDelay": "Vertraging",
