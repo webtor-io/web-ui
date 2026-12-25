@@ -1,6 +1,12 @@
 {{ define "vault/pledge-modal/add/success" }}
 	<div class="py-4">
-		{{ if .Data.Vaulted }}
+		{{ if .Data.Reward }}
+			{{- /* The viewer's free copy: neither text below is true of it. A
+			     transfer still on its way may never end, and the copy is
+			     kept until its date, which the line says. */}}
+			{{ if eq .Data.Reward.State "pending" }}<p class="text-sm text-w-sub">{{ t .Ctx.Lang "action.noPeers.wait.kept" }}</p>{{ end }}
+			{{ template "vault/pledge-modal/reward-line" . }}
+		{{ else if .Data.Vaulted }}
 			<p class="text-sm text-w-sub">{{ t .Ctx.Lang "vault.alreadyStored" }}</p>
 		{{ else }}
 			<p class="text-sm text-w-sub">{{ t .Ctx.Lang "vault.pledgeSuccess" }}</p>

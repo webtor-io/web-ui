@@ -747,6 +747,24 @@
     "vault.frozenFor": "Tento závazek zůstane zmrazený ještě {{.Left}}. Každý závazek je zmrazený {{.Period}} od vytvoření. Potom ho můžeš odebrat tady.",
     "vault.freezeNotice": "Uložením zmrazíš {{.Amount}} VP na {{.Period}}. Potom můžeš závazek kdykoli odebrat a body se vrátí na tvůj zůstatek.",
     "vault.freezeNoticeShort": "Po uložení je závazek zmrazený na {{.Period}}. Potom ho můžeš kdykoli odebrat.",
+    "vault.reward.days": {
+        "one": "{{.Count}} den",
+        "few": "{{.Count}} dny",
+        "many": "{{.Count}} dne",
+        "other": "{{.Count}} dní"
+    },
+    "vault.reward.upTo": "do {{.GB}} GB",
+    "vault.reward.lead": "Kopie zůstane u nás ve Vaultu: soubory se otevřou hned, bez čekání na seedery.",
+    "vault.reward.button": "Uložit kopii zdarma",
+    "vault.reward.noCard": "Bez karty",
+    "vault.reward.terms": "Jedna bezplatná kopie na účet, torrenty do {{.GB}} GB. Až dny zdarma skončí, kopie zůstane uložená ještě {{.Keep}}.",
+    "vault.reward.keepWith": "Nechat si ji můžeš s plánem {{.Tier}} — připomeneme to e-mailem.",
+    "vault.reward.back": "Když se ji nepodaří stáhnout, můžeš bezplatnou kopii použít znovu.",
+    "vault.reward.pending": "Bezplatná kopie · dny začnou běžet, až ji stáhneme",
+    "vault.reward.until": "Bezplatná kopie · do {{.Date}}",
+    "vault.reward.ended": "Dny zdarma skončily {{.Date}}",
+    "vault.reward.unavailable": "Bezplatná kopie teď není dostupná.",
+    "vault.reward.tooBig": "Tento torrent je větší, než bezplatná kopie dovoluje.",
     "vault.private.warning": "Uložení stáhne celý torrent pod tvým účtem na trackeru a Webtor nekontroluje pravidla hit-and-run tvého trackeru.",
     "vault.removeConfirm": "Jsi si jistý, že chceš odebrat svůj závazek pro tento torrent? Tuto akci nelze vrátit.",
     "vault.bulkRemoveConfirm": "Odebrat vybrané závazky? Jejich Vault Points se vrátí na tvůj zůstatek a torrenty, kterým nezbude dost závazků, mohou být z Vaultu odebrány. Tuto akci nelze vrátit.",
@@ -809,6 +827,21 @@
         "many": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dne, a až ho stáhne, dáme ti vědět.",
         "other": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dní, a až ho stáhne, dáme ti vědět."
     },
+    "action.noPeers.wait.free": {
+        "one": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} den, a až torrent stáhne, pošleme ti e-mail.",
+        "few": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} dny, a až torrent stáhne, pošleme ti e-mail.",
+        "many": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} dne, a až torrent stáhne, pošleme ti e-mail.",
+        "other": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} dní, a až torrent stáhne, pošleme ti e-mail."
+    },
+    "action.noPeers.wait.freeSignIn": "Přihlásit se a uložit zdarma",
+    "action.noPeers.wait.freeNote": {
+        "one": "Uloženo na {{.Count}} den · do {{.GB}} GB · bez karty",
+        "few": "Uloženo na {{.Count}} dny · do {{.GB}} GB · bez karty",
+        "many": "Uloženo na {{.Count}} dne · do {{.GB}} GB · bez karty",
+        "other": "Uloženo na {{.Count}} dní · do {{.GB}} GB · bez karty"
+    },
+    "action.noPeers.wait.kept": "Vault se už snaží tento torrent stáhnout. Až se to podaří, pošleme ti e-mail.",
+    "action.noPeers.wait.ready": "Kopie už je ve Vaultu. Zkus to znovu: může trvat až hodinu, než se otevře.",
     "action.noPeers.gotIt": "Rozumím",
     "action.noPeers.slowTitle": "Peeři jsou, ale stahování se plazí",
     "action.noPeers.slowBody": "Tempo tu určuje roj, ne váš tarif: těch několik peerů online posílá data příliš pomalu, aby se přehrávání rozběhlo.",
@@ -2609,6 +2642,7 @@
     "email.vaulted.rewardUntil": "Bezplatná kopie zůstane uložená do {{.Date}}.",
     "email.expiring.subject": "Tvoje zdroje zmizí za {{.Days}} d.!",
     "email.expiring.heading": "Tvoje zdroje zmizí za {{.Days}} d.:",
+    "email.expiring.reward": "Dny zdarma ve Vaultu pro „{{.Name}}“ skončily. Kopii si můžeš nechat s plánem {{.Tier}}.",
     "email.transfer_timeout.subject": "Nepodařilo se nám přenést tvůj zdroj {{.Name}}",
     "email.transfer_timeout.heading": "Nepodařilo se nám přenést tvůj zdroj {{.Name}} do Vaultu během {{.Timeout}}.",
     "email.transfer_timeout.no_seeders": "Nebyly k dispozici žádné seedery, ze kterých by šlo stáhnout data.",
@@ -2951,9 +2985,10 @@
     "nextStep.where.bye": "Jasně, příjemné sledování!",
     "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
     "nextStep.videoEnd.replay": "Přehrát znovu",
+    "reward.strip.vault": "Dny zdarma ve Vaultu skončily. Kopie „{{.Name}}“ zůstane uložená do {{.Date}}",
     "reward.end.keep": "Nechat si kopii — {{.Tier}} zdarma",
     "reward.end.keepPaid": "Nechat si kopii — {{.Tier}}",
-    "reward.end.price": "${{.Amount}}/měsíc, kdykoli zrušíte na Patreonu",
-    "reward.end.sameEmail": "Na Patreonu použijte stejný e-mail jako tady",
-    "reward.end.sameEmailOrLink": "Na Patreonu použijte stejný e-mail jako tady, nebo nejdřív propojte Patreon"
+    "reward.end.price": "${{.Amount}}/měsíc, kdykoli zrušíš na Patreonu",
+    "reward.end.sameEmail": "Na Patreonu použij stejný e-mail jako tady",
+    "reward.end.sameEmailOrLink": "Na Patreonu použij stejný e-mail jako tady, nebo nejdřív propoj Patreon"
 }

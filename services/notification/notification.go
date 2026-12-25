@@ -20,6 +20,7 @@ import (
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -468,7 +469,22 @@ type expiringResource struct {
 	URL  string
 }
 
-func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources []vaultModels.Resource) error {
+// RewardEndOffer is the expiring letter's block for an account whose free Vault
+// copy, over, is in that letter (docs/rewards.md, «Letters»).
+type RewardEndOffer struct {
+	Name string // the copy's torrent
+	// Promo is the plan that keeps the copy, with a trial the checkout can
+	// start (offer.StartsTrial).
+	Promo *offer.Offer
+	// Former: the account had its trial, so nothing here is free.
+	Former bool
+	// LinkPatreon: Patreon can be linked on this instance.
+	LinkPatreon bool
+}
+
+// SendExpiring lists what is about to be deleted from the Vault. end is nil for
+// a letter without a free copy in it.
+func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources []vaultModels.Resource, end *RewardEndOffer) error {
 	expResources := make([]expiringResource, len(resources))
 	for i, r := range resources {
 		expResources[i] = expiringResource{
@@ -477,6 +493,14 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 		}
 	}
 
+	data := map[string]any{
+		"Days":      days,
+		"Resources": expResources,
+		"Domain":    s.domain,
+	}
+	if end != nil {
+		data["End"] = s.rewardEndData(end)
+	}
 	lang := s.store.AccountLang(context.Background(), userID)
 	opts := SendOptions{
 		To:       to,
@@ -485,13 +509,31 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 		Key:      fmt.Sprintf("expiring-%d", days),
 		Title:    s.T(lang, "email.expiring.subject", "Days", days),
 		Template: "expiring.html",
-		Data: map[string]any{
-			"Days":      days,
-			"Resources": expResources,
-			"Domain":    s.domain,
-		},
+		Data:     data,
 	}
 	return s.Send(opts)
+}
+
+func (s *Service) rewardEndData(e *RewardEndOffer) map[string]any {
+	const campaign = "expiring"
+	// As in the pass-ending letter: ?from= is what tells the letter from the
+	// strip, the utm does not get past /trial.
+	path := offer.TrialPath(offer.FromRewardEndEmail)
+	if e.Former {
+		path = "/donate"
+	}
+	d := map[string]any{
+		"Name":       e.Name,
+		"Former":     e.Former,
+		"URL":        withUTM(s.domain+path, campaign),
+		"Tier":       offer.DisplayTierName(e.Promo.Tier),
+		"TrialDays":  e.Promo.TrialDays,
+		"MonthlyUSD": e.Promo.MonthlyUSD,
+	}
+	if e.LinkPatreon {
+		d["LinkURL"] = withUTM(s.domain+"/profile/patreon/link", campaign)
+	}
+	return d
 }
 
 // SendTransferTimeout says the copy never came. rewardReturned: it was a Vault

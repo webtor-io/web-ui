@@ -201,7 +201,7 @@ The transaction is `pledge`, shared with `CreateRewardPledge`.
 
 #### CreateRewardPledge — `services/vault/reward.go`
 
-The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. Nothing calls it yet. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
+The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. `POST /vault/add` with `reward=1` calls it. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
 1. The user's balance row is locked; no points are asked for
 2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
 3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
@@ -269,7 +269,7 @@ A trial that starts funding a reward's pledge meanwhile does not raise its trans
 | Transfer Timeout | `transfer-timeout-{resource_id}` | `transfer-timeout.html` | `vault reap` command |
 | Resource Expired | `expired-{resource_id}` | `expired.html` | `vault reap` command |
 
-A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`).
+A free account whose Vault reward the resource is (`docs/rewards.md`, "Letters") gets its own line in the first, third and fourth: the free copy instead of points; and in the second, once its free days are over, what keeps the copy. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`, `TestExpiringLetterOffersTheTrialOnlyForTheReward`).
 
 ### CLI Commands
 
@@ -298,7 +298,7 @@ A resource written since the run listed it (a new pledge, a copy that has arrive
 
 Handler: `handlers/vault/handler.go` (registered only if vault service is not nil).
 
-Files: `handler.go`, `index.go`, `add.go`, `remove.go`.
+Files: `handler.go`, `index.go`, `add.go`, `reward.go`, `remove.go`.
 
 Auth model: the route is registered without group middleware so the GET handler can do its own auth check; mutating `POST /vault/add` and `POST /vault/remove` are gated by per-route `auth.HasAuth`. Anonymous GET requests redirect to `/login?from=vault&return-url=/vault` (lang-prefixed via `i18n.LangPath` so `/ru/vault` round-trips correctly). The login page renders a contextual info card built from `vault.signInCard.intro` + `vault.signInCard.feature1..4` keys — the same keys are also rendered on the dedicated `/instructions/vault` page, single source of truth. The `signInCard` namespace is uniform across vault/library/discover; the card descriptor (which keys to render for a given `from`) lives in `handlers/auth/handler.go::loginCardFor` so the template stays declarative.
 
@@ -309,6 +309,8 @@ Creates a new pledge. Auth required.
 - Form: `resource_id` (required)
 - Header: `X-Return-Url` for redirect
 - Calls `GetOrCreateResource` → `CreatePledge`
+- `reward=1`, optional `surface`: the account's free copy instead of points (`handlers/vault/reward.go`, `docs/rewards.md`, "The Vault reward"). `createRewardPledge` refuses a link and an upload (`RewardTorrent`), a reward that is not `available`, and a torrent the user has a pledge on, all before `CreateRewardPledge`; the refusals read `vault.reward.unavailable` or, for the size, `vault.reward.tooBig`. A finished copy in the Vault reads `unavailable` too: it is somebody else's. The arm is not asked: a link from the offer may open in a control browser. A second click, in turn or at once with the first, is answered as the first. The start is logged: `reward started` with `kind`, `surface` (`reward.SurfaceOf`) and `user_id`
+- Two requests for one torrent at once share the row the first of them made (`CreateResource`)
 - Redirects with `status=success` or `err=<message>`
 
 ### POST /vault/remove
@@ -325,6 +327,8 @@ Removes pledges. Auth required (middleware).
 "My Vault" dashboard. Anonymous visitors are redirected to `/login?from=vault&return-url=/vault` (handler-level check in `handlers/vault/index.go`); authed users see `templates/views/vault/index.html`.
 
 Reachable from the top nav via the dedicated Vault button (`templates/partials/nav.html`, layered-diamond icon matching the canonical Vault icon used in profile and the Save-to-Vault button, visible to everyone — `aria-label="Vault"`). The library button next to it shortened from "My Library" → "Library" (key `nav.library`) to make room.
+
+Under the heading of a free account whose free copy is over and still kept, the strip with the way to keep it (`docs/rewards.md`, "The end of a reward").
 
 Dashboard shows three blocks (the third with its "remove selected"):
 1. **Content stats** (primary): Saved (vaulted), Loading (funded, transfer in progress — hidden when 0), Expiring (lost backing). Numbers tinted purple/cyan/pink to mirror the badge palette.
@@ -349,6 +353,7 @@ type PledgeDisplay struct {
     CreatedAt    string        // formatted
     ExpiresIn    time.Duration // for unfunded pledges with expired resources
     ShowProgress bool          // funded but not yet vaulted — wires up live SSE row
+    Reward       *reward.Status // the pledge is the account's free copy, nil otherwise
 }
 
 type PledgeListData struct {
@@ -364,6 +369,14 @@ type PledgeListData struct {
 Per-pledge states in the table: `Frozen` (the VP cell, cyan snowflake — not a pill — with the time left under the amount), `Expiring` (pink pill, clock, the time to removal under it), `Saved` (Vault's purple pill with its layers). These describe **VP claimability**, not the resource's content state — the dashboard subtitle calls this out for users.
 
 **Frozen row** (2026-10-26). The amount keeps its snowflake (`role="img"` added to its `aria-label` `vault.pledges.frozen`: without the role some screen readers skip the label; not checked with one), and under it, as visible text — a `title` is all a phone never shows — `vault.pledges.frozenLeft` ("13 h 20 min left", `text-[11px] text-w-sub`, its own line like Expiring's time under its pill). The VP column is a fixed `w-24`, its cell `px-1`: daisyUI's td padding left 64 of the 96px to the text, which wrapped "13 h 20 min / left" even at 1280px and could not hold de's or pl's duration whole (77 and 82px at 11px Inter). Measured in a 360px iframe viewport (a real one: `sm:` off) with the built CSS, every locale's line fits without overflowing and its duration never splits: one line in en, nl, ru and tr, two in cs, de, es, fr, it, pl and pt ("noch / 13 Std. 20 Min."); the columns keep their widths (32/14/96/144px: the name column's 14px is the squeeze described under Width, not this line), no horizontal page scroll; at 1280px en is one line. The status guide's Frozen row (`vault.pledges.frozenDesc`, also the disabled box's title in select mode) states the configured period: "A new pledge is frozen for 24 h and can't be removed until then. The time left is shown under its points." — absent when no freeze is configured. `handlers/vault` `TestVaultFrozenRowSaysTimeLeft`.
+
+**The free copy's row** (`docs/rewards.md`). Under the badge the pledge taken as the Vault reward says what its days are (`data-vault-reward`, `text-[11px] text-w-sub` as Expiring's time, the text `vault/reward-state` shares with the modal), by `reward.StateOf` of `EnrichedPledge.Reward`:
+
+- pending: "the days start once we have it" — the copy is still loading, nothing is counted yet;
+- active: until which date;
+- ended: when the free days were over. The row stays for the expire period, with "Expiring" above the line.
+
+It stands in the status cell and not under the name: at 320–360px the name's column is 0–14px wide. Measured 2026-12-24 in headless Chrome with the built CSS at 320, 360 and 1024px: every locale's line stays inside the cell, in two to four lines on a phone. Said on a free account's page alone (`IsFree`): on a plan the pledge is one like any other. `isFreeTier` itself is the tier's and knows nothing of the reward: the upsell stands where the table is empty, and an account with a free copy has a row. The date is localized by `progress.js`, on a page with no live row too. A row without a free copy did not change (`TestVaultPageFixtureIsCurrent`, `TestVaultRowSaysTheReward`).
 
 **Durations** — the template func `duration $.Lang d` (`web.Helper.Duration`), here and on the help page: the two largest units in the page's language, from the download ETA's keys (`offer.eta.*`: abbreviated, so no plural forms and short enough for this column), one unbreakable token: every space in it is a no-break one, the one between its parts too — the strings keep a plain space there for the download ETA, and a phone broke "13 h / 20 min", the number a frozen pledge's line is there to say, in every modal. Rounded up to the minute (to the hour from 48 h), rounding before splitting ("1 h", never "60 min"): it counts a wait, and a rounded-down "13 h" of 13 h 20 min sends the user back into a refusal. Under a minute is "1 min". Days only from 48 h, so the 24 h freeze reads "24 h" and the 7-day expiry "6 d 23 h". It replaced `durafmt`, which is English only: the Russian help page said "замораживаются на 1 day", the dashboard's Expiring time "5 hours" in every language (`services/web` `TestDurationRoundsUpInTheViewersLanguage`). The Expiring time rounds up too — up to a minute (an hour beyond 48 h) more than is left before removal. A duration can end in a dot (de "Std.", pl "godz." and "d.", ru "дн."), so no sentence ends right on its placeholder: four ru and pl help-page sentences read "7 дн.." and "7 d.." (`handlers/instructions` `TestVaultHelpNamesTheRealButton` fails on a double stop in any locale; `TestVaultFreezeLinesInEveryLocale` on the modal's lines).
 
@@ -423,6 +436,14 @@ The lines are one partial, `vault/pledge-modal/freeze-note` (`freeze-note.html`,
 
 The pledger's view does not change: the badge "Stored in Vault", Vault's node, the hints, a link's "Vault copy of <date>", the saved view, the My Vault rows. Not changed either, and not Vault's word: Discover's "Instant" chip and Stremio's `[⚡WT]` (`docs/cache_index.md`: they never name Vault), the Save to Vault button's label (per viewer already), the JSON API's `funded_vp` (pledgers only). Umami's `stored` stays the resource's fact at render, whoever the viewer (`docs/analytics.md`). `TestPledgeModalSaysNothingOfOthers`, `TestPledgeFormPageSaysStored`, `TestPrivateRefusalPage` ("kept in Vault"), and the status's in `handlers/resource/vault_shown_test.go`.
 
+**The free copy** (`docs/rewards.md`). `VaultPledgeAddForm.Reward` is what `vault.RewardOffer` makes of the account's reward here, set last in `prepareVaultPledgeAddForm` (`addReward`):
+
+- `available`: `vault/pledge-modal/reward` (`reward.html`) in place of the points form — the days and the size, the freeze line, the button, the terms with how long the copy stays afterwards (`KeepDays`, the expire period in days) and the promo plan that keeps it. The form is `POST /vault/add` with `reward=1`, `surface` and `_csrf`, swapped into `#pledge-modal` as the ordinary one. The control arm keeps the points form.
+- taken on this torrent, in either arm: one line with its state, `vault/reward-state` (`reward-state.html`: not running yet, until when, over). It stands in the saved view in place of what that view says of a pledge of points (`vault.pledgeSuccess`, `vault.alreadyStored`): a free copy on its way may never come, and one that is in goes on its date. On its way, `action.noPeers.wait.kept` stands above the line. Over, the line is also above the points form, once the pledge has lost its funding. Until then the line needs the viewer's pledge: whoever removed it while the days run (possible once the freeze is over) has spent the free copy, and nothing is kept until that date.
+- `?surface=no-peers`: written only by an offer of the free copy; the arm is a browser's, and such a link may be opened in another browser. So this form is the treatment's whatever the arm, and when there is nothing to offer it says so above the points form (`RewardRefused`: `vault.reward.unavailable`, or `vault.reward.tooBig` for a size over the kind's). Never on a paid plan. The surface goes on with the start; without one it is `modal`. A guest gets here only in the browser that asked for the sign-in letter: the way back is kept in its session (`return-url`, `handlers/auth`), not in the letter. A letter opened in another browser ends at the library and the profile, as after any other sign-in, and the free copy is still to be taken from the torrent's page.
+
+A reward that cannot be read leaves the points form, with a Warn. Without a free copy the modal is what it was, byte for byte: `TestVaultModalWithoutRewardIsUnchanged`.
+
 ### Pledge Remove Modal — `templates/partials/vault/pledge-modal/remove.html`
 
 States: frozen; confirmation; success; error. Frozen — still reachable by its URL (`?pledge-remove-form=true`) and from a page an older deploy rendered: the same `vault.frozenFor` line with the time left (`VaultPledgeRemoveForm.FrozenFor`, `FreezePeriod`) in place of "come back later when the freeze period expires", which gave no time (`vault.frozen`, deleted).
@@ -433,7 +454,7 @@ States: frozen; confirmation; success; error. Frozen — still reachable by its 
 
 - Sets `d.Vault = s.vault != nil`
 - `prepareVaultButton` → determines button text based on pledge status
-- `prepareVaultPledgeAddForm` → calculates VP stats, required VP, torrent size; the freeze period, and `FrozenFor` of the viewer's own pledge
+- `prepareVaultPledgeAddForm` → calculates VP stats, required VP, torrent size; the freeze period, and `FrozenFor` of the viewer's own pledge; the free copy (`addReward`)
 - `prepareVaultPledgeRemoveForm` → `FrozenFor` of the viewer's pledge and the freeze period
 
 ## Vault API SDK — `services/vault/api.go`

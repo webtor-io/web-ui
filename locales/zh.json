@@ -714,6 +714,21 @@
     "vault.frozenFor": "此承诺还将冻结 {{.Left}}。每次投入后冻结 {{.Period}}，之后可在此撤回。",
     "vault.freezeNotice": "保存会将 {{.Amount}} VP 冻结 {{.Period}}，之后可随时撤回，积分将退回余额。",
     "vault.freezeNoticeShort": "保存后承诺将冻结 {{.Period}}，之后可随时撤回。",
+    "vault.reward.days": {
+        "other": "{{.Count}} 天"
+    },
+    "vault.reward.upTo": "最大 {{.GB}} GB",
+    "vault.reward.lead": "副本会保存在我们的 Vault 中：文件可立即打开，无需等待做种者。",
+    "vault.reward.button": "免费保存副本",
+    "vault.reward.noCard": "无需绑卡",
+    "vault.reward.terms": "每个账户一个免费副本，种子不超过 {{.GB}} GB。免费天数结束后，副本还会再保留 {{.Keep}}。",
+    "vault.reward.keepWith": "可通过 {{.Tier}} 继续保留，我们会发邮件提醒你。",
+    "vault.reward.back": "如果下载失败，你可以再次使用免费副本。",
+    "vault.reward.pending": "免费副本 · 下载完成后开始计算天数",
+    "vault.reward.until": "免费副本 · 保留至 {{.Date}}",
+    "vault.reward.ended": "免费天数已于 {{.Date}} 结束",
+    "vault.reward.unavailable": "免费副本目前不可用。",
+    "vault.reward.tooBig": "此种子超出了免费副本允许的大小。",
     "vault.private.warning": "保存会以你的 Tracker 账号下载整个种子，Webtor 不会检查你的 Tracker 的 hit-and-run 规则。",
     "vault.removeConfirm": "确定撤回对此种子的存储承诺？此操作无法撤销。",
     "vault.bulkRemoveConfirm": "撤回所选存储承诺？Vault 积分将退回余额，失去足够积分支持的种子可能从 Vault 中移除。此操作无法撤销。",
@@ -770,6 +785,15 @@
     "action.noPeers.wait.use": {
         "other": "保存到 Vault 后无需在此等待：它会在 {{.Count}} 天内不断尝试，下载完成后我们会通知你。"
     },
+    "action.noPeers.wait.free": {
+        "other": "无需在此等待。Vault 会在最多 {{.Count}} 天内不断尝试，下载完成后我们会给你发邮件。"
+    },
+    "action.noPeers.wait.freeSignIn": "登录并免费保存",
+    "action.noPeers.wait.freeNote": {
+        "other": "保存 {{.Count}} 天 · 最大 {{.GB}} GB · 无需绑卡"
+    },
+    "action.noPeers.wait.kept": "Vault 已在尝试下载此种子，下载完成后我们会给你发邮件。",
+    "action.noPeers.wait.ready": "副本已在 Vault 中。请重试：最多可能需要一小时才能打开。",
     "action.noPeers.gotIt": "知道了",
     "action.noPeers.slowTitle": "有在线节点，但下载很慢",
     "action.noPeers.slowBody": "这里决定速度的是 BT 网络，而不是你的套餐：在线的少量节点发送数据过慢，无法开始播放。",
@@ -2516,6 +2540,7 @@
     "email.vaulted.rewardUntil": "你的免费副本将保留至 {{.Date}}。",
     "email.expiring.subject": "你的资源将在 {{.Days}} 天后移除！",
     "email.expiring.heading": "以下资源将在 {{.Days}} 天后移除：",
+    "email.expiring.reward": "“{{.Name}}”的免费 Vault 天数已结束。可通过 {{.Tier}} 保留该副本。",
     "email.transfer_timeout.subject": "未能传输资源 {{.Name}}",
     "email.transfer_timeout.heading": "未能在 {{.Timeout}} 内将资源 {{.Name}} 传输到 Vault。",
     "email.transfer_timeout.no_seeders": "没有可用的做种者，无法下载数据。",
@@ -2819,6 +2844,7 @@
     "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
     "nextStep.videoEnd.replay": "再看一遍",
+    "reward.strip.vault": "免费 Vault 天数已结束。“{{.Name}}”的副本将保留至 {{.Date}}",
     "reward.end.keep": "保留副本 — 免费试用 {{.Tier}}",
     "reward.end.keepPaid": "保留副本 — {{.Tier}}",
     "reward.end.price": "每月 ${{.Amount}}，可随时在 Patreon 取消",

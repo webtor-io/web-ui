@@ -725,6 +725,22 @@
     "vault.frozenFor": "Deze toezegging blijft nog {{.Left}} bevroren. Elke toezegging is na het aanmaken {{.Period}} bevroren. Daarna kun je deze hier verwijderen.",
     "vault.freezeNotice": "Bij opslaan worden {{.Amount}} VP gedurende {{.Period}} bevroren. Daarna kun je de toezegging op elk moment verwijderen en gaan de punten terug naar je saldo.",
     "vault.freezeNoticeShort": "Na het opslaan is de toezegging {{.Period}} bevroren. Daarna kun je deze op elk moment verwijderen.",
+    "vault.reward.days": {
+        "one": "{{.Count}} dag",
+        "other": "{{.Count}} dagen"
+    },
+    "vault.reward.upTo": "tot {{.GB}} GB",
+    "vault.reward.lead": "De kopie blijft bij ons in de Vault: de bestanden openen meteen, zonder op seeders te wachten.",
+    "vault.reward.button": "Gratis een kopie opslaan",
+    "vault.reward.noCard": "Geen kaart nodig",
+    "vault.reward.terms": "Eén gratis kopie per account, torrents tot {{.GB}} GB. Na de gratis dagen blijft de kopie nog {{.Keep}} bewaard.",
+    "vault.reward.keepWith": "Je kunt de kopie houden met {{.Tier}} — we herinneren je er per e-mail aan.",
+    "vault.reward.back": "Als het downloaden niet lukt, kun je de gratis kopie opnieuw gebruiken.",
+    "vault.reward.pending": "Gratis kopie · de dagen gaan in zodra de kopie klaar is",
+    "vault.reward.until": "Gratis kopie · tot {{.Date}}",
+    "vault.reward.ended": "Gratis dagen geëindigd op {{.Date}}",
+    "vault.reward.unavailable": "De gratis kopie is nu niet beschikbaar.",
+    "vault.reward.tooBig": "Deze torrent is groter dan de gratis kopie toestaat.",
     "vault.private.warning": "Opslaan downloadt de hele torrent onder je trackeraccount, en Webtor controleert de hit-and-run-regels van je tracker niet.",
     "vault.removeConfirm": "Weet je zeker dat je je toezegging voor deze torrent wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "vault.bulkRemoveConfirm": "Geselecteerde toezeggingen verwijderen? Hun Vault Points gaan terug naar je saldo, en torrents zonder voldoende toezeggingen kunnen uit de Vault worden verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
@@ -783,6 +799,17 @@
         "one": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dag proberen en we laten het je weten zodra hij binnen is.",
         "other": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dagen proberen en we laten het je weten zodra hij binnen is."
     },
+    "action.noPeers.wait.free": {
+        "one": "Je hoeft hier niet te wachten. Vault blijft het maximaal {{.Count}} dag proberen en we mailen je zodra de torrent binnen is.",
+        "other": "Je hoeft hier niet te wachten. Vault blijft het maximaal {{.Count}} dagen proberen en we mailen je zodra de torrent binnen is."
+    },
+    "action.noPeers.wait.freeSignIn": "Inloggen en gratis opslaan",
+    "action.noPeers.wait.freeNote": {
+        "one": "{{.Count}} dag bewaard · tot {{.GB}} GB · zonder kaart",
+        "other": "{{.Count}} dagen bewaard · tot {{.GB}} GB · zonder kaart"
+    },
+    "action.noPeers.wait.kept": "Vault probeert deze torrent al op te halen. We mailen je zodra dat gelukt is.",
+    "action.noPeers.wait.ready": "De kopie staat al in de Vault. Probeer het opnieuw: het kan tot een uur duren voordat die opent.",
     "action.noPeers.gotIt": "Begrepen",
     "action.noPeers.slowTitle": "Er zijn peers, maar de download kruipt",
     "action.noPeers.slowBody": "Hier bepaalt de zwerm het tempo, niet je abonnement: de paar peers online sturen te langzaam om het afspelen te starten.",
@@ -2547,6 +2574,7 @@
     "email.vaulted.rewardUntil": "Je gratis kopie blijft bewaard tot {{.Date}}.",
     "email.expiring.subject": "Je bronnen verdwijnen over {{.Days}} dagen!",
     "email.expiring.heading": "Je bronnen verdwijnen over {{.Days}} dagen:",
+    "email.expiring.reward": "De gratis Vault-dagen voor ‘{{.Name}}’ zijn voorbij. Je kunt de kopie houden met {{.Tier}}.",
     "email.transfer_timeout.subject": "We konden je bron {{.Name}} niet overzetten",
     "email.transfer_timeout.heading": "We konden je bron {{.Name}} niet binnen {{.Timeout}} naar de Vault overzetten.",
     "email.transfer_timeout.no_seeders": "Er waren geen seeders beschikbaar om de data van te downloaden.",
@@ -2863,6 +2891,7 @@
     "nextStep.where.bye": "Duidelijk, veel kijkplezier!",
     "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
     "nextStep.videoEnd.replay": "Opnieuw bekijken",
+    "reward.strip.vault": "Je gratis Vault-dagen zijn voorbij. De kopie van ‘{{.Name}}’ blijft bewaard tot {{.Date}}",
     "reward.end.keep": "Kopie behouden — {{.Tier}} gratis",
     "reward.end.keepPaid": "Kopie behouden — {{.Tier}}",
     "reward.end.price": "${{.Amount}}/maand, altijd opzegbaar via Patreon",

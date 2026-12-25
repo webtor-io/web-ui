@@ -17,10 +17,12 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/recommendations"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/turnstile"
 	"github.com/webtor-io/web-ui/services/umami"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -63,7 +65,9 @@ func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
 		WithHelper(helpers.NewVideoContentHelper()).
 		WithHelper(action.NewHelper()).
 		WithHelper(resource.NewHelper("secret")).
-		WithHelper(&gift.Helper{})
+		WithHelper(&gift.Helper{}).
+		WithHelper(&reward.Helper{}).
+		WithHelper(&vault.Helper{})
 	for _, p := range []string{"*", "ext/*", "auth/*", "discover/*"} {
 		tm.MustRegisterViews(p)
 	}

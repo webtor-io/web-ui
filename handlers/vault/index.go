@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -82,6 +83,11 @@ func buildPledgeDisplay(enriched []vault.EnrichedPledge, expirePeriod time.Durat
 		// live-progress UI and the dashboard "Loading" stat agree on what's loading.
 		showProgress := e.Pledge.Resource.Loading()
 
+		var rw *reward.Status
+		if e.Reward != nil {
+			rw = &reward.Status{State: reward.StateOf(e.Reward, time.Now()), Reward: e.Reward}
+		}
+
 		display = append(display, PledgeDisplay{
 			PledgeID:     e.Pledge.PledgeID.String(),
 			ResourceID:   e.Pledge.ResourceID,
@@ -93,6 +99,7 @@ func buildPledgeDisplay(enriched []vault.EnrichedPledge, expirePeriod time.Durat
 			CreatedAt:    e.Pledge.CreatedAt.Format("2006-01-02 15:04:05"),
 			ExpiresIn:    expiresIn,
 			ShowProgress: showProgress,
+			Reward:       rw,
 		})
 	}
 	return display

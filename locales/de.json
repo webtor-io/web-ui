@@ -725,6 +725,22 @@
     "vault.frozenFor": "Diese Zusage ist noch {{.Left}} eingefroren. Jede Zusage bleibt nach dem Erstellen {{.Period}} lang eingefroren. Danach kannst du sie hier entfernen.",
     "vault.freezeNotice": "Beim Speichern werden {{.Amount}} VP für {{.Period}} eingefroren. Danach kannst du die Zusage jederzeit entfernen, und die Punkte gehen zurück auf dein Guthaben.",
     "vault.freezeNoticeShort": "Nach dem Speichern ist die Zusage für {{.Period}} eingefroren. Danach kannst du sie jederzeit entfernen.",
+    "vault.reward.days": {
+        "one": "{{.Count}} Tag",
+        "other": "{{.Count}} Tage"
+    },
+    "vault.reward.upTo": "bis {{.GB}} GB",
+    "vault.reward.lead": "Die Kopie bleibt bei uns im Vault: Die Dateien öffnen sich sofort, ohne auf Seeder zu warten.",
+    "vault.reward.button": "Kopie kostenlos speichern",
+    "vault.reward.noCard": "Keine Karte nötig",
+    "vault.reward.terms": "Eine kostenlose Kopie pro Konto, Torrents bis {{.GB}} GB. Nach den kostenlosen Tagen wird die Kopie noch {{.Keep}} aufbewahrt.",
+    "vault.reward.keepWith": "Behalten kannst du sie mit {{.Tier}} — wir erinnern dich per E-Mail.",
+    "vault.reward.back": "Wenn der Download nicht klappt, kannst du die kostenlose Kopie erneut nutzen.",
+    "vault.reward.pending": "Kostenlose Kopie · die Tage zählen, sobald sie da ist",
+    "vault.reward.until": "Kostenlose Kopie · bis {{.Date}}",
+    "vault.reward.ended": "Die kostenlosen Tage endeten am {{.Date}}",
+    "vault.reward.unavailable": "Die kostenlose Kopie ist gerade nicht verfügbar.",
+    "vault.reward.tooBig": "Dieser Torrent ist größer, als die kostenlose Kopie erlaubt.",
     "vault.private.warning": "Beim Speichern wird der ganze Torrent unter deinem Tracker-Konto heruntergeladen, und Webtor prüft die Hit-and-Run-Regeln deines Trackers nicht.",
     "vault.removeConfirm": "Bist du sicher, dass du deine Zusage für diesen Torrent entfernen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
     "vault.bulkRemoveConfirm": "Ausgewählte Zusagen entfernen? Ihre Vault-Punkte gehen zurück auf dein Guthaben, und Torrents ohne ausreichende Zusagen können aus dem Vault entfernt werden. Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -783,6 +799,17 @@
         "one": "Speichere den Torrent in Vault, dann musst du hier nicht warten: Vault versucht es {{.Count}} Tag lang, und wir sagen dir Bescheid, sobald er geladen ist.",
         "other": "Speichere den Torrent in Vault, dann musst du hier nicht warten: Vault versucht es {{.Count}} Tage lang, und wir sagen dir Bescheid, sobald er geladen ist."
     },
+    "action.noPeers.wait.free": {
+        "one": "Du musst hier nicht warten. Vault versucht es bis zu {{.Count}} Tag lang, und sobald der Torrent geladen ist, bekommst du eine E-Mail.",
+        "other": "Du musst hier nicht warten. Vault versucht es bis zu {{.Count}} Tage lang, und sobald der Torrent geladen ist, bekommst du eine E-Mail."
+    },
+    "action.noPeers.wait.freeSignIn": "Anmelden und kostenlos speichern",
+    "action.noPeers.wait.freeNote": {
+        "one": "{{.Count}} Tag gespeichert · bis {{.GB}} GB · ohne Karte",
+        "other": "{{.Count}} Tage gespeichert · bis {{.GB}} GB · ohne Karte"
+    },
+    "action.noPeers.wait.kept": "Vault versucht bereits, diesen Torrent zu laden. Sobald es klappt, bekommst du eine E-Mail.",
+    "action.noPeers.wait.ready": "Die Kopie ist schon im Vault. Versuch es noch einmal: Es kann bis zu einer Stunde dauern, bis sie sich öffnet.",
     "action.noPeers.gotIt": "Verstanden",
     "action.noPeers.slowTitle": "Peers sind da, aber der Download kriecht",
     "action.noPeers.slowBody": "Das Tempo bestimmt hier der Schwarm, nicht dein Tarif: die wenigen Peers online liefern zu langsam, um die Wiedergabe zu starten.",
@@ -2547,6 +2574,7 @@
     "email.vaulted.rewardUntil": "Deine kostenlose Kopie wird bis {{.Date}} aufbewahrt.",
     "email.expiring.subject": "Deine Ressourcen verschwinden in {{.Days}} Tagen!",
     "email.expiring.heading": "Deine Ressourcen verschwinden in {{.Days}} Tagen:",
+    "email.expiring.reward": "Die kostenlosen Vault-Tage für „{{.Name}}“ sind vorbei. Mit {{.Tier}} kannst du die Kopie behalten.",
     "email.transfer_timeout.subject": "Wir konnten deine Ressource {{.Name}} nicht übertragen",
     "email.transfer_timeout.heading": "Wir konnten deine Ressource {{.Name}} nicht innerhalb von {{.Timeout}} in den Vault übertragen.",
     "email.transfer_timeout.no_seeders": "Es gab keine Seeder, von denen die Daten heruntergeladen werden konnten.",
@@ -2863,6 +2891,7 @@
     "nextStep.where.bye": "Alles klar, viel Spaß beim Schauen!",
     "nextStep.videoEnd.text": "Es bleibt in deiner Bibliothek: leicht wiederzufinden und noch einmal anzusehen.",
     "nextStep.videoEnd.replay": "Nochmal ansehen",
+    "reward.strip.vault": "Deine kostenlosen Vault-Tage sind vorbei. Die Kopie von „{{.Name}}“ wird noch bis {{.Date}} aufbewahrt.",
     "reward.end.keep": "Kopie behalten — {{.Tier}} kostenlos",
     "reward.end.keepPaid": "Kopie behalten — {{.Tier}}",
     "reward.end.price": "${{.Amount}}/Monat, jederzeit bei Patreon kündbar",

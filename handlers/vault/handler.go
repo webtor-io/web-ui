@@ -9,15 +9,17 @@ import (
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
 type Handler struct {
-	vault *vault.Vault
-	pg    *cs.PG
-	tb    *template.BuilderWithLayout[*web.Context]
+	vault   *vault.Vault
+	pg      *cs.PG
+	tb      *template.BuilderWithLayout[*web.Context]
+	rewards *reward.Service
 }
 
 type PledgeDisplay struct {
@@ -31,6 +33,10 @@ type PledgeDisplay struct {
 	CreatedAt    string
 	ExpiresIn    time.Duration // time until resource is removed (for unfunded pledges)
 	ShowProgress bool          // funded but not yet vaulted — wire up live progress SSE
+	// Reward: the pledge is the account's free copy, nil otherwise. Said on
+	// the page of a free account alone (IsFree): on a plan it is a pledge like
+	// any other.
+	Reward *reward.Status
 }
 
 type PledgeListData struct {
@@ -42,10 +48,11 @@ type PledgeListData struct {
 	IsFree                bool
 }
 
-func RegisterHandler(r *gin.Engine, v *vault.Vault, tm *template.Manager[*web.Context], pg *cs.PG) {
+func RegisterHandler(r *gin.Engine, v *vault.Vault, tm *template.Manager[*web.Context], pg *cs.PG, rw *reward.Service) {
 	h := &Handler{
-		vault: v,
-		pg:    pg,
+		vault:   v,
+		pg:      pg,
+		rewards: rw,
 		tb: tm.MustRegisterViews("vault/*").
 			WithLayout("main"),
 	}

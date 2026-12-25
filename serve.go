@@ -241,6 +241,7 @@ func serve(c *cli.Context) error {
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
 		WithHelper(reward.NewHelper(rewards)).
+		WithHelper(vault.NewHelper(c, pg, offers)).
 		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
@@ -545,7 +546,7 @@ func serve(c *cli.Context) error {
 	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
 	gifts.SetVault(v)
 
-	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v)
+	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v, rewards)
 
 	// Setting JobHandler
 	wj.RegisterHandler(r, queues)
@@ -580,7 +581,7 @@ func serve(c *cli.Context) error {
 
 	// Setting VaultHandler
 	if v != nil {
-		vh.RegisterHandler(r, v, tm, pg)
+		vh.RegisterHandler(r, v, tm, pg, rewards)
 	}
 
 	// Setting the /trial short link (the Stremio paywall clip's QR code).
@@ -597,7 +598,7 @@ func serve(c *cli.Context) error {
 	links := sess.NewResourceLinks(c)
 
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches)
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches, rewards)
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {

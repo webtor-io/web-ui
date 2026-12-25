@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,9 +18,11 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/donate"
+	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/notification"
@@ -67,6 +70,8 @@ func configureNotificationSend(c *cli.Command) {
 	// catalog, the Patreon toggle for the trial's checkout.
 	c.Flags = payments.RegisterFlags(c.Flags)
 	c.Flags = donate.RegisterFlags(c.Flags)
+	// The Patreon OAuth client: whether a letter can offer to link Patreon.
+	c.Flags = auth.RegisterFlags(c.Flags)
 }
 
 func sendExpiringNotifications(c *cli.Context) error {
@@ -93,8 +98,23 @@ func sendExpiringNotifications(c *cli.Context) error {
 
 	expirePeriod := c.Duration(vService.VaultResourceExpirePeriodFlag)
 
+	// For the letters that offer the promo plan, once for the run.
+	claimsCl := claims.NewClient(c)
+	defer claimsCl.Close()
+	claimsSvc := claims.New(c, claimsCl, pg)
+	// As serve.go: a nil *payments.Client in the interface would not be nil.
+	var src offer.Source
+	if pc := payments.New(c); pc != nil {
+		src = pc
+	}
+	offers := offer.New(src, donate.Checkout(c))
+	if !offers.Refresh(ctx) {
+		log.Info("letters: no catalog (USE_PAYMENTS, webhook), they go without the speed and the trial")
+	}
+	ends := newRewardEndDeps(c, pg, claimsSvc, offers.Promo())
+
 	for _, days := range []int{7, 3, 1} {
-		err := sendExpiringNotificationsByDays(ctx, db, expirePeriod, ns, days)
+		err := sendExpiringNotificationsByDays(ctx, db, expirePeriod, ns, days, ends)
 		if err != nil {
 			log.WithError(err).WithField("days", days).Error("failed to send expiring notifications")
 		}
@@ -106,7 +126,7 @@ func sendExpiringNotifications(c *cli.Context) error {
 		log.WithField("sent", sent).Info("owed winback letters sent")
 	}
 
-	sendPassEndings(ctx, c, pg, db, ns, expirePeriod)
+	sendPassEndings(ctx, c, db, ns, expirePeriod, claimsSvc, offers)
 
 	// Pruning runs after the sending work above, not before: pruning first
 	// could delete rows this run still needed (e.g. for the mailed-recently
@@ -146,7 +166,7 @@ func expiringRecipients(pledges []vault.Pledge) map[string]string {
 	return userEmails
 }
 
-func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePeriod time.Duration, ns *notification.Service, days int) error {
+func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePeriod time.Duration, ns *notification.Service, days int, ends rewardEndDeps) error {
 	log.WithField("days", days).Info("processing expiring notifications")
 
 	startTime := time.Now().Add(time.Duration(days-1) * 24 * time.Hour)
@@ -226,13 +246,61 @@ func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePerio
 				log.WithError(perr).WithField("user_id", userID).Error("invalid user id for notification")
 				continue
 			}
-			err = ns.SendExpiring(email, uid, days, expiring)
+			end, rerr := rewardEndOffer(ctx, db, uid, expiring, expirePeriod, ends)
+			if rerr != nil {
+				log.WithError(rerr).WithField("user_id", userID).Warn("expiring letter: the free copy's end was not read, the letter goes without the offer")
+			}
+			err = ns.SendExpiring(email, uid, days, expiring, end)
 			if err != nil {
 				log.WithError(err).WithField("email", email).Error("failed to send expiring notification")
 			}
 		}
 	}
 	return nil
+}
+
+// fetchClaims asks past both caches: the letters go by today's claims.
+func fetchClaims(s *claims.Claims) func(u *models.User) (*claims.Data, error) {
+	return func(u *models.User) (*claims.Data, error) {
+		return s.Fetch(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
+	}
+}
+
+// rewardEndDeps is what the expiring letter offers the promo plan by, the same
+// for the whole run. The zero value offers nothing.
+type rewardEndDeps struct {
+	promo       *offer.Offer
+	linkPatreon bool
+	claims      func(u *models.User) (*claims.Data, error)
+}
+
+// newRewardEndDeps: without a provider Fetch answers made-up free claims, so
+// there is nothing to offer by.
+func newRewardEndDeps(c *cli.Context, pg *cs.PG, claimsSvc *claims.Claims, promo *offer.Offer) rewardEndDeps {
+	if !claimsSvc.HasProvider() {
+		return rewardEndDeps{}
+	}
+	return rewardEndDeps{promo: promo, linkPatreon: patreonlink.Enabled(c, pg, claimsSvc), claims: fetchClaims(claimsSvc)}
+}
+
+// rewardEndOffer is the expiring letter's block for the user's free Vault copy,
+// nil unless that copy is among expiring, its free days are over, the promo
+// plan's trial would keep it, and the user pays for no plan now. The claims are
+// read last, for those few.
+func rewardEndOffer(ctx context.Context, db *pg.DB, userID uuid.UUID, expiring []vault.Resource, expirePeriod time.Duration, d rewardEndDeps) (*notification.RewardEndOffer, error) {
+	end, err := vService.LoadRewardEnd(ctx, db, userID, d.promo, expirePeriod, time.Now())
+	if err != nil || end == nil || !slices.ContainsFunc(expiring, func(r vault.Resource) bool { return r.ResourceID == end.ResourceID }) {
+		return nil, err
+	}
+	u, err := models.GetUserByID(ctx, db, userID)
+	if err != nil || u == nil {
+		return nil, err
+	}
+	cl, err := d.claims(u)
+	if err != nil || claims.Paid(cl) {
+		return nil, err
+	}
+	return &notification.RewardEndOffer{Name: end.Name, Promo: d.promo, Former: claims.HadTrial(cl), LinkPatreon: d.linkPatreon}, nil
 }
 
 // passEndingLead: a gift ending within this much of a run gets its letter.
@@ -313,27 +381,15 @@ func runPassEndings(ctx context.Context, now time.Time, d passEndingDeps) (int, 
 // Vault are optional: without the catalog the letters go without the speed
 // and the trial, without Vault without its line. FRIENDS_PASS does not gate
 // it: with giving turned off, the gifts already given still end.
-func sendPassEndings(ctx context.Context, c *cli.Context, pgc *cs.PG, db *pg.DB, ns *notification.Service, expirePeriod time.Duration) {
+func sendPassEndings(ctx context.Context, c *cli.Context, db *pg.DB, ns *notification.Service, expirePeriod time.Duration, claimsSvc *claims.Claims, offers *offer.Service) {
 	passCl := payments.NewPass(c)
 	if passCl == nil {
 		log.Info("pass-ending letters: webhook pass client is not configured (WEBHOOK_SERVICE_HOST)")
 		return
 	}
-	claimsCl := claims.NewClient(c)
-	defer claimsCl.Close()
-	claimsSvc := claims.New(c, claimsCl, pgc)
 	if !claimsSvc.HasProvider() {
 		log.Info("pass-ending letters: claims provider is not configured (CLAIMS_PROVIDER_SERVICE_HOST)")
 		return
-	}
-	// As serve.go: a nil *payments.Client in the interface would not be nil.
-	var src offer.Source
-	if pc := payments.New(c); pc != nil {
-		src = pc
-	}
-	offers := offer.New(src, donate.Checkout(c))
-	if !offers.Refresh(ctx) {
-		log.Info("pass-ending letters: no catalog (USE_PAYMENTS, webhook), the letters go without the speed and the trial")
 	}
 	saved := func(context.Context, uuid.UUID) (*vService.VaultSaved, error) { return nil, nil }
 	if vService.Configured(c) {
@@ -346,10 +402,7 @@ func sendPassEndings(ctx context.Context, c *cli.Context, pgc *cs.PG, db *pg.DB,
 		user: func(ctx context.Context, id uuid.UUID) (*models.User, error) {
 			return models.GetUserByID(ctx, db, id)
 		},
-		// Fetch, past both caches: the letter goes by today's claims.
-		claims: func(u *models.User) (*claims.Data, error) {
-			return claimsSvc.Fetch(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
-		},
+		claims: fetchClaims(claimsSvc),
 		saved:  saved,
 		send:   ns.SendPassEnding,
 		letter: notification.PassEndingLetter{FreeRateMbps: offers.FreeRateMbps(), Promo: offers.Promo()},

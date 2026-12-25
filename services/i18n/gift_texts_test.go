@@ -81,6 +81,21 @@ func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 	}
 }
 
+// Czech "s" turns into "se" before some words, and the plan's name is not known
+// in advance ("s Silver" is wrong), so a noun stands between them. The rewards'
+// texts say "ty", as most of the site does.
+func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
+	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|ete|jte)(\P{L}|$)`)
+	for k, v := range localeFiles(t)["cs"] {
+		if bare.MatchString(v) {
+			t.Errorf("%s: %q", k, v)
+		}
+		if (strings.HasPrefix(k, "reward.") || strings.HasPrefix(k, "vault.reward.")) && formal.MatchString(v) {
+			t.Errorf("%s: %q, want the informal address", k, v)
+		}
+	}
+}
+
 // isGiftText: the keys under the rules above — Friends Pass on the site and
 // the letter before a gift ends, and the rewards.
 func isGiftText(k string) bool {

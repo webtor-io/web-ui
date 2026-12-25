@@ -6,10 +6,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/torrent-store/links"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 type VaultPledgeAddForm struct {
@@ -35,6 +41,16 @@ type VaultPledgeAddForm struct {
 	// button.
 	UploadEmpty      bool
 	UploadIncomplete bool
+	// Reward is the account's Vault reward: to be taken here (available), or
+	// the one this resource was taken with; nil otherwise (vault.RewardOffer).
+	Reward *reward.Status
+	// RewardSurface is where the form was opened, sent on with the start.
+	RewardSurface string
+	// RewardRefused is why a free copy promised elsewhere is not offered here,
+	// a locale key; "" when none was promised.
+	RewardRefused string
+	// KeepDays is how long the copy stays once its free days are over.
+	KeepDays int
 }
 
 // Link: the pledge is a link's, whose modal says what its Vault copy is
@@ -134,7 +150,38 @@ func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, priva
 		}
 	}
 
+	s.addReward(ctx, vaultForm, args.User, claims.GetFromContext(c), c.Query("surface"), pledge, resource)
 	return vaultForm, nil
+}
+
+// addReward puts the account's Vault reward on the form: offered, already
+// taken here, or, when the link that opened the form promised it, refused.
+func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.User, d *claims.Data, surface string, own *vaultModels.Pledge, r *vaultModels.Resource) {
+	const day = 24 * time.Hour
+	f.KeepDays = int((s.vault.GetExpirePeriod() + day - 1) / day)
+	f.RewardSurface = "modal"
+	if surface != "" {
+		f.RewardSurface = reward.SurfaceOf(surface)
+	}
+	st, err := s.rewards.Status(ctx, u, d, reward.KindVault)
+	if err != nil {
+		log.WithError(err).Warn("failed to read the vault reward")
+	}
+	// Only an offer of the free copy writes no-peers. The arm is a browser's,
+	// and such a link may be opened in another one: the promise holds there
+	// too.
+	arm, promised := nextstep.FromContext(ctx).Arm, f.RewardSurface == "no-peers"
+	if promised {
+		arm = nextstep.ArmTreatment
+	}
+	f.Reward = vault.RewardOffer(st, f.ResourceID, own, r, f.Required, arm)
+	if f.Reward != nil || !promised || claims.Paid(d) {
+		return
+	}
+	f.RewardRefused = "vault.reward.unavailable"
+	if st != nil && st.State == reward.StateAvailable && f.Required > float64(st.MaxGB) {
+		f.RewardRefused = "vault.reward.tooBig"
+	}
 }
 
 func (s *Handler) prepareVaultButton(ctx context.Context, args *GetArgs) (*VaultButton, error) {

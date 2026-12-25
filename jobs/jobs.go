@@ -10,13 +10,13 @@ import (
 	"github.com/urfave/cli"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/thumbnail"
@@ -98,9 +98,11 @@ type Jobs struct {
 	// poster makes a resource's picture (thumbnail.Service.Generate): a
 	// link's load waits for it (waitPoster). nil without the thumbnail service.
 	poster func(context.Context, *api.Claims, string) (*models.Thumbnail, error)
-	// vaultRead is vault.Vault.GetResource, the action key's Vault read
-	// (vaultKey). nil without Vault.
-	vaultRead func(context.Context, string) (*vaultModels.Resource, error)
+	// vault is what the action key (vaultKey) and the no-seeders card's free
+	// copy (freeCopy) read of the Vault, nil without one; rewards is what the
+	// latter reads of the account's reward.
+	vault   vaultReads
+	rewards rewardReads
 	// secret is SESSION_SECRET: a link's redirect carries the own add signed
 	// with it (session.SignOwnAdd).
 	secret string
@@ -144,7 +146,7 @@ func (s *Jobs) errorFormatter(c *web.Context) job.ErrorFormatter {
 	}
 }
 
-func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer, v *vault.Vault) *Jobs {
+func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer, v *vault.Vault, rw *reward.Service) *Jobs {
 	s := &Jobs{
 		q: q,
 		// Jobs render their own cards (load/errors/*): views are registered
@@ -170,14 +172,16 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
+		rewards:   rw,
 		secret:    c.String(common.SessionSecretFlag),
 		uploadsOn: uploads.Enabled(c),
 	}
 	if thumb.Enabled() {
 		s.poster = thumb.Generate
 	}
+	// A nil *vault.Vault in the interface would not be nil.
 	if v != nil {
-		s.vaultRead = v.GetResource
+		s.vault = v
 	}
 	return s
 }

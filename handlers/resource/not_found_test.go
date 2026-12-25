@@ -35,6 +35,7 @@ import (
 	"github.com/webtor-io/web-ui/services/job"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/onboarding"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -196,7 +197,7 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	tm := template.NewManager[*web.Context](re)
 	apiSvc := api.New(c, restAPI.Client())
 	queues := job.NewQueues(&job.NilStorage{})
-	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil, nil)
+	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil, nil, nil)
 	// Whether any load job was ever queued on this router.
 	r.GET("/test/loads", func(c *gin.Context) {
 		_, ok := queues.Get("load")
@@ -218,7 +219,7 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 		c.String(http.StatusOK, loc)
 	})
 	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil,
-		onboarding.New(pg, false, nil), &nextstep.Switches{Download: c.Bool("next-step-download"), VideoEnd: c.Bool("next-step-video-end")})
+		onboarding.New(pg, false, nil), &nextstep.Switches{Download: c.Bool("next-step-download"), VideoEnd: c.Bool("next-step-video-end")}, reward.New(c, pg, nil, v != nil))
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

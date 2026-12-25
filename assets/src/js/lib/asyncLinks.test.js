@@ -10,6 +10,7 @@
 // location.href, a full load, unless the link navigates itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
 const ID = '0123456789abcdef0123456789abcdef01234567';
@@ -21,13 +22,13 @@ globalThis.__SUPPORTED_LOCALES__ = ['en']; // webpack's DefinePlugin, for lib/i1
 // page is a fresh document as layout.js leaves it: Umami's click tracker and
 // bindAsync over body, async requests answered with a main of #arrived.
 // jsdom does not navigate: a document load is reported on the virtual
-// console, which is what nav counts.
+// console, which is what nav counts. options are JSDOM's own.
 let pages = 0;
-async function page(body) {
+async function page(body, options = {}) {
     const vc = new VirtualConsole();
     const nav = { count: 0 };
     vc.on('jsdomError', (e) => { if (/navigation/.test(e.message)) nav.count++; });
-    const dom = new JSDOM(`<!doctype html><html lang="en"><body>${body}</body></html>`, { url: 'https://example.org/', virtualConsole: vc });
+    const dom = new JSDOM(`<!doctype html><html lang="en"><body>${body}</body></html>`, { url: 'https://example.org/', virtualConsole: vc, ...options });
     const w = dom.window;
     Object.defineProperty(w, 'crypto', { value: globalThis.crypto });
     w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -171,6 +172,34 @@ for (const [name, markup, href, event] of [
         });
     });
 }
+
+// views/action/errors/no_peers.html's free copy, as a signed-in viewer gets it,
+// in the download dialog: the click opens the Save to Vault window over the
+// page. A page rendered before its viewer signed in, in another tab, has no
+// such window: the browser follows the link then, to the page that opens it.
+const FREE_COPY = readFileSync(new URL('../../../../templates/views/action/errors/no_peers.html', import.meta.url), 'utf8')
+    .match(/<a [^\n]*data-async-target="#pledge-modal"[^\n]*<\/a>/)[0]
+    .replace(/{{ langPath .*?}}/, `/${ID}`)
+    .replace(/{{ t .*?}}/, 'Save a copy for free');
+
+test('no seeders: the free copy\'s button, with the window on the page and without', async (t) => {
+    const dialog = `<dialog open><div>${FREE_COPY}</div></dialog>`;
+    for (const [name, body, nav, asked] of [
+        ['with it', `${dialog}<div id="pledge-modal" data-async-layout="modal"></div>`, 0, 1],
+        ['without', dialog, 1, 0],
+    ]) {
+        await t.test(name, async () => {
+            const p = await page(MAIN(body), { runScripts: 'dangerously' }); // the link's own onclick
+            const a = p.doc.querySelector('dialog a');
+            assert.equal(a.getAttribute('href'), `/${ID}?pledge-form=true&surface=no-peers`);
+            await follow(p, a);
+            assert.equal(p.nav.count, nav, 'document loads');
+            assert.equal(p.asked.length, asked, 'windows asked for');
+            assert.equal(p.doc.querySelector('dialog').open, false, 'out of the dialog');
+            assert.equal(p.events('reward-offer-click'), 1, 'counted');
+        });
+    }
+});
 
 // A click the browser carries out itself -- a new tab or window (Cmd, Ctrl,
 // Shift, the middle button), a download (Alt, the attribute), another frame

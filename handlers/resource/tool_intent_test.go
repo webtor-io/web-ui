@@ -19,6 +19,7 @@ import (
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/offer"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -59,7 +60,9 @@ func intentFuncs(t *testing.T) template.FuncMap {
 	// Beside the point here, and the zero web.Helper has no asset map.
 	funcs["asset"] = func(string) template.HTML { return "" }
 	funcs["promoOffer"] = func() any { return nil }
+	funcs["displayTierName"] = offer.DisplayTierName
 	funcs["giftStrip"] = func(any) any { return nil }
+	funcs["rewardEndStrip"] = func(u, d any) any { return nil }
 	return funcs
 }
 
@@ -178,7 +181,7 @@ func TestProgressPageKeepsTheToolPage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "private/refusal", "upload/log", "gift/strips")
+	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "private/refusal", "upload/log", "gift/strips", "reward/strip")
 	j := &job.Job{ID: "j1", Queue: "load"}
 	render := func(instruction string) (title, main string) {
 		ctx := &w.Context{Lang: "en", Data: newPostData(j, &PostArgs{Instruction: instruction})}
