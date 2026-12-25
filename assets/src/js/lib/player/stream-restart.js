@@ -337,9 +337,10 @@ export function clearPurgeMarks(doc = document) {
 // One owner of what the viewer sees: while blocked() -- a guard of
 // passthrough.js has begun its own restart, or player-dead (dead-player.js)
 // has declared the player dead -- this does nothing at all: no restart, no
-// card. And `engaged` says this has taken the player over (a restart gone
-// out, a card up or waiting, a restart waiting for the grace popup), which
-// the others read the same way.
+// card. What was reported meanwhile waits for released(): the grace popup's
+// restart gives a living player back when it fails. And `engaged` says this
+// has taken the player over (a restart gone out, a card up or waiting, a
+// restart waiting for the grace popup), which the others read the same way.
 // The restart itself is `restart({ at, play })` (the player: the note, then
 // restartStream). One restart per player: once it goes, the rest is the
 // next page's.
@@ -365,8 +366,12 @@ export function createRecoveryPolicy({
     let asked = null;
     const place = () => asked || position();
 
-    const isBlocked = () => {
-        try { return !!blocked(); } catch (e) { return false; }
+    // What was reported while blocked, for released().
+    let missed = null;
+    const isBlocked = (report) => {
+        try { if (!blocked()) return false; } catch (e) { return false; }
+        if (report) missed = report;
+        return true;
     };
     const stopWaiting = () => {
         waiting = null;
@@ -385,7 +390,7 @@ export function createRecoveryPolicy({
     };
     const show = ({ reason, status, cause, via }) => {
         stopWaiting();
-        if (disposed || card || restarting || isBlocked()) return;
+        if (disposed || card || restarting || isBlocked(() => openCard(reason, status, cause, via))) return;
         // A link's card carries its class: the text is the class's.
         card = reason === 'link' ? { reason, status, cause } : { reason, status };
         try { stopLoad(); } catch (e) { /* already stopped */ }
@@ -433,7 +438,8 @@ export function createRecoveryPolicy({
         // card that is up already, which swallows the report itself.
         if (pos) asked = pos;
         if (card) return;
-        if (isBlocked() || leaving()) return;
+        // The place is not kept in the report: `asked` has it (as `pending`, below).
+        if (isBlocked(() => sessionGone(reason, status, null, via, loader)) || leaving()) return;
         const at = place();
         if (graceBlocks(at.at)) {
             // The place is not kept here: `asked` has it, and a seek of the
@@ -451,6 +457,16 @@ export function createRecoveryPolicy({
         }
         openCard('limit', status, reason, via);
     }
+    function giveUp(status, link = '') {
+        if (disposed || restarting) return;
+        if (isBlocked(() => giveUp(status, link)) || leaving()) return;
+        openCard(link ? 'link' : 'network', status, link || undefined);
+    }
+    function mediaGiveUp() {
+        if (disposed || restarting) return;
+        if (isBlocked(mediaGiveUp) || leaving()) return;
+        openCard('media', 0);
+    }
 
     return {
         sessionGone,
@@ -462,18 +478,16 @@ export function createRecoveryPolicy({
             card = null;
             openCard('network', 0);
         },
-        giveUp(status, link = '') {
-            if (disposed || restarting) return;
-            if (isBlocked() || leaving()) return;
-            openCard(link ? 'link' : 'network', status, link || undefined);
-        },
+        giveUp,
         // The old route gave a fatal media error up (media-recovery.js):
         // the same card, reason 'media' -- its button restarts the stream at
         // the viewer's place.
-        mediaGiveUp() {
-            if (disposed || restarting) return;
-            if (isBlocked() || leaving()) return;
-            openCard('media', 0);
+        mediaGiveUp,
+        // Whoever had the player has given it back alive (background-restart.js
+        // onFailed): the last report of that time is judged now -- hls.js has
+        // stopped and will not repeat it.
+        released() {
+            if (!disposed && missed) missed();
         },
         graceAnswered() {
             if (disposed || !pending) return;
@@ -495,6 +509,7 @@ export function createRecoveryPolicy({
         resumed() {
             if (disposed || restarting) return;
             asked = null;
+            missed = null;
             stopWaiting();
             if (!card) return;
             card = null;

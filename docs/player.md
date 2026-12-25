@@ -106,10 +106,17 @@ press is swallowed, Enter included), it does two things in turn:
    answered the popup meanwhile and paused. Its window is the whole film; refused (409), its own popup
    says that a subscription is needed.
 
-A failure of either shows the popup's line (`.film-failed`) and frees the button. No recovery card:
-the old player is alive, and `start`'s `onFailed` gives it back to its guards and to its own
-recovery. The same answer comes at once when another restart is already on its way. After Next
-nothing is started: that disposes of the file's restart.
+A failure of either shows the popup's line (`.film-failed`) and frees the button; a job that ends in a
+card of its own (an error, no peers, a slow swarm) is a failure too, as the visible start that shows such
+a card takes the player away. No recovery card: the old player is alive, and `start`'s `onFailed` gives it
+back to its guards and to its own recovery. What its stream reported meanwhile (the session gone, loading
+given up) is judged then (`createRecoveryPolicy` `released`): hls.js has stopped and says it once. The
+same answer comes at once when another restart is already on its way. After Next nothing is started: that
+disposes of the file's restart.
+
+A restart can come in the middle of a session seek: the seek past the window opens the popup while its
+POST is out. The place is then the seek's target, not the element's (`Player.jsx placeNow`), and the pause
+the seek makes is not the viewer's.
 
 **`.film-sign-in`, a guest's.** An ordinary link to the sign-in in this tab and back to this file with
 `#action=stream`; the script only leaves a note on the way. It is the restart's note

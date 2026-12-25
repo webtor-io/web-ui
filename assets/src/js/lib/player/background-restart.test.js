@@ -108,6 +108,18 @@ test('a start whose caller tells its failure: no card, and the player is its own
     assert.deepEqual([told, p.failures(), r.engaged, r.failed], [1, 1, true, true], 'the next start is an ordinary one');
 });
 
+// The job ended with a card or a question of its own. For a player that is gone the
+// page's visible start shows it; here that start would take away the playing film.
+test('a start whose caller tells its failure: a job that ends in a card is one too, and the film stays', async () => {
+    const p = page();
+    let told = 0;
+    const onFailed = () => told++;
+    await p.create({ fetchRender: async (f, opts) => { opts.onVisibleRequired(); return null; } }).start({ position: { play: true }, onFailed });
+    await p.create({ fetchRender: async () => new p.w.DOMParser().parseFromString('<p>a card</p>', 'text/html') }).start({ position: { play: true }, onFailed });
+    assert.deepEqual([told, p.visible.length, p.failures()], [2, 0, 0]);
+    assert.equal(p.video.isConnected, true);
+});
+
 test('a start on top of another one is told not to have been made, and leaves that one alone', async () => {
     const p = page();
     let answer;

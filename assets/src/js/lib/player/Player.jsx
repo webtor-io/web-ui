@@ -447,6 +447,11 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (sessionSeekingRef.current || graceHoldRef.current.isActive()) return false;
         return !!v.paused || (v.readyState || 0) < 3;
     };
+    // Where the viewer is in the film. While a session seek is out, that is where
+    // it goes: the element and the offset stay at the old place until its POST
+    // answers (seekPosRef, below: the timeline shows the target).
+    const placeNow = () => (sessionSeekingRef.current ? seekPosRef.current.currentTime
+        : ((videoRef.current && videoRef.current.currentTime) || 0) + seekOffsetRef.current);
     if (!recoverPolicyRef.current) {
         recoverPolicyRef.current = createRecoveryPolicy({
             storage: safeSessionStorage(),
@@ -483,7 +488,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             },
             position: () => {
                 const v = videoRef.current;
-                return { at: ((v && v.currentTime) || 0) + seekOffsetRef.current, play: !!v && !v.paused };
+                return { at: placeNow(), play: !!v && !v.paused };
             },
             restart: (pos) => recoverLate.current.restart(pos),
             stopLoad: () => {
@@ -1200,10 +1205,13 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             // disposed of the restart (goNext): nothing starts then.
             onStart: async () => {
                 if (!await startFilm({ resourceID, itemID })) { film.failed(); return; }
-                restartLate.current.start({
+                await restartLate.current.start({
                     position: { play: graceAnswerRef.current === hide || !videoEl.paused },
                     onFailed: film.failed,
                 });
+                // Failed: the player is its own again, with what its stream
+                // has reported meanwhile.
+                recoverPolicyRef.current.released();
             },
         });
         if (film && window.umami) window.umami.track('reward-offered', { kind: 'film', surface: 'grace' });
@@ -1733,7 +1741,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     const restartStateNow = () => {
         const video = videoRef.current;
         return {
-            at: (video?.currentTime || 0) + seekOffsetRef.current,
+            at: placeNow(),
             play: !video?.paused,
             settled: resumeReady && (resumeAnsweredRef.current || !(isVideo && resumePosition > 0)),
             grace: videoEl.dataset.graceCtaAnswered || '',
@@ -1767,7 +1775,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     restartLate.current.visible = visibleRestart;
     restartLate.current.start = (opts = {}) => {
         setRecoverCard(null);
-        backgroundRestartRef.current.start(opts);
+        return backgroundRestartRef.current.start(opts);
     };
     recoverLate.current.restart = (position) => restartLate.current.start({
         position,

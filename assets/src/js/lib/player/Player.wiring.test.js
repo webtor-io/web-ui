@@ -10452,9 +10452,10 @@ const cancel = () => {
 };
 // mountFilm: the player past the window, its popup up, over a page whose start
 // form and jobs answer: `film` POST /stream-video/film (a status, or a promise of
-// one), `start` the stream's own start; deliver() ends the job with a new player,
-// whose own popup is `html`.
-async function mountFilm(t, { film = 204, start = 200, action = FILM_BUTTON, at = 1205, prepare = null } = {}) {
+// one), `start` the stream's own start (as `film`), `seek` a promise the session
+// seek's POST waits for; say() is the job's next line, deliver() its end, a new
+// player whose own popup is `html`.
+async function mountFilm(t, { film = 204, start = 200, seek = null, action = FILM_BUTTON, at = 1205, prepare = null } = {}) {
     withHlsJs(t);
     cleanRestart();
     window.localStorage.removeItem(RESTART_NOTE_KEY);
@@ -10488,7 +10489,8 @@ async function mountFilm(t, { film = 204, start = 200, action = FILM_BUTTON, at 
         filmDialog(page, action);
         page.setResponse((url) => {
             if (url === '/stream-video/film') return Promise.resolve(film).then((status) => ({ status, headers: new dom.window.Headers() }));
-            if (String(url).endsWith('/stream-video')) return { ok: start === 200, status: start, text: async () => '<div data-async-progress-log="/job/film"></div>' };
+            if (String(url).endsWith('/stream-video')) return Promise.resolve(start).then((status) => ({ ok: status === 200, status, text: async () => '<div data-async-progress-log="/job/film"></div>' }));
+            if (seek && String(url).includes('/seek')) return seek;
             return { ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({ offset: 0 }) };
         });
         if (prepare) prepare(page);
@@ -10501,6 +10503,10 @@ async function mountFilm(t, { film = 204, start = 200, action = FILM_BUTTON, at 
         asked: () => p.calls.filter((c) => c.url === '/stream-video/film').map((c) => c.body),
         starts: () => p.calls.filter((c) => String(c.url).endsWith('/stream-video')).map((c) => c.body),
         line: () => document.querySelector('.film-failed'),
+        say: async (line) => {
+            streams.at(-1).onmessage({ data: JSON.stringify(line) });
+            await settle();
+        },
         deliver: async (html = '', sec = 2147483647) => {
             streams.at(-1).onmessage({ data: JSON.stringify({ level: 'rendertemplate', body: `<div><video class="player" controls autoplay data-resource-id="res" data-item-id="item" data-path="movie.mkv" data-duration="3600" data-grace-duration-sec="${sec}"></video>${html}</div>` }) });
             await settle();
@@ -10620,6 +10626,127 @@ test('film: not started, or the stream did not come back -- the line, no card, a
         await settle();
         assert.equal(f.starts().length, before + 1);
     });
+});
+
+// The job got as far as a card of its own (an error, no peers, a slow swarm). The
+// page's visible start, which shows such a card, would take the film away.
+test('film: the stream\'s job ends in a card -- the film that plays stays, and nothing is started again', async (t) => {
+    for (const level of ['error', 'custom']) for (const closed of [false, true]) await t.test(`${level}, the popup ${closed ? 'closed' : 'open'}`, async (t) => {
+        const f = await mountFilm(t);
+        const submits = recordSubmits();
+        t.after(submits.stop);
+        f.press();
+        await settle();
+        if (closed) click(document.querySelector('.grace-cta-continue'));
+        await settle();
+        await f.say({ level, body: '<p>a card</p>', message: 'failed' });
+        assert.equal(f.p.container.querySelector('video.player'), f.p.video);
+        assert.deepEqual(submits.got, []);
+        assert.equal(f.starts().length, 1);
+        assert.equal(graceCta().open, !closed);
+        assert.equal(f.p.video.paused, !closed);
+        assert.equal(document.querySelector('.film-start').classList.contains('btn-busy'), false);
+    });
+});
+
+// The session, or the network under it, went while the full-speed start was out,
+// and that start failed too: hls.js has said it once and will not again.
+test('film: the stream lost while it starts, and the start failed -- the player recovers by itself once the popup is answered', async (t) => {
+    const lost = {
+        'the session gone': [() => deadFragment(), 1, null],
+        'refused for good': [() => deadFragment(410, 'gone\n'), 0, 'network'],
+    };
+    for (const [name, [error, restarts, card]] of Object.entries(lost)) for (const early of [false, true]) await t.test(`${name}, answered ${early ? 'before' : 'after'} the start failed`, async (t) => {
+        let fail;
+        const f = await mountFilm(t, { start: new Promise((r) => { fail = r; }) });
+        const goOn = () => click(document.querySelector('.grace-cta-continue'));
+        f.press();
+        await settle();
+        window.hlsPlayer.trigger(Hls.Events.ERROR, error());
+        await settle();
+        if (early) goOn();
+        await settle();
+        assert.equal(f.starts().length, 1, 'one start at a time');
+        fail(503);
+        await settle();
+        if (!early) {
+            assert.equal(f.starts().length, 1, 'the popup first');
+            assert.ok(graceCta().open);
+            goOn();
+        }
+        await settle();
+        f.p.video.dispatchEvent(new dom.window.Event('waiting'));
+        await settle();
+        assert.equal(f.starts().length, 1 + restarts);
+        const shown = f.p.events.filter((e) => e.name === 'player-recover-card-shown').map((e) => e.data.reason);
+        // The restart finds the same 503 here: the card is then its own.
+        assert.deepEqual(shown, [card || 'network']);
+    });
+});
+
+test('film: the stream lost while it starts, and the new player came -- nothing else is started', async (t) => {
+    const f = await mountFilm(t);
+    f.press();
+    await settle();
+    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, 1205);
+    assert.equal(f.starts().length, 1);
+});
+
+// The seek past the window puts the popup up at once, and its POST can be out for
+// seconds: the element still stands at the old place then.
+test('film: pressed while the seek that brought the popup is out -- the new player stands where the seek goes', async (t) => {
+    const f = await mountFilm(t, { at: 1195, seek: new Promise(() => {}) });
+    keydown('ArrowRight');
+    await settle();
+    assert.ok(graceCta().open, 'fixture: the popup is up');
+    assert.equal(seekPosts(f.p).length, 1);
+    assert.equal(f.p.video.currentTime, 1195, 'fixture: the element has not moved');
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    assert.ok(to >= 1200, `fixture: past the window, ${to}`);
+    f.press();
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to);
+    assert.deepEqual(f.played, [next]);
+});
+
+test('film: closed, then sought while it starts -- the new player stands where the seek goes, and plays', async (t) => {
+    const f = await mountFilm(t, { seek: new Promise(() => {}) });
+    f.press();
+    await settle();
+    cancel();
+    await settle();
+    keydown('ArrowRight');
+    await settle();
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    assert.ok(to > 1205);
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to);
+    assert.deepEqual(f.played, [next]);
+});
+
+// The player's own recovery reads the place the same way: the playlist can say
+// that the session is gone before the seek's POST does.
+test('a session found gone while a seek is out: the restart stands where the seek goes', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { action: NEED_PLAN, at: 600, seek: new Promise((r) => { answer = r; }) });
+    keydown('ArrowRight');
+    await settle();
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+    await settle();
+    assert.equal(f.starts().length, 1);
+    // The seek goes through after all, and the viewer watches on from there.
+    answer({ ok: true, status: 200, json: async () => ({ offset: to }) });
+    await settle();
+    f.p.video.currentTime = 5;
+    f.p.video.dispatchEvent(new dom.window.Event('playing'));
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to + 5);
 });
 
 test('film: the popup closed while it starts -- the film plays, and the new player stands where it is by then', async (t) => {

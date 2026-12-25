@@ -644,6 +644,48 @@ test('policy: a restart that waited for the grace popup goes to the seek\'s targ
 
 // ---- one owner of what the viewer sees ---------------------------------------
 
+// The other restart may give the player back (the grace popup's full speed over a
+// living film, background-restart.js onFailed): what was reported meanwhile is
+// this one's again then, and hls.js will not report it twice.
+test('policy: reported while blocked, and the player given back -> judged then, once', () => {
+    const reports = {
+        'the session gone': [(p) => p.sessionGone('404', 404), 1, 0],
+        'gave up': [(p) => p.giveUp(500), 0, 1],
+        'a media error': [(p) => p.mediaGiveUp(), 0, 1],
+    };
+    for (const [name, [report, restarts, cards]] of Object.entries(reports)) {
+        const block = { on: true };
+        const x = policy({ storage: page().sessionStorage, block });
+        report(x.p);
+        x.p.released();
+        assert.deepEqual([x.restarts.length, x.cards.length], [0, 0], `${name}: still blocked`);
+        block.on = false;
+        x.p.released();
+        x.p.released();
+        assert.deepEqual([x.restarts.length, x.cards.length], [restarts, cards], name);
+    }
+    // The film loads again after all: nothing is left of the report.
+    const block = { on: true };
+    const x = policy({ storage: page().sessionStorage, block });
+    x.p.giveUp(500);
+    x.p.resumed();
+    block.on = false;
+    x.p.released();
+    assert.deepEqual([x.restarts, x.cards], [[], []]);
+});
+
+test('policy: a card waiting for the buffer that runs out while blocked comes once the player is given back', () => {
+    const block = { on: false }, el = { buffered: true };
+    const x = policy({ storage: page().sessionStorage, block, el });
+    x.p.giveUp(500);
+    block.on = true;
+    x.starve();
+    assert.deepEqual(x.cards, []);
+    block.on = false;
+    x.p.released();
+    assert.deepEqual(x.cards, [{ reason: 'network', status: 500 }]);
+});
+
 test('policy: blocked (a guard\'s restart, player-dead\'s verdict) -> no restart, no card', () => {
     const storage = page().sessionStorage;
     const block = { on: true };
