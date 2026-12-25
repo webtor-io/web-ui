@@ -42,7 +42,8 @@ type VaultPledgeAddForm struct {
 	UploadEmpty      bool
 	UploadIncomplete bool
 	// Reward is the account's Vault reward: to be taken here (available), or
-	// the one this resource was taken with; nil otherwise (vault.RewardOffer).
+	// the one this resource was taken with, on its way or in; nil otherwise
+	// (vault.RewardReason).
 	Reward *reward.Status
 	// RewardSurface is where the form was opened, sent on with the start.
 	RewardSurface string
@@ -174,13 +175,14 @@ func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.
 	if promised {
 		arm = nextstep.ArmTreatment
 	}
-	f.Reward = vault.RewardOffer(st, f.ResourceID, own, r, f.Required, arm)
-	if f.Reward != nil || !promised || claims.Paid(d) {
-		return
-	}
-	f.RewardRefused = "vault.reward.unavailable"
-	if st != nil && st.State == reward.StateAvailable && f.Required > float64(st.MaxGB) {
+	switch reason := vault.RewardReason(st, f.ResourceID, own, r, f.Required, arm); {
+	case reason == vault.ReasonTry, reason == vault.ReasonOwn:
+		f.Reward = st
+	case !promised, claims.Paid(d):
+	case reason == vault.ReasonTooBig:
 		f.RewardRefused = "vault.reward.tooBig"
+	default:
+		f.RewardRefused = "vault.reward.unavailable"
 	}
 }
 

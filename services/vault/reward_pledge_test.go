@@ -958,16 +958,19 @@ func TestRewardTorrent(t *testing.T) {
 	}
 }
 
-// What a page shows of the account's reward on a torrent.
-func TestRewardOffer(t *testing.T) {
+// Why a page offers what it does, first answer first.
+func TestRewardReason(t *testing.T) {
 	const id = publicHash
 	const link = "a71016d62482fedcba9876543210fedcba987654"
-	on := func(state reward.State) *reward.Status {
-		return &reward.Status{State: state, MaxGB: 20, Reward: &models.Reward{}}
+	const byte1 = 1. / (1 << 30)
+	st := func(state reward.State) *reward.Status {
+		return &reward.Status{State: state, Resources: 1, MaxGB: 20}
 	}
-	available := &reward.Status{State: reward.StateAvailable, MaxGB: 20}
+	available := st(reward.StateAvailable)
 	mine := &vaultModels.Pledge{}
-	copied := &vaultModels.Resource{Funded: true, Vaulted: true}
+	copied, coming := &vaultModels.Resource{Funded: true, Vaulted: true}, &vaultModels.Resource{Funded: true}
+	noTerms, noLimit := st(reward.StateUsed), st(reward.StateAvailable)
+	noTerms.Resources, noLimit.MaxGB = 0, 0
 	const treatment, control = nextstep.ArmTreatment, nextstep.ArmControl
 	for _, c := range []struct {
 		name string
@@ -976,37 +979,47 @@ func TestRewardOffer(t *testing.T) {
 		own  *vaultModels.Pledge
 		r    *vaultModels.Resource
 		vp   float64
-		arm  string
-		show bool
+		want Reason
 	}{
-		{"nothing in the Vault", available, id, nil, nil, 1, treatment, true},
-		{"the largest size", available, id, nil, nil, 20, treatment, true},
-		{"larger", available, id, nil, nil, 20 + 1./(1<<30), treatment, false},
-		{"unknown size", available, id, nil, nil, 0, treatment, false},
-		{"somebody's transfer", available, id, nil, &vaultModels.Resource{Funded: true}, 1, treatment, true},
-		{"a finished copy", available, id, nil, copied, 1, treatment, false},
-		{"a pledge of one's own", available, id, mine, nil, 1, treatment, false},
-		{"an upload", available, uploadHash, nil, nil, 1, treatment, false},
-		{"a link", available, link, nil, nil, 1, treatment, false},
-		{"control", available, id, nil, nil, 1, control, false},
-		{"not offered", &reward.Status{State: reward.StateNone, MaxGB: 20}, id, nil, nil, 1, treatment, false},
-		{"no status", nil, id, nil, nil, 1, treatment, false},
-		{"pending here", on(reward.StatePending), id, mine, &vaultModels.Resource{Funded: true}, 1, treatment, true},
-		{"running here", on(reward.StateActive), id, mine, copied, 1, treatment, true},
-		{"running here, control", on(reward.StateActive), id, mine, copied, 1, control, true},
-		{"over here", on(reward.StateUsed), id, mine, copied, 1, treatment, true},
-		{"pending here, its pledge gone", on(reward.StatePending), id, nil, &vaultModels.Resource{}, 1, treatment, false},
-		{"running here, its pledge gone", on(reward.StateActive), id, nil, copied, 1, treatment, false},
-		{"over here, its pledge gone", on(reward.StateUsed), id, nil, nil, 1, treatment, false},
-		{"no tries left", &reward.Status{State: reward.StateUsed, MaxGB: 20}, id, mine, copied, 1, treatment, false},
-		{"had here, on a paid plan now", on(reward.StateNone), id, mine, copied, 1, treatment, false},
+		{"nothing in the Vault", available, id, nil, nil, 1, ReasonTry},
+		{"the largest size", available, id, nil, nil, 20, ReasonTry},
+		{"a byte larger", available, id, nil, nil, 20 + byte1, ReasonTooBig},
+		{"unknown size", available, id, nil, nil, 0, ReasonPlan},
+		{"no size in the terms", noLimit, id, nil, nil, 1, ReasonPlan},
+		{"somebody's transfer", available, id, nil, coming, 1, ReasonTry},
+		{"a finished copy", available, id, nil, copied, 1, ReasonPlan},
+		{"a finished copy, too big", available, id, nil, copied, 21, ReasonTooBig},
+		{"a pledge of one's own, a former member", available, id, mine, nil, 1, ReasonPlan},
+		{"a pledge of one's own, too big", available, id, mine, nil, 21, ReasonPlan},
+		{"an upload", available, uploadHash, nil, nil, 1, ReasonPlan},
+		{"a link", available, link, nil, nil, 1, ReasonPlan},
+		{"REWARDS is off", st(reward.StateNone), id, nil, nil, 1, ReasonPlan},
+		{"the terms are gone", noTerms, id, nil, nil, 1, ReasonPlan},
+		{"not read", nil, id, nil, nil, 1, ReasonPlan},
+
+		{"pending here", st(reward.StatePending), id, mine, coming, 1, ReasonOwn},
+		{"running here", st(reward.StateActive), id, mine, copied, 1, ReasonOwn},
+		{"running here, too big for the terms of today", st(reward.StateActive), id, mine, copied, 21, ReasonOwn},
+		{"over here, not deleted yet", st(reward.StateUsed), id, mine, copied, 1, ReasonUsed},
+		{"pending here, its pledge gone", st(reward.StatePending), id, nil, &vaultModels.Resource{}, 1, ReasonUsed},
+		{"running here, its pledge gone", st(reward.StateActive), id, nil, copied, 1, ReasonUsed},
+		{"on another torrent, or over", st(reward.StateUsed), id, nil, nil, 1, ReasonUsed},
+		{"on another torrent, this one too big", st(reward.StateUsed), id, nil, nil, 21, ReasonUsed},
+
+		{"no torrent in particular", available, "", nil, nil, 0, ReasonTry},
+		{"no torrent in particular, spent", st(reward.StateUsed), "", nil, nil, 0, ReasonUsed},
+		{"no torrent in particular, no size in the terms", noLimit, "", nil, nil, 0, ReasonPlan},
 	} {
-		want := c.st
-		if !c.show {
-			want = nil
+		if got := RewardReason(c.st, c.id, c.own, c.r, c.vp, treatment); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
-		if got := RewardOffer(c.st, c.id, c.own, c.r, c.vp, c.arm); got != want {
-			t.Errorf("%s: %+v, want %+v", c.name, got, want)
+		// Only a trial that is on is said to the control group.
+		want := c.want
+		if want != ReasonOwn {
+			want = ""
+		}
+		if got := RewardReason(c.st, c.id, c.own, c.r, c.vp, control); got != want {
+			t.Errorf("%s, control: %q, want %q", c.name, got, want)
 		}
 	}
 }

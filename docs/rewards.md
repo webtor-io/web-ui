@@ -156,13 +156,23 @@ An ordinary row of `vault.pledge` with `amount` = `required_vp`; nothing on it
 says "reward": the pledge is the reward's when `reward` has a `vault` row of that
 user with that `resource_id`.
 
-**Where it can be taken.** One rule for every page, `vault.RewardOffer`: the
-treatment arm, a torrent (`RewardTorrent`: no home-hosted file, no link), no
-pledge of the viewer's on it, no finished copy, a known size of at most `MaxGB`
-GiB (`RewardFits`). Somebody else's unfinished transfer does not matter. On the
-reward's own torrent both arms get its state, but only over the viewer's pledge:
-without one the reward is spent and nothing is kept. An account on a paid plan gets
-nothing. The pledge checks the copy and the size again under the resource's lock
+**Where it can be taken.** One rule for every page, `vault.RewardReason`. It answers
+what a page has to say to this account about this torrent, the first that holds:
+
+| Reason | When |
+|---|---|
+| `own` | the trial copy is of this very torrent, on its way or in, and the viewer's pledge is there: without it the reward is spent and nothing is kept. In either arm |
+| none | the control arm: nothing else is said there |
+| `plan` | not a torrent (`RewardTorrent`: no home-hosted file, no link), no terms, an account on a paid plan |
+| `used` | no tries left, or the try on this torrent is over |
+| `plan` | the account already keeps the torrent (left from a plan), or the terms give no size |
+| `try` | no torrent to look at (`/vault`) |
+| `plan` | the size is not known |
+| `too-big` | over `MaxGB` GiB (`RewardFits`) |
+| `plan` | the copy is finished: there is nothing to fetch |
+| `try` | the rest. Somebody else's unfinished transfer does not matter |
+
+The pledge checks the copy and the size again under the resource's lock
 (`CreateRewardPledge`, `docs/vault.md`).
 
 **Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers

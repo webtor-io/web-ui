@@ -92,7 +92,7 @@ func (s *fakeVault) GetRequiredVP(context.Context, *api.Claims, string) (float64
 // for a viewer who has neither.
 func TestFreeCopyReads(t *testing.T) {
 	account, guest := &auth.User{ID: uuid.NewV4()}, &auth.User{}
-	available := reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}
+	available := reward.Status{State: reward.StateAvailable, Resources: 1, Days: 3, MaxGB: 20}
 	id := copyID
 	taken := func(s reward.State) fakeRewards {
 		return fakeRewards{st: reward.Status{State: s, Days: 3, MaxGB: 20, Reward: &models.Reward{ResourceID: &id}}}
@@ -298,7 +298,7 @@ func TestActionGivesTheCopyToItsOwnStartOnly(t *testing.T) {
 		q:       job.NewQueues(st),
 		tb:      template.NewManager[*web.Context](multitemplate.NewRenderer()).MustRegisterViews("action/**/*"),
 		i18n:    i18n.New(os.DirFS(locales)),
-		rewards: &fakeRewards{st: reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}},
+		rewards: &fakeRewards{st: reward.Status{State: reward.StateAvailable, Resources: 1, Days: 3, MaxGB: 20}},
 		vault:   &fakeVault{vp: 1},
 		warmup:  scripts.WarmupSettings{VaultTryDays: 7},
 	}

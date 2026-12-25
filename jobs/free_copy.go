@@ -59,7 +59,7 @@ func (s *Jobs) readReward(ctx context.Context, c *web.Context, resourceID string
 	return nil, nil
 }
 
-// readFreeCopy is vault.RewardOffer for a free viewer. On a plan it is the
+// readFreeCopy is the trial copy for a free viewer (vault.RewardReason). On a plan it is the
 // viewer's own pledge in the same states; available is for the Save to Vault
 // window to go on with, which says whether the points suffice.
 func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID string) (*reward.Status, error) {
@@ -92,7 +92,7 @@ func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID stri
 		if err != nil {
 			return nil, err
 		}
-		return vault.RewardOffer(st, resourceID, nil, nil, vp, c.Arm), nil
+		return shown(st, vault.RewardReason(st, resourceID, nil, nil, vp, c.Arm)), nil
 	}
 	var own *vaultModels.Pledge
 	if c.User.HasAuth() {
@@ -101,7 +101,7 @@ func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID stri
 		}
 	}
 	if !plan {
-		return vault.RewardOffer(st, resourceID, own, r, r.RequiredVP, c.Arm), nil
+		return shown(st, vault.RewardReason(st, resourceID, own, r, r.RequiredVP, c.Arm)), nil
 	}
 	// A pledge that lost its points while nobody fetches the torrent is none,
 	// as to the page's own button.
@@ -112,4 +112,12 @@ func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID stri
 		st.State = reward.StatePending
 	}
 	return st, nil
+}
+
+// shown is st when the card says something of the trial copy.
+func shown(st *reward.Status, why vault.Reason) *reward.Status {
+	if why == vault.ReasonTry || why == vault.ReasonOwn {
+		return st
+	}
+	return nil
 }

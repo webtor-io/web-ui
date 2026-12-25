@@ -167,29 +167,45 @@ func GB(v float64, up bool) string {
 	return strconv.FormatFloat(r, 'f', -1, 64)
 }
 
-// RewardOffer is what st, the status on resource id, means for a page: st itself
-// when a reward of the account's was taken here and its pledge (own) is there, in
-// either arm, or when the free copy can be taken here -- the treatment, a torrent,
-// no pledge of the viewer's, no finished copy (r, nil without a row), a known size
-// within MaxGB; nil otherwise, and for an account on a paid plan, whose state is
-// none. A reward without its pledge, over or removed by the user, is spent, and
-// nothing is kept.
-func RewardOffer(st *reward.Status, id string, own *vaultModels.Pledge, r *vaultModels.Resource, requiredVP float64, arm string) *reward.Status {
-	if st == nil {
-		return nil
+// Reason is why a page offers a viewer without a plan what it does. "" is the
+// control group's: the surface as it was.
+type Reason string
+
+const (
+	ReasonTry    Reason = "try"     // the trial copy can be taken here
+	ReasonOwn    Reason = "own"     // theirs is of this torrent, on its way or in
+	ReasonTooBig Reason = "too-big" // larger than the trial takes
+	ReasonUsed   Reason = "used"    // no try is left
+	ReasonPlan   Reason = "plan"    // no trial here: only a plan keeps the torrent
+)
+
+// RewardReason says it from st, the status on resource id ("": of no torrent in
+// particular), nil when it was not read. own is the viewer's pledge there, r the
+// resource's row, nil without one, requiredVP the size, 0 when unknown. A trial
+// that is on is said in either arm. A finished copy of somebody else's leaves
+// nothing to fetch, and the viewer is not told of it.
+func RewardReason(st *reward.Status, id string, own *vaultModels.Pledge, r *vaultModels.Resource, requiredVP float64, arm string) Reason {
+	switch {
+	case own != nil && st != nil && (st.State == reward.StatePending || st.State == reward.StateActive):
+		return ReasonOwn
+	case arm == nextstep.ArmControl:
+		return ""
+	case !RewardTorrent(id), st == nil, st.State == reward.StateNone, st.Resources == 0:
+		return ReasonPlan
+	case st.State != reward.StateAvailable:
+		return ReasonUsed
+	case own != nil, st.MaxGB == 0:
+		return ReasonPlan
+	case id == "":
+		return ReasonTry
+	case requiredVP <= 0:
+		return ReasonPlan
+	case !RewardFits(requiredVP, st.MaxGB):
+		return ReasonTooBig
+	case r != nil && r.Vaulted:
+		return ReasonPlan
 	}
-	var show bool
-	switch st.State {
-	case reward.StateAvailable:
-		show = arm != nextstep.ArmControl && own == nil && (r == nil || !r.Vaulted) &&
-			RewardTorrent(id) && RewardFits(requiredVP, st.MaxGB)
-	case reward.StatePending, reward.StateActive, reward.StateUsed:
-		show = own != nil && st.Reward != nil
-	}
-	if !show {
-		return nil
-	}
-	return st
+	return ReasonTry
 }
 
 // CreateRewardPledge pledges resource as the user's Vault reward: no points
