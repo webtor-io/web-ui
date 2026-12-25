@@ -180,7 +180,7 @@ type UserStats struct {
 
 Always syncs balance first via `UpdateUserVP`. Pledges are loaded with their resources via `GetUserPledgesWithResources` so content counters can be derived in the same pass as VP totals.
 
-The pledge a running reward pays for (`docs/rewards.md`) is left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count it. `EnrichedPledge.Reward` is the user's reward on its own pledge, running or over, nil on any other.
+The pledges running rewards pay for (`docs/rewards.md`) are left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count them. `EnrichedPledge.Reward` is the user's reward on its own pledge, running or over, nil on any other.
 
 #### VaultSaved, SavedOf, LoadSaved — `services/vault/saved.go`
 
@@ -189,7 +189,7 @@ What a Friends Pass recipient has saved, for the line about what goes once the g
 #### CreatePledge
 
 Creates pledge in transaction with `SELECT FOR UPDATE`:
-1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without the one a running reward pays for), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
+1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without those a running reward pays for), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
 2. Deletes the user's own pledge on the resource if it lost its points (`DeleteUnfundedPledge`, with its `OpTypeClaim` in the tx_log): a user has one pledge per resource (`pledge_resource_user_unique`), and points that came back without a balance change (another pledge removed) do not fund it again by themselves. A funded pledge stays, and a second one is refused by the index. The resource's row is locked first, in `RemovePledge`'s order: the other way round a removal of the same pledge would deadlock with this. `POST /api/v1/vault/pledges` still answers 409 to any pledge the user has
 3. Creates pledge (`funded=true`, `frozen_at=now()`)
 4. Creates tx_log entry (`OpTypeFund`, negative balance)
@@ -206,6 +206,8 @@ The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user,
 1. The user's balance row is locked; no points are asked for
 2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
 3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
+
+The locks are always taken in this order: the balance row, the normalized address (`reward.Service.Start`), the resource. So two pledges of one account, or of two accounts of one mailbox, wait for each other and do not deadlock.
 
 Any refusal rolls everything back, the reward included. What else differs from a paid pledge:
 - The transfer is queued with `low_priority`
@@ -247,7 +249,7 @@ Dynamic check: `FrozenFor(pledge)` is what is left of the freeze, `frozen_at + f
 #### recalculatePledgeFunding (internal)
 
 Called when user's total changes. `planFunding` decides, for the pledges in creation order (oldest first), which are funded; the ones that differ are funded or defunded:
-- The pledge a running reward pays for (`rewardFunding`, `docs/rewards.md`) is funded and takes no points
+- The pledges running rewards pay for (`rewardFunding`, `docs/rewards.md`) are funded and take no points
 - The others are funded while `total` lasts; one that does not fit is skipped and the next tried
 
 #### putResourceToVaultAPI (internal)
@@ -441,7 +443,7 @@ The pledger's view does not change: the badge "Stored in Vault", Vault's node, t
 
 - `available`: `vault/pledge-modal/reward` (`reward.html`) in place of the points form — the days and the size, the freeze line, the button, the terms with how long the copy stays afterwards (`KeepDays`, the expire period in days) and the promo plan that keeps it. The form is `POST /vault/add` with `reward=1`, `surface` and `_csrf`, swapped into `#pledge-modal` as the ordinary one. The control arm keeps the points form.
 - taken on this torrent, in either arm: one line with its state, `vault/reward-state` (`reward-state.html`: not running yet, until when, over). It stands in the saved view in place of what that view says of a pledge of points (`vault.pledgeSuccess`, `vault.alreadyStored`): a free copy on its way may never come, and one that is in goes on its date. On its way, `action.noPeers.wait.kept` stands above the line. Over, the line is also above the points form, once the pledge has lost its funding. Until then the line needs the viewer's pledge: whoever removed it while the days run (possible once the freeze is over) has spent the free copy, and nothing is kept until that date.
-- `?surface=no-peers`: written only by an offer of the free copy; the arm is a browser's, and such a link may be opened in another browser. So this form is the treatment's whatever the arm, and when there is nothing to offer it says so above the points form (`RewardRefused`: `vault.reward.unavailable`, or `vault.reward.tooBig` for a size over the kind's). Never on a paid plan. The surface goes on with the start; without one it is `modal`. A guest gets here only in the browser that asked for the sign-in letter: the way back is kept in its session (`return-url`, `handlers/auth`), not in the letter. A letter opened in another browser ends at the library and the profile, as after any other sign-in, and the free copy is still to be taken from the torrent's page.
+- `?surface=no-peers`: written only by an offer of the free copy; the arm is a browser's, and such a link may be opened in another browser. So this form is the treatment's whatever the arm, and when there is nothing to offer it says so above the points form (`RewardRefused`: `vault.reward.unavailable`, or `vault.reward.tooBig` for a size over the terms'). Never on a paid plan. The surface goes on with the start; without one it is `modal`. A guest gets here only in the browser that asked for the sign-in letter: the way back is kept in its session (`return-url`, `handlers/auth`), not in the letter. A letter opened in another browser ends at the library and the profile, as after any other sign-in, and the free copy is still to be taken from the torrent's page.
 
 A reward that cannot be read leaves the points form, with a Warn. Without a free copy the modal is what it was, byte for byte: `TestVaultModalWithoutRewardIsUnchanged`.
 
@@ -549,7 +551,7 @@ Every run logs `balance resync done` with `checked` / `changed` / `lowered` / `s
 
 ## Vault reward end (reaper)
 
-A reward's free days (`docs/rewards.md`) start when `resource.vaulted` arrives: `handlers/event/resource.go` calls `models.StampVaultRewardEnds`, which dates every reward whose resource is `vaulted` and that has no date yet, from `vaulted_at` (Info `vault reward dated`, or Warn `failed to date vault rewards`).
+A reward's free days (`docs/rewards.md`) start when `resource.vaulted` arrives: `handlers/event/resource.go` calls `models.StampVaultRewardEnds`, which dates every reward whose resource is `vaulted` and that has no date yet: `vaulted_at` plus the days in the reward's own row, the claims are not asked (Info `vault reward dated`, or Warn `failed to date vault rewards`).
 
 Every `vault reap` run then calls `Vault.SettleRewards`:
 

@@ -1,21 +1,33 @@
 # Rewards
 
-A reward is a paid feature an account uses free for a few days, once. One kind
-exists, `vault`: one torrent kept in the Vault. `services/reward` holds the
-gate, what an account's reward is now, and the start; the SQL is in
+A reward is a paid feature an account tries free for a few days, on one content at
+a time. What is tried is the kind:
+
+| Kind | On what (`reward.Ref`) | Offered |
+|---|---|---|
+| `vault`: a torrent kept in the Vault | the torrent | yes |
+| `film`: a file played | the torrent and the file | no |
+| `stremio`: a title played in Stremio | the title | no |
+
+`reward.Kinds` lists the kinds this build offers. How many tries, of how many days
+and how large are the terms of the account's tier ("The terms"). `services/reward`
+holds the gate, what an account's reward is now, and the start; the SQL is in
 `models/reward.go` and, for what the Vault needs, `models/reward_vault.go`.
 
-## Tables
+## The table
 
-Migration 88.
+`reward`, migrations 88 and 89: one row per started reward. The row stays after the
+end, so its try is spent; only a `pending` reward can go back ("The Vault reward").
+Exported to the user (`docs/data_export.md`), deleted with the account.
 
-- `reward_kind` — what a kind gives: `kind`, `enabled`, `days`, `max_gb` (the
-  largest torrent). The texts take the days and the size from here.
-- `reward` — one row per started reward. One per account and per normalized
-  address: `UNIQUE (user_id, kind)`, `UNIQUE (email_norm, kind)`. The row stays
-  after the end, so there is no second one; only a `pending` reward can go back
-  ("The Vault reward"). Exported to the user (`docs/data_export.md`), deleted
-  with the account.
+`resource_id` and `content_id` are the two parts of the `Ref`, `NULL` for the part
+the kind does not have.
+
+`days` and `rate` (Mbit/s, `NULL` when the kind does not change the speed) are the
+terms the reward was started on. It keeps them to its end, whatever the terms are by
+then, none included.
+
+No constraint limits how many rows of a kind an account has: `Start` counts them.
 
 `ends_at`:
 
@@ -23,22 +35,44 @@ Migration 88.
 |---|---|---|
 | `NULL` | `pending` | started, the copy is not fetched yet: its days do not run |
 | in the future | `active` | the free days are running |
-| in the past | `ended` | over |
+| in the past | `used` | over |
+
+Only a `vault` reward starts without a date. Any other kind's days run from the
+start.
 
 A torrent that is banned or in the stoplist spends the reward used on it:
-`PurgeResourceByID` clears `resource_id` and ends the reward, the row stays.
-Whoever reads `resource_id` has to expect `NULL`.
+`PurgeResourceByID` clears `resource_id` and `content_id` and ends the reward, the
+row stays. Whoever reads them has to expect `NULL`.
 
 `email_norm` is `reward.NormEmail`: trimmed, lowercased, without the `+tag` (when
 something stands before it); for `gmail.com` and `googlemail.com` the dots go too,
 and the domain becomes `gmail.com`. Other domains keep their dots. It is only the
-key of "once per address": no mail goes there, and it never goes to a log. The
+key tries are counted by: no mail goes there, and it never goes to a log. The
 rows keep the value they were written with, so a change of the rule needs a
 backfill.
 
 `nx_bucket` is the next-steps bucket (`docs/analytics.md`) of the browser that
 started the reward, `NULL` without one. `Start` takes it from its `ctx`, so it
 must get the request's context.
+
+## The terms
+
+`claims.TrialTerms(claims, kind)` is what the tier of the answer lets its account try
+free, from `Claims.trials` of claims-provider:
+
+| Term | In `Status` | |
+|---|---|---|
+| `resources` | `Resources` | how many tries |
+| `days` | `Days` | the length of each |
+| `max_gb` | `MaxGB` | the largest torrent; none set is 0, and the Vault then offers nothing |
+| `rate` | `Rate` | Mbit/s; none set is 0: the kind does not change the speed |
+
+A guest's claims have them too. `nil` means the kind is not offered: the tier has no
+terms for it, or the provider is absent, older than the field or could not read it.
+
+A text takes its numbers from `Status`: the tries with `tn` on `Resources`, the days
+from `vault.reward.days` or a plural key like it, the size from `MaxGB`, the speed
+from `Rate`. With `MaxGB` or `Rate` at 0 the phrase that names it is not shown.
 
 ## The gate
 
@@ -58,19 +92,16 @@ What the log says:
 
 | Line | Level | When |
 |---|---|---|
-| `rewards`, fields `on` (the kinds) and `off` (`kind: reasons`) | Info | once at start. `off` also names `no row in reward_kind` and `disabled in reward_kind`, as the table is at that moment |
-| `rewards: failed to read reward_kind at start` | Warn | the table could not be read: a failure, so the kind is not listed in `off` for it |
+| `rewards`, fields `on` (the kinds) and `off` (`kind: reasons`) | Info | once at start. By the configuration alone: whether there are terms is seen in the claims (`claims-client` of claims-provider) |
 | `rewards: promo plan has no trial, offers hidden` | Info, once per process | a loaded catalog whose promo plan has no trial the checkout can start: the end of a reward leads to that trial, so nothing is offered without it |
 
 ## The switch
 
-This stops new rewards on every process that uses the database and leaves the
-started ones alone. `Start` reads `reward_kind` itself, so it refuses at once;
-pages read it at most once a minute per process, so the offers go within a minute:
-
-```sql
-UPDATE public.reward_kind SET enabled = false WHERE kind = 'vault';
-```
+A kind is switched off where its terms are kept, in claims-provider's source
+(`tier_trial`): without them neither an offer nor a start goes through, on any
+instance with that provider. The terms are cached there and the claims here, a minute
+each, so it takes up to two. `REWARDS` unset does the same for one instance, from its
+restart. Neither touches what is started.
 
 To end the rewards whose days already run as well (the next hourly `vault reap`
 takes the funding off):
@@ -80,30 +111,40 @@ UPDATE public.reward SET ends_at = now() WHERE ends_at > now();
 ```
 
 Leave the rows with `ends_at` `NULL` alone: that copy is still being fetched, and
-a date would make the reward `ended`, spent without a copy.
+a date would make the reward `used`, spent without a copy.
 
-## Status, Offered, Start
+## Status, Start
 
-`Status(ctx, user, claims, kind)`, in this order:
+`Status(ctx, user, claims, kind, ref)`, in this order:
 
-1. No account: `none`, with `Days` and `MaxGB` for the page to quote. No row of
-   `reward` is read.
-2. Paid (`claims.Paid`, so also "no claims to read"): `none`, no row read
-   either.
-3. A row: its state, whatever the gate says. So the pages that ask read the
-   account's rows with `REWARDS` unset too: a started reward runs to its end.
-4. `available` when the gate is open, the kind is enabled, the promo plan has a
-   trial to start and no account took the kind with this address; else `none`.
+1. Paid (`claims.Paid`, so also "no claims to read"): `none`, no row is read.
+2. A signed-in account: the rows of the kind that it took, or any account with its
+   normalized address. Its own on this very `ref`: that row's state, days and rate,
+   whatever the gate and the terms say. So the pages that ask read the rows with
+   `REWARDS` unset too: a started reward runs to its end.
+3. Not offered: `none`. Offered is the gate open, terms for the kind and a promo
+   plan with a trial to start.
+4. `available` while fewer rows are there than `Resources`, else `used`.
+
+A guest goes the same way without step 2: `available` is what a new account gets.
+
+`used` with `Reward` set: the try on this content is over. Without: no tries are
+left. A row of another account with the same address is counted and never returned.
+`Ref` is compared whole, both parts. The zero one matches nothing, or it would find a
+banned row, which has neither.
+
+`Status` does not know the next-steps arm: whoever offers asks it first. What is
+started is the account's, in either arm.
 
 Rows of `reward` are not cached: a start on one pod is seen by the next request
 on any other.
 
-`Offered(ctx, kind)` is the gate, the enabled row and the trial, for a page
-whose visitor has no account yet.
-
-`Start(ctx, tx, user, claims, kind, resourceID)` checks `Status` again and writes
-the row, both in the caller's transaction. `ErrUnavailable` when the reward is
-not available or a parallel start won.
+`Start(ctx, tx, user, claims, kind, ref)` writes the row in the caller's transaction.
+It locks the normalized address (`AdvisoryXactLock`), and only then, in a statement of
+its own, reads `Status` again: two windows of an account, and two accounts of one
+mailbox, wait for each other and take no more tries than the terms give.
+`ErrUnavailable` when the reward is not `available`; the transaction stays usable. The
+lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
 `no-peers`); `SurfaceOf` turns any other client-supplied value into `other`.
@@ -116,7 +157,7 @@ user with that `resource_id`.
 
 **Where it can be taken.** One rule for every page, `vault.RewardOffer`: the
 treatment arm, a torrent (`RewardTorrent`: no home-hosted file, no link), no
-pledge of the viewer's on it, no finished copy, a known size of at most `max_gb`
+pledge of the viewer's on it, no finished copy, a known size of at most `MaxGB`
 GiB (`RewardFits`). Somebody else's unfinished transfer does not matter. On the
 reward's own torrent both arms get its state: while it runs, only over the viewer's
 pledge (one removed while the days run leaves the reward spent and nothing kept),
@@ -140,10 +181,12 @@ funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
 `GetUserStats` leave it out (`rewardFunding`, `services/vault/reward.go`),
 whatever `REWARDS` says. Once it is over the pledge is like any other: it needs
 points, or a recalculation defunds it and the copy lives out the expire period.
-`RewardKeptByTrial` answers, while the reward still runs, whether the points of a
-trial would keep that pledge: older pledges come first, as in a recalculation.
+Several rewards of an account run side by side, each paying for its own pledge.
+`RewardKeptByTrial` answers, while a reward still runs, whether the points of a
+trial would keep its pledge once none runs: older pledges come first, as in a
+recalculation.
 
-**The days** run from `vaulted_at`, as many as the kind gives: `ends_at` is set
+**The days** run from `vaulted_at`, as many as the row has: `ends_at` is set
 when `resource.vaulted` arrives, or by the next `vault reap`. A date once set
 stays.
 
@@ -165,14 +208,14 @@ about the free copy for the account whose reward it is:
 | Letter | The line | When |
 |---|---|---|
 | saved, `vaulted.html` | `email.vaulted.rewardUntil`: until when the copy is free | `ends_at` is ahead (`rewardEnds`, `handlers/event/resource.go`) and `user.tier` is free |
-| not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the kind is enabled, the account is free by its claims |
+| not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the account is free by its claims and they have terms for `vault` (`VaultTry`) |
 | about to be deleted, `expiring.html` | `email.expiring.reward`, under the list: the free days are over, the promo plan keeps the copy; with the button and the terms of "The end of a reward" | that copy is in this very letter, `vault.LoadRewardEnd` (below) has something to offer and the account is free by its claims |
 | deleted, `expired.html` | `email.expired.rewardRemoved` instead of "pledge again" | the account took the resource as its reward (`GetVaultRewardsOf`) and is free by its claims |
 
 What cannot be read makes the letter the ordinary one, with a Warn. A date set
 late, by `vault reap`, sends no letter. `vault reap` does not know `REWARDS`: with
-the flag off and the kind's row still enabled the second letter promises a copy
-that is not offered, so stop the offers with the row (above).
+the flag off and the terms still in the claims the second letter promises a copy
+that is not offered, so stop the offers with the terms ("The switch").
 
 ## The end of a reward
 
@@ -203,9 +246,9 @@ trial's points are enough for that copy.
 
 **When the Vault reward's end is offered.** `vault.LoadRewardEnd`
 (`services/vault/reward_end.go`) is the one rule for the strip and the letter:
-the promo plan has a trial the checkout can start, the reward is `ended`, its copy
+the promo plan has a trial the checkout can start, the reward is `used`, its copy
 is in the Vault with a deletion date ahead, and the plan's points would keep that
-copy (`RewardKeptByTrial`). The date appears when the next `vault reap` takes the
+copy (`RewardKeptByTrial`). Of several such rewards it is the oldest. The date appears when the next `vault reap` takes the
 funding off, so within an hour after the free days. While somebody else's pledge
 pays for the torrent the copy stays and there is nothing to offer. The gate does
 not matter, nor does the arm: the reward is the account's.
