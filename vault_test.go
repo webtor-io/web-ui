@@ -15,6 +15,7 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/notification"
 )
@@ -36,8 +37,6 @@ type mockReaperStore struct {
 	order               *[]string
 	rewards             []models.Reward
 	rewardsErr          error
-	rewardOff           bool
-	rewardOffErr        error
 }
 
 func (m *mockReaperStore) GetVaultRewardsOf(_ context.Context, id string) ([]models.Reward, error) {
@@ -48,10 +47,6 @@ func (m *mockReaperStore) GetVaultRewardsOf(_ context.Context, id string) ([]mod
 		}
 	}
 	return out, m.rewardsErr
-}
-
-func (m *mockReaperStore) VaultRewardEnabled(_ context.Context) (bool, error) {
-	return !m.rewardOff, m.rewardOffErr
 }
 
 // step notes what a run did, in order, for the tests that ask.
@@ -1138,9 +1133,9 @@ func TestReapGhostResources_WithLeftoverPledge(t *testing.T) {
 }
 
 // Whose letter speaks of the free copy, and that of the other pledger on the
-// same resource never does. "Available again" has to be true: the kind is still
-// offered and the account is free. What cannot be read makes it the ordinary
-// letter. The claims are asked only about an account with a reward.
+// same resource never does. "Available again" has to be true: the account is
+// free and its tier still gives a free copy. What cannot be read makes it the
+// ordinary letter. The claims are asked only about an account with a reward.
 func TestReapResource_RewardLetters(t *testing.T) {
 	boom := errors.New("boom")
 	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
@@ -1150,17 +1145,17 @@ func TestReapResource_RewardLetters(t *testing.T) {
 		returned  bool
 		store     mockReaperStore
 		paid      bool
+		noTerms   bool
 		claimsErr error
 		want      bool
 	}{
 		{name: "timed out, returned", returned: true, want: true},
 		{name: "timed out, spent before"},
-		{name: "timed out, not offered any more", returned: true, store: mockReaperStore{rewardOff: true}},
-		{name: "timed out, the kind unread", returned: true, store: mockReaperStore{rewardOffErr: boom}},
+		{name: "timed out, not offered any more", returned: true, noTerms: true},
 		{name: "timed out, on a paid plan", returned: true, paid: true},
 		{name: "timed out, claims unread", returned: true, claimsErr: boom},
 		{name: "expired", expiredAt: expired, want: true},
-		{name: "expired, not offered any more", expiredAt: expired, store: mockReaperStore{rewardOff: true}, want: true},
+		{name: "expired, not offered any more", expiredAt: expired, noTerms: true, want: true},
 		{name: "expired, the rewards unread", expiredAt: expired, store: mockReaperStore{rewardsErr: boom}},
 		{name: "expired, on a paid plan", expiredAt: expired, paid: true},
 		{name: "expired, claims unread", expiredAt: expired, claimsErr: boom},
@@ -1178,7 +1173,7 @@ func TestReapResource_RewardLetters(t *testing.T) {
 				store.rewards = append(store.rewards, models.Reward{UserID: mine, ResourceID: &res})
 			}
 			n := &mockReaperNotification{}
-			cl := &mockReaperClaims{paid: map[uuid.UUID]bool{mine: c.paid}, errs: map[uuid.UUID]error{mine: c.claimsErr}}
+			cl := &mockReaperClaims{paid: map[uuid.UUID]bool{mine: c.paid}, noTerms: c.noTerms, errs: map[uuid.UUID]error{mine: c.claimsErr}}
 			r := newTestReaper(&store, &mockReaperVault{returned: map[uuid.UUID]bool{mine: c.returned}}, n)
 			r.claims = cl
 			r.processResource(context.Background(), makeResource(res, c.expiredAt))
@@ -1204,15 +1199,6 @@ func TestReaperStoreReadsRewards(t *testing.T) {
 	db := pgtest.Start(t)
 	s := &pgReaperStore{db: db}
 	ctx := context.Background()
-	if on, err := s.VaultRewardEnabled(ctx); err != nil || !on {
-		t.Errorf("enabled %v, %v; want true", on, err)
-	}
-	if _, err := db.Exec(`UPDATE reward_kind SET enabled = kind <> 'vault'; INSERT INTO reward_kind (kind, days) VALUES ('another', 1)`); err != nil {
-		t.Fatal(err)
-	}
-	if on, err := s.VaultRewardEnabled(ctx); err != nil || on {
-		t.Errorf("disabled: %v, %v; want false", on, err)
-	}
 	if _, err := db.Exec(`WITH u AS (INSERT INTO "user" (email) VALUES ('a@example.com') RETURNING user_id)
 		INSERT INTO reward (user_id, kind, resource_id, email_norm) SELECT user_id, 'vault', 'res1', '' FROM u`); err != nil {
 		t.Fatal(err)
@@ -1237,15 +1223,21 @@ func TestReapGhostResources_NoPledges(t *testing.T) {
 // --- Tests for resyncUserVP ---
 
 type mockReaperClaims struct {
-	points map[uuid.UUID]*float64
-	errs   map[uuid.UUID]error
-	paid   map[uuid.UUID]bool
-	asked  []uuid.UUID // whom Paid was asked about
+	points  map[uuid.UUID]*float64
+	errs    map[uuid.UUID]error
+	paid    map[uuid.UUID]bool
+	noTerms bool        // no tier gives a free copy
+	asked   []uuid.UUID // whom Paid and VaultTry were asked about
 }
 
 func (m *mockReaperClaims) Paid(user *auth.User) (bool, error) {
 	m.asked = append(m.asked, user.ID)
 	return m.paid[user.ID], m.errs[user.ID]
+}
+
+func (m *mockReaperClaims) VaultTry(user *auth.User) (bool, error) {
+	paid, err := m.Paid(user)
+	return !paid && !m.noTerms, err
 }
 
 func (m *mockReaperClaims) Points(user *auth.User) (*float64, error) {
@@ -1412,6 +1404,33 @@ func TestClaimsPointsRefusesAnUnreadPass(t *testing.T) {
 	// claimsAnswer's tier has no id, and the free tier's is 0.
 	if paid, err := cp.Paid(&auth.User{Email: "b@example.com"}); err != nil || paid {
 		t.Errorf("free tier: Paid %v, %v; want false", paid, err)
+	}
+}
+
+// A free copy can be taken again by a free account whose tier gives one.
+func TestClaimsVaultTry(t *testing.T) {
+	f := &claimstest.Fake{}
+	cp := &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}
+	vaultTry, film := &proto.Trial{Kind: "vault", Resources: 1, Days: 3}, &proto.Trial{Kind: "film", Resources: 1, Days: 3}
+	onPlan := claimstest.Free(vaultTry)
+	onPlan.Context.Tier = &proto.Tier{Id: 2, Name: "silver"}
+	unread := claimstest.Free(vaultTry)
+	unread.Context.Pass = &proto.Pass{Unknown: true}
+	for name, c := range map[string]struct {
+		d    *claims.Data
+		want bool
+		err  error
+	}{
+		"free":          {d: claimstest.Free(film, vaultTry), want: true},
+		"no terms":      {d: claimstest.Free()},
+		"another kind":  {d: claimstest.Free(film)},
+		"on a plan":     {d: onPlan},
+		"pass not read": {d: unread, err: errPassUnknown},
+	} {
+		f.Set(func(*proto.GetRequest) *proto.GetResponse { return c.d })
+		if got, err := cp.VaultTry(&auth.User{Email: name + "@example.com"}); got != c.want || !errors.Is(err, c.err) {
+			t.Errorf("%s: %v, %v; want %v, %v", name, got, err, c.want, c.err)
+		}
 	}
 }
 
