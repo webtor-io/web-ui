@@ -65,3 +65,21 @@ func TestNavSignInNamesNavAndThePage(t *testing.T) {
 		t.Errorf("signed in: %d sign-in links, want 0", n)
 	}
 }
+
+// The New Year tree by the navbar logo is there in season, on any page, and
+// gone out of it.
+func TestNavNewYearTree(t *testing.T) {
+	for _, season := range []bool{true, false} {
+		funcs := intentFuncs(t)
+		funcs["newYear"] = func() bool { return season }
+		tpl, err := template.New("nav.html").Funcs(funcs).ParseFiles("../../templates/partials/nav.html")
+		if err != nil {
+			t.Fatalf("parse: %v", err)
+		}
+		stubTemplates(t, tpl, "lang_suggest_banner", "open_instance_banner")
+		out := execute(t, tpl, "nav", &w.Context{Lang: "en", Path: "/profile", User: &auth.User{}})
+		if got := strings.Contains(out, `class="logo-ny `); got != season {
+			t.Errorf("season %v: tree = %v", season, got)
+		}
+	}
+}
