@@ -100,8 +100,10 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 }
 
 const (
-	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 'vault', ?1, ?0::text, 3, ?2)`
-	noPeers    = "&surface=no-peers"
+	// With the time of the pledge there, if any, as the two are written together.
+	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at, started_at) VALUES (?0, 'vault', ?1, ?0::text, 3, ?2,
+		coalesce((SELECT created_at FROM vault.pledge WHERE user_id = ?0 AND resource_id = ?1), now()))`
+	noPeers = "&surface=no-peers"
 )
 
 // The treatment is told what it can have here and how much space it takes; a
@@ -119,9 +121,9 @@ func TestPledgeFormHidesTheRewardFromControl(t *testing.T) {
 	}
 	check(nextstep.ArmTreatment, id, vault.ReasonTry)
 	check(nextstep.ArmControl, id, "")
-	e.exec(takeReward, u, id, nil)
 	e.exec(`INSERT INTO vault.resource (resource_id, required_vp, name) VALUES (?, 2, 'n')`, id)
 	e.exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, true)`, id, u)
+	e.exec(takeReward, u, id, nil)
 	check(nextstep.ArmTreatment, id, vault.ReasonOwn)
 	check(nextstep.ArmControl, id, vault.ReasonOwn)
 	check(nextstep.ArmTreatment, other, vault.ReasonUsed)
@@ -133,7 +135,6 @@ func TestPledgeFormHidesTheRewardFromControl(t *testing.T) {
 // taken. A copy the points keep is a pledge like any other.
 func TestPledgeFormSaysATrialCopyThatGoes(t *testing.T) {
 	e := newRewardFormEnv(t)
-	const pledged = `INSERT INTO vault.pledge (resource_id, user_id, amount, funded, created_at) VALUES (?, ?, 2, true, now() - interval '2 hours')`
 	for n, c := range []struct {
 		name  string
 		tier  uint32
@@ -150,7 +151,7 @@ func TestPledgeFormSaysATrialCopyThatGoes(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			u, id := e.user(), fmt.Sprintf("%040x", 0x6180+n)
 			e.exec(`INSERT INTO vault.resource (resource_id, required_vp, funded, vaulted, name) VALUES (?, 2, true, true, 'n')`, id)
-			e.exec(pledged, id, u)
+			e.exec(`INSERT INTO vault.pledge (resource_id, user_id, amount, funded) VALUES (?, ?, 2, true)`, id, u)
 			e.exec(takeReward, u, id, time.Now().Add(c.ends))
 			e.points[u] = c.total
 			f := e.form(t, u, id, "", nextstep.ArmTreatment, c.tier)

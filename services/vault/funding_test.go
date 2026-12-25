@@ -333,7 +333,7 @@ func TestFundingComesBack(t *testing.T) {
 	e.defund(t, a)
 	e.wantFunding(t, "no points", 0, false)
 	err := e.db.RunInTransaction(context.Background(), func(tx *pg.Tx) error {
-		_, err := e.s.recalculatePledgeFunding(context.Background(), tx, a, nil)
+		_, err := e.s.recalculatePledgeFunding(context.Background(), tx, a, nil, nil)
 		return err
 	})
 	if err != nil {

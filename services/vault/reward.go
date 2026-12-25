@@ -37,27 +37,22 @@ func vaultRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]models.Re
 	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != string(reward.KindVault) }), err
 }
 
-// rewardFunding is the resources whose pledges rs pay for now: the copy is
-// still on its way, or the days run.
-func rewardFunding(rs []models.Reward, now time.Time) map[string]bool {
-	free := map[string]bool{}
-	for i, r := range rs {
-		if r.ResourceID != nil && reward.StateOf(&rs[i], now) != reward.StateUsed {
-			free[*r.ResourceID] = true
-		}
-	}
-	return free
-}
-
-// rewardOf is the one of rs that p is the pledge of, or nil: a pledge made after
-// the end of the reward on its torrent is an ordinary one.
+// rewardOf is the one of rs that p is the pledge of, or nil. The two are written
+// in one transaction and carry its time: the same torrent saved again on points
+// is an ordinary pledge, with days of the trial left or without.
 func rewardOf(rs []models.Reward, p *vaultModels.Pledge) *models.Reward {
 	for i, r := range rs {
-		if r.ResourceID != nil && *r.ResourceID == p.ResourceID && (r.EndsAt == nil || !p.CreatedAt.After(*r.EndsAt)) {
+		if r.ResourceID != nil && *r.ResourceID == p.ResourceID && r.StartedAt.Equal(p.CreatedAt) {
 			return &rs[i]
 		}
 	}
 	return nil
+}
+
+// onTrial: one of rs pays for p now: the copy is still on its way, or the days run.
+func onTrial(rs []models.Reward, p *vaultModels.Pledge) bool {
+	r := rewardOf(rs, p)
+	return r != nil && reward.StateOf(r, time.Now()) != reward.StateUsed
 }
 
 // freeLast is pledges, oldest first, in the order points are spent: those
@@ -89,15 +84,15 @@ func freeLast(pledges []vaultModels.Pledge, rs []models.Reward) []vaultModels.Pl
 }
 
 // planFunding says which of the pledges, given in the order points are spent,
-// are funded. Those on free (rewardFunding) are, and take no points. The others
-// are while total lasts: one that does not fit is skipped and the next tried. A
-// nil total is unlimited.
-func planFunding(pledges []vaultModels.Pledge, total *float64, free map[string]bool) []bool {
+// are funded. Those one of rs pays for (onTrial) are, and take no points. The
+// others are while total lasts: one that does not fit is skipped and the next
+// tried. A nil total is unlimited.
+func planFunding(pledges []vaultModels.Pledge, total *float64, rs []models.Reward) []bool {
 	plan := make([]bool, len(pledges))
 	var taken float64
 	for i, p := range pledges {
 		switch {
-		case free[p.ResourceID]:
+		case onTrial(rs, &p):
 			plan[i] = true
 		case total == nil || taken+p.Amount <= *total:
 			plan[i] = true
@@ -109,7 +104,8 @@ func planFunding(pledges []vaultModels.Pledge, total *float64, free map[string]b
 
 // RewardStays: on the balance as it is (vault.user_vp; no row: 0) the account
 // keeps r's copy once its days are over. The copies still on trial at that
-// moment take nothing: they come after it in freeLast. False without r's pledge.
+// moment take nothing: they come after it in freeLast. False without a pledge on
+// its torrent.
 func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error) {
 	if r.ResourceID == nil {
 		return false, nil
@@ -319,7 +315,7 @@ func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed
 		if err != nil {
 			return err
 		}
-		if changed, err = s.recalculatePledgeFunding(ctx, tx, &auth.User{ID: userID}, vp.Total); err != nil {
+		if changed, err = s.recalculatePledgeFunding(ctx, tx, &auth.User{ID: userID}, nil, vp.Total); err != nil {
 			return err
 		}
 		pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, userID)
@@ -346,4 +342,21 @@ func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed
 	}
 	s.syncPrivateUIDs(ctx, changed...)
 	return changed, nil
+}
+
+// overdue is when the days of the trial copy p holds ended, if they have and
+// nothing but the next pass is left to end it. nil for any other pledge.
+func overdue(ctx context.Context, db pg.DBI, p *vaultModels.Pledge) (*time.Time, error) {
+	rs, err := vaultRewards(ctx, db, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+	r := rewardOf(rs, p)
+	if r == nil || !p.Funded || onTrial(rs, p) {
+		return nil, nil
+	}
+	if stays, err := RewardStays(ctx, db, r); err != nil || stays {
+		return nil, err
+	}
+	return r.EndsAt, nil
 }

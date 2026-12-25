@@ -80,12 +80,13 @@ func GetVaultRewardsOf(ctx context.Context, db pg.DBI, resourceIDs []string) ([]
 }
 
 // GetVaultRewardsEnding returns the vault rewards whose days end after from and
-// not after to, with their pledge and their copy still there.
+// not after to, with their pledge and their copy still there. The pledge is
+// written with the reward: a later one on the torrent is not the trial's.
 func GetVaultRewardsEnding(ctx context.Context, db pg.DBI, from, to time.Time) ([]Reward, error) {
 	var rs []Reward
 	_, err := db.QueryContext(ctx, &rs, `
 		SELECT rw.* FROM public.reward rw
-		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id
+		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id AND p.created_at = rw.started_at
 		JOIN vault.resource r ON r.resource_id = rw.resource_id AND r.vaulted
 		WHERE rw.kind = 'vault' AND rw.ends_at > ? AND rw.ends_at <= ?`, from, to)
 	return rs, errors.Wrap(err, "failed to get ending vault rewards")

@@ -221,7 +221,7 @@ Removes pledge in transaction:
 1. Deletes pledge, creates tx_log (`OpTypeClaim`, positive balance)
 2. If the resource is not `vaulted`, deletes the pledger's reward on it that has no `ends_at` (`models.DeletePendingVaultReward`): the trial copy never came, so the account can take one again (`docs/rewards.md`). The same for a transfer that timed out and for a pledger who gave up on it; a reward whose copy is in stays, dated or not
 3. Recounts `resource.funded_vp`; an unfunded pledge had left it already
-4. If underfunded → marks resource expired and unfunded
+4. If underfunded → marks resource expired and unfunded. A trial copy past its days that the balance does not keep (`overdue`) expires at the end of them, not now: the next reap takes it, as it would have with the pledge there
 
 It returns whether a reward went back, and logs `vault reward returned` (Info, `user_id`, `resource_id`): the row is gone, so the line is the only trace.
 
@@ -249,8 +249,9 @@ Dynamic check: `FrozenFor(pledge)` is what is left of the freeze, `frozen_at + f
 #### recalculatePledgeFunding (internal)
 
 Called when user's total changes. `planFunding` decides, for the pledges in creation order (oldest first), which are funded; the ones that differ are funded or defunded:
-- The pledges running rewards pay for (`rewardFunding`, `docs/rewards.md`) are funded and take no points
+- The pledges running rewards pay for (`onTrial`, `docs/rewards.md`) are funded and take no points
 - The others are funded while `total` lasts; one that does not fit is skipped and the next tried
+- A trial copy past its days that the balance before did not hold either is left funded for "Vault reward end (reaper)": defunded here, by a small plan taken in the hour before the reap or one that ended in it, it would live out the expire period with its letters
 
 #### putResourceToVaultAPI (internal)
 
@@ -585,11 +586,11 @@ This is the only place that deletes a pledge for its reward's end, so what it le
 - **An account whose balance is not known** ("Balance resync") waits for the next run with its pledge funded, whatever the reason: failed claims, a gift the claims could not read (`pass_unknown`), too many drops at once. Otherwise a paid plan nobody has told us of would lose its copy. One Warn a run, `vault rewards left: balance not known` with `count`
 - **A reward's pledge without its funding before the pass** is one a paid plan covered and no longer does: `UpdateUserVP` took it off. It lives out `VAULT_RESOURCE_EXPIRE_PERIOD` like any other pledge of that plan
 - **Somebody else's pledge** on the resource, funded or not, keeps the copy: unfunded ones for the expire period from now
-- **The account's own ordinary pledges**. Points go to them first, by age, then to those started as a trial in the order their days end (`freeLast`), so the end of a trial takes nothing away from a copy the points pay for. A pledge made after the reward on its torrent was over is an ordinary one (`rewardOf`)
+- **The account's own ordinary pledges**. Points go to them first, by age, then to those started as a trial in the order their days end (`freeLast`), so the end of a trial takes nothing away from a copy the points pay for. A pledge made on the torrent of a reward after the reward's own was removed is an ordinary one, whether the days are over or not (`rewardOf`)
 
-A trial's pledge removed by hand while its days run leaves the copy until the end of the days or the abandoned period, whichever is first.
+A trial's pledge removed by hand while its days run leaves the copy until the end of the days or the abandoned period, whichever is first; removed after them, before the reap, until that reap.
 
-Nothing else ends it: `UpdateUserVP` recalculates only when the balance changes, and the end of a reward changes none. The pledge goes through `defundPledge` first, not a bare `funded = false`, which would leave `funded_vp` without a funded pledge: a ghost.
+Nothing else ends it: `UpdateUserVP` recalculates only when the balance changes, the end of a reward changes none, and a change of it leaves such a pledge funded unless the balance before held it. The pledge goes through `defundPledge` first, not a bare `funded = false`, which would leave `funded_vp` without a funded pledge: a ghost.
 
 The order in a run: balances, rewards, `RepairFunding`, the list of expired resources. If the pass fails (Warn `failed to settle vault rewards`; for one account `failed to settle vault reward`), the run goes on and the trial pledges stay funded until the next one. Otherwise every run logs `vault rewards settled` with `dated` and `settled`, the accounts whose funding changed.
 

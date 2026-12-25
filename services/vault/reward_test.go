@@ -18,22 +18,27 @@ import (
 	"github.com/webtor-io/web-ui/services/reward"
 )
 
-// reward writes u's Vault reward on hash.
+// reward writes u's Vault reward on hash, with the time of the pledge they have
+// there, as if the two had been written together.
 func (e *uidsEnv) reward(t *testing.T, u *auth.User, hash string, endsAt *time.Time) {
 	t.Helper()
-	err := models.CreateReward(context.Background(), e.db, &models.Reward{
-		UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3, EndsAt: endsAt})
+	r := &models.Reward{UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3, EndsAt: endsAt}
+	p, err := vaultModels.GetUserResourcePledge(context.Background(), e.db, u.ID, hash)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if p != nil {
+		r.StartedAt = p.CreatedAt
+	}
+	if err := models.CreateReward(context.Background(), e.db, r); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// endReward puts the end of every reward in the past, and every pledge long
-// before it.
+// endReward puts the end of every reward in the past.
 func (e *uidsEnv) endReward(t *testing.T) {
 	t.Helper()
-	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = now() - interval '1 hour';
-		UPDATE vault.pledge SET created_at = created_at - interval '30 days'`); err != nil {
+	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = now() - interval '1 hour'`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -42,7 +47,7 @@ func (e *uidsEnv) endReward(t *testing.T) {
 func (e *uidsEnv) recalculate(t *testing.T, u *auth.User, total float64) {
 	t.Helper()
 	err := e.db.RunInTransaction(context.Background(), func(tx *pg.Tx) error {
-		_, err := e.s.recalculatePledgeFunding(context.Background(), tx, u, &total)
+		_, err := e.s.recalculatePledgeFunding(context.Background(), tx, u, nil, &total)
 		return err
 	})
 	if err != nil {
@@ -62,56 +67,65 @@ func (e *uidsEnv) wantPledge(t *testing.T, when string, u *auth.User, hash strin
 }
 
 // The oldest pledges the total covers are funded, one that does not fit
-// skipped and the next tried; the free ones are funded and take nothing.
+// skipped and the next tried; those on trial are funded and take nothing.
 func TestPlanFunding(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	for _, c := range []struct {
 		amounts []float64
 		total   *float64
-		free    map[string]bool
+		trial   []string // the copies on their way
 		want    []bool
 	}{
 		{[]float64{1, 1, 1}, nil, nil, []bool{true, true, true}},
 		{[]float64{1, 1, 1}, f(2), nil, []bool{true, true, false}},
 		{[]float64{2, 1}, f(1.5), nil, []bool{false, true}},
 		{[]float64{1, 5, 1}, f(2), nil, []bool{true, false, true}},
-		{[]float64{1, 5, 1}, f(2), map[string]bool{"r2": true}, []bool{true, true, true}},
-		{[]float64{5}, f(0), map[string]bool{"r1": true}, []bool{true}},
+		{[]float64{1, 5, 1}, f(2), []string{"r2"}, []bool{true, true, true}},
+		{[]float64{5}, f(0), []string{"r1"}, []bool{true}},
 		{[]float64{5}, f(0), nil, []bool{false}},
-		{[]float64{5, 1, 5}, f(0), map[string]bool{"r1": true, "r3": true}, []bool{true, false, true}},
+		{[]float64{5, 1, 5}, f(0), []string{"r1", "r3"}, []bool{true, false, true}},
 	} {
 		var pledges []vaultModels.Pledge
 		for i, a := range c.amounts {
 			pledges = append(pledges, vaultModels.Pledge{ResourceID: []string{"r1", "r2", "r3"}[i], Amount: a})
 		}
-		if got := planFunding(pledges, c.total, c.free); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%v, free %v: %v, want %v", c.amounts, c.free, got, c.want)
+		var rs []models.Reward
+		for _, id := range c.trial {
+			rs = append(rs, models.Reward{ResourceID: &id})
+		}
+		if got := planFunding(pledges, c.total, rs); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v, on trial %v: %v, want %v", c.amounts, c.trial, got, c.want)
 		}
 	}
 }
 
-// A reward funds its pledge from the start, before its copy is in, to its end,
-// each its own.
-func TestRewardFunding(t *testing.T) {
+// A reward pays for its own pledge from the start, before its copy is in, to its
+// end, and for no other on the same torrent.
+func TestOnTrial(t *testing.T) {
+	id, other := publicHash, privateHash
 	now := time.Now()
-	id, other, ahead, past := publicHash, privateHash, now.Add(time.Hour), now.Add(-time.Second)
-	loading, running := models.Reward{ResourceID: &id}, models.Reward{ResourceID: &other, EndsAt: &ahead}
-	over := models.Reward{ResourceID: &id, EndsAt: &past}
-	for _, c := range []struct {
-		name string
+	ahead, past := now.Add(time.Hour), now.Add(-time.Second)
+	loading, running := models.Reward{ResourceID: &id, StartedAt: now}, models.Reward{ResourceID: &other, StartedAt: now, EndsAt: &ahead}
+	over := models.Reward{ResourceID: &id, StartedAt: now, EndsAt: &past}
+	later := now.Add(time.Microsecond) // the resolution of the database
+	for name, c := range map[string]struct {
 		rs   []models.Reward
-		want map[string]bool
+		on   string
+		made time.Time
+		want bool
 	}{
-		{"no reward", nil, map[string]bool{}},
-		{"the copy is on its way", []models.Reward{loading}, map[string]bool{id: true}},
-		{"running", []models.Reward{running}, map[string]bool{other: true}},
-		{"over", []models.Reward{over}, map[string]bool{}},
-		{"its torrent is banned", []models.Reward{{EndsAt: &ahead}}, map[string]bool{}},
-		{"two", []models.Reward{loading, running}, map[string]bool{id: true, other: true}},
-		{"one of the two is over", []models.Reward{over, running}, map[string]bool{other: true}},
+		"no reward":                  {nil, id, now, false},
+		"the copy is on its way":     {[]models.Reward{loading}, id, now, true},
+		"running, the second of two": {[]models.Reward{loading, running}, other, now, true},
+		"over":                       {[]models.Reward{over}, id, now, false},
+		"over, the other runs":       {[]models.Reward{over, running}, id, now, false},
+		"its torrent is banned":      {[]models.Reward{{StartedAt: now, EndsAt: &ahead}}, id, now, false},
+		"saved again while it runs":  {[]models.Reward{running}, other, later, false},
+		"saved again, on its way":    {[]models.Reward{loading}, id, later, false},
+		"on another torrent":         {[]models.Reward{running}, id, now, false},
 	} {
-		if got := rewardFunding(c.rs, now); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		if got := onTrial(c.rs, &vaultModels.Pledge{ResourceID: c.on, CreatedAt: c.made}); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
 	}
 }

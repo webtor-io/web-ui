@@ -154,7 +154,11 @@ lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
 An ordinary row of `vault.pledge` with `amount` = `required_vp`; nothing on it
 says "reward": the pledge is the reward's when `reward` has a `vault` row of that
-user with that `resource_id`.
+user with that `resource_id` and with `started_at` equal to the pledge's `created_at`
+(`rewardOf`). The two are written in one transaction and take its time. The same
+torrent saved again on points, once the trial's pledge was removed, is an ordinary
+pledge: it takes points, and the trial's date does not touch it. A row of either table
+added or moved by hand has to keep the two equal.
 
 **Where it can be taken.** One rule for every page, `vault.RewardReason`. It answers
 what a page has to say to this account about this torrent, the first that holds:
@@ -193,7 +197,7 @@ torrent raises it. A trial the reward's own user starts meanwhile does not.
 
 **Funding.** While the reward runs, `ends_at` `NULL` or ahead, its pledge is
 funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
-`GetUserStats` leave it out (`rewardFunding`, `services/vault/reward.go`),
+`GetUserStats` leave it out (`onTrial`, `services/vault/reward.go`),
 whatever `REWARDS` says. Once it is over the pledge needs points. Several rewards of
 an account run side by side, each paying for its own pledge.
 
@@ -201,8 +205,7 @@ Points go to the ordinary pledges first, by age, and to those started as a rewar
 after them, in the order their days end (`freeLast`): a trial never pushes out a copy
 the account pays for. `RewardStays` answers whether the balance as it is keeps the
 reward's copy once its days are over, by the same order; the letters and the row on
-`/vault` ask it. A pledge made on the torrent after its reward was over is an ordinary
-one (`rewardOf`).
+`/vault` ask it.
 
 **The days** run from `vaulted_at`, as many as the row has: `ends_at` is set
 when `resource.vaulted` arrives, or by the next `vault reap`. A date once set

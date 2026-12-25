@@ -235,7 +235,7 @@ func (s *Vault) UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels
 		}
 
 		// Recalculate pledge funding based on new total
-		changed, err = s.recalculatePledgeFunding(ctx, tx, user, claimsPoints)
+		changed, err = s.recalculatePledgeFunding(ctx, tx, user, existingVP.Total, claimsPoints)
 		if err != nil {
 			return errors.Wrap(err, "failed to recalculate pledge funding")
 		}
@@ -351,7 +351,6 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 	if err != nil {
 		return nil, nil, err
 	}
-	free := rewardFunding(rewards, time.Now())
 
 	// Calculate statistics in application
 	stats := &UserStats{
@@ -383,7 +382,7 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 			Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor, Reward: trial})
 
 		// The balance pays for this one.
-		paid := pledge.Funded && !free[pledge.ResourceID]
+		paid := pledge.Funded && !onTrial(rewards, &pledge)
 
 		// Frozen: sum of paid pledges that are frozen
 		if isFrozen && paid {
@@ -613,10 +612,9 @@ func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float6
 	if err != nil {
 		return err
 	}
-	free := rewardFunding(rewards, time.Now())
 	funded := float64(0)
 	for _, p := range pledges {
-		if p.Funded && !free[p.ResourceID] {
+		if p.Funded && !onTrial(rewards, &p) {
 			funded += p.Amount
 		}
 	}
@@ -950,6 +948,12 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (r
 			return errors.Wrap(err, "failed to lock resource")
 		}
 
+		// Read while the pledge is there.
+		endsAt, err := overdue(ctx, tx, pledge)
+		if err != nil {
+			return err
+		}
+
 		// Delete the pledge
 		removed, err = vaultModels.DeletePledge(ctx, tx, pledge.PledgeID)
 		if err != nil || !removed {
@@ -985,6 +989,9 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (r
 			err = vaultModels.MarkResourceExpiredAndUnfunded(ctx, tx, resource.ResourceID)
 			if err != nil {
 				return errors.Wrap(err, "failed to mark resource as expired and unfunded")
+			}
+			if endsAt != nil {
+				return vaultModels.EndFreeCopy(ctx, tx, pledge.UserID, resource.ResourceID, *endsAt)
 			}
 		}
 
@@ -1105,8 +1112,10 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 
 // recalculatePledgeFunding recalculates which pledges should be funded based
 // on user's total points and rewards (planFunding) and returns the resources
-// whose funding it changed.
-func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, total *float64) ([]string, error) {
+// whose funding it changed. A trial copy past its days that the balance before
+// did not hold either keeps its funding: what a plan never paid for is not kept
+// after it, SettleRewards ends it. nil, unlimited, held them all.
+func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, before, total *float64) ([]string, error) {
 	// Get all user pledges ordered by creation time (ascending)
 	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, user.ID)
 	if err != nil {
@@ -1117,7 +1126,7 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 		return nil, err
 	}
 	pledges = freeLast(pledges, rewards)
-	plan := planFunding(pledges, total, rewardFunding(rewards, time.Now()))
+	plan, held := planFunding(pledges, total, rewards), planFunding(pledges, before, rewards)
 	var changed []string
 
 	// Process each pledge in order
@@ -1150,7 +1159,7 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 			}
 		} else {
 			// This pledge should NOT be funded
-			if pledge.Funded {
+			if pledge.Funded && (held[i] || rewardOf(rewards, pledge) == nil) {
 				// Defund the pledge
 				err = s.defundPledge(ctx, tx, pledge, resource)
 				if err != nil {
