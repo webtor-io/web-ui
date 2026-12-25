@@ -2,7 +2,9 @@ package vault
 
 import (
 	"context"
+	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -26,10 +28,12 @@ func (e *uidsEnv) reward(t *testing.T, u *auth.User, hash string, endsAt *time.T
 	}
 }
 
-// endReward puts the end of every reward in the past.
+// endReward puts the end of every reward in the past, and every pledge long
+// before it.
 func (e *uidsEnv) endReward(t *testing.T) {
 	t.Helper()
-	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = now() - interval '1 hour'`); err != nil {
+	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = now() - interval '1 hour';
+		UPDATE vault.pledge SET created_at = created_at - interval '30 days'`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -202,6 +206,80 @@ func TestStatsLeaveTheRewardOut(t *testing.T) {
 		if (p.Reward != nil) != (p.Pledge.ResourceID == privateHash) {
 			t.Errorf("one reward left: the pledge on %s has %+v", p.Pledge.ResourceID, p.Reward)
 		}
+	}
+}
+
+// What the balance does to a trial copy once its days are over, asked at any time
+// before or after: the points go to the pledges made on them first, then to the
+// copies whose days end earlier, and one still on trial at that moment takes
+// none.
+func TestRewardStays(t *testing.T) {
+	e := newUIDsEnv(t)
+	ctx := context.Background()
+	total := func(u *auth.User, v any) {
+		t.Helper()
+		if _, err := e.db.Exec(`UPDATE vault.user_vp SET total = ? WHERE user_id = ?`, v, u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(when string, u *auth.User, hash string, want bool) {
+		t.Helper()
+		var r models.Reward
+		if err := e.db.Model(&r).Where("user_id = ? AND resource_id = ?", u.ID, hash).Select(); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := RewardStays(ctx, e.db, &r); err != nil || got != want {
+			t.Errorf("%s: %v, %v; want %v", when, got, err, want)
+		}
+	}
+	ahead := func(d time.Duration) *time.Time { at := time.Now().Add(d); return &at }
+	for _, state := range []struct {
+		name string
+		ends *time.Time
+	}{{"on its way", nil}, {"running", ahead(time.Hour)}, {"over", ahead(time.Second)}} {
+		for _, trialFirst := range []bool{true, false} {
+			when := fmt.Sprintf("%s, the trial first %v", state.name, trialFirst)
+			u := e.user(t)
+			hashes := []string{privateHash, publicHash}
+			if trialFirst {
+				slices.Reverse(hashes)
+			}
+			for _, h := range hashes {
+				e.pledge(t, u, h)
+			}
+			e.reward(t, u, publicHash, state.ends)
+			total(u, 2)
+			check(when+", points for both", u, publicHash, true)
+			total(u, 1)
+			check(when+", points for one", u, publicHash, false)
+			total(u, nil)
+			check(when+", unlimited", u, publicHash, true)
+			if _, err := e.db.Exec(`DELETE FROM vault.user_vp WHERE user_id = ?`, u.ID); err != nil {
+				t.Fatal(err)
+			}
+			check(when+", no balance", u, publicHash, false)
+		}
+	}
+
+	two := e.user(t)
+	e.pledge(t, two, publicHash)
+	e.pledge(t, two, privateHash)
+	e.reward(t, two, publicHash, ahead(2*time.Hour))
+	e.reward(t, two, privateHash, ahead(time.Hour))
+	total(two, 1)
+	check("the other still runs then", two, privateHash, true)
+	check("the other is kept by then", two, publicHash, false)
+	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = NULL WHERE user_id = ? AND resource_id = ?`, two.ID, publicHash); err != nil {
+		t.Fatal(err)
+	}
+	check("the older other is on its way", two, privateHash, true)
+	if _, err := e.db.Exec(`DELETE FROM vault.pledge WHERE user_id = ? AND resource_id = ?`, two.ID, privateHash); err != nil {
+		t.Fatal(err)
+	}
+	total(two, 250)
+	check("the pledge is removed", two, privateHash, false)
+	if got, err := RewardStays(ctx, e.db, &models.Reward{UserID: two.ID}); err != nil || got {
+		t.Errorf("its torrent is banned: %v, %v; want false", got, err)
 	}
 }
 

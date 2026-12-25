@@ -1093,6 +1093,7 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 	if err != nil {
 		return nil, err
 	}
+	pledges = freeLast(pledges, rewards)
 	plan := planFunding(pledges, total, rewardFunding(rewards, time.Now()))
 	var changed []string
 

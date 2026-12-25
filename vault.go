@@ -27,14 +27,13 @@ type reaperVault interface {
 	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (rewardReturned bool, err error)
 	RemoveResource(ctx context.Context, resourceID string) error
 	UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels.UserVP, error)
-	SettleRewards(ctx context.Context) (dated, settled int, err error)
+	SettleRewards(ctx context.Context, known map[uuid.UUID]bool) (dated, settled int, err error)
 }
 
 // reaperClaims answers what a user's claims grant right now: the Vault balance,
-// whether the account is paid, and whether it is free with a copy to try.
+// and whether the account is free with a trial copy to take.
 type reaperClaims interface {
 	Points(user *auth.User) (*float64, error)
-	Paid(user *auth.User) (bool, error)
 	VaultTry(user *auth.User) (bool, error)
 }
 
@@ -52,11 +51,6 @@ func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 		return nil, err
 	}
 	return vault.PointsFromClaims(d), nil
-}
-
-func (c *claimsPoints) Paid(user *auth.User) (bool, error) {
-	d, err := c.get(user)
-	return claims.Paid(d), err
 }
 
 func (c *claimsPoints) VaultTry(user *auth.User) (bool, error) {
@@ -77,7 +71,7 @@ func (c *claimsPoints) get(user *auth.User) (*claims.Data, error) {
 
 type reaperNotification interface {
 	SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource, rewardReturned bool) error
-	SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource, reward bool) error
+	SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error
 }
 
 type reaperStore interface {
@@ -87,7 +81,6 @@ type reaperStore interface {
 	GetUserVPsWithPledges(ctx context.Context) ([]vaultModels.UserVP, error)
 	RepairFunding(ctx context.Context) ([]string, error)
 	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
-	GetVaultRewardsOf(ctx context.Context, resourceID string) ([]models.Reward, error)
 }
 
 // pgReaperStore wraps *pg.DB to implement reaperStore
@@ -117,10 +110,6 @@ func (s *pgReaperStore) RepairFunding(ctx context.Context) ([]string, error) {
 
 func (s *pgReaperStore) GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error) {
 	return vaultModels.GetResource(ctx, s.db, resourceID)
-}
-
-func (s *pgReaperStore) GetVaultRewardsOf(ctx context.Context, resourceID string) ([]models.Reward, error) {
-	return models.GetVaultRewardsOf(ctx, s.db, []string{resourceID})
 }
 
 type reaper struct {
@@ -265,12 +254,12 @@ func (r *reaper) Close() {
 func (r *reaper) run(ctx context.Context) {
 	// First, so the pledges it defunds start their expire period now and
 	// not an hour later.
-	r.resyncUserVP(ctx)
+	known := r.resyncUserVP(ctx)
 
-	// On the balances as they are now, and before the list below: a resource
-	// written after it is left to the next run. After a failure the free
-	// pledges stay funded until then.
-	if dated, settled, err := r.vault.SettleRewards(ctx); err != nil {
+	// On the balances as they are now, and before the list below: the copies it
+	// ends go with this run. After a failure the trial pledges stay funded until
+	// the next one.
+	if dated, settled, err := r.vault.SettleRewards(ctx, known); err != nil {
 		log.WithError(err).Warn("failed to settle vault rewards")
 	} else {
 		log.WithField("dated", dated).WithField("settled", settled).Info("vault rewards settled")
@@ -326,16 +315,24 @@ func (r *reaper) run(ctx context.Context) {
 // view) and not a wave of cancellations, and nothing is changed. A user whose
 // claims cannot be fetched, or whose gift pass the claims could not read, is
 // skipped, never read as free; the final line counts them in skipped.
-func (r *reaper) resyncUserVP(ctx context.Context) {
+//
+// It returns the users whose balance is now what this run's claims give, none
+// when the claims look broken: SettleRewards deletes nobody else's trial copy.
+func (r *reaper) resyncUserVP(ctx context.Context) map[uuid.UUID]bool {
 	if r.claims == nil {
-		return
+		return nil
 	}
 	vps, err := r.store.GetUserVPsWithPledges(ctx)
 	if err != nil {
 		log.WithError(err).Warn("failed to get user balances for resync")
-		return
+		return nil
 	}
-	var stale []*auth.User
+	known := map[uuid.UUID]bool{}
+	type balance struct {
+		u      *auth.User
+		points *float64
+	}
+	var stale []balance
 	drops, skipped := 0, 0
 	for i := range vps {
 		vp := &vps[i]
@@ -358,25 +355,31 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 			continue
 		}
 		if pointsEqual(vp.Total, points) {
+			known[u.ID] = true
 			continue
 		}
 		if vault.PointsLowered(vp.Total, points) {
 			drops++
 		}
-		stale = append(stale, u)
+		stale = append(stale, balance{u, points})
 	}
 	if drops > r.maxVPDrops {
 		log.WithField("drops", drops).
 			WithField("max_drops", r.maxVPDrops).
 			WithField("checked", len(vps)).
 			Error("balance resync would lower more balances than allowed, claims look broken; nothing changed")
-		return
+		return nil
 	}
-	for _, u := range stale {
+	for _, b := range stale {
+		u := b.u
 		vp, err := r.vault.UpdateUserVP(ctx, u)
 		if err != nil {
 			log.WithError(err).WithField("user_id", u.ID).Warn("failed to resync user balance")
 			continue
+		}
+		// UpdateUserVP reads the claims itself and may keep the balance.
+		if vp != nil && pointsEqual(vp.Total, b.points) {
+			known[u.ID] = true
 		}
 		l := log.WithField("user_id", u.ID)
 		if vp != nil && vp.Total != nil {
@@ -389,6 +392,7 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 		WithField("lowered", drops).
 		WithField("skipped", skipped).
 		Info("balance resync done")
+	return known
 }
 
 func pointsEqual(a, b *float64) bool {
@@ -468,9 +472,8 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 		Info("found pledges for resource")
 
 	// Remove all pledges and send notifications
-	rewarded := r.rewardedWith(ctx, resource.ResourceID)
 	for _, pledge := range pledges {
-		r.removePledgeAndNotify(ctx, pledge, resource, isTransferTimeout, rewarded[pledge.UserID])
+		r.removePledgeAndNotify(ctx, pledge, resource, isTransferTimeout)
 	}
 
 	// Delete the resource
@@ -485,42 +488,17 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 	log.WithField("resource_id", resource.ResourceID).Info("deleted resource")
 }
 
-// rewardedWith is whose Vault reward the resource was. A failure costs them only
-// the wording of the letter, as in the two below.
-func (r *reaper) rewardedWith(ctx context.Context, resourceID string) map[uuid.UUID]bool {
-	rs, err := r.store.GetVaultRewardsOf(ctx, resourceID)
-	if err != nil {
-		log.WithError(err).WithField("resource_id", resourceID).Warn("failed to get vault rewards for the letters")
-	}
-	rewarded := map[uuid.UUID]bool{}
-	for _, rw := range rs {
-		rewarded[rw.UserID] = true
-	}
-	return rewarded
-}
-
-func (r *reaper) free(u *models.User) bool {
-	paid, err := r.claims.Paid(letterUser(u))
-	if err != nil {
-		log.WithError(err).WithField("user_id", u.UserID).Warn("failed to get claims for a letter")
-	}
-	return err == nil && !paid
-}
-
-// vaultTry: the account can take a free copy again.
+// vaultTry: the account can take a trial copy again. A failure costs it only the
+// wording of the letter.
 func (r *reaper) vaultTry(u *models.User) bool {
-	try, err := r.claims.VaultTry(letterUser(u))
+	try, err := r.claims.VaultTry(&auth.User{ID: u.UserID, Email: u.Email, PatreonUserID: u.PatreonUserID})
 	if err != nil {
 		log.WithError(err).WithField("user_id", u.UserID).Warn("failed to get claims for a letter")
 	}
 	return err == nil && try
 }
 
-func letterUser(u *models.User) *auth.User {
-	return &auth.User{ID: u.UserID, Email: u.Email, PatreonUserID: u.PatreonUserID}
-}
-
-func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout, rewarded bool) {
+func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout bool) {
 	// Remove pledge
 	returned, err := r.vault.RemovePledge(ctx, &pledge)
 	if err != nil {
@@ -551,25 +529,20 @@ func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.P
 	// the check.
 	addr := notification.RecipientEmail(pledge.User.Email, pledge.User.NotificationEmail)
 
-	// A free account's letter about its reward speaks of the free copy, not of
-	// points. After a timeout it says the copy can be taken again, so that has
-	// to be true.
-	if isTransferTimeout {
-		rewarded = returned && r.vaultTry(pledge.User)
-	} else {
-		rewarded = rewarded && r.free(pledge.User)
-	}
-	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout, rewarded)
+	// The letter that a transfer failed says a trial copy can be taken again, not
+	// that points are back, so that has to be true.
+	rewardReturned := isTransferTimeout && returned && r.vaultTry(pledge.User)
+	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout, rewardReturned)
 }
 
-func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout, reward bool) {
+func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout, rewardReturned bool) {
 	var err error
 	var action string
 	if isTransferTimeout {
-		err = r.notification.SendTransferTimeout(email, userID, &resource, reward)
+		err = r.notification.SendTransferTimeout(email, userID, &resource, rewardReturned)
 		action = "transfer timeout"
 	} else {
-		err = r.notification.SendExpired(email, userID, &resource, reward)
+		err = r.notification.SendExpired(email, userID, &resource)
 		action = "expiration"
 	}
 

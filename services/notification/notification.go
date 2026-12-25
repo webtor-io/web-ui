@@ -621,12 +621,9 @@ func (s *Service) SendEmailVerification(to, link, lang string) error {
 	})
 }
 
-// SendExpired says the copy is deleted. reward: it was the account's Vault
-// reward, and there are no points to pledge again with.
-func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource, reward bool) error {
+// SendExpired says the copy is deleted.
+func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error {
 	lang := s.store.AccountLang(context.Background(), userID)
-	data := s.resourceData(r)
-	data["Reward"] = reward
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -634,7 +631,7 @@ func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resour
 		Key:      fmt.Sprintf("expired-%s", r.ResourceID),
 		Title:    s.T(lang, "email.expired.subject", "Name", r.Name),
 		Template: "expired.html",
-		Data:     data,
+		Data:     s.resourceData(r),
 	}
 	return s.Send(opts)
 }

@@ -171,10 +171,9 @@ func TestVaultTemplatesRenderLocalized(t *testing.T) {
 }
 
 // Without a reward the three Vault letters are what they always were, to the
-// byte. With one the letter says what became of the free copy, in every language:
-// until when it is kept, that it can be taken again (no points were spent, none
-// are returned), or that it is gone, without "pledge again" to an account that
-// has nothing to pledge.
+// byte. With one the first two say what became of the trial copy, in every
+// language: until when it is kept, or that it can be taken again (no points were
+// spent, none are returned).
 func TestVaultLettersTellTheRewardApart(t *testing.T) {
 	bundle := i18n.New(os.DirFS("../../locales"))
 	res := &vaultModels.Resource{ResourceID: "abc123", Name: "My Torrent"}
@@ -199,11 +198,11 @@ func TestVaultLettersTellTheRewardApart(t *testing.T) {
 			"ru": "<p>Ваш ресурс My Torrent сохранён в Vault!</p>\n<p>Он доступен по ссылке: " + link,
 		}, "email.vaulted.rewardUntil", ""},
 		{"expired", func(s *Service, reward bool) error {
-			return s.SendExpired("a@example.com", testUserID, res, reward)
+			return s.SendExpired("a@example.com", testUserID, res)
 		}, map[string]string{
 			"en": "<p>Your resource My Torrent has expired.</p>\n<p>Unfortunately, the torrent has been removed from the Vault. If you still need it, simply pledge again.</p>\n<p>Resource link: " + link,
 			"ru": "<p>Срок хранения ресурса My Torrent истёк.</p>\n<p>К сожалению, торрент удалён из Vault. Если он вам ещё нужен, просто внесите пледж снова.</p>\n<p>Ссылка на ресурс: " + link,
-		}, "email.expired.rewardRemoved", "email.expired.removed"},
+		}, "", ""},
 		{"transfer timeout", func(s *Service, reward bool) error {
 			return s.SendTransferTimeout("a@example.com", testUserID, res, reward)
 		}, map[string]string{
@@ -228,6 +227,9 @@ func TestVaultLettersTellTheRewardApart(t *testing.T) {
 			plain := body(false)
 			if want, ok := l.plain[lang]; ok && plain != want {
 				t.Errorf("%s %s without a reward:\n%s\nwant\n%s", l.name, lang, plain, want)
+			}
+			if l.key == "" {
+				continue
 			}
 			want := plain + line(l.key)
 			if l.gone != "" {

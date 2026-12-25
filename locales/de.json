@@ -2589,7 +2589,6 @@
     "email.expired.subject": "Deine Ressource {{.Name}} ist abgelaufen",
     "email.expired.heading": "Deine Ressource {{.Name}} ist abgelaufen.",
     "email.expired.removed": "Der Torrent wurde leider aus dem Vault entfernt. Falls du ihn noch brauchst, kannst du ihn einfach wieder im Vault speichern.",
-    "email.expired.rewardRemoved": "Die Kopie wurde aus dem Vault entfernt. Torrents im Vault aufbewahren kannst du mit einem bezahlten Tarif.",
     "email.resource.link": "Link zur Ressource:",
     "email.verify.subject": "Bestätige deine Benachrichtigungs-E-Mail",
     "email.verify.text": "Bestätige diese E-Mail-Adresse, um Benachrichtigungen von Webtor zu erhalten.",

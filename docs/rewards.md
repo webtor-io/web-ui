@@ -103,8 +103,9 @@ instance with that provider. The terms are cached there and the claims here, a m
 each, so it takes up to two. `REWARDS` unset does the same for one instance, from its
 restart. Neither touches what is started.
 
-To end the rewards whose days already run as well (the next hourly `vault reap`
-takes the funding off):
+To end the rewards whose days already run as well. **This deletes the copies**: the
+next hourly `vault reap` removes the pledges the balance does not cover and the copies
+nobody else pledges for, and nothing brings them back:
 
 ```sql
 UPDATE public.reward SET ends_at = now() WHERE ends_at > now();
@@ -179,21 +180,26 @@ torrent raises it. A trial the reward's own user starts meanwhile does not.
 **Funding.** While the reward runs, `ends_at` `NULL` or ahead, its pledge is
 funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
 `GetUserStats` leave it out (`rewardFunding`, `services/vault/reward.go`),
-whatever `REWARDS` says. Once it is over the pledge is like any other: it needs
-points, or a recalculation defunds it and the copy lives out the expire period.
-Several rewards of an account run side by side, each paying for its own pledge.
-`RewardKeptByTrial` answers, while a reward still runs, whether the points of a
-trial would keep its pledge once none runs: older pledges come first, as in a
-recalculation.
+whatever `REWARDS` says. Once it is over the pledge needs points. Several rewards of
+an account run side by side, each paying for its own pledge.
+
+Points go to the ordinary pledges first, by age, and to those started as a reward
+after them, in the order their days end (`freeLast`): a trial never pushes out a copy
+the account pays for. `RewardStays` answers whether the balance as it is keeps the
+reward's copy once its days are over, by the same order; the letters and the row on
+`/vault` ask it. A pledge made on the torrent after its reward was over is an ordinary
+one (`rewardOf`).
 
 **The days** run from `vaulted_at`, as many as the row has: `ends_at` is set
 when `resource.vaulted` arrives, or by the next `vault reap`. A date once set
 stays.
 
-**The end.** The hourly `vault reap` takes the funding off a reward that is over
-and whose pledge the balance does not cover; the copy is kept for the expire
-period, and a trial started by then funds the same pledge again. In detail:
-`docs/vault.md`, "Vault reward end (reaper)".
+**The end.** The hourly `vault reap` deletes the pledge of a reward that is over and
+that the balance does not cover, and the copy goes in the same run unless somebody
+else pledges for it: no more days than promised. An account whose claims the run could
+not read is left for the next one. A plan bought by then keeps the pledge, and when
+that plan ends the copy lives out the expire period like the plan's others. In
+detail: `docs/vault.md`, "Vault reward end (reaper)".
 
 **The return.** A reward is spent once its copy is in the Vault. If the pledge is
 removed before that, because the transfer timed out or by the user, who can do so
@@ -210,7 +216,6 @@ about the free copy for the account whose reward it is:
 | saved, `vaulted.html` | `email.vaulted.rewardUntil`: until when the copy is free | `ends_at` is ahead (`rewardEnds`, `handlers/event/resource.go`) and `user.tier` is free |
 | not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the account is free by its claims and they have terms for `vault` (`VaultTry`) |
 | about to be deleted, `expiring.html` | `email.expiring.reward`, under the list: the free days are over, the promo plan keeps the copy; with the button and the terms of "The end of a reward" | that copy is in this very letter, `vault.LoadRewardEnd` (below) has something to offer and the account is free by its claims |
-| deleted, `expired.html` | `email.expired.rewardRemoved` instead of "pledge again" | the account took the resource as its reward (`GetVaultRewardsOf`) and is free by its claims |
 
 What cannot be read makes the letter the ordinary one, with a Warn. A date set
 late, by `vault reap`, sends no letter. `vault reap` does not know `REWARDS`: with

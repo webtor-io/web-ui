@@ -2659,7 +2659,6 @@
     "email.expired.subject": "Срок хранения ресурса {{.Name}} истёк",
     "email.expired.heading": "Срок хранения ресурса {{.Name}} истёк.",
     "email.expired.removed": "К сожалению, торрент удалён из Vault. Если он вам ещё нужен, просто внесите пледж снова.",
-    "email.expired.rewardRemoved": "Копия удалена из Vault. Хранить торренты в Vault можно на платном тарифе.",
     "email.resource.link": "Ссылка на ресурс:",
     "email.verify.subject": "Подтвердите почту для уведомлений",
     "email.verify.text": "Подтвердите этот адрес, чтобы получать уведомления от Webtor.",

@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	uuid "github.com/satori/go.uuid"
 )
 
 type Resource struct {
@@ -221,9 +222,24 @@ func MarkResourceExpiredAndUnfunded(ctx context.Context, db pg.DBI, resourceID s
 	return nil
 }
 
+// EndFreeCopy deletes the user's pledge on the resource if it has lost its
+// funding and, when no pledge is left there, dates the expiry to endsAt: that
+// is what GetExpiredResources knows the end of a trial copy by.
+func EndFreeCopy(ctx context.Context, tx *pg.Tx, userID uuid.UUID, resourceID string, endsAt time.Time) error {
+	if err := DeleteUnfundedPledge(ctx, tx, userID, resourceID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `
+		UPDATE vault.resource r SET expired_at = ?
+		WHERE r.resource_id = ? AND r.expired
+			AND NOT EXISTS (SELECT 1 FROM vault.pledge p WHERE p.resource_id = r.resource_id)`, endsAt, resourceID)
+	return errors.Wrap(err, "failed to date the end of a free copy")
+}
+
 // GetExpiredResources returns resources that should be reaped based on expiration and transfer timeout periods.
 // Resources without any pledges (abandoned) expire after abandonedExpirePeriod (1 day by default).
 // Resources with unfunded pledges expire after expirePeriod (7 days by default).
+// A trial copy nobody pledges for goes at the end of its days.
 func GetExpiredResources(ctx context.Context, db *pg.DB, expirePeriod time.Duration, abandonedExpirePeriod time.Duration, transferTimeoutPeriod time.Duration) ([]Resource, error) {
 	var resources []Resource
 	now := time.Now()
@@ -238,6 +254,13 @@ func GetExpiredResources(ctx context.Context, db *pg.DB, expirePeriod time.Durat
 			q = q.WhereOr("expired_at IS NOT NULL AND expired_at < ? AND EXISTS (SELECT 1 FROM vault.pledge WHERE pledge.resource_id = resource.resource_id)", expireThreshold).
 				// Expired resources with no pledges (abandoned) — expire faster
 				WhereOr("expired_at IS NOT NULL AND expired_at < ? AND NOT EXISTS (SELECT 1 FROM vault.pledge WHERE pledge.resource_id = resource.resource_id)", abandonedThreshold).
+				// A trial copy whose days are over, its pledge ended with them or
+				// removed before: at once, for as long as the row is there. One
+				// removed after somebody's trial had ended is an abandoned one.
+				WhereOr(`expired_at IS NOT NULL
+					AND NOT EXISTS (SELECT 1 FROM vault.pledge WHERE pledge.resource_id = resource.resource_id)
+					AND EXISTS (SELECT 1 FROM public.reward rw WHERE rw.kind = 'vault' AND rw.resource_id = resource.resource_id
+						AND rw.ends_at <= now() AND rw.ends_at >= resource.expired_at)`).
 				// Transfer timeout — resource funded but never vaulted
 				WhereOr("funded_at IS NOT NULL AND funded_at < ? AND vaulted = false", transferThreshold)
 			return q, nil

@@ -2840,7 +2840,6 @@
     "email.expired.subject": "Your resource {{.Name}} has expired",
     "email.expired.heading": "Your resource {{.Name}} has expired.",
     "email.expired.removed": "Unfortunately, the torrent has been removed from the Vault. If you still need it, simply pledge again.",
-    "email.expired.rewardRemoved": "The copy has been removed from the Vault. Keeping torrents in the Vault comes with a paid plan.",
     "email.resource.link": "Resource link:",
     "email.verify.subject": "Confirm your notification email",
     "email.verify.text": "Confirm this email address to receive notifications from Webtor.",

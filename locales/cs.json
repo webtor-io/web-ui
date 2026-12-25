@@ -2659,7 +2659,6 @@
     "email.expired.subject": "Tvůj zdroj {{.Name}} vypršel",
     "email.expired.heading": "Tvůj zdroj {{.Name}} vypršel.",
     "email.expired.removed": "Torrent byl bohužel odstraněn z Vaultu. Pokud ho ještě potřebuješ, stačí ho znovu uložit do Vaultu.",
-    "email.expired.rewardRemoved": "Kopie byla odstraněna z Vaultu. Uchovávat torrenty ve Vaultu můžeš s placeným tarifem.",
     "email.resource.link": "Odkaz na zdroj:",
     "email.verify.subject": "Potvrď e-mail pro oznámení",
     "email.verify.text": "Potvrď tuto adresu, ať ti chodí oznámení z Webtoru.",

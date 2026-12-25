@@ -2659,7 +2659,6 @@
     "email.expired.subject": "Twój zasób {{.Name}} wygasł",
     "email.expired.heading": "Twój zasób {{.Name}} wygasł.",
     "email.expired.removed": "Niestety torrent został usunięty z Vault. Jeśli nadal go potrzebujesz, wystarczy zapisać go ponownie w Vault.",
-    "email.expired.rewardRemoved": "Kopia została usunięta z Vault. Torrenty w Vault możesz przechowywać w płatnym planie.",
     "email.resource.link": "Link do zasobu:",
     "email.verify.subject": "Potwierdź e-mail do powiadomień",
     "email.verify.text": "Potwierdź ten adres e-mail, aby otrzymywać powiadomienia od Webtor.",

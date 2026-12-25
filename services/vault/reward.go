@@ -60,10 +60,49 @@ func rewardFunding(rs []models.Reward, now time.Time) map[string]bool {
 	return free
 }
 
-// planFunding says which of the pledges, given oldest first, are funded. Those
-// on free (rewardFunding) are, and take no points. The others are while total
-// lasts: one that does not fit is skipped and the next tried. A nil total is
-// unlimited.
+// rewardOf is the one of rs that p is the pledge of, or nil: a pledge made after
+// the end of the reward on its torrent is an ordinary one.
+func rewardOf(rs []models.Reward, p *vaultModels.Pledge) *models.Reward {
+	for i, r := range rs {
+		if r.ResourceID != nil && *r.ResourceID == p.ResourceID && (r.EndsAt == nil || !p.CreatedAt.After(*r.EndsAt)) {
+			return &rs[i]
+		}
+	}
+	return nil
+}
+
+// freeLast is pledges, oldest first, in the order points are spent: those
+// started as a trial go last, in the order their days end, those whose days do
+// not run yet at the very end. So a copy kept on points once its own days were
+// over keeps them.
+func freeLast(pledges []vaultModels.Pledge, rs []models.Reward) []vaultModels.Pledge {
+	var paid, free []vaultModels.Pledge
+	for _, p := range pledges {
+		if rewardOf(rs, &p) == nil {
+			paid = append(paid, p)
+		} else {
+			free = append(free, p)
+		}
+	}
+	slices.SortStableFunc(free, func(a, b vaultModels.Pledge) int {
+		x, y := rewardOf(rs, &a).EndsAt, rewardOf(rs, &b).EndsAt
+		switch {
+		case x != nil && y != nil:
+			return x.Compare(*y)
+		case x == y:
+			return 0
+		case x == nil:
+			return 1
+		}
+		return -1
+	})
+	return append(paid, free...)
+}
+
+// planFunding says which of the pledges, given in the order points are spent,
+// are funded. Those on free (rewardFunding) are, and take no points. The others
+// are while total lasts: one that does not fit is skipped and the next tried. A
+// nil total is unlimited.
 func planFunding(pledges []vaultModels.Pledge, total *float64, free map[string]bool) []bool {
 	plan := make([]bool, len(pledges))
 	var taken float64
@@ -77,6 +116,37 @@ func planFunding(pledges []vaultModels.Pledge, total *float64, free map[string]b
 		}
 	}
 	return plan
+}
+
+// RewardStays: on the balance as it is (vault.user_vp; no row: 0) the account
+// keeps r's copy once its days are over. The copies still on trial at that
+// moment take nothing: they come after it in freeLast. False without r's pledge.
+func RewardStays(ctx context.Context, db pg.DBI, r *models.Reward) (bool, error) {
+	if r.ResourceID == nil {
+		return false, nil
+	}
+	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, db, r.UserID)
+	if err != nil {
+		return false, err
+	}
+	rs, err := vaultRewards(ctx, db, r.UserID)
+	if err != nil {
+		return false, err
+	}
+	vp, err := vaultModels.GetUserVP(ctx, db, r.UserID)
+	if err != nil {
+		return false, err
+	}
+	if vp == nil {
+		vp = &vaultModels.UserVP{Total: new(float64)}
+	}
+	pledges = freeLast(pledges, rs)
+	for i, funded := range planFunding(pledges, vp.Total, nil) {
+		if pledges[i].ResourceID == *r.ResourceID {
+			return funded, nil
+		}
+	}
+	return false, nil
 }
 
 // RewardKeptByTrial: a trial with trialVP points would keep the user's free copy
@@ -189,11 +259,13 @@ func (s *Vault) CreateRewardPledge(ctx context.Context, user *auth.User, resourc
 
 // SettleRewards dates the rewards whose copy is in and was not dated when it
 // arrived, then returns the ones left without a date and without a pledge, and
-// takes the funding off those that are over. Nothing else does the last:
-// UpdateUserVP recalculates only when the balance changes, and the end of a
-// reward changes no balance. One account's failure is logged and the rest go
-// on. settled counts the accounts whose funding changed.
-func (s *Vault) SettleRewards(ctx context.Context) (dated, settled int, err error) {
+// ends those that are over and that the balance does not cover: their pledge
+// goes at once, and with it the copy. So only accounts whose balance is known to
+// be what their claims give are touched: a trial nobody has told us of would
+// lose its copy. The others wait for the next run, funded. One account's failure
+// is logged and the rest go on. settled counts the accounts whose funding
+// changed.
+func (s *Vault) SettleRewards(ctx context.Context, known map[uuid.UUID]bool) (dated, settled int, err error) {
 	db := s.pg.Get()
 	if db == nil {
 		return 0, 0, errors.New("database connection is not available")
@@ -212,7 +284,12 @@ func (s *Vault) SettleRewards(ctx context.Context) (dated, settled int, err erro
 	if err != nil {
 		return dated, 0, err
 	}
+	left := 0
 	for _, id := range ids {
+		if !known[id] {
+			left++
+			continue
+		}
 		changed, err := s.settleRewardUser(ctx, id)
 		if err != nil {
 			log.WithError(err).WithField("user_id", id).Warn("failed to settle vault reward")
@@ -222,22 +299,44 @@ func (s *Vault) SettleRewards(ctx context.Context) (dated, settled int, err erro
 			settled++
 		}
 	}
+	if left > 0 {
+		log.WithField("count", left).Warn("vault rewards left: balance not known")
+	}
 	return dated, settled, nil
 }
 
 // settleRewardUser recalculates one account's pledges on its balance as it is
 // under the lock, not as it was when the account was chosen: a trial may have
-// raised it since. What no longer fits goes through defundPledge, so the copy
-// expires and is kept for the expire period; funding taken off any other way
-// would leave a ghost, whose copy is deleted within the hour.
+// raised it since. A trial copy's pledge that loses its funding here goes in the
+// same transaction. One that had lost it before stays: a plan paid for it, and
+// what a plan leaves behind is kept for the expire period.
 func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed []string, err error) {
 	err = s.pg.Get().RunInTransaction(ctx, func(tx *pg.Tx) error {
 		vp, err := vaultModels.LockUserVP(ctx, tx, userID)
 		if err != nil {
 			return err
 		}
-		changed, err = s.recalculatePledgeFunding(ctx, tx, &auth.User{ID: userID}, vp.Total)
-		return err
+		if changed, err = s.recalculatePledgeFunding(ctx, tx, &auth.User{ID: userID}, vp.Total); err != nil {
+			return err
+		}
+		pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		rs, err := vaultRewards(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		for _, p := range pledges {
+			r := rewardOf(rs, &p)
+			if r == nil || reward.StateOf(r, time.Now()) != reward.StateUsed || !slices.Contains(changed, p.ResourceID) {
+				continue
+			}
+			if err := vaultModels.EndFreeCopy(ctx, tx, userID, p.ResourceID, *r.EndsAt); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

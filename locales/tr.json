@@ -2589,7 +2589,6 @@
     "email.expired.subject": "{{.Name}} kaynağının süresi doldu",
     "email.expired.heading": "{{.Name}} kaynağının süresi doldu.",
     "email.expired.removed": "Ne yazık ki torrent Vault'tan kaldırıldı. Hâlâ ihtiyacın varsa tekrar Vault'a kaydetmen yeterli.",
-    "email.expired.rewardRemoved": "Kopya Vault'tan kaldırıldı. Torrentleri Vault'ta ücretli bir planla saklayabilirsin.",
     "email.resource.link": "Kaynak bağlantısı:",
     "email.verify.subject": "Bildirim e-postanı onayla",
     "email.verify.text": "Webtor'dan bildirim almak için bu e-posta adresini onayla.",

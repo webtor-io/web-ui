@@ -2554,7 +2554,6 @@
     "email.expired.subject": "资源 {{.Name}} 已过期",
     "email.expired.heading": "资源 {{.Name}} 已过期。",
     "email.expired.removed": "很遗憾，该种子已从 Vault 中移除。如仍需要，重新投入积分即可。",
-    "email.expired.rewardRemoved": "副本已从 Vault 中移除。使用付费套餐即可在 Vault 中保存种子。",
     "email.resource.link": "资源链接：",
     "email.verify.subject": "确认通知邮箱",
     "email.verify.text": "请确认此邮箱地址，以接收 Webtor 通知。",

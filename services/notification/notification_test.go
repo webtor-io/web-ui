@@ -697,7 +697,7 @@ func TestSendExpired(t *testing.T) {
 		ResourceID: "exp456",
 		Name:       "Old Torrent",
 	}
-	err := svc.SendExpired("user@example.com", testUserID, r, false)
+	err := svc.SendExpired("user@example.com", testUserID, r)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

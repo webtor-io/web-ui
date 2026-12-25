@@ -2,8 +2,10 @@ package vault
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-pg/pg/v10"
 
@@ -74,5 +76,55 @@ func TestCreateResourceTwice(t *testing.T) {
 	}
 	if r.RequiredVP != 1 || r.Name != "first" || !r.Funded {
 		t.Errorf("%+v, want the first row", r)
+	}
+}
+
+// What goes at the end of a trial's days, besides what the periods take: a copy
+// with no pledge left whose trial is over, whether the pledge ended with it or
+// was removed by hand before. A pledge of anybody's keeps it, and one removed
+// after somebody's trial had ended leaves the ordinary day.
+func TestGetExpiredResourcesFreeCopy(t *testing.T) {
+	db := pgtest.Start(t)
+	if _, err := db.Exec(`
+		INSERT INTO "user" (email) VALUES ('a@example.com'), ('b@example.com');
+		INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp, vaulted, expired, expired_at)
+			SELECT id, '', 1, 0, true, expired_at IS NOT NULL, expired_at FROM (VALUES
+			('ended with its pledge', now() - interval '1 minute'),
+			('removed before the end', now() - interval '2 hours'),
+			('its days still run', now() - interval '2 hours'),
+			('a paid one removed later', now() - interval '1 hour'),
+			('still on its way', now() - interval '2 hours'),
+			('another kind of reward', now() - interval '2 hours'),
+			('somebody waits for points', now() - interval '2 hours'),
+			('paid for', NULL::timestamptz),
+			('the ordinary day is over', now() - interval '25 hours')) r(id, expired_at);
+		INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at)
+			SELECT user_id, kind, id, '', 3, ends_at FROM "user", (VALUES
+			('ended with its pledge', 'vault', now() - interval '1 minute'),
+			('removed before the end', 'vault', now() - interval '1 minute'),
+			('its days still run', 'vault', now() + interval '1 hour'),
+			('a paid one removed later', 'vault', now() - interval '25 hours'),
+			('still on its way', 'vault', NULL),
+			('another kind of reward', 'film', now() - interval '1 minute'),
+			('somebody waits for points', 'vault', now() - interval '1 minute'),
+			('paid for', 'vault', now() - interval '1 minute')) r(id, kind, ends_at)
+			WHERE email = 'a@example.com';
+		INSERT INTO vault.pledge (resource_id, user_id, amount, funded)
+			SELECT id, user_id, 1, funded FROM "user", (VALUES ('somebody waits for points', false), ('paid for', true)) p(id, funded)
+			WHERE email = 'b@example.com'`); err != nil {
+		t.Fatal(err)
+	}
+	rs, err := GetExpiredResources(context.Background(), db, 7*24*time.Hour, 24*time.Hour, 7*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rs {
+		got = append(got, r.ResourceID)
+	}
+	slices.Sort(got)
+	want := []string{"ended with its pledge", "removed before the end", "the ordinary day is over"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

@@ -2605,7 +2605,6 @@
     "email.expired.subject": "Seu recurso {{.Name}} expirou",
     "email.expired.heading": "Seu recurso {{.Name}} expirou.",
     "email.expired.removed": "Infelizmente, o torrent foi removido do Vault. Se ainda precisar dele, basta salvá-lo novamente no Vault.",
-    "email.expired.rewardRemoved": "A cópia foi removida do Vault. Você pode manter torrents no Vault com um plano pago.",
     "email.resource.link": "Link do recurso:",
     "email.verify.subject": "Confirme seu e-mail de notificações",
     "email.verify.text": "Confirme este endereço de e-mail para receber notificações do Webtor.",

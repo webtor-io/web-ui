@@ -2589,7 +2589,6 @@
     "email.expired.subject": "Je bron {{.Name}} is verlopen",
     "email.expired.heading": "Je bron {{.Name}} is verlopen.",
     "email.expired.removed": "Helaas is de torrent uit de Vault verwijderd. Als je hem nog nodig hebt, hoef je hem alleen opnieuw in de Vault op te slaan.",
-    "email.expired.rewardRemoved": "De kopie is uit de Vault verwijderd. Torrents in de Vault bewaren kan met een betaald abonnement.",
     "email.resource.link": "Link naar de bron:",
     "email.verify.subject": "Bevestig je e-mail voor meldingen",
     "email.verify.text": "Bevestig dit e-mailadres om meldingen van Webtor te ontvangen.",
