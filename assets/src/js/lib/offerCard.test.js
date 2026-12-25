@@ -9,6 +9,7 @@ const STYLE = cssRules(new URL('../../styles/style.css', import.meta.url));
 const W = createRequire(import.meta.url)('../../../../tailwind.config.js').theme.extend.colors.w;
 const WINDOW = '@container (min-width: 26rem)';
 const PAGE = '@container (min-width: 36rem)';
+const TOUCH = '@media (pointer: coarse)';
 
 const rule = (sel, at) => {
     const d = findRule(STYLE, sel, at);
@@ -35,9 +36,18 @@ test('a title that wraps leaves no word alone', () => {
 test('the card only grows from the phone\'s layout, by its own width', () => {
     assert.equal(rule('.offer-card')['container-type'], 'inline-size');
     const wider = STYLE.filter((r) => r.sel.includes('.offer-card') && r.at.length);
-    assert.deepEqual([...new Set(wider.map((r) => r.at.join(' ')))], [WINDOW, PAGE]);
+    assert.deepEqual([...new Set(wider.map((r) => r.at.join(' ')))], [WINDOW, PAGE, TOUCH]);
     const framed = STYLE.filter((r) => r.sel === '.offer-card-in' && Object.keys(r.decls).some((p) => /^(border|background|padding)/.test(p)));
     assert.deepEqual(framed.map((r) => r.at), [[WINDOW]], 'the inner frame: from the window\'s width, once');
+});
+
+// A phone held sideways is as wide as a window: there the desktop's sizes would
+// win. Last of the rules of a button's height, as strong as any of them.
+test('on a touch screen every button is 44px high at any width', () => {
+    const heights = STYLE.filter((r) => /^\.offer-card\S* \.btn$/.test(r.sel) && r.decls['min-height']);
+    const last = heights.at(-1);
+    assert.deepEqual([last.sel, last.at, last.decls], ['.offer-card .btn', [TOUCH], { 'min-height': '2.75rem' }]);
+    assert.ok(heights.some((r) => r.at[0] === WINDOW && r.decls['min-height'] === '2.25rem'), 'fixture: lower with a mouse');
 });
 
 test('on a page the action stands beside the title', () => {
