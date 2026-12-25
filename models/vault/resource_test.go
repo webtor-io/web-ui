@@ -100,14 +100,14 @@ func TestGetExpiredResourcesFreeCopy(t *testing.T) {
 			('the ordinary day is over', now() - interval '25 hours')) r(id, expired_at);
 		INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at)
 			SELECT user_id, kind, id, '', 3, ends_at FROM "user", (VALUES
-			('ended with its pledge', 'vault', now() - interval '1 minute'),
-			('removed before the end', 'vault', now() - interval '1 minute'),
-			('its days still run', 'vault', now() + interval '1 hour'),
-			('a paid one removed later', 'vault', now() - interval '25 hours'),
-			('still on its way', 'vault', NULL),
-			('another kind of reward', 'film', now() - interval '1 minute'),
-			('somebody waits for points', 'vault', now() - interval '1 minute'),
-			('paid for', 'vault', now() - interval '1 minute')) r(id, kind, ends_at)
+			('ended with its pledge', 1, now() - interval '1 minute'),
+			('removed before the end', 1, now() - interval '1 minute'),
+			('its days still run', 1, now() + interval '1 hour'),
+			('a paid one removed later', 1, now() - interval '25 hours'),
+			('still on its way', 1, NULL),
+			('another kind of reward', 2, now() - interval '1 minute'),
+			('somebody waits for points', 1, now() - interval '1 minute'),
+			('paid for', 1, now() - interval '1 minute')) r(id, kind, ends_at)
 			WHERE email = 'a@example.com';
 		INSERT INTO vault.pledge (resource_id, user_id, amount, funded)
 			SELECT id, user_id, 1, funded FROM "user", (VALUES ('somebody waits for points', false), ('paid for', true)) p(id, funded)

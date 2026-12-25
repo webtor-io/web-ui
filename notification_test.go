@@ -340,7 +340,7 @@ func TestRewardEndingLetters(t *testing.T) {
 		{"the pledge is removed", now.Add(30 * time.Hour), `DELETE FROM vault.pledge WHERE user_id = ?`, free, false, nil, nil},
 		{"removed, and saved again on points that are gone", now.Add(30 * time.Hour), `UPDATE vault.pledge SET created_at = clock_timestamp() WHERE user_id = ?`, free, false, nil, nil},
 		{"on its way again", now.Add(30 * time.Hour), `UPDATE vault.resource SET vaulted = false WHERE resource_id = 'res1' AND ?::text <> ''`, free, false, nil, nil},
-		{"another kind of reward", now.Add(30 * time.Hour), `UPDATE reward SET kind = 'another' WHERE user_id = ?`, free, false, nil, nil},
+		{"another kind of reward", now.Add(30 * time.Hour), `UPDATE reward SET kind = 2 WHERE user_id = ?`, free, false, nil, nil},
 		{"in 23 hours", now.Add(23 * time.Hour), "", free, false, nil, nil},
 		{"in 49 hours", now.Add(49 * time.Hour), "", free, false, nil, nil},
 		{"the window opens", hour.Add(day), "", free, false, nil, nil},
@@ -357,7 +357,7 @@ func TestRewardEndingLetters(t *testing.T) {
 			exec(`INSERT INTO "user" (user_id, email) VALUES (?, ?)`, id, to)
 			// One transaction, as a trial copy's are.
 			exec(`INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?0, 'res1', 2, true);
-				INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 'vault', 'res1', '', 3, ?1)`, id, c.end)
+				INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, 'res1', '', 3, ?1)`, id, c.end)
 			if c.sql != "" {
 				exec(c.sql, id)
 			}

@@ -2,6 +2,7 @@ package reward
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -36,7 +37,7 @@ var open = []string{"--rewards", "--claims-provider-host", "cp"}
 // terms are what the claims of a free account say of the kind: vault up to 20
 // GB, film at 50 Mbit/s, both for 3 days.
 func terms(kind Kind, resources uint32) *proto.Trial {
-	t := &proto.Trial{Kind: string(kind), Resources: resources, Days: 3}
+	t := &proto.Trial{Kind: proto.TrialKind(kind), Resources: resources, Days: 3}
 	if kind == KindVault {
 		t.MaxGb = new(uint32(20))
 	} else {
@@ -52,6 +53,19 @@ var (
 	paid = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 2, Name: "silver"}}, Claims: free.Claims}
 	here = Ref{ResourceID: testResource}
 )
+
+// The stored kinds are the kinds of the terms, number by number and by name: a
+// kind added on one side only fails here.
+func TestKindsAreTheTermsKinds(t *testing.T) {
+	for n, name := range proto.TrialKind_name {
+		if n == 0 {
+			continue
+		}
+		if got := "TRIAL_KIND_" + strings.ToUpper(Kind(n).String()); got != name {
+			t.Errorf("kind %d is %s here and %s in the terms", n, got, name)
+		}
+	}
+}
 
 // withContext runs f with a cli context parsed from args, the runner's env
 // for these flags cleared.
@@ -235,7 +249,7 @@ func TestStatus(t *testing.T) {
 		noTerms bool
 	}
 	on := func(id string, ends *time.Time) *models.Reward {
-		return &models.Reward{Kind: "vault", ResourceID: &id, EndsAt: ends}
+		return &models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: ends}
 	}
 	none := want{state: StateNone}
 	for _, c := range []struct {
@@ -315,7 +329,7 @@ func TestStatusKeepsTheStartedTerms(t *testing.T) {
 	p := pgtest.CS(t, db)
 	u := addUser(t, db, "a@example.com")
 	id, rate := testResource, uint64(40)
-	add(t, db, u, u.Email, models.Reward{Kind: "vault", ResourceID: &id, EndsAt: in(time.Hour), Days: 5, Rate: &rate})
+	add(t, db, u, u.Email, models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: in(time.Hour), Days: 5, Rate: &rate})
 	for name, c := range map[string]struct {
 		args   []string
 		offers *offer.Service
@@ -345,10 +359,10 @@ func TestStatusCountsTries(t *testing.T) {
 	twice := claimstest.Free(terms(KindVault, 2))
 	one, two := otherResource, "4000000000000000000000000000000000000003"
 	vault := func(id string) models.Reward {
-		return models.Reward{Kind: "vault", ResourceID: &id, EndsAt: in(-time.Hour)}
+		return models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: in(-time.Hour)}
 	}
 	film := vault(one)
-	film.Kind = "film"
+	film.Kind = KindFilm
 	for n, c := range []struct {
 		name  string
 		own   []models.Reward
@@ -388,9 +402,9 @@ func TestStatusIsAboutThisContent(t *testing.T) {
 	s := newOpen(t, db)
 	u, banned := addUser(t, db, "a@example.com"), addUser(t, db, "b@example.com")
 	id, file, title := testResource, "file", "title"
-	add(t, db, u, u.Email, models.Reward{Kind: "film", ResourceID: &id, ContentID: &file, EndsAt: in(time.Hour)})
-	add(t, db, u, u.Email, models.Reward{Kind: "stremio", ContentID: &title, EndsAt: in(time.Hour)})
-	add(t, db, banned, banned.Email, models.Reward{Kind: "film", EndsAt: in(-time.Hour)})
+	add(t, db, u, u.Email, models.Reward{Kind: KindFilm, ResourceID: &id, ContentID: &file, EndsAt: in(time.Hour)})
+	add(t, db, u, u.Email, models.Reward{Kind: KindStremio, ContentID: &title, EndsAt: in(time.Hour)})
+	add(t, db, banned, banned.Email, models.Reward{Kind: KindFilm, EndsAt: in(-time.Hour)})
 	d := claimstest.Free(terms(KindFilm, 1), terms(KindStremio, 1))
 	s.open[KindStremio] = true
 	for _, c := range []struct {
@@ -505,7 +519,7 @@ func TestStart(t *testing.T) {
 			t.Fatalf("%s: rows %+v, want the one started, %+v", c.email, rs, r)
 		}
 		got := rs[0]
-		if got.Kind != "vault" || got.ResourceID == nil || *got.ResourceID != testResource || got.ContentID != nil || got.EndsAt != nil ||
+		if got.Kind != KindVault || got.ResourceID == nil || *got.ResourceID != testResource || got.ContentID != nil || got.EndsAt != nil ||
 			got.Days != 3 || got.Rate != nil || got.EmailNorm != NormEmail(c.email) || time.Since(got.StartedAt).Abs() > time.Minute {
 			t.Errorf("%s: %+v", c.email, got)
 		}
@@ -530,10 +544,10 @@ func TestStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	rs := rewardsOf(t, db, u)
-	if len(rs) != 2 || rs[0].RewardID != r.RewardID {
-		t.Fatalf("rows %+v, want the film's and the vault's", rs)
+	if len(rs) != 2 || rs[1].RewardID != r.RewardID {
+		t.Fatalf("rows %+v, want the vault's and the film's", rs)
 	}
-	if got := rs[0]; got.EndsAt == nil || time.Until(*got.EndsAt)-72*time.Hour > time.Minute || time.Until(*got.EndsAt)-72*time.Hour < -time.Minute ||
+	if got := rs[1]; got.EndsAt == nil || time.Until(*got.EndsAt)-72*time.Hour > time.Minute || time.Until(*got.EndsAt)-72*time.Hour < -time.Minute ||
 		*got.ResourceID != testResource || got.ContentID == nil || *got.ContentID != "file" || got.Days != 3 || got.Rate == nil || *got.Rate != 50 {
 		t.Errorf("film: %+v, want 3 days from now at 50 on the file", got)
 	}

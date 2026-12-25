@@ -1368,7 +1368,7 @@ func TestClaimsPointsRefusesAnUnreadPass(t *testing.T) {
 func TestClaimsVaultTry(t *testing.T) {
 	f := &claimstest.Fake{}
 	cp := &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}
-	vaultTry, film := &proto.Trial{Kind: "vault", Resources: 1, Days: 3}, &proto.Trial{Kind: "film", Resources: 1, Days: 3}
+	vaultTry, film := &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3}, &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_FILM, Resources: 1, Days: 3}
 	onPlan := claimstest.Free(vaultTry)
 	onPlan.Context.Tier = &proto.Tier{Id: 2, Name: "silver"}
 	unread := claimstest.Free(vaultTry)
@@ -1398,7 +1398,7 @@ func TestReaperVaultTryAsksByEmailAndPatreon(t *testing.T) {
 	patreon := "42"
 	f := &claimstest.Fake{}
 	f.Set(func(q *proto.GetRequest) *proto.GetResponse {
-		d := claimstest.Free(&proto.Trial{Kind: "vault", Resources: 1, Days: 3})
+		d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3})
 		if q.Email == email && q.PatreonUserId == patreon {
 			d.Context.Tier = &proto.Tier{Id: 2, Name: "silver"}
 		}

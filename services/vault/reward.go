@@ -34,7 +34,7 @@ var ErrRewardTooBig = errors.New("torrent is larger than the reward takes")
 // started.
 func vaultRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]models.Reward, error) {
 	rs, err := models.GetUserRewards(ctx, db, userID)
-	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != string(reward.KindVault) }), err
+	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != reward.KindVault }), err
 }
 
 // rewardOf is the one of rs that p is the pledge of, or nil. The two are written

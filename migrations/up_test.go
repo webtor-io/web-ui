@@ -140,8 +140,9 @@ func TestRewardTermsGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 89, "SELECT 1 FROM reward LIMIT 1")
 }
 
-// Migration 89 moves the days of the kind onto the rewards started on it and
-// lets an account have more than one. Its down puts the kind back switched off,
+// Migration 89 moves the days of the kind onto the rewards started on it, turns
+// the kind into its number and lets an account have more than one. Its down puts
+// the kind back, by name and switched off,
 // and refuses, everything as it was, while somebody has two.
 func TestRewardKeepsItsDays(t *testing.T) {
 	db := pgtest.Empty(t)
@@ -176,7 +177,7 @@ func TestRewardKeepsItsDays(t *testing.T) {
 	const (
 		kinds  = `SELECT kind || ':' || enabled || ':' || days || ':' || coalesce(max_gb::text, '-') FROM reward_kind`
 		first  = `INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) SELECT user_id, 'vault', 'r1', email, '2027-01-02T03:04:05Z' FROM "user"`
-		second = `INSERT INTO reward (user_id, kind, resource_id, email_norm%s) SELECT user_id, 'vault', 'r2', email%s FROM "user"`
+		second = `INSERT INTO reward (user_id, kind, resource_id, email_norm%s) SELECT user_id, 1, 'r2', email%s FROM "user"`
 	)
 	run("init")
 	run("up", "88")
@@ -185,14 +186,15 @@ func TestRewardKeepsItsDays(t *testing.T) {
 	exec(first)
 
 	run("up", "89")
-	const rows = `SELECT resource_id || ':' || days || ':' || coalesce(rate::text, '-') || ':' || coalesce(content_id, '-') || ':' || coalesce(extract(epoch FROM ends_at)::int::text, '-') FROM reward`
-	const kept = "r1:4:-:-:1798859045"
+	const rows = `SELECT resource_id || ':' || kind || ':' || days || ':' || coalesce(rate::text, '-') || ':' || coalesce(content_id, '-') || ':' || coalesce(extract(epoch FROM ends_at)::int::text, '-') FROM reward`
+	const kept = "r1:1:4:-:-:1798859045"
 	want("up", rows, kept)
 	want("up", `SELECT 'there' WHERE to_regclass('public.reward_kind') IS NOT NULL`, "")
 	for _, q := range []string{
 		fmt.Sprintf(second, "", ""), // no days
 		fmt.Sprintf(second, ", days", ", 0"),
 		fmt.Sprintf(second, ", days, rate", ", 1, 0"),
+		`INSERT INTO reward (user_id, kind, resource_id, email_norm, days) SELECT user_id, 0, 'r2', email, 1 FROM "user"`,
 	} {
 		if _, err := db.Exec(q); err == nil {
 			t.Errorf("written: %s", q)
@@ -206,14 +208,14 @@ func TestRewardKeepsItsDays(t *testing.T) {
 	if v, err := col.Version(db); err != nil || v != 89 {
 		t.Errorf("version after the refused down: %d, %v; want 89", v, err)
 	}
-	want("down refused", rows, kept+" r2:2:40:c:-")
+	want("down refused", rows, kept+" r2:1:2:40:c:-")
 
 	exec(`DELETE FROM reward WHERE resource_id = 'r2'`)
 	run("down")
 	want("down", kinds, "vault:false:4:-")
-	want("down", `SELECT resource_id || ':' || extract(epoch FROM ends_at)::int FROM reward`, "r1:1798859045")
+	want("down", `SELECT resource_id || ':' || kind || ':' || extract(epoch FROM ends_at)::int FROM reward`, "r1:vault:1798859045")
 	for _, q := range []string{
-		fmt.Sprintf(second, "", ""),
+		`INSERT INTO reward (user_id, kind, resource_id, email_norm) SELECT user_id, 'vault', 'r2', email FROM "user"`,
 		`WITH u AS (INSERT INTO "user" (email) VALUES ('b@example.com') RETURNING user_id)
 			INSERT INTO reward (user_id, kind, email_norm) SELECT user_id, 'vault', 'a@example.com' FROM u`,
 		`WITH u AS (INSERT INTO "user" (email) VALUES ('c@example.com') RETURNING user_id)

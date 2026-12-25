@@ -10,6 +10,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
+	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
@@ -18,7 +19,6 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/notification"
-	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -55,7 +55,7 @@ func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 
 func (c *claimsPoints) VaultTry(user *auth.User) (bool, error) {
 	d, err := c.get(user)
-	return !claims.Paid(d) && claims.TrialTerms(d, string(reward.KindVault)) != nil, err
+	return !claims.Paid(d) && claims.TrialTerms(d, proto.TrialKind_TRIAL_KIND_VAULT) != nil, err
 }
 
 func (c *claimsPoints) get(user *auth.User) (*claims.Data, error) {

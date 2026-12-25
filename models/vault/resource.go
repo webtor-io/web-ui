@@ -7,6 +7,8 @@ import (
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
+
+	"github.com/webtor-io/web-ui/models"
 )
 
 type Resource struct {
@@ -259,8 +261,8 @@ func GetExpiredResources(ctx context.Context, db *pg.DB, expirePeriod time.Durat
 				// removed after somebody's trial had ended is an abandoned one.
 				WhereOr(`expired_at IS NOT NULL
 					AND NOT EXISTS (SELECT 1 FROM vault.pledge WHERE pledge.resource_id = resource.resource_id)
-					AND EXISTS (SELECT 1 FROM public.reward rw WHERE rw.kind = 'vault' AND rw.resource_id = resource.resource_id
-						AND rw.ends_at <= now() AND rw.ends_at >= resource.expired_at)`).
+					AND EXISTS (SELECT 1 FROM public.reward rw WHERE rw.kind = ? AND rw.resource_id = resource.resource_id
+						AND rw.ends_at <= now() AND rw.ends_at >= resource.expired_at)`, models.RewardVault).
 				// Transfer timeout — resource funded but never vaulted
 				WhereOr("funded_at IS NOT NULL AND funded_at < ? AND vaulted = false", transferThreshold)
 			return q, nil

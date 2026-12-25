@@ -88,7 +88,7 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 	t.Helper()
 	gc, _ := gin.CreateTestContext(httptest.NewRecorder())
 	req := httptest.NewRequest(http.MethodGet, "/"+id+"?pledge-form=true"+query, nil)
-	d := claimstest.Free(&proto.Trial{Kind: "vault", Resources: 1, Days: 3, MaxGb: new(uint32(20))})
+	d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3, MaxGb: new(uint32(20))})
 	d.Context.Tier.Id = tier
 	ctx := context.WithValue(req.Context(), claims.Context{}, d)
 	gc.Request = req.WithContext(nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: arm}))
@@ -101,7 +101,7 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 
 const (
 	// With the time of the pledge there, if any, as the two are written together.
-	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at, started_at) VALUES (?0, 'vault', ?1, ?0::text, 3, ?2,
+	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at, started_at) VALUES (?0, 1, ?1, ?0::text, 3, ?2,
 		coalesce((SELECT created_at FROM vault.pledge WHERE user_id = ?0 AND resource_id = ?1), now()))`
 	noPeers = "&surface=no-peers"
 )

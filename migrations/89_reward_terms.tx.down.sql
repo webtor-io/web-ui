@@ -1,6 +1,10 @@
 -- The kinds come back switched off. While an account or an address has two
 -- rewards of a kind this fails and the version stays 89: no row is dropped.
 SET LOCAL lock_timeout = '3s';
+COMMENT ON COLUMN public.reward.kind IS NULL;
+ALTER TABLE public.reward
+	DROP CONSTRAINT reward_kind_check,
+	ALTER COLUMN kind TYPE text USING CASE kind WHEN 1 THEN 'vault' WHEN 2 THEN 'film' WHEN 3 THEN 'stremio' END;
 CREATE TABLE public.reward_kind (
 	kind	text	NOT NULL,
 	enabled	bool	DEFAULT true NOT NULL,

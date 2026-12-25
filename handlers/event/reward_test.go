@@ -30,7 +30,7 @@ func pledger(t *testing.T, db *pg.DB, reward bool) uuid.UUID {
 	}
 	if reward {
 		hash := rewardHash
-		if err := models.CreateReward(ctx, db, &models.Reward{UserID: id, Kind: "vault", ResourceID: &hash, EmailNorm: email, Days: 5}); err != nil {
+		if err := models.CreateReward(ctx, db, &models.Reward{UserID: id, Kind: models.RewardVault, ResourceID: &hash, EmailNorm: email, Days: 5}); err != nil {
 			t.Fatal(err)
 		}
 	}
