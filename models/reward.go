@@ -2,12 +2,39 @@ package models
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
 	uuid "github.com/satori/go.uuid"
 )
+
+// RewardKind is what is tried free.
+//
+// Stored as a smallint; this is the dictionary. The numbers are those of the
+// terms in the claims (claims-provider, enum TrialKind) and are never reused or
+// renumbered.
+type RewardKind int16
+
+const (
+	RewardVault   RewardKind = 1 // keeps one torrent in the Vault
+	RewardFilm    RewardKind = 2 // plays one file of a torrent
+	RewardStremio RewardKind = 3 // plays one title in Stremio
+)
+
+// String is the kind's name in logs, events and the data export.
+func (k RewardKind) String() string {
+	switch k {
+	case RewardVault:
+		return "vault"
+	case RewardFilm:
+		return "film"
+	case RewardStremio:
+		return "stremio"
+	}
+	return fmt.Sprintf("kind(%d)", int16(k))
+}
 
 // Reward is a paid feature an account uses free for a few days, on one content.
 // It keeps the terms it was started on.
@@ -16,7 +43,7 @@ type Reward struct {
 
 	RewardID   uuid.UUID  `pg:"reward_id,pk,type:uuid,default:uuid_generate_v4()"`
 	UserID     uuid.UUID  `pg:"user_id,type:uuid"`
-	Kind       string     `pg:"kind"`
+	Kind       RewardKind `pg:"kind"`
 	ResourceID *string    `pg:"resource_id"`
 	ContentID  *string    `pg:"content_id"` // the file or the title it is on; nil when the torrent says it all
 	StartedAt  time.Time  `pg:"started_at,default:now()"`
@@ -44,7 +71,7 @@ func GetUserRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]Reward,
 
 // GetKindRewards returns the rewards of the kind this account took, and any
 // account with this normalized address: one that is both is there once.
-func GetKindRewards(ctx context.Context, db pg.DBI, userID uuid.UUID, emailNorm, kind string) ([]Reward, error) {
+func GetKindRewards(ctx context.Context, db pg.DBI, userID uuid.UUID, emailNorm string, kind RewardKind) ([]Reward, error) {
 	var rs []Reward
 	err := db.ModelContext(ctx, &rs).
 		Where("kind = ?", kind).

@@ -865,7 +865,7 @@ func (e *Export) fillRewards(ctx context.Context, db *pg.DB, uID uuid.UUID) erro
 	e.Rewards = make([]RewardItem, 0, len(rows))
 	for _, r := range rows {
 		e.Rewards = append(e.Rewards, RewardItem{
-			Kind:       r.Kind,
+			Kind:       r.Kind.String(),
 			ResourceID: r.ResourceID,
 			ContentID:  r.ContentID,
 			StartedAt:  r.StartedAt,

@@ -32,7 +32,7 @@ var ErrRewardTooBig = errors.New("torrent is larger than the reward takes")
 // started.
 func vaultRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]models.Reward, error) {
 	rs, err := models.GetUserRewards(ctx, db, userID)
-	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != string(reward.KindVault) }), err
+	return slices.DeleteFunc(rs, func(r models.Reward) bool { return r.Kind != reward.KindVault }), err
 }
 
 // rewardOn is the one of rs taken for this resource, or nil. A banned one is no

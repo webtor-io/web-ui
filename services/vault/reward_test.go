@@ -19,7 +19,7 @@ import (
 func (e *uidsEnv) reward(t *testing.T, u *auth.User, hash string, endsAt *time.Time) {
 	t.Helper()
 	err := models.CreateReward(context.Background(), e.db, &models.Reward{
-		UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3, EndsAt: endsAt})
+		UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3, EndsAt: endsAt})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestActiveRewardPledgeStaysFundedAtZero(t *testing.T) {
 	e.pledge(t, u, privateHash)
 	e.pledge(t, u, publicHash)
 	e.reward(t, u, publicHash, nil)
-	if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days) VALUES (?, 'another', ?, '', 1)`, u.ID, privateHash); err != nil {
+	if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days) VALUES (?, 2, ?, '', 1)`, u.ID, privateHash); err != nil {
 		t.Fatal(err)
 	}
 

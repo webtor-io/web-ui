@@ -35,7 +35,7 @@ func startReward(u *auth.User, hash string) func(*pg.Tx) error {
 			return reward.ErrUnavailable
 		}
 		return models.CreateReward(context.Background(), tx, &models.Reward{
-			UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3})
+			UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3})
 	}
 }
 

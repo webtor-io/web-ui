@@ -93,7 +93,7 @@ func TestLoadRewardEnd(t *testing.T) {
 	for _, c := range []struct{ name, do, undo string }{
 		{"the days run", `UPDATE reward SET ends_at = now() + interval '1 hour'`, `UPDATE reward SET ends_at = now() - interval '1 hour'`},
 		{"the days have not started", `UPDATE reward SET ends_at = NULL`, `UPDATE reward SET ends_at = now() - interval '1 hour'`},
-		{"another kind", `UPDATE reward SET kind = 'another'`, `UPDATE reward SET kind = 'vault'`},
+		{"another kind", `UPDATE reward SET kind = 2`, `UPDATE reward SET kind = 1`},
 		{"the plan's points are not enough", `UPDATE vault.pledge SET amount = 2`, `UPDATE vault.pledge SET amount = 1`},
 		{"an older pledge takes the points",
 			`INSERT INTO vault.pledge (user_id, resource_id, amount, funded, created_at) SELECT user_id, '` + privateHash + `', 1, false, now() - interval '1 year' FROM reward`,

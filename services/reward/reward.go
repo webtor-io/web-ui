@@ -35,13 +35,14 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 	})
 }
 
-// Kind is what is tried: reward.kind, and the kind of the terms in the claims.
-type Kind string
+// Kind is what is tried: reward.kind, and by the same number the kind of the
+// terms in the claims.
+type Kind = models.RewardKind
 
 const (
-	KindVault   Kind = "vault"   // keeps one torrent in the Vault
-	KindFilm    Kind = "film"    // plays one file of a torrent
-	KindStremio Kind = "stremio" // plays one title in Stremio
+	KindVault   = models.RewardVault
+	KindFilm    = models.RewardFilm
+	KindStremio = models.RewardStremio
 )
 
 // Kinds are the kinds this build offers. A kind joins with its surface.
@@ -128,9 +129,9 @@ func New(c *cli.Context, pg *cs.PG, offers *offer.Service, vaultOn bool) *Servic
 		}
 		s.open[k] = len(m) == 0
 		if len(m) == 0 {
-			on = append(on, string(k))
+			on = append(on, k.String())
 		} else {
-			off = append(off, string(k)+": "+strings.Join(m, ", "))
+			off = append(off, k.String()+": "+strings.Join(m, ", "))
 		}
 	}
 	log.WithFields(log.Fields{"on": strings.Join(on, ", "), "off": strings.Join(off, "; ")}).Info("rewards")
@@ -195,11 +196,11 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 	if claims.Paid(d) {
 		return st, nil
 	}
-	terms := claims.TrialTerms(d, string(kind))
+	terms := claims.TrialTerms(d, proto.TrialKind(kind))
 	st.Resources, st.Days = int(terms.GetResources()), int(terms.GetDays())
 	st.MaxGB, st.Rate = int(terms.GetMaxGb()), terms.GetRate()
 	if u.HasAuth() {
-		rs, err := models.GetKindRewards(ctx, db, u.ID, NormEmail(u.Email), string(kind))
+		rs, err := models.GetKindRewards(ctx, db, u.ID, NormEmail(u.Email), kind)
 		if err != nil {
 			return nil, err
 		}
@@ -263,7 +264,7 @@ func (s *Service) Start(ctx context.Context, tx *pg.Tx, u *auth.User, d *claims.
 	if st.State != StateAvailable {
 		return nil, ErrUnavailable
 	}
-	r := &models.Reward{UserID: u.ID, Kind: string(kind), EmailNorm: email, Days: st.Days}
+	r := &models.Reward{UserID: u.ID, Kind: kind, EmailNorm: email, Days: st.Days}
 	if ref.ResourceID != "" {
 		r.ResourceID = &ref.ResourceID
 	}

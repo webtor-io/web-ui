@@ -3,11 +3,16 @@
 A reward is a paid feature an account tries free for a few days, on one content at
 a time. What is tried is the kind:
 
-| Kind | On what (`reward.Ref`) | Offered |
-|---|---|---|
-| `vault`: a torrent kept in the Vault | the torrent | yes |
-| `film`: a file played | the torrent and the file | no |
-| `stremio`: a title played in Stremio | the title | no |
+| Number | Kind | On what (`reward.Ref`) | Offered |
+|---|---|---|---|
+| 1 | `vault`: a torrent kept in the Vault | the torrent | yes |
+| 2 | `film`: a file played | the torrent and the file | no |
+| 3 | `stremio`: a title played in Stremio | the title | no |
+
+The tables store the number: `reward.kind` here (`models.RewardKind`, the dictionary)
+and `tier_trial.kind`, where the terms are kept. Both follow the enum `TrialKind` of
+claims-provider, so a new kind gets its number there first, and a number is never
+reused. Logs, events and the data export say the name (`RewardKind.String`).
 
 `reward.Kinds` lists the kinds this build offers. How many tries, of how many days
 and how large are the terms of the account's tier ("The terms"). `services/reward`

@@ -1200,7 +1200,7 @@ func TestReaperStoreReadsRewards(t *testing.T) {
 	s := &pgReaperStore{db: db}
 	ctx := context.Background()
 	if _, err := db.Exec(`WITH u AS (INSERT INTO "user" (email) VALUES ('a@example.com') RETURNING user_id)
-		INSERT INTO reward (user_id, kind, resource_id, email_norm, days) SELECT user_id, 'vault', 'res1', '', 3 FROM u`); err != nil {
+		INSERT INTO reward (user_id, kind, resource_id, email_norm, days) SELECT user_id, 1, 'res1', '', 3 FROM u`); err != nil {
 		t.Fatal(err)
 	}
 	if rs, err := s.GetVaultRewardsOf(ctx, "res1"); err != nil || len(rs) != 1 {
@@ -1411,7 +1411,7 @@ func TestClaimsPointsRefusesAnUnreadPass(t *testing.T) {
 func TestClaimsVaultTry(t *testing.T) {
 	f := &claimstest.Fake{}
 	cp := &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}
-	vaultTry, film := &proto.Trial{Kind: "vault", Resources: 1, Days: 3}, &proto.Trial{Kind: "film", Resources: 1, Days: 3}
+	vaultTry, film := &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3}, &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_FILM, Resources: 1, Days: 3}
 	onPlan := claimstest.Free(vaultTry)
 	onPlan.Context.Tier = &proto.Tier{Id: 2, Name: "silver"}
 	unread := claimstest.Free(vaultTry)
