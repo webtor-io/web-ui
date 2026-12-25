@@ -636,7 +636,10 @@ that has none and gets the clip: a new one comes with the next opening of the li
   another torrent. It compares the two as written, hence the lower case.
 - **What a request cannot tell.** The next episode started by autoplay is a `GET` like a
   press: inside the first half an hour it moves the choice to that episode. So does a
-  player still open on a title given up for another one.
+  player still open on a title given up for another one. Nor is it known whether a
+  torrent is of the title: `cid` is the id the list was asked for, and what stands under
+  it is each addon's word. How many torrents an account got links to on its try is in
+  the log line below: `hash` by `user_hash`.
 - **A library title without metadata** is known by its row, `wt-<movie_id>` or
   `wt-<series_id>`, and a re-enrichment, once a day at most, keeps that id for the same
   file and for a torrent's only series (`models.ReplaceMoviesForResource`,
