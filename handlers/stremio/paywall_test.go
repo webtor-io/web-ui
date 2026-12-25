@@ -31,16 +31,27 @@ import (
 
 const testSecret = "test-secret"
 
-// fakeResolver answers ResolveLink with a fixed result, and the file
-// pickers are never reached: the tokens below carry idx.
+const testHash = "13579bdf02468ace13579bdf02468ace13579bdf"
+
+// fakeResolver answers ResolveLink with a fixed result and keeps what the last
+// call asked, and the file pickers are never reached: the tokens below carry idx.
 type fakeResolver struct {
 	res   *co.LinkResult
 	err   error
 	calls int
+	gated bool // as for a free account: ErrPlanRequired when a plan is asked for
+
+	claims          *api.Claims
+	hash            string
+	requiresPayment bool
 }
 
-func (f *fakeResolver) ResolveLink(context.Context, uuid.UUID, *api.Claims, *claims.Data, string, int, bool) (*co.LinkResult, error) {
+func (f *fakeResolver) ResolveLink(_ context.Context, _ uuid.UUID, c *api.Claims, _ *claims.Data, hash string, _ int, requiresPayment bool) (*co.LinkResult, error) {
 	f.calls++
+	f.claims, f.hash, f.requiresPayment = c, hash, requiresPayment
+	if f.gated && requiresPayment {
+		return nil, lr.ErrPlanRequired
+	}
 	return f.res, f.err
 }
 
@@ -79,14 +90,19 @@ func clipsIn(t *testing.T, langs ...string) *paywallClips {
 	return p
 }
 
-func playbackToken(t *testing.T) string {
+// playbackToken is a link's token as the stream list mints it: for a title,
+// or for "" as it was before titles were in it.
+func playbackToken(t *testing.T, hash, cid string) string {
 	t.Helper()
-	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"hash": "13579bdf02468ace13579bdf02468ace13579bdf",
+	c := jwt.MapClaims{
+		"hash": hash,
 		"idx":  3,
 		"exp":  time.Now().Add(time.Hour).Unix(),
-	})
-	s, err := tok.SignedString([]byte(testSecret))
+	}
+	if cid != "" {
+		c["cid"] = cid
+	}
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString([]byte(testSecret))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +115,13 @@ type resolveCase struct {
 	clips       *paywallClips
 	accountLang *string
 	method      string
+
+	hash       string // "": testHash
+	cid        string
+	titles     titles
+	user       *models.User // nil: an account of its own
+	apiClaims  *api.Claims
+	userClaims *claims.Data
 }
 
 // resolveWith mounts resolve the way RegisterHandler does, behind a
@@ -106,7 +129,7 @@ type resolveCase struct {
 func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	h := &Handler{secret: testSecret, res: rc.res, offers: fakePromo{rc.promo}, clips: rc.clips}
+	h := &Handler{secret: testSecret, res: rc.res, offers: fakePromo{rc.promo}, clips: rc.clips, titles: rc.titles}
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		web.SetUserSettings(c, &models.UserSettings{Lang: rc.accountLang})
@@ -117,11 +140,19 @@ func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	if method == "" {
 		method = http.MethodGet
 	}
-	req := httptest.NewRequest(method, "/stremio/resolve/"+playbackToken(t), nil)
-	req = req.WithContext(context.WithValue(req.Context(), auth.UserContext{},
-		&models.User{UserID: uuid.FromStringOrNil("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Email: "viewer@example.com"}))
+	hash, user := rc.hash, rc.user
+	if hash == "" {
+		hash = testHash
+	}
+	if user == nil {
+		user = &models.User{UserID: uuid.FromStringOrNil("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Email: "viewer@example.com"}
+	}
+	req := httptest.NewRequest(method, "/stremio/resolve/"+playbackToken(t, hash, rc.cid), nil)
+	ctx := context.WithValue(req.Context(), auth.UserContext{}, user)
+	ctx = context.WithValue(ctx, api.ClaimsContext{}, rc.apiClaims)
+	ctx = context.WithValue(ctx, claims.Context{}, rc.userClaims)
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	r.ServeHTTP(w, req.WithContext(ctx))
 	return w
 }
 

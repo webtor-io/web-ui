@@ -165,7 +165,9 @@ lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 One movie or one episode of a series, known by the id Stremio asks for its streams
 with: `tt…`, or `tt…:season:episode`. The same title under another catalogue's id is
 another title. It is chosen by a press of play in Stremio, and may be changed within
-`TitleChange`, half an hour from the first press; the days do not start again.
+`TitleChange`, half an hour from the first press; the days do not start again. Which
+request is such a press, and what it answers: `docs/stremio.md`, "The trial title". The
+next-steps arm is not asked: a player has none.
 
 `Title(ctx, user, claims, contentID)` is `Status` and the `Change` beside it: the
 account's latest try, set when none is left for this title, that one still runs and is
