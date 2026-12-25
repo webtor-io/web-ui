@@ -2974,10 +2974,6 @@
     "nextStep.where.device": "Sul telefono o su un altro computer",
     "nextStep.where.here": "Qui, ma più tardi",
     "nextStep.where.own": "Nel mio player",
-    "nextStep.where.tvTitle": "Sulla TV non serve scaricare",
-    "nextStep.where.tvText": "Aggiungi l'addon Webtor a Stremio e guarda la tua libreria sulla TV.",
-    "nextStep.where.tvPaid": "Serve un piano a pagamento.",
-    "nextStep.where.tvCta": "Come si fa",
     "nextStep.where.bye": "Capito, buona visione!",
     "nextStep.videoEnd.text": "Resta nella tua libreria: facile da ritrovare e rivedere.",
     "nextStep.videoEnd.replay": "Guarda di nuovo"

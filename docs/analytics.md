@@ -481,7 +481,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `resource` | a resource page for a guest when resource links need sign-in (`handlers/resource/get.go`) |
 | `magnet` | magnet links for a guest (`handlers/resource/handler.go`, `handlers/ext`) |
 | `gift` | a gift link (`handlers/gift`) |
-| `stremio-configure` | the Stremio configure page (`handlers/stremio`) |
+| `stremio-configure` | `/stremio/configure` without an account (`handlers/stremio`): from the addon's own "Configure", from the addon's page (`stremio-cta-click`), from "On a TV" of the card after a download (`next-step-click`, `step=where`, `action=tv`). Only the click tells them apart |
 | `session-ended` | the refresh interstitial found the session gone (`views/auth/login.html`) |
 | `protected` | a browser navigation to a page behind sign-in (`auth.HasAuth`) |
 | `device` | the device confirmation page for a guest (`handlers/device`) |
@@ -559,10 +559,14 @@ at the end of a video sends `next-step-done` of these, and events of its own
 | `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
 
 `surface` of `-shown` and `-click` is `download`. `step` is `watch`, `save` or
-`stremio`, and in treatment also `where` and `tv`, which follow a "later" to
-`watch` (its `not-now`): the answers to `where` are clicks with `action` = `tv`,
-`device`, `here` or `own`, and `not-now` for "Close". Control sends neither
-step: nobody was asked there. A click with `action` = `watch` presses the page's own
+`stremio`, and in treatment also `where`, which follows a "later" to `watch` (its
+`not-now`): the answers to it are clicks with `action` = `tv`, `device`, `here` or
+`own`, and `not-now` for "Close". Control does not send it: nobody was asked
+there. `tv` mostly leaves the page, for connecting the Stremio addon
+(`docs/next_steps.md`, "Later"): a guest signs in on the way, with
+`from=stremio-configure`. Until 2026-12 it opened a step of its own, `step` = `tv`,
+with a `next-step-shown` and the clicks `open` and `not-now`; the answer itself
+was counted as now. A click with `action` = `watch` presses the page's own
 Watch, which sends its `stream` as for any press; whether the video played is
 `stream-start` after it, in both groups. `action` = `trial` is the plan button of
 the same step (docs/offers.md, "Surfaces"), whatever it leads to: that is its

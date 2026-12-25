@@ -29,6 +29,12 @@ function takePending() {
 }
 
 av(function() {
+    // Signed in on the way to /stremio/configure: the profile was swapped into
+    // the page, which kept that address, lost the redirect's #stremio and is
+    // about to stand at its top (lib/loadAsyncView.js). After that, down here.
+    if (window._nxArm !== 'control' && window.location.pathname.endsWith('/stremio/configure')) {
+        requestAnimationFrame(() => this.scrollIntoView());
+    }
     const form = this.querySelector('form[data-stremio-generate]');
     if (form) {
         form.addEventListener('submit', (e) => {

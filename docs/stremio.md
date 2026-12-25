@@ -19,8 +19,15 @@ All under `/stremio` (`handlers/stremio/handler.go`):
 `GET /configure` (Stremio's standard config entry): anonymous → login with
 `return-url=/stremio/configure`; authenticated → `302 /profile#stremio`. The
 anchor rides in the Location header — the only way it survives a login
-round-trip — so anonymous-facing links (the tool-page CTA) point here instead
-of at `/profile#stremio`.
+round-trip — so links that a visitor without an account may follow (the tool-page
+CTA, "On a TV" of the card after a download, `docs/next_steps.md`) point here
+instead of at `/profile#stremio`.
+
+A full navigation lands on the block. After a sign-in the way back is an async
+one: the profile is swapped into the page, which keeps the address
+`/stremio/configure`, loses the anchor and goes to its top. So the block scrolls
+itself into view at that address (`app/profile/stremio.js`), except in the
+next-steps control group, whose profile still opens at its top.
 
 ## Manifest text
 

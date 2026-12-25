@@ -191,35 +191,53 @@ func TestAfterDownloadCard(t *testing.T) {
 	has("watch: the file card", page, `id="download-modal-item-mp4"`, `id="form-stream-item-mp4" action="/ru/stream-video"`, `id="log-item-mp4"`)
 
 	page, card = watch(member, nextstep.ArmTreatment, nil, 0)
-	// "Later" leads to the question, and "On a TV" to Stremio: for a free
-	// viewer, who hears that it takes a paid plan.
-	treatment("watch alone", page, card, "watch", "watch", "not-now", "tv", "device", "here", "own", "not-now", "open", "not-now")
+	// "Later" leads to the question, and "On a TV" away from the card.
+	treatment("watch alone", page, card, "watch", "watch", "not-now", "tv", "device", "here", "own", "not-now")
 	has("watch alone", card, text("nextStep.download.watchTextPlain"), text("nextStep.where.later"), text("nextStep.where.title"),
-		text("nextStep.where.tv"), text("nextStep.where.device"), text("nextStep.where.here"), text("nextStep.where.own"),
-		text("nextStep.where.tvText")+" "+text("nextStep.where.tvPaid"), `href="/ru/profile#stremio"`, text("nextStep.where.bye"))
-	hasNot("watch alone", card, "Мбит", `data-step="save"`)
+		text("nextStep.where.tv"), text("nextStep.where.device"), text("nextStep.where.here"), text("nextStep.where.own"), text("nextStep.where.bye"))
+	hasNot("watch alone", card, "Мбит", `data-step="save"`, `data-step="tv"`)
 	steps := func(card string) (keys []string) {
 		for _, m := range regexp.MustCompile(`data-step="([^"]*)"([^>]*)>`).FindAllStringSubmatch(card, -1) {
-			if keys = append(keys, m[1]); slices.Contains([]string{"where", "tv", "bye"}, m[1]) {
+			if keys = append(keys, m[1]); slices.Contains([]string{"where", "bye"}, m[1]) {
 				has("later: "+m[1], m[2], ` hidden`, `data-dismiss-key="next-step-download-`+m[1]+`-dismissed"`)
 			}
 		}
 		return
 	}
-	_, card = watch(guest, nextstep.ArmTreatment, &save, 50)
-	if got := steps(card); !slices.Equal(got, []string{"watch", "where", "tv", "bye", "save"}) {
-		t.Errorf("later: steps %v", got)
-	}
-	has("later: guest", card, `href="/ru/webtor-stremio-addon"`)
-	hasNot("later: guest", card, "/profile")
-	// A paying member hears of Stremio until it is set up, and of no plan.
-	tier.Id = 2
-	_, card = watch(member, nextstep.ArmTreatment, &stremio, 50)
-	has("later: paying", card, `data-step="tv"`, text("nextStep.where.tvText"))
-	hasNot("later: paying", card, text("nextStep.where.tvPaid"))
-	_, card = watch(member, nextstep.ArmTreatment, &save, 50)
-	if got := steps(card); !slices.Equal(got, []string{"watch", "where", "bye", "save"}) {
-		t.Errorf("later, Stremio set up: steps %v", got)
+	// "On a TV" is a link to connecting the addon, for whoever has that ahead or
+	// has no plan: a guest signs in on the way, and lands where a member does.
+	// Whoever pays and has the addon answers with a button, and is offered the
+	// save. It looks like the answers next to it either way.
+	for _, c := range []struct {
+		name string
+		u    *auth.User
+		main *onboarding.Step
+		tier uint32
+		link bool
+	}{
+		{"guest", guest, &save, 0, true},
+		{"member", member, &save, 0, true},
+		{"paying, no addon yet", member, &stremio, 2, true},
+		{"paying, with the addon", member, &save, 2, false},
+	} {
+		tier.Id = c.tier
+		_, card = watch(c.u, nextstep.ArmTreatment, c.main, 50)
+		if got := steps(card); !slices.Equal(got, []string{"watch", "where", "bye", string(c.main.Key)}) {
+			t.Errorf("%s: steps %v", c.name, got)
+		}
+		tv := tag(c.name, card, `<[a-z]+ [^>]*data-umami-event-action="tv"[^>]*>`)
+		has(c.name, tv, `data-umami-event="next-step-click"`, `data-umami-event-step="where"`, `data-umami-event-surface="download"`, `data-umami-event-arm="treatment"`)
+		class := `class="btn btn-ghost border border-w-line"`
+		has(c.name, tv, class)
+		has(c.name, tag(c.name, card, `<button [^>]*data-next-step-answer="device"[^>]*>`), class)
+		if c.link {
+			has(c.name, tv, `<a `, `href="/ru/stremio/configure"`)
+			// lib/umami.js holds a plain link until its event is sent.
+			hasNot(c.name, tv, "data-async-target", "target=", "data-next-step-answer")
+		} else {
+			has(c.name, tv, `<button type="button"`, `data-next-step-answer="tv"`)
+			hasNot(c.name, card, "/stremio/configure")
+		}
 	}
 	tier.Id = 0
 

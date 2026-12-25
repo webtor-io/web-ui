@@ -3243,10 +3243,10 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <h2>27. Next-step card after a download</h2>
     <p class="desc">
       <code>templates/partials/next_step/download.html</code>, on the resource page above the file card, in the frame
-      of an offer card (&sect;29). Top to bottom: watch meanwhile (a video), the question after "later", its answer
-      about a TV, save, Stremio. Without an account the save is a link to the sign-in and looks the same. The answers
-      are outlined ghosts, all alike: none of them is the right one; they wrap in the long languages and stand in a
-      column on a phone. "Close" is the plain ghost.
+      of an offer card (&sect;29). Top to bottom: watch meanwhile (a video), the question after "later", save, Stremio.
+      Without an account the save is a link to the sign-in and looks the same. The answers are outlined ghosts, all
+      alike, though "On a TV" is a link: none of them is the right one; they wrap in the long languages and stand in
+      a column on a phone. "Close" is the plain ghost.
     </p>
     <div class="max-w-[680px] space-y-3">
       <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
@@ -3262,18 +3262,9 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
         <div class="offer-card-in">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
           <h3>So where will you watch it?</h3>
-          <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col"><button type="button" class="btn btn-ghost border border-w-line">On a TV</button><button type="button" class="btn btn-ghost border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost border border-w-line">In my own player</button></div>
+          <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col"><a class="btn btn-ghost border border-w-line" href="#next-step-download-card">On a TV</a><button type="button" class="btn btn-ghost border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost border border-w-line">In my own player</button></div>
         </div>
         <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Close</button></div>
-      </div>
-      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
-        <div class="offer-card-in">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-          <h3>On a TV you don't need to download</h3>
-          <p class="offer-card-text">Add the Webtor addon to Stremio and watch your library on the TV. Needs a paid plan.</p>
-          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">How to set it up</button></div>
-        </div>
-        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
       </div>
       <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
         <div class="offer-card-in">

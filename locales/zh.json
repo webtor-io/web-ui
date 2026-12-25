@@ -2886,10 +2886,6 @@
     "nextStep.where.device": "在手机或另一台电脑上",
     "nextStep.where.here": "就在这里，晚点看",
     "nextStep.where.own": "用自己的播放器",
-    "nextStep.where.tvTitle": "在电视上看无需下载",
-    "nextStep.where.tvText": "把 Webtor 插件添加到 Stremio，就能在电视上观看你的媒体库。",
-    "nextStep.where.tvPaid": "需要付费套餐。",
-    "nextStep.where.tvCta": "如何设置",
     "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
     "nextStep.videoEnd.replay": "再看一遍"

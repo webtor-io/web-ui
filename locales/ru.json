@@ -3048,10 +3048,6 @@
     "nextStep.where.device": "На телефоне или другом компьютере",
     "nextStep.where.here": "Здесь, но позже",
     "nextStep.where.own": "В своём плеере",
-    "nextStep.where.tvTitle": "На телевизоре можно без скачивания",
-    "nextStep.where.tvText": "Добавьте аддон Webtor в Stremio и смотрите свою библиотеку на телевизоре.",
-    "nextStep.where.tvPaid": "Нужен платный тариф.",
-    "nextStep.where.tvCta": "Как подключить",
     "nextStep.where.bye": "Понятно, приятного просмотра!",
     "nextStep.videoEnd.text": "Останется в библиотеке: легко найти и пересмотреть.",
     "nextStep.videoEnd.replay": "Посмотреть ещё раз"
