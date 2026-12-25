@@ -324,8 +324,11 @@ type VaultTxLog struct {
 type RewardItem struct {
 	Kind       string     `json:"kind"`
 	ResourceID *string    `json:"resource_id,omitempty"`
+	ContentID  *string    `json:"content_id,omitempty"`
 	StartedAt  time.Time  `json:"started_at"`
 	EndsAt     *time.Time `json:"ends_at,omitempty"`
+	Days       int        `json:"days"`
+	Rate       *uint64    `json:"rate,omitempty"` // Mbit/s
 	EmailNorm  string     `json:"email_norm"`
 	NxBucket   *int       `json:"nx_bucket,omitempty"`
 }
@@ -864,8 +867,11 @@ func (e *Export) fillRewards(ctx context.Context, db *pg.DB, uID uuid.UUID) erro
 		e.Rewards = append(e.Rewards, RewardItem{
 			Kind:       r.Kind,
 			ResourceID: r.ResourceID,
+			ContentID:  r.ContentID,
 			StartedAt:  r.StartedAt,
 			EndsAt:     r.EndsAt,
+			Days:       r.Days,
+			Rate:       r.Rate,
 			EmailNorm:  r.EmailNorm,
 			NxBucket:   r.NxBucket,
 		})
