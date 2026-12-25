@@ -25,6 +25,12 @@ test('the phone\'s buttons are the default: 44px, their words wrap and stay insi
     assert.equal(btn['text-wrap'], 'balance');
 });
 
+// The icon's column makes the title wrap on a phone. findRule splits at commas.
+test('a title that wraps leaves no word alone', () => {
+    const title = STYLE.find((r) => r.sel === '.offer-card-in > :is(h2, h3, h4)' && !r.at.length);
+    assert.equal(title?.decls['text-wrap'], 'balance');
+});
+
 // Phone first: a browser without container queries keeps what is outside them.
 test('the card only grows from the phone\'s layout, by its own width', () => {
     assert.equal(rule('.offer-card')['container-type'], 'inline-size');
