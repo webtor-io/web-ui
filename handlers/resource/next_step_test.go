@@ -100,6 +100,15 @@ func TestAfterDownloadCard(t *testing.T) {
 			if strings.Count(step, `class="offer-card-in"`) != 1 || !regexp.MustCompile(`<div class="offer-card-in">\s*<svg [^>]*>(\s*<[a-z]+ [^>]*>)+\s*</svg>\s*<h2>[^<]+</h2>`).MatchString(step) {
 				t.Errorf("%s: not one frame with an icon and a title:\n<div data-step=%s", name, step)
 			}
+			// Its action stands in the frame's own place for it, on which the
+			// button's width and place hang; a question and a goodbye have none.
+			acts := 1
+			if strings.HasPrefix(step, `"where"`) || strings.HasPrefix(step, `"bye"`) {
+				acts = 0
+			}
+			if got := strings.Count(step, `class="offer-card-act"`); got != acts {
+				t.Errorf("%s: %d places for the action, want %d:\n<div data-step=%s", name, got, acts, step)
+			}
 		}
 		var got []string
 		for _, el := range regexp.MustCompile(`<(a|button) [^>]*>`).FindAllString(card, -1) {
