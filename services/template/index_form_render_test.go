@@ -68,6 +68,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		// Uploads are off here: their markup is TestDropzoneUploads' subject.
 		"uploadsEnabled": func() bool { return false },
 		"linksEnabled":   func() bool { return false },
+		"newYear":        func() bool { return false },
 		"platformSites":  func() []platforms.Site { return nil },
 		"platformNames":  func(string) string { return "" },
 		"hasAuth":        func(any) bool { return false },
@@ -92,7 +93,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		}
 	}
 	// The strips leave a mark: where they render is TestGiftStripsOnlyOnTheHomePage's subject.
-	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}{{ define "reward/strip" }}[reward/strip {{ .Data }}]{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}{{ define "reward/strip" }}[reward/strip {{ .Data }}]{{ end }}{{ define "hero_snow" }}[hero_snow]{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
 	ctx := map[string]interface{}{
@@ -109,6 +110,32 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		t.Fatalf("render: %v", err)
 	}
 	return buf.String()
+}
+
+// The New Year look is on the home and the tool pages, only in season
+// (web.Helper.NewYear; its dates are web.TestIsNewYear's subject). Snow and the class that turns
+// dust into toys come and go together.
+func TestNewYearHero(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		tool   *hc.Tool
+		season bool
+	}{
+		{"home in season", nil, true},
+		{"home out of season", nil, false},
+		{"tool page in season", &hc.Tools[0], true},
+		{"tool page out of season", &hc.Tools[0], false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := renderIndexMainWith(t, tc.tool, template.FuncMap{"newYear": func() bool { return tc.season }})
+			if got := strings.Contains(page, "[hero_snow]"); got != tc.season {
+				t.Errorf("snow = %v, want %v", got, tc.season)
+			}
+			if got := strings.Contains(page, `<section class="hero-ny flex`); got != tc.season {
+				t.Errorf("hero-ny = %v, want %v", got, tc.season)
+			}
+		})
+	}
 }
 
 // submitButton cuts the magnet form's submit button out of the page.

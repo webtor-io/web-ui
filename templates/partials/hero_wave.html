@@ -1,9 +1,13 @@
-{{/* Hero decoration, two entry points used by views/index.html:
+{{/* Hero decoration, three entry points used by views/index.html:
      "hero_backdrop" — section-level light: lamp, film (vignette + grain),
                        bloom, stars. Once per hero, first child of <section>.
      "hero_wave"     — waves + pixel dust, inside the h1 wrapper so the band
                        centres on the headline whatever its line count.
-     Styles: assets/src/styles/style.css, "Hero backdrop" / "Hero wave band".
+     "hero_snow"     — section-level snow, two weeks around New Year only
+                       (web.Helper.NewYear); the section's hero-ny class then
+                       also turns dust into toys, in CSS alone.
+     Styles: assets/src/styles/style.css, "Hero backdrop" / "Hero wave band" /
+     "New Year hero".
      Everything here is static markup: the wave paths are precomputed, the
      dust is written out, nothing is generated in the browser. */}}
 {{ define "hero_backdrop" }}
@@ -22,6 +26,32 @@
         <i style="--x:.42;--y:.04;--z:7px;--c:205 200 255;--a:.154;--d:37s;--t:-4s"></i>
         <i style="--x:.9;--y:.64;--z:8px;--c:255 238 222;--a:.168;--d:37s;--t:-4s"></i>
     </div>
+</div>
+{{ end }}
+
+{{/* Near flakes: --x column, --dx sideways drift over one fall, --o peak
+     opacity, --d fall time, --t phase, --r time of one turn. A plus turns, a
+     "dot" does not. The far, still snow is the ::before of the box. */}}
+{{ define "hero_snow" }}
+<div class="hero-snow" aria-hidden="true">
+    <i class="dot" style="--x:1%;--dx:-48px;--o:.47;--d:60s;--t:-18s"></i>
+    <i style="--x:44%;--dx:48px;--o:.4;--d:53s;--t:-32s;--r:16s"></i>
+    <i style="--x:81%;--dx:-72px;--o:.3;--d:38s;--t:-37s;--r:20s"></i>
+    <i class="dot" style="--x:18%;--dx:24px;--o:.54;--d:45s;--t:-44s"></i>
+    <i style="--x:60%;--dx:24px;--o:.39;--d:61s;--t:-26s;--r:23s"></i>
+    <i style="--x:95%;--dx:-24px;--o:.36;--d:48s;--t:-44s;--r:15s"></i>
+    <i class="dot" style="--x:34%;--dx:-72px;--o:.53;--d:61s;--t:-7s"></i>
+    <i style="--x:75%;--dx:-48px;--o:.39;--d:55s;--t:-25s;--r:21s"></i>
+    <i style="--x:13%;--dx:-48px;--o:.36;--d:39s;--t:-15s;--r:15s"></i>
+    <i class="dot" style="--x:52%;--dx:-72px;--o:.52;--d:59s;--t:-48s"></i>
+    <i style="--x:90%;--dx:-24px;--o:.37;--d:53s;--t:-24s;--r:17s"></i>
+    <i style="--x:32%;--dx:48px;--o:.35;--d:55s;--t:-23s;--r:21s"></i>
+    <i class="dot" style="--x:69%;--dx:-48px;--o:.47;--d:53s;--t:-1s"></i>
+    <i style="--x:9%;--dx:48px;--o:.3;--d:53s;--t:-4s;--r:22s"></i>
+    <i style="--x:48%;--dx:48px;--o:.37;--d:45s;--t:-20s;--r:22s"></i>
+    <i class="dot" style="--x:85%;--dx:-24px;--o:.44;--d:59s;--t:-22s"></i>
+    <i style="--x:26%;--dx:-48px;--o:.33;--d:47s;--t:-10s;--r:15s"></i>
+    <i style="--x:65%;--dx:48px;--o:.32;--d:49s;--t:-2s;--r:24s"></i>
 </div>
 {{ end }}
 
