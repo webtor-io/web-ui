@@ -37,8 +37,8 @@ where it is, under the buttons.
 - **Released** by the job log (`lib/progressLog.js`, first thing in `renderMessage`) on
   `error`, `download`, `redirect`, and `close` of a job that rendered nothing; a job that
   rendered a player is released by `app/action.js` when the player is shown
-  (`player_ready`, or `player_show` for a card before the first frame), or 30 s after
-  the template as a backstop. Until 2026-10-14 `rendertemplate` released it: the player
+  (`player_ready`, or `player_show` for a card or the grace popup before the first
+  frame), or 30 s after the template as a backstop. Until 2026-10-14 `rendertemplate` released it: the player
   was still buffering out of sight, the button was live, and a press replayed the job
   over it. Also released by a failed request
   or a non-OK answer (`async.js`: a 400 -- Turnstile refused, bad arguments, the job did

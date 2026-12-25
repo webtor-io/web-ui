@@ -75,10 +75,60 @@ event: the element's `autoplay`, re-armed by a seek's reload; the subtitle catch
 without playing it and lets go at `canplay`. "Continue"
 and the close resume held playback; a film the viewer had paused, or a seek that landed paused,
 stays paused. Play while the popup is up answers "continue" and plays whoever paused (`via: play`
-in `grace-soft-cta-click`) — not a dead key. The trial link resumes nothing. Next, a teardown or the
+in `grace-soft-cta-click`) — not a dead key. The close is Esc, with a × in the popup (the control
+group's) or without one: `cancel` is the answer "dismiss" either way. The trial link resumes nothing,
+nor do the buttons of the next section: none of them is an answer. Next, a teardown or the
 next file drop the hold without resuming. While it holds playback the element carries
 `data-grace-cta-hold`, and the resource page's transfer status reads the player as playing, not
 as a viewer's pause (`lib/playerActivity.js`).
+
+A player can start past the window (back from the sign-in, a restart at such a place): the popup is
+due with its first render, while the page still keeps the player hidden until `canplay`
+(`app/action.js`). A modal dialog inside a hidden box holds the whole page and is not seen, so the
+popup sends `player_show` as it comes up, like the recovery card.
+
+## Full speed from the popup — `film-try.js`
+
+Where the popup offers the rest of this file at full speed (docs/grace_token.md, "The popup";
+docs/rewards.md, "The film reward"), its button is one of two, and the popup and the hold stay while
+either works: Esc, Play and "Continue at N Mbps" do what they always do.
+
+**`.film-start`, an account's.** Busy from the press (`btn-busy`, a spinner, `aria-busy`; a second
+press is swallowed, Enter included), it does two things in turn:
+
+1. `POST /stream-video/film` (`startFilm`). 204, 401 and 409 are the server's word on how it stands, and
+   the next start of the stream shows it, so all three go on. A 400 with a fresh `X-CSRF-Token` is sent once
+   more with that token. Anything else, or 10 s of silence, is a failure.
+2. the stream's background restart (`background-restart.js`, below), `purge=true`: the job of the ordinary
+   window is cached for minutes, and its replay would be that window again. The new player takes the
+   popup away with the old one and stands at the viewer's place, playing — unless the viewer has
+   answered the popup meanwhile and paused. Its window is the whole film; refused (409), its own popup
+   says that a subscription is needed.
+
+A failure of either shows the popup's line (`.film-failed`) and frees the button. No recovery card:
+the old player is alive, and `start`'s `onFailed` gives it back to its guards and to its own
+recovery. The same answer comes at once when another restart is already on its way. After Next
+nothing is started: that disposes of the file's restart.
+
+**`.film-sign-in`, a guest's.** An ordinary link to the sign-in in this tab and back to this file with
+`#action=stream`; the script only leaves a note on the way. It is the restart's note
+(`wt-stream-restart`, below) in `localStorage`, for an hour instead of ten minutes: the link of a sign-in
+letter opens in another tab. `play: true` whatever the element says, as the popup holds it, and `film`,
+the item id. On the way back, in this order:
+
+1. `app/resource/get.js`, before it starts the stream for `#action=stream`: `startFilmAtReturn`. A note
+   that names this form's file and torrent, not out of date, loses its `film` (one try, whatever comes
+   of it) and the same POST is made and waited for: the first start already has the speed, and there is
+   no second one. It never throws, and the stream starts whatever the answer.
+2. the new player takes the place from the note, as after a restart: straight there, no question.
+   The tab's own note (`sessionStorage`) goes first.
+
+An answer in the popup after all (the browser's Back, then Esc) takes the note away: without that, a
+later start of the file within the hour would jump to that place. Refused, or back without signing in:
+the place is past the ordinary window, and the popup comes up at once.
+
+`reward-offered` (`kind: film`, `surface: grace`) is counted once a player, where the popup has one of
+the two buttons (docs/analytics.md, "Rewards").
 
 ## Loading spinner — `stall-watch.js`
 
@@ -484,7 +534,8 @@ codec declaration are explicit fields of this start, applied after ordinary back
 cleanup. Next and preferred-language refreshes retain that cleanup. An embed posts its original
 settings through the same background flow. Leaving the file aborts POST/SSE and discards a late
 result. A failed fetch/job leaves the player mounted and offers the existing recovery card once
-the buffer runs out; its manual retry retains the codec fallback and automatic budget. A required
+the buffer runs out; its manual retry retains the codec fallback and automatic budget. (A start that
+passes `onFailed` — "Full speed from the popup" above — tells its caller instead, with no card.) A required
 Turnstile click, a cap/error render, or a failed mount takes the existing visible start path so the
 viewer can act. The old note/deep-link flow below describes that fallback. Native video fullscreen
 on iOS belongs to the media element, so its survival through element replacement is not guaranteed.
@@ -506,7 +557,8 @@ place in the film:
    F2, 2026-09-30: past the budget the card dropped the target, and its click restarted at the old
    place — the note and a signed-in viewer's PUT with it (`forceSendPosition` has no 30 s floor, so a
    restarted player's click at 0.x overwrote the saved position). Written as a
-   note in `sessionStorage` (`wt-stream-restart`, 10 min); the next player of the same file takes it
+   note in `sessionStorage` (`wt-stream-restart`, 10 min; a guest's over the sign-in is in
+   `localStorage`, "Full speed from the popup" above); the next player of the same file takes it
    on mounting and seeks there **without the resume prompt** — exactly there, the last tenth of the
    film included (`resumeAt`'s "start from the top" is about coming back to a file). Not
    `/watch/position`: it answers 204 to a viewer without an account and saves nothing under 30 s. A
