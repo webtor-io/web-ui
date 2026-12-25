@@ -16,6 +16,7 @@ import (
 
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 )
 
 // renderLoginCard renders the real login view, with the real locales, as
@@ -44,6 +45,9 @@ func renderLoginCardArm(t *testing.T, from, lang, arm string) string {
 		"tpHTML":   stub,
 		"langPath": stub,
 		"asset":    stub,
+		"tnw":      stub,
+		// Whether a title may be tried: services/template, TestTheTryOnStremioPages.
+		"stremioTitle": func(...any) *reward.Title { return nil },
 	}).ParseFiles("../../templates/views/auth/login.html")
 	if err != nil {
 		t.Fatal(err)

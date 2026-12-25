@@ -20,7 +20,7 @@
     <p class="text-[1.05rem] text-w-sub leading-relaxed mb-4">{{ t $.Lang "instructions.stremioAddon.result" }}</p>
 
     <div class="bg-base-300/50 border border-w-line rounded-xl p-4 mt-6 text-sm text-w-sub">
-      <strong>{{ t $.Lang "instructions.note" }}</strong> {{ tHTML $.Lang "instructions.paidOnly" }}
+      <strong>{{ t $.Lang "instructions.note" }}</strong> {{ $try := 0 }}{{ with stremioTitle $.User $.Claims $.Arm }}{{ $try = .Left }}{{ end }}{{ if $try }}{{ tnw $.Lang "stremio.try.offer" $try }}{{ else }}{{ tHTML $.Lang "instructions.paidOnly" }}{{ end }}
     </div>
 
     <div class="bg-base-300/50 border border-w-line rounded-xl p-4 mt-4 text-sm text-w-sub">

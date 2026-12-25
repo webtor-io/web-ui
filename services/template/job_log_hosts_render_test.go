@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -22,6 +23,8 @@ func TestJobLogHostsRenderTheStage(t *testing.T) {
 		"makeJobLogURL":  func(lang string, j interface{}) string { return "/log" },
 		"useSuperTokens": func() bool { return true },
 		"has":            (&web.Helper{}).Has,
+		"tnw":            func(string, string, int) string { return "" },
+		"stremioTitle":   func(...any) *reward.Title { return nil },
 	}
 	type actionData struct{ Job interface{} }
 	type payment struct{ InvoiceURL string }

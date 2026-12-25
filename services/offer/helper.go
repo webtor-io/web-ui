@@ -13,7 +13,7 @@ import (
 type Translate func(lang, key string, data map[string]any) string
 
 // Helper exposes offers to templates: promoOffer, saleOffer, hasPlans,
-// freeRateMbps, downloadPitch, displayTierName, vaultCTA, speedCTA.
+// freeRateMbps, downloadPitch, displayTierName, vaultCTA, speedCTA, stremioCTA.
 type Helper struct {
 	s  *Service
 	tr Translate

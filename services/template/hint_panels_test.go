@@ -28,9 +28,10 @@ func TestHintPanelsOneStyle(t *testing.T) {
 func TestOfferCardsOneStyle(t *testing.T) {
 	for _, file := range []string{
 		"partials/next_step/download.html", "partials/no_peers/card.html", "partials/vault/pledge-modal/card.html", "partials/action/grace_popup.html",
+		"partials/profile/stremio_trial.html",
 	} {
 		s := panelWithoutPink(t, file)
-		for _, want := range []string{`class="offer-card `, `class="offer-card-in"`} {
+		for _, want := range []string{`class="offer-card `, `class="offer-card-in`} {
 			if !strings.Contains(s, want) {
 				t.Errorf("%s: no %s", file, want)
 			}

@@ -1,4 +1,6 @@
 import av from '../../lib/av';
+import { localizeDates } from '../../lib/localDate';
+import { trackImpressions } from '../../lib/impression';
 
 // One-click install. The fresh block's form mints the addon token; the block
 // then re-renders (async island) into the token state. The user's intent —
@@ -29,6 +31,8 @@ function takePending() {
 }
 
 av(function() {
+    localizeDates(this);
+    trackImpressions(this);
     // Signed in on the way to /stremio/configure: the profile was swapped into
     // the page, which kept that address, lost the redirect's #stremio and is
     // about to stand at its top (lib/loadAsyncView.js). After that, down here.
