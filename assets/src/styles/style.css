@@ -2385,6 +2385,147 @@ input:-webkit-autofill:focus {
   color: #00cec9 !important;
 }
 
+/* The frame of a card or a window that offers something (docs/uikit.html §29).
+   The place of the button follows the card's own width. Phone first: without
+   container queries the phone's layout is what stays. */
+.offer-card {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.offer-card .btn {
+  height: auto;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  white-space: normal;
+  text-wrap: balance;
+}
+.offer-card-in {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: start;
+}
+.offer-card-in > * {
+  grid-column: 1 / -1;
+}
+.offer-card-in > svg {
+  grid-column: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+  color: #00cec9;
+}
+.offer-card-in > :is(h2, h3, h4) {
+  grid-column: auto;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.375;
+}
+.offer-card-text {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+.offer-card-act {
+  margin-top: 1rem;
+}
+.offer-card-act .btn {
+  width: 100%;
+}
+.offer-card-hint {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #7b8ca3;
+}
+.offer-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+}
+.offer-card-foot > * {
+  flex: 1 1 auto;
+}
+.offer-card-foot > form > .btn {
+  width: 100%;
+}
+.offer-card-foot > .offer-card-plan {
+  flex-basis: 100%;
+}
+@container (min-width: 26rem) {
+  .offer-card-in {
+    padding: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .offer-card .btn {
+    min-height: 2.25rem;
+    font-size: 0.8125rem;
+  }
+  .offer-card-act .btn {
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+  }
+  .offer-card-foot {
+    gap: 0.5rem;
+  }
+  .offer-card-foot > * {
+    flex: 0 1 auto;
+  }
+  .offer-card-foot > .offer-card-plan {
+    flex-basis: auto;
+    margin-right: auto;
+  }
+}
+@container (min-width: 36rem) {
+  .offer-card-in {
+    grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+  }
+  .offer-card-in > .offer-card-act {
+    grid-area: 1 / 3;
+    margin-top: 0;
+  }
+  .offer-card-act .btn {
+    width: auto;
+    min-height: 2.25rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* A cyan button that gives way to the card's own one: an outline until hover. */
+.btn-line:not(:hover) {
+  background-color: transparent !important;
+}
+
+/* A glint that runs along the button's border and then rests: the plan button. */
+.btn-glint {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn-glint:not(:disabled):not(.btn-busy)::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(100deg, transparent 42%, rgba(140, 240, 236, 0.75) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: btn-glint 7s linear infinite;
+  }
+}
+@keyframes btn-glint {
+  0%, 60% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
 /* The action log's stage line (views/action/post.html, lib/progressLog.js;
    lib/turnstileAction.js draws its check the same way): the running step in
    plain words, its countdown or percent on the right, a bar under it --
