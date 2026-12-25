@@ -1,0 +1,19 @@
+{{/* The two buttons of a card or a window about Vault (docs/uikit.html §29).
+
+     The plan's: what the promo plan's Vault holds, and its trial or its price
+     (offer.VaultCTA, nothing for nil). First in .offer-card-foot; an outline
+     while the card's own button works. Not drawn for a viewer on a plan. The
+     no-seeders card keeps its event, which is of a free viewer and a dead
+     swarm alone. Call: withContext $ (vaultCTA ...). */}}
+{{ define "vault/plan-cta" }}
+{{- with .Data -}}
+<a class="btn btn-soft-cyan btn-glint{{ if .Line }} btn-line{{ end }} offer-card-plan" href="{{ langPath $.Ctx.Lang .URL }}" target="_blank" rel="noopener" {{ if eq .From "no-peers" }}data-umami-event="donate-no-peers" data-umami-event-tier="free" data-umami-event-reason="dead"{{ else }}data-umami-event="donate-vault" data-umami-event-surface="{{ .From }}"{{ end }} data-umami-event-target="{{ .Target }}">
+    {{- if .TrialDays }}{{ tn $.Ctx.Lang "vault.plan.trial" .TrialDays "GB" .GB }}
+    {{- else if .GB }}{{ tp $.Ctx.Lang "vault.plan.price" "GB" .GB "Amount" .Amount }}
+    {{- else }}{{ t $.Ctx.Lang "vault.dashboard.upsellCTA" }}{{ end -}}
+</a>
+{{- end -}}
+{{ end }}
+
+{{/* What the button that sends a torrent to Vault says, called with the language. */}}
+{{ define "vault/start-label" }}<span>{{ t . "vault.startInBackground" }}</span>{{ template "icons" "bell" }}{{ end }}

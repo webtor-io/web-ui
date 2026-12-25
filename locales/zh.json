@@ -687,6 +687,7 @@
     },
     "vault.supporting": "已保存到 Vault",
     "vault.keepAvailable": "保存到 Vault",
+    "vault.startInBackground": "后台下载并通知我",
     "vault.error": "保存存储承诺失败，错误信息：",
     "vault.ok": "确定",
     "vault.hasPoints": "你有足够的 Vault 积分，可以将其保存到 Vault。",
@@ -722,6 +723,8 @@
     "vault.reward.button": "免费保存副本",
     "vault.reward.noCard": "无需绑卡",
     "vault.reward.terms": "每个账户一个免费副本，种子不超过 {{.GB}} GB。免费天数结束后，副本还会再保留 {{.Keep}}。",
+    "vault.reward.kept": "副本保留 {{.Keep}}。",
+    "vault.reward.limit": "试用下载最大 {{.GB}} GB，而此种子为 {{.Size}} GB。",
     "vault.reward.keepWith": "可通过 {{.Tier}} 继续保留，我们会发邮件提醒你。",
     "vault.reward.back": "如果下载失败，你可以再次使用免费副本。",
     "vault.reward.pending": "试用副本 · 下载完成后开始计算天数",
@@ -732,6 +735,8 @@
         "other": "Vault {{.GB}} GB — 免费 {{.Count}} 天"
     },
     "vault.plan.price": "Vault {{.GB}} GB — 每月 ${{.Amount}}",
+    "vault.plan.need": "下载到 Vault（我们的云存储）需要订阅。",
+    "vault.plan.needMore": "继续下载到 Vault（我们的云存储）需要订阅。",
     "vault.private.warning": "保存会以你的 Tracker 账号下载整个种子，Webtor 不会检查你的 Tracker 的 hit-and-run 规则。",
     "vault.removeConfirm": "确定撤回对此种子的存储承诺？此操作无法撤销。",
     "vault.bulkRemoveConfirm": "撤回所选存储承诺？Vault 积分将退回余额，失去足够积分支持的种子可能从 Vault 中移除。此操作无法撤销。",
@@ -782,19 +787,13 @@
     "action.noPeers.altSearch": "或尝试做种者更多的其他种子",
     "action.noPeers.altSearchAlone": "尝试做种者更多的其他种子",
     "action.noPeers.wait.title": "目前没有做种者，一旦出现我们就会下载",
-    "action.noPeers.wait.pitch": {
-        "other": "无需在此等待。Vault 会在 {{.Count}} 天内不断尝试，下载完成后我们会给你发邮件。所有付费套餐均包含此功能。"
-    },
     "action.noPeers.wait.use": {
         "other": "保存到 Vault 后无需在此等待：它会在 {{.Count}} 天内不断尝试，下载完成后我们会通知你。"
     },
     "action.noPeers.wait.free": {
-        "other": "无需在此等待。Vault 会在最多 {{.Count}} 天内不断尝试，下载完成后我们会给你发邮件。"
+        "other": "我们会在 {{.Count}} 天内不断尝试把此种子下载到 Vault（我们的云存储），下载完成后给你发邮件。"
     },
-    "action.noPeers.wait.freeSignIn": "登录并免费保存",
-    "action.noPeers.wait.freeNote": {
-        "other": "保存 {{.Count}} 天 · 最大 {{.GB}} GB · 无需绑卡"
-    },
+    "action.noPeers.wait.alt": "或者试试做种者更多的其他种子",
     "action.noPeers.wait.kept": "Vault 已在尝试下载此种子，下载完成后我们会给你发邮件。",
     "action.noPeers.wait.ready": "副本已在 Vault 中。请重试：最多可能需要一小时才能打开。",
     "action.noPeers.gotIt": "知道了",

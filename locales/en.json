@@ -852,6 +852,8 @@
     "@resource.status.vaulted": "Status badge on the resource page (and on a link's Vault copy whose date is not known): the torrent is stored in Vault. Shown only to a user with a pledge of their own on it, funded or not (anyone else sees resource.status.cached, the cache). It stands next to the Save to Vault button (vault.keepAvailable), so it names the torrent's state, 'Stored in Vault' (kept there), and must not read as the user's action or its result: not 'Saved' (vault.supporting, the button once the user's own pledge holds it) and not a bare 'In Vault'. The Vault dashboard's rows say vault.pledges.saved instead. Keep Vault untranslated.",
     "vault.supporting": "Saved to Vault",
     "vault.keepAvailable": "Save to Vault",
+    "@vault.startInBackground": "The button of the no-seeders card and of the Save to Vault window; a bell stands after it. We download the torrent to our storage while the person is away, and email them. Must fit a phone's button",
+    "vault.startInBackground": "Fetch in the background and notify me",
     "vault.error": "Unfortunately, your pledge could not be saved due to an error:",
     "vault.ok": "Ok",
     "vault.hasPoints": "You have enough Vault Points to store this in the Vault.",
@@ -895,6 +897,10 @@
     "@vault.reward.noCard": "Under the button: no payment card is asked for",
     "vault.reward.terms": "One free copy per account, torrents up to {{.GB}} GB. When the free days end, the copy is kept for {{.Keep}} more.",
     "@vault.reward.terms": "{{.Keep}} is vault.reward.days: how long the copy still lies in the Vault after its free days, before it is removed",
+    "@vault.reward.kept": "Said right after action.noPeers.wait.free. {{.Keep}} is vault.reward.days: how long the trial copy is kept once it is downloaded",
+    "vault.reward.kept": "The copy is kept for {{.Keep}}.",
+    "@vault.reward.limit": "Why the trial is not possible here. {{.GB}}: the largest torrent it takes, {{.Size}}: this one. vault.plan.need follows",
+    "vault.reward.limit": "Trial downloads are limited to {{.GB}} GB, and this torrent is {{.Size}} GB.",
     "vault.reward.keepWith": "You can keep it with {{.Tier}} — we will remind you by email.",
     "vault.reward.back": "If we can't fetch it, you can use the free copy again.",
     "@vault.reward.back": "\"it\" is the copy: when the download fails, the one free copy of the account was not used up",
@@ -911,6 +917,10 @@
     "@vault.plan.trial": "Button that starts the paid plan's free trial: what the plan gives, then for how long at no charge. {{.GB}} is the plan's Vault, {{.Count}} the trial's days. U+00A0 inside \"{{.GB}} GB\" and everywhere after the dash",
     "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} a month",
     "@vault.plan.price": "The same button for somebody who already had that trial: the plan's Vault and its price a month in USD, nothing free",
+    "@vault.plan.need": "Beside a button that does not work, above the plan button",
+    "vault.plan.need": "You need a subscription to fetch torrents to Vault (our cloud storage).",
+    "@vault.plan.needMore": "The same for somebody whose trial was already taken: another torrent needs a subscription",
+    "vault.plan.needMore": "You need a subscription to fetch more torrents to Vault (our cloud storage).",
     "vault.private.warning": "Saving downloads the whole torrent under your tracker account, and Webtor doesn't check your tracker's hit-and-run rules.",
     "@vault.private.warning": "Shown in the Save to Vault modal of a private torrent, above the Store button, once private torrents can be saved on this server: saving makes Webtor download the whole torrent from the private tracker as the user. 'Tracker account': the user's member account on the private tracker the torrent comes from. 'Hit-and-run': downloading a torrent and stopping seeding it too soon, which many private trackers penalize. Keep the term your language's tracker users use (often the English word).",
     "vault.removeConfirm": "Are you sure you want to remove your pledge for this torrent? This action cannot be undone.",
@@ -979,29 +989,19 @@
     "action.noPeers.vaultUse": "Save it to Vault — it'll fetch the file as soon as a seeder shows up.",
     "action.noPeers.altSearch": "or try another torrent with more seeders",
     "action.noPeers.altSearchAlone": "Try another torrent with more seeders",
-    "@action.noPeers.wait.title": "Heading of the no-seeders card for a free viewer beside an offer of Vault, and for anyone whose torrent Vault is already trying to fetch: we fetch it once a seeder appears. The next two are bodies: for that free viewer (an offer with a button beside it) and for a paying one (Vault is theirs; the heading is action.noPeers.title, beside it the button vault.keepAvailable). Count is how many days Vault keeps trying.",
+    "@action.noPeers.wait.title": "Heading of the no-seeders card for a viewer who can have a trial copy, and for anyone whose torrent Vault is already trying to fetch: we fetch it once a seeder appears. The next one is the body for a viewer on a plan (Vault is theirs; the heading is action.noPeers.title). Count is how many days Vault keeps trying.",
     "action.noPeers.wait.title": "No seeders right now. We'll grab it when one shows up",
-    "action.noPeers.wait.pitch": {
-        "one": "No need to wait here. Vault keeps trying for {{.Count}} day, and we'll email you once it has the torrent. Included with any paid plan.",
-        "other": "No need to wait here. Vault keeps trying for {{.Count}} days, and we'll email you once it has the torrent. Included with any paid plan."
-    },
     "action.noPeers.wait.use": {
         "one": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} day, and we'll let you know once it has the torrent.",
         "other": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} days, and we'll let you know once it has the torrent."
     },
-    "@action.noPeers.wait.free": "Body of the no-seeders card with a button that keeps ONE torrent in Vault at no cost; promises no result. Count is how many days Vault keeps trying.",
+    "@action.noPeers.wait.free": "Body of the no-seeders card with vault.startInBackground beside it: a trial copy of ONE torrent. Promises no result. Count is how many days we keep trying",
     "action.noPeers.wait.free": {
-        "one": "No need to wait here. Vault keeps trying for up to {{.Count}} day, and we'll email you once it has the torrent.",
-        "other": "No need to wait here. Vault keeps trying for up to {{.Count}} days, and we'll email you once it has the torrent."
+        "one": "We'll keep trying to fetch this torrent to Vault (our cloud storage) for {{.Count}} day and email you once it's there.",
+        "other": "We'll keep trying to fetch this torrent to Vault (our cloud storage) for {{.Count}} days and email you once it's there."
     },
-    "@action.noPeers.wait.freeSignIn": "That button for a visitor without an account; a signed-in one gets vault.reward.button. \"save\" is save to Vault",
-    "action.noPeers.wait.freeSignIn": "Sign in and save for free",
-    "@action.noPeers.wait.freeNote": "Small print under the button: how long the copy is kept, the largest torrent, and that no payment card is asked for",
-    "action.noPeers.wait.freeNote": {
-        "one": "Kept for {{.Count}} day · up to {{.GB}} GB · no card",
-        "other": "Kept for {{.Count}} days · up to {{.GB}} GB · no card"
-    },
-    "@action.noPeers.wait.kept": "Body of the same card when the viewer has already asked Vault for this torrent (a free copy, or on a plan) and it is not fetched yet",
+    "action.noPeers.wait.alt": "Or try another torrent with more seeders",
+    "@action.noPeers.wait.kept": "Body of the same card when the viewer has already asked Vault for this torrent (a trial copy, or on a plan) and it is not fetched yet",
     "action.noPeers.wait.kept": "Vault is already trying to fetch this torrent. We'll email you once it has it.",
     "@action.noPeers.wait.ready": "Body of the same card when the copy is complete but the player has not learned of it yet; the button under it is \"Try again\"",
     "action.noPeers.wait.ready": "The copy is already in Vault. Try again: it can take up to an hour to open.",

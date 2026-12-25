@@ -1226,76 +1226,59 @@ log
       Shown when stream/download warm-up times out (no active seeders). Two-card structure:
       free user gets a Vault-as-value pitch + a CTA to the promo plan (a dead swarm is not a speed problem, so the button sells Vault, never Mbps); paid user gets the action prompt to use Vault directly (no upsell), in the next-steps treatment with the button that does it.
       Uses the clock icon to convey "wait for peers" rather than a paywall framing.
-      Source: <code>templates/views/action/errors/no_peers.html</code>.
+      Source: <code>templates/views/action/errors/no_peers.html</code> (the control group and an embed), <code>templates/partials/no_peers/card.html</code> (the next-steps treatment).
     </p>
 
     <!-- State A: Free + no peers, next-steps treatment -->
-    <div class="uikit-label mb-2"><strong>A.</strong> Free user, next-steps treatment &mdash; nobody has to wait here: Vault keeps trying and writes. A hint panel, so cyan (&sect;28); the retry beside it is outlined, "Got it" a ghost</div>
-    <div class="progress-alert mb-2" style="max-width:680px">
+    <div class="uikit-label mb-2"><strong>A.</strong> Free user, next-steps treatment, a trial copy can be started &mdash; an offer card (&sect;29): the action is filled, the plan button outlined</div>
+    <div class="progress-alert mb-2" style="max-width:900px">
       <pre class="done"><span class="line">resource data fetched</span></pre>
       <pre class="done"><span class="line">stream link ready</span></pre>
       <pre class="error"><span class="line">warming up</span></pre>
 
-      <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
-        <div class="flex items-start gap-3 flex-wrap">
-          <div class="flex items-start gap-3 flex-1 min-w-[200px]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-cyan">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <h3 class="font-semibold text-base text-base-content leading-snug">No seeders right now. We'll grab it when one shows up</h3>
-          </div>
-          <a class="btn btn-sm btn-soft-cyan shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
-              <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>
-            </svg>
-            Save to Vault
-          </a>
-          <span class="basis-full text-right text-[11px] text-w-sub leading-tight">7 days free &middot; cancel anytime</span>
+      <div class="offer-card mx-5 mt-1">
+        <div class="offer-card-in">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h3>No seeders right now. We'll grab it when one shows up</h3>
+          <p class="offer-card-text">We'll keep trying to fetch this torrent to Vault (our cloud storage) for 7&nbsp;days and email you once it's there. The copy is kept for 3&nbsp;days.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me</span><svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></button></div>
+          <p class="offer-card-hint">Or try another torrent with more seeders</p>
         </div>
-        <p class="text-sm text-w-sub mt-3 leading-relaxed">No need to wait here. Vault keeps trying for 7&nbsp;days, and we'll email you once it has the torrent. Included with any paid plan.</p>
-        <p class="text-xs text-w-muted mt-3">Try another torrent with more seeders</p>
-      </div>
-      <div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
-        <a class="btn btn-sm btn-ghost border border-transparent text-w-sub">Got it</a>
-        <a class="btn btn-sm btn-ghost border border-w-line">Try again</a>
+        <div class="offer-card-foot">
+          <a class="btn btn-soft-cyan btn-glint btn-line offer-card-plan" href="#offer-card">250&nbsp;GB in Vault &mdash; 7&nbsp;days&nbsp;free</a>
+          <button type="button" class="btn btn-ghost text-w-sub">Got it</button>
+          <button type="button" class="btn btn-ghost border border-w-line">Try again</button>
+        </div>
       </div>
     </div>
     <div class="uikit-label mb-6">
-      Free + no peers, treatment &mdash; the days are Vault's own waiting period, never a literal &middot; CTA inside card top-right sells the promo plan's Vault (archive icon, not the bolt: speed is irrelevant to a dead swarm)
+      The days are Vault's own waiting period and the trial's terms, never a literal &middot; one press starts the copy; a guest signs in on the way
     </div>
 
-    <!-- State A1: Free + no peers, treatment, the free copy -->
-    <div class="uikit-label mb-2"><strong>A1.</strong> The same viewer when the free Vault copy (<code>docs/rewards.md</code>) can be taken here &mdash; it stands in place of the trial, never beside it</div>
-    <div class="progress-alert mb-2" style="max-width:680px">
+    <!-- State A1: Free + no peers, treatment, no trial copy for this torrent -->
+    <div class="uikit-label mb-2"><strong>A1.</strong> The same viewer, a torrent over the trial's size &mdash; the same button, disabled, the text says why, and the plan button is the filled one</div>
+    <div class="progress-alert mb-2" style="max-width:900px">
       <pre class="done"><span class="line">resource data fetched</span></pre>
       <pre class="done"><span class="line">stream link ready</span></pre>
       <pre class="error"><span class="line">warming up</span></pre>
 
-      <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
-        <div class="flex items-start gap-3 flex-wrap">
-          <div class="flex items-start gap-3 flex-1 min-w-[200px]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-cyan">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <h3 class="font-semibold text-base text-base-content leading-snug">No seeders right now. We'll grab it when one shows up</h3>
-          </div>
-          <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
-            <a class="btn btn-sm btn-soft-cyan">Save a copy for free</a>
-            <span class="text-[11px] text-w-sub leading-tight text-center">Kept for 3&nbsp;days &middot; up to 20&nbsp;GB &middot; no card</span>
-          </div>
+      <div class="offer-card mx-5 mt-1">
+        <div class="offer-card-in">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h3>This torrent has no active seeders right now</h3>
+          <p class="offer-card-text">Trial downloads are limited to 20&nbsp;GB, and this torrent is 24&nbsp;GB. You need a subscription to fetch torrents to Vault (our cloud storage).</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled><span>Fetch in the background and notify me</span><svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></button></div>
+          <p class="offer-card-hint">Or try another torrent with more seeders</p>
         </div>
-        <p class="text-sm text-w-sub mt-3 leading-relaxed">No need to wait here. Vault keeps trying for up to 7&nbsp;days, and we'll email you once it has the torrent.</p>
-        <p class="text-xs text-w-muted mt-3">Try another torrent with more seeders</p>
-      </div>
-      <div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
-        <a class="btn btn-sm btn-ghost border border-transparent text-w-sub">Got it</a>
-        <a class="btn btn-sm btn-ghost border border-w-line">Try again</a>
+        <div class="offer-card-foot">
+          <a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">250&nbsp;GB in Vault &mdash; 7&nbsp;days&nbsp;free</a>
+          <button type="button" class="btn btn-ghost text-w-sub">Got it</button>
+          <button type="button" class="btn btn-ghost border border-w-line">Try again</button>
+        </div>
       </div>
     </div>
     <div class="uikit-label mb-6">
-      The button opens the Save to Vault window, where the terms and the button that starts it are; a guest's says "Sign in and save for free" &middot; the days and the size come from the reward, never a literal &middot; long labels wrap (fr on a 360&nbsp;px phone) &middot; once taken for this torrent the card has no such button and no trial, only the words (<code>wait.kept</code>, <code>wait.ready</code>), and "Try again" is the filled one
+      No tries left: <code>vault.plan.needMore</code> alone; no trial at all, or not read: <code>vault.plan.need</code> alone &middot; the copy already on its way or in: <code>wait.kept</code>, <code>wait.ready</code>, and "Try again" is the main button &middot; nothing on sale: no disabled button, "Try again" is the main one
     </div>
 
     <!-- State A2: Free + no peers, control group -->
@@ -1334,35 +1317,28 @@ log
     </div>
 
     <!-- State B: Paid + no peers, next-steps treatment -->
-    <div class="uikit-label mb-2"><strong>B.</strong> Paid user, next-steps treatment, the torrent not saved by them yet &mdash; the free copy's button (A1) under its paid name, no small print</div>
-    <div class="progress-alert mb-2" style="max-width:680px">
+    <div class="uikit-label mb-2"><strong>B.</strong> Paid user, next-steps treatment, the torrent not saved by them yet &mdash; the card of A without the plan button</div>
+    <div class="progress-alert mb-2" style="max-width:900px">
       <pre class="done"><span class="line">resource data fetched</span></pre>
       <pre class="done"><span class="line">stream link ready</span></pre>
       <pre class="error"><span class="line">warming up</span></pre>
 
-      <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
-        <div class="flex items-start gap-3 flex-wrap">
-          <div class="flex items-start gap-3 flex-1 min-w-[200px]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-cyan">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <h3 class="font-semibold text-base text-base-content leading-snug">This torrent has no active seeders right now</h3>
-          </div>
-          <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
-            <a class="btn btn-sm btn-soft-cyan">Save to Vault</a>
-          </div>
+      <div class="offer-card mx-5 mt-1">
+        <div class="offer-card-in">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h3>This torrent has no active seeders right now</h3>
+          <p class="offer-card-text">Save it to Vault and don't wait here: it keeps trying for 7&nbsp;days, and we'll let you know once it has the torrent.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me</span><svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></button></div>
+          <p class="offer-card-hint">Or try another torrent with more seeders</p>
         </div>
-        <p class="text-sm text-w-sub mt-3 leading-relaxed">Save it to Vault and don't wait here: it keeps trying for 7&nbsp;days, and we'll let you know once it has the torrent.</p>
-        <p class="text-xs text-w-muted mt-3">Try another torrent with more seeders</p>
-      </div>
-      <div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
-        <a class="btn btn-sm btn-ghost border border-transparent text-w-sub">Got it</a>
-        <a class="btn btn-sm btn-ghost border border-w-line">Try again</a>
+        <div class="offer-card-foot">
+          <button type="button" class="btn btn-ghost text-w-sub">Got it</button>
+          <button type="button" class="btn btn-ghost border border-w-line">Try again</button>
+        </div>
       </div>
     </div>
     <div class="uikit-label mb-6">
-      The button opens the page's Save to Vault window, which says whether the points suffice: the card does not know, so its heading is the plain one &middot; once the viewer has asked for this torrent there is no button, only the words of A1 (<code>wait.kept</code>, <code>wait.ready</code>), and "Try again" is the filled one &middot; their copy not read: this card without the button
+      The button opens the page's Save to Vault window, which says whether the points suffice: the card does not know, so its title is the plain one &middot; once the viewer has asked for this torrent, the words of <code>wait.kept</code> or <code>wait.ready</code> and "Try again" as the main button &middot; their copy not read: this text and "Try again"
     </div>
 
     <!-- State B1: Paid + no peers, control group -->
@@ -1394,17 +1370,19 @@ log
     </div>
 
     <div class="uikit-rule mb-8">
-      <strong>Decision matrix</strong> (dead swarm only &mdash; slow and timeout never sell):<br>
+      <strong>Decision matrix, control group and embed</strong> (dead swarm only &mdash; slow and timeout never sell):<br>
       <code>free && promoOffer.HasVault</code> &rarr; <code>vaultPitch</code> copy + CTA <code>offer.saveToVault</code> + <code>offer.trialNote</code><br>
       <code>free && no body sentence</code> &rarr; the alternative stands alone: <code>action.noPeers.altSearchAlone</code> ("Try another torrent&hellip;"), not a dangling "or&hellip;"<br>
       <code>free && no promo plan (or one without Vault)</code> &rarr; no pitch and no CTA, just the retry and "try another torrent"<br>
       <code>TierName!="free"</code> &rarr; <code>vaultUse</code> copy + dismiss-only<br>
-      <code>dead &amp;&amp; Arm!="control" &amp;&amp; VaultTryDays&ge;1</code> &rarr; the <code>wait.*</code> words instead: <code>wait.title</code> + <code>wait.pitch</code> with the offer; without a button the heading stays, and on a plan <code>wait.use</code> says what to do. <code>VaultTryDays</code> is <code>VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD</code> in whole days<br>
-      <code>the row above &amp;&amp; free &amp;&amp; FreeCopy</code> &rarr; <code>available</code>: <code>wait.title</code> + <code>wait.free</code>, the button and <code>wait.freeNote</code>; <code>pending</code>: <code>wait.title</code> + <code>wait.kept</code>; <code>active</code>: the plain heading + <code>wait.ready</code>. No trial with any of them<br>
-      <code>the same &amp;&amp; TierName!="free" &amp;&amp; FreeCopy</code> &rarr; the viewer's own copy, for points: <code>available</code>: the plain heading + <code>wait.use</code> and the button <code>vault.keepAvailable</code>; <code>pending</code> and <code>active</code> as above<br>
-      <strong>Icon</strong>: clock from feather icons (24x24, 1.8 stroke, in <code>text-w-pinkL</code>, cyan with the <code>wait.*</code> words) &mdash; "wait for peers" framing rather than warning/paywall<br>
-      <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary in <code>text-xs text-w-muted</code><br>
-      <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the free copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>; on a plan: <code>vault-clicked</code> with <code>location=no-peers</code>
+      <strong>Decision matrix, treatment</strong> (<code>partials/no_peers/card.html</code>, in the frame of &sect;29, by <code>FreeCopy.Reason</code>; the whole table: docs/warmup.md, "Four no-peers reasons"):<br>
+      <code>free: try</code> &rarr; <code>wait.title</code>, <code>wait.free</code> + <code>vault.reward.kept</code>, the action, the plan button outlined<br>
+      <code>free: too-big, used, plan or not read</code> &rarr; the plain title, what stands in the way, the action disabled, the plan button filled<br>
+      <code>own</code> &rarr; <code>wait.kept</code> under <code>wait.title</code>, or <code>wait.ready</code> under the plain title; "Try again" is the action, the plan button outlined for a free viewer<br>
+      <code>on a plan: try</code> &rarr; the plain title, <code>wait.use</code>, the action opens the Save to Vault window; no plan button<br>
+      <strong>Icon</strong>: a clock (feather, 24x24, 1.8 stroke; <code>text-w-pinkL</code> in control, cyan by the frame) &mdash; "wait for peers" framing rather than warning/paywall<br>
+      <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary: <code>text-xs text-w-muted</code>, in the treatment <code>offer-card-hint</code><br>
+      <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the trial copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>; on a plan: <code>vault-clicked</code> with <code>location=no-peers</code>
     </div>
 
   </div>
@@ -2782,7 +2760,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
         <tr><td class="pr-4 py-1">Transfer status plan box (resource page and its sticky bar, &sect;21)</td><td class="pr-4 py-1">free / paid, only while the plan's cap binds (thp's limiter held the session), only toward a faster plan; a smooth stream gets the fact without a button; never for the swarm, a pause, a stall or Vault; none comes up while the grace popup, the cap modal or the download nudge is on screen (an up one keeps its place, its button down); after the viewer answers the grace popup, a stream over the cap only from its first real stall; once up it stays until its &times; (then none for 24&nbsp;h in this browser) or no seeders / a Vault failure</td><td class="pr-4 py-1">download: "Download speed is capped at 5&nbsp;Mbps" + this file's wait + "Download up to 10&times; faster"; buffering stream: "The video loads slower than it plays" + "Watch without the speed cap"; the trial note under the button. "Without a subscription &mdash; up to 5&nbsp;Mbps", never "your plan"</td><td class="py-1"><code>donate-status-bar</code> (click), <code>donate-status-bar-shown</code> (&ge;50% on screen for 1&nbsp;s), <code>donate-status-bar-dismiss</code> (its &times;) &mdash; props <code>ctx</code>, <code>location</code>, <code>auth</code>, <code>state</code>, <code>tier</code>, <code>target</code></td></tr>
         <tr><td class="pr-4 py-1">Player's buffering label (the lock, and the card it opens in a modal dialog; docs/player.md &ldquo;Buffering label&rdquo;)</td><td class="pr-4 py-1">free / paid, whenever the server says the viewer is held at the plan's cap with the stream box due (&sect;21: the pink fact, something faster on sale), on every wait the player shows its pill for &mdash; a stall, a seek, the next file starting; not inside the grace window by movie time, not while the grace popup is up or on its way; from the viewer's answer to the grace popup on, at every wait at once (the stream job's card, <code>data-cap-card-*</code>, until the status's word comes &mdash; its label, or another cause it names for the wait: the swarm, no seeders, missing pieces, nothing flowing; not for a file that fits the cap); never in an embed</td><td class="pr-4 py-1">the pill &ldquo;Buffering | [lock] 5&nbsp;Mbps &rsaquo;&rdquo;, dark in every state (hover and open only a touch lighter, no pink fill; &ge;4.5:1 on a white frame); the card is the stream box itself (<code>.tx-pbox</code>, its own words) with the player's own link <code>/trial?from=player-label</code>, in a native <code>&lt;dialog class="modal"&gt;</code> opened with <code>showModal()</code> (centred, never clipped by the player, over fullscreen), closed only by the viewer (&times;, Esc, a click beside it, its button) &mdash; the page's, not the player's: it stays over the next file's player</td><td class="py-1"><code>player-label-lock-shown</code>, <code>donate-player-label-shown</code>, <code>donate-player-label</code> (<code>source</code>: <code>status</code> | <code>grace-answer</code>)</td></tr>
         <tr><td class="pr-4 py-1">Grace popup (player)</td><td class="pr-4 py-1">free, after the grace window</td><td class="pr-4 py-1">"Keep watching at full speed"</td><td class="py-1"><code>donate-grace</code>, <code>grace-continue-slow</code></td></tr>
-        <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps</td><td class="py-1"><code>donate-no-peers</code></td></tr>
+        <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps; in the next-steps treatment "250&nbsp;GB in Vault &mdash; 7&nbsp;days free" (<code>vault/plan-cta</code>)</td><td class="py-1"><code>donate-no-peers</code></td></tr>
         <tr><td class="pr-4 py-1">Onboarding locked steps (&sect;18)</td><td class="pr-4 py-1">free, PRO steps</td><td class="pr-4 py-1"><code>offer.trialCta</code> with the plan's trial length</td><td class="py-1"><code>onboarding-pro-*</code></td></tr>
         <tr><td class="pr-4 py-1">/donate tier cards</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">speed and Vault per tier; trial plaque and RECOMMENDED on the promo plan; "then $5/month, cancel anytime"; while the annual sale is live: the regular price per month struck out (<code>&lt;s&gt;</code>, <code>text-base text-w-muted</code>) before the first year's, under it "$27 for the first year on sale" in <code>text-w-pinkL</code> and "then $45/year" muted; the toggle keeps the cyan saving chip and adds a pink one after it (<code>bg-w-pink/10 border-w-pink/30 text-w-pinkL</code>) "extra &minus;40% until 9 January" &mdash; two chips, the sale on top of the saving, never in its place; chips outside the toggle's <code>&lt;label&gt;</code>; monthly mode: a pink <code>&lt;label for="donate-annual"&gt;</code> under the monthly price, "$2.25/mo on sale for the first year, billed yearly &rarr;"</td><td class="py-1"><code>donate-trial-plaque</code>, <code>donate-patreon-join</code>, <code>donate-annual-nudge</code></td></tr>
         <tr><td class="pr-4 py-1">Friends Pass end strips (&sect;26)</td><td class="pr-4 py-1">the gift's recipient: &le;3&nbsp;days before its end (not when paying for a lower tier), &le;14&nbsp;days after</td><td class="pr-4 py-1">the gift's tier and end / "Your friend's gift has ended" + the promo plan's trial</td><td class="py-1"><code>gift-ending-shown</code>/<code>-click</code>, <code>gift-ended-shown</code>/<code>-click</code> + <code>target</code></td></tr>
@@ -3445,6 +3423,10 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
       <strong>No sizes on the buttons</strong>: the card sets them (a <code>btn-sm</code> does nothing but let
       <code>.modal-box</code> hide a plain ghost with <code>closeable-close</code>). It holds for every <code>.btn</code> inside, so no
       <code>btn-circle</code>. An icon in a button is <code>size-4 shrink-0</code>.<br>
+      <strong>About Vault</strong> the two buttons are shared (<code>partials/vault/cta.html</code>): <code>vault/start-label</code>, "Fetch in the
+      background and notify me" and the bell, and <code>vault/plan-cta</code>, how much Vault the plan gives and its trial or price. The action that
+      cannot be taken here stays in its place, disabled; the text says why, and the plan button beside it is filled. Icons from
+      <code>partials/icons.html</code>: <code>clock</code> for waiting, <code>vault</code> for a copy, <code>bell</code> in the button.<br>
       <strong>No pink</strong>, and not the cyan ground of a hint panel (&sect;28): a new card joins
       <code>TestOfferCardsOneStyle</code> (<code>services/template/hint_panels_test.go</code>). The site's own
       <code>style.css</code> only: the embed does not load it.

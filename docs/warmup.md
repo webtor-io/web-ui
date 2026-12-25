@@ -295,37 +295,64 @@ classes before deciding what else to change. Review each variant with
 `#action=stream&debug=no_peers|no_peers_refused|no_peers_slow|no_peers_timeout`, and the status
 line with `debug=swarm_demo` (see CLAUDE.md, Debugging).
 
-In the next-steps treatment (`Arm`, docs/next_steps.md) the `dead` card says that
-nobody has to wait: Vault keeps trying for `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD`
-(whole days, `WarmupSettings.VaultTryDays`; under a day the card says nothing of
-it) and a letter comes when it has the torrent, or when it gave up
-(docs/vault.md, "Notification System"). "We'll grab it" is the heading only next to the
-trial or the free copy, or once the viewer's copy, free or on a plan, is on its way
-(below). Control keeps the card it had.
+**Two cards.** The control group (`Arm`, docs/next_steps.md) and an embed
+(`NoPeersData.Embed`) keep the card they had, `no_peers.html` itself. The next-steps
+treatment has one of its own, `partials/no_peers/card.html`, an offer card
+(docs/uikit.html §29): a title, a text, one main button beside the title, a hint, and
+the row under it, with the plan button on its left, "Got it", and "Try again"
+where the main button is another. The text says what stands in the way and what can be done
+about it; nothing sold is named by its tier.
 
-**The free copy** (docs/rewards.md) on that card, for a free viewer. The wrapper asks for
-it when it draws the card, a minute after the click, for 3 s at most
-(`WarmupSettings.FreeCopy`, set per start by `Jobs.Action`; `jobs/free_copy.go`). It is
-asked for nothing else: not in control, under a day of
-`VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD`, for another reason, in an embed.
+**What the `dead` card knows of its viewer** is `NoPeersData.FreeCopy`, a `vault.Copy`:
+the reason (`vault.RewardReason`, the table in docs/rewards.md), the reward's state and
+the size. The wrapper reads it when it draws the card, a minute after the click, for 3 s
+at most (`WarmupSettings.FreeCopy`, set per start by `Jobs.Action`; `jobs/free_copy.go`),
+and for nothing else: not in control, in an embed, for another reason, nor under a day
+of `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD` (`WarmupSettings.VaultTryDays`, whole days).
 
-| `NoPeersData.FreeCopy` | The card |
+A free viewer, signed in or not. "Start" is `vault.startInBackground`, "Fetch in the
+background and notify me":
+
+| Reason | Text | Main button | Plan button |
+|---|---|---|---|
+| `try` | how long Vault keeps trying, that a letter comes, how long the copy is kept | Start | outlined |
+| `too-big` | the trial's size, this torrent's, a subscription is needed | Start, disabled | filled |
+| `used` | a subscription is needed for more | Start, disabled | filled |
+| `plan`, or not read | a subscription is needed | Start, disabled | filled |
+| `own`, on its way | Vault is already trying | "Try again" | outlined |
+| `own`, in | the copy is in: rest-api keeps its "no copy" for up to an hour (`vaultSettle`) | "Try again" | outlined |
+
+The plan button is `vaultCTA` (docs/offers.md): how much Vault the plan gives, or the plain
+"Get a plan" for a torrent over that. With no catalog, or a plan without Vault, there is no
+such button, no disabled "Start" and no word of a subscription: "try another torrent" and
+"Try again" are left. What could not be read is a Warn, `failed to read the vault copy`.
+
+"We'll grab it when one shows up" is the title only where that is what happens: a free
+viewer's `try`, and a copy on its way.
+
+**"Start" starts it.** The card's form posts `/vault/add` with `reward=1` and
+`surface=no-peers`, and the answer opens the Save to Vault window with the result. The
+dialog the card may be in is closed first: that one is modal, the window is not, so it
+would open underneath. The page signs every async request, so the form has no `_csrf`.
+
+- A guest's is a link to the sign-in with `data-save-at-sign-in` and
+  `data-save-to="vault"`: back on the page signed in, the copy is started for them
+  (docs/next_steps.md, "Without an account").
+- A private torrent's (`vault.Copy.Private`) opens the window instead, for a guest after the
+  sign-in: the window says what the download does. Not knowing whether it is private (a
+  Warn, `failed to read whether the torrent is private`) is the same.
+
+**On a plan** (any tier but `free`) the reward is not asked and no plan is sold. The read
+is of the viewer's own pledge on the torrent:
+
+| What there is | The card |
 |---|---|
-| `available`, signed in | "Save a copy for free" in place of the trial. It opens the Save to Vault window over the page (docs/vault.md, "The free copy"), whose own button starts the copy, and first closes the dialog the card may be in: that one is modal, the window is not, so it would open underneath. On a page without the window, rendered before the viewer signed in in another tab, the browser follows the link to the torrent's page, which opens it |
-| `available`, a guest | "Sign in and save for free": the sign-in, then the torrent's page with the window open, in the browser that asked for the sign-in (docs/vault.md, "The free copy") |
-| `pending` on this torrent, the viewer's pledge on it | Vault is already trying; no button and no trial |
-| `active` on this torrent, the viewer's pledge on it | the copy is in: "Try again", as rest-api keeps its "no copy" for up to an hour (`vaultSettle`). The heading is the plain "no active seeders" |
-| nil: spent (its pledge removed while the days run included), too large, not offered, not read (a Warn, `failed to read the vault copy`) | the treatment's card with the trial |
+| no pledge of the viewer's, whoever else keeps the torrent; or one that lost its points while nobody fetches the torrent, which the page's own button takes for none too (`try`) | the same "Start", which opens the Save to Vault window. The window says whether the points suffice, the card does not know: the title is the plain "no active seeders". On a page without the window, rendered before the viewer signed in in another tab, the browser follows the link to the torrent's page, which opens it |
+| their pledge, on its way or in (`own`) | as a free viewer's, without the plan button |
+| no account, not a torrent (`vault.RewardTorrent`), or not read | what to do, and "Try again" |
 
-**On a plan** (any tier but `free`) the same read, at the same moment and under the same
-conditions, is of the viewer's own pledge on the torrent, and the reward is not asked:
-
-| `NoPeersData.FreeCopy` | The card |
-|---|---|
-| `available`: no pledge of the viewer's, whoever else keeps the torrent; or one that lost its points while nobody fetches the torrent, which the page's own button takes for none too | "Save to Vault" (`vault.keepAvailable`), the free copy's link without `surface=no-peers`, which promises the free copy. The window says whether the points suffice, the card does not know: the heading is the plain "no active seeders", and the pledge that lost its points gives way to the new one (docs/vault.md, "CreatePledge"). "Try again" beside it is outlined |
-| `pending`: their pledge, the torrent on its way (`Resource.Loading`) | as the free copy's: Vault is already trying, no button |
-| `active`: their pledge, the copy in | as the free copy's: the copy is in, "Try again" |
-| nil: no account, not a torrent (`vault.RewardTorrent`), not read (the same Warn) | the card without a button: the plain heading and what to do |
+`slow`, `timeout` and `refused` in the treatment are the same frame with their own words:
+"Try again" is the main button, `refused` has none, and nothing is sold.
 
 ## Tuning
 

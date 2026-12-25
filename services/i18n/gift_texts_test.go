@@ -90,16 +90,17 @@ func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
 		if bare.MatchString(v) {
 			t.Errorf("%s: %q", k, v)
 		}
-		if (strings.HasPrefix(k, "vault.reward.") || strings.HasPrefix(k, "email.rewardEnding.")) && formal.MatchString(v) {
+		if (strings.HasPrefix(k, "vault.reward.") || strings.HasPrefix(k, "vault.plan.") || strings.HasPrefix(k, "vault.start") || strings.HasPrefix(k, "action.noPeers.wait.") || strings.HasPrefix(k, "email.rewardEnding.")) && formal.MatchString(v) {
 			t.Errorf("%s: %q, want the informal address", k, v)
 		}
 	}
 }
 
 // isGiftText: the keys under the rules above — Friends Pass on the site and
-// the letter before a gift ends, the trial copy and Vault's plan button.
+// the letter before a gift ends, the trial copy, Vault's plan button and the
+// no-seeders card that has them.
 func isGiftText(k string) bool {
-	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "vault.reward.", "vault.plan."} {
+	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "vault.reward.", "vault.plan.", "action.noPeers.wait."} {
 		if strings.HasPrefix(k, p) {
 			return true
 		}
@@ -111,7 +112,7 @@ func isGiftText(k string) bool {
 // plan, and only the plan's own trial says "free". The second half of the button,
 // the term with "free" or the price with its period, does not break.
 func TestTrialWords(t *testing.T) {
-	about := regexp.MustCompile(`^(vault\.plan\.|email\.rewardEnding\.|(vault\.reward\.(pending|until)|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
+	about := regexp.MustCompile(`^(vault\.plan\.|email\.rewardEnding\.|action\.noPeers\.wait\.|(vault\.startInBackground|vault\.reward\.(kept|limit|pending|until)|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
 	free := regexp.MustCompile(`(?i)бесплатн`)
 	tail := regexp.MustCompile(`— [^|]*`)
 	for lang, msgs := range localeFiles(t) {

@@ -698,6 +698,7 @@
     },
     "vault.supporting": "Salvo no Vault",
     "vault.keepAvailable": "Salvar no Vault",
+    "vault.startInBackground": "Baixar em segundo plano e me avisar",
     "vault.error": "Infelizmente, seu compromisso não pôde ser salvo devido a um erro:",
     "vault.ok": "Ok",
     "vault.hasPoints": "Você tem Vault Points suficientes para armazenar isto no Vault.",
@@ -735,6 +736,8 @@
     "vault.reward.button": "Salvar uma cópia grátis",
     "vault.reward.noCard": "Sem cartão",
     "vault.reward.terms": "Uma cópia gratuita por conta, torrents de até {{.GB}} GB. Quando os dias grátis acabarem, a cópia fica salva por mais {{.Keep}}.",
+    "vault.reward.kept": "A cópia fica salva por {{.Keep}}.",
+    "vault.reward.limit": "O download de teste vai até {{.GB}} GB, e este torrent tem {{.Size}} GB.",
     "vault.reward.keepWith": "Você pode mantê-la com o {{.Tier}} — vamos lembrar você por e-mail.",
     "vault.reward.back": "Se não conseguirmos baixar, você poderá usar a cópia gratuita de novo.",
     "vault.reward.pending": "Cópia de teste · os dias contam a partir do momento em que ela estiver pronta",
@@ -747,6 +750,8 @@
         "other": "{{.GB}} GB no Vault — {{.Count}} dias grátis"
     },
     "vault.plan.price": "{{.GB}} GB no Vault — ${{.Amount}} por mês",
+    "vault.plan.need": "Para baixar no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
+    "vault.plan.needMore": "Para baixar mais torrents no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
     "vault.private.warning": "Salvar baixa o torrent inteiro pela sua conta do tracker, e o Webtor não verifica as regras de hit-and-run do seu tracker.",
     "vault.removeConfirm": "Tem certeza que quer remover seu compromisso com este torrent? Essa ação não pode ser desfeita.",
     "vault.bulkRemoveConfirm": "Remover os compromissos selecionados? Os Vault Points voltam para o seu saldo, e torrents que ficarem sem compromissos suficientes podem ser removidos do Vault. Essa ação não pode ser desfeita.",
@@ -797,27 +802,17 @@
     "action.noPeers.altSearch": "ou tente outro torrent com mais seeders",
     "action.noPeers.altSearchAlone": "Tente outro torrent com mais seeders",
     "action.noPeers.wait.title": "Não há seeders agora. Baixamos quando aparecer um",
-    "action.noPeers.wait.pitch": {
-        "one": "Não precisa esperar aqui. O Vault vai tentar por {{.Count}} dia e enviaremos um e-mail quando terminar de baixar. Incluso em qualquer plano pago.",
-        "many": "Não precisa esperar aqui. O Vault vai tentar por {{.Count}} dias e enviaremos um e-mail quando terminar de baixar. Incluso em qualquer plano pago.",
-        "other": "Não precisa esperar aqui. O Vault vai tentar por {{.Count}} dias e enviaremos um e-mail quando terminar de baixar. Incluso em qualquer plano pago."
-    },
     "action.noPeers.wait.use": {
         "one": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dia e avisaremos quando terminar de baixar.",
         "many": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dias e avisaremos quando terminar de baixar.",
         "other": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dias e avisaremos quando terminar de baixar."
     },
     "action.noPeers.wait.free": {
-        "one": "Não precisa esperar aqui. O Vault vai tentar por até {{.Count}} dia e enviaremos um e-mail quando terminar de baixar.",
-        "many": "Não precisa esperar aqui. O Vault vai tentar por até {{.Count}} dias e enviaremos um e-mail quando terminar de baixar.",
-        "other": "Não precisa esperar aqui. O Vault vai tentar por até {{.Count}} dias e enviaremos um e-mail quando terminar de baixar."
+        "one": "Vamos tentar baixar este torrent no Vault (nosso armazenamento em nuvem) por {{.Count}} dia e enviaremos um e-mail quando conseguirmos.",
+        "many": "Vamos tentar baixar este torrent no Vault (nosso armazenamento em nuvem) por {{.Count}} dias e enviaremos um e-mail quando conseguirmos.",
+        "other": "Vamos tentar baixar este torrent no Vault (nosso armazenamento em nuvem) por {{.Count}} dias e enviaremos um e-mail quando conseguirmos."
     },
-    "action.noPeers.wait.freeSignIn": "Entrar e salvar grátis",
-    "action.noPeers.wait.freeNote": {
-        "one": "Guardamos por {{.Count}} dia · até {{.GB}} GB · sem cartão",
-        "many": "Guardamos por {{.Count}} dias · até {{.GB}} GB · sem cartão",
-        "other": "Guardamos por {{.Count}} dias · até {{.GB}} GB · sem cartão"
-    },
+    "action.noPeers.wait.alt": "Ou tente outro torrent com mais seeders",
     "action.noPeers.wait.kept": "O Vault já está tentando baixar este torrent. Enviaremos um e-mail quando conseguir.",
     "action.noPeers.wait.ready": "A cópia já está no Vault. Tente de novo: pode levar até uma hora para abrir.",
     "action.noPeers.gotIt": "Entendi",

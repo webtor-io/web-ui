@@ -698,6 +698,7 @@
     },
     "vault.supporting": "Opgeslagen in Vault",
     "vault.keepAvailable": "Opslaan in Vault",
+    "vault.startInBackground": "Op de achtergrond ophalen en bericht sturen",
     "vault.error": "Helaas kon je toezegging niet worden opgeslagen door een fout:",
     "vault.ok": "Ok",
     "vault.hasPoints": "Je hebt genoeg Vault Points om dit in de Vault op te slaan.",
@@ -734,6 +735,8 @@
     "vault.reward.button": "Gratis een kopie opslaan",
     "vault.reward.noCard": "Geen kaart nodig",
     "vault.reward.terms": "Eén gratis kopie per account, torrents tot {{.GB}} GB. Na de gratis dagen blijft de kopie nog {{.Keep}} bewaard.",
+    "vault.reward.kept": "De kopie blijft {{.Keep}} bewaard.",
+    "vault.reward.limit": "Een proefdownload gaat tot {{.GB}} GB en deze torrent is {{.Size}} GB.",
     "vault.reward.keepWith": "Je kunt de kopie houden met {{.Tier}} — we herinneren je er per e-mail aan.",
     "vault.reward.back": "Als het downloaden niet lukt, kun je de gratis kopie opnieuw gebruiken.",
     "vault.reward.pending": "Proefkopie · de dagen gaan in zodra de kopie klaar is",
@@ -745,6 +748,8 @@
         "other": "{{.GB}} GB in Vault — {{.Count}} dagen gratis"
     },
     "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} per maand",
+    "vault.plan.need": "Om torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
+    "vault.plan.needMore": "Om meer torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
     "vault.private.warning": "Opslaan downloadt de hele torrent onder je trackeraccount, en Webtor controleert de hit-and-run-regels van je tracker niet.",
     "vault.removeConfirm": "Weet je zeker dat je je toezegging voor deze torrent wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "vault.bulkRemoveConfirm": "Geselecteerde toezeggingen verwijderen? Hun Vault Points gaan terug naar je saldo, en torrents zonder voldoende toezeggingen kunnen uit de Vault worden verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
@@ -795,23 +800,15 @@
     "action.noPeers.altSearch": "of probeer een andere torrent met meer seeders",
     "action.noPeers.altSearchAlone": "Probeer een andere torrent met meer seeders",
     "action.noPeers.wait.title": "Nu geen seeders. We halen de torrent op zodra er een verschijnt",
-    "action.noPeers.wait.pitch": {
-        "one": "Je hoeft hier niet te wachten. Vault blijft het {{.Count}} dag proberen en we mailen je zodra de torrent binnen is. Bij elk betaald plan inbegrepen.",
-        "other": "Je hoeft hier niet te wachten. Vault blijft het {{.Count}} dagen proberen en we mailen je zodra de torrent binnen is. Bij elk betaald plan inbegrepen."
-    },
     "action.noPeers.wait.use": {
         "one": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dag proberen en we laten het je weten zodra hij binnen is.",
         "other": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dagen proberen en we laten het je weten zodra hij binnen is."
     },
     "action.noPeers.wait.free": {
-        "one": "Je hoeft hier niet te wachten. Vault blijft het maximaal {{.Count}} dag proberen en we mailen je zodra de torrent binnen is.",
-        "other": "Je hoeft hier niet te wachten. Vault blijft het maximaal {{.Count}} dagen proberen en we mailen je zodra de torrent binnen is."
+        "one": "We blijven {{.Count}} dag proberen deze torrent op te halen naar Vault (onze cloudopslag) en mailen je zodra hij binnen is.",
+        "other": "We blijven {{.Count}} dagen proberen deze torrent op te halen naar Vault (onze cloudopslag) en mailen je zodra hij binnen is."
     },
-    "action.noPeers.wait.freeSignIn": "Inloggen en gratis opslaan",
-    "action.noPeers.wait.freeNote": {
-        "one": "{{.Count}} dag bewaard · tot {{.GB}} GB · zonder kaart",
-        "other": "{{.Count}} dagen bewaard · tot {{.GB}} GB · zonder kaart"
-    },
+    "action.noPeers.wait.alt": "Of probeer een andere torrent met meer seeders",
     "action.noPeers.wait.kept": "Vault probeert deze torrent al op te halen. We mailen je zodra dat gelukt is.",
     "action.noPeers.wait.ready": "De kopie staat al in de Vault. Probeer het opnieuw: het kan tot een uur duren voordat die opent.",
     "action.noPeers.gotIt": "Begrepen",

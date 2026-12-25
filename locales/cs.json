@@ -720,6 +720,7 @@
     },
     "vault.supporting": "Uloženo do Vaultu",
     "vault.keepAvailable": "Uložit do Vaultu",
+    "vault.startInBackground": "Stáhnout na pozadí a dát mi vědět",
     "vault.error": "Bohužel tvůj závazek nemohl být uložen kvůli chybě:",
     "vault.ok": "Ok",
     "vault.hasPoints": "Máš dostatek Vault Points pro uložení do Vaultu.",
@@ -758,6 +759,8 @@
     "vault.reward.button": "Uložit kopii zdarma",
     "vault.reward.noCard": "Bez karty",
     "vault.reward.terms": "Jedna bezplatná kopie na účet, torrenty do {{.GB}} GB. Až dny zdarma skončí, kopie zůstane uložená ještě {{.Keep}}.",
+    "vault.reward.kept": "Kopie zůstane uložená {{.Keep}}.",
+    "vault.reward.limit": "Zkušební stažení je do {{.GB}} GB a tento torrent má {{.Size}} GB.",
     "vault.reward.keepWith": "Nechat si ji můžeš s plánem {{.Tier}} — připomeneme to e-mailem.",
     "vault.reward.back": "Když se ji nepodaří stáhnout, můžeš bezplatnou kopii použít znovu.",
     "vault.reward.pending": "Zkušební kopie · dny začnou běžet, až ji stáhneme",
@@ -771,6 +774,8 @@
         "other": "{{.GB}} GB ve Vaultu — {{.Count}} dní zdarma"
     },
     "vault.plan.price": "{{.GB}} GB ve Vaultu — ${{.Amount}} měsíčně",
+    "vault.plan.need": "Ke stahování do Vaultu (našeho cloudového úložiště) potřebuješ předplatné.",
+    "vault.plan.needMore": "Ke stahování dalších torrentů do Vaultu (našeho cloudového úložiště) potřebuješ předplatné.",
     "vault.private.warning": "Uložení stáhne celý torrent pod tvým účtem na trackeru a Webtor nekontroluje pravidla hit-and-run tvého trackeru.",
     "vault.removeConfirm": "Jsi si jistý, že chceš odebrat svůj závazek pro tento torrent? Tuto akci nelze vrátit.",
     "vault.bulkRemoveConfirm": "Odebrat vybrané závazky? Jejich Vault Points se vrátí na tvůj zůstatek a torrenty, kterým nezbude dost závazků, mohou být z Vaultu odebrány. Tuto akci nelze vrátit.",
@@ -821,12 +826,6 @@
     "action.noPeers.altSearch": "nebo zkus jiný torrent s více seedery",
     "action.noPeers.altSearchAlone": "Zkus jiný torrent s více seedery",
     "action.noPeers.wait.title": "Teď nejsou žádní seedeři. Jakmile se nějaký objeví, torrent stáhneme",
-    "action.noPeers.wait.pitch": {
-        "one": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} den, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu.",
-        "few": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dny, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu.",
-        "many": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dne, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu.",
-        "other": "Nemusíš tu čekat. Vault to bude zkoušet {{.Count}} dní, a až torrent stáhne, pošleme ti e-mail. Vault je součástí každého placeného plánu."
-    },
     "action.noPeers.wait.use": {
         "one": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} den, a až ho stáhne, dáme ti vědět.",
         "few": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dny, a až ho stáhne, dáme ti vědět.",
@@ -834,18 +833,12 @@
         "other": "Ulož torrent do Vaultu a nečekej tady: bude to zkoušet {{.Count}} dní, a až ho stáhne, dáme ti vědět."
     },
     "action.noPeers.wait.free": {
-        "one": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} den, a až torrent stáhne, pošleme ti e-mail.",
-        "few": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} dny, a až torrent stáhne, pošleme ti e-mail.",
-        "many": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} dne, a až torrent stáhne, pošleme ti e-mail.",
-        "other": "Nemusíš tu čekat. Vault to bude zkoušet až {{.Count}} dní, a až torrent stáhne, pošleme ti e-mail."
+        "one": "Budeme {{.Count}} den zkoušet stáhnout tento torrent do Vaultu (našeho cloudového úložiště), a až se to podaří, pošleme ti e-mail.",
+        "few": "Budeme {{.Count}} dny zkoušet stáhnout tento torrent do Vaultu (našeho cloudového úložiště), a až se to podaří, pošleme ti e-mail.",
+        "many": "Budeme {{.Count}} dne zkoušet stáhnout tento torrent do Vaultu (našeho cloudového úložiště), a až se to podaří, pošleme ti e-mail.",
+        "other": "Budeme {{.Count}} dní zkoušet stáhnout tento torrent do Vaultu (našeho cloudového úložiště), a až se to podaří, pošleme ti e-mail."
     },
-    "action.noPeers.wait.freeSignIn": "Přihlásit se a uložit zdarma",
-    "action.noPeers.wait.freeNote": {
-        "one": "Uloženo na {{.Count}} den · do {{.GB}} GB · bez karty",
-        "few": "Uloženo na {{.Count}} dny · do {{.GB}} GB · bez karty",
-        "many": "Uloženo na {{.Count}} dne · do {{.GB}} GB · bez karty",
-        "other": "Uloženo na {{.Count}} dní · do {{.GB}} GB · bez karty"
-    },
+    "action.noPeers.wait.alt": "Nebo zkus jiný torrent s více seedery",
     "action.noPeers.wait.kept": "Vault se už snaží tento torrent stáhnout. Až se to podaří, pošleme ti e-mail.",
     "action.noPeers.wait.ready": "Kopie už je ve Vaultu. Zkus to znovu: může trvat až hodinu, než se otevře.",
     "action.noPeers.gotIt": "Rozumím",

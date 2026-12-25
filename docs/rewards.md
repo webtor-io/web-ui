@@ -177,9 +177,12 @@ The pledge checks the copy and the size again under the resource's lock
 
 **Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers
 it in place of the points form and posts `POST /vault/add` with `reward=1`. The
-no-seeders card (`docs/warmup.md`, "Four no-peers reasons") offers it too, to a
-guest by way of the sign-in, and links to `/<id>?pledge-form=true&surface=no-peers`:
-that form keeps the offer in the control arm too, or says why there is none.
+no-seeders card (`docs/warmup.md`, "Four no-peers reasons") posts the same itself, and
+the modal opens with the result. For a private torrent it opens the modal first, which
+says what the download does. A guest goes through the sign-in to
+`/<id>?pledge-form=true&surface=no-peers`, where the modal's form is sent for them
+(`docs/next_steps.md`, "Without an account"), not for a private torrent. By that link the
+modal keeps the offer in the control arm too, or says why there is none.
 Its row on `/vault` says what the days are ("The trial copy's row" there), by
 `StateOf`.
 

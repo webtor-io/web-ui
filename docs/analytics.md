@@ -341,7 +341,8 @@ for a viewer on a plan (`docs/warmup.md`, "Four no-peers reasons"). It carries
 no `stored`, being drawn by the start's job and not by the page: leave it out
 of a count by `stored`, as the query below does. The next step,
 `vault-store-confirmed`, has the page's.
-A free viewer's button there is `reward-offer-click` ("Rewards" below).
+A free viewer's is `reward-offer-click` ("Rewards" below), and the plan button
+under it `donate-no-peers` (docs/offers.md, "Surfaces").
 
 `stored` is the resource's fact at render, whoever the viewer: the row as
 the page's status read it (`prepareInitialStatus`, anonymous viewers
@@ -473,7 +474,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
 | `library` | add to library (`partials/library/button.html`), `/lib` without an account (`handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
-| `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`), the free copy on the no-seeders card (`action/errors/no_peers.html`) |
+| `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`), the trial copy on the no-seeders card (`partials/no_peers/card.html`) |
 | `discover` | the discover page (`handlers/discover`) |
 | `donate` | the donate page (`handlers/donate`) |
 | `resource` | a resource page for a guest when resource links need sign-in (`handlers/resource/get.go`) |
@@ -520,7 +521,7 @@ events.
 |---|---|---|
 | `add-to-library` | | click on the library button's "Add to library", signed in |
 | `add-to-library-anonymous` | | the same click without an account: it leads to the sign-in |
-| `add-to-library-at-sign-in` | | the torrent such a click was for is being saved, the person back on its page and signed in (`lib/saveAtSignIn.js`; not in the next-steps control group). The script presses the page's button, so an `add-to-library` comes right after it: do not add the two up |
+| `add-to-library-at-sign-in` | | the torrent such a click was for is being saved, the person back on its page and signed in (`lib/saveAtSignIn.js`; not in the next-steps control group). The script presses the page's button, so an `add-to-library` comes right after it: do not add the two up. The no-seeders card's way through the sign-in to the trial copy leaves the same note and sends nothing of its own ("Rewards") |
 
 "Add to library" in a card has events of its own ("Next steps"), and its link to
 the sign-in ends in `add-to-library-at-sign-in` just the same.
@@ -669,15 +670,15 @@ What it does not count:
 
 ### Rewards
 
-The free copy offered (`docs/rewards.md`, "The Vault reward"). The letter before it is
+The trial copy offered (`docs/rewards.md`, "The Vault reward"). The letter before it is
 deleted has no event: a click there is a `trial shortlink` log line with
 `from=email-reward-end` (`docs/offers.md`), or `/donate` or `/vault` with
 `utm_campaign=reward-ending`.
 
 | event | props | when |
 |---|---|---|
-| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown` |
-| `reward-offer-click` | the same | `modal`: its "Save a copy for free", which starts the copy. `no-peers`: the card's button, which opens that modal, a guest's by way of the sign-in |
+| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled |
+| `reward-offer-click` | the same | `modal`: its "Save a copy for free", which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
 
 Started, ended and converted rewards are not events: they are rows of the
 `reward` table (`docs/rewards.md`, "Measuring").
@@ -837,7 +838,7 @@ how a browser lands in a group and how the group travels into the data.
 (`sid`), which survives sign-in: a visitor who signs in does not jump from one
 group to the other. A person on two devices can be in different groups. What
 is offered follows the browser; what a reward state is follows the account. One
-link carries its offer along: the free copy's `surface=no-peers` (`docs/vault.md`,
+link carries its offer along: the trial copy's `surface=no-peers` (`docs/vault.md`,
 "The free copy").
 A browser keeps its id, and so its bucket, for 30 days from the last save of its
 session, so compare who comes back within that window.
@@ -892,6 +893,7 @@ The branching so far:
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
+| The no-seeders card (`docs/warmup.md`, "Two cards") | a card of its own: a trial copy started in one press, or what stands in the way, and the plan button | the earlier card |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
 | The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: empty markers that send `next-step-shown` |

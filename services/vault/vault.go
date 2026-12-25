@@ -815,7 +815,7 @@ func (s *Vault) createUpload(ctx context.Context, db *pg.DB, user *auth.User, cl
 
 // ErrResourceNotFound is rest-api's 404 for the resource: a hash it does not
 // know. GetResourceCached reports that as a nil response with no error, so
-// both readers below check for it rather than dereference nil.
+// the readers below check for it rather than dereference nil.
 var ErrResourceNotFound = errors.New("resource not found")
 
 // getTorrentName extracts torrent name from API response
@@ -848,6 +848,18 @@ func (s *Vault) GetRequiredVP(ctx context.Context, claims *api.Claims, resourceI
 	requiredVP := float64(r.Size) / (1024 * 1024 * 1024)
 
 	return requiredVP, nil
+}
+
+// IsPrivate says a torrent is a private tracker's.
+func (s *Vault) IsPrivate(ctx context.Context, claims *api.Claims, resourceID string) (bool, error) {
+	r, err := s.api.GetResourceCached(ctx, claims, resourceID)
+	if err != nil {
+		return false, errors.Wrap(err, "failed to get resource")
+	}
+	if r == nil {
+		return false, ErrResourceNotFound
+	}
+	return r.Private, nil
 }
 
 // GetVaultAPIResource retrieves the vault API transfer status for a resource (non-cached, for real-time polling)

@@ -208,6 +208,22 @@ func RewardReason(st *reward.Status, id string, own *vaultModels.Pledge, r *vaul
 	return ReasonTry
 }
 
+// Copy is what a card says of the Vault on one torrent to its viewer. On a plan
+// it is the copy their points pay for, try or own alone, with no trial's terms.
+type Copy struct {
+	Reason   Reason
+	Status   *reward.Status
+	Required float64 // the torrent's size, 0 when it is not read
+	// Private: the Save to Vault window has something to say before the start,
+	// so the card does not start it. True as well when it could not be read.
+	Private bool
+}
+
+// Size is the torrent's for people.
+func (c *Copy) Size() string {
+	return GB(c.Required, true)
+}
+
 // CreateRewardPledge pledges resource as the user's Vault reward: no points
 // are asked for or taken, and the Vault fetches it at low priority. start
 // writes the reward in the pledge's transaction. It comes before the resource

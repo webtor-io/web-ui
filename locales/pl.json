@@ -720,6 +720,7 @@
     },
     "vault.supporting": "Zapisano w Vault",
     "vault.keepAvailable": "Zapisz w Vault",
+    "vault.startInBackground": "Pobierz w tle i powiadom mnie",
     "vault.error": "Niestety, twojego zobowiązania nie udało się zapisać z powodu błędu:",
     "vault.ok": "Ok",
     "vault.hasPoints": "Masz wystarczająco Vault Points, by przechować to w Vault.",
@@ -758,6 +759,8 @@
     "vault.reward.button": "Zapisz kopię za darmo",
     "vault.reward.noCard": "Bez karty",
     "vault.reward.terms": "Jedna bezpłatna kopia na konto, torrenty do {{.GB}} GB. Po darmowych dniach kopia jest przechowywana jeszcze {{.Keep}}.",
+    "vault.reward.kept": "Kopia jest przechowywana przez {{.Keep}}.",
+    "vault.reward.limit": "Pobieranie próbne obejmuje torrenty do {{.GB}} GB, a ten ma {{.Size}} GB.",
     "vault.reward.keepWith": "Możesz ją zachować z {{.Tier}} — przypomnimy e-mailem.",
     "vault.reward.back": "Jeśli nie uda się jej pobrać, możesz użyć bezpłatnej kopii ponownie.",
     "vault.reward.pending": "Kopia próbna · dni liczą się od jej pobrania",
@@ -771,6 +774,8 @@
         "other": "{{.GB}} GB w Vault — {{.Count}} dnia za darmo"
     },
     "vault.plan.price": "{{.GB}} GB w Vault — ${{.Amount}} miesięcznie",
+    "vault.plan.need": "Aby pobierać do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
+    "vault.plan.needMore": "Aby pobierać kolejne torrenty do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
     "vault.private.warning": "Zapisanie pobiera cały torrent na twoje konto na trackerze, a Webtor nie sprawdza zasad hit-and-run twojego trackera.",
     "vault.removeConfirm": "Czy na pewno chcesz wycofać swoje zobowiązanie wobec tego torrenta? Tej akcji nie można cofnąć.",
     "vault.bulkRemoveConfirm": "Wycofać zaznaczone zobowiązania? Ich Vault Points wrócą na Twoje saldo, a torrenty bez wystarczających zobowiązań mogą zostać usunięte z Vault. Tej akcji nie można cofnąć.",
@@ -821,12 +826,6 @@
     "action.noPeers.altSearch": "albo spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.altSearchAlone": "Spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.wait.title": "Teraz nie ma seederów. Pobierzemy torrent, gdy się pojawią",
-    "action.noPeers.wait.pitch": {
-        "one": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dzień, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu.",
-        "few": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu.",
-        "many": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu.",
-        "other": "Nie musisz tu czekać. Vault będzie próbować przez {{.Count}} dnia, a gdy pobierze torrent, wyślemy Ci e-mail. Vault jest częścią każdego płatnego planu."
-    },
     "action.noPeers.wait.use": {
         "one": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dzień, a gdy go pobierze, damy Ci znać.",
         "few": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dni, a gdy go pobierze, damy Ci znać.",
@@ -834,18 +833,12 @@
         "other": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dnia, a gdy go pobierze, damy Ci znać."
     },
     "action.noPeers.wait.free": {
-        "one": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dzień, a gdy pobierze torrent, wyślemy Ci e-mail.",
-        "few": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail.",
-        "many": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dni, a gdy pobierze torrent, wyślemy Ci e-mail.",
-        "other": "Nie musisz tu czekać. Vault będzie próbować maksymalnie przez {{.Count}} dnia, a gdy pobierze torrent, wyślemy Ci e-mail."
+        "one": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dzień, a gdy się uda, wyślemy Ci e-mail.",
+        "few": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dni, a gdy się uda, wyślemy Ci e-mail.",
+        "many": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dni, a gdy się uda, wyślemy Ci e-mail.",
+        "other": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dnia, a gdy się uda, wyślemy Ci e-mail."
     },
-    "action.noPeers.wait.freeSignIn": "Zaloguj się i zapisz za darmo",
-    "action.noPeers.wait.freeNote": {
-        "one": "Przechowujemy {{.Count}} dzień · do {{.GB}} GB · bez karty",
-        "few": "Przechowujemy {{.Count}} dni · do {{.GB}} GB · bez karty",
-        "many": "Przechowujemy {{.Count}} dni · do {{.GB}} GB · bez karty",
-        "other": "Przechowujemy {{.Count}} dnia · do {{.GB}} GB · bez karty"
-    },
+    "action.noPeers.wait.alt": "Albo spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.wait.kept": "Vault już próbuje pobrać ten torrent. Gdy się uda, wyślemy Ci e-mail.",
     "action.noPeers.wait.ready": "Kopia jest już w Vault. Spróbuj ponownie: otwarcie może zająć do godziny.",
     "action.noPeers.gotIt": "Rozumiem",

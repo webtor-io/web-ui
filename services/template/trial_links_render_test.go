@@ -195,7 +195,7 @@ func TestPromoBannerStartsTheTrialThroughTrial(t *testing.T) {
 	}
 }
 
-var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"`)
+var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"|vaultCTA\s+\([^)]*\)\s+"([^"]*)"`)
 
 // anchorTags returns the <a …> opening tags of a template's source, each up
 // to the first ">" outside a {{ … }} action.
@@ -226,7 +226,8 @@ func anchorTags(src string) []string {
 
 // Every template, the deployment-provided extend.html included when it is
 // there: a link whose umami target can be "trial" takes its href from
-// trialURL, and every trialURL call names a surface of offer.TrialFroms.
+// trialURL, and every trialURL and vaultCTA call names a surface of
+// offer.TrialFroms.
 // The render tests above and in jobs/scripts, handlers/donate and
 // services/onboarding prove the links per surface; this catches the next
 // surface that forgets the helper, before anyone writes its test.
@@ -246,9 +247,10 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 		}
 		src := string(b)
 		for _, m := range trialURLCallRe.FindAllStringSubmatch(src, -1) {
-			used[m[1]] = true
-			if !known[m[1]] {
-				t.Errorf("%s: trialURL names %q, not a surface of offer.TrialFroms", path, m[1])
+			from := m[1] + m[2]
+			used[from] = true
+			if !known[from] {
+				t.Errorf("%s: %s names %q, not a surface of offer.TrialFroms", path, strings.Fields(m[0])[0], from)
 			}
 		}
 		for _, tag := range anchorTags(src) {

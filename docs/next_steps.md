@@ -175,6 +175,12 @@ already, there is nothing to press and the note only goes. Without storage the
 person presses again. The library button of the control group has no such
 attribute: a plain link to the sign-in.
 
+The no-seeders card's way to a trial copy (`docs/warmup.md`) is the same link with
+`data-save-to="vault"`: the way back opens the Save to Vault window, and the script sends
+that window's trial form. Only that one, and only for this torrent: when the window
+shows anything else, the points form above all, it is left to the person, and the note
+goes.
+
 **The card's form answers into `#library-button`**, like the button's own. A
 redraw of `main` would stop a playing video and make the status block forget that
 a download is running.

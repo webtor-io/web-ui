@@ -698,6 +698,7 @@
     },
     "vault.supporting": "Vault'a kaydedildi",
     "vault.keepAvailable": "Vault'a kaydet",
+    "vault.startInBackground": "Arka planda indir ve bana haber ver",
     "vault.error": "Maalesef, taahhüdün bir hata nedeniyle kaydedilemedi:",
     "vault.ok": "Tamam",
     "vault.hasPoints": "Bunu Vault'ta saklamak için yeterli Vault Points'in var.",
@@ -734,6 +735,8 @@
     "vault.reward.button": "Ücretsiz bir kopya kaydet",
     "vault.reward.noCard": "Kart gerekmez",
     "vault.reward.terms": "Hesap başına bir ücretsiz kopya, en fazla {{.GB}} GB'lık torrentler. Ücretsiz günler bitince kopya {{.Keep}} daha saklanır.",
+    "vault.reward.kept": "Kopya {{.Keep}} saklanır.",
+    "vault.reward.limit": "Deneme indirmesi en fazla {{.GB}} GB, bu torrent ise {{.Size}} GB.",
     "vault.reward.keepWith": "{{.Tier}} ile saklamaya devam edebilirsin — e-postayla hatırlatacağız.",
     "vault.reward.back": "İndiremezsek ücretsiz kopyayı yeniden kullanabilirsin.",
     "vault.reward.pending": "Deneme kopyası · günler, kopya hazır olunca başlar",
@@ -745,6 +748,8 @@
         "other": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz"
     },
     "vault.plan.price": "Vault'ta {{.GB}} GB — ayda ${{.Amount}}",
+    "vault.plan.need": "Vault'a (bulut depolama alanımıza) indirmek için abonelik gerekir.",
+    "vault.plan.needMore": "Vault'a (bulut depolama alanımıza) başka torrentler indirmek için abonelik gerekir.",
     "vault.private.warning": "Kaydetmek, torrentin tamamını tracker hesabınla indirir ve Webtor tracker'ının hit-and-run kurallarını denetlemez.",
     "vault.removeConfirm": "Bu torrent için taahhüdünü kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.bulkRemoveConfirm": "Seçilen taahhütler kaldırılsın mı? Vault Points bakiyene geri döner ve yeterli taahhüdü kalmayan torrentler Vault'tan kaldırılabilir. Bu işlem geri alınamaz.",
@@ -795,23 +800,15 @@
     "action.noPeers.altSearch": "veya daha fazla seeder'i olan başka bir torrent dene",
     "action.noPeers.altSearchAlone": "Daha çok seeder'ı olan başka bir torrent dene",
     "action.noPeers.wait.title": "Şu an seeder yok. Biri göründüğünde indireceğiz",
-    "action.noPeers.wait.pitch": {
-        "one": "Burada beklemene gerek yok. Vault {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz. Her ücretli planda var.",
-        "other": "Burada beklemene gerek yok. Vault {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz. Her ücretli planda var."
-    },
     "action.noPeers.wait.use": {
         "one": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz.",
         "other": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz."
     },
     "action.noPeers.wait.free": {
-        "one": "Burada beklemene gerek yok. Vault en fazla {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz.",
-        "other": "Burada beklemene gerek yok. Vault en fazla {{.Count}} gün boyunca dener, indirdiğinde sana e-posta göndeririz."
+        "one": "Bu torrenti {{.Count}} gün boyunca Vault'a (bulut depolama alanımıza) indirmeyi deneriz, indirdiğimizde sana e-posta göndeririz.",
+        "other": "Bu torrenti {{.Count}} gün boyunca Vault'a (bulut depolama alanımıza) indirmeyi deneriz, indirdiğimizde sana e-posta göndeririz."
     },
-    "action.noPeers.wait.freeSignIn": "Giriş yap ve ücretsiz kaydet",
-    "action.noPeers.wait.freeNote": {
-        "one": "{{.Count}} gün saklanır · en fazla {{.GB}} GB · kart gerekmez",
-        "other": "{{.Count}} gün saklanır · en fazla {{.GB}} GB · kart gerekmez"
-    },
+    "action.noPeers.wait.alt": "Ya da daha çok seeder'ı olan başka bir torrent dene",
     "action.noPeers.wait.kept": "Vault bu torrenti indirmeyi zaten deniyor. İndirdiğinde sana e-posta göndeririz.",
     "action.noPeers.wait.ready": "Kopya zaten Vault'ta. Tekrar dene: açılması bir saati bulabilir.",
     "action.noPeers.gotIt": "Anladım",
