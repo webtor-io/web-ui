@@ -79,7 +79,7 @@ func TestAfterDownloadCard(t *testing.T) {
 		t.Helper()
 		placed(name, page)
 		root := tag(name, card, `<div id="next-step-download"[^>]*>`)
-		has(name, root, ` hidden>`, `max-sm:[&_.btn]:min-h-11`, `data-hint="next-step"`, `data-dismiss-key="next-step-download-`+mainKey+`-dismissed"`)
+		has(name, root, ` hidden>`, `class="offer-card `, `data-hint="next-step"`, `data-dismiss-key="next-step-download-`+mainKey+`-dismissed"`)
 		if regexp.MustCompile(`[" ](flex|grid|block)[" ]`).MatchString(root) {
 			t.Errorf("%s: a display class beats hidden: %s", name, root)
 		}
@@ -94,6 +94,12 @@ func TestAfterDownloadCard(t *testing.T) {
 			has(name, block, `data-umami-impression="next-step-shown"`, `data-umami-impression-step="`+step+`"`,
 				`data-umami-impression-surface="download"`, `data-umami-impression-arm="treatment"`, `data-impression-scope="visit"`)
 			hasNot(name, block, `class=`)
+		}
+		// Each step is one frame that opens with its icon and title.
+		for _, step := range strings.Split(card, "<div data-step=")[1:] {
+			if strings.Count(step, `class="offer-card-in"`) != 1 || !regexp.MustCompile(`<div class="offer-card-in">\s*<svg [^>]*>(\s*<[a-z]+ [^>]*>)+\s*</svg>\s*<h2>[^<]+</h2>`).MatchString(step) {
+				t.Errorf("%s: not one frame with an icon and a title:\n<div data-step=%s", name, step)
+			}
 		}
 		var got []string
 		for _, el := range regexp.MustCompile(`<(a|button) [^>]*>`).FindAllString(card, -1) {
@@ -121,7 +127,7 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	page, card = render(member, nextstep.ArmTreatment, &save, stremio)
 	treatment("member save", page, card, "save", "save", "not-now", "open")
-	has("member save", card, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
+	has("member save", card, `<form class="offer-card-act"`, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
 		text("nextStep.download.title"), text("nextStep.download.text"),
 		// What the script says of a save that failed.
 		`data-failed="`+text("error.generic")+`"`)
@@ -213,7 +219,7 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	// A view script starts on its parent (lib/av.js): that has to be the card.
 	funcs["asset"] = func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }
-	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html")
+	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
