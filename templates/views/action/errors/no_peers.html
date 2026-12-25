@@ -18,11 +18,14 @@
      only when the promo plan includes Vault; no catalog, no pitch. The free
      copy (FreeCopy, docs/rewards.md) takes the pitch's place: offered with a
      button, or already on its way or in, and then there is nothing to press
-     but "Try again". */}}
+     but "Try again". On a plan FreeCopy is the copy the viewer's points pay
+     for, in the same states: the same button, with nothing said of the free
+     one ($free). */}}
 {{ $offer := promoOffer }}
 {{ $copy := .Data.FreeCopy }}
 {{ $offered := and $copy (eq $copy.State "available") }}
 {{ $stored := and $copy (eq $copy.State "active") }}
+{{ $free := and $offered $isFree }}
 {{ $pitch := and $isFree (not $slow) (not $timeout) (not $refused) (not $copy) $offer }}
 {{ if $pitch }}{{ $pitch = $offer.HasVault }}{{ end }}
 {{ $body := or $slow $timeout $refused $pitch $copy (not $isFree) }}
@@ -69,11 +72,13 @@
         {{- if $offered }}
         <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
             {{- if $.User | hasAuth }}
-            <a class="btn btn-sm btn-soft-cyan" href="{{ langPath $.Lang (print "/" .Data.ResourceID) }}?pledge-form=true&amp;surface=no-peers" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ t $.Lang "vault.reward.button" }}</a>
+            <a class="btn btn-sm btn-soft-cyan" href="{{ langPath $.Lang (print "/" .Data.ResourceID) }}?pledge-form=true{{ if $free }}&amp;surface=no-peers{{ end }}" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" {{ if $free }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"{{ else }}data-umami-event="vault-clicked" data-umami-event-location="no-peers"{{ end }}>{{ if $free }}{{ t $.Lang "vault.reward.button" }}{{ else }}{{ t $.Lang "vault.keepAvailable" }}{{ end }}</a>
             {{- else }}
             <a class="btn btn-sm btn-soft-cyan" href="{{ signInURL $.Lang "vault" (print "/" .Data.ResourceID "?pledge-form=true&surface=no-peers") }}" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ t $.Lang "action.noPeers.wait.freeSignIn" }}</a>
             {{- end }}
+            {{- if $free }}
             <span class="text-[11px] text-w-sub leading-tight text-center">{{ tn $.Lang "action.noPeers.wait.freeNote" $copy.Days "GB" $copy.MaxGB }}</span>
+            {{- end }}
         </div>
         {{- end }}
     </div>
@@ -84,9 +89,9 @@
         {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutBody" }}
         {{- else if $own }}{{ t $.Lang "action.noPeers.own.body" }}
         {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedBody" }}
-        {{- else if $offered }}{{ tn $.Lang "action.noPeers.wait.free" .Data.VaultTryDays }}
+        {{- else if $free }}{{ tn $.Lang "action.noPeers.wait.free" .Data.VaultTryDays }}
         {{- else if $stored }}{{ t $.Lang "action.noPeers.wait.ready" }}
-        {{- else if $copy }}{{ t $.Lang "action.noPeers.wait.kept" }}
+        {{- else if and $copy (not $offered) }}{{ t $.Lang "action.noPeers.wait.kept" }}
         {{- else if and $wait $pitch }}{{ tn $.Lang "action.noPeers.wait.pitch" .Data.VaultTryDays }}
         {{- else if $wait }}{{ tn $.Lang "action.noPeers.wait.use" .Data.VaultTryDays }}
         {{- else if $pitch }}{{ t $.Lang "action.noPeers.vaultPitch" }}
@@ -135,7 +140,7 @@
         bytes: {{ .Data.BytesRaw }},
         elapsed_s: {{ .Data.ElapsedSec }}
     });
-    {{- if $offered }}
+    {{- if $free }}
     window.umami.track('reward-offered', {kind: 'vault', surface: 'no-peers'});
     {{- end }}
 })();

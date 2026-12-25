@@ -5,7 +5,10 @@
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            <h3 class="font-semibold text-base text-base-content leading-snug">This torrent has no active seeders right now</h3>
+            <h3 class="font-semibold text-base text-base-content leading-snug">No seeders right now. We&#39;ll grab it when one shows up</h3>
+        </div>
+        <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
+            <a class="btn btn-sm btn-soft-cyan" href="/13579bdf02468ace13579bdf02468ace13579bdf?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" data-umami-event="vault-clicked" data-umami-event-location="no-peers">Save to Vault</a>
         </div>
     </div>
     <p class="text-sm text-w-sub mt-3 leading-relaxed">Save it to Vault and don&#39;t wait here: it keeps trying for 7 days, and we&#39;ll let you know once it has the torrent.</p>
@@ -19,7 +22,7 @@
           data-async-target="#log-i1" data-async-push-state="false">
         <input type="hidden" name="resource-id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
         <input type="hidden" name="item-id" value="i1" />
-        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry" data-umami-event-reason="dead" data-umami-event-tier="silver">Try again</button>
+        <button type="submit" class="btn btn-sm btn-ghost border border-w-line" data-umami-event="no-peers-retry" data-umami-event-reason="dead" data-umami-event-tier="silver">Try again</button>
     </form>
 </div>
 <script>

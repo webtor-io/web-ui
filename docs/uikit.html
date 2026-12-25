@@ -1223,7 +1223,7 @@ log
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">No Peers (tier-aware Vault pitch)</h3>
     <p class="desc">
       Shown when stream/download warm-up times out (no active seeders). Two-card structure:
-      free user gets a Vault-as-value pitch + a CTA to the promo plan (a dead swarm is not a speed problem, so the button sells Vault, never Mbps); paid user gets the action prompt to use Vault directly (no upsell).
+      free user gets a Vault-as-value pitch + a CTA to the promo plan (a dead swarm is not a speed problem, so the button sells Vault, never Mbps); paid user gets the action prompt to use Vault directly (no upsell), in the next-steps treatment with the button that does it.
       Uses the clock icon to convey "wait for peers" rather than a paywall framing.
       Source: <code>templates/views/action/errors/no_peers.html</code>.
     </p>
@@ -1332,8 +1332,40 @@ log
       Free + no peers &mdash; Vault narrative leads ("saves the torrent, grabs it when a seeder appears") &middot; CTA inside card top-right sells the promo plan's Vault (archive icon, not the bolt: speed is irrelevant to a dead swarm)
     </div>
 
-    <!-- State B: Paid + no peers -->
-    <div class="uikit-label mb-2"><strong>B.</strong> Paid user &mdash; instructional message, no upsell, just "Got it"</div>
+    <!-- State B: Paid + no peers, next-steps treatment -->
+    <div class="uikit-label mb-2"><strong>B.</strong> Paid user, next-steps treatment, the torrent not saved by them yet &mdash; the free copy's button (A1) under its paid name, no small print</div>
+    <div class="progress-alert mb-2" style="max-width:680px">
+      <pre class="done"><span class="line">resource data fetched</span></pre>
+      <pre class="done"><span class="line">stream link ready</span></pre>
+      <pre class="error"><span class="line">warming up</span></pre>
+
+      <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
+        <div class="flex items-start gap-3 flex-wrap">
+          <div class="flex items-start gap-3 flex-1 min-w-[200px]">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-cyan">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <h3 class="font-semibold text-base text-base-content leading-snug">No seeders right now. We'll grab it when one shows up</h3>
+          </div>
+          <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
+            <a class="btn btn-sm btn-soft-cyan">Save to Vault</a>
+          </div>
+        </div>
+        <p class="text-sm text-w-sub mt-3 leading-relaxed">Save it to Vault and don't wait here: it keeps trying for 7&nbsp;days, and we'll let you know once it has the torrent.</p>
+        <p class="text-xs text-w-muted mt-3">Try another torrent with more seeders</p>
+      </div>
+      <div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
+        <a class="close">Got it</a>
+        <a class="btn btn-sm btn-ghost border border-w-line">Try again</a>
+      </div>
+    </div>
+    <div class="uikit-label mb-6">
+      The button opens the page's Save to Vault window, which says whether the points suffice &middot; once the viewer has asked for this torrent there is no button, only the words of A1 (<code>wait.kept</code>, <code>wait.ready</code>), and "Try again" is the filled one &middot; their copy not read: this card without the button, under the plain heading
+    </div>
+
+    <!-- State B1: Paid + no peers, control group -->
+    <div class="uikit-label mb-2"><strong>B1.</strong> Paid user, control group (and a deployment with no waiting period) &mdash; instructional message, no upsell, just "Got it"</div>
     <div class="progress-alert mb-2" style="max-width:680px">
       <pre class="done"><span class="line">resource data fetched</span></pre>
       <pre class="done"><span class="line">stream link ready</span></pre>
@@ -1366,11 +1398,12 @@ log
       <code>free && no body sentence</code> &rarr; the alternative stands alone: <code>action.noPeers.altSearchAlone</code> ("Try another torrent&hellip;"), not a dangling "or&hellip;"<br>
       <code>free && no promo plan (or one without Vault)</code> &rarr; no pitch and no CTA, just the retry and "try another torrent"<br>
       <code>TierName!="free"</code> &rarr; <code>vaultUse</code> copy + dismiss-only<br>
-      <code>dead &amp;&amp; Arm!="control" &amp;&amp; VaultTryDays&ge;1</code> &rarr; the <code>wait.*</code> words instead: <code>wait.title</code> + <code>wait.pitch</code> with the offer; with Vault in the plan the heading stays and <code>wait.use</code> says what to do (nothing is saved yet, the card has no button for it). <code>VaultTryDays</code> is <code>VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD</code> in whole days<br>
+      <code>dead &amp;&amp; Arm!="control" &amp;&amp; VaultTryDays&ge;1</code> &rarr; the <code>wait.*</code> words instead: <code>wait.title</code> + <code>wait.pitch</code> with the offer; without a button the heading stays, and on a plan <code>wait.use</code> says what to do. <code>VaultTryDays</code> is <code>VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD</code> in whole days<br>
       <code>the row above &amp;&amp; free &amp;&amp; FreeCopy</code> &rarr; <code>available</code>: <code>wait.title</code> + <code>wait.free</code>, the button and <code>wait.freeNote</code>; <code>pending</code>: <code>wait.title</code> + <code>wait.kept</code>; <code>active</code>: the plain heading + <code>wait.ready</code>. No trial with any of them<br>
+      <code>the same &amp;&amp; TierName!="free" &amp;&amp; FreeCopy</code> &rarr; the viewer's own copy, for points: <code>available</code>: <code>wait.title</code> + <code>wait.use</code> and the button <code>vault.keepAvailable</code>; <code>pending</code> and <code>active</code> as above<br>
       <strong>Icon</strong>: clock from feather icons (24x24, 1.8 stroke, in <code>text-w-pinkL</code>, cyan with the <code>wait.*</code> words) &mdash; "wait for peers" framing rather than warning/paywall<br>
       <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary in <code>text-xs text-w-muted</code><br>
-      <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the free copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>
+      <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the free copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>; on a plan: <code>vault-clicked</code> with <code>location=no-peers</code>
     </div>
 
   </div>

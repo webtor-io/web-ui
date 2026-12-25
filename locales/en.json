@@ -974,7 +974,7 @@
     "action.noPeers.vaultUse": "Save it to Vault — it'll fetch the file as soon as a seeder shows up.",
     "action.noPeers.altSearch": "or try another torrent with more seeders",
     "action.noPeers.altSearchAlone": "Try another torrent with more seeders",
-    "@action.noPeers.wait.title": "Heading of the no-seeders card when Vault can take over: we fetch the torrent once a seeder appears. The next two are its body: for a free viewer (an offer with a button beside it) and for a paying one (Vault is theirs; the button is on the page). Count is how many days Vault keeps trying.",
+    "@action.noPeers.wait.title": "Heading of the no-seeders card when Vault can take over: we fetch the torrent once a seeder appears. The next two are its body: for a free viewer (an offer with a button beside it) and for a paying one (Vault is theirs; beside it the button vault.keepAvailable). Count is how many days Vault keeps trying.",
     "action.noPeers.wait.title": "No seeders right now. We'll grab it when one shows up",
     "action.noPeers.wait.pitch": {
         "one": "No need to wait here. Vault keeps trying for {{.Count}} day, and we'll email you once it has the torrent. Included with any paid plan.",
@@ -996,7 +996,7 @@
         "one": "Kept for {{.Count}} day · up to {{.GB}} GB · no card",
         "other": "Kept for {{.Count}} days · up to {{.GB}} GB · no card"
     },
-    "@action.noPeers.wait.kept": "Body of the same card when the viewer has already asked for the free copy of this torrent and it is not fetched yet",
+    "@action.noPeers.wait.kept": "Body of the same card when the viewer has already asked Vault for this torrent (a free copy, or on a plan) and it is not fetched yet",
     "action.noPeers.wait.kept": "Vault is already trying to fetch this torrent. We'll email you once it has it.",
     "@action.noPeers.wait.ready": "Body of the same card when the copy is complete but the player has not learned of it yet; the button under it is \"Try again\"",
     "action.noPeers.wait.ready": "The copy is already in Vault. Try again: it can take up to an hour to open.",

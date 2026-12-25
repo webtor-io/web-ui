@@ -323,7 +323,8 @@ counts here only as a way the offer ended, not a way out of an open card.
 ## Save to Vault on a stored resource
 
 `vault-clicked` and `vault-clicked-anonymous` (the header's Save to Vault
-button and, `location=status`, the status hint's link) and
+button and, `location=status`, the status hint's link; the no-seeders card's
+button is below) and
 `vault-store-confirmed` (the modal's Store button) carry `stored` since the
 deploy of web-ui PR #177 (start a window after it: earlier events have no
 `stored` and would read as failed reads): whether the page found the resource already in Vault when it was
@@ -334,6 +335,12 @@ rendered (`GetData.VaultStored`, `handlers/resource`).
 - `stored=0`: no row, or neither.
 - no `stored`: nothing was read — no Vault on the instance, or the read
   failed. Not a `0`.
+
+`vault-clicked` with `location=no-peers` is the button of the no-seeders card
+for a viewer on a plan (`docs/warmup.md`, "Four no-peers reasons"). It carries
+no `stored`, being drawn by the start's job and not by the page: leave it out
+of a count by `stored`. The next step, `vault-store-confirmed`, has the page's.
+A free viewer's button there is `reward-offer-click` ("Rewards" below).
 
 `stored` is the resource's fact at render, whoever the viewer: the row as
 the page's status read it (`prepareInitialStatus`, anonymous viewers
