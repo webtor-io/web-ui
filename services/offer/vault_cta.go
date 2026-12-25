@@ -6,7 +6,7 @@ type VaultCTA struct {
 	TrialDays int // > 0: the trial starts, else the price
 	Amount    string
 	// URL has no language prefix; Target is trial or donate.
-	URL, Tier, From, Target string
+	URL, From, Target string
 	// Line: the page's own button works, so this one is an outline, no fill.
 	Line bool
 }
@@ -18,7 +18,7 @@ func VaultCTAOf(promo *Offer, former bool, from string, vp float64) *VaultCTA {
 	if promo == nil || !promo.HasVault {
 		return nil
 	}
-	c := &VaultCTA{URL: "/donate", Tier: promo.Tier, From: from, Target: "donate"}
+	c := &VaultCTA{URL: "/donate", From: from, Target: "donate"}
 	switch {
 	case promo.VaultPoints == 0 || vp > float64(promo.VaultPoints):
 	case StartsTrial(promo) && !former:

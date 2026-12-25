@@ -16,10 +16,10 @@ func TestVaultCTA(t *testing.T) {
 		return o
 	}
 	trial := func(gb int64) *VaultCTA {
-		return &VaultCTA{GB: gb, TrialDays: 7, URL: "/trial?from=vault-window", Tier: "silver", From: FromVaultWindow, Target: "trial"}
+		return &VaultCTA{GB: gb, TrialDays: 7, URL: "/trial?from=vault-window", From: FromVaultWindow, Target: "trial"}
 	}
-	price := &VaultCTA{GB: 50, Amount: "5", URL: "/donate", Tier: "silver", From: FromVaultWindow, Target: "donate"}
-	bare := &VaultCTA{URL: "/donate", Tier: "silver", From: FromVaultWindow, Target: "donate"}
+	price := &VaultCTA{GB: 50, Amount: "5", URL: "/donate", From: FromVaultWindow, Target: "donate"}
+	bare := &VaultCTA{URL: "/donate", From: FromVaultWindow, Target: "donate"}
 	for name, c := range map[string]struct {
 		promo  *Offer
 		former bool
