@@ -142,6 +142,7 @@ func freeCopyCard(st reward.State) NoPeersData {
 // goes by way of the sign-in, back to this torrent with the window open.
 func TestFreeCopyButtonOpensTheVaultWindow(t *testing.T) {
 	card := noPeersCard(t)
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
 	const window, retry = "?pledge-form=true&surface=no-peers", `class="btn btn-sm btn-ghost border border-w-line" data-umami-event="no-peers-retry"`
 	for _, lang := range i18n.SupportedLangs {
 		page := i18n.LangPath(lang, "/"+cardID)
@@ -158,7 +159,7 @@ func TestFreeCopyButtonOpensTheVaultWindow(t *testing.T) {
 				[]string{"#pledge-modal"}},
 		} {
 			out := card(lang, nextstep.ArmTreatment, c.u, freeCopyCard(reward.StateAvailable))
-			for _, w := range append(c.want, "btn-soft-cyan", `data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"`, retry) {
+			for _, w := range append(c.want, html.EscapeString(h.T(lang, "action.noPeers.wait.title")), "btn-soft-cyan", `data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"`, retry) {
 				if !strings.Contains(out, w) {
 					t.Errorf("%s, %s: no %q:\n%s", lang, c.name, w, out)
 				}
@@ -185,7 +186,8 @@ func TestFreeCopyButtonOpensTheVaultWindow(t *testing.T) {
 }
 
 // On a plan the same button opens the same window, for points: nothing in the
-// address, the words or the events speaks of the free copy.
+// address, the words or the events speaks of the free copy. The heading does
+// not promise to fetch the torrent: the points are counted only in the window.
 func TestPlanButtonOpensTheVaultWindow(t *testing.T) {
 	card := noPeersCard(t)
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
@@ -195,7 +197,7 @@ func TestPlanButtonOpensTheVaultWindow(t *testing.T) {
 		for _, w := range []string{
 			`href="` + i18n.LangPath(lang, "/"+cardID) + `?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'"`,
 			`data-umami-event="vault-clicked" data-umami-event-location="no-peers">` + html.EscapeString(h.T(lang, "vault.keepAvailable")) + `</a>`,
-			html.EscapeString(h.T(lang, "action.noPeers.wait.title")),
+			html.EscapeString(h.T(lang, "action.noPeers.title")),
 			template.HTMLEscapeString(string(h.Tn(lang, "action.noPeers.wait.use", 7))),
 			`class="btn btn-sm btn-ghost border border-w-line" data-umami-event="no-peers-retry"`,
 		} {
@@ -203,7 +205,7 @@ func TestPlanButtonOpensTheVaultWindow(t *testing.T) {
 				t.Errorf("%s: no %q:\n%s", lang, w, out)
 			}
 		}
-		for _, b := range []string{"surface", "reward-", "/login", "/trial", "donate-no-peers", "GB", "action.noPeers.", "vault.keepAvailable", "<no value>"} {
+		for _, b := range []string{html.EscapeString(h.T(lang, "action.noPeers.wait.title")), "surface", "reward-", "/login", "/trial", "donate-no-peers", "GB", "action.noPeers.", "vault.keepAvailable", "<no value>"} {
 			if strings.Contains(out, b) {
 				t.Errorf("%s: %q in the card:\n%s", lang, b, out)
 			}

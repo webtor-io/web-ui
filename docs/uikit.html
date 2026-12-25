@@ -1346,7 +1346,7 @@ log
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            <h3 class="font-semibold text-base text-base-content leading-snug">No seeders right now. We'll grab it when one shows up</h3>
+            <h3 class="font-semibold text-base text-base-content leading-snug">This torrent has no active seeders right now</h3>
           </div>
           <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
             <a class="btn btn-sm btn-soft-cyan">Save to Vault</a>
@@ -1361,7 +1361,7 @@ log
       </div>
     </div>
     <div class="uikit-label mb-6">
-      The button opens the page's Save to Vault window, which says whether the points suffice &middot; once the viewer has asked for this torrent there is no button, only the words of A1 (<code>wait.kept</code>, <code>wait.ready</code>), and "Try again" is the filled one &middot; their copy not read: this card without the button, under the plain heading
+      The button opens the page's Save to Vault window, which says whether the points suffice: the card does not know, so its heading is the plain one &middot; once the viewer has asked for this torrent there is no button, only the words of A1 (<code>wait.kept</code>, <code>wait.ready</code>), and "Try again" is the filled one &middot; their copy not read: this card without the button
     </div>
 
     <!-- State B1: Paid + no peers, control group -->
@@ -1400,7 +1400,7 @@ log
       <code>TierName!="free"</code> &rarr; <code>vaultUse</code> copy + dismiss-only<br>
       <code>dead &amp;&amp; Arm!="control" &amp;&amp; VaultTryDays&ge;1</code> &rarr; the <code>wait.*</code> words instead: <code>wait.title</code> + <code>wait.pitch</code> with the offer; without a button the heading stays, and on a plan <code>wait.use</code> says what to do. <code>VaultTryDays</code> is <code>VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD</code> in whole days<br>
       <code>the row above &amp;&amp; free &amp;&amp; FreeCopy</code> &rarr; <code>available</code>: <code>wait.title</code> + <code>wait.free</code>, the button and <code>wait.freeNote</code>; <code>pending</code>: <code>wait.title</code> + <code>wait.kept</code>; <code>active</code>: the plain heading + <code>wait.ready</code>. No trial with any of them<br>
-      <code>the same &amp;&amp; TierName!="free" &amp;&amp; FreeCopy</code> &rarr; the viewer's own copy, for points: <code>available</code>: <code>wait.title</code> + <code>wait.use</code> and the button <code>vault.keepAvailable</code>; <code>pending</code> and <code>active</code> as above<br>
+      <code>the same &amp;&amp; TierName!="free" &amp;&amp; FreeCopy</code> &rarr; the viewer's own copy, for points: <code>available</code>: the plain heading + <code>wait.use</code> and the button <code>vault.keepAvailable</code>; <code>pending</code> and <code>active</code> as above<br>
       <strong>Icon</strong>: clock from feather icons (24x24, 1.8 stroke, in <code>text-w-pinkL</code>, cyan with the <code>wait.*</code> words) &mdash; "wait for peers" framing rather than warning/paywall<br>
       <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary in <code>text-xs text-w-muted</code><br>
       <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the free copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>; on a plan: <code>vault-clicked</code> with <code>location=no-peers</code>

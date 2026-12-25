@@ -300,8 +300,8 @@ nobody has to wait: Vault keeps trying for `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERI
 (whole days, `WarmupSettings.VaultTryDays`; under a day the card says nothing of
 it) and a letter comes when it has the torrent, or when it gave up
 (docs/vault.md, "Notification System"). "We'll grab it" is the heading only next to the
-button that starts it, or once the free copy is on its way (below). Control keeps the
-card it had.
+trial or the free copy, or once the viewer's copy, free or on a plan, is on its way
+(below). Control keeps the card it had.
 
 **The free copy** (docs/rewards.md) on that card, for a free viewer. The wrapper asks for
 it when it draws the card, a minute after the click, for 3 s at most
@@ -322,7 +322,7 @@ conditions, is of the viewer's own pledge on the torrent, and the reward is not 
 
 | `NoPeersData.FreeCopy` | The card |
 |---|---|
-| `available`: no pledge of the viewer's, whoever else keeps the torrent; or one that lost its points while nobody fetches the torrent, which the page's own button takes for none too | "Save to Vault" (`vault.keepAvailable`), the free copy's link without `surface=no-peers`, which promises the free copy. The window says whether the points suffice. "Try again" beside it is outlined |
+| `available`: no pledge of the viewer's, whoever else keeps the torrent; or one that lost its points while nobody fetches the torrent, which the page's own button takes for none too | "Save to Vault" (`vault.keepAvailable`), the free copy's link without `surface=no-peers`, which promises the free copy. The window says whether the points suffice, the card does not know: the heading is the plain "no active seeders", and the pledge that lost its points gives way to the new one (docs/vault.md, "CreatePledge"). "Try again" beside it is outlined |
 | `pending`: their pledge, the torrent on its way (`Resource.Loading`) | as the free copy's: Vault is already trying, no button |
 | `active`: their pledge, the copy in | as the free copy's: the copy is in, "Try again" |
 | nil: no account, not a torrent (`vault.RewardTorrent`), not read (the same Warn) | the card without a button: the plain heading and what to do |

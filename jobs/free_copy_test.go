@@ -214,6 +214,8 @@ func TestPlanCopyReads(t *testing.T) {
 	row := func(funded, vaulted bool) *vaultModels.Resource {
 		return &vaultModels.Resource{ResourceID: copyID, RequiredVP: 1000, Funded: funded, Vaulted: vaulted}
 	}
+	expired := row(true, false)
+	expired.Expired = true
 	byRow := []string{"GetResource", "GetPledge"}
 	for _, c := range []struct {
 		name  string
@@ -231,6 +233,7 @@ func TestPlanCopyReads(t *testing.T) {
 		{"in", account, copyID, fakeVault{res: row(true, true), pledge: mine}, reward.StateActive, byRow, 0},
 		{"in, its points lost", account, copyID, fakeVault{res: row(false, true), pledge: mine}, reward.StateActive, byRow, 0},
 		{"not in, its points lost", account, copyID, fakeVault{res: row(false, false), pledge: mine}, reward.StateAvailable, byRow, 0},
+		{"not in, expired", account, copyID, fakeVault{res: expired, pledge: mine}, reward.StateAvailable, byRow, 0},
 		{"a link", account, "a71016d62482fedcba9876543210fedcba987654", fakeVault{}, "", nil, 0},
 		{"no account", &auth.User{}, copyID, fakeVault{}, "", nil, 0},
 		{"GetResource fails", account, copyID, fakeVault{fail: "GetResource"}, "", byRow[:1], 1},

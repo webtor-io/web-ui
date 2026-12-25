@@ -20,7 +20,8 @@
      button, or already on its way or in, and then there is nothing to press
      but "Try again". On a plan FreeCopy is the copy the viewer's points pay
      for, in the same states: the same button, with nothing said of the free
-     one ($free). */}}
+     one ($free), and the plain heading: only the window knows whether the
+     points suffice, so the card does not promise to fetch the torrent. */}}
 {{ $offer := promoOffer }}
 {{ $copy := .Data.FreeCopy }}
 {{ $offered := and $copy (eq $copy.State "available") }}
@@ -44,7 +45,7 @@
                 {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutTitle" }}
                 {{- else if $own }}{{ t $.Lang "action.noPeers.own.title" }}
                 {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedTitle" }}
-                {{- else if and $wait (or $pitch $copy) (not $stored) }}{{ t $.Lang "action.noPeers.wait.title" }}
+                {{- else if and $wait (or $pitch $free (and $copy (not $offered))) (not $stored) }}{{ t $.Lang "action.noPeers.wait.title" }}
                 {{- else }}{{ t $.Lang "action.noPeers.title" }}{{ end -}}
             </h3>
         </div>
