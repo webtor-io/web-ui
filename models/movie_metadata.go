@@ -18,15 +18,19 @@ type MovieMetadata struct {
 	UpdatedAt       time.Time `pg:"updated_at,default:now()"`
 }
 
+// LinkMovieToMetadata links the row as it was read: one that a newer enrichment
+// has written in its place has its movie_id and another created_at, and stays as
+// it is.
 func LinkMovieToMetadata(
 	ctx context.Context,
 	db *pg.DB,
-	movieID uuid.UUID,
+	m *Movie,
 	metadataID uuid.UUID,
 ) error {
 	_, err := db.Model(&Movie{}).
 		Set("movie_metadata_id = ?", metadataID).
-		Where("movie_id = ?", movieID).
+		Where("movie_id = ?", m.MovieID).
+		Where("created_at = ?", m.CreatedAt).
 		Context(ctx).
 		Update()
 	return err

@@ -637,6 +637,12 @@ that has none and gets the clip: a new one comes with the next opening of the li
 - **What a request cannot tell.** The next episode started by autoplay is a `GET` like a
   press: inside the first half an hour it moves the choice to that episode. So does a
   player still open on a title given up for another one.
+- **A library title without metadata** is known by its row, `wt-<movie_id>` or
+  `wt-<series_id>`, and a re-enrichment, once a day at most, keeps that id for the same
+  file and for a torrent's only series (`models.ReplaceMoviesForResource`,
+  `ReplaceSeriesForResource`). Once metadata is found the catalogue lists it as `tt…`,
+  which is another title for the try. The old id still answers with its streams, and so
+  the title plays on from wherever Stremio itself kept it, but not from the catalogue.
 - **A link lives on** for the lifetime of its own token whatever becomes of the
   title: a film started on the last day is watched to its end.
 - **Whoever has the addon URL chooses**, as with everything else it opens. A new URL

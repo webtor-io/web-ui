@@ -96,6 +96,8 @@ func (s *Series) GetIntYear() int {
 	return int(*s.Year)
 }
 
+// ReplaceSeriesForResource writes the resource's series and their episodes anew.
+// The only series keeps its series_id, as a movie does (ReplaceMoviesForResource).
 func ReplaceSeriesForResource(ctx context.Context, db *pg.DB, resourceID string, seriesList []*Series) error {
 	tx, err := db.BeginContext(ctx)
 	if err != nil {
@@ -106,12 +108,20 @@ func ReplaceSeriesForResource(ctx context.Context, db *pg.DB, resourceID string,
 	}()
 
 	// Delete series (episodes will cascade)
-	_, err = tx.Model((*Series)(nil)).
+	var old []*Series
+	_, err = tx.Model(&old).
 		Where("resource_id = ?", resourceID).
+		Returning("series_id").
 		Context(ctx).
 		Delete()
 	if err != nil {
 		return err
+	}
+	if len(old) == 1 && len(seriesList) == 1 {
+		seriesList[0].SeriesID = old[0].SeriesID
+		for _, e := range seriesList[0].Episodes {
+			e.SeriesID = old[0].SeriesID
+		}
 	}
 
 	for _, series := range seriesList {
@@ -247,11 +257,14 @@ func pickSeriesRow(all []*Series, pathStr string) *Series {
 	return nil
 }
 
-func GetSeriesWithEpisodes(ctx context.Context, db *pg.DB, sID uuid.UUID) (*Series, error) {
+// GetSeriesWithEpisodes reads the row again with its episodes; pg.ErrNoRows when
+// it was replaced meanwhile (see LinkMovieToMetadata).
+func GetSeriesWithEpisodes(ctx context.Context, db *pg.DB, row *Series) (*Series, error) {
 	var s Series
 	err := db.Model(&s).
 		Context(ctx).
-		Where("series.series_id = ?", sID).
+		Where("series.series_id = ?", row.SeriesID).
+		Where("series.created_at = ?", row.CreatedAt).
 		Relation("Episodes.EpisodeMetadata").
 		Select()
 	if err != nil {

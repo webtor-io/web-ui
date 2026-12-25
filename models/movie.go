@@ -81,6 +81,9 @@ func (s *Movie) GetEpisode(season int, episode int) *Episode {
 	return nil
 }
 
+// ReplaceMoviesForResource writes the resource's movie rows anew. The row of the
+// same file keeps its movie_id, by which the Stremio addon knows a title without
+// metadata; created_at tells it from the row that was there.
 func ReplaceMoviesForResource(ctx context.Context, db *pg.DB, resourceID string, movies []*Movie) error {
 	tx, err := db.BeginContext(ctx)
 	if err != nil {
@@ -91,12 +94,25 @@ func ReplaceMoviesForResource(ctx context.Context, db *pg.DB, resourceID string,
 	}()
 
 	// Delete existing movies for the resource
-	_, err = tx.Model((*Movie)(nil)).
+	var old []*Movie
+	_, err = tx.Model(&old).
 		Where("resource_id = ?", resourceID).
+		Returning("movie_id, path").
 		Context(ctx).
 		Delete()
 	if err != nil {
 		return err
+	}
+	ids := map[string]uuid.UUID{}
+	for _, m := range old {
+		if m.Path != nil {
+			ids[*m.Path] = m.MovieID
+		}
+	}
+	for _, m := range movies {
+		if m.Path != nil {
+			m.MovieID = ids[*m.Path] // none: the column's default
+		}
 	}
 
 	// Insert new movies if any
