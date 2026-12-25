@@ -13,7 +13,8 @@
 // contents, and while a free user can install the Stremio addon, webtor itself
 // is not offered as a streaming backend — link_resolver.CheckAvailability
 // returns nothing for unpaid users when requiresPayment is set, which is how
-// the addon calls it. See docs/onboarding.md.
+// the addon calls it. A title to try in Stremio opens that row (SetTries). See
+// docs/onboarding.md.
 package onboarding
 
 import (
@@ -74,7 +75,13 @@ type Service struct {
 	// trial, locked rows invite the user to try the feature instead of
 	// asking them to buy it sight unseen.
 	trials TrialOffer
+	// tries is how many titles an account may still try in Stremio without a
+	// plan. nil: none.
+	tries Tries
 }
+
+// Tries counts the titles u, a free account, may still try in Stremio.
+type Tries func(ctx context.Context, u *auth.User, d *claims.Data) (int, error)
 
 // TrialOffer is the promo plan the checklist may invite to (offer.Service).
 type TrialOffer interface {
@@ -84,6 +91,9 @@ type TrialOffer interface {
 func New(pg *cs.PG, vaultEnabled bool, trials TrialOffer) *Service {
 	return &Service{pg: pg, vaultEnabled: vaultEnabled, trials: trials}
 }
+
+// SetTries opens the Stremio row to the accounts tries finds a title for.
+func (s *Service) SetTries(tries Tries) { s.tries = tries }
 
 // trialDays is the promo plan's trial, 0 without one (or without a catalog).
 func (s *Service) trialDays() int {
@@ -120,7 +130,15 @@ func (s *Service) Get(ctx context.Context, u *auth.User, d *claims.Data, arm str
 	if p == nil {
 		return nil, nil
 	}
-	cl := build(p, s.vaultEnabled, PaidTier(d), s.trialDays(), arm, now)
+	// Asked only when the answer can change the row. A failure is not "none":
+	// that could leave nothing to do, and the mark below is for good.
+	paid, tries := PaidTier(d), 0
+	if s.tries != nil && arm != nextstep.ArmControl && !paid && !p.HasStremio {
+		if tries, err = s.tries(ctx, u, d); err != nil {
+			return nil, errors.Wrap(err, "failed to count the titles to try")
+		}
+	}
+	cl := buildWithTries(p, s.vaultEnabled, paid, s.trialDays(), tries, arm, now)
 	if cl == nil && arm != nextstep.ArmControl {
 		if err := models.MarkOnboardingDone(ctx, db, u.ID, u.Tier); err != nil {
 			return nil, err
@@ -138,7 +156,8 @@ func (s *Service) Preview(paid bool, arm string, now time.Time) *Checklist {
 	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), arm, now)
 }
 
-// paidOnlySteps are the steps a free account cannot complete. Vault shows an
+// paidOnlySteps are the steps a free account cannot complete, Stremio only while
+// it has no title to try there. Vault shows an
 // upsell instead of contents, and while a free user can install the Stremio
 // addon, webtor itself is not offered as a streaming backend —
 // link_resolver.CheckAvailability returns nothing for unpaid users when
@@ -167,6 +186,11 @@ func stremioRow() Step {
 // DB. In treatment nil must only ever mean that no step is left which the
 // account can do: Get stores it.
 func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, arm string, now time.Time) *Checklist {
+	return buildWithTries(p, vaultEnabled, paid, trialDays, 0, arm, now)
+}
+
+// buildWithTries is build for an account with that many titles to try in Stremio.
+func buildWithTries(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays, tries int, arm string, now time.Time) *Checklist {
 	if arm == nextstep.ArmControl && now.Sub(p.CreatedAt) >= ActivationWindow {
 		return nil
 	}
@@ -244,6 +268,13 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 	for i := range steps {
 		if steps[i].Done {
 			done++
+			continue
+		}
+		if tries > 0 && steps[i].Key == StepStremio {
+			// An ordinary row, at the end where the locked one stands.
+			steps[i].DescKey = "stremio.try.offer"
+			steps[i].DescCount = tries
+			outstanding++
 			continue
 		}
 		if !paid && paidOnlySteps[steps[i].Key] {

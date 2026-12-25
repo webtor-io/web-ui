@@ -79,7 +79,8 @@ free, from `Claims.trials` of claims-provider:
 A guest's claims have them too. `nil` means the kind is not offered: the tier has no
 terms for it, or the provider is absent, older than the field or could not read it.
 
-A text takes its numbers from `Status`: the tries with `tn` on `Resources`, the days
+A text takes its numbers from `Status`: the tries with `tn` on `Resources`, of a title in
+Stremio in words, with `tnw` (`stremio.try.offer`, `docs/i18n.md`), the days
 from `vault.reward.days` or a plural key like it, the size from `MaxGB`, the speed
 from `Rate`. With `MaxGB` or `Rate` at 0 the phrase that names it is not shown.
 
@@ -190,6 +191,14 @@ moves. It reads the title again after a refused `Start`: a player asks more than
 one press, and what the other request has written is `open`, not a refusal. Of two titles
 pressed at once the last to write stays, on one row (`models.MoveReward`). `nx_bucket`
 stays `NULL`: a player keeps no session, so the bucket of its request is a random one.
+
+Who asks `Title` besides the press:
+
+| Where | About | What for |
+|---|---|---|
+| the addon's list of streams | the title of the list | the label `[WT trial]` while it `Plays` (`docs/stremio.md`, "Stream pipeline") |
+| the addon's manifest | none in particular | the sentence with the offer, by `Resources` (`docs/stremio.md`, "Manifest text") |
+| the checklist, treatment only | none in particular | the Stremio row, open while `Left` is more than 0 (`docs/onboarding.md`) |
 
 ## The Vault reward
 

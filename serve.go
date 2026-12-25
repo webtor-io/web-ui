@@ -489,6 +489,10 @@ func serve(c *cli.Context) error {
 	// navbar shows a progress counter on every page — and after auth, claims
 	// and the user settings, which the resolver reads.
 	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers)
+	onboardingSvc.SetTries(func(ctx context.Context, u *auth.User, d *claims.Data) (int, error) {
+		t, err := rewards.Title(ctx, u, d, "")
+		return t.Left(), err
+	})
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 
 	// Mounted here for the same reason the onboarding middleware above is:

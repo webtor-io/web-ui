@@ -31,7 +31,10 @@ type OnboardingStep struct {
 
 	TitleKey string
 	DescKey  string
-	CTAKey   string
+	// DescCount > 0 makes DescKey a message that says the count in words ("one
+	// movie or episode").
+	DescCount int
+	CTAKey    string
 	// CTACount > 0 makes CTAKey a plural message rendered for that count
 	// (the trial invitation: "Try free for 7 days").
 	CTACount int

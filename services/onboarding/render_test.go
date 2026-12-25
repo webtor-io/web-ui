@@ -57,6 +57,7 @@ func newRenderer(t *testing.T) *template.Template {
 		"t":        h.T,
 		"tp":       h.Tp,
 		"tn":       h.Tn,
+		"tnw":      h.Tnw,
 		"langPath": langPathStub,
 		"asset":    assetStub,
 	}).ParseFiles(partialPath)

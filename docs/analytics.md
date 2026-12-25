@@ -901,7 +901,7 @@ The branching so far:
 
 | surface | treatment | control |
 |---|---|---|
-| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row | today's checklist: the activation window, no "Hide" |
+| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row; the Stremio row open to a free account with a title to try there | today's checklist: the activation window, no "Hide" |
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
