@@ -2430,29 +2430,6 @@ input:-webkit-autofill:focus {
   --h: 12;
   background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 9 12%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23a79fff%22 d=%22M2 0h5v1h-5zM2 1h5v1h-5z%22/%3E%3Cpath fill=%22%237a70e0%22 d=%22M1 2h7v1h-7z%22/%3E%3Cpath fill=%22%23fff3e4%22 d=%22M2 3h5v1h-5zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 5h2v1h-2zM5 5h2v1h-2zM1 7h4v1h-4zM6 7h2v1h-2zM0 8h4v1h-4zM5 8h4v1h-4zM0 9h9v1h-9zM0 10h4v1h-4zM5 10h4v1h-4zM1 11h7v1h-7z%22/%3E%3Cpath fill=%22%231a2235%22 d=%22M3 4h1v1h-1zM5 4h1v1h-1zM4 8h1v1h-1zM4 10h1v1h-1z%22/%3E%3Cpath fill=%22%23ffc27a%22 d=%22M4 5h1v1h-1z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M3 6h3v1h-3zM5 7h1v1h-1z%22/%3E%3C/svg%3E");
 }
-/* A tree by the big logo, standing on its baseline: 15 x 21 cells of --px. Its
-   lights take turns: ::before is the other half lit, over the tree. */
-.hero-ny .hero-logo { --px: 3px; }
-.hero-ny .hero-logo::before,
-.hero-ny .hero-logo::after {
-  content: "";
-  position: absolute;
-  left: calc(100% + .1em);
-  bottom: .18em;
-  width: calc(15 * var(--px));
-  height: calc(21 * var(--px));
-  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 15 21%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffc27a%22 d=%22M7 0h1v1h-1zM6 1h3v1h-3zM7 2h1v1h-1z%22/%3E%3Cpath fill=%22%234fbf97%22 d=%22M7 3h1v1h-1zM6 4h3v1h-3zM6 5h4v1h-4zM5 7h5v1h-5zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM4 9h8v1h-8zM4 11h7v1h-7zM3 12h1v1h-1zM5 12h4v1h-4zM10 12h2v1h-2zM4 13h9v1h-9zM3 15h9v1h-9zM2 16h1v1h-1zM4 16h3v1h-3zM8 16h3v1h-3zM12 16h1v1h-1zM3 17h11v1h-11z%22/%3E%3Cpath fill=%22%23fff3e4%22 d=%22M5 5h1v1h-1zM3 9h1v1h-1zM2 13h2v1h-2zM1 17h2v1h-2z%22/%3E%3Cpath fill=%22%232f8f70%22 d=%22M6 6h3v1h-3zM9 8h1v1h-1zM5 10h5v1h-5zM4 12h1v1h-1zM4 14h7v1h-7zM7 16h1v1h-1zM1 18h13v1h-13z%22/%3E%3Cpath fill=%22%23ff6fae%22 d=%22M5 8h1v1h-1zM9 12h1v1h-1zM3 16h1v1h-1zM11 16h1v1h-1z%22/%3E%3Cpath fill=%22%23a8744f%22 d=%22M6 19h3v1h-3zM6 20h3v1h-3z%22/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-  pointer-events: none;
-}
-.hero-ny .hero-logo::before {
-  z-index: 1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 15 21%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%232f8f70%22 d=%22M5 8h1v1h-1zM9 12h1v1h-1zM3 16h1v1h-1zM11 16h1v1h-1z%22/%3E%3Cpath fill=%22%23ffc27a%22 d=%22M9 8h1v1h-1zM4 12h1v1h-1zM7 16h1v1h-1z%22/%3E%3C/svg%3E");
-  animation: hero-tree-lights 2.8s step-end infinite;
-}
-@keyframes hero-tree-lights {
-  0%  { opacity: 1; }
-  50% { opacity: 0; }
-}
 /* The headline's gradient line keeps its 3:1 with toys behind it: the band is
    dimmer in the headline column, and on wide screens the dust fades there once
    more, so toys pass behind the words. Below 1080px the column is the whole
@@ -2479,12 +2456,10 @@ input:-webkit-autofill:focus {
   /* no room beside the headline: half the toys, and smaller */
   .hero-ny .dust-near { --px: 1.5px; }
   .hero-ny .dust-near i:nth-child(2n) { display: none; }
-  .hero-ny .hero-logo { --px: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-snow::before,
   .hero-snow i,
-  .hero-ny .hero-logo::before,
   .hero-ny .hero-dust-track i:nth-child(n) { animation: none; }
 }
 
