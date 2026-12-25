@@ -113,7 +113,8 @@ func isGiftText(k string) bool {
 // The texts about a trial copy, a film's try and one in Stremio, and the plan
 // buttons beside them, name no plan, and only the plan's own trial says "free".
 // The second half of a plan button, the term with "free" or the price with its
-// period, does not break, and the dash does not start a line. A speed does not
+// period, does not break, the dash does not start a line, and the Turkish verb
+// "devam et" ("continue") before it stays whole. A speed does not
 // break after its slash: a button gives it no room. No number is written into a
 // text.
 func TestTrialWords(t *testing.T) {
@@ -148,6 +149,9 @@ func TestTrialWords(t *testing.T) {
 			}
 			if strings.Contains(v, " — ") {
 				t.Errorf("%s %s: the dash may start a line: %q", lang, k, v)
+			}
+			if strings.Contains(v, "devam et") {
+				t.Errorf("%s %s: the verb may break in two: %q", lang, k, v)
 			}
 			for _, s := range tails {
 				if strings.Contains(strings.TrimPrefix(s, "— "), " ") {

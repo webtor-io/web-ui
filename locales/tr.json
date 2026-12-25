@@ -2697,11 +2697,11 @@
         "other": "Tüm filmler ve bölümler — {{.Count}} gün ücretsiz"
     },
     "stremio.try.continue": {
-        "one": "İzlemeye devam et — {{.Count}} gün ücretsiz",
-        "other": "İzlemeye devam et — {{.Count}} gün ücretsiz"
+        "one": "İzlemeye devam et — {{.Count}} gün ücretsiz",
+        "other": "İzlemeye devam et — {{.Count}} gün ücretsiz"
     },
     "stremio.try.anyPrice": "Tüm filmler ve bölümler — ayda ${{.Amount}}",
-    "stremio.try.price": "İzlemeye devam et — ayda ${{.Amount}}",
+    "stremio.try.price": "İzlemeye devam et — ayda ${{.Amount}}",
     "embed.off.title": "Gömülü oynatma kullanılamıyor",
     "embed.off.text": "Site sahipleri bu oynatıcıyı kendi {{.Link}} üzerinden sunabilir.",
     "embed.off.link": "Webtor sunucuları",
