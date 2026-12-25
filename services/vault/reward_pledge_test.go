@@ -701,6 +701,198 @@ func TestABalanceThatNeverHeldTheCopyLeavesItToThePass(t *testing.T) {
 	}
 }
 
+// keptOnAPlan is an account whose trial copy of 15 has been kept on a plan of 50
+// since its days ended a week ago, beside an older pledge of 45 that waits: the
+// points it would fit in now were free only after the plan had shrunk.
+func keptOnAPlan(t *testing.T) (e *passEnv, balance func(points uint64)) {
+	t.Helper()
+	const gone = "00112233445566778899aabbccddeeff00112233"
+	e = newFreeEnv(t)
+	if _, err := vaultModels.CreateResource(context.Background(), e.db, gone, 30, "n"); err != nil {
+		t.Fatal(err)
+	}
+	e.size(t, publicHash, 15)
+	e.size(t, privateHash, 45)
+	balance = func(points uint64) {
+		t.Helper()
+		e.answer(t, points, false)
+		if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.rewardPledge(t, e.u, publicHash)
+	e.arrived(t, 10*24*time.Hour)
+	balance(100)
+	p := e.pledge(t, e.u, gone)
+	e.pledge(t, e.u, privateHash)
+	e.endOf(t, publicHash, 7*24*time.Hour)
+	balance(50)
+	if _, err := e.s.RemovePledge(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	e.wantPledge(t, "kept on a plan", e.u, publicHash, true)
+	e.wantPledge(t, "waits", e.u, privateHash, false)
+	return e, balance
+}
+
+// A trial copy a plan has paid for is the plan's to lose, whatever older pledge
+// waits for points: it lives out the expire period when the balance changes.
+func TestACopyKeptOnAPlanIsNotEndedAtOnce(t *testing.T) {
+	for _, after := range []uint64{0, 10, 55} {
+		t.Run(fmt.Sprintf("50 to %d", after), func(t *testing.T) {
+			e, balance := keptOnAPlan(t)
+			balance(after)
+			e.settle(t, "the pass", 0, 0)
+			e.wantPledge(t, "the pass", e.u, publicHash, false)
+			e.wantPledge(t, "the pass", e.u, privateHash, after == 55)
+			if r := e.resource(t); r.ExpiredAt == nil || time.Since(*r.ExpiredAt).Abs() > time.Minute {
+				t.Errorf("expired at %v, want the copy kept from now", r.ExpiredAt)
+			}
+		})
+	}
+}
+
+// What the letters and the pages say of such a copy is what the pass does: it
+// stays, also when it ends another trial of the account.
+func TestThePassLeavesACopyKeptOnAPlan(t *testing.T) {
+	e, _ := keptOnAPlan(t)
+	const second = "4400112233445566778899aabbccddeeff001122"
+	if _, err := vaultModels.CreateResource(context.Background(), e.db, second, 20, "n"); err != nil {
+		t.Fatal(err)
+	}
+	e.secondTry(t, e.u, second)
+	for when, end := range map[string]time.Duration{"the second runs": -time.Hour, "the second is over": time.Hour} {
+		e.endOf(t, second, end)
+		rs, err := vaultRewards(context.Background(), e.db, e.u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stays, err := RewardStays(context.Background(), e.db, &rs[0]); err != nil || !stays {
+			t.Errorf("%s: stays %v, %v; want true", when, stays, err)
+		}
+	}
+	e.endOf(t, second, -time.Hour)
+	e.settle(t, "the second runs", 0, 0)
+	e.wantPledge(t, "the second runs", e.u, publicHash, true)
+	e.endOf(t, second, time.Hour)
+	e.settle(t, "the second is over", 0, 0)
+	e.wantPledge(t, "the second is over", e.u, publicHash, true)
+
+	e.size(t, second, 40)
+	if _, err := e.db.Exec(`UPDATE vault.pledge SET amount = 40 WHERE resource_id = ?`, second); err != nil {
+		t.Fatal(err)
+	}
+	e.settle(t, "no room for the second", 0, 1)
+	e.wantPledge(t, "no room for the second", e.u, publicHash, true)
+	e.wantPledge(t, "no room for the second", e.u, privateHash, false)
+	e.wantNoPledge(t, "no room for the second", e.u, second)
+}
+
+// beforeQuery runs do once, before the n-th query to come.
+type beforeQuery struct {
+	n  int
+	do func()
+}
+
+func (b *beforeQuery) BeforeQuery(ctx context.Context, _ *pg.QueryEvent) (context.Context, error) {
+	if b.n--; b.n == 0 {
+		b.do()
+	}
+	return ctx, nil
+}
+
+func (b *beforeQuery) AfterQuery(context.Context, *pg.QueryEvent) error { return nil }
+
+// A trial removed by hand while the account's pledges and rewards are being read
+// is not taken for an ordinary pledge, which would come before the copy the
+// points hold.
+func TestATrialRemovedMeanwhileIsNoOrdinaryPledge(t *testing.T) {
+	e := newFreeEnv(t)
+	ctx := context.Background()
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	second, err := vaultModels.GetUserResourcePledge(ctx, e.db, e.u.ID, privateHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.db.AddQueryHook(&beforeQuery{n: 2, do: func() {
+		if back, err := e.s.RemovePledge(ctx, second); err != nil || !back {
+			t.Errorf("removed: the try is back %v, %v", back, err)
+		}
+	}})
+	pledges, rs, err := spendingOrder(ctx, e.db, e.u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pledges {
+		if rewardOf(rs, &p) == nil {
+			t.Errorf("the pledge on %s is no trial's", p.ResourceID)
+		}
+	}
+	e.wantNoPledge(t, "removed", e.u, privateHash)
+}
+
+// A torrent banned while the pass waits for its row costs the account's other
+// copies nothing: they end in the same pass.
+func TestSettleGoesOnWhenATorrentIsBannedMeanwhile(t *testing.T) {
+	e := newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, publicHash, 2*time.Hour) // the first of the two in the pass
+	e.endOf(t, privateHash, time.Hour)
+	tx, err := e.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Close() }()
+	if _, err := tx.Exec(`DELETE FROM vault.pledge WHERE resource_id = ?0; DELETE FROM vault.resource WHERE resource_id = ?0`, publicHash); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.settle(t, "one is banned", 0, 1)
+	}()
+	e.waitsForLock(t, "the pass")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	e.wantNoPledge(t, "one is banned", e.u, privateHash)
+	e.wantReaped(t, "one is banned", privateHash)
+}
+
+// The points of a plan smaller than a trial copy past its days are free at once,
+// before the pass takes the copy away.
+func TestATrialCopyAboutToGoTakesNoPoints(t *testing.T) {
+	e := newFreeEnv(t)
+	e.size(t, publicHash, 15)
+	e.rewardPledge(t, e.u, publicHash)
+	e.endReward(t)
+	check := func(points uint64, free, funded float64) {
+		t.Helper()
+		e.answer(t, points, false)
+		if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+			t.Fatal(err)
+		}
+		st, _, err := e.s.GetUserStats(context.Background(), e.u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if *st.Available != free || st.Funded != funded {
+			t.Errorf("%d points: %v free, %v taken; want %v and %v", points, *st.Available, st.Funded, free, funded)
+		}
+		if err := requireVP(context.Background(), e.db, e.u.ID, free); err != nil {
+			t.Errorf("%d points: %v refused: %v", points, free, err)
+		}
+		if err := requireVP(context.Background(), e.db, e.u.ID, free+1); !errors.Is(err, ErrInsufficientVP) {
+			t.Errorf("%d points: %v, want %v refused", points, err, free+1)
+		}
+	}
+	check(10, 10, 0)
+	check(20, 5, 15) // these hold it
+}
+
 // Only a trial copy waits for the pass: an ordinary pledge funded out of its turn,
 // past an older one still without points, loses them with the balance.
 func TestALoweredBalanceTakesAPledgeOutOfItsTurn(t *testing.T) {
@@ -783,7 +975,7 @@ func TestSettleEndsOneOfTwoTries(t *testing.T) {
 	e.wantPledge(t, "one is over", e.u, privateHash, true)
 	e.wantReaped(t, "one is over", publicHash)
 
-	// A trial's pledge the pass funds, on its way, is not one it ends.
+	// One on its way is not the pass's, even without its funding.
 	e = newFreeEnv(t)
 	e.rewardPledge(t, e.u, publicHash)
 	e.secondTry(t, e.u, privateHash)
@@ -793,7 +985,7 @@ func TestSettleEndsOneOfTwoTries(t *testing.T) {
 	}
 	e.settle(t, "one is on its way", 0, 1)
 	e.wantNoPledge(t, "one is on its way", e.u, publicHash)
-	e.wantPledge(t, "one is on its way", e.u, privateHash, true)
+	e.wantPledge(t, "one is on its way", e.u, privateHash, false)
 }
 
 // A copy living out the expire period after a plan is not the pass's: only the
@@ -933,8 +1125,9 @@ func TestSettleTakesAPledgeMadeAfterTheEndForAPaidOne(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	e.setTotal(t, e.u, 0)
-	e.settle(t, "no points", 0, 1)
+	e.answer(t, 0, false)
+	e.update(t, "no points", 0, false)
+	e.settle(t, "no points", 0, 0)
 	e.wantPledge(t, "no points", e.u, publicHash, false)
 	e.wantKeptFromNow(t, "no points")
 }

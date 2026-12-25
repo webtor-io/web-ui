@@ -33,6 +33,10 @@ func pledger(t *testing.T, db *pg.DB, reward bool) uuid.UUID {
 		if err := models.CreateReward(ctx, db, &models.Reward{UserID: id, Kind: models.RewardVault, ResourceID: &hash, EmailNorm: email, Days: 5}); err != nil {
 			t.Fatal(err)
 		}
+		// The two are written together.
+		if _, err := db.Exec(`UPDATE reward SET started_at = (SELECT created_at FROM vault.pledge WHERE user_id = ?0) WHERE user_id = ?0`, id); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return id
 }
@@ -71,6 +75,10 @@ func TestResourceVaultedDatesTheVaultReward(t *testing.T) {
 func TestVaultedLetterNamesTheEndOfTheFreeCopy(t *testing.T) {
 	h, db, journal := rewardEnv(t)
 	free, payer, over, upgraded := pledger(t, db, true), pledger(t, db, false), pledger(t, db, true), pledger(t, db, true)
+	again := pledger(t, db, true) // saved again on points, the trial's date still ahead
+	if _, err := db.Exec(`UPDATE vault.pledge SET created_at = created_at + interval '1 second' WHERE user_id = ?`, again); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Exec(`UPDATE reward SET ends_at = now() - interval '1 day' WHERE user_id = ?`, over); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +93,7 @@ func TestVaultedLetterNamesTheEndOfTheFreeCopy(t *testing.T) {
 		t.Fatalf("rewards %+v, %v; want one with a date", rs, err)
 	}
 	until := "Your trial copy is kept until " + rs[0].EndsAt.UTC().Format("2006-01-02")
-	for name, u := range map[string]uuid.UUID{"free": free, "payer": payer, "over": over, "upgraded": upgraded} {
+	for name, u := range map[string]uuid.UUID{"free": free, "payer": payer, "over": over, "upgraded": upgraded, "again": again} {
 		rows, _ := journal.ListByUser(context.Background(), u, 10)
 		if len(rows) != 1 {
 			t.Errorf("%s: %d letters, want 1", name, len(rows))

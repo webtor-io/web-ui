@@ -180,7 +180,7 @@ type UserStats struct {
 
 Always syncs balance first via `UpdateUserVP`. Pledges are loaded with their resources via `GetUserPledgesWithResources` so content counters can be derived in the same pass as VP totals.
 
-The pledges running rewards pay for (`docs/rewards.md`) are left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count them. `EnrichedPledge.Reward` is the user's reward on its own funded pledge while the copy is to be deleted at the end of the reward's days; nil on any other, and once the balance keeps the copy (`RewardStays`).
+The pledges running rewards pay for, and a trial copy past its days that is about to go (`docs/rewards.md`), are left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count them. `EnrichedPledge.Reward` is the user's reward on its own funded pledge while the copy is to be deleted at the end of the reward's days; nil on any other, and once the balance keeps the copy (`RewardStays`).
 
 #### VaultSaved, SavedOf, LoadSaved — `services/vault/saved.go`
 
@@ -189,7 +189,7 @@ What a Friends Pass recipient has saved, for the line about what goes once the g
 #### CreatePledge
 
 Creates pledge in transaction with `SELECT FOR UPDATE`:
-1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without those a running reward pays for), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
+1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without those a running reward pays for and a trial copy past its days that the total does not hold), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
 2. Deletes the user's own pledge on the resource if it lost its points (`DeleteUnfundedPledge`, with its `OpTypeClaim` in the tx_log): a user has one pledge per resource (`pledge_resource_user_unique`), and points that came back without a balance change (another pledge removed) do not fund it again by themselves. A funded pledge stays, and a second one is refused by the index. The resource's row is locked first, in `RemovePledge`'s order: the other way round a removal of the same pledge would deadlock with this. `POST /api/v1/vault/pledges` still answers 409 to any pledge the user has
 3. Creates pledge (`funded=true`, `frozen_at=now()`)
 4. Creates tx_log entry (`OpTypeFund`, negative balance)
@@ -251,7 +251,7 @@ Dynamic check: `FrozenFor(pledge)` is what is left of the freeze, `frozen_at + f
 Called when user's total changes. `planFunding` decides, for the pledges in creation order (oldest first), which are funded; the ones that differ are funded or defunded:
 - The pledges running rewards pay for (`onTrial`, `docs/rewards.md`) are funded and take no points
 - The others are funded while `total` lasts; one that does not fit is skipped and the next tried
-- A trial copy past its days that the balance before did not hold either is left funded for "Vault reward end (reaper)": defunded here, by a small plan taken in the hour before the reap or one that ended in it, it would live out the expire period with its letters
+- A trial copy past its days that the balance before did not hold either (`heldBy`: of the pledges that were funded; one that waited for points took none) is left funded for "Vault reward end (reaper)": defunded here, by a small plan taken in the hour before the reap or one that ended in it, it would live out the expire period with its letters
 
 #### putResourceToVaultAPI (internal)
 
@@ -579,14 +579,14 @@ Every `vault reap` run then calls `Vault.SettleRewards` with the accounts whose 
 
 1. `StampVaultRewardEnds` again, for what the event failed to date and for a pledge that found the finished copy in the Vault. It goes by the row's `vaulted`: an event that never came leaves the row saying the transfer is on its way, for a reward as for a paid pledge, and this does not help
 2. `DeleteVaultRewardsWithoutPledge`: a reward left without a date and without its pledge goes back, with the same `vault reward returned` line as in `RemovePledge`. Two ways lead there: a copy that arrives while the reaper is timing its transfer out is deleted with the resource, and a release older than rewards, run on the same database, removes pledges without looking at `reward`. After step 1, so a reward whose copy is still there gets its date and stays spent
-3. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `recalculatePledgeFunding` on the balance read under the row's lock. A trial that raised it since the account was chosen counts. The pledge of a reward that is over and that lost its funding in this very pass is deleted in the same transaction, with its `tx_log` entry (`EndFreeCopy`), and the resource's `expired_at` becomes the reward's `ends_at` when no pledge is left. The list of expired resources is read after that, so the copy goes with the same run. If the Vault does not answer, the row stays and the next run lists it again
+3. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `settleRewardUser` on the balance read under the row's lock. A plan that raised it since the account was chosen counts. The pledge of a reward that is over and that this balance does not hold beside the other funded pledges (`heldBy`) loses its funding and is deleted in the same transaction, with its `tx_log` entry (`EndFreeCopy`), and the resource's `expired_at` becomes the reward's `ends_at` when no pledge is left. The list of expired resources is read after that, so the copy goes with the same run. If the Vault does not answer, the row stays and the next run lists it again
 
 This is the only place that deletes a pledge for its reward's end, so what it leaves alone matters as much:
 
 - **An account whose balance is not known** ("Balance resync") waits for the next run with its pledge funded, whatever the reason: failed claims, a gift the claims could not read (`pass_unknown`), too many drops at once. Otherwise a paid plan nobody has told us of would lose its copy. One Warn a run, `vault rewards left: balance not known` with `count`
 - **A reward's pledge without its funding before the pass** is one a paid plan covered and no longer does: `UpdateUserVP` took it off. It lives out `VAULT_RESOURCE_EXPIRE_PERIOD` like any other pledge of that plan
 - **Somebody else's pledge** on the resource, funded or not, keeps the copy: unfunded ones for the expire period from now
-- **The account's own ordinary pledges**. Points go to them first, by age, then to those started as a trial in the order their days end (`freeLast`), so the end of a trial takes nothing away from a copy the points pay for. A pledge made on the torrent of a reward after the reward's own was removed is an ordinary one, whether the days are over or not (`rewardOf`)
+- **The account's own ordinary pledges**. Points go to them first, by age, then to those started as a trial in the order their days end (`freeLast`), so the end of a trial takes nothing away from a copy the points pay for. The pass touches no other pledge: one that waits for points goes on waiting, and takes no copy's place, a kept trial's included. A pledge made on the torrent of a reward after the reward's own was removed is an ordinary one, whether the days are over or not (`rewardOf`)
 
 A trial's pledge removed by hand while its days run leaves the copy until the end of the days or the abandoned period, whichever is first; removed after them, before the reap, until that reap.
 

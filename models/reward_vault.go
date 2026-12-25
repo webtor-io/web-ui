@@ -66,13 +66,16 @@ func GetOverfundedVaultRewardUsers(ctx context.Context, db pg.DBI) ([]uuid.UUID,
 }
 
 // GetVaultRewardsOf returns the vault rewards taken for these resources, the
-// finished included.
+// finished included, whose pledge is still there.
 func GetVaultRewardsOf(ctx context.Context, db pg.DBI, resourceIDs []string) ([]Reward, error) {
 	if len(resourceIDs) == 0 {
 		return nil, nil
 	}
 	var rs []Reward
-	err := db.ModelContext(ctx, &rs).Where("kind = ?", RewardVault).Where("resource_id IN (?)", pg.In(resourceIDs)).Select()
+	_, err := db.QueryContext(ctx, &rs, `
+		SELECT rw.* FROM public.reward rw
+		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id AND p.created_at = rw.started_at
+		WHERE rw.kind = ? AND rw.resource_id IN (?)`, RewardVault, pg.In(resourceIDs))
 	return rs, errors.Wrap(err, "failed to get vault rewards of resources")
 }
 
