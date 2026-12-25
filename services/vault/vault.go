@@ -432,10 +432,19 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 	return stats, enriched, nil
 }
 
-// CreatePledge creates a new pledge for a resource
+// CreatePledge creates a new pledge for a resource, in place of the user's own
+// that lost its points: a user has one per resource.
 func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource) (*vaultModels.Pledge, error) {
 	return s.pledge(ctx, user, resource, false, func(tx *pg.Tx) error {
-		return requireVP(ctx, tx, user.ID, resource.RequiredVP)
+		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
+			return err
+		}
+		// The resource before the pledge, as RemovePledge locks them: the other
+		// way round the two would block each other.
+		if _, err := vaultModels.LockResource(ctx, tx, resource.ResourceID); err != nil {
+			return err
+		}
+		return vaultModels.DeleteUnfundedPledge(ctx, tx, user.ID, resource.ResourceID)
 	})
 }
 

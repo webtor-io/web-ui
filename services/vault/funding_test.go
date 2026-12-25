@@ -2,11 +2,14 @@ package vault
 
 import (
 	"context"
+	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 
 	"github.com/go-pg/pg/v10"
+	uuid "github.com/satori/go.uuid"
 
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -52,6 +55,85 @@ func TestRemovingAnUnfundedPledgeLeavesTheResource(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.wantFunding(t, "nobody pays", 0, false)
+}
+
+// Points that came back do not always fund a pledge again by themselves. Its
+// owner pledges anew: the new pledge takes the old one's place, and the ledger
+// has the old one returned. Nobody else's pledge, none on another resource and
+// no funded one gives way.
+func TestPledgeAnewWhereTheOldOneLostItsPoints(t *testing.T) {
+	e := newUIDsEnv(t)
+	ctx := context.Background()
+	a, b := e.user(t), e.user(t)
+	elsewhere := e.pledge(t, a, privateHash)
+	old, other := e.pledge(t, a, publicHash), e.pledge(t, b, publicHash)
+	e.defund(t, a)
+	e.defund(t, b)
+	e.wantFunding(t, "nobody has the points", 0, false)
+
+	p := e.pledge(t, a, publicHash)
+	e.wantFunding(t, "pledged anew", 1, true)
+	funded := func(when string, want map[uuid.UUID]bool) {
+		t.Helper()
+		var ps []vaultModels.Pledge
+		if err := e.db.Model(&ps).Select(); err != nil {
+			t.Fatal(err)
+		}
+		got := map[uuid.UUID]bool{}
+		for _, p := range ps {
+			got[p.PledgeID] = p.Funded
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: pledges %v, want %v", when, got, want)
+		}
+	}
+	want := map[uuid.UUID]bool{p.PledgeID: true, elsewhere.PledgeID: false, other.PledgeID: false}
+	funded("pledged anew", want)
+	var ledger []float64
+	if err := e.db.Model((*vaultModels.TxLog)(nil)).Column("balance").
+		Where("user_id = ? AND resource_id = ?", a.ID, publicHash).Order("created_at", "balance DESC").Select(&ledger); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ledger, []float64{-old.Amount, old.Amount, -p.Amount}) {
+		t.Errorf("ledger %v, want the old pledge, its return and the new one", ledger)
+	}
+
+	if _, err := e.s.CreatePledge(ctx, a, e.resource(t)); err == nil {
+		t.Error("a second pledge beside a funded one")
+	}
+	funded("a second click", want)
+}
+
+// The owner pledges anew while the old pledge is being removed, by them or by
+// the reaper: both go through.
+func TestPledgeAnewWhileTheOldOneIsRemoved(t *testing.T) {
+	e := newUIDsEnv(t)
+	u := e.user(t)
+	old := e.pledge(t, u, publicHash)
+	e.defund(t, u)
+	res := e.resource(t)
+
+	done := make(chan error, 1)
+	err := e.db.RunInTransaction(context.Background(), func(tx *pg.Tx) error {
+		// RemovePledge's order: the resource, then the pledge.
+		if _, err := vaultModels.LockResource(context.Background(), tx, publicHash); err != nil {
+			return err
+		}
+		go func() {
+			_, err := e.s.CreatePledge(context.Background(), u, res)
+			done <- err
+		}()
+		e.waitsForLock(t, "the new pledge")
+		_, err := vaultModels.DeletePledge(context.Background(), tx, old.PledgeID)
+		return err
+	})
+	if err != nil {
+		t.Errorf("the removal: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Errorf("the new pledge: %v", err)
+	}
+	e.wantFunding(t, "pledged anew", 1, true)
 }
 
 // Two pledges made from one stale row both count, one after the other and at

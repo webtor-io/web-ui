@@ -210,3 +210,16 @@ func DeletePledge(ctx context.Context, db pg.DBI, pledgeID uuid.UUID) (bool, err
 	}
 	return res.RowsAffected() > 0, nil
 }
+
+// DeleteUnfundedPledge deletes the user's pledge on a resource if it has lost
+// its points, and logs their return as the removal of a pledge does. A funded
+// one stays.
+func DeleteUnfundedPledge(ctx context.Context, tx *pg.Tx, userID uuid.UUID, resourceID string) error {
+	_, err := tx.ExecContext(ctx, `
+		WITH gone AS (
+			DELETE FROM vault.pledge WHERE user_id = ? AND resource_id = ? AND NOT funded
+			RETURNING user_id, resource_id, amount)
+		INSERT INTO vault.tx_log (user_id, resource_id, balance, op_type)
+		SELECT user_id, resource_id, amount, ? FROM gone`, userID, resourceID, OpTypeClaim)
+	return errors.Wrap(err, "failed to delete unfunded pledge")
+}
