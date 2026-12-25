@@ -678,8 +678,10 @@ What it does not count:
 
 ### Rewards
 
-What is offered to try (`docs/rewards.md`): a copy in Vault, and the file being watched
-at full speed to its end (`film`). The letter before a copy is
+What is offered to try (`docs/rewards.md`): a copy in Vault, the file being watched
+at full speed to its end (`film`), and a title in Stremio, which is chosen in the player
+and so has no `reward-offered` and no `reward-offer-click`: only the plan button beside
+it does. The letter before a copy is
 deleted has no event: a click there is a `trial shortlink` log line with
 `from=email-reward-end` (`docs/offers.md`), or `/donate` or `/vault` with
 `utm_campaign=reward-ending`.
@@ -691,6 +693,8 @@ deleted has no event: a click there is a `trial shortlink` log line with
 | `reward-offered` | `kind` (`film`), `surface` (`grace`) | the popup at the end of the free window comes up with a try of the file, a guest's included; once a player, beside its `grace-soft-cta-shown`. Not where it says that a subscription is needed |
 | `reward-offer-click` | `kind` (`film`), `surface` (`grace`) | the button of the popup at the end of the free window that gives the rest of the file its speed; a guest's leads to the sign-in (`from=film`). The plan button beside it is `donate-grace` (`docs/grace_token.md`, "Metrics") |
 | `donate-vault` | `surface` (`vault-window`, `vault-page`), `target` (`trial`, `donate`) | the plan button of the Save to Vault window and of an empty My Vault (`docs/offers.md`, "Surfaces"). Without `surface`, with `tier=free`: the upsell card of an empty My Vault as it was, of the control group and of a deployment without trials |
+| `donate-stremio-shown` | `state` (`available`, `active`, `used`), `target` (`trial`, `donate`) | the plan button in the profile's Stremio block is on the page: a title may be tried, one is running, or the try is over (`docs/stremio.md`, "The panel in the profile"). Once per visit for each `state` and `target`. Outside the next-steps control group |
+| `donate-stremio` | the same | a click on it. With `target=trial` it is also a `trial shortlink` with `from=stremio-profile`; the clip in the player has no `from` |
 
 The window's other buttons keep the events they had: `vault-store-confirmed`,
 `vault-cancelled`, `vault-pledge-*`; `vault-upgrade-clicked` is now a member's only
@@ -908,6 +912,7 @@ The branching so far:
 | Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row; the Stremio row open to a free account with a title to try there | today's checklist: the activation window, no "Hide" |
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
+| The profile's Stremio block, the pages about the addon and the sign-in on the way to it (`docs/stremio.md`, "The panel in the profile") | that a title can be tried, and in the profile until when it is open or that the try is over, with the plan button | the earlier pages, nothing is read for them |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | The no-seeders card (`docs/warmup.md`, "Two cards") | a card of its own: a trial copy started in one press, or what stands in the way, and the plan button | the earlier card |
 | The popup at the end of the free window (`docs/grace_token.md`, "The popup") | the rest of the file to try, or a subscription is needed, the plan button beside either; no close button | the earlier popup |

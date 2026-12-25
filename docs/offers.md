@@ -81,8 +81,15 @@ membership provider. Change both together.
     `/donate` for whoever has had the trial. No speed limit to name, or no
     monthly price where it would be said: `Mbps` is 0 and the button is the plain "Get a plan". Drawn by
     `partials/offer/speed-cta.html`.
+  - `StremioCTAOf(promo, former)` — the button that sells the promo plan beside a title to
+    try in Stremio, nil when nothing is on sale: the trial's days, to `/trial?from=`, while
+    the trial can start and the account has not had one, else the monthly price, to
+    `/donate`; a plan without one gets the plain `onboarding.proCta`. Drawn by
+    `partials/profile/stremio_trial.html`: "Any movie or episode — …" (`stremio.try.any`,
+    `.anyPrice`) while there is a title to choose or to watch, "Continue — …"
+    (`stremio.try.continue`, `.price`) once there is none.
   - `Helper` — `promoOffer`, `hasPlans`, `freeRateMbps`, `downloadPitch`, `speedUp`,
-    `vaultCTA`, `speedCTA` for templates.
+    `vaultCTA`, `speedCTA`, `stremioCTA` for templates.
   - The catalog is refreshed in the background (`Start()`), and a failed refresh keeps
     the last good one. Nothing on the stream or download path ever waits on the webhook.
 - `handlers/donate` — `Checkout(c)` builds the provider checkout for a plan (trial
@@ -111,6 +118,7 @@ Two rules fall out of this:
 | No peers, dead swarm (`action/errors/no_peers.html`; the treatment's `partials/no_peers/card.html`) | free, when the plan has Vault; not when a private tracker refused (`reason=refused`), Vault could not fetch it either | "save to Vault" — never Mbps. In the next-steps treatment the plan button (`VaultCTAOf` above): outlined beside a trial copy that can be started or already runs, filled where a subscription is the only way (docs/warmup.md) | `donate-no-peers` | `no-peers` |
 | Save to Vault window (`partials/vault/pledge-modal/card.html`; docs/vault.md, "The framed window"), not the control group's | without a plan | the plan button (`VaultCTAOf` above), first in the lower row: outlined beside a trial copy that can be started or already runs, filled beside a button that is off. A member without room gets "Compare plans" to `/donate` instead, no trial, only when a larger plan would hold the torrent (`vault-upgrade-clicked`) | `donate-vault`, props `surface` `vault-window`, `target` | `vault-window` |
 | Empty My Vault (`views/vault/index.html`; docs/vault.md, "GET /vault"), not the control group's | without a plan, while a trial copy can be had or once it is spent | the same button: outlined beside "Open a torrent", then filled | `donate-vault`, props `surface` `vault-page`, `target`; the upsell card everybody else has there sends it with `tier` alone | `vault-page` |
+| Stremio block of the profile (`partials/profile/stremio_trial.html`; docs/stremio.md, "The panel in the profile"), not the control group's | without a plan, where a title in Stremio is offered to try or was tried | the plan button (`StremioCTAOf` above): outlined while there is a title to choose or to watch, filled once the try is over | `donate-stremio`, props `state`, `target`; `donate-stremio-shown` | `stremio-profile` |
 | Stremio paywall clip (`handlers/stremio/paywall.go`, `pub/stremio/paywall-<lang>.mp4`) | free, on a stream only Webtor's servers could play; only when the plan has a trial the checkout can start | "start a free trial" at `webtor.io/trial` (→ the plan's checkout) — no numbers, the clip is a static video | none: `stremio paywall video` / `trial shortlink` log lines and `webui_*` counters (docs/stremio.md) | none — the QR code carries `utm_campaign=paywall` (counted as `campaign="paywall"`, `from="none"`); the clips are not re-rendered for this |
 | Onboarding locked steps (`partials/onboarding_checklist.html`, `services/onboarding`) | free | trial length | `onboarding-pro-*` | `onboarding` |
 | `/donate` cards | everyone | speed, Vault, trial plaque, RECOMMENDED; while the annual sale is live (`np.Catalog.Sale(now, 365)` in `buildCards`), each annual card whose Join is the provider's annual checkout (`PatreonYearURL`) strikes out its regular price per month and shows the first year's, one line per price: "$27 for the first year on sale" in pink (`donate.sale.firstYear`; cents: `round(annual × (100 − pct) / 100)`, a month `round(that / 12)`), then "then $45/year" (`donate.sale.then`). The sale stacks on the annual saving, so the toggle keeps the saving's cyan chip and adds a pink one after it, "extra −40% until <its end>" (`donate.sale.badge`, the end a `<time>` localized by `donate.js`; owner, 2026-12-19: the word "extra" says it comes on top, no "+", no terms line) — never in place of the saving's, which read as the whole discount. The chip names the end as a date only (the owner's wording), the day of `ExpiresAt` in the viewer's zone: east of about UTC+6 that is the next day (18:00Z is 02:00 on 10 January in UTC+8), accepted — the strip, on the same page for anyone who has not dismissed it, says the same day with the time. Only the switch and its words are the toggle's `<label>`: a tap on a chip changes nothing; the switch is named by its words (`aria-labelledby`), since the nudges below are labels of it too. In monthly mode the room under each monthly price holds a pink "$2.25/mo on sale for the first year, billed yearly →" (`donate.sale.yearlyNudge`), a `<label for="donate-annual">` that turns annual on (Umami `donate-annual-nudge`, and the toggle's event through the checkbox it clicks). Same checkout links, the provider applies it. Its "or pay with crypto" adds the full annual price (`donate.crypto.billedYearly`): crypto does not get the sale. The price box keeps a fixed height either way, so the toggle never moves the Join buttons | `donate-trial-plaque`, `donate-patreon-join`, `donate-annual-nudge` | `donate` — the promo card's trial plaque and its **monthly** Join only |
@@ -159,7 +167,7 @@ modal, `/speedtest`, Vault, profile sections, the AI-subtitles and Discover AI l
 **The surfaces are a closed list**, `offer.TrialFroms` (`services/offer/trial_link.go`):
 `promo-banner`, `download-nudge`, `limit-modal`, `status-bar`, `player-label`, `grace`,
 `no-peers`, `onboarding`, `donate`, `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`, `email-reward-end`,
-`vault-window`, `vault-page`, `download-watch`. The query string is client-supplied, so anything else is counted as `other`
+`vault-window`, `vault-page`, `download-watch`, `stremio-profile`. The query string is client-supplied, so anything else is counted as `other`
 (its raw value, cut to 64 bytes, goes to the log line as `from_raw` — that is how a link
 placed by hand in a post or a listing shows up), and a visit without `from` — the
 Stremio clip, a typed `webtor.io/trial` — as `none`.
@@ -230,7 +238,9 @@ element whose umami target is `trial` must link to `/trial` naming its surface
 `handlers/donate/render_test.go`, `services/onboarding/render_test.go`; the link parser is
 `services/offer/offertest`). `TestTrialTargetsTakeTheirLinkFromTrialURL` also reads every
 template's source: a link whose target can be `trial` must take its href from
-`trialURL`, and every `trialURL` must name a listed surface.
+`trialURL`, and every `trialURL` must name a listed surface. The profile's Stremio panel
+takes its whole address from Go and is held by `TestStremioTrialPanel`
+(`handlers/profile/stremio_section_test.go`).
 
 `downloadPitch` prices a download in time: best case at the viewer's cap next to best
 case on the plan ("4.3 GB takes about 2 h 3 min. With a subscription — about 12 min").

@@ -81,6 +81,35 @@ button there. Umami: `stremio-install-addon` with `stage=fresh|token|auto`,
 `/instructions/stremio` leads with this path and keeps the manual one below.
 Review the fresh state on your own account: `/profile?preview=stremio-fresh`.
 
+### The panel in the profile
+
+Between the block's text and its button, whether the addon URL is there or not, a panel
+says what there is of a title to try ([below](#the-trial-title)):
+`partials/profile/stremio_trial.html`, in the frame of an offer card
+(`docs/uikit.html` §29).
+
+| `stremioTitle` (`reward.Helper`) | The panel |
+|---|---|
+| a try is left (`Left`) | how many movies or episodes, in words, and that the choice is made by pressing play in Stremio and may be changed for `ChangeMinutes` |
+| `active` | until when the chosen one is open; another release if it does not play |
+| `used` | that the try is over and a subscription is needed |
+| `nil`: on a plan, nothing is offered, the read failed, the next-steps control group | no panel, not a byte |
+
+It never names the title: the row has only its id. Its one button sells the plan
+(`offer.StremioCTA`, `docs/offers.md`); there is none to take the try, which is done in
+the player. **Install in Stremio** stays as it is in every state: the addon works without
+a plan too, with the user's own backends. The script puts the date into the viewer's zone
+and sends the button's impression.
+
+While a try is left the same `stremio.try.offer` stands, without a button, in
+`partials/stremio_cta.html` (the end of the addon's tool pages), in place of
+`instructions.paidOnly` in both Stremio instructions, and on
+`/login?from=stremio-configure`: a guest is told as well. The tool pages' own texts and
+`llms.txt` still say that the addon needs a paid plan: search engines and both groups
+read them, and they do not go away with the terms.
+
+### The token
+
 Token management (both `POST`, auth-gated, rendered by `templates/partials/profile/stremio.html`):
 
 | Route | Purpose |
@@ -580,7 +609,7 @@ through Webtor in any release for a few days. How many titles, for how long and 
 speed are the terms of its tier; what the states mean and what the days are:
 `docs/rewards.md`, "A title in Stremio". Here is how a press of play is one.
 
-There is no button, only the label `[WT trial]` in the list of streams: the title is
+There is no button to choose it, only the label `[WT trial]` in the list of streams: the title is
 chosen by the player's `GET` of a `/resolve` link. The
 link's token names the title in `cid`, the id the stream list was asked for (`tt…`, or
 `tt…:season:episode`; up to 128 bytes, a longer one is left out). A token minted before

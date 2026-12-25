@@ -87,7 +87,9 @@ Umami-события: `library-empty-connect-stremio`, `vault-empty-open-torrent
 - порядок секций в `templates/views/profile/get.html` пересобран: tier → vault →
   Stremio → Integrations (WebDAV, embed-домены) → Preferences (контент для
   взрослых). Раньше блок Stremio был четвёртым, после tier / vault /
-  adult-настроек; теперь идёт сразу за vault, а Preferences ушли в самый низ.
+  adult-настроек; теперь идёт сразу за vault, а Preferences ушли в самый низ;
+- с 2026-12 между вступлением и кнопкой стоит врезка о фильме или серии на пробу
+  (`docs/stremio.md`, «The panel in the profile»).
 
 Ротация деструктивна, поэтому submit формы обёрнут в
 `onsubmit="return confirm(... | json)"` — тот же паттерн, что у удаления
