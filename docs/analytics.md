@@ -703,12 +703,72 @@ WHERE e.website_id = '<website>' AND e.created_at >= '<start>' AND e.event_type 
 ## On every event and identify call
 
 `eventDefaults()` is merged into the data of every `umami.track` and
-`umami.identify`: `tier`, `is_authed`, `user_id`, `lang` and `is_referral`
-(the visit came from a shared resource link, `utm_campaign=resource_share`;
-kept in localStorage so the flag survives until the conversion). `tier_source`
-rides along only when the page sets `window._tierSource`
-(`partials/nav.html`, `web.Helper.TierSource`): `pass` when the claims carry
-a pass end (`claims.PassExpiresAt`). Otherwise the key is absent, not empty.
+`umami.identify`: `tier`, `is_authed`, `user_id`, `lang`, `viewer` (below) and
+`is_referral` (the visit came from a shared resource link,
+`utm_campaign=resource_share`; kept in localStorage so the flag survives until
+the conversion). `tier_source` rides along only when the page sets
+`window._tierSource` (`partials/nav.html`, `web.Helper.TierSource`): `pass`
+when the claims carry a pass end (`claims.PassExpiresAt`). Otherwise the key
+is absent, not empty.
+
+`viewer` says in one word who is looking (`window._viewer`,
+`partials/nav.html`, `web.Helper.Viewer`), so that a breakdown by one property
+is enough:
+
+| `viewer` | who |
+|---|---|
+| `guest` | no account signed in |
+| `free` | an account on the free tier |
+| `former` | on the free tier, and the account had the membership's free trial before (`claims.HadTrial`); one that paid without a trial and left is `free` |
+| `trial` | the plan's free trial is running (claims' `TierPeriod.State` is `trial`), cancelled or not |
+| `paid` | any other tier above free: billed, cancelled and running to its end, or granted by hand |
+| `gift` | a friend's gift gives the tier, whatever the account has under it (`tier_source` is `pass`) |
+
+- It stands beside `window._tier` and changes when that does: with the navbar
+  of any page swapped in, the one after a sign-in without a reload included.
+- Break down the event, not the session. The identify on sign-in
+  (`app/nav.js`) goes out before the new navbar is in, so the session data of
+  that browser keeps `guest` (and the old `tier`, `is_authed`, `user_id`)
+  until its next full page load. The events after the sign-in are right.
+- A trial cancelled while it runs is `trial`, not a cancelled plan. Patreon
+  says so only when the trial runs out ("Trial cancelled" in
+  `docs/offers.md`), so its last message is still marked as a trial, and
+  claims-provider reads that mark before the amount and the event
+  (`services/period.go`, `patreonPeriod`). `viewer` therefore does not tell a
+  cancelled trial from one that will be charged. A last message that had lost
+  the mark would read as a cancelled plan, `paid`.
+- claims-provider dates a trial by its start and the plan's `trial_days`. A
+  trial it cannot date (past its days with the first charge not in yet, no
+  start, a read that failed) has no `trial` state and counts as `paid`.
+  A past trial it could not read counts as `free`.
+- Without a claims provider nobody pays: the made-up claims are named "free",
+  and a signed-in viewer is `free`. So is the administrator of an instance
+  without accounts; until the administrator's password is entered there, the
+  viewer is a `guest`.
+- No claims to read at all (the error page while claims-provider is down) is
+  `free` for an account, as `tier` is.
+
+One event by who sent it, `event_data` filtered by the same window:
+
+```sql
+WITH ev AS MATERIALIZED (
+  SELECT event_id, session_id FROM website_event
+  WHERE website_id = '<website>' AND event_type = 2
+    AND created_at >= '<from>' AND created_at < '<to>'
+    AND event_name = '<event>'),
+d AS MATERIALIZED (
+  SELECT website_event_id, string_value FROM event_data
+  WHERE created_at >= '<from>' AND created_at < '<to>'
+    AND data_key = 'viewer' AND website_event_id IN (SELECT event_id FROM ev))
+SELECT d.string_value AS viewer, count(*) AS events,
+       count(DISTINCT ev.session_id) AS sessions
+FROM ev LEFT JOIN d ON d.website_event_id = ev.event_id
+GROUP BY 1 ORDER BY 2 DESC;
+```
+
+A row without a `viewer` is an event sent before the key shipped, or one from
+an embed, whose tracker carries none of these keys. `sessions` do not add up to
+the event's own: a browser that signs in, or whose trial ends, is in two rows.
 
 ## First touch (session data)
 

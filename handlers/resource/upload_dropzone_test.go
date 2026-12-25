@@ -329,4 +329,15 @@ func TestNavOnUploadsPagePointsHome(t *testing.T) {
 			t.Errorf("no %s", want)
 		}
 	}
+	// ... and viewer on window._viewer, from the same render: the navbar
+	// swapped in after a sign-in brings both.
+	for want, u := range map[string]*auth.User{
+		`window._viewer = "paid";`:  {ID: uuid.NewV4()},
+		`window._viewer = "guest";`: {},
+	} {
+		if out := execute(t, tpl, "nav", &w.Context{Lang: "en", Path: "/", User: u, Claims: silver(nil),
+			Data: &index.Data{}}); !strings.Contains(out, want) {
+			t.Errorf("no %s", want)
+		}
+	}
 }

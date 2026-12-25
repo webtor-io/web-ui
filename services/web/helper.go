@@ -426,6 +426,27 @@ func (s *Helper) TierSource(c *claims.Data) string {
 	return ""
 }
 
+// Viewer is who is looking, for Umami's viewer: one word where tier, is_authed
+// and tier_source take three, and the only one that tells a running trial
+// from a paid plan. Free goes by the tier's name, not its id: the claims made
+// up without a provider are tier 1 "free". docs/analytics.md has the words.
+// Template usage: {{ .Claims | viewer .User }}
+func (s *Helper) Viewer(u *auth.User, c *claims.Data) string {
+	switch {
+	case !u.HasAuth():
+		return "guest"
+	case claims.PassExpiresAt(c) != nil:
+		return "gift"
+	case s.TierName(c) == "free" && claims.HadTrial(c):
+		return "former"
+	case s.TierName(c) == "free":
+		return "free"
+	case c.GetContext().GetTierPeriod().GetState() == "trial":
+		return "trial"
+	}
+	return "paid"
+}
+
 func (s *Helper) UseSuperTokens() bool {
 	return s.useSuperTokens
 }
