@@ -76,7 +76,7 @@ func TestProgressHostCarriesAutoplay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "private/refusal", "upload/log", "gift/strips", "reward/strip")
+	stubTemplates(t, tpl, "hero_backdrop", "hero_snow", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "private/refusal", "upload/log", "gift/strips", "reward/strip")
 	j := &job.Job{ID: "j1", Queue: "load"}
 	host := func(args *PostArgs) string {
 		main := execute(t, tpl, "main", &w.Context{Lang: "en", Data: newPostData(j, args)})

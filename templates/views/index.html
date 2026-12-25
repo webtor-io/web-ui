@@ -86,9 +86,13 @@
      them -- own files, a platform's page -- its bottom padding and the first
      section's top padding would stack into an empty band under the drop
      zone, so such a hero has none. */}}
+{{/* The home page's New Year look, by date (web.Helper.NewYear); tool pages
+     keep the plain hero. Styles: style.css, "New Year hero". */}}
+{{ $newYear := and (not .Tool) newYear }}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden max-sm:overflow-x-clip max-sm:overflow-y-visible pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
+<section class="{{ if $newYear }}hero-ny {{ end }}flex flex-col items-center text-center relative overflow-hidden max-sm:overflow-x-clip max-sm:overflow-y-visible pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
     {{ template "hero_backdrop" }}
+    {{ if $newYear }}{{ template "hero_snow" }}{{ end }}
 
     <!-- big logo -->
     <div class="hero-logo font-logo text-[clamp(4rem,10vw,6.5rem)] font-light tracking-tight leading-none mb-7 relative z-10">
