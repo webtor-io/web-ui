@@ -38,12 +38,13 @@ const (
 	FromRewardEndEmail     = "email-reward-end"     // the letter that a trial Vault copy is about to be deleted (templates/notification/reward-ending.html)
 	FromVaultWindow        = "vault-window"         // the plan button of a Save to Vault window (VaultCTA)
 	FromVaultPage          = "vault-page"           // the plan button of the empty /vault (VaultCTA)
+	FromDownloadWatch      = "download-watch"       // the plan button of "Watch while it downloads" (partials/next_step/download.html, SpeedCTA)
 )
 
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndEmail, FromVaultWindow, FromVaultPage,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndEmail, FromVaultWindow, FromVaultPage, FromDownloadWatch,
 }
 
 // Labels for a ?from outside TrialFroms.

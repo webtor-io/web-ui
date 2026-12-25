@@ -16,7 +16,10 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/offer"
+	"github.com/webtor-io/web-ui/services/offer/offertest"
 	"github.com/webtor-io/web-ui/services/onboarding"
+	"github.com/webtor-io/web-ui/services/payments"
 )
 
 // The card a download opens (partials/next_step/download.html): the server
@@ -228,7 +231,7 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	// A view script starts on its parent (lib/av.js): that has to be the card.
 	funcs["asset"] = func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }
-	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html", "../../templates/partials/icons.html")
+	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html", "../../templates/partials/offer/speed-cta.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -240,6 +243,61 @@ func TestAfterDownloadCard(t *testing.T) {
 		out := execute(t, alone, "next_step/download", ctx)
 		if !regexp.MustCompile(`\[asset:after_download\.js\]\s*</div>\s*$`).MatchString(out) {
 			t.Errorf("%s: the script is not the card's last child:\n%s", arm, out)
+		}
+	}
+}
+
+// The watch step sells every video's speed under the one it starts: to a guest
+// and a free account, first in its lower row and an outline, the step's own
+// button still before it. To nobody on a plan, and on no other step.
+func TestWatchStepPlanButton(t *testing.T) {
+	const nb, nobr = "\u00a0", "\u2060"
+	const speed = "Все видео до 50" + nb + "Мбит/" + nobr + "с" + nb + "— "
+	offers := windowOffers(func(c *payments.Catalog) { c.Tiers[2].DownloadRate = new(int64(50)) })
+	guest, free := &auth.User{}, signedIn
+	for name, c := range map[string]struct {
+		user   *auth.User
+		claims *claims.Data
+		offers *offer.Service
+		want   string // the link's address, target and words; "" for no button
+	}{
+		"a guest":            {guest, freeViewer, offers, "/ru/trial?from=download-watch trial " + speed + "7" + nb + "дней" + nb + "бесплатно"},
+		"a free account":     {free, freeViewer, offers, "/ru/trial?from=download-watch trial " + speed + "7" + nb + "дней" + nb + "бесплатно"},
+		"had the trial":      {free, formerViewer, offers, "/ru/donate donate " + speed + "$5" + nb + "в" + nb + "месяц"},
+		"on a plan":          {free, memberViewer, offers, ""},
+		"no claims to go by": {free, nil, offers, ""},
+		"nothing on sale":    {guest, freeViewer, nil, ""},
+	} {
+		tpl := resourceTemplates(t).Funcs(template.FuncMap{"speedCTA": offer.NewHelper(c.offers, nil).SpeedCTA})
+		gd := intentPage("", false)
+		gd.NextDownload, gd.Watch = onboarding.NextSteps{Main: &onboarding.Step{Key: onboarding.StepSave}}, &WatchOffer{Mbps: 50}
+		ctx := pageContext("ru", gd)
+		ctx.User, ctx.Claims, ctx.Arm, ctx.Path = c.user, c.claims, nextstep.ArmTreatment, "/"+intentHash
+		card := execute(t, tpl, "next_step/download", ctx)
+
+		got := ""
+		for _, m := range regexp.MustCompile(`(<a [^>]*offer-card-plan[^>]*>)([^<]*)</a>`).FindAllStringSubmatch(card, -1) {
+			l := offertest.Links(m[1])[0]
+			got += l.Href + " " + l.Target + " " + html.UnescapeString(m[2])
+			for _, want := range []string{`class="btn btn-soft-cyan btn-glint btn-line offer-card-plan"`, `target="_blank"`, `data-umami-event="next-step-click"`,
+				`data-umami-event-step="watch"`, `data-umami-event-surface="download"`, `data-umami-event-arm="treatment"`, `data-umami-event-action="trial"`} {
+				if !strings.Contains(m[1], want) {
+					t.Errorf("%s: no %s on %s", name, want, m[1])
+				}
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		if c.want == "" {
+			continue
+		}
+		step := strings.Split(card, "<div data-step=")[1]
+		if !strings.HasPrefix(step, `"watch"`) || !regexp.MustCompile(`<div class="offer-card-foot">\s*<a class="[^"]*offer-card-plan"`).MatchString(step) {
+			t.Errorf("%s: not first under the watch step:\n%s", name, step)
+		}
+		if first := regexp.MustCompile(`<(a|button) [^>]*>`).FindString(step); !strings.Contains(first, "data-next-step-watch") {
+			t.Errorf("%s: the focus would go to %s", name, first)
 		}
 	}
 }

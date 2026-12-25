@@ -62,6 +62,7 @@ func intentFuncs(t *testing.T) template.FuncMap {
 	funcs["promoOffer"] = func() any { return nil }
 	funcs["hasPlans"] = func() bool { return false }
 	funcs["vaultCTA"] = offer.NewHelper(nil, nil).VaultCTA
+	funcs["speedCTA"] = offer.NewHelper(nil, nil).SpeedCTA
 	funcs["displayTierName"] = offer.DisplayTierName
 	funcs["giftStrip"] = func(any) any { return nil }
 	return funcs
@@ -87,6 +88,7 @@ func resourceTemplates(t *testing.T) *template.Template {
 		"../../templates/views/resource/get.html",
 		"../../templates/partials/resource/tool_intent.html",
 		"../../templates/partials/next_step/download.html",
+		"../../templates/partials/offer/speed-cta.html",
 		"../../templates/partials/file.html",
 		"../../templates/partials/list.html",
 		"../../templates/partials/button.html",
