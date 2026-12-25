@@ -10729,6 +10729,75 @@ test('film: closed, then sought while it starts -- the new player stands where t
     assert.deepEqual(f.played, [next]);
 });
 
+// That seek may have failed by the time the button is pressed: the timeline shows
+// its target, the element never left the old place.
+test('film: pressed after the seek that brought the popup failed -- the new player stands where the timeline does', async (t) => {
+    for (const status of [404, 403, 502]) await t.test(`the POST answered ${status}`, async (t) => {
+        const f = await mountFilm(t, { at: 1195, seek: Promise.resolve({ ok: false, status }) });
+        keydown('ArrowRight');
+        await settle();
+        assert.ok(graceCta().open, 'fixture: the popup is up');
+        assert.equal(f.p.video.currentTime, 1195, 'fixture: the element has not moved');
+        const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+        f.press();
+        await settle();
+        const next = await f.deliver();
+        assert.equal(next.currentTime, to);
+        assert.deepEqual(f.played, [next]);
+    });
+});
+
+test('film: closed, sought, and only then the speed is there -- the seek\'s pause is not the viewer\'s', async (t) => {
+    for (const paused of [false, true]) await t.test(paused ? 'paused before the seek' : 'playing', async (t) => {
+        let answer;
+        const f = await mountFilm(t, { film: new Promise((r) => { answer = r; }), seek: new Promise(() => {}) });
+        f.press();
+        await settle();
+        cancel();
+        await settle();
+        if (paused) f.p.video.pause();
+        await settle();
+        keydown('ArrowRight');
+        await settle();
+        assert.ok(f.p.video.paused, 'fixture: the seek has stopped the old run');
+        answer(204);
+        await settle();
+        const next = await f.deliver();
+        assert.deepEqual(f.played, paused ? [] : [next]);
+    });
+});
+
+// Native HLS plays its new run itself once the POST answers: not on an element
+// that is off the page, where nobody could stop it.
+test('film: a seek of the old player answers after the new one came -- the old one is left alone', async (t) => {
+    let answer;
+    const f = await mountFilm(t, {
+        seek: new Promise((r) => { answer = r; }),
+        prepare: (page) => {
+            Hls.isSupported = () => false; // withHlsJs puts it back
+            page.video.canPlayType = () => 'maybe';
+        },
+    });
+    assert.ok(!window.hlsPlayer, 'fixture: no hls.js');
+    f.press();
+    await settle();
+    cancel();
+    await settle();
+    keydown('ArrowRight');
+    await settle();
+    assert.equal(seekPosts(f.p).length, 1);
+    const old = f.p.video;
+    let loads = 0;
+    old.load = () => { loads += 1; };
+    Hls.isSupported = () => true;
+    await f.deliver();
+    assert.equal(old.isConnected, false, 'fixture: the new player is on the page');
+    const plays = f.log.play;
+    answer({ ok: true, status: 200, json: async () => ({ offset: 1200 }) });
+    await settle();
+    assert.deepEqual([loads, f.log.play - plays], [0, 0]);
+});
+
 // The player's own recovery reads the place the same way: the playlist can say
 // that the session is gone before the seek's POST does.
 test('a session found gone while a seek is out: the restart stands where the seek goes', async (t) => {
@@ -10748,6 +10817,22 @@ test('a session found gone while a seek is out: the restart stands where the see
     await settle();
     const next = await f.deliver();
     assert.equal(next.currentTime, to + 5);
+    assert.deepEqual(f.played, [next]);
+});
+
+test('a session found gone while a seek is out, and by the seek too: the restart plays there', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { action: NEED_PLAN, at: 600, seek: new Promise((r) => { answer = r; }) });
+    keydown('ArrowRight');
+    await settle();
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+    await settle();
+    answer({ ok: false, status: 404 });
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to);
+    assert.deepEqual(f.played, [next]);
 });
 
 test('film: the popup closed while it starts -- the film plays, and the new player stands where it is by then', async (t) => {

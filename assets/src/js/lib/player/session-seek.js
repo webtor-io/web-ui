@@ -118,6 +118,9 @@ export function createSessionSeeker({ hls, videoEl, sessionSeekUrl, sourceUrl, o
 
             const separator = sessionSeekUrl.includes('?') ? '&' : '?';
             const res = await fetch(sessionSeekUrl + separator + 't=' + targetTime, { method: 'POST' });
+            // Another player is on the page by now (a restart in place): this
+            // one is not started again, unseen and with its sound.
+            if (videoEl.isConnected === false) return;
             // A refused seek leaves the transcoder on its old run: moving the
             // offset (and reloading) anyway would shift every side-loaded cue
             // and tell the translation service the player watches a run that

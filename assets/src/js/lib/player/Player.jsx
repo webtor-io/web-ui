@@ -450,9 +450,14 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     // Where the viewer is in the film. During a session seek that is where it
     // goes, as the timeline shows it (seekPosRef, below): the element and the
     // offset are the old run's until the POST answers, and the element's time is
-    // nobody's until the new run plays.
-    const placeNow = () => (sessionSeekingRef.current ? seekPosRef.current.currentTime
+    // nobody's until the new run plays. Under the grace popup too: the seek
+    // that brought it may have failed, and the element never moved.
+    const placeNow = () => (sessionSeekingRef.current || graceHoldRef.current.isActive() ? seekPosRef.current.currentTime
         : ((videoRef.current && videoRef.current.currentTime) || 0) + seekOffsetRef.current);
+    // Whether the film plays for the viewer. A session seek stops the old run
+    // itself: until it is over, what it was going to do (handleSeek).
+    const seekPlaysRef = useRef(false);
+    const playsNow = () => (sessionSeekingRef.current ? seekPlaysRef.current : !videoRef.current?.paused);
     if (!recoverPolicyRef.current) {
         recoverPolicyRef.current = createRecoveryPolicy({
             storage: safeSessionStorage(),
@@ -489,7 +494,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             },
             position: () => {
                 const v = videoRef.current;
-                return { at: placeNow(), play: !!v && !v.paused };
+                return { at: placeNow(), play: !!v && playsNow() };
             },
             restart: (pos) => recoverLate.current.restart(pos),
             stopLoad: () => {
@@ -922,6 +927,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 });
             }
             if (sessionSeekerRef.current) {
+                seekPlaysRef.current = play || !videoEl.paused;
                 sessionSeekerRef.current.seek(time, { play });
             }
         } else {
@@ -1207,7 +1213,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             onStart: async () => {
                 if (!await startFilm({ resourceID, itemID })) { film.failed(); return; }
                 await restartLate.current.start({
-                    position: { play: graceAnswerRef.current === hide || !videoEl.paused },
+                    position: { play: graceAnswerRef.current === hide || playsNow() },
                     onFailed: film.failed,
                 });
                 // Failed: the player is its own again, with what its stream
@@ -1743,7 +1749,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         const video = videoRef.current;
         return {
             at: placeNow(),
-            play: !video?.paused,
+            play: playsNow(),
             settled: resumeReady && (resumeAnsweredRef.current || !(isVideo && resumePosition > 0)),
             grace: videoEl.dataset.graceCtaAnswered || '',
             media: { volume: videoEl.volume, muted: videoEl.muted, rate: videoEl.playbackRate },

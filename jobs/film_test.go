@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -101,8 +102,14 @@ func TestGraceFor(t *testing.T) {
 	got := s.graceFor(&web.Context{Arm: treatment, User: account, ApiClaims: &api.Claims{Role: "free"}}, copyID, filmID, video)
 	want := on
 	want.Key = got.Key
-	if es := hook.AllEntries(); got != want || len(es) != 1 || es[0].Level != log.WarnLevel {
-		t.Errorf("a failed read: %+v, logged %v", got, es)
+	var levels []log.Level
+	for _, e := range hook.AllEntries() { // the log is everybody's: jobs of the tests before write there too
+		if e.Message == "failed to read the try of a film" {
+			levels = append(levels, e.Level)
+		}
+	}
+	if got != want || !slices.Equal(levels, []log.Level{log.WarnLevel}) {
+		t.Errorf("a failed read: %+v, logged %v", got, levels)
 	}
 }
 

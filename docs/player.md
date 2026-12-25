@@ -117,7 +117,9 @@ disposes of the file's restart.
 
 A restart can come in the middle of a session seek: the seek past the window opens the popup while its
 POST is out. The place is then the seek's target, not the element's (`Player.jsx placeNow`), and the pause
-the seek makes is not the viewer's.
+the seek makes is not the viewer's (`playsNow`). The same under the popup once that seek has failed: the
+timeline shows its target and the element never moved. A seek that answers when the new player is already
+on the page does nothing with the old one.
 
 **`.film-sign-in`, a guest's.** An ordinary link to the sign-in in this tab and back to this file with
 `#action=stream`; the script only leaves a note on the way. It is the restart's note
