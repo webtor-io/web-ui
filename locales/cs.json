@@ -277,6 +277,21 @@
     "profile.stremio.noStremio": "Ještě nemáte Stremio? Stáhnout.",
     "profile.stremio.regenerate": "Vygenerovat novou URL doplňku",
     "profile.stremio.regenerateWarning": "Použijte, pokud URL unikla. Starý odkaz okamžitě přestane fungovat a doplněk budete muset znovu nainstalovat na každém zařízení.",
+    "profile.stremio.tryHow": {
+        "one": "Výběr se uloží, jakmile ve Stremiu stiskneš přehrát. Pak máš ještě {{.Count}} minutu na změnu.",
+        "few": "Výběr se uloží, jakmile ve Stremiu stiskneš přehrát. Pak máš ještě {{.Count}} minuty na změnu.",
+        "many": "Výběr se uloží, jakmile ve Stremiu stiskneš přehrát. Pak máš ještě {{.Count}} minuty na změnu.",
+        "other": "Výběr se uloží, jakmile ve Stremiu stiskneš přehrát. Pak máš ještě {{.Count}} minut na změnu."
+    },
+    "profile.stremio.tryActive": "Vybraný film nebo díl je dostupný do {{.Date}}",
+    "profile.stremio.tryActiveHow": {
+        "one": "Nespustí se? Otevři jiné vydání. Jiný film nebo díl si můžeš vybrat během první minuty.",
+        "few": "Nespustí se? Otevři jiné vydání. Jiný film nebo díl si můžeš vybrat během prvních {{.Count}} minut.",
+        "many": "Nespustí se? Otevři jiné vydání. Jiný film nebo díl si můžeš vybrat během prvních {{.Count}} minuty.",
+        "other": "Nespustí se? Otevři jiné vydání. Jiný film nebo díl si můžeš vybrat během prvních {{.Count}} minut."
+    },
+    "profile.stremio.tryUsed": "Zkušební zhlédnutí už bylo využito",
+    "profile.stremio.tryUsedHow": "Pro další sledování ve Stremiu potřebuješ předplatné.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "Vygenerovat WebDAV URL",
     "profile.webdav.copyUrl": "Zkopírovat URL",
@@ -2748,6 +2763,27 @@
     "stremio.paywall.trial": "Začněte zkušební období zdarma",
     "stremio.paywall.open": "Naskenujte kód nebo otevřete",
     "stremio.paywall.sameAccount": "Na Patreonu použijte stejný e-mail nebo účet Patreon, kterým se přihlašujete do Webtoru, jinak se plán k vašemu účtu nepřiřadí.",
+    "stremio.try.offer": {
+        "one": "Zkus {{.N}} film nebo díl bez předplatného",
+        "few": "Zkus {{.N}} filmy nebo díly bez předplatného",
+        "many": "Zkus {{.N}} filmu nebo dílu bez předplatného",
+        "other": "Zkus {{.N}} filmů nebo dílů bez předplatného"
+    },
+    "stremio.try.offer.words": "jeden, dva, tři, čtyři, pět",
+    "stremio.try.any": {
+        "one": "Všechny filmy a díly — {{.Count}} den zdarma",
+        "few": "Všechny filmy a díly — {{.Count}} dny zdarma",
+        "many": "Všechny filmy a díly — {{.Count}} dne zdarma",
+        "other": "Všechny filmy a díly — {{.Count}} dní zdarma"
+    },
+    "stremio.try.continue": {
+        "one": "Sledovat dál — {{.Count}} den zdarma",
+        "few": "Sledovat dál — {{.Count}} dny zdarma",
+        "many": "Sledovat dál — {{.Count}} dne zdarma",
+        "other": "Sledovat dál — {{.Count}} dní zdarma"
+    },
+    "stremio.try.anyPrice": "Všechny filmy a díly — ${{.Amount}} měsíčně",
+    "stremio.try.price": "Sledovat dál — ${{.Amount}} měsíčně",
     "embed.off.title": "Vložené přehrávání není k dispozici",
     "embed.off.text": "Provozovatelé webů mohou tento přehrávač poskytovat z vlastního {{.Link}}.",
     "embed.off.link": "serveru Webtor",

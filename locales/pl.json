@@ -277,6 +277,21 @@
     "profile.stremio.noStremio": "Nie masz jeszcze Stremio? Pobierz.",
     "profile.stremio.regenerate": "Wygeneruj nowy adres dodatku",
     "profile.stremio.regenerateWarning": "Użyj, jeśli adres wyciekł. Stary link przestanie działać natychmiast, a dodatek trzeba będzie zainstalować ponownie na każdym urządzeniu.",
+    "profile.stremio.tryHow": {
+        "one": "Wybór zapisze się, gdy naciśniesz play w Stremio. Potem masz jeszcze {{.Count}} minutę na zmianę.",
+        "few": "Wybór zapisze się, gdy naciśniesz play w Stremio. Potem masz jeszcze {{.Count}} minuty na zmianę.",
+        "many": "Wybór zapisze się, gdy naciśniesz play w Stremio. Potem masz jeszcze {{.Count}} minut na zmianę.",
+        "other": "Wybór zapisze się, gdy naciśniesz play w Stremio. Potem masz jeszcze {{.Count}} minuty na zmianę."
+    },
+    "profile.stremio.tryActive": "Wybrany film lub odcinek jest dostępny do {{.Date}}",
+    "profile.stremio.tryActiveHow": {
+        "one": "Nie uruchamia się? Otwórz inne wydanie. Inny film lub odcinek możesz wybrać w ciągu pierwszej minuty.",
+        "few": "Nie uruchamia się? Otwórz inne wydanie. Inny film lub odcinek możesz wybrać w ciągu pierwszych {{.Count}} minut.",
+        "many": "Nie uruchamia się? Otwórz inne wydanie. Inny film lub odcinek możesz wybrać w ciągu pierwszych {{.Count}} minut.",
+        "other": "Nie uruchamia się? Otwórz inne wydanie. Inny film lub odcinek możesz wybrać w ciągu pierwszych {{.Count}} minuty."
+    },
+    "profile.stremio.tryUsed": "Seans próbny został już wykorzystany",
+    "profile.stremio.tryUsedHow": "Aby dalej oglądać w Stremio, potrzebujesz subskrypcji.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "Wygeneruj URL WebDAV",
     "profile.webdav.copyUrl": "Kopiuj URL",
@@ -2748,6 +2763,27 @@
     "stremio.paywall.trial": "Rozpocznij darmowy okres próbny",
     "stremio.paywall.open": "Zeskanuj kod lub otwórz",
     "stremio.paywall.sameAccount": "Na Patreonie użyj tego samego e-maila lub konta Patreon, którym logujesz się do Webtor — inaczej plan nie zostanie powiązany z Twoim kontem.",
+    "stremio.try.offer": {
+        "one": "Obejrzyj {{.N}} film lub odcinek bez subskrypcji",
+        "few": "Obejrzyj {{.N}} filmy lub odcinki bez subskrypcji",
+        "many": "Obejrzyj {{.N}} filmów lub odcinków bez subskrypcji",
+        "other": "Obejrzyj {{.N}} filmu lub odcinka bez subskrypcji"
+    },
+    "stremio.try.offer.words": "jeden, dwa, trzy, cztery, pięć",
+    "stremio.try.any": {
+        "one": "Wszystkie filmy i odcinki — {{.Count}} dzień za darmo",
+        "few": "Wszystkie filmy i odcinki — {{.Count}} dni za darmo",
+        "many": "Wszystkie filmy i odcinki — {{.Count}} dni za darmo",
+        "other": "Wszystkie filmy i odcinki — {{.Count}} dnia za darmo"
+    },
+    "stremio.try.continue": {
+        "one": "Oglądaj dalej — {{.Count}} dzień za darmo",
+        "few": "Oglądaj dalej — {{.Count}} dni za darmo",
+        "many": "Oglądaj dalej — {{.Count}} dni za darmo",
+        "other": "Oglądaj dalej — {{.Count}} dnia za darmo"
+    },
+    "stremio.try.anyPrice": "Wszystkie filmy i odcinki — ${{.Amount}} miesięcznie",
+    "stremio.try.price": "Oglądaj dalej — ${{.Amount}} miesięcznie",
     "embed.off.title": "Odtwarzanie osadzone jest niedostępne",
     "embed.off.text": "Właściciele stron mogą udostępniać ten odtwarzacz z własnego {{.Link}}.",
     "embed.off.link": "serwera Webtor",

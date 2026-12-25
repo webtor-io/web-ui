@@ -277,6 +277,17 @@
     "profile.stremio.noStremio": "Noch kein Stremio? Herunterladen.",
     "profile.stremio.regenerate": "Addon-URL neu erzeugen",
     "profile.stremio.regenerateWarning": "Nutze das, wenn die URL durchgesickert ist. Der alte Link funktioniert sofort nicht mehr, und du musst das Addon auf jedem Gerät neu installieren.",
+    "profile.stremio.tryHow": {
+        "one": "Deine Wahl gilt, sobald du in Stremio auf Play drückst. Danach kannst du sie noch {{.Count}} Minute lang ändern.",
+        "other": "Deine Wahl gilt, sobald du in Stremio auf Play drückst. Danach kannst du sie noch {{.Count}} Minuten lang ändern."
+    },
+    "profile.stremio.tryActive": "Der gewählte Film oder die gewählte Folge ist bis {{.Date}} freigeschaltet",
+    "profile.stremio.tryActiveHow": {
+        "one": "Startet nicht? Öffne ein anderes Release. Einen anderen Film oder eine andere Folge kannst du nur in der ersten Minute wählen.",
+        "other": "Startet nicht? Öffne ein anderes Release. Einen anderen Film oder eine andere Folge kannst du nur in den ersten {{.Count}} Minuten wählen."
+    },
+    "profile.stremio.tryUsed": "Du hast das Probeschauen schon genutzt",
+    "profile.stremio.tryUsedHow": "Um in Stremio weiterzusehen, brauchst du ein Abo.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "WebDAV-URL generieren",
     "profile.webdav.copyUrl": "URL kopieren",
@@ -2676,6 +2687,21 @@
     "stremio.paywall.trial": "Starte eine kostenlose Testphase",
     "stremio.paywall.open": "Scanne den Code oder öffne",
     "stremio.paywall.sameAccount": "Nutze bei Patreon dieselbe E-Mail-Adresse oder dasselbe Patreon-Konto, mit dem du dich bei Webtor anmeldest – sonst wird der Plan nicht mit deinem Konto verknüpft.",
+    "stremio.try.offer": {
+        "one": "Teste {{.N}} Film oder eine Folge ohne Abo",
+        "other": "Teste {{.N}} Filme oder Folgen ohne Abo"
+    },
+    "stremio.try.offer.words": "einen, zwei, drei, vier, fünf",
+    "stremio.try.any": {
+        "one": "Alle Filme und Folgen — {{.Count}} Tag gratis",
+        "other": "Alle Filme und Folgen — {{.Count}} Tage gratis"
+    },
+    "stremio.try.continue": {
+        "one": "Weiterschauen — {{.Count}} Tag gratis",
+        "other": "Weiterschauen — {{.Count}} Tage gratis"
+    },
+    "stremio.try.anyPrice": "Alle Filme und Folgen — ${{.Amount}} pro Monat",
+    "stremio.try.price": "Weiterschauen — ${{.Amount}} pro Monat",
     "embed.off.title": "Eingebettete Wiedergabe ist nicht verfügbar",
     "embed.off.text": "Website-Betreiber können diesen Player über einen eigenen {{.Link}} bereitstellen.",
     "embed.off.link": "Webtor-Server",

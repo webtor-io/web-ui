@@ -314,6 +314,22 @@
     "profile.stremio.noStremio": "Don't have Stremio yet? Download it.",
     "profile.stremio.regenerate": "Regenerate addon URL",
     "profile.stremio.regenerateWarning": "Use this if the URL leaked. The old link stops working immediately, and you will have to install the addon again on every device.",
+    "@profile.stremio.tryHow": "Under stremio.try.offer as a title: pressing play in the Stremio app chooses the movie or episode, and for {{.Count}} minutes after the first press the choice may be changed",
+    "profile.stremio.tryHow": {
+        "one": "Your choice is set when you press play in Stremio, and you can change it within the first {{.Count}} minute.",
+        "other": "Your choice is set when you press play in Stremio, and you can change it within the first {{.Count}} minutes."
+    },
+    "@profile.stremio.tryActive": "Title of the same box while the chosen movie or episode can be watched. {{.Date}} is a date with the time; no full stop",
+    "profile.stremio.tryActive": "The movie or episode you chose is open until {{.Date}}",
+    "@profile.stremio.tryActiveHow": "Under it. A release is one of the versions Stremio lists for a movie; the {{.Count}} minutes run from the first press of play",
+    "profile.stremio.tryActiveHow": {
+        "one": "Won't play? Open another release. You can choose a different movie or episode within the first {{.Count}} minute.",
+        "other": "Won't play? Open another release. You can choose a different movie or episode within the first {{.Count}} minutes."
+    },
+    "@profile.stremio.tryUsed": "Title of the same box when that is over and no other movie or episode can be chosen; no full stop",
+    "profile.stremio.tryUsed": "Your trial viewing has already been used",
+    "@profile.stremio.tryUsedHow": "Under it, above the plan button",
+    "profile.stremio.tryUsedHow": "To keep watching in Stremio, you need a subscription.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "Generate WebDAV URL",
     "profile.webdav.copyUrl": "Copy URL",
@@ -2959,6 +2975,27 @@
     "stremio.paywall.open": "Scan the code or open",
     "@stremio.paywall.sameAccount": "Stremio paywall clip, screen 2, small print at the bottom. The plan is linked to the Webtor account by the Patreon account the user signed in with, or else by email — a trial started under another email stays unlinked. Keep both options (same email / same Patreon account).",
     "stremio.paywall.sameAccount": "On Patreon, use the same email or Patreon account you sign in to Webtor with, or the plan won't be linked to your account.",
+    "@stremio.try.offer": "What an account without a subscription may try in Stremio: {{.N}} is a word of stremio.try.offer.words, how many movies or episodes it may choose. A title in the profile, a line on other pages, a row's text in the checklist, and, in English, the addon's own description in Stremio: no full stop. Never the first word: the list is in lower case. U+00A0 after {{.N}}",
+    "stremio.try.offer": {
+        "one": "Try {{.N}} movie or episode without a subscription",
+        "other": "Try {{.N}} movies or episodes without a subscription"
+    },
+    "@stremio.try.offer.words": "The counts from one up that stand in {{.N}} above, separated by commas, each in the gender and case that phrase asks for; past the end of the list the count is written in digits. As many words in every language",
+    "stremio.try.offer.words": "one, two, three, four, five",
+    "@stremio.try.any": "Button that starts the paid plan's free trial, for somebody who may choose one movie or episode: with the plan it is any of them, then for how long at no charge. {{.Count}} is the trial's days. U+00A0 before the dash and between the words after it",
+    "stremio.try.any": {
+        "one": "Any movie or episode — {{.Count}} day free",
+        "other": "Any movie or episode — {{.Count}} days free"
+    },
+    "@stremio.try.continue": "The same button once the chosen movie or episode is over: go on watching. U+00A0 as above",
+    "stremio.try.continue": {
+        "one": "Continue — {{.Count}} day free",
+        "other": "Continue — {{.Count}} days free"
+    },
+    "@stremio.try.anyPrice": "stremio.try.any for somebody who already had that trial: the plan's price a month in USD, nothing free",
+    "stremio.try.anyPrice": "Any movie or episode — ${{.Amount}} a month",
+    "@stremio.try.price": "stremio.try.continue for the same person",
+    "stremio.try.price": "Continue — ${{.Amount}} a month",
     "@embed.off.title": "Shown inside an iframe on another website when this Webtor server does not serve embeds (webtor.io does not). The people reading it are that website's visitors; embed.off.text speaks to its owner. embed.off.link is the link text inside embed.off.text and must fit its grammar.",
     "embed.off.title": "Embedded playback is not available",
     "embed.off.text": "Site owners can serve this player from their own {{.Link}}.",
