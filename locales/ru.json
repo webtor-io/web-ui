@@ -763,12 +763,12 @@
     "vault.reward.unavailable": "Пробная загрузка сейчас недоступна.",
     "vault.reward.tooBig": "Этот торрент слишком большой для пробной загрузки.",
     "vault.plan.trial": {
-        "one": "{{.GB}} ГБ в Vault — {{.Count}} день бесплатно",
-        "few": "{{.GB}} ГБ в Vault — {{.Count}} дня бесплатно",
-        "many": "{{.GB}} ГБ в Vault — {{.Count}} дней бесплатно",
-        "other": "{{.GB}} ГБ в Vault — {{.Count}} дня бесплатно"
+        "one": "{{.GB}} ГБ в Vault — {{.Count}} день бесплатно",
+        "few": "{{.GB}} ГБ в Vault — {{.Count}} дня бесплатно",
+        "many": "{{.GB}} ГБ в Vault — {{.Count}} дней бесплатно",
+        "other": "{{.GB}} ГБ в Vault — {{.Count}} дня бесплатно"
     },
-    "vault.plan.price": "{{.GB}} ГБ в Vault — ${{.Amount}} в месяц",
+    "vault.plan.price": "{{.GB}} ГБ в Vault — ${{.Amount}} в месяц",
     "vault.plan.need": "Для загрузки в Vault (наше облачное хранилище) нужна подписка.",
     "vault.plan.needMore": "Для дальнейшей загрузки в Vault (наше облачное хранилище) нужна подписка.",
     "vault.plan.compare": "Сравнить тарифы",

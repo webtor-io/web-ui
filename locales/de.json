@@ -739,10 +739,10 @@
     "vault.reward.unavailable": "Der Testdownload ist gerade nicht verfügbar.",
     "vault.reward.tooBig": "Dieser Torrent ist zu groß für den Testdownload.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB im Vault — {{.Count}} Tag gratis",
-        "other": "{{.GB}} GB im Vault — {{.Count}} Tage gratis"
+        "one": "{{.GB}} GB im Vault — {{.Count}} Tag gratis",
+        "other": "{{.GB}} GB im Vault — {{.Count}} Tage gratis"
     },
-    "vault.plan.price": "{{.GB}} GB im Vault — ${{.Amount}} pro Monat",
+    "vault.plan.price": "{{.GB}} GB im Vault — ${{.Amount}} pro Monat",
     "vault.plan.need": "Um Torrents in den Vault (unseren Cloud-Speicher) zu laden, brauchst du ein Abo.",
     "vault.plan.needMore": "Um weitere Torrents in den Vault (unseren Cloud-Speicher) zu laden, brauchst du ein Abo.",
     "vault.plan.compare": "Pläne vergleichen",
@@ -2589,7 +2589,7 @@
     "email.transfer_timeout.heading": "Wir konnten deine Ressource {{.Name}} nicht innerhalb von {{.Timeout}} in den Vault übertragen.",
     "email.transfer_timeout.no_seeders": "Es gab keine Seeder, von denen die Daten heruntergeladen werden konnten.",
     "email.transfer_timeout.points_returned": "Alle deine Vault-Punkte wurden zurückerstattet.",
-    "email.transfer_timeout.rewardReturned": "Dein Test-Download ist wieder verfügbar: Du kannst einen anderen Torrent auswählen.",
+    "email.transfer_timeout.rewardReturned": "Dein Testdownload ist wieder verfügbar: Du kannst einen anderen Torrent auswählen.",
     "email.transfer_timeout.try_again": "Bitte versuche es mit einem anderen Torrent oder später erneut.",
     "email.expired.subject": "Deine Ressource {{.Name}} ist abgelaufen",
     "email.expired.heading": "Deine Ressource {{.Name}} ist abgelaufen.",

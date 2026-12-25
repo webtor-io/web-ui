@@ -698,7 +698,7 @@
     },
     "vault.supporting": "Opgeslagen in Vault",
     "vault.keepAvailable": "Opslaan in Vault",
-    "vault.startInBackground": "Op de achtergrond ophalen en bericht sturen",
+    "vault.startInBackground": "Op de achtergrond ophalen en mij mailen",
     "vault.error": "Helaas kon je toezegging niet worden opgeslagen door een fout:",
     "vault.ok": "Ok",
     "vault.hasPoints": "Je hebt genoeg Vault Points om dit in de Vault op te slaan.",
@@ -739,10 +739,10 @@
     "vault.reward.unavailable": "De proefdownload is nu niet beschikbaar.",
     "vault.reward.tooBig": "Deze torrent is te groot voor de proefdownload.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB in Vault — {{.Count}} dag gratis",
-        "other": "{{.GB}} GB in Vault — {{.Count}} dagen gratis"
+        "one": "{{.GB}} GB in Vault — {{.Count}} dag gratis",
+        "other": "{{.GB}} GB in Vault — {{.Count}} dagen gratis"
     },
-    "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} per maand",
+    "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} per maand",
     "vault.plan.need": "Om torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
     "vault.plan.needMore": "Om meer torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
     "vault.plan.compare": "Plannen vergelijken",

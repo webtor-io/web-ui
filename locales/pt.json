@@ -740,11 +740,11 @@
     "vault.reward.unavailable": "O download de teste não está disponível agora.",
     "vault.reward.tooBig": "Este torrent é grande demais para o download de teste.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB no Vault — {{.Count}} dia grátis",
-        "many": "{{.GB}} GB no Vault — {{.Count}} dias grátis",
-        "other": "{{.GB}} GB no Vault — {{.Count}} dias grátis"
+        "one": "{{.GB}} GB no Vault — {{.Count}} dia grátis",
+        "many": "{{.GB}} GB no Vault — {{.Count}} dias grátis",
+        "other": "{{.GB}} GB no Vault — {{.Count}} dias grátis"
     },
-    "vault.plan.price": "{{.GB}} GB no Vault — ${{.Amount}} por mês",
+    "vault.plan.price": "{{.GB}} GB no Vault — ${{.Amount}} por mês",
     "vault.plan.need": "Para baixar no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
     "vault.plan.needMore": "Para baixar mais torrents no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
     "vault.plan.compare": "Comparar planos",

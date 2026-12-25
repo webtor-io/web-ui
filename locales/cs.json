@@ -763,12 +763,12 @@
     "vault.reward.unavailable": "Zkušební stažení teď není dostupné.",
     "vault.reward.tooBig": "Tento torrent je na zkušební stažení příliš velký.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB ve Vaultu — {{.Count}} den zdarma",
-        "few": "{{.GB}} GB ve Vaultu — {{.Count}} dny zdarma",
-        "many": "{{.GB}} GB ve Vaultu — {{.Count}} dne zdarma",
-        "other": "{{.GB}} GB ve Vaultu — {{.Count}} dní zdarma"
+        "one": "{{.GB}} GB ve Vaultu — {{.Count}} den zdarma",
+        "few": "{{.GB}} GB ve Vaultu — {{.Count}} dny zdarma",
+        "many": "{{.GB}} GB ve Vaultu — {{.Count}} dne zdarma",
+        "other": "{{.GB}} GB ve Vaultu — {{.Count}} dní zdarma"
     },
-    "vault.plan.price": "{{.GB}} GB ve Vaultu — ${{.Amount}} měsíčně",
+    "vault.plan.price": "{{.GB}} GB ve Vaultu — ${{.Amount}} měsíčně",
     "vault.plan.need": "Ke stahování do Vaultu (našeho cloudového úložiště) potřebuješ předplatné.",
     "vault.plan.needMore": "Ke stahování dalších torrentů do Vaultu (našeho cloudového úložiště) potřebuješ předplatné.",
     "vault.plan.compare": "Porovnat tarify",

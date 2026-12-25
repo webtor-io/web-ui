@@ -739,11 +739,11 @@
     "vault.reward.unavailable": "La descarga de prueba no está disponible ahora mismo.",
     "vault.reward.tooBig": "Este torrent es demasiado grande para la descarga de prueba.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB en Vault — {{.Count}} día gratis",
-        "many": "{{.GB}} GB en Vault — {{.Count}} días gratis",
-        "other": "{{.GB}} GB en Vault — {{.Count}} días gratis"
+        "one": "{{.GB}} GB en Vault — {{.Count}} día gratis",
+        "many": "{{.GB}} GB en Vault — {{.Count}} días gratis",
+        "other": "{{.GB}} GB en Vault — {{.Count}} días gratis"
     },
-    "vault.plan.price": "{{.GB}} GB en Vault — ${{.Amount}} al mes",
+    "vault.plan.price": "{{.GB}} GB en Vault — ${{.Amount}} al mes",
     "vault.plan.need": "Para descargar en Vault (nuestro almacenamiento en la nube) necesitas una suscripción.",
     "vault.plan.needMore": "Para descargar más torrents en Vault (nuestro almacenamiento en la nube) necesitas una suscripción.",
     "vault.plan.compare": "Comparar planes",

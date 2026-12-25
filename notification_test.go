@@ -319,9 +319,9 @@ func TestRewardEndingLetters(t *testing.T) {
 		hasNot []string
 	}{
 		{"free", now.Add(30 * time.Hour), "", free, true,
-			[]string{trial + "50\u00a0GB in Vault — 7\u00a0days\u00a0free</a>", same}, []string{"/donate", "/vault?"}},
+			[]string{trial + "50\u00a0GB in Vault\u00a0— 7\u00a0days\u00a0free</a>", same}, []string{"/donate", "/vault?"}},
 		{"had the plan's trial", now.Add(30 * time.Hour), "", account(0, true, 0), true,
-			[]string{donate + "50\u00a0GB in Vault — $5\u00a0a\u00a0month</a>", same}, []string{"/trial", "free", "/vault?"}},
+			[]string{donate + "50\u00a0GB in Vault\u00a0— $5\u00a0a\u00a0month</a>", same}, []string{"/trial", "free", "/vault?"}},
 		{"the letter goes to another address", now.Add(30 * time.Hour), `UPDATE "user" SET notification_email = 'other@example.com' WHERE user_id = ?`, free, true,
 			[]string{trial}, []string{same}},
 		{"nothing to sell", now.Add(30 * time.Hour), "", rewardEndDeps{claims: free.claims}, true, nil, []string{"/trial", "/donate", "/vault?", same}},

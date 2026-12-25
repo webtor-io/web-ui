@@ -903,11 +903,11 @@
     "vault.reward.unavailable": "The trial download isn't available right now.",
     "vault.reward.tooBig": "This torrent is too large for a trial download.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB in Vault — {{.Count}} day free",
-        "other": "{{.GB}} GB in Vault — {{.Count}} days free"
+        "one": "{{.GB}} GB in Vault — {{.Count}} day free",
+        "other": "{{.GB}} GB in Vault — {{.Count}} days free"
     },
-    "@vault.plan.trial": "Button that starts the paid plan's free trial: what the plan gives, then for how long at no charge. {{.GB}} is the plan's Vault, {{.Count}} the trial's days. U+00A0 inside \"{{.GB}} GB\" and everywhere after the dash",
-    "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} a month",
+    "@vault.plan.trial": "Button that starts the paid plan's free trial: what the plan gives, then for how long at no charge. {{.GB}} is the plan's Vault, {{.Count}} the trial's days. U+00A0 inside \"{{.GB}} GB\", before the dash and between the words after it",
+    "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} a month",
     "@vault.plan.price": "The same button for somebody who already had that trial: the plan's Vault and its price a month in USD, nothing free",
     "@vault.plan.need": "Beside a button that does not work, above the plan button",
     "vault.plan.need": "You need a subscription to fetch torrents to Vault (our cloud storage).",

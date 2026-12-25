@@ -352,7 +352,7 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 					says("the main button", in, `<button type="submit" class="btn btn-soft-cyan"`+retry+`[^>]*>(.*?)</button>`, h.T(lang, "action.noPeers.retry"))
 				default:
 					quiet = 1
-					says("the main button", in, `class="btn btn-soft-cyan"[^>]*><span>(.*?)</span>\s*<svg`, h.T(lang, "vault.startInBackground"))
+					says("the main button", in, `class="btn btn-soft-cyan"[^>]*><span>(.*?)&nbsp;<svg`, h.T(lang, "vault.startInBackground"))
 				}
 				if c.act == off {
 					disabled = 1

@@ -727,9 +727,9 @@
     "vault.reward.unavailable": "试用下载目前不可用。",
     "vault.reward.tooBig": "此种子太大，无法使用试用下载。",
     "vault.plan.trial": {
-        "other": "Vault {{.GB}} GB — 免费 {{.Count}} 天"
+        "other": "Vault {{.GB}} GB — 免费 {{.Count}} 天"
     },
-    "vault.plan.price": "Vault {{.GB}} GB — 每月 ${{.Amount}}",
+    "vault.plan.price": "Vault {{.GB}} GB — 每月 ${{.Amount}}",
     "vault.plan.need": "下载到 Vault（我们的云存储）需要订阅。",
     "vault.plan.needMore": "继续下载到 Vault（我们的云存储）需要订阅。",
     "vault.plan.compare": "比较套餐",

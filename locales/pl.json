@@ -763,12 +763,12 @@
     "vault.reward.unavailable": "Pobieranie próbne jest teraz niedostępne.",
     "vault.reward.tooBig": "Ten torrent jest za duży na pobieranie próbne.",
     "vault.plan.trial": {
-        "one": "{{.GB}} GB w Vault — {{.Count}} dzień za darmo",
-        "few": "{{.GB}} GB w Vault — {{.Count}} dni za darmo",
-        "many": "{{.GB}} GB w Vault — {{.Count}} dni za darmo",
-        "other": "{{.GB}} GB w Vault — {{.Count}} dnia za darmo"
+        "one": "{{.GB}} GB w Vault — {{.Count}} dzień za darmo",
+        "few": "{{.GB}} GB w Vault — {{.Count}} dni za darmo",
+        "many": "{{.GB}} GB w Vault — {{.Count}} dni za darmo",
+        "other": "{{.GB}} GB w Vault — {{.Count}} dnia za darmo"
     },
-    "vault.plan.price": "{{.GB}} GB w Vault — ${{.Amount}} miesięcznie",
+    "vault.plan.price": "{{.GB}} GB w Vault — ${{.Amount}} miesięcznie",
     "vault.plan.need": "Aby pobierać do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
     "vault.plan.needMore": "Aby pobierać kolejne torrenty do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
     "vault.plan.compare": "Porównaj plany",
@@ -776,7 +776,7 @@
     "vault.plan.takes": "Zajmie {{.Size}} GB",
     "vault.plan.free": "wolne {{.Free}} z {{.Total}} GB",
     "vault.plan.keeps": "Przechowujemy, dopóki subskrypcja jest aktywna.",
-    "vault.plan.freeze": "Możesz go usunąć, gdy minie {{.Period}}: miejsce się zwolni.",
+    "vault.plan.freeze": "Możesz go usunąć po {{.Period}}, miejsce się zwolni.",
     "vault.plan.short": "Za mało miejsca: torrent zajmie {{.Size}} GB, a w Vault wolne jest {{.Free}} z {{.Total}} GB.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Usuń coś z Vault</a> albo wybierz większy plan: mieści {{.GB}} GB.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Usuń coś z Vault</a>, aby zwolnić miejsce.",

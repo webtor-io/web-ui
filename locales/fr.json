@@ -698,7 +698,7 @@
     },
     "vault.supporting": "Enregistré dans Vault",
     "vault.keepAvailable": "Enregistrer dans Vault",
-    "vault.startInBackground": "Télécharger en arrière-plan et me prévenir",
+    "vault.startInBackground": "Télécharger en arrière‑plan et me prévenir",
     "vault.error": "Malheureusement, votre engagement n'a pas pu être enregistré suite à une erreur :",
     "vault.ok": "Ok",
     "vault.hasPoints": "Vous avez assez de Vault Points pour stocker ceci dans Vault.",
@@ -740,11 +740,11 @@
     "vault.reward.unavailable": "Le téléchargement d'essai n'est pas disponible pour le moment.",
     "vault.reward.tooBig": "Ce torrent est trop volumineux pour le téléchargement d'essai.",
     "vault.plan.trial": {
-        "one": "{{.GB}} Go dans Vault — {{.Count}} jour gratuit",
-        "many": "{{.GB}} Go dans Vault — {{.Count}} jours gratuits",
-        "other": "{{.GB}} Go dans Vault — {{.Count}} jours gratuits"
+        "one": "{{.GB}} Go dans Vault — {{.Count}} jour gratuit",
+        "many": "{{.GB}} Go dans Vault — {{.Count}} jours gratuits",
+        "other": "{{.GB}} Go dans Vault — {{.Count}} jours gratuits"
     },
-    "vault.plan.price": "{{.GB}} Go dans Vault — ${{.Amount}} par mois",
+    "vault.plan.price": "{{.GB}} Go dans Vault — ${{.Amount}} par mois",
     "vault.plan.need": "Pour télécharger dans Vault (notre stockage cloud), il vous faut un abonnement.",
     "vault.plan.needMore": "Pour télécharger d'autres torrents dans Vault (notre stockage cloud), il vous faut un abonnement.",
     "vault.plan.compare": "Comparer les plans",

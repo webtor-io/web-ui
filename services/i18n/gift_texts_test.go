@@ -110,7 +110,8 @@ func isGiftText(k string) bool {
 
 // The texts about a trial copy and the button of the plan that keeps it name no
 // plan, and only the plan's own trial says "free". The second half of the button,
-// the term with "free" or the price with its period, does not break.
+// the term with "free" or the price with its period, does not break, and the
+// dash does not start a line.
 func TestTrialWords(t *testing.T) {
 	about := regexp.MustCompile(`^(vault\.plan\.|vault\.reward\.|email\.rewardEnding\.|action\.noPeers\.wait\.|(vault\.startInBackground|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
 	free := regexp.MustCompile(`(?i)бесплатн`)
@@ -132,6 +133,9 @@ func TestTrialWords(t *testing.T) {
 			tails := tail.FindAllString(v, -1)
 			if len(tails) == 0 {
 				t.Errorf("%s %s: no second half: %q", lang, k, v)
+			}
+			if strings.Contains(v, " — ") {
+				t.Errorf("%s %s: the dash may start a line: %q", lang, k, v)
 			}
 			for _, s := range tails {
 				if strings.Contains(strings.TrimPrefix(s, "— "), " ") {

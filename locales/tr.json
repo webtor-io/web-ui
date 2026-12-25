@@ -739,10 +739,10 @@
     "vault.reward.unavailable": "Deneme indirmesi şu anda kullanılamıyor.",
     "vault.reward.tooBig": "Bu torrent deneme indirmesi için çok büyük.",
     "vault.plan.trial": {
-        "one": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz",
-        "other": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz"
+        "one": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz",
+        "other": "Vault'ta {{.GB}} GB — {{.Count}} gün ücretsiz"
     },
-    "vault.plan.price": "Vault'ta {{.GB}} GB — ayda ${{.Amount}}",
+    "vault.plan.price": "Vault'ta {{.GB}} GB — ayda ${{.Amount}}",
     "vault.plan.need": "Vault'a (bulut depolama alanımıza) indirmek için abonelik gerekir.",
     "vault.plan.needMore": "Vault'a (bulut depolama alanımıza) başka torrentler indirmek için abonelik gerekir.",
     "vault.plan.compare": "Planları karşılaştır",

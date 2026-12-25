@@ -470,7 +470,7 @@ func TestVaultWindowFrame(t *testing.T) {
 }
 
 const (
-	windowAct = `<button type="button" class="btn btn-soft-cyan" disabled><span>Загрузить в фоне и оповестить</span>`
+	windowAct = `<button type="button" class="btn btn-soft-cyan" disabled><span>Загрузить в фоне и оповестить&nbsp;<svg `
 	planFill  = `<a class="btn btn-soft-cyan btn-glint offer-card-plan" href="`
 	planLine  = `<a class="btn btn-soft-cyan btn-glint btn-line offer-card-plan" href="`
 	planEvent = `data-umami-event="donate-vault" data-umami-event-surface="vault-window" data-umami-event-target="`
@@ -482,7 +482,7 @@ const (
 func TestVaultModalSaysWhy(t *testing.T) {
 	const (
 		trialURL = `/ru/trial?from=vault-window"`
-		trial    = "250" + nb + "ГБ в Vault — 7" + nb + "дней" + nb + "бесплатно"
+		trial    = "250" + nb + "ГБ в Vault" + nb + "— 7" + nb + "дней" + nb + "бесплатно"
 		need     = "Для загрузки в Vault (наше облачное хранилище) нужна подписка."
 		more     = "Для дальнейшей загрузки в Vault (наше облачное хранилище) нужна подписка."
 		lead     = "Загрузим торрент в наше облачное хранилище и пришлём письмо. Файлы будут открываться сразу, даже если сиды пропадут. Пробная загрузка — до 20" + nb + "ГБ, хранится 7" + nb + "дней."
@@ -495,12 +495,12 @@ func TestVaultModalSaysWhy(t *testing.T) {
 			// in the block that carries the impression.
 			"</div>\n    " + modalScript + "\n    " + `<form class="offer-card-act"`,
 			`data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit"`,
-			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal"><span>Загрузить в фоне и оповестить</span>`},
+			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal"><span>Загрузить в фоне и оповестить&nbsp;<svg `},
 			[]string{" disabled", planFill, need, freezeNote, "Карта не нужна", "трекера"}},
 		"try, private": {[]string{lead, `name="reward"`, "При сохранении весь торрент"}, nil},
 		"too big":      {[]string{"Пробная загрузка — до 20" + nb + "ГБ, а в этом торренте 34" + nb + "ГБ. " + need, planFill + trialURL, trial}, nil},
 		"used":         {[]string{more, planFill + trialURL, trial}, []string{need}},
-		"used, had the trial": {[]string{more, planFill + `/ru/donate"`, "250" + nb + "ГБ в Vault — $5" + nb + "в" + nb + "месяц", planEvent + `donate"`},
+		"used, had the trial": {[]string{more, planFill + `/ru/donate"`, "250" + nb + "ГБ в Vault" + nb + "— $5" + nb + "в" + nb + "месяц", planEvent + `donate"`},
 			[]string{"/trial", "бесплатно"}},
 		"plan":            {[]string{need, planFill + `/ru/donate"`, ">Оформить подписку</a>"}, []string{"/trial", "250"}},
 		"own, on its way": {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
@@ -537,7 +537,7 @@ func TestVaultModalForAMember(t *testing.T) {
 		larger = "озьмите тариф побольше: на нём помещается 1000" + nb + "ГБ."
 		keeps  = "Хранится, пока действует подписка."
 		freeze = "Убрать можно через 24" + nb + "ч, место освободится."
-		start  = `<span>Загрузить в фоне и оповестить</span>`
+		start  = `<span>Загрузить в фоне и оповестить&nbsp;<svg `
 		stored = `class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">Сохранить в Vault</button>`
 	)
 	bar := func(used, takes string) string {
