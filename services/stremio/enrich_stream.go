@@ -206,10 +206,13 @@ func (s *EnrichStream) enrichStream(ctx context.Context, stream *StreamItem, con
 	return stream, nil
 }
 
+// maxContentID is the longest title id a resolve token carries, in bytes.
+const maxContentID = 128
+
 // generateRedirectURL builds the /stremio/resolve URL. The JWT carries
 // only the minimum needed to identify the file at click time: the
-// torrent's infohash and the file index inside it. /resolve resolves the
-// idx to a full path against rest-api lazily.
+// torrent's infohash, the file index inside it and the title it was listed
+// for. /resolve resolves the idx to a full path against rest-api lazily.
 func (s *EnrichStream) generateRedirectURL(stream *StreamItem, contentID string) string {
 	// Stremio persists the selected stream (URL included) across app
 	// sessions and probes it on resume and before binge-playing the next
@@ -234,6 +237,11 @@ func (s *EnrichStream) generateRedirectURL(stream *StreamItem, contentID string)
 		// inside the torrent, not just "the biggest video".
 		clms["s"] = season
 		clms["e"] = episode
+	}
+	// The title the stream was listed for: a trial is of a title, whatever
+	// torrent it plays from. An id too long to be one is left out.
+	if contentID != "" && len(contentID) <= maxContentID {
+		clms["cid"] = contentID
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, clms)
 	tokenString, _ := token.SignedString([]byte(s.secret))
