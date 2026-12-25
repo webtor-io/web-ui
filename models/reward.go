@@ -80,3 +80,13 @@ func GetKindRewards(ctx context.Context, db pg.DBI, userID uuid.UUID, emailNorm 
 		Select()
 	return rs, errors.Wrap(err, "failed to get rewards of a kind")
 }
+
+// MoveReward puts the reward on another content while it was started after
+// since; false when it was not, or is gone. Of two moves at once the last stays.
+func MoveReward(ctx context.Context, db pg.DBI, rewardID uuid.UUID, contentID string, since time.Time) (bool, error) {
+	res, err := db.ExecContext(ctx, `UPDATE public.reward SET content_id = ? WHERE reward_id = ? AND started_at > ?`, contentID, rewardID, since)
+	if err != nil {
+		return false, errors.Wrap(err, "failed to move reward")
+	}
+	return res.RowsAffected() > 0, nil
+}

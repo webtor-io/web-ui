@@ -42,7 +42,7 @@ func without(flag string) []string {
 }
 
 // terms are what the claims of a free account say of the kind: vault up to 20
-// GB, film at 50 Mbit/s, both for 3 days.
+// GB, any other at 50 Mbit/s, for 3 days.
 func terms(kind Kind, resources uint32) *proto.Trial {
 	t := &proto.Trial{Kind: proto.TrialKind(kind), Resources: resources, Days: 3}
 	if kind == KindVault {
@@ -212,17 +212,17 @@ func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 		noVault bool
 		on, off string
 	}{
-		{name: "open", args: open, on: "vault, film"},
-		{name: "no flag", args: without("--rewards"), off: "vault: REWARDS; film: REWARDS"},
-		{name: "no vault", args: open, noVault: true, on: "film", off: "vault: no Vault"},
-		{name: "no window", args: without("--grace-rules-enabled"), on: "vault", off: "film: GRACE_RULES_ENABLED"},
-		{name: "no catalog", args: open, noOffer: true, off: "vault: " + catalog + "; film: " + catalog},
-		{name: "no database", args: open, noDB: true, off: "vault: no database; film: no database"},
-		{name: "no claims", args: open[:2], off: "vault: no claims provider; film: no claims provider"},
-		{name: "one account", args: append([]string{"--override-user-email", "x@example.com"}, open...), off: "vault: " + shared + "; film: " + shared},
+		{name: "open", args: open, on: "vault, film, stremio"},
+		{name: "no flag", args: without("--rewards"), off: "vault: REWARDS; film: REWARDS; stremio: REWARDS"},
+		{name: "no vault", args: open, noVault: true, on: "film, stremio", off: "vault: no Vault"},
+		{name: "no window", args: without("--grace-rules-enabled"), on: "vault, stremio", off: "film: GRACE_RULES_ENABLED"},
+		{name: "no catalog", args: open, noOffer: true, off: "vault: " + catalog + "; film: " + catalog + "; stremio: " + catalog},
+		{name: "no database", args: open, noDB: true, off: "vault: no database; film: no database; stremio: no database"},
+		{name: "no claims", args: open[:2], off: "vault: no claims provider; film: no claims provider; stremio: no claims provider"},
+		{name: "one account", args: append([]string{"--override-user-email", "x@example.com"}, open...), off: "vault: " + shared + "; film: " + shared + "; stremio: " + shared},
 		// Nothing there: no gap hides another.
 		{name: "nothing", args: []string{"--override-user-email", "x@example.com"}, noOffer: true, noDB: true, noVault: true,
-			off: "vault: " + all + ", no Vault; film: " + all + ", GRACE_RULES_ENABLED"},
+			off: "vault: " + all + ", no Vault; film: " + all + ", GRACE_RULES_ENABLED; stremio: " + all},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := &cs.PG{}
@@ -468,7 +468,6 @@ func TestStatusIsAboutThisContent(t *testing.T) {
 	add(t, db, u, u.Email, models.Reward{Kind: KindStremio, ContentID: &title, EndsAt: in(time.Hour)})
 	add(t, db, banned, banned.Email, models.Reward{Kind: KindFilm, EndsAt: in(-time.Hour)})
 	d := claimstest.Free(terms(KindFilm, 1), terms(KindStremio, 1))
-	s.open[KindStremio] = true
 	for _, c := range []struct {
 		name  string
 		u     *auth.User
@@ -614,7 +613,6 @@ func TestStart(t *testing.T) {
 		t.Errorf("film: %+v, want 3 days from now at 50 on the file", got)
 	}
 	// A title alone leaves no torrent behind, not an empty one.
-	s.open[KindStremio] = true
 	if r, err := start(bg, s, db, u, claimstest.Free(terms(KindStremio, 1)), KindStremio, Ref{ContentID: "title"}); err != nil || r.ResourceID != nil || *r.ContentID != "title" {
 		t.Errorf("stremio: %+v, %v", r, err)
 	}
