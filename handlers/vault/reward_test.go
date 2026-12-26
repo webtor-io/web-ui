@@ -119,7 +119,9 @@ func newRewardEnv(t *testing.T) *rewardEnv {
 		u := c.Request.Context().Value(rewardUserKey{}).(rewardUser)
 		ctx := context.WithValue(c.Request.Context(), auth.UserContext{}, &models.User{UserID: u.id, Email: u.id.String() + "@example.com"})
 		ctx = context.WithValue(ctx, api.ClaimsContext{}, &api.Claims{})
-		ctx = context.WithValue(ctx, claims.Context{}, &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: u.tier}}})
+		d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3, MaxGb: new(uint32(20))})
+		d.Context.Tier.Id = u.tier
+		ctx = context.WithValue(ctx, claims.Context{}, d)
 		c.Request = c.Request.WithContext(nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: u.arm}))
 		web.SetUserSettings(c, &models.UserSettings{UserID: u.id})
 	}, web.OnboardingMiddleware(onboarding.New(pgCS, true, nil)))
@@ -177,7 +179,7 @@ func (e *rewardEnv) wantOne(t *testing.T, u rewardUser, id string) {
 	if n := e.count(t, `SELECT count(*) FROM vault.pledge WHERE user_id = ? AND resource_id = ? AND funded`, u.id, id); n != 1 {
 		t.Error("no funded pledge on the torrent")
 	}
-	if n := e.count(t, `SELECT count(*) FROM reward WHERE user_id = ? AND kind = 'vault' AND resource_id = ? AND ends_at IS NULL AND nx_bucket = 3`, u.id, id); n != 1 {
+	if n := e.count(t, `SELECT count(*) FROM reward WHERE user_id = ? AND kind = 1 AND resource_id = ? AND ends_at IS NULL AND nx_bucket = 3`, u.id, id); n != 1 {
 		t.Error("no reward on the torrent with the browser's bucket")
 	}
 }
@@ -234,7 +236,7 @@ func TestRewardPledgeOnACopyThatIsIn(t *testing.T) {
 	hook := logtest.NewGlobal()
 	defer hook.Reset()
 	u, id := e.user(t, nextstep.ArmTreatment), fmt.Sprintf("%040x", 0x4180)
-	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) VALUES (?0, 'vault', ?1, ?0::text, now() + interval '1 day')`, u.id, id)
+	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, ?1, ?0::text, 3, now() + interval '1 day')`, u.id, id)
 	if q := e.post(u, id, "&surface=modal"); q.Get("status") != "success" {
 		t.Errorf("%v, want success", q)
 	}
@@ -305,7 +307,7 @@ func TestRewardPledgeClicksAtOnce(t *testing.T) {
 func TestRewardPledgeRefused(t *testing.T) {
 	const (
 		unavailable = "vault.reward.unavailable"
-		spent       = `INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) VALUES (?0, 'vault', ?1, ?0::text, now() + interval '1 day')`
+		spent       = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, ?1, ?0::text, 3, now() + interval '1 day')`
 		row         = `INSERT INTO vault.resource (resource_id, required_vp, funded_vp, funded, vaulted, name) VALUES (?1, 1, ?2, ?2 = 1, ?2 = 1, 'n')`
 	)
 	e := newRewardEnv(t)

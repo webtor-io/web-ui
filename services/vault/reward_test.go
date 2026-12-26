@@ -19,7 +19,7 @@ import (
 func (e *uidsEnv) reward(t *testing.T, u *auth.User, hash string, endsAt *time.Time) {
 	t.Helper()
 	err := models.CreateReward(context.Background(), e.db, &models.Reward{
-		UserID: u.ID, Kind: string(reward.KindVault), ResourceID: &hash, EmailNorm: u.ID.String(), EndsAt: endsAt})
+		UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3, EndsAt: endsAt})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,50 +57,56 @@ func (e *uidsEnv) wantPledge(t *testing.T, when string, u *auth.User, hash strin
 }
 
 // The oldest pledges the total covers are funded, one that does not fit
-// skipped and the next tried; the free one is funded and takes nothing.
+// skipped and the next tried; the free ones are funded and take nothing.
 func TestPlanFunding(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	for _, c := range []struct {
 		amounts []float64
 		total   *float64
-		free    string
+		free    map[string]bool
 		want    []bool
 	}{
-		{[]float64{1, 1, 1}, nil, "", []bool{true, true, true}},
-		{[]float64{1, 1, 1}, f(2), "", []bool{true, true, false}},
-		{[]float64{2, 1}, f(1.5), "", []bool{false, true}},
-		{[]float64{1, 5, 1}, f(2), "", []bool{true, false, true}},
-		{[]float64{1, 5, 1}, f(2), "r2", []bool{true, true, true}},
-		{[]float64{5}, f(0), "r1", []bool{true}},
-		{[]float64{5}, f(0), "", []bool{false}},
+		{[]float64{1, 1, 1}, nil, nil, []bool{true, true, true}},
+		{[]float64{1, 1, 1}, f(2), nil, []bool{true, true, false}},
+		{[]float64{2, 1}, f(1.5), nil, []bool{false, true}},
+		{[]float64{1, 5, 1}, f(2), nil, []bool{true, false, true}},
+		{[]float64{1, 5, 1}, f(2), map[string]bool{"r2": true}, []bool{true, true, true}},
+		{[]float64{5}, f(0), map[string]bool{"r1": true}, []bool{true}},
+		{[]float64{5}, f(0), nil, []bool{false}},
+		{[]float64{5, 1, 5}, f(0), map[string]bool{"r1": true, "r3": true}, []bool{true, false, true}},
 	} {
 		var pledges []vaultModels.Pledge
 		for i, a := range c.amounts {
 			pledges = append(pledges, vaultModels.Pledge{ResourceID: []string{"r1", "r2", "r3"}[i], Amount: a})
 		}
 		if got := planFunding(pledges, c.total, c.free); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%v, free %q: %v, want %v", c.amounts, c.free, got, c.want)
+			t.Errorf("%v, free %v: %v, want %v", c.amounts, c.free, got, c.want)
 		}
 	}
 }
 
-// A reward funds its pledge from the start, before its copy is in, to its end.
+// A reward funds its pledge from the start, before its copy is in, to its end,
+// each its own.
 func TestRewardFunding(t *testing.T) {
 	now := time.Now()
-	id, ahead, past := publicHash, now.Add(time.Hour), now.Add(-time.Second)
+	id, other, ahead, past := publicHash, privateHash, now.Add(time.Hour), now.Add(-time.Second)
+	loading, running := models.Reward{ResourceID: &id}, models.Reward{ResourceID: &other, EndsAt: &ahead}
+	over := models.Reward{ResourceID: &id, EndsAt: &past}
 	for _, c := range []struct {
 		name string
-		r    *models.Reward
-		want string
+		rs   []models.Reward
+		want map[string]bool
 	}{
-		{"no reward", nil, ""},
-		{"the copy is on its way", &models.Reward{ResourceID: &id}, id},
-		{"running", &models.Reward{ResourceID: &id, EndsAt: &ahead}, id},
-		{"over", &models.Reward{ResourceID: &id, EndsAt: &past}, ""},
-		{"its torrent is banned", &models.Reward{EndsAt: &ahead}, ""},
+		{"no reward", nil, map[string]bool{}},
+		{"the copy is on its way", []models.Reward{loading}, map[string]bool{id: true}},
+		{"running", []models.Reward{running}, map[string]bool{other: true}},
+		{"over", []models.Reward{over}, map[string]bool{}},
+		{"its torrent is banned", []models.Reward{{EndsAt: &ahead}}, map[string]bool{}},
+		{"two", []models.Reward{loading, running}, map[string]bool{id: true, other: true}},
+		{"one of the two is over", []models.Reward{over, running}, map[string]bool{other: true}},
 	} {
-		if got := rewardFunding(c.r, now); got != c.want {
-			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		if got := rewardFunding(c.rs, now); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }
@@ -114,8 +120,7 @@ func TestActiveRewardPledgeStaysFundedAtZero(t *testing.T) {
 	e.pledge(t, u, privateHash)
 	e.pledge(t, u, publicHash)
 	e.reward(t, u, publicHash, nil)
-	if _, err := e.db.Exec(`INSERT INTO reward_kind (kind, days) VALUES ('another', 1);
-		INSERT INTO reward (user_id, kind, resource_id, email_norm) VALUES (?, 'another', ?, '')`, u.ID, privateHash); err != nil {
+	if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days) VALUES (?, 2, ?, '', 1)`, u.ID, privateHash); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,15 +153,17 @@ func TestRequireVPLeavesTheRewardOut(t *testing.T) {
 	}
 }
 
-// The points a page shows leave out the pledge the reward pays for, and that
-// pledge carries the reward, running or over.
+// The points a page shows leave out the pledges the rewards pay for, and each of
+// them carries its own reward, running or over.
 func TestStatsLeaveTheRewardOut(t *testing.T) {
 	e := newPassEnv(t)
 	e.s.freezePeriod = time.Hour
-	e.setTotal(t, e.u, 1)
-	e.pledge(t, e.u, publicHash)
-	e.reward(t, e.u, publicHash, nil)
-	e.answer(t, 1, false)
+	e.setTotal(t, e.u, 2)
+	for _, id := range []string{publicHash, privateHash} {
+		e.pledge(t, e.u, id)
+		e.reward(t, e.u, id, nil)
+	}
+	e.answer(t, 2, false)
 	check := func(when string, freeze time.Duration, frozen, funded, claimable, available float64) {
 		t.Helper()
 		e.s.freezePeriod = freeze
@@ -164,52 +171,64 @@ func TestStatsLeaveTheRewardOut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if st.Frozen != frozen || st.Funded != funded || st.FundedTorrents != funded || st.Claimable != claimable || *st.Available != available || st.LoadingCount != 1 {
+		if st.Frozen != frozen || st.Funded != funded || st.FundedTorrents != funded || st.Claimable != claimable || *st.Available != available || st.LoadingCount != 2 {
 			t.Errorf("%s: %+v, available %v", when, *st, *st.Available)
 		}
-		if len(ps) != 1 || ps[0].Reward == nil {
-			t.Errorf("%s: pledges %+v, want one with its reward", when, ps)
+		if len(ps) != 2 {
+			t.Errorf("%s: %d pledges, want 2", when, len(ps))
+		}
+		for _, p := range ps {
+			if p.Reward == nil || *p.Reward.ResourceID != p.Pledge.ResourceID {
+				t.Errorf("%s: the pledge on %s has reward %+v, want its own", when, p.Pledge.ResourceID, p.Reward)
+			}
 		}
 	}
-	check("running, frozen", time.Hour, 0, 0, 0, 1)
-	check("running", 0, 0, 0, 0, 1)
+	check("running, frozen", time.Hour, 0, 0, 0, 2)
+	check("running", 0, 0, 0, 0, 2)
 	e.endReward(t)
-	check("over, frozen", time.Hour, 1, 1, 0, 0)
-	check("over", 0, 0, 1, 1, 0)
+	check("over, frozen", time.Hour, 2, 2, 0, 0)
+	check("over", 0, 0, 2, 2, 0)
 
-	// Another pledge is no reward's.
-	if _, err := e.db.Exec(`UPDATE public.reward SET resource_id = ?`, privateHash); err != nil {
+	// A pledge without one of its own is no reward's.
+	if _, err := e.db.Exec(`DELETE FROM public.reward WHERE resource_id = ?`, publicHash); err != nil {
 		t.Fatal(err)
 	}
-	if _, ps, err := e.s.GetUserStats(context.Background(), e.u); err != nil || len(ps) != 1 || ps[0].Reward != nil {
-		t.Errorf("the reward of another torrent: %+v, %v", ps, err)
+	_, ps, err := e.s.GetUserStats(context.Background(), e.u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range ps {
+		if (p.Reward != nil) != (p.Pledge.ResourceID == privateHash) {
+			t.Errorf("one reward left: the pledge on %s has %+v", p.Pledge.ResourceID, p.Reward)
+		}
 	}
 }
 
-// What the points of a trial would do to the reward's pledge, asked while the
-// reward still runs.
+// What the points of a trial would do to the pledge on a free copy, asked while
+// the reward still runs.
 func TestRewardKeptByTrial(t *testing.T) {
 	e := newUIDsEnv(t)
 	u, other := e.user(t), e.user(t)
 	e.pledge(t, u, privateHash) // older than the reward's
 	e.pledge(t, u, publicHash)
 	e.reward(t, u, publicHash, nil)
-	e.pledge(t, other, publicHash)
-	check := func(when string, u *auth.User, points float64, want bool) {
+	e.reward(t, u, privateHash, nil)
+	check := func(when string, u *auth.User, id string, points float64, want bool) {
 		t.Helper()
-		if got, err := RewardKeptByTrial(context.Background(), e.db, u.ID, points); err != nil || got != want {
+		if got, err := RewardKeptByTrial(context.Background(), e.db, u.ID, id, points); err != nil || got != want {
 			t.Errorf("%s: %v, %v; want %v", when, got, err, want)
 		}
 	}
-	check("points for both", u, 2, true)
-	check("the older one takes the points", u, 1, false)
-	check("no reward", other, 2, false)
+	check("points for both", u, publicHash, 2, true)
+	check("the older one takes the points", u, publicHash, 1, false)
+	check("the older one", u, privateHash, 1, true)
+	check("somebody else's pledge", other, publicHash, 2, false)
 	if _, err := e.db.Exec(`UPDATE vault.pledge SET amount = 5 WHERE resource_id = ?`, privateHash); err != nil {
 		t.Fatal(err)
 	}
-	check("the older one does not fit and is skipped", u, 2, true)
+	check("the older one does not fit and is skipped", u, publicHash, 2, true)
 	if _, err := e.db.Exec(`DELETE FROM vault.pledge WHERE user_id = ? AND resource_id = ?`, u.ID, publicHash); err != nil {
 		t.Fatal(err)
 	}
-	check("the pledge is removed", u, 250, false)
+	check("the pledge is removed", u, publicHash, 250, false)
 }

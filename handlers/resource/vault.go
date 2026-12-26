@@ -163,7 +163,7 @@ func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.
 	if surface != "" {
 		f.RewardSurface = reward.SurfaceOf(surface)
 	}
-	st, err := s.rewards.Status(ctx, u, d, reward.KindVault)
+	st, err := s.rewards.Status(ctx, u, d, reward.KindVault, reward.Ref{ResourceID: f.ResourceID})
 	if err != nil {
 		log.WithError(err).Warn("failed to read the vault reward")
 	}

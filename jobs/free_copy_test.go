@@ -3,11 +3,11 @@ package j
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/gin-contrib/multitemplate"
 	uuid "github.com/satori/go.uuid"
@@ -34,31 +34,21 @@ const copyID = "0123456789abcdef0123456789abcdef01234567"
 
 var errRead = errors.New("read failed")
 
-// fakeRewards answers with st, a visitor without an account with none, as
-// reward.Service does. fail names the read that fails.
+// fakeRewards answers with st, whoever asks about the Vault reward on copyID.
 type fakeRewards struct {
-	st      reward.Status
-	offered bool
-	fail    string
+	st   reward.Status
+	fail bool
 }
 
-func (s *fakeRewards) Status(_ context.Context, u *auth.User, _ *claims.Data, kind reward.Kind) (*reward.Status, error) {
-	if s.fail == "Status" {
+func (s *fakeRewards) Status(_ context.Context, _ *auth.User, _ *claims.Data, kind reward.Kind, ref reward.Ref) (*reward.Status, error) {
+	if s.fail {
 		return nil, errRead
 	}
+	if want := (reward.Ref{ResourceID: copyID}); kind != reward.KindVault || ref != want {
+		return nil, fmt.Errorf("asked for %s on %v", kind, ref)
+	}
 	st := s.st
-	st.Kind = kind
-	if !u.HasAuth() {
-		st.State = reward.StateNone
-	}
 	return &st, nil
-}
-
-func (s *fakeRewards) Offered(context.Context, reward.Kind) (bool, error) {
-	if s.fail == "Offered" {
-		return false, errRead
-	}
-	return s.offered, nil
 }
 
 // fakeVault is a Vault with one resource, nil for one it does not know; vp is
@@ -97,35 +87,20 @@ func (s *fakeVault) GetRequiredVP(context.Context, *api.Claims, string) (float64
 	return s.vp, s.read("GetRequiredVP")
 }
 
-func started(id string, endsIn time.Duration) *models.Reward {
-	r := &models.Reward{ResourceID: &id}
-	if endsIn != 0 {
-		at := time.Now().Add(endsIn)
-		r.EndsAt = &at
-	}
-	return r
-}
-
 // What the no-seeders card is given: the free copy that can be taken here, the
 // one on its way or in for this torrent, else nothing. The Vault is not read
-// for an account that has neither. Offered is a guest's question: an account
-// with nothing to take is not offered a second copy.
+// for a viewer who has neither.
 func TestFreeCopyReads(t *testing.T) {
 	account, guest := &auth.User{ID: uuid.NewV4()}, &auth.User{}
 	available := reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}
-	status := func(s reward.State, id string) fakeRewards {
-		return fakeRewards{st: reward.Status{State: s, Days: 3, MaxGB: 20, Reward: started(id, 0)}}
+	id := copyID
+	taken := func(s reward.State) fakeRewards {
+		return fakeRewards{st: reward.Status{State: s, Days: 3, MaxGB: 20, Reward: &models.Reward{ResourceID: &id}}}
 	}
 	row := func(vp float64, funded, vaulted bool) *vaultModels.Resource {
 		return &vaultModels.Resource{ResourceID: copyID, RequiredVP: vp, Funded: funded, Vaulted: vaulted}
 	}
-	const other = "fedcba9876543210fedcba9876543210fedcba98"
 	none, noRow, byRow := []string(nil), []string{"GetResource", "GetRequiredVP"}, []string{"GetResource", "GetPledge"}
-	taken := func(s reward.State, id string) fakeRewards {
-		r := status(s, id)
-		r.offered = true
-		return r
-	}
 	mine := &vaultModels.Pledge{}
 	for _, c := range []struct {
 		name    string
@@ -136,14 +111,13 @@ func TestFreeCopyReads(t *testing.T) {
 		reads   []string
 		warns   int
 	}{
-		{"nothing for this account", account, fakeRewards{st: reward.Status{State: reward.StateNone}, offered: true}, fakeVault{vp: 1}, "", none, 0},
-		{"over, here", account, taken(reward.StateEnded, copyID), fakeVault{res: row(1, true, true), pledge: mine}, "", none, 0},
-		{"on its way for another torrent", account, taken(reward.StatePending, other), fakeVault{vp: 1}, "", []string{"GetResource"}, 0},
-		{"in, for another torrent", account, taken(reward.StateActive, other), fakeVault{res: row(1, true, true), pledge: mine}, "", byRow, 0},
-		{"on its way", account, taken(reward.StatePending, copyID), fakeVault{res: row(1, true, false), pledge: mine}, reward.StatePending, byRow, 0},
-		{"in", account, taken(reward.StateActive, copyID), fakeVault{res: row(1, true, true), pledge: mine}, reward.StateActive, byRow, 0},
-		{"in, its pledge removed", account, taken(reward.StateActive, copyID), fakeVault{res: row(1, false, true)}, "", byRow, 0},
-		{"in, its pledge and the copy gone", account, taken(reward.StateActive, copyID), fakeVault{}, "", []string{"GetResource"}, 0},
+		{"nothing for this account", account, fakeRewards{st: reward.Status{State: reward.StateNone}}, fakeVault{vp: 1}, "", none, 0},
+		{"over, here", account, taken(reward.StateUsed), fakeVault{res: row(1, true, true), pledge: mine}, "", none, 0},
+		{"taken for another torrent", account, fakeRewards{st: reward.Status{State: reward.StateUsed}}, fakeVault{vp: 1}, "", none, 0},
+		{"on its way", account, taken(reward.StatePending), fakeVault{res: row(1, true, false), pledge: mine}, reward.StatePending, byRow, 0},
+		{"in", account, taken(reward.StateActive), fakeVault{res: row(1, true, true), pledge: mine}, reward.StateActive, byRow, 0},
+		{"in, its pledge removed", account, taken(reward.StateActive), fakeVault{res: row(1, false, true)}, "", byRow, 0},
+		{"in, its pledge and the copy gone", account, taken(reward.StateActive), fakeVault{}, "", []string{"GetResource"}, 0},
 
 		{"1 GiB", account, fakeRewards{st: available}, fakeVault{vp: 1}, reward.StateAvailable, noRow, 0},
 		{"the largest", account, fakeRewards{st: available}, fakeVault{vp: 20}, reward.StateAvailable, noRow, 0},
@@ -153,12 +127,11 @@ func TestFreeCopyReads(t *testing.T) {
 		{"a finished copy", account, fakeRewards{st: available}, fakeVault{res: row(1, true, true)}, "", byRow, 0},
 		{"somebody else's transfer", account, fakeRewards{st: available}, fakeVault{res: row(1, true, false)}, reward.StateAvailable, byRow, 0},
 
-		{"a guest", guest, fakeRewards{st: available, offered: true}, fakeVault{vp: 1}, reward.StateAvailable, noRow, 0},
-		{"a guest, somebody's transfer", guest, fakeRewards{st: available, offered: true}, fakeVault{res: row(1, true, false)}, reward.StateAvailable, []string{"GetResource"}, 0},
-		{"a guest, not offered", guest, fakeRewards{st: available}, fakeVault{vp: 1}, "", none, 0},
+		{"a guest", guest, fakeRewards{st: available}, fakeVault{vp: 1}, reward.StateAvailable, noRow, 0},
+		{"a guest, somebody's transfer", guest, fakeRewards{st: available}, fakeVault{res: row(1, true, false)}, reward.StateAvailable, []string{"GetResource"}, 0},
+		{"a guest, not offered", guest, fakeRewards{st: reward.Status{State: reward.StateNone}}, fakeVault{vp: 1}, "", none, 0},
 
-		{"Status fails", account, fakeRewards{fail: "Status"}, fakeVault{vp: 1}, "", none, 1},
-		{"Offered fails", guest, fakeRewards{fail: "Offered"}, fakeVault{vp: 1}, "", none, 1},
+		{"Status fails", account, fakeRewards{fail: true}, fakeVault{vp: 1}, "", none, 1},
 		{"GetResource fails", account, fakeRewards{st: available}, fakeVault{vp: 1, fail: "GetResource"}, "", []string{"GetResource"}, 1},
 		{"GetPledge fails", account, fakeRewards{st: available}, fakeVault{res: row(1, true, false), fail: "GetPledge"}, "", byRow, 1},
 		{"GetRequiredVP fails", account, fakeRewards{st: available}, fakeVault{vp: 1, fail: "GetRequiredVP"}, "", noRow, 1},
@@ -242,7 +215,7 @@ func TestPlanCopyReads(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			hook := test.NewGlobal()
 			defer hook.Reset()
-			s := &Jobs{rewards: &fakeRewards{fail: "Status"}, vault: &c.vault}
+			s := &Jobs{rewards: &fakeRewards{fail: true}, vault: &c.vault}
 			st := s.freeCopy(&web.Context{Arm: nextstep.ArmTreatment, User: c.u, Claims: onTier(2, "silver")}, c.id)(context.Background())
 			if st == nil {
 				st = &reward.Status{}
@@ -325,7 +298,7 @@ func TestActionGivesTheCopyToItsOwnStartOnly(t *testing.T) {
 		q:       job.NewQueues(st),
 		tb:      template.NewManager[*web.Context](multitemplate.NewRenderer()).MustRegisterViews("action/**/*"),
 		i18n:    i18n.New(os.DirFS(locales)),
-		rewards: &fakeRewards{offered: true, st: reward.Status{Days: 3, MaxGB: 20}},
+		rewards: &fakeRewards{st: reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}},
 		vault:   &fakeVault{vp: 1},
 		warmup:  scripts.WarmupSettings{VaultTryDays: 7},
 	}

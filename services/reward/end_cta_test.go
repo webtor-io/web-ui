@@ -27,7 +27,7 @@ func TestRewardEnd(t *testing.T) {
 	answer := func(tier uint32, hadTrial bool) *claims.Data {
 		return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: tier}, HadTrial: hadTrial}}
 	}
-	end := func(d *claims.Data) reward.EndCTA { return h.RewardEnd(d, reward.KindVault, offer.FromRewardEndVault) }
+	end := func(d *claims.Data) reward.EndCTA { return h.RewardEnd(d, "vault", offer.FromRewardEndVault) }
 	// A past trial means something on a free answer only.
 	for _, c := range []struct {
 		name   string
@@ -39,7 +39,7 @@ func TestRewardEnd(t *testing.T) {
 		{"paid, had a trial", answer(2, true), false},
 		{"no claims", nil, false},
 	} {
-		if got, want := end(c.d), (reward.EndCTA{Kind: reward.KindVault, From: offer.FromRewardEndVault, Former: c.former}); got != want {
+		if got, want := end(c.d), (reward.EndCTA{Kind: "vault", From: offer.FromRewardEndVault, Former: c.former}); got != want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, want)
 		}
 	}
@@ -94,7 +94,7 @@ func TestRewardEndCTARendersInEveryLocale(t *testing.T) {
 		}
 		for _, former := range []bool{false, true} {
 			for _, link := range []bool{false, true} {
-				e := reward.EndCTA{Kind: reward.KindVault, From: offer.FromRewardEndVault, Former: former, LinkPatreon: link}
+				e := reward.EndCTA{Kind: "vault", From: offer.FromRewardEndVault, Former: former, LinkPatreon: link}
 				for _, o := range []*offer.Offer{nil, noTrial} {
 					if out := strings.TrimSpace(render(lang, e, o)); out != "" {
 						t.Errorf("%s %+v on %+v: %q, want nothing", lang, e, o, out)

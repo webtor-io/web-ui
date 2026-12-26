@@ -18,6 +18,14 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 )
 
+// Free is the answer for a free account whose tier may try trials.
+func Free(trials ...*proto.Trial) *claims.Data {
+	return &claims.Data{
+		Context: &proto.Context{Tier: &proto.Tier{Id: 0, Name: "free"}},
+		Claims:  &proto.Claims{Trials: trials},
+	}
+}
+
 // Fake answers every request with what the function given to Set returns.
 type Fake struct {
 	proto.UnimplementedClaimsProviderServer

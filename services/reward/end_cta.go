@@ -6,7 +6,7 @@ import "github.com/webtor-io/web-ui/services/claims"
 // end_cta.html): the promo plan's trial, or /donate for an account that had
 // its trial.
 type EndCTA struct {
-	Kind Kind
+	Kind string // the kind's name, for the events
 	// From is the surface, one of offer.FromRewardEnd*.
 	From string
 	// Former: free, and the trial is spent, so nothing on the button is free.
@@ -26,6 +26,6 @@ type Helper struct{ s *Service }
 func NewHelper(s *Service) *Helper { return &Helper{s: s} }
 
 // RewardEnd: {{ template "reward/end-cta" (withContext $ (rewardEnd $.Claims "vault" "reward-end-vault")) }}
-func (h *Helper) RewardEnd(d *claims.Data, kind Kind, from string) EndCTA {
+func (h *Helper) RewardEnd(d *claims.Data, kind, from string) EndCTA {
 	return EndCTA{Kind: kind, From: from, Former: !claims.Paid(d) && claims.HadTrial(d), LinkPatreon: h.s.linkPatreon}
 }

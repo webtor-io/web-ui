@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,6 +132,101 @@ func TestOnboardingMarksGiveUpOnALock(t *testing.T) {
 // sign-up and tier change is. It gives up the same way.
 func TestRewardGivesUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 88, `LOCK TABLE "user" IN ROW EXCLUSIVE MODE`)
+}
+
+// Migration 89 alters reward, which every page with a free copy on it reads. It
+// gives up on a reader the same way.
+func TestRewardTermsGiveUpOnALock(t *testing.T) {
+	giveUpOnALock(t, 89, "SELECT 1 FROM reward LIMIT 1")
+}
+
+// Migration 89 moves the days of the kind onto the rewards started on it, turns
+// the kind into its number and lets an account have more than one. Its down puts
+// the kind back, by name and switched off,
+// and refuses, everything as it was, while somebody has two.
+func TestRewardKeepsItsDays(t *testing.T) {
+	db := pgtest.Empty(t)
+	col := migrations.NewCollection()
+	PopulateTorrentSizeBytes(col, nil)
+	PopulateUserTiers(col, nil)
+	if err := col.DiscoverSQLMigrations("."); err != nil {
+		t.Fatal(err)
+	}
+	run := func(a ...string) {
+		t.Helper()
+		if _, _, err := col.Run(db, a...); err != nil {
+			t.Fatalf("%v: %v", a, err)
+		}
+	}
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(when, q, want string) {
+		t.Helper()
+		var got string
+		if _, err := db.QueryOne(pg.Scan(&got), `SELECT coalesce(string_agg(r, ' ' ORDER BY r), '') FROM (`+q+`) x(r)`); err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", when, got, want)
+		}
+	}
+	const (
+		kinds  = `SELECT kind || ':' || enabled || ':' || days || ':' || coalesce(max_gb::text, '-') FROM reward_kind`
+		first  = `INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) SELECT user_id, 'vault', 'r1', email, '2027-01-02T03:04:05Z' FROM "user"`
+		second = `INSERT INTO reward (user_id, kind, resource_id, email_norm%s) SELECT user_id, 1, 'r2', email%s FROM "user"`
+	)
+	run("init")
+	run("up", "88")
+	exec(`UPDATE reward_kind SET days = 4 WHERE kind = 'vault'`)
+	exec(`INSERT INTO "user" (email) VALUES ('a@example.com')`)
+	exec(first)
+
+	run("up", "89")
+	const rows = `SELECT resource_id || ':' || kind || ':' || days || ':' || coalesce(rate::text, '-') || ':' || coalesce(content_id, '-') || ':' || coalesce(extract(epoch FROM ends_at)::int::text, '-') FROM reward`
+	const kept = "r1:1:4:-:-:1798859045"
+	want("up", rows, kept)
+	want("up", `SELECT 'there' WHERE to_regclass('public.reward_kind') IS NOT NULL`, "")
+	for _, q := range []string{
+		fmt.Sprintf(second, "", ""), // no days
+		fmt.Sprintf(second, ", days", ", 0"),
+		fmt.Sprintf(second, ", days, rate", ", 1, 0"),
+		`INSERT INTO reward (user_id, kind, resource_id, email_norm, days) SELECT user_id, 0, 'r2', email, 1 FROM "user"`,
+	} {
+		if _, err := db.Exec(q); err == nil {
+			t.Errorf("written: %s", q)
+		}
+	}
+	exec(fmt.Sprintf(second, ", days, rate, content_id", ", 2, 40, 'c'"))
+
+	if _, _, err := col.Run(db, "down"); err == nil {
+		t.Fatal("down went through with two rewards of a kind on one account")
+	}
+	if v, err := col.Version(db); err != nil || v != 89 {
+		t.Errorf("version after the refused down: %d, %v; want 89", v, err)
+	}
+	want("down refused", rows, kept+" r2:1:2:40:c:-")
+
+	exec(`DELETE FROM reward WHERE resource_id = 'r2'`)
+	run("down")
+	want("down", kinds, "vault:false:4:-")
+	want("down", `SELECT resource_id || ':' || kind || ':' || extract(epoch FROM ends_at)::int FROM reward`, "r1:vault:1798859045")
+	for _, q := range []string{
+		`INSERT INTO reward (user_id, kind, resource_id, email_norm) SELECT user_id, 'vault', 'r2', email FROM "user"`,
+		`WITH u AS (INSERT INTO "user" (email) VALUES ('b@example.com') RETURNING user_id)
+			INSERT INTO reward (user_id, kind, email_norm) SELECT user_id, 'vault', 'a@example.com' FROM u`,
+		`WITH u AS (INSERT INTO "user" (email) VALUES ('c@example.com') RETURNING user_id)
+			INSERT INTO reward (user_id, kind, email_norm) SELECT user_id, 'none', 'c@example.com' FROM u`,
+	} {
+		if _, err := db.Exec(q); err == nil {
+			t.Errorf("after down, written: %s", q)
+		}
+	}
+	run("up", "89")
+	want("up again", rows, kept)
 }
 
 // Migration 84 types the stored localized rows from tmdb.info and drops the

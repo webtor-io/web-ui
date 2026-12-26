@@ -22,6 +22,7 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/reward"
 )
@@ -71,7 +72,9 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 	t.Helper()
 	gc, _ := gin.CreateTestContext(httptest.NewRecorder())
 	req := httptest.NewRequest(http.MethodGet, "/"+id+"?pledge-form=true"+query, nil)
-	ctx := context.WithValue(req.Context(), claims.Context{}, &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: tier}}})
+	d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3, MaxGb: new(uint32(20))})
+	d.Context.Tier.Id = tier
+	ctx := context.WithValue(req.Context(), claims.Context{}, d)
 	gc.Request = req.WithContext(nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: arm}))
 	f, err := e.h.prepareVaultPledgeAddForm(gc, &GetArgs{ID: id, User: &auth.User{ID: u, Email: u.String() + "@example.com"}}, false)
 	if err != nil {
@@ -81,7 +84,7 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 }
 
 const (
-	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, ends_at) VALUES (?0, 'vault', ?1, ?0::text, ?2)`
+	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, ?1, ?0::text, 3, ?2)`
 	noPeers    = "&surface=no-peers"
 	refused    = "vault.reward.unavailable"
 )
@@ -148,7 +151,7 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 		{name: "spent", query: noPeers, set: spent, refused: refused, surface: "no-peers"},
 		{name: "spent, no surface", set: spent, surface: "modal"},
 		{name: "over here", query: noPeers, set: func(u uuid.UUID, id string) { e.exec(takeReward, u, id, time.Now().Add(-time.Hour)) },
-			state: reward.StateEnded, surface: "no-peers"},
+			state: reward.StateUsed, surface: "no-peers"},
 		// The pledge removed while the days run: nothing is kept until their end.
 		{name: "removed here", query: noPeers, set: removed, refused: refused, surface: "no-peers"},
 		{name: "removed here, no surface", set: removed, surface: "modal"},
@@ -164,8 +167,11 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 		{name: "on a plan", query: noPeers, tier: 2, surface: "no-peers"},
 		// Last: the read fails from here on, and the form is the ordinary one.
 		{name: "not read", set: func(uuid.UUID, string) {
-			e.exec(`ALTER TABLE reward_kind RENAME TO reward_kind_gone`)
-			e.h.rewards = openRewards(t, e.pg) // the old one keeps the kinds for a minute
+			gone := pgtest.CS(t, e.pg.Get()) // the reward service's own pool
+			if err := gone.Get().Close(); err != nil {
+				t.Fatal(err)
+			}
+			e.h.rewards = openRewards(t, gone)
 		}, surface: "modal"},
 		{name: "not read, promised", query: noPeers, refused: refused, surface: "no-peers"},
 	} {
@@ -258,13 +264,13 @@ func TestVaultModalSaysTheRewardState(t *testing.T) {
 	}
 	const trying = "Vault is already trying to fetch this torrent."
 	paid := []string{"will be saved in the Vault soon", "will be kept available"}
-	over := freeForm(at(reward.StateEnded, &ends))
+	over := freeForm(at(reward.StateUsed, &ends))
 	no, big := freeForm(nil), freeForm(nil)
 	no.RewardRefused, big.RewardRefused = refused, "vault.reward.tooBig"
 	checkModal(t, tpl, []modalCase{
 		{"pending", saved(at(reward.StatePending, nil)), []string{"Free copy · the days start once we have it"}, append(paid, "<time"), [2]string{trying, "Free copy"}},
 		{"active", saved(at(reward.StateActive, &ends)), []string{"Free copy · until " + date, modalScript}, append(paid, trying), [2]string{}},
-		{"ended, not defunded yet", saved(at(reward.StateEnded, &ends)), []string{"Free days ended " + date}, append(paid, trying), [2]string{}},
+		{"ended, not defunded yet", saved(at(reward.StateUsed, &ends)), []string{"Free days ended " + date}, append(paid, trying), [2]string{}},
 		{"ended", &GetData{VaultPledgeAddForm: over}, []string{"Free days ended " + date, modalScript, "/donate"}, []string{`name="reward"`},
 			[2]string{"Free days ended", "vault-upgrade-clicked"}},
 		{"refused", &GetData{VaultPledgeAddForm: no}, []string{"The free copy isn&#39;t available right now."}, []string{`name="reward"`},
@@ -280,7 +286,7 @@ func TestVaultRewardInEveryLocale(t *testing.T) {
 	for _, lang := range allLangs {
 		for _, f := range []*VaultPledgeAddForm{
 			freeForm(&reward.Status{State: reward.StateAvailable, Days: 3, MaxGB: 20}),
-			freeForm(&reward.Status{State: reward.StateEnded, Reward: &models.Reward{EndsAt: &ends}}),
+			freeForm(&reward.Status{State: reward.StateUsed, Reward: &models.Reward{EndsAt: &ends}}),
 			{Funded: true, Reward: &reward.Status{State: reward.StatePending, Reward: &models.Reward{}}},
 			{Funded: true, Reward: &reward.Status{State: reward.StateActive, Reward: &models.Reward{EndsAt: &ends}}},
 		} {

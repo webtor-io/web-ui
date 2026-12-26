@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -11,6 +10,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
+	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
@@ -19,7 +19,6 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/notification"
-	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -32,10 +31,11 @@ type reaperVault interface {
 }
 
 // reaperClaims answers what a user's claims grant right now: the Vault balance,
-// and whether the account is paid.
+// whether the account is paid, and whether it is free with a copy to try.
 type reaperClaims interface {
 	Points(user *auth.User) (*float64, error)
 	Paid(user *auth.User) (bool, error)
+	VaultTry(user *auth.User) (bool, error)
 }
 
 type claimsPoints struct {
@@ -57,6 +57,11 @@ func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 func (c *claimsPoints) Paid(user *auth.User) (bool, error) {
 	d, err := c.get(user)
 	return claims.Paid(d), err
+}
+
+func (c *claimsPoints) VaultTry(user *auth.User) (bool, error) {
+	d, err := c.get(user)
+	return !claims.Paid(d) && claims.TrialTerms(d, proto.TrialKind_TRIAL_KIND_VAULT) != nil, err
 }
 
 func (c *claimsPoints) get(user *auth.User) (*claims.Data, error) {
@@ -83,7 +88,6 @@ type reaperStore interface {
 	RepairFunding(ctx context.Context) ([]string, error)
 	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
 	GetVaultRewardsOf(ctx context.Context, resourceID string) ([]models.Reward, error)
-	VaultRewardEnabled(ctx context.Context) (bool, error)
 }
 
 // pgReaperStore wraps *pg.DB to implement reaperStore
@@ -117,13 +121,6 @@ func (s *pgReaperStore) GetResource(ctx context.Context, resourceID string) (*va
 
 func (s *pgReaperStore) GetVaultRewardsOf(ctx context.Context, resourceID string) ([]models.Reward, error) {
 	return models.GetVaultRewardsOf(ctx, s.db, []string{resourceID})
-}
-
-func (s *pgReaperStore) VaultRewardEnabled(ctx context.Context) (bool, error) {
-	ks, err := models.GetRewardKinds(ctx, s.db)
-	return slices.ContainsFunc(ks, func(k models.RewardKind) bool {
-		return k.Kind == string(reward.KindVault) && k.Enabled
-	}), err
 }
 
 type reaper struct {
@@ -502,20 +499,25 @@ func (r *reaper) rewardedWith(ctx context.Context, resourceID string) map[uuid.U
 	return rewarded
 }
 
-func (r *reaper) rewardOffered(ctx context.Context) bool {
-	on, err := r.store.VaultRewardEnabled(ctx)
-	if err != nil {
-		log.WithError(err).Warn("failed to read reward kinds for a letter")
-	}
-	return err == nil && on
-}
-
 func (r *reaper) free(u *models.User) bool {
-	paid, err := r.claims.Paid(&auth.User{ID: u.UserID, Email: u.Email, PatreonUserID: u.PatreonUserID})
+	paid, err := r.claims.Paid(letterUser(u))
 	if err != nil {
 		log.WithError(err).WithField("user_id", u.UserID).Warn("failed to get claims for a letter")
 	}
 	return err == nil && !paid
+}
+
+// vaultTry: the account can take a free copy again.
+func (r *reaper) vaultTry(u *models.User) bool {
+	try, err := r.claims.VaultTry(letterUser(u))
+	if err != nil {
+		log.WithError(err).WithField("user_id", u.UserID).Warn("failed to get claims for a letter")
+	}
+	return err == nil && try
+}
+
+func letterUser(u *models.User) *auth.User {
+	return &auth.User{ID: u.UserID, Email: u.Email, PatreonUserID: u.PatreonUserID}
 }
 
 func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout, rewarded bool) {
@@ -553,9 +555,11 @@ func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.P
 	// points. After a timeout it says the copy can be taken again, so that has
 	// to be true.
 	if isTransferTimeout {
-		rewarded = returned && r.rewardOffered(ctx)
+		rewarded = returned && r.vaultTry(pledge.User)
+	} else {
+		rewarded = rewarded && r.free(pledge.User)
 	}
-	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout, rewarded && r.free(pledge.User))
+	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout, rewarded)
 }
 
 func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout, reward bool) {

@@ -64,6 +64,19 @@ func TestLoadRewardEnd(t *testing.T) {
 	}
 	offered("over")
 
+	// An older one with nothing to offer does not hide it: one that still runs,
+	// and one that is over with no copy in the Vault.
+	if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days, started_at, ends_at)
+		SELECT user_id, kind, '` + privateHash + `', email_norm, days, started_at - interval '1 day', now() + interval '1 hour' FROM reward`); err != nil {
+		t.Fatal(err)
+	}
+	offered("beside one that runs")
+	e.endReward(t)
+	offered("beside one without a copy")
+	if _, err := e.db.Exec(`DELETE FROM reward WHERE resource_id = ?`, privateHash); err != nil {
+		t.Fatal(err)
+	}
+
 	for name, promo := range map[string]*offer.Offer{
 		"no catalog":           nil,
 		"no trial":             {Tier: "silver", HasVault: true, VaultPoints: 1},
@@ -80,7 +93,7 @@ func TestLoadRewardEnd(t *testing.T) {
 	for _, c := range []struct{ name, do, undo string }{
 		{"the days run", `UPDATE reward SET ends_at = now() + interval '1 hour'`, `UPDATE reward SET ends_at = now() - interval '1 hour'`},
 		{"the days have not started", `UPDATE reward SET ends_at = NULL`, `UPDATE reward SET ends_at = now() - interval '1 hour'`},
-		{"another kind", `INSERT INTO reward_kind (kind, days) VALUES ('another', 1); UPDATE reward SET kind = 'another'`, `UPDATE reward SET kind = 'vault'`},
+		{"another kind", `UPDATE reward SET kind = 2`, `UPDATE reward SET kind = 1`},
 		{"the plan's points are not enough", `UPDATE vault.pledge SET amount = 2`, `UPDATE vault.pledge SET amount = 1`},
 		{"an older pledge takes the points",
 			`INSERT INTO vault.pledge (user_id, resource_id, amount, funded, created_at) SELECT user_id, '` + privateHash + `', 1, false, now() - interval '1 year' FROM reward`,

@@ -16,10 +16,9 @@ import (
 	"github.com/webtor-io/web-ui/services/web"
 )
 
-// rewardReads are the reads of reward.Service a start makes.
+// rewardReads is what a start reads of reward.Service.
 type rewardReads interface {
-	Status(ctx context.Context, u *auth.User, d *claims.Data, kind reward.Kind) (*reward.Status, error)
-	Offered(ctx context.Context, kind reward.Kind) (bool, error)
+	Status(ctx context.Context, u *auth.User, d *claims.Data, kind reward.Kind, ref reward.Ref) (*reward.Status, error)
 }
 
 // vaultReads are the reads of vault.Vault a start makes.
@@ -46,22 +45,12 @@ func (s *Jobs) freeCopy(c *web.Context, resourceID string) func(context.Context)
 	}
 }
 
-// readReward is the account's Vault reward, nil when there is nothing to say of
-// it on the card, its over state included. A visitor without an account is
-// offered what a new one gets.
-func (s *Jobs) readReward(ctx context.Context, c *web.Context) (*reward.Status, error) {
-	st, err := s.rewards.Status(ctx, c.User, c.Claims, reward.KindVault)
+// readReward is the viewer's Vault reward on the torrent, nil when there is
+// nothing to say of it on the card, its over state included.
+func (s *Jobs) readReward(ctx context.Context, c *web.Context, resourceID string) (*reward.Status, error) {
+	st, err := s.rewards.Status(ctx, c.User, c.Claims, reward.KindVault, reward.Ref{ResourceID: resourceID})
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get reward status")
-	}
-	if !c.User.HasAuth() {
-		offered, err := s.rewards.Offered(ctx, reward.KindVault)
-		if err != nil {
-			return nil, errors.Wrap(err, "failed to get reward kind")
-		}
-		if offered {
-			st.State = reward.StateAvailable
-		}
 	}
 	switch st.State {
 	case reward.StateAvailable, reward.StatePending, reward.StateActive:
@@ -84,7 +73,7 @@ func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID stri
 	st := &reward.Status{State: reward.StateAvailable}
 	if !plan {
 		var err error
-		if st, err = s.readReward(ctx, c); st == nil {
+		if st, err = s.readReward(ctx, c, resourceID); st == nil {
 			return nil, err
 		}
 	}

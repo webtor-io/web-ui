@@ -2,6 +2,8 @@ package reward
 
 import (
 	"context"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,20 +20,52 @@ import (
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
 )
 
-const testResource = "4000000000000000000000000000000000000001"
+const (
+	testResource  = "4000000000000000000000000000000000000001"
+	otherResource = "4000000000000000000000000000000000000002"
+)
 
 // open are the flags of an instance where nothing closes the gate.
 var open = []string{"--rewards", "--claims-provider-host", "cp"}
 
+// terms are what the claims of a free account say of the kind: vault up to 20
+// GB, film at 50 Mbit/s, both for 3 days.
+func terms(kind Kind, resources uint32) *proto.Trial {
+	t := &proto.Trial{Kind: proto.TrialKind(kind), Resources: resources, Days: 3}
+	if kind == KindVault {
+		t.MaxGb = new(uint32(20))
+	} else {
+		t.Rate = new(uint64(50))
+	}
+	return t
+}
+
 var (
-	free = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0, Name: "free"}}}
-	paid = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 2, Name: "silver"}}}
+	free    = claimstest.Free(terms(KindVault, 1))
+	noTerms = claimstest.Free()
+	// A plan says none even if somebody gives its tier terms.
+	paid = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 2, Name: "silver"}}, Claims: free.Claims}
+	here = Ref{ResourceID: testResource}
 )
+
+// The stored kinds are the kinds of the terms, number by number and by name: a
+// kind added on one side only fails here.
+func TestKindsAreTheTermsKinds(t *testing.T) {
+	for n, name := range proto.TrialKind_name {
+		if n == 0 {
+			continue
+		}
+		if got := "TRIAL_KIND_" + strings.ToUpper(Kind(n).String()); got != name {
+			t.Errorf("kind %d is %s here and %s in the terms", n, got, name)
+		}
+	}
+}
 
 // withContext runs f with a cli context parsed from args, the runner's env
 // for these flags cleared.
@@ -102,10 +136,32 @@ func rewardsOf(t *testing.T, db *pg.DB, u *auth.User) []models.Reward {
 	return rs
 }
 
+// newOpen is a service nothing closes, film's surface included.
+func newOpen(t *testing.T, db *pg.DB) *Service {
+	t.Helper()
+	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
+	s.open[KindFilm] = true
+	return s
+}
+
+// add writes a reward of u's under the address.
+func add(t *testing.T, db *pg.DB, u *auth.User, email string, r models.Reward) {
+	t.Helper()
+	r.UserID, r.EmailNorm = u.ID, NormEmail(email)
+	if r.Days == 0 {
+		r.Days = 3
+	}
+	if err := models.CreateReward(context.Background(), db, &r); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func in(d time.Duration) *time.Time { return new(time.Now().Add(d)) }
+
 // start is Start as the pledge calls it, in a transaction of its own.
-func start(ctx context.Context, s *Service, db *pg.DB, u *auth.User, d *claims.Data, resourceID string) (r *models.Reward, err error) {
+func start(ctx context.Context, s *Service, db *pg.DB, u *auth.User, d *claims.Data, kind Kind, ref Ref) (r *models.Reward, err error) {
 	err = db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		r, err = s.Start(ctx, tx, u, d, KindVault, resourceID)
+		r, err = s.Start(ctx, tx, u, d, kind, ref)
 		return err
 	})
 	return r, err
@@ -148,7 +204,6 @@ func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 		noOffer bool
 		noDB    bool
 		noVault bool
-		sql     string
 		on, off string
 	}{
 		{name: "open", args: open, on: "vault"},
@@ -158,8 +213,6 @@ func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 		{name: "no database", args: open, noDB: true, off: "vault: no database"},
 		{name: "no claims", args: open[:1], off: "vault: no claims provider"},
 		{name: "one account", args: append([]string{"--override-user-email", "x@example.com"}, open...), off: "vault: " + shared},
-		{name: "disabled", args: open, sql: `UPDATE reward_kind SET enabled = false`, off: "vault: disabled in reward_kind"},
-		{name: "no row", args: open, sql: `DELETE FROM reward_kind`, off: "vault: no row in reward_kind"},
 		// Nothing there: no gap hides another.
 		{name: "nothing", args: []string{"--override-user-email", "x@example.com"}, noOffer: true, noDB: true, noVault: true,
 			off: "vault: REWARDS, " + catalog + ", no database, no claims provider, " + shared + ", no Vault"},
@@ -167,11 +220,7 @@ func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := &cs.PG{}
 			if !c.noDB {
-				db := pgtest.Start(t)
-				if c.sql != "" {
-					exec(t, db, c.sql)
-				}
-				p = pgtest.CS(t, db)
+				p = pgtest.CS(t, pgtest.Start(t))
 				p.Get() // the connection logs a line of its own on macOS
 			}
 			offers := promo(7)
@@ -192,63 +241,54 @@ func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 	}
 }
 
-// An unreadable table is a failure, not a kind that is off.
-func TestNewDoesNotCallAFailedReadOff(t *testing.T) {
-	db := pgtest.Start(t)
-	exec(t, db, `ALTER TABLE reward_kind RENAME TO gone`)
-	p := pgtest.CS(t, db)
-	p.Get()
-	hook := logtest.NewGlobal()
-	defer hook.Reset()
-	newService(t, open, p, promo(7), true)
-	es := hook.AllEntries()
-	if len(es) != 2 || es[0].Level != log.WarnLevel || es[0].Message != "rewards: failed to read reward_kind at start" ||
-		es[1].Message != "rewards" || es[1].Data["on"] != "vault" || es[1].Data["off"] != "" {
-		t.Errorf("log: %+v", es)
-	}
-}
-
 func TestStatus(t *testing.T) {
-	const own = "ab@gmail.com"
-	startedBy := func(ends string) string {
-		return `INSERT INTO reward (user_id, kind, ends_at, email_norm) SELECT user_id, 'vault', ` + ends + `, 'ab@gmail.com' FROM "user" WHERE email = 'ab@gmail.com'`
+	type want struct {
+		state   State
+		used    int
+		reward  bool
+		noTerms bool
 	}
+	on := func(id string, ends *time.Time) *models.Reward {
+		return &models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: ends}
+	}
+	none := want{state: StateNone}
 	for _, c := range []struct {
 		name    string
 		args    []string
 		offers  *offer.Service
 		noVault bool
-		anon    bool
+		guest   bool
 		claims  *claims.Data
-		sql     string
-		want    State
-		reward  bool
-		offered bool
+		own     *models.Reward
+		alias   *models.Reward // taken by another account with the same address
+		want    want
 	}{
-		{name: "free, all open", want: StateAvailable, offered: true},
-		{name: "anonymous", anon: true, want: StateNone, offered: true},
-		{name: "paid", claims: paid, want: StateNone, offered: true},
-		{name: "paid, its reward active", claims: paid, sql: startedBy(`now() + interval '1 hour'`), want: StateNone, offered: true},
-		{name: "no flag", args: open[1:], want: StateNone},
-		{name: "no vault", noVault: true, want: StateNone},
-		{name: "disabled", sql: `UPDATE reward_kind SET enabled = false`, want: StateNone},
-		{name: "no trial", offers: promo(0), want: StateNone},
-		{name: "catalog not loaded", offers: unloaded(7), want: StateNone},
-		{name: "a gmail alias took it", sql: `INSERT INTO reward (user_id, kind, email_norm) SELECT user_id, 'vault', 'ab@gmail.com' FROM "user" WHERE email = 'a.b+x@googlemail.com'`,
-			want: StateNone, offered: true},
-		{name: "pending", sql: startedBy(`NULL`), want: StatePending, reward: true, offered: true},
-		{name: "active", sql: startedBy(`now() + interval '1 hour'`), want: StateActive, reward: true, offered: true},
-		{name: "ended", sql: startedBy(`now() - interval '1 hour'`), want: StateEnded, reward: true, offered: true},
-		// What is started runs to its end, whatever closes the offer.
-		{name: "active, no flag", args: open[1:], offers: promo(0), sql: startedBy(`now() + interval '1 hour'`), want: StateActive, reward: true},
+		{name: "free", want: want{state: StateAvailable}},
+		{name: "a guest", guest: true, want: want{state: StateAvailable}},
+		{name: "on a plan", claims: paid, want: want{state: StateNone, noTerms: true}},
+		{name: "on a plan, its reward active", claims: paid, own: on(testResource, in(time.Hour)), want: want{state: StateNone, noTerms: true}},
+		{name: "no claims", claims: &claims.Data{}, want: want{state: StateNone, noTerms: true}},
+		{name: "no terms", claims: noTerms, want: want{state: StateNone, noTerms: true}},
+		{name: "a guest, no terms", guest: true, claims: noTerms, want: want{state: StateNone, noTerms: true}},
+		{name: "no flag", args: open[1:], want: none},
+		{name: "a guest, no flag", guest: true, args: open[1:], want: none},
+		{name: "no Vault", noVault: true, want: none},
+		{name: "no trial", offers: promo(0), want: none},
+		{name: "catalog not loaded", offers: unloaded(7), want: none},
+		{name: "its mailbox took it on another account, here", alias: on(testResource, in(time.Hour)), want: want{state: StateUsed, used: 1}},
+		{name: "running on another torrent", own: on(otherResource, in(time.Hour)), want: want{state: StateUsed, used: 1}},
+		{name: "pending", own: on(testResource, nil), want: want{state: StatePending, used: 1, reward: true}},
+		{name: "active", own: on(testResource, in(time.Hour)), want: want{state: StateActive, used: 1, reward: true}},
+		{name: "over", own: on(testResource, in(-time.Hour)), want: want{state: StateUsed, used: 1, reward: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			db := pgtest.Start(t)
-			ctx := context.Background()
-			u := addUser(t, db, own)
-			addUser(t, db, "a.b+x@googlemail.com")
-			if c.sql != "" {
-				exec(t, db, c.sql)
+			u, other := addUser(t, db, "a.b+x@googlemail.com"), addUser(t, db, "ab@gmail.com")
+			if c.own != nil {
+				add(t, db, u, u.Email, *c.own)
+			}
+			if c.alias != nil {
+				add(t, db, other, other.Email, *c.alias)
 			}
 			args, offers, d := c.args, c.offers, c.claims
 			if args == nil {
@@ -260,37 +300,157 @@ func TestStatus(t *testing.T) {
 			if d == nil {
 				d = free
 			}
-			if c.anon {
-				u, d = &auth.User{}, nil
+			if c.guest {
+				u = &auth.User{}
 			}
 			s := newService(t, args, pgtest.CS(t, db), offers, !c.noVault)
-			st, err := s.Status(ctx, u, d, KindVault)
+			st, err := s.Status(context.Background(), u, d, KindVault, here)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if st.Kind != KindVault || st.State != c.want || st.Days != 3 || st.MaxGB != 20 || (st.Reward != nil) != c.reward {
-				t.Errorf("status %+v, want %s with 3 days, 20 GB, reward %v", st, c.want, c.reward)
+			if st.Kind != KindVault || st.State != c.want.state || st.Used != c.want.used || (st.Reward != nil) != c.want.reward {
+				t.Errorf("status %+v, want %+v", st, c.want)
 			}
-			if ok, err := s.Offered(ctx, KindVault); err != nil || ok != c.offered {
-				t.Errorf("offered %v, %v; want %v", ok, err, c.offered)
+			if c.want.noTerms {
+				if st.Resources != 0 || st.Days != 0 || st.MaxGB != 0 {
+					t.Errorf("status %+v, want no terms", st)
+				}
+			} else if st.Resources != 1 || st.Days != 3 || st.MaxGB != 20 || st.Rate != 0 {
+				t.Errorf("status %+v, want one try of 3 days, 20 GB, no rate", st)
 			}
 		})
 	}
 }
 
-// An anonymous visitor has no rows to read, and an account on a plan has none
-// that matter: not even a broken table fails them.
+// What is started runs on what it was started on, whatever the terms say now
+// and whatever closes the offers.
+func TestStatusKeepsTheStartedTerms(t *testing.T) {
+	db := pgtest.Start(t)
+	p := pgtest.CS(t, db)
+	u := addUser(t, db, "a@example.com")
+	id, rate := testResource, uint64(40)
+	add(t, db, u, u.Email, models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: in(time.Hour), Days: 5, Rate: &rate})
+	for name, c := range map[string]struct {
+		args   []string
+		offers *offer.Service
+		d      *claims.Data
+	}{
+		"other terms":                 {open, promo(7), free},
+		"no terms":                    {open, promo(7), noTerms},
+		"no terms, no flag, no trial": {open[1:], promo(0), noTerms},
+		"no terms, no catalog at all": {open, nil, noTerms},
+	} {
+		s := newService(t, c.args, p, c.offers, true)
+		st, err := s.Status(context.Background(), u, c.d, KindVault, here)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.State != StateActive || st.Days != 5 || st.Rate != 40 || st.Reward == nil {
+			t.Errorf("%s: %+v, want active for 5 days at 40", name, st)
+		}
+	}
+}
+
+// Tries are counted by the account and its address, whoever took them, a kind
+// apart from another.
+func TestStatusCountsTries(t *testing.T) {
+	db := pgtest.Start(t)
+	s := newOpen(t, db)
+	twice := claimstest.Free(terms(KindVault, 2))
+	one, two := otherResource, "4000000000000000000000000000000000000003"
+	vault := func(id string) models.Reward {
+		return models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: in(-time.Hour)}
+	}
+	film := vault(one)
+	film.Kind = KindFilm
+	for n, c := range []struct {
+		name  string
+		own   []models.Reward
+		alias []models.Reward
+		state State
+		used  int
+	}{
+		{"none", nil, nil, StateAvailable, 0},
+		{"one", []models.Reward{vault(one)}, nil, StateAvailable, 1},
+		{"one of another kind", []models.Reward{vault(one), film}, nil, StateAvailable, 1},
+		{"two", []models.Reward{vault(one), vault(two)}, nil, StateUsed, 2},
+		{"one and an alias's", []models.Reward{vault(one)}, []models.Reward{vault(two)}, StateUsed, 2},
+	} {
+		name := string(rune('a' + n))
+		u, alias := addUser(t, db, name+"@example.com"), addUser(t, db, name+"+1@example.com")
+		for _, r := range c.own {
+			add(t, db, u, u.Email, r)
+		}
+		for _, r := range c.alias {
+			add(t, db, alias, alias.Email, r)
+		}
+		st, err := s.Status(context.Background(), u, twice, KindVault, here)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.State != c.state || st.Used != c.used || st.Resources != 2 || st.Reward != nil {
+			t.Errorf("%s: %+v, want %s, %d of 2 used", c.name, st, c.state, c.used)
+		}
+	}
+}
+
+// A try is on one content: another file of the torrent is not it, and a
+// question about nothing in particular finds nothing, a banned one, which is on
+// nothing any more, included.
+func TestStatusIsAboutThisContent(t *testing.T) {
+	db := pgtest.Start(t)
+	s := newOpen(t, db)
+	u, banned := addUser(t, db, "a@example.com"), addUser(t, db, "b@example.com")
+	id, file, title := testResource, "file", "title"
+	add(t, db, u, u.Email, models.Reward{Kind: KindFilm, ResourceID: &id, ContentID: &file, EndsAt: in(time.Hour)})
+	add(t, db, u, u.Email, models.Reward{Kind: KindStremio, ContentID: &title, EndsAt: in(time.Hour)})
+	add(t, db, banned, banned.Email, models.Reward{Kind: KindFilm, EndsAt: in(-time.Hour)})
+	d := claimstest.Free(terms(KindFilm, 1), terms(KindStremio, 1))
+	s.open[KindStremio] = true
+	for _, c := range []struct {
+		name  string
+		u     *auth.User
+		kind  Kind
+		ref   Ref
+		state State
+		found bool
+	}{
+		{"this file", u, KindFilm, Ref{id, file}, StateActive, true},
+		{"another file", u, KindFilm, Ref{id, "other"}, StateUsed, false},
+		{"the file of another torrent", u, KindFilm, Ref{otherResource, file}, StateUsed, false},
+		{"the torrent alone", u, KindFilm, Ref{ResourceID: id}, StateUsed, false},
+		{"nothing in particular", u, KindFilm, Ref{}, StateUsed, false},
+		{"nothing in particular, banned", banned, KindFilm, Ref{}, StateUsed, false},
+		{"the title", u, KindStremio, Ref{ContentID: title}, StateActive, true},
+		{"the title with a torrent", u, KindStremio, Ref{id, title}, StateUsed, false},
+	} {
+		st, err := s.Status(context.Background(), c.u, d, c.kind, c.ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.State != c.state || (st.Reward != nil) != c.found || st.Used != 1 {
+			t.Errorf("%s: %+v, want %s, found %v", c.name, st, c.state, c.found)
+		}
+	}
+}
+
+// A guest has no rows to read, and an account on a plan has none that matter:
+// not even a broken table fails them.
 func TestStatusReadsRewardsOfFreeAccountsOnly(t *testing.T) {
 	db := pgtest.Start(t)
 	exec(t, db, `ALTER TABLE reward RENAME TO gone`)
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
-	if st, err := s.Status(context.Background(), &auth.User{}, nil, KindVault); err != nil || st.State != StateNone || st.Days != 3 {
-		t.Errorf("anonymous: %+v, %v", st, err)
+	s := newOpen(t, db)
+	account := &auth.User{ID: uuid.NewV4()}
+	if st, err := s.Status(context.Background(), &auth.User{}, free, KindVault, here); err != nil || st.State != StateAvailable {
+		t.Errorf("a guest: %+v, %v", st, err)
 	}
-	if st, err := s.Status(context.Background(), &auth.User{ID: uuid.NewV4()}, paid, KindVault); err != nil || st.State != StateNone || st.Days != 3 {
+	if st, err := s.Status(context.Background(), account, paid, KindVault, here); err != nil || st.State != StateNone {
 		t.Errorf("paid: %+v, %v", st, err)
 	}
-	if _, err := s.Status(context.Background(), &auth.User{ID: uuid.NewV4()}, free, KindVault); err == nil {
+	if st, err := s.Status(context.Background(), account, nil, KindVault, here); err != nil || st.State != StateNone {
+		t.Errorf("no claims: %+v, %v", st, err)
+	}
+	if _, err := s.Status(context.Background(), account, free, KindVault, here); err == nil {
 		t.Error("an account whose rewards cannot be read must be an error, not none")
 	}
 }
@@ -298,86 +458,10 @@ func TestStatusReadsRewardsOfFreeAccountsOnly(t *testing.T) {
 // No database is a configuration, not a failure.
 func TestStatusWithoutADatabase(t *testing.T) {
 	s := newService(t, open, &cs.PG{}, promo(7), true)
-	if st, err := s.Status(context.Background(), &auth.User{ID: uuid.NewV4()}, free, KindVault); err != nil || st.State != StateNone {
-		t.Errorf("status: %+v, %v", st, err)
-	}
-	if ok, err := s.Offered(context.Background(), KindVault); ok || err != nil {
-		t.Errorf("offered: %v, %v", ok, err)
-	}
-}
-
-// The switch in reward_kind: a running process sees it when kindsTTL is over,
-// a start at once.
-func TestKindsAreReadOncePerMinute(t *testing.T) {
-	db := pgtest.Start(t)
-	u := addUser(t, db, "a@example.com")
-	p := pgtest.CS(t, db)
-	s := newService(t, open, p, promo(7), true)
-	ttl := kindsTTL
-	defer func() { kindsTTL = ttl }()
-	if ttl > time.Minute {
-		t.Errorf("the kinds are kept for %s, docs/rewards.md promises a minute", ttl)
-	}
-	kindsTTL = 50 * time.Millisecond
-	short := newService(t, open, p, promo(7), true)
-	state := func(s *Service) State {
-		t.Helper()
-		st, err := s.Status(context.Background(), u, free, KindVault)
-		if err != nil {
-			t.Fatal(err)
+	for name, u := range map[string]*auth.User{"account": {ID: uuid.NewV4()}, "guest": {}} {
+		if st, err := s.Status(context.Background(), u, free, KindVault, here); err != nil || st.State != StateNone {
+			t.Errorf("%s: %+v, %v", name, st, err)
 		}
-		return st.State
-	}
-	for _, s := range []*Service{s, short} {
-		if got := state(s); got != StateAvailable {
-			t.Fatalf("before: %s", got)
-		}
-	}
-	exec(t, db, `UPDATE reward_kind SET enabled = false`)
-	if got := state(s); got != StateAvailable {
-		t.Errorf("within the minute: %s, want the kinds read before", got)
-	}
-	if _, err := start(context.Background(), s, db, u, free, testResource); !errors.Is(err, ErrUnavailable) {
-		t.Errorf("a start within the minute: %v, want ErrUnavailable", err)
-	}
-	for deadline := time.Now().Add(5 * time.Second); state(short) != StateNone; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("a running service never read the kinds again")
-		}
-	}
-}
-
-// The read of the kinds is shared, so it outlives the visitor who caused it.
-func TestKindsAreReadForAVisitorWhoLeft(t *testing.T) {
-	s := newService(t, open, pgtest.CS(t, pgtest.Start(t)), promo(7), true)
-	s.cache.Drop("") // New has read them
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if ok, err := s.Offered(ctx, KindVault); !ok || err != nil {
-		t.Errorf("offered %v, %v", ok, err)
-	}
-}
-
-// The no-seeders card waits for a visitor's reads for 3 s (docs/warmup.md), and
-// the read of the kinds does not hear the visitor's deadline: its own is no longer.
-func TestKindsDoNotOutwaitTheCard(t *testing.T) {
-	db := pgtest.Start(t)
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
-	s.cache.Drop("") // New has read them
-	tx, err := db.Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tx.Close() }()
-	if _, err := tx.Exec(`LOCK TABLE reward_kind IN ACCESS EXCLUSIVE MODE`); err != nil {
-		t.Fatal(err)
-	}
-	begin := time.Now()
-	if _, err := s.Offered(context.Background(), KindVault); err == nil {
-		t.Error("the kinds were read from a locked table")
-	}
-	if d := time.Since(begin); d > 4*time.Second {
-		t.Errorf("waited %s for the kinds, want 3 s", d)
 	}
 }
 
@@ -394,7 +478,7 @@ func TestStatusSaysOnceThatThePromoPlanHasNoTrial(t *testing.T) {
 		s := newService(t, open, p, c.offers, true)
 		hook.Reset()
 		for range 3 {
-			if _, err := s.Status(context.Background(), u, free, KindVault); err != nil {
+			if _, err := s.Status(context.Background(), u, free, KindVault, here); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -412,9 +496,10 @@ func TestStatusSaysOnceThatThePromoPlanHasNoTrial(t *testing.T) {
 
 func TestStart(t *testing.T) {
 	db := pgtest.Start(t)
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
+	s := newOpen(t, db)
 	bg := context.Background()
 	bucket := func(v int) *int { return &v }
+	d := claimstest.Free(terms(KindVault, 1), terms(KindFilm, 1))
 	for _, c := range []struct {
 		email string
 		ctx   context.Context
@@ -425,7 +510,7 @@ func TestStart(t *testing.T) {
 		{"none@example.com", bg, nil},
 	} {
 		u := addUser(t, db, c.email)
-		r, err := start(c.ctx, s, db, u, free, testResource)
+		r, err := start(c.ctx, s, db, u, d, KindVault, here)
 		if err != nil {
 			t.Fatalf("%s: %v", c.email, err)
 		}
@@ -434,53 +519,77 @@ func TestStart(t *testing.T) {
 			t.Fatalf("%s: rows %+v, want the one started, %+v", c.email, rs, r)
 		}
 		got := rs[0]
-		if got.Kind != "vault" || got.ResourceID == nil || *got.ResourceID != testResource || got.EndsAt != nil ||
-			got.EmailNorm != NormEmail(c.email) || time.Since(got.StartedAt).Abs() > time.Minute {
+		if got.Kind != KindVault || got.ResourceID == nil || *got.ResourceID != testResource || got.ContentID != nil || got.EndsAt != nil ||
+			got.Days != 3 || got.Rate != nil || got.EmailNorm != NormEmail(c.email) || time.Since(got.StartedAt).Abs() > time.Minute {
 			t.Errorf("%s: %+v", c.email, got)
 		}
 		if (got.NxBucket == nil) != (c.want == nil) || c.want != nil && *got.NxBucket != *c.want {
 			t.Errorf("%s: bucket %v, want %v", c.email, got.NxBucket, c.want)
 		}
-		if st, err := s.Status(bg, u, free, KindVault); err != nil || st.State != StatePending {
+		if st, err := s.Status(bg, u, d, KindVault, here); err != nil || st.State != StatePending {
 			t.Errorf("%s: %+v, %v; want pending", c.email, st, err)
 		}
-		if _, err := start(bg, s, db, u, free, testResource); !errors.Is(err, ErrUnavailable) {
+		if _, err := start(bg, s, db, u, d, KindVault, here); !errors.Is(err, ErrUnavailable) {
 			t.Errorf("%s again: %v, want ErrUnavailable", c.email, err)
 		}
+	}
+
+	// Another kind is another try, and its days run from the start.
+	u := addUser(t, db, "film@example.com")
+	if _, err := start(bg, s, db, u, d, KindVault, here); err != nil {
+		t.Fatal(err)
+	}
+	r, err := start(bg, s, db, u, d, KindFilm, Ref{testResource, "file"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := rewardsOf(t, db, u)
+	if len(rs) != 2 || rs[1].RewardID != r.RewardID {
+		t.Fatalf("rows %+v, want the vault's and the film's", rs)
+	}
+	if got := rs[1]; got.EndsAt == nil || time.Until(*got.EndsAt)-72*time.Hour > time.Minute || time.Until(*got.EndsAt)-72*time.Hour < -time.Minute ||
+		*got.ResourceID != testResource || got.ContentID == nil || *got.ContentID != "file" || got.Days != 3 || got.Rate == nil || *got.Rate != 50 {
+		t.Errorf("film: %+v, want 3 days from now at 50 on the file", got)
+	}
+	// A title alone leaves no torrent behind, not an empty one.
+	s.open[KindStremio] = true
+	if r, err := start(bg, s, db, u, claimstest.Free(terms(KindStremio, 1)), KindStremio, Ref{ContentID: "title"}); err != nil || r.ResourceID != nil || *r.ContentID != "title" {
+		t.Errorf("stremio: %+v, %v", r, err)
 	}
 }
 
 func TestStartRefuses(t *testing.T) {
 	db := pgtest.Start(t)
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
+	s := newOpen(t, db)
 	ctx := context.Background()
 	for _, email := range []string{"ab@gmail.com", "a.b+1@example.com"} {
-		if _, err := start(ctx, s, db, addUser(t, db, email), free, testResource); err != nil {
+		if _, err := start(ctx, s, db, addUser(t, db, email), free, KindVault, here); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, c := range []struct {
-		name     string
-		u        *auth.User
-		d        *claims.Data
-		resource string
-		unavail  bool
+		name    string
+		u       *auth.User
+		d       *claims.Data
+		ref     Ref
+		unavail bool
 	}{
-		{"an address that took it", addUser(t, db, "a.b+1@gmail.com"), free, testResource, true},
-		{"an address that took it, not Gmail", addUser(t, db, "a.b+2@example.com"), free, testResource, true},
-		{"paid", addUser(t, db, "paid@example.com"), paid, testResource, true},
-		{"no claims", addUser(t, db, "nil@example.com"), nil, testResource, true},
-		{"no resource", addUser(t, db, "none@example.com"), free, "", false},
+		{"an address that took it", addUser(t, db, "a.b+1@gmail.com"), free, here, true},
+		{"an address that took it, not Gmail", addUser(t, db, "a.b+2@example.com"), free, here, true},
+		{"paid", addUser(t, db, "paid@example.com"), paid, here, true},
+		{"no claims", addUser(t, db, "nil@example.com"), nil, here, true},
+		{"no terms", addUser(t, db, "terms@example.com"), noTerms, here, true},
+		{"on nothing", addUser(t, db, "none@example.com"), free, Ref{}, false},
 	} {
-		if _, err := start(ctx, s, db, c.u, c.d, c.resource); err == nil || errors.Is(err, ErrUnavailable) != c.unavail {
+		if _, err := start(ctx, s, db, c.u, c.d, KindVault, c.ref); err == nil || errors.Is(err, ErrUnavailable) != c.unavail {
 			t.Errorf("%s: %v, want an error, unavailable %v", c.name, err, c.unavail)
 		}
 		if rs := rewardsOf(t, db, c.u); len(rs) != 0 {
 			t.Errorf("%s: rows %+v", c.name, rs)
 		}
 	}
-	if _, err := start(ctx, s, db, &auth.User{}, nil, testResource); !errors.Is(err, ErrUnavailable) {
-		t.Errorf("anonymous: %v, want ErrUnavailable", err)
+	if _, err := start(ctx, s, db, &auth.User{}, free, KindVault, here); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("a guest: %v, want ErrUnavailable", err)
 	}
 }
 
@@ -498,11 +607,13 @@ func TestStartStaysInTheTransaction(t *testing.T) {
 	ctx := context.Background()
 	boom := errors.New("boom")
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		if _, err := s.Start(ctx, tx, u, free, KindVault, testResource); err != nil {
+		if _, err := s.Start(ctx, tx, u, free, KindVault, here); err != nil {
 			return err
 		}
-		if _, err := s.Start(ctx, tx, u, free, KindVault, testResource); !errors.Is(err, ErrUnavailable) {
-			t.Errorf("the second: %v, want ErrUnavailable", err)
+		for name, ref := range map[string]Ref{"here": here, "elsewhere": {ResourceID: otherResource}} {
+			if _, err := s.Start(ctx, tx, u, free, KindVault, ref); !errors.Is(err, ErrUnavailable) {
+				t.Errorf("the second, %s: %v, want ErrUnavailable", name, err)
+			}
 		}
 		if _, err := tx.Exec(`SELECT 1`); err != nil {
 			t.Errorf("the second start broke the transaction: %v", err)
@@ -517,22 +628,27 @@ func TestStartStaysInTheTransaction(t *testing.T) {
 	}
 }
 
-// Two tabs at once: the second does not see the first one's row, waits for it
-// on the unique index and is refused like any later start.
-func TestStartIsOncePerAccountUnderARace(t *testing.T) {
+// Two accounts of one mailbox at once: the second waits for the first, sees its
+// row and is refused, and its transaction goes on.
+func TestStartIsOncePerMailboxUnderARace(t *testing.T) {
 	db := pgtest.Start(t)
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
-	u := addUser(t, db, "a@example.com")
+	s := newOpen(t, db)
+	one, two := addUser(t, db, "a+1@example.com"), addUser(t, db, "a+2@example.com")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	second := make(chan error, 1)
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		if _, err := s.Start(ctx, tx, u, free, KindVault, testResource); err != nil {
+		if _, err := s.Start(ctx, tx, one, free, KindVault, here); err != nil {
 			return err
 		}
 		go func() {
-			_, err := start(ctx, s, db, u, free, testResource)
-			second <- err
+			second <- db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+				if _, err := s.Start(ctx, tx, two, free, KindVault, here); !errors.Is(err, ErrUnavailable) {
+					return errors.Errorf("the second start: %v, want ErrUnavailable", err)
+				}
+				_, err := tx.Exec(`SELECT 1`)
+				return errors.Wrap(err, "after the refusal")
+			})
 		}()
 		for waiting := 0; waiting == 0; time.Sleep(5 * time.Millisecond) {
 			if _, err := db.QueryOneContext(ctx, pg.Scan(&waiting),
@@ -545,11 +661,45 @@ func TestStartIsOncePerAccountUnderARace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := <-second; !errors.Is(err, ErrUnavailable) {
-		t.Errorf("the second: %v, want ErrUnavailable", err)
+	if err := <-second; err != nil {
+		t.Error(err)
 	}
-	if rs := rewardsOf(t, db, u); len(rs) != 1 {
-		t.Errorf("rows %+v, want one", rs)
+	if a, b := rewardsOf(t, db, one), rewardsOf(t, db, two); len(a) != 1 || len(b) != 0 {
+		t.Errorf("rows %+v and %+v, want the first's one", a, b)
+	}
+}
+
+// Starts at once take as many tries as the terms give, and one content takes
+// one.
+func TestStartGivesAsManyAsTheTerms(t *testing.T) {
+	db := pgtest.Start(t)
+	s := newOpen(t, db)
+	twice := claimstest.Free(terms(KindVault, 2))
+	for name, c := range map[string]struct {
+		refs []Ref
+		want int
+	}{
+		"three torrents":     {[]Ref{here, {ResourceID: otherResource}, {ResourceID: "third"}}, 2},
+		"one torrent, twice": {[]Ref{here, here}, 1},
+	} {
+		u := addUser(t, db, name+"@example.com")
+		errs := make([]error, len(c.refs))
+		var wg sync.WaitGroup
+		for i, ref := range c.refs {
+			wg.Go(func() { _, errs[i] = start(context.Background(), s, db, u, twice, KindVault, ref) })
+		}
+		wg.Wait()
+		ok := 0
+		for _, err := range errs {
+			if err == nil {
+				ok++
+			} else if !errors.Is(err, ErrUnavailable) {
+				t.Errorf("%s: %v, want ErrUnavailable", name, err)
+			}
+		}
+		if rs := rewardsOf(t, db, u); ok != c.want || len(rs) != c.want {
+			t.Errorf("%s: %d started, rows %+v; want %d", name, ok, rs, c.want)
+		}
 	}
 }
 
@@ -559,7 +709,7 @@ func TestStateOf(t *testing.T) {
 	for _, c := range []struct {
 		ends *time.Time
 		want State
-	}{{nil, StatePending}, {at(time.Second), StateActive}, {at(0), StateEnded}, {at(-time.Second), StateEnded}} {
+	}{{nil, StatePending}, {at(time.Second), StateActive}, {at(0), StateUsed}, {at(-time.Second), StateUsed}} {
 		if got := StateOf(&models.Reward{EndsAt: c.ends}, now); got != c.want {
 			t.Errorf("ends %v: %q, want %q", c.ends, got, c.want)
 		}

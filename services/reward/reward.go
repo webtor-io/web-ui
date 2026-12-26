@@ -1,6 +1,7 @@
-// Package reward is a paid feature an account uses free for a few days, once:
-// whether it is offered here, what an account's reward is now, and its start.
-// See docs/rewards.md.
+// Package reward is a paid feature an account tries free for a few days, on one
+// content at a time: whether it is offered here, what an account's reward is
+// now, and its start. How many tries, of how many days and how large, are the
+// terms of the account's tier, from its claims. See docs/rewards.md.
 package reward
 
 import (
@@ -14,8 +15,8 @@ import (
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
+	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
-	"github.com/webtor-io/lazymap"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -24,54 +25,67 @@ import (
 	"github.com/webtor-io/web-ui/services/offer"
 )
 
-const (
-	flag = "rewards"
-	// kindsTimeout bounds one read of reward_kind. No longer than the
-	// no-seeders card waits (freeCopyTimeout, jobs/scripts/action.go): the
-	// read does not hear its visitor's deadline.
-	kindsTimeout = 3 * time.Second
-)
-
-// kindsTTL: how soon a page sees a change of reward_kind. A var for the test.
-var kindsTTL = time.Minute
+const flag = "rewards"
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f, cli.BoolFlag{
 		Name:   flag,
-		Usage:  "offer free accounts a paid feature for a few days, once",
+		Usage:  "offer free accounts a paid feature for a few days",
 		EnvVar: "REWARDS",
 	})
 }
 
-// Kind is a reward_kind row's key.
-type Kind string
+// Kind is what is tried: reward.kind, and by the same number the kind of the
+// terms in the claims.
+type Kind = models.RewardKind
 
-// KindVault keeps one torrent in the Vault.
-const KindVault Kind = "vault"
+const (
+	KindVault   = models.RewardVault
+	KindFilm    = models.RewardFilm
+	KindStremio = models.RewardStremio
+)
 
-// Kinds are the kinds this code knows. The table is read by these keys: a
-// kind without a row is named at start, not lost.
+// Kinds are the kinds this build offers. A kind joins with its surface.
 var Kinds = []Kind{KindVault}
 
-// State is what a reward of a kind is for an account now.
+// State is what a reward of a kind is for an account now, on a Ref.
 type State string
 
 const (
-	StateNone      State = "none"      // not offered: anonymous, paid, off here, or the address had one
-	StateAvailable State = "available" // can be started
-	StatePending   State = "pending"   // started, its days do not run yet
-	StateActive    State = "active"
-	StateEnded     State = "ended"
+	StateNone      State = "none"      // nothing to say: not offered here, or a paid plan
+	StateAvailable State = "available" // a try is left; for a guest, what a new account gets
+	StatePending   State = "pending"   // on this content; its days do not run yet
+	StateActive    State = "active"    // on this content
+	StateUsed      State = "used"      // this content's try is over, or no tries are left
 )
 
-// Status is an account's reward of a kind. Days and MaxGB are what the kind
-// gives, filled for an anonymous visitor too.
+// Ref is what a try is on. Vault: the torrent. Film: the torrent and the item.
+// Stremio: the title alone. The zero Ref asks about no content in particular.
+type Ref struct{ ResourceID, ContentID string }
+
+// has: r was taken for this content, both parts of it. The zero Ref has
+// nothing: a banned reward has neither part and would match it.
+func (f Ref) has(r *models.Reward) bool {
+	return f != Ref{} && f == Ref{deref(r.ResourceID), deref(r.ContentID)}
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// Status is an account's reward of a kind on a Ref.
 type Status struct {
-	Kind   Kind
-	State  State
-	Days   int
-	MaxGB  int            // the largest torrent; 0 when the kind takes none
-	Reward *models.Reward // nil when the account never started one, or is on a paid plan
+	Kind      Kind
+	State     State
+	Resources int            // tries the terms give; 0 without terms
+	Used      int            // tries this account and this address took
+	Days      int            // the reward's own when there is one, else the terms'
+	MaxGB     int            // the largest torrent; 0: none set, and the Vault then offers nothing
+	Rate      uint64         // Mbit/s, as Days; 0: the kind does not change the speed
+	Reward    *models.Reward // the account's own on this Ref; nil otherwise
 }
 
 // ErrUnavailable: the account cannot start this reward (now, or any more).
@@ -96,29 +110,17 @@ type Service struct {
 	pg      *cs.PG
 	offers  *offer.Service
 	open    map[Kind]bool
-	cache   *lazymap.LazyMap[map[Kind]models.RewardKind]
 	noTrial sync.Once
 	// linkPatreon: see SetPatreonLink.
 	linkPatreon bool
 }
 
 // New settles the gate and says at start which kinds are on and what keeps
-// the others off. offers == nil means there is no catalog client. It never
-// returns nil: a closed gate still reads what is started.
+// the others off, by configuration: the terms are the claims' to give.
+// offers == nil means there is no catalog client. It never returns nil: a
+// closed gate still reads what is started.
 func New(c *cli.Context, pg *cs.PG, offers *offer.Service, vaultOn bool) *Service {
-	s := &Service{
-		pg:     pg,
-		offers: offers,
-		open:   map[Kind]bool{},
-		cache:  lazymap.New[map[Kind]models.RewardKind](&lazymap.Config{Expire: kindsTTL}),
-	}
-	var rows map[Kind]models.RewardKind
-	if db := pg.Get(); db != nil {
-		var err error
-		if rows, err = s.kinds(context.Background(), db); err != nil {
-			log.WithError(err).Warn("rewards: failed to read reward_kind at start")
-		}
-	}
+	s := &Service{pg: pg, offers: offers, open: map[Kind]bool{}}
 	var on, off []string
 	for _, k := range Kinds {
 		m := missing(c, pg, offers)
@@ -126,16 +128,10 @@ func New(c *cli.Context, pg *cs.PG, offers *offer.Service, vaultOn bool) *Servic
 			m = append(m, "no Vault")
 		}
 		s.open[k] = len(m) == 0
-		// rows is nil when the table was not read: that is no reason.
-		if r, ok := rows[k]; rows != nil && !ok {
-			m = append(m, "no row in reward_kind")
-		} else if ok && !r.Enabled {
-			m = append(m, "disabled in reward_kind")
-		}
 		if len(m) == 0 {
-			on = append(on, string(k))
+			on = append(on, k.String())
 		} else {
-			off = append(off, string(k)+": "+strings.Join(m, ", "))
+			off = append(off, k.String()+": "+strings.Join(m, ", "))
 		}
 	}
 	log.WithFields(log.Fields{"on": strings.Join(on, ", "), "off": strings.Join(off, "; ")}).Info("rewards")
@@ -164,33 +160,10 @@ func missing(c *cli.Context, pg *cs.PG, offers *offer.Service) []string {
 	return m
 }
 
-// kinds is reward_kind by key, read once per kindsTTL. A failed read is not
-// kept.
-func (s *Service) kinds(ctx context.Context, db pg.DBI) (map[Kind]models.RewardKind, error) {
-	return s.cache.Get("", func() (map[Kind]models.RewardKind, error) {
-		// Others wait for this read: a visitor who leaves must not fail it.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), kindsTimeout)
-		defer cancel()
-		return readKinds(ctx, db)
-	})
-}
-
-func readKinds(ctx context.Context, db pg.DBI) (map[Kind]models.RewardKind, error) {
-	ks, err := models.GetRewardKinds(ctx, db)
-	if err != nil {
-		return nil, err
-	}
-	m := make(map[Kind]models.RewardKind, len(ks))
-	for _, k := range ks {
-		m[Kind(k.Kind)] = k
-	}
-	return m, nil
-}
-
-// offered: the gate is open, the kind's row is enabled, and the promo plan
-// has a trial to go on with when the free days end.
-func (s *Service) offered(k models.RewardKind) bool {
-	if !s.open[Kind(k.Kind)] || !k.Enabled {
+// offered: the gate is open, the account's tier has terms for the kind, and the
+// promo plan has a trial to go on with when the free days end.
+func (s *Service) offered(kind Kind, terms *proto.Trial) bool {
+	if !s.open[kind] || terms == nil {
 		return false
 	}
 	// Read before the promo plan: a catalog that arrives in between is not
@@ -205,58 +178,48 @@ func (s *Service) offered(k models.RewardKind) bool {
 	return false
 }
 
-// Offered: the kind is offered on this deployment now. For a page whose
-// visitor has no account yet.
-func (s *Service) Offered(ctx context.Context, kind Kind) (bool, error) {
-	db := s.pg.Get()
-	if db == nil {
-		return false, nil
-	}
-	ks, err := s.kinds(ctx, db)
-	return err == nil && s.offered(ks[kind]), err
-}
-
-// Status is u's reward of the kind. u is never nil (an anonymous visitor is a
-// user without an ID), d may be.
-func (s *Service) Status(ctx context.Context, u *auth.User, d *claims.Data, kind Kind) (*Status, error) {
+// Status is u's reward of the kind on ref. u is never nil (a guest is a user
+// without an ID), d may be.
+func (s *Service) Status(ctx context.Context, u *auth.User, d *claims.Data, kind Kind, ref Ref) (*Status, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return &Status{Kind: kind, State: StateNone}, nil
 	}
-	ks, err := s.kinds(ctx, db)
-	if err != nil {
-		return nil, err
-	}
-	return s.status(ctx, db, u, d, kind, ks[kind])
+	return s.status(ctx, db, u, d, kind, ref)
 }
 
-func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims.Data, kind Kind, k models.RewardKind) (*Status, error) {
-	st := &Status{Kind: kind, State: StateNone, Days: k.Days}
-	if k.MaxGB != nil {
-		st.MaxGB = *k.MaxGB
-	}
-	if !u.HasAuth() || claims.Paid(d) {
+// status is Status read in db. The account's own reward goes before what
+// closes the offers: what is started runs to its end, on the terms it was
+// started on.
+func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims.Data, kind Kind, ref Ref) (*Status, error) {
+	st := &Status{Kind: kind, State: StateNone}
+	if claims.Paid(d) {
 		return st, nil
 	}
-	rs, err := models.GetUserRewards(ctx, db, u.ID)
-	if err != nil {
-		return nil, err
+	terms := claims.TrialTerms(d, proto.TrialKind(kind))
+	st.Resources, st.Days = int(terms.GetResources()), int(terms.GetDays())
+	st.MaxGB, st.Rate = int(terms.GetMaxGb()), terms.GetRate()
+	if u.HasAuth() {
+		rs, err := models.GetKindRewards(ctx, db, u.ID, NormEmail(u.Email), kind)
+		if err != nil {
+			return nil, err
+		}
+		st.Used = len(rs)
+		// One of another account with this address counts and is not shown.
+		if i := slices.IndexFunc(rs, func(r models.Reward) bool { return r.UserID == u.ID && ref.has(&r) }); i >= 0 {
+			r := &rs[i]
+			st.Reward, st.State, st.Days, st.Rate = r, StateOf(r, time.Now()), r.Days, 0
+			if r.Rate != nil {
+				st.Rate = *r.Rate
+			}
+			return st, nil
+		}
 	}
-	if i := slices.IndexFunc(rs, func(r models.Reward) bool { return r.Kind == string(kind) }); i >= 0 {
-		st.Reward = &rs[i]
-	}
-	if st.Reward != nil {
-		st.State = StateOf(st.Reward, time.Now())
+	if !s.offered(kind, terms) {
 		return st, nil
 	}
-	if !s.offered(k) {
-		return st, nil
-	}
-	taken, err := models.RewardKindsTakenByEmail(ctx, db, NormEmail(u.Email))
-	if err != nil {
-		return nil, err
-	}
-	if !slices.Contains(taken, string(kind)) {
+	st.State = StateUsed
+	if st.Used < st.Resources {
 		st.State = StateAvailable
 	}
 	return st, nil
@@ -271,38 +234,53 @@ func StateOf(r *models.Reward, now time.Time) State {
 	case r.EndsAt.After(now):
 		return StateActive
 	default:
-		return StateEnded
+		return StateUsed
 	}
 }
 
-// Start writes u's reward for the resource in db, the transaction of what the
-// reward pays for, and reads there too, reward_kind past the cache: an open
-// transaction must not wait for another connection, its own or that of a page
-// loading the kinds, or enough of them exhaust the pool. ErrUnavailable when
-// Status is not available or a parallel start won; the latter has aborted the
-// transaction. ctx is the request's: the next-steps bucket is taken from it.
-func (s *Service) Start(ctx context.Context, db pg.DBI, u *auth.User, d *claims.Data, kind Kind, resourceID string) (*models.Reward, error) {
-	if resourceID == "" {
-		return nil, errors.Errorf("reward: %s needs a resource", kind)
+// Start writes u's reward for ref in tx, the transaction of what the reward
+// pays for. It locks the address first and counts after, in a statement of its
+// own that sees what the lock waited for: two windows, and two accounts of one
+// mailbox, take no more tries than the terms give. Everything is read in tx: an
+// open transaction must not wait for another connection, or enough of them
+// exhaust the pool. ErrUnavailable when Status is not available, and tx stays
+// usable. A Vault reward's days start when its copy is in, any other's now. ctx
+// is the request's: the next-steps bucket is taken from it.
+func (s *Service) Start(ctx context.Context, tx *pg.Tx, u *auth.User, d *claims.Data, kind Kind, ref Ref) (*models.Reward, error) {
+	if ref == (Ref{}) {
+		return nil, errors.Errorf("reward: %s on nothing", kind)
 	}
-	ks, err := readKinds(ctx, db)
-	if err != nil {
+	if !u.HasAuth() {
+		return nil, ErrUnavailable
+	}
+	email := NormEmail(u.Email)
+	if err := models.AdvisoryXactLock(ctx, tx, "reward:"+email); err != nil {
 		return nil, err
 	}
-	st, err := s.status(ctx, db, u, d, kind, ks[kind])
+	st, err := s.status(ctx, tx, u, d, kind, ref)
 	if err != nil {
 		return nil, err
 	}
 	if st.State != StateAvailable {
 		return nil, ErrUnavailable
 	}
-	r := &models.Reward{UserID: u.ID, Kind: string(kind), ResourceID: &resourceID, EmailNorm: NormEmail(u.Email)}
+	r := &models.Reward{UserID: u.ID, Kind: kind, EmailNorm: email, Days: st.Days}
+	if ref.ResourceID != "" {
+		r.ResourceID = &ref.ResourceID
+	}
+	if ref.ContentID != "" {
+		r.ContentID = &ref.ContentID
+	}
+	if st.Rate > 0 {
+		r.Rate = &st.Rate
+	}
+	if kind != KindVault {
+		r.EndsAt = new(time.Now().Add(time.Duration(st.Days) * 24 * time.Hour))
+	}
 	if b := nextstep.FromContext(ctx).Bucket; b >= 0 {
 		r.NxBucket = &b
 	}
-	if err := models.CreateReward(ctx, db, r); errors.Is(err, models.ErrRewardTaken) {
-		return nil, ErrUnavailable
-	} else if err != nil {
+	if err := models.CreateReward(ctx, tx, r); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -310,7 +288,7 @@ func (s *Service) Start(ctx context.Context, db pg.DBI, u *auth.User, d *claims.
 
 // NormEmail folds the addresses of one mailbox into one: case, spaces and the
 // +tag for any domain, dots and googlemail.com for Gmail. It is only the key
-// of "once per address": no mail goes there.
+// tries are counted by: no mail goes there.
 func NormEmail(email string) string {
 	email = strings.ToLower(strings.TrimSpace(email))
 	local, domain, ok := strings.Cut(email, "@")

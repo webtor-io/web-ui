@@ -166,15 +166,15 @@ func TestExportRewards(t *testing.T) {
 	ctx := context.Background()
 	db := pgtest.Start(t)
 	ends := time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC)
-	id, zero := "4000000000000000000000000000000000000001", 0
+	id, file, zero, rate := "4000000000000000000000000000000000000001", "c1", 0, uint64(40)
 	for _, c := range []struct {
 		name string
 		r    *models.Reward
 		want map[string]any
 	}{
-		{"finished", &models.Reward{ResourceID: &id, EndsAt: &ends, NxBucket: &zero}, map[string]any{
-			"kind": "vault", "resource_id": id, "ends_at": "2027-01-05T12:00:00Z", "nx_bucket": 0.0}},
-		{"not ready, no bucket", &models.Reward{ResourceID: &id}, map[string]any{"kind": "vault", "resource_id": id}},
+		{"finished, on a file, at a rate", &models.Reward{ResourceID: &id, ContentID: &file, EndsAt: &ends, NxBucket: &zero, Days: 3, Rate: &rate}, map[string]any{
+			"kind": "vault", "resource_id": id, "content_id": file, "ends_at": "2027-01-05T12:00:00Z", "nx_bucket": 0.0, "days": 3.0, "rate": 40.0}},
+		{"not ready, no bucket", &models.Reward{ResourceID: &id, Days: 3}, map[string]any{"kind": "vault", "resource_id": id, "days": 3.0}},
 		{"none", nil, nil},
 	} {
 		u, _, err := models.GetOrCreateUser(ctx, db, uuid.NewV4().String()+"@example.com", nil)
@@ -182,7 +182,7 @@ func TestExportRewards(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c.r != nil {
-			c.r.UserID, c.r.Kind, c.r.EmailNorm = u.UserID, "vault", u.Email
+			c.r.UserID, c.r.Kind, c.r.EmailNorm = u.UserID, models.RewardVault, u.Email
 			if err := models.CreateReward(ctx, db, c.r); err != nil {
 				t.Fatal(err)
 			}
