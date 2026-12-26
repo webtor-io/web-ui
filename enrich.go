@@ -17,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/common"
 	enr "github.com/webtor-io/web-ui/services/enrich"
 )
 
@@ -67,6 +68,7 @@ func configureEnrich(c *cli.Command) {
 	runCmd.Flags = api.RegisterFlags(runCmd.Flags)
 	runCmd.Flags = ac.RegisterFlags(runCmd.Flags)
 	runCmd.Flags = configureEnricher(runCmd.Flags)
+	runCmd.Flags = common.RegisterFlags(runCmd.Flags) // the demo's films (makeEnricher)
 
 	popularCmd := cli.Command{
 		Name:   "popular",

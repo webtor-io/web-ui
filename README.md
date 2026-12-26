@@ -253,7 +253,7 @@ The code names no demo: what it plays comes from the deployment values.
 | `DEMO_MAGNET` | empty | the demo torrent: the "Try the demo" button (the menu's default), its sign-in exemption, the torrent of the `/embed/example` pages and of the webtor-cli card on the home page |
 | `DEMO_TORRENT` | empty | the address of that torrent's `.torrent` file, for the `torrent_url` embed example |
 | `DEMO_FILE` | empty | a file in that torrent as the embed SDK's `path` takes it (`/<name>.mp4`), for the `path` and `pwd_with_file` embed examples and the card's "launched vlc" line |
-| `DEMO_IMDB_ID` | empty | the IMDb id of that torrent's film, for the `imdb` embed example |
+| `DEMO_IMDB_ID` | empty | the IMDb id of that torrent's film: enrichment links the torrent to it whatever the file is called, and the `imdb` embed example uses it |
 
 Without `DEMO_MAGNET` (and without `DEMO_EXAMPLES`) there is no demo button,
 `/embed/example` answers 404 and the card shows the command with a placeholder;
@@ -272,7 +272,7 @@ in the order shown:
 ```json
 [{"kind": "torrent", "url": "magnet:?xt=urn:btih:…", "credit": "…", "license": "https://…",
   "title": "…", "poster": "/pub/demo/torrent.jpg"},
- {"kind": "page", "url": "https://…", "hash": "<40 hex>", "play": "/<dir>/<file>.mp4"},
+ {"kind": "page", "url": "https://…", "hash": "<40 hex>", "play": "/<dir>/<file>.mp4", "imdb": "tt…"},
  {"kind": "file", "url": "https://…", "id": "<40 hex>"},
  {"kind": "post", "platform": "<a name of the platform list>", "url": "https://…"}]
 ```
@@ -286,7 +286,9 @@ and a `page` by its `hash`) show one, and a `file` or `post` item has to be an
 example that asks for no credit, unless it names its page by `id` (the
 link's resource id, 40 hex). `title` (as `credit`) and `poster` (a path of
 this site under `/pub/`, a 2:3 picture) make the item's row in the menu, and
-its page's name and picture instead of the resource's own. Every item starts
+its page's name and picture instead of the resource's own. `imdb` is the IMDb id of the film the
+item is: its page gets that film's description, whatever the files are called.
+Every item starts
 playing once loaded: `play` names the file (a path from the resource's root),
 otherwise the page's own choice. An
 entry that does not hold is skipped with a warning `demo example skipped`

@@ -7,6 +7,7 @@ import (
 	cs "github.com/webtor-io/common-services"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/common"
 	enr "github.com/webtor-io/web-ui/services/enrich"
 	ku "github.com/webtor-io/web-ui/services/kinopoisk_unofficial"
 	"github.com/webtor-io/web-ui/services/omdb"
@@ -70,5 +71,7 @@ func makeEnricher(c *cli.Context, cl *http.Client, pg *cs.PG, sapi *api.Api, aiC
 	aiResolver := enr.New(c, aiCl, pg)
 
 	// Setting Enricher
-	return enr.NewEnricher(pg, sapi, mdMappers, epMappers, aiResolver)
+	en := enr.NewEnricher(pg, sapi, mdMappers, epMappers, aiResolver)
+	en.Known = common.DemoFilms(c)
+	return en
 }
