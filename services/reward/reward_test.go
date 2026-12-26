@@ -394,8 +394,7 @@ func TestFilmNeedsARate(t *testing.T) {
 	}
 }
 
-// Tries are counted by the account and its address, whoever took them, a kind
-// apart from another.
+// Tries are counted by the account, a kind apart from another.
 func TestStatusCountsTries(t *testing.T) {
 	db := pgtest.Start(t)
 	s := newOpen(t, db)

@@ -391,6 +391,9 @@ func windowFaces() []windowFace {
 		{"plan", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateNone, 300))},
 		{"cached", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateAvailable, 2), vaulted)},
 		{"cached, no trial", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateNone, 2), vaulted)},
+		{"cached, no size in the terms", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateAvailable, 2), vaulted, func(f *VaultPledgeAddForm) { f.Reward.MaxGB = 0 })},
+		{"cached link", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateAvailable, 2), vaulted, link)},
+		{"cached upload", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateAvailable, 2), vaulted, upload)},
 		{"room", memberViewer, add(memberForm(181, 250, 34))},
 		{"room, private", memberViewer, add(memberForm(181, 250, 34), private)},
 		{"no room", memberViewer, add(memberForm(12, 250, 34))},
@@ -508,9 +511,10 @@ func TestVaultModalSaysWhy(t *testing.T) {
 		"plan": {[]string{need, planFill + `/ru/donate"`, ">Оформить подписку</a>"}, []string{"/trial", "250"}},
 		"cached": {[]string{"Этот торрент уже в кэше и открывается сразу. Пробная загрузка пригодится для другого, а чтобы хранить этот, нужна подписка.",
 			planFill + trialURL, trial}, []string{need}},
-		"cached, no trial": {[]string{need}, []string{"в кэше"}},
-		"own, on its way":  {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
-		"own, in":          {[]string{`Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
+		"cached, no trial":             {[]string{need}, []string{"в кэше"}},
+		"cached, no size in the terms": {[]string{need}, []string{"в кэше"}},
+		"own, on its way":              {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
+		"own, in":                      {[]string{`Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
 	} {
 		out := face(t, tpl, "ru", name)
 		off := !strings.HasPrefix(name, "try") && !strings.HasPrefix(name, "own")
@@ -525,6 +529,10 @@ func TestVaultModalSaysWhy(t *testing.T) {
 		if !strings.HasPrefix(strings.TrimSpace(out[strings.Index(out, `class="offer-card-foot">`)+len(`class="offer-card-foot">`):]), "<a class=") {
 			t.Errorf("%s: the plan button is not the first of the lower row", name)
 		}
+	}
+	// No trial takes a link or an upload, on this one or on another.
+	for _, name := range []string{"cached link", "cached upload"} {
+		checkFace(t, name, face(t, tpl, "ru", name), []string{need}, []string{"в кэше", "Пробная"})
 	}
 	// A member's own trial copy, when the points do not keep it: nothing to sell.
 	checkFace(t, "own, on a plan", face(t, tpl, "ru", "own, on a plan"), []string{"Пробная копия · до "}, []string{"donate-vault", "btn-glint"})

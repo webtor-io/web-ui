@@ -153,7 +153,8 @@ func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, priva
 	// The viewer's own pledge, read whenever there is a row: only over one,
 	// funded or not, does the modal say anything of the resource in Vault
 	// (the saved view). Anyone else gets the plain form, whoever else keeps
-	// it (owner, 2026-12-18; vaultShown).
+	// it (owner, 2026-12-18; vaultShown), and with a trial left is told only
+	// that the torrent is cached, as the page's badge says already.
 	var pledge *vaultModels.Pledge
 	if resource != nil {
 		// What the pledge compares the points with (CreatePledge), so the
