@@ -140,6 +140,11 @@ func TestRewardTermsGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 89, "SELECT 1 FROM reward LIMIT 1")
 }
 
+// Migration 90 drops a column of it, and gives up the same way.
+func TestRewardPerAccountGivesUpOnALock(t *testing.T) {
+	giveUpOnALock(t, 90, "SELECT 1 FROM reward LIMIT 1")
+}
+
 // Migration 89 moves the days of the kind onto the rewards started on it, turns
 // the kind into its number and lets an account have more than one. Its down puts
 // the kind back, by name and switched off,
