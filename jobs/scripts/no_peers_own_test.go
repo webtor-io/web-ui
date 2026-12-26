@@ -29,21 +29,13 @@ func noPeersFromRun(t *testing.T, body string, s *ErrorWrapperScript) (cards []s
 	t.Chdir(dir)
 	s.tb = tpl.NewManager[*web.Context](multitemplate.NewRenderer()).MustRegisterViews("action/**/*")
 	j := job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil)
-	o := j.ObserveLog()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for l := range o.C {
-			if l.Level == job.Custom && l.Template == "action/errors/no_peers" {
-				cards = append(cards, l.Body)
-			}
-		}
-	}()
-	err := s.Run(context.Background(), j)
-	o.Close()
-	<-done
-	if err != nil {
+	if err := s.Run(context.Background(), j); err != nil {
 		t.Fatalf("Run: %v", err)
+	}
+	for _, l := range j.Items() {
+		if l.Level == job.Custom && l.Template == "action/errors/no_peers" {
+			cards = append(cards, l.Body)
+		}
 	}
 	return cards
 }

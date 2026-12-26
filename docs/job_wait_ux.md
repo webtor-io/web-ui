@@ -308,3 +308,17 @@ session limiter answers 429 with `Retry-After: 5`, and whose claims check answer
   `-O` creates), and both exit 0 on a complete file. A connection dropped mid-file still
   ends curl with exit 18, which `--retry` does not cover; running the command again
   resumes.
+
+## Who reads the job log
+
+A job's log is one list that only grows (`services/job/job.go`). Every request for it
+(`GET /queue/:queue_id/job/:job_id/log`) walks that list at its own pace
+(`Jobs.Log`, `Job.since`): it gets every line once and in order, whenever it came, and
+the script waits for no reader. A page that is reloaded or closed in the middle of a run
+costs the run nothing.
+
+Until 2026-12-26 the script pushed each line to every reader and waited for it, up to
+30 s. A reader who left was never taken off, so every next line waited 30 s: whoever
+reloaded the page while the video was being prepared got it a minute later. And a reader
+who came while a line was being written got it twice, or not at all: two players on one
+page, or none. `services/job/log_test.go`.
