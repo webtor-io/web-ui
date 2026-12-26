@@ -1050,7 +1050,7 @@ under the piece bar.
   only in another file goes without the box too), a stall,
   a Vault failure, or while another offer is on screen
   (`data-upsell-surface`: the grace popup, the cap modal, the download
-  nudge) or on its way — the grace popup from the moment the player's
+  nudge, the watch step of the card after a download) or on its way — the grace popup from the moment the player's
   element leaves the window by movie time until the player puts it up and
   marks the element `data-grace-cta-shown` (a render effect, a frame or
   more later, none while the tab is hidden; `playerActivity.graceOfferDue`):

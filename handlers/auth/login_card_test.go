@@ -48,6 +48,7 @@ func renderLoginCardArm(t *testing.T, from, lang, arm string) string {
 		"tnw":      stub,
 		// Whether a title may be tried: services/template, TestTheTryOnStremioPages.
 		"stremioTitle": func(...any) *reward.Title { return nil },
+		"isPaid":       func(any) bool { return true },
 	}).ParseFiles("../../templates/views/auth/login.html")
 	if err != nil {
 		t.Fatal(err)

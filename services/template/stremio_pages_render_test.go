@@ -13,6 +13,7 @@ import (
 	hc "github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/reward"
@@ -28,7 +29,8 @@ func stremioPages(t *testing.T, langs []string, title *reward.Title, arm string,
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
 	funcs := template.FuncMap{
 		"t": h.T, "tHTML": h.THTML, "tpHTML": h.TpHTML, "tnw": h.Tnw, "langPath": i18n.LangPath,
-		"asset": func(name string) template.HTML { return template.HTML("[asset:" + name + "]") },
+		"asset":  func(name string) template.HTML { return template.HTML("[asset:" + name + "]") },
+		"isPaid": (*web.Helper)(nil).IsPaid,
 		// As reward.Helper: the control group is told nothing.
 		"stremioTitle": func(_ *auth.User, _ *claims.Data, arm string) *reward.Title {
 			if arm == nextstep.ArmControl {
@@ -53,7 +55,7 @@ func stremioPages(t *testing.T, langs []string, title *reward.Title, arm string,
 	}
 	for _, lang := range langs {
 		page := func() *web.Context {
-			return &web.Context{Lang: lang, User: &auth.User{}, Arm: arm}
+			return &web.Context{Lang: lang, User: &auth.User{}, Arm: arm, Claims: claimstest.Free()}
 		}
 		for i := range hc.Tools {
 			tool := &hc.Tools[i]
@@ -76,6 +78,7 @@ func titleTo(state reward.State, left int) *reward.Title {
 
 // The control group's pages, and everybody's with no title left to try, byte
 // for byte as they were before one could be. The golden is not recorded again.
+// Where none is offered at all, the sign-in page adds that a plan is needed.
 func TestStremioPagesAreUnchanged(t *testing.T) {
 	const golden = "testdata/stremio_pages.golden.html"
 	want, err := os.ReadFile(golden)
@@ -94,6 +97,13 @@ func TestStremioPagesAreUnchanged(t *testing.T) {
 	} {
 		var got strings.Builder
 		stremioPages(t, []string{"en", "ru"}, c.title, c.arm, func(name, lang, out string) {
+			if c.name == "nothing to say" && strings.HasPrefix(name, "/login") {
+				note := `<span class="block mt-1">` + i18n.NewHelper(i18n.New(os.DirFS("../../locales"))).T(lang, "stremio.needsPlan") + `</span>`
+				if strings.Count(out, note) != 1 {
+					t.Errorf("%s: no word of the plan:\n%s", lang, out)
+				}
+				out = strings.Replace(out, note, "", 1)
+			}
 			fmt.Fprintf(&got, "=== %s, %s\n%s", lang, name, out)
 		})
 		if got.String() != string(want) {

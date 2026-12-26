@@ -2,8 +2,10 @@
      (reward.Title, of none in particular): how many may be chosen, until when
      the chosen one is open, or that the try is over. In the frame of an offer
      card (docs/uikit.html §29), kept on a phone too: the block around it has a
-     button of its own. Not a byte for nil, and called on the line of the text
-     before it: the control group's block is what it was.
+     button of its own. For nil, one line to a viewer without a plan: the answer
+     "on a TV" leads here and says nothing of it. Not a byte to the control
+     group and on a plan, and called on the line of the text before it: their
+     block is what it was.
 
      The date keeps to one line and breaks inside only where it is wider than the
      whole title: on the narrowest phones in some languages.
@@ -36,4 +38,6 @@
                 {{- end }}
             </div>
         </div>
-{{- end }}{{ end }}
+{{- else }}{{ if and (ne .Ctx.Arm "control") (not (.Ctx.Claims | isPaid)) }}
+        <p class="text-sm text-w-sub leading-relaxed mb-5">{{ t .Ctx.Lang "stremio.needsPlan" }}</p>
+{{- end }}{{ end }}{{ end }}

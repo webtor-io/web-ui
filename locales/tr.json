@@ -2688,6 +2688,7 @@
     "stremio.paywall.trial": "Ücretsiz denemeyi başlatın",
     "stremio.paywall.open": "Kodu tarayın veya şu adresi açın",
     "stremio.paywall.sameAccount": "Patreon'da Webtor'a giriş yaptığınız e-postayı veya Patreon hesabını kullanın; aksi hâlde plan hesabınıza bağlanmaz.",
+    "stremio.needsPlan": "Stremio'da Webtor üzerinden izlemek için abonelik gerekir.",
     "stremio.try.offer": {
         "one": "Abonelik olmadan {{.N}} film veya bölüm izle",
         "other": "Abonelik olmadan {{.N}} film veya bölüm izle"

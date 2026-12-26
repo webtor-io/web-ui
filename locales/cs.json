@@ -2764,6 +2764,7 @@
     "stremio.paywall.trial": "Začněte zkušební období zdarma",
     "stremio.paywall.open": "Naskenujte kód nebo otevřete",
     "stremio.paywall.sameAccount": "Na Patreonu použijte stejný e-mail nebo účet Patreon, kterým se přihlašujete do Webtoru, jinak se plán k vašemu účtu nepřiřadí.",
+    "stremio.needsPlan": "Ke sledování ve Stremiu přes Webtor potřebuješ předplatné.",
     "stremio.try.offer": {
         "one": "Zkus {{.N}} film nebo díl bez předplatného",
         "few": "Zkus {{.N}} filmy nebo díly bez předplatného",
