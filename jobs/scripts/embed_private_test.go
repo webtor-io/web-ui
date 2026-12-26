@@ -153,21 +153,13 @@ func TestEmbedRefusesPrivate(t *testing.T) {
 				dsd:      &embed.DomainSettingsData{},
 			}
 			j := job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil)
-			var cards []job.LogItem
-			o := j.ObserveLog()
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				for l := range o.C {
-					if l.Level == job.RenderTemplate && l.Template == "embed/private" {
-						cards = append(cards, l)
-					}
-				}
-			}()
-
 			err := s.Run(context.Background(), j)
-			o.Close()
-			<-done
+			var cards []job.LogItem
+			for _, l := range j.Items() {
+				if l.Level == job.RenderTemplate && l.Template == "embed/private" {
+					cards = append(cards, l)
+				}
+			}
 
 			if tc.private {
 				if err != nil {
