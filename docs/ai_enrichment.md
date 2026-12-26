@@ -74,6 +74,8 @@ Two local rules decide, before any request, whether a row of a torrent is search
 
 Measured on 1,057 labelled prod links of all types, weighted: precision 89.1% before, 95.7% with both rules, 94% of the right links kept (before the `.ts` exception, not measured on its own). The 204 links whose playback duration is known agree: the cut ones matched the film's runtime 2 times of 12.
 
+The deployment names the films of its demo itself: `DEMO_IMDB_ID` (`DEMO_MAGNET`'s torrent) and `imdb` of a `DEMO_EXAMPLES` item are the hint of every enrichment of that resource, before a visitor's own (`Enricher.Known`, `common.DemoFilms`), for each of its film rows, rule H or not: they are versions of one work. Their files are called by the title alone, so without that the demo page lost its description at the first refresh after these rules.
+
 A hint is not subject to either rule: the visitor named the work. It is not stored, so on a refused torrent its link lasts until the first refresh without a hint (a visit a day or more later): that run replaces the rows and has nothing to search. A refused row is an ordinary miss: it stays without metadata, the resource ends `Done`, and one Info line per resource (`no title search: …`) says why. In a pack of films a row without film signs can still be found by the [pack analysis](#a-pack-as-a-whole), which reads its file among the others. Known cost: a dated release of a daily show (`<Show> 2026-03-01 …`) is refused with the dated clips, and so is a `numberSiblings` pack (`<Show> NN <episode title>`, below) with no other sign: its episodes come from the pack, not from a segment. Links stored before the rules go when their resource is enriched again.
 
 ## Weak-title and fuzzy-match guards

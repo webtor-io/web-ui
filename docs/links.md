@@ -301,8 +301,8 @@ say `example`.
 "Try the demo" is a menu of public examples the site can play, one per kind
 of input: a torrent, a web page with a torrent, a link to a video file and a
 public post of each platform named. The list is `DEMO_EXAMPLES` (README
-"Demo menu"), a JSON list of `{kind, url, platform, hash, id, title, poster,
-play, credit, license}` in the deployment values: legal and stable examples
+"Demo menu"), a JSON list of `{kind, url, platform, hash, id, imdb, title,
+poster, play, credit, license}` in the deployment values: legal and stable examples
 only (official accounts, public domain, free licences); the code and
 fixtures say `example.org`.
 

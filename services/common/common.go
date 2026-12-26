@@ -516,7 +516,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		},
 		cli.StringFlag{
 			Name:   DemoIMDBIDFlag,
-			Usage:  "the IMDb id of DEMO_MAGNET's film, for the imdb embed example; empty, that example is off",
+			Usage:  "the IMDb id of DEMO_MAGNET's film: its page keeps that film's description and poster, and the imdb embed example uses it; empty, the film is searched by the file's name and that example is off",
 			EnvVar: "DEMO_IMDB_ID",
 		},
 		cli.StringFlag{
