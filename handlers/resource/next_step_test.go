@@ -4,6 +4,7 @@ import (
 	"html"
 	"html/template"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -78,7 +79,7 @@ func TestAfterDownloadCard(t *testing.T) {
 		t.Helper()
 		placed(name, page)
 		root := tag(name, card, `<div id="next-step-download"[^>]*>`)
-		has(name, root, ` hidden>`, `max-sm:[&_.btn]:min-h-11`, `data-hint="next-step"`, `data-dismiss-key="next-step-download-`+mainKey+`-dismissed"`)
+		has(name, root, ` hidden>`, `class="offer-card `, `data-hint="next-step"`, `data-dismiss-key="next-step-download-`+mainKey+`-dismissed"`)
 		if regexp.MustCompile(`[" ](flex|grid|block)[" ]`).MatchString(root) {
 			t.Errorf("%s: a display class beats hidden: %s", name, root)
 		}
@@ -93,6 +94,21 @@ func TestAfterDownloadCard(t *testing.T) {
 			has(name, block, `data-umami-impression="next-step-shown"`, `data-umami-impression-step="`+step+`"`,
 				`data-umami-impression-surface="download"`, `data-umami-impression-arm="treatment"`, `data-impression-scope="visit"`)
 			hasNot(name, block, `class=`)
+		}
+		// Each step is one frame that opens with its icon and title.
+		for _, step := range strings.Split(card, "<div data-step=")[1:] {
+			if strings.Count(step, `class="offer-card-in"`) != 1 || !regexp.MustCompile(`<div class="offer-card-in">\s*<svg [^>]*>(\s*<[a-z]+ [^>]*>)+\s*</svg>\s*<h2>[^<]+</h2>`).MatchString(step) {
+				t.Errorf("%s: not one frame with an icon and a title:\n<div data-step=%s", name, step)
+			}
+			// Its action stands in the frame's own place for it, on which the
+			// button's width and place hang; a question and a goodbye have none.
+			acts := 1
+			if strings.HasPrefix(step, `"where"`) || strings.HasPrefix(step, `"bye"`) {
+				acts = 0
+			}
+			if got := strings.Count(step, `class="offer-card-act"`); got != acts {
+				t.Errorf("%s: %d places for the action, want %d:\n<div data-step=%s", name, got, acts, step)
+			}
 		}
 		var got []string
 		for _, el := range regexp.MustCompile(`<(a|button) [^>]*>`).FindAllString(card, -1) {
@@ -120,7 +136,7 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	page, card = render(member, nextstep.ArmTreatment, &save, stremio)
 	treatment("member save", page, card, "save", "save", "not-now", "open")
-	has("member save", card, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
+	has("member save", card, `<form class="offer-card-act"`, `action="/ru/lib/add"`, `data-async-target="#library-button"`, `value="`+intentHash+`"`,
 		text("nextStep.download.title"), text("nextStep.download.text"),
 		// What the script says of a save that failed.
 		`data-failed="`+text("error.generic")+`"`)
@@ -212,7 +228,7 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	// A view script starts on its parent (lib/av.js): that has to be the card.
 	funcs["asset"] = func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }
-	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html")
+	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -225,6 +241,38 @@ func TestAfterDownloadCard(t *testing.T) {
 		if !regexp.MustCompile(`\[asset:after_download\.js\]\s*</div>\s*$`).MatchString(out) {
 			t.Errorf("%s: the script is not the card's last child:\n%s", arm, out)
 		}
+	}
+}
+
+// The control group's marker, byte for byte: how the card looks to the others
+// is no reason for it to change. The golden is not recorded again.
+func TestAfterDownloadControlIsUnchanged(t *testing.T) {
+	tpl := resourceTemplates(t).Funcs(template.FuncMap{"asset": func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }})
+	save, stremio := &onboarding.Step{Key: onboarding.StepSave}, &onboarding.Step{Key: onboarding.StepStremio}
+	var b strings.Builder
+	for _, c := range []struct {
+		name  string
+		user  *auth.User
+		main  *onboarding.Step
+		watch *WatchOffer
+	}{
+		{"guest, save", &auth.User{}, save, nil},
+		{"guest, watch and save", &auth.User{}, save, &WatchOffer{Mbps: 50}},
+		{"member, stremio", signedIn, stremio, nil},
+	} {
+		gd := intentPage("", false)
+		gd.NextDownload, gd.Watch = onboarding.NextSteps{Main: c.main}, c.watch
+		ctx := pageContext("ru", gd)
+		ctx.User, ctx.Arm, ctx.Path = c.user, nextstep.ArmControl, "/"+intentHash
+		b.WriteString("=== " + c.name + "\n" + execute(t, tpl, "next_step/download", ctx))
+	}
+	const golden = "testdata/next_step_control.golden.html"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(want) {
+		t.Errorf("the control marker changed from %s:\n%s", golden, b.String())
 	}
 }
 

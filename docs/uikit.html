@@ -308,6 +308,7 @@
       &bull; <code>btn-pink</code> = homepage &amp; tools page CTAs, and the one main button of a <code>/gift</code> screen (<code>btn-lg w-full</code>), only<br>
       &bull; <code>btn-soft</code> = profile &amp; support form actions (pink tint)<br>
       &bull; <code>btn-soft-cyan</code> = secondary actions in cyan (info, tools, content), and the button of every hint panel (&sect;28)<br>
+      &bull; <code>btn-glint</code> and <code>btn-line</code>, on top of <code>btn-soft-cyan</code> = the plan button only (&sect;29)<br>
       &bull; <code>btn-ghost border border-w-line</code> = outlined ghost &mdash; nav, downloads, secondary actions (hover: pink border + white text)<br>
       &bull; <code>btn-ghost</code> (no border) = tertiary actions (the single demo button, delete, logout); the demo split button is outlined
     </div>
@@ -3262,39 +3263,60 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
   <div class="uikit-section" id="next-step-download-card">
     <h2>27. Next-step card after a download</h2>
     <p class="desc">
-      <code>templates/partials/next_step/download.html</code>, on the resource page above the file card. Top to
-      bottom: watch meanwhile (a video), the question after "later", its answer about a TV, save, Stremio. Without an
-      account the save is a link to the sign-in and looks the same. The answers are outlined ghosts, all alike: none of
-      them is the right one; they wrap in the long languages. "Close" is the plain ghost.
+      <code>templates/partials/next_step/download.html</code>, on the resource page above the file card, in the frame
+      of an offer card (&sect;29). Top to bottom: watch meanwhile (a video), the question after "later", its answer
+      about a TV, save, Stremio. Without an account the save is a link to the sign-in and looks the same. The answers
+      are outlined ghosts, all alike: none of them is the right one; they wrap in the long languages and stand in a
+      column on a phone. "Close" is the plain ghost.
     </p>
     <div class="max-w-[680px] space-y-3">
-      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
-        <h3 class="text-base font-semibold">Watch while it downloads</h3>
-        <p class="mt-1 text-sm text-w-sub leading-relaxed">Start watching at full speed, up to 50&nbsp;Mbps. Your download keeps going.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Stream</button><button type="button" class="btn btn-ghost btn-sm">I'll watch it later</button></div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed, up to 50&nbsp;Mbps. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
       </div>
-      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
-        <h3 class="text-base font-semibold">So where will you watch it?</h3>
-        <div class="mt-3 flex flex-wrap items-center gap-2 [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal"><button type="button" class="btn btn-ghost btn-sm border border-w-line">On a TV</button><button type="button" class="btn btn-ghost btn-sm border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost btn-sm border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost btn-sm border border-w-line">In my own player</button><button type="button" class="btn btn-ghost btn-sm">Close</button></div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>So where will you watch it?</h3>
+          <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col"><button type="button" class="btn btn-ghost border border-w-line">On a TV</button><button type="button" class="btn btn-ghost border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost border border-w-line">In my own player</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Close</button></div>
       </div>
-      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
-        <h3 class="text-base font-semibold">On a TV you don't need to download</h3>
-        <p class="mt-1 text-sm text-w-sub leading-relaxed">Add the Webtor addon to Stremio and watch your library on the TV. Needs a paid plan.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">How to set it up</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>On a TV you don't need to download</h3>
+          <p class="offer-card-text">Add the Webtor addon to Stremio and watch your library on the TV. Needs a paid plan.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">How to set it up</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
       </div>
-      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
-        <h3 class="text-base font-semibold">Save to your library?</h3>
-        <p class="mt-1 text-sm text-w-sub leading-relaxed">Come back here in one click: finish watching, download again, open it on another device.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Add to library</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
+          <h3>Save to your library?</h3>
+          <p class="offer-card-text">Come back here in one click: finish watching, download again, open it on another device.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Add to library</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
         <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1"><a class="link link-hover text-sm" href="#">Watch on TV via Stremio</a></div>
       </div>
-      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
-        <h3 class="text-base font-semibold">Watch on TV via Stremio</h3>
-        <p class="mt-1 text-sm text-w-sub leading-relaxed">Connect webtor as a streaming backend and watch your library on a TV, phone or tablet.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="btn btn-soft-cyan btn-sm">Set up Stremio</button><button type="button" class="btn btn-ghost btn-sm">Not now</button></div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>Watch on TV via Stremio</h3>
+          <p class="offer-card-text">Connect webtor as a streaming backend and watch your library on a TV, phone or tablet.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Set up Stremio</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
       </div>
     </div>
-    <div class="uikit-label">div#next-step-download.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-4.sm:p-5.max-sm:[&amp;_.btn]:min-h-11 &gt; div[data-step] &gt; h2 + p + (form &gt; button.btn.btn-soft-cyan.btn-sm | a.btn.btn-soft-cyan.btn-sm[data-save-at-sign-in]) + button.btn.btn-ghost.btn-sm</div>
+    <div class="uikit-label">div#next-step-download.offer-card.rounded-2xl.border.border-w-line.bg-w-surface.p-4.shadow-lg &gt; div[data-step] &gt; (div.offer-card-in &gt; svg + h2 + p.offer-card-text + (form.offer-card-act &gt; button | div.offer-card-act &gt; a[data-save-at-sign-in]).btn.btn-soft-cyan) + (div.offer-card-foot &gt; button.btn.btn-ghost.text-w-sub)</div>
     <div class="uikit-rule">
       Rendered <code>hidden</code>, and the root takes no display class, which would beat the attribute. No heading
       such as &ldquo;What's next&rdquo;: the card starts with its own sentence. No text names a torrent: the same card
@@ -3310,7 +3332,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
   <div class="uikit-section" id="hint-panels">
     <h2>28. Hint panels: one style</h2>
     <p class="desc">
-      A panel that suggests what to do next looks the same everywhere: the card after a download (&sect;27), the
+      A panel that suggests what to do next looks the same everywhere: the
       Friends Pass strips (&sect;26), the strip of a free Vault copy that is over
       (<code>partials/reward/strip.html</code>), the checklist (&sect;18) and the season subscription
       (<code>partials/resource/release_subscribe_banner.html</code>).
@@ -3342,9 +3364,102 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
       <strong>No pink in a hint panel</strong>: no <code>btn-pink</code>, <code>btn-accent</code> or
       <code>btn-soft</code>, no pink icon or link. Solid pink buttons are for landings
       (<code>services/template/hint_panels_test.go</code>). A new panel joins that test. The next-steps control group keeps the old checklist, pink accents included. Not hint panels: the promo
-      banner and the sale strip, which sell and look like it. The free copy in the Save to Vault modal
+      banner and the sale strip, which sell and look like it, and the offer cards (&sect;29). The free copy in the Save to Vault modal
       (<code>partials/vault/pledge-modal/reward.html</code>) has no panel of its own but the panel's cyan: a
       <code>badge badge-sm</code> with its days and size, and <code>.btn.btn-soft-cyan</code>.
+    </div>
+  </div>
+
+  <hr class="uikit-divider">
+
+  <!-- =========================================================
+       29. OFFER CARD
+       ========================================================= -->
+  <div class="uikit-section" id="offer-card">
+    <h2>29. Offer card</h2>
+    <p class="desc">
+      The frame of a card or a window that offers one thing to do: an icon and a title, the action, the text, a small
+      line, and a row of quieter buttons with the plan button on its left. It lays itself out by its own width, not the
+      screen's: the action stands under the text, as wide as the card, and moves up beside the title from 36rem. The
+      order in the markup is the order of reading at every width.
+    </p>
+    <div class="uikit-label mb-2">The action is there: the plan button is an outline. Content 860px, 510px, 246px wide</div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:860px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      <div class="mt-4 flex flex-wrap items-start gap-4">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:510px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:246px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      </div>
+    <div class="uikit-label mt-6 mb-2">The action is disabled: the plan button is filled</div>
+      <div class="flex flex-wrap items-start gap-4">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:510px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <p class="offer-card-text">This torrent is bigger than the space you have left.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>Save</button></div>
+          <p class="offer-card-hint">Or try a smaller torrent</p>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Got it</button><form method="dialog"><button type="submit" class="btn btn-ghost border border-w-line">Try again</button></form></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:246px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <p class="offer-card-text">This torrent is bigger than the space you have left.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>Save</button></div>
+          <p class="offer-card-hint">Or try a smaller torrent</p>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Got it</button><form method="dialog"><button type="submit" class="btn btn-ghost border border-w-line">Try again</button></form></div>
+      </div>
+      </div>
+    <div class="uikit-label">div.offer-card &gt; (div.offer-card-in &gt; svg + h3 + p.offer-card-text + (div.offer-card-act &gt; button.btn.btn-soft-cyan) + p.offer-card-hint) + (div.offer-card-foot &gt; a.btn.btn-soft-cyan.btn-line.btn-glint.offer-card-plan + button.btn.btn-ghost.text-w-sub + (form &gt; button.btn.btn-ghost.border.border-w-line))</div>
+    <div class="uikit-note">
+      <table class="w-full text-sm">
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card</code></td><td>the outer element. No box of its own: the place gives the border, the ground and the padding, and the width too (a block, a <code>.modal-box</code>; in <code>w-fit</code> or <code>inline-flex</code> it collapses to nothing)</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-in</code></td><td>the inner frame, from 26rem. Its children in order: <code>svg</code>, a title <code>h2</code>&ndash;<code>h4</code>, <code>-text</code>, <code>-act</code>, <code>-hint</code></td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-text</code></td><td>the text: 14px, <code>w-sub</code></td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-act</code></td><td>around the action button, or the <code>&lt;form&gt;</code> it is in: under the text and 44px high, from 36rem beside the title and 36px</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-hint</code></td><td>the small line: 12px</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-foot</code></td><td>the lower row of buttons, links and forms: on the right, 36px; under 26rem they share the row, 44px</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-plan</code></td><td>first in the row, on its left: the plan button, or "Compare plans"; under 26rem a row of its own</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>btn-glint</code></td><td>the plan button's glint</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>btn-line</code></td><td>the plan button beside an action that can be pressed: no fill until hover</td></tr>
+      </table>
+    </div>
+    <div class="uikit-rule">
+      <strong>One glint in a card, on the plan button.</strong> Not on the action, not on "Compare plans". One colour,
+      1px on the border, about 2&nbsp;s of every 7; none for those who asked for less motion, on a disabled button or
+      on a busy one.<br>
+      <strong>No sizes on the buttons</strong>: the card sets them (a <code>btn-sm</code> does nothing but let
+      <code>.modal-box</code> hide a plain ghost with <code>closeable-close</code>). It holds for every <code>.btn</code> inside, so no
+      <code>btn-circle</code>. An icon in a button is <code>size-4 shrink-0</code>.<br>
+      <strong>No pink</strong>, and not the cyan ground of a hint panel (&sect;28): a new card joins
+      <code>TestOfferCardsOneStyle</code> (<code>services/template/hint_panels_test.go</code>). The site's own
+      <code>style.css</code> only: the embed does not load it.
     </div>
   </div>
 
