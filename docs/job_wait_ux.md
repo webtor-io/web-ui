@@ -315,7 +315,9 @@ A job's log is one list that only grows (`services/job/job.go`). Every request f
 (`GET /queue/:queue_id/job/:job_id/log`) walks that list at its own pace
 (`Jobs.Log`, `Job.since`): it gets every line once and in order, whenever it came, and
 the script waits for no reader. A page that is reloaded or closed in the middle of a run
-costs the run nothing.
+costs the run nothing. A pod that does not run the job replays it from Redis into a list
+of its own, for all its readers and until the job ends; there a line published between the
+read of the stored list and the subscription can still be missed (`subRaw`).
 
 Until 2026-12-26 the script pushed each line to every reader and waited for it, up to
 30 s. A reader who left was never taken off, so every next line waited 30 s: whoever

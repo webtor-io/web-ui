@@ -14,6 +14,70 @@ type scriptFunc func(ctx context.Context, j *Job) error
 
 func (f scriptFunc) Run(ctx context.Context, j *Job) error { return f(ctx, j) }
 
+// sharedStorage is a run going on at another pod: what it has said and will say.
+type sharedStorage struct {
+	NilStorage
+	lines chan LogItem
+}
+
+func (s *sharedStorage) GetState(context.Context, string, string) (*State, bool, error) {
+	return &State{ID: "id", TTL: time.Minute}, true, nil
+}
+
+func (s *sharedStorage) Sub(ctx context.Context, _ string, _ string) (chan LogItem, error) {
+	res := make(chan LogItem)
+	go func() {
+		defer close(res)
+		for {
+			select {
+			case i := <-s.lines:
+				res <- i
+				if i.Level == Close {
+					return
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return res, nil
+}
+
+// A run of another pod is replayed for every reader here: the first one, who
+// started the replay, leaves, and the rest get the whole log all the same.
+func TestLogOfAnotherPodOutlivesItsFirstReader(t *testing.T) {
+	st := &sharedStorage{lines: make(chan LogItem)}
+	q := newJobs("q", st)
+	first, leave := context.WithCancel(context.Background())
+	c, ok, err := q.Log(first, "id")
+	if err != nil || !ok {
+		t.Fatalf("no log: %v, %v", ok, err)
+	}
+	st.lines <- LogItem{Level: Info, Message: "1"}
+	<-c
+	<-c // open and 1
+	leave()
+	time.Sleep(50 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	go func() {
+		for _, i := range []LogItem{{Level: Info, Message: "2"}, {Level: Close}} {
+			select {
+			case st.lines <- i:
+			case <-ctx.Done():
+			}
+		}
+	}()
+	items, err := read(ctx, q)
+	var got string
+	for _, i := range items {
+		got += string(i.Level) + i.Message + " "
+	}
+	if want := "open info1 info2 close "; err != nil || got != want {
+		t.Errorf("%q, %v; want %q", got, err, want)
+	}
+}
+
 func startJob(t *testing.T, script scriptFunc) *Jobs {
 	t.Helper()
 	q := newJobs("q", &NilStorage{})

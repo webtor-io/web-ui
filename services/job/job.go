@@ -618,7 +618,9 @@ func (s *Jobs) Log(ctx context.Context, id string) (c chan LogItem, ok bool, err
 			close(c)
 			return
 		}
-		jCtx, cancel := context.WithTimeout(ctx, state.TTL)
+		// Not on the request's own context: the replay is for every reader of
+		// this pod, and the first one leaving would end it for the rest.
+		jCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), state.TTL)
 		j = s.Enqueue(jCtx, cancel, id, nil, false)
 	} else {
 		log.Infof("found local job with id=%+v", id)
