@@ -523,8 +523,8 @@ github.com/vmihailenco/tagparser/v2 v2.0.0 h1:y09buUbR+b5aycVFQs/g70pqKVZNBmxwAh
 github.com/vmihailenco/tagparser/v2 v2.0.0/go.mod h1:Wri+At7QHww0WTrCBeu4J6bNtoV6mEfg5OIWRZA9qds=
 github.com/webtor-io/abuse-store v0.0.0-20261122192600-360d790c5d08 h1:qvAHOgyD11Rc/ztYC6HFYLJxSpvIcNlG2WA1ThNoNyo=
 github.com/webtor-io/abuse-store v0.0.0-20261122192600-360d790c5d08/go.mod h1:ZJUNx7FxTshBmP+OHsVKc51rwOqBiipRDUwJpAVdSQc=
-github.com/webtor-io/claims-provider v0.0.0-20261225114039-e1d94619cc29 h1:Gjsc+U8HXnJNaddc/0EzPggdm/Bui+T7bAFCjkURNBA=
-github.com/webtor-io/claims-provider v0.0.0-20261225114039-e1d94619cc29/go.mod h1:ZVG9bucjXv4s1wDjjiZguVG+lfh/HW/B8YhN/CoYEj4=
+github.com/webtor-io/claims-provider v0.0.0-20261226102255-7bec92f6ff39 h1:rD3zJ3C9VcVAPtiECalE9JGR/l97U1+Ibdmtp4sesVA=
+github.com/webtor-io/claims-provider v0.0.0-20261226102255-7bec92f6ff39/go.mod h1:ZVG9bucjXv4s1wDjjiZguVG+lfh/HW/B8YhN/CoYEj4=
 github.com/webtor-io/common-services v0.0.0-20260927094256-ddfbf24ea805 h1:OrhGqRg7SJOaXUp9IYs7ucKYhlocdMsW4KVKWaNf5JQ=
 github.com/webtor-io/common-services v0.0.0-20260927094256-ddfbf24ea805/go.mod h1:r6jdz43RU9T68jBhxLMIAlkEXGMw5BWTkTiWa0PtaZc=
 github.com/webtor-io/go-jackett v0.0.0-20260814082136-736779aad158 h1:lf2kNtRMP+iqfBUoRrP6ZJGBOno75G/+7xjxAYMexq8=
