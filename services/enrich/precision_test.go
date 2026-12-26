@@ -239,8 +239,9 @@ func TestEnrichPrecisionH_HintForOneWork(t *testing.T) {
 }
 
 // A file whose name has no film signs is not searched: it keeps its film only by
-// what the deployment knows of the resource (Known), every version of it. A
-// visitor's own hint goes before that, and is still no film of a whole pack.
+// what the deployment knows of the resource (Known), every version of it. That
+// goes before a visitor's hint: one for another film, or one no catalog has,
+// would take the link away until the next refresh.
 func TestEnrichKnownWork(t *testing.T) {
 	const (
 		knownID  = "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4"
@@ -248,19 +249,20 @@ func TestEnrichKnownWork(t *testing.T) {
 		otherID  = "a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6"
 		packID   = "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7"
 		packToo  = "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8"
+		otherToo = "a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9"
 		film     = "tt9000641"
 		hint     = "tt9000642"
 	)
 	one := []string{"/Quiet Ferry/Quiet Ferry.mp4"}
 	versions := []string{"/QuietFerry/QuietFerry.avi", "/QuietFerry/QuietFerry.ia.mp4", "/QuietFerry/QuietFerry_512kb.mp4"}
 	quiet := &models.VideoMetadata{VideoID: film, Title: "Quiet Ferry"}
-	files := map[string][]string{knownID: one, hintedID: one, otherID: one, packID: versions, packToo: versions}
+	files := map[string][]string{knownID: one, hintedID: one, otherID: one, packID: versions, packToo: versions, otherToo: one}
 	enrich, e := enrichFixtureLookup(t, files, func(w http.ResponseWriter, id string) { t.Errorf("unexpected lookup of %s", id) },
 		&titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{"Quiet Ferry": quiet},
 			byID: map[string]*models.VideoMetadata{film: quiet, hint: {VideoID: hint, Title: "Quiet Ferry"}}})
 	e.Known = map[string]string{knownID: film, hintedID: film, packID: film, packToo: film}
 	for _, tc := range []struct{ id, hint, want string }{
-		{knownID, "", film}, {hintedID, hint, hint}, {otherID, "", ""}, {packID, "", film}, {packToo, hint, ""},
+		{knownID, "", film}, {hintedID, hint, film}, {otherID, "", ""}, {packID, "", film}, {packToo, hint, film}, {otherToo, hint, hint},
 	} {
 		got := enrich(tc.id, tc.hint)
 		if len(got) != len(files[tc.id]) {

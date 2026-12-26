@@ -287,7 +287,9 @@ example that asks for no credit, unless it names its page by `id` (the
 link's resource id, 40 hex). `title` (as `credit`) and `poster` (a path of
 this site under `/pub/`, a 2:3 picture) make the item's row in the menu, and
 its page's name and picture instead of the resource's own. `imdb` is the IMDb id of the film the
-item is: its page gets that film's description, whatever the files are called.
+item is: its page gets that film's description even when the files' names do
+not tell the film. A `file` item needs its `id` for that; a `post` has its own
+text and takes none.
 Every item starts
 playing once loaded: `play` names the file (a path from the resource's root),
 otherwise the page's own choice. An

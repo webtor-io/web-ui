@@ -40,9 +40,10 @@ type Enricher struct {
 	ProbeLengths bool
 
 	// Known are the works the deployment names itself, video id by resource id:
-	// the hint of any enrichment that comes without one, so a refresh keeps the
-	// link of a file whose name alone is no film's (hasFilmSigns). Every film
-	// row of the resource takes it: the files are versions of the one work.
+	// the hint of every enrichment of the resource, before a visitor's own, so
+	// a refresh keeps the link of a file whose name alone is no film's
+	// (hasFilmSigns). Every film row of the resource takes it: the files are
+	// versions of the one work.
 	Known map[string]string
 }
 
@@ -1450,7 +1451,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 	// and 3 legit labelled pairs. A single movie takes the hint, a series
 	// below too; a pack's films go their own way.
 	movieHint := hintVideoID
-	if hintVideoID != "" && len(movies) > 1 && s.Known[hash] != hintVideoID {
+	if hintVideoID != "" && len(movies) > 1 && s.Known[hash] == "" {
 		log.WithFields(log.Fields{"hash": hash, "rule": "H", "hint": hintVideoID, "movies": len(movies)}).
 			Info("rejected a hint for a pack of movies")
 		movieHint = ""
@@ -1784,8 +1785,8 @@ func scanSidecarFlags(items []ra.ListItem) (adult, sport bool) {
 
 func (s *Enricher) Enrich(ctx context.Context, hash string, force bool, hintVideoID string) error {
 	log.Infof("enriching media info for hash %s", hash)
-	if hintVideoID == "" {
-		hintVideoID = s.Known[hash]
+	if id := s.Known[hash]; id != "" {
+		hintVideoID = id
 	}
 	if hintVideoID != "" {
 		log.Infof("enrichment hint video id: %s", hintVideoID)
