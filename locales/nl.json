@@ -755,6 +755,7 @@
     },
     "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} per maand",
     "vault.plan.need": "Om torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
+    "vault.plan.cached": "Deze torrent staat al in de cache en gaat meteen open. Bewaar de proefdownload voor een andere; om deze te bewaren heb je een abonnement nodig.",
     "vault.plan.needMore": "Om meer torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
     "vault.plan.compare": "Plannen vergelijken",
     "vault.plan.lead": "We downloaden de torrent en bewaren hem bij ons. De bestanden gaan meteen open, ook als de seeders verdwijnen.",

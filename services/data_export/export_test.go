@@ -182,11 +182,10 @@ func TestExportRewards(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c.r != nil {
-			c.r.UserID, c.r.Kind, c.r.EmailNorm = u.UserID, models.RewardVault, u.Email
+			c.r.UserID, c.r.Kind = u.UserID, models.RewardVault
 			if err := models.CreateReward(ctx, db, c.r); err != nil {
 				t.Fatal(err)
 			}
-			c.want["email_norm"] = u.Email
 		}
 		exp, err := Build(ctx, db, u)
 		if err != nil {

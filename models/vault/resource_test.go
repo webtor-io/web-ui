@@ -98,8 +98,8 @@ func TestGetExpiredResourcesFreeCopy(t *testing.T) {
 			('somebody waits for points', now() - interval '2 hours'),
 			('paid for', NULL::timestamptz),
 			('the ordinary day is over', now() - interval '25 hours')) r(id, expired_at);
-		INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at)
-			SELECT user_id, kind, id, '', 3, ends_at FROM "user", (VALUES
+		INSERT INTO reward (user_id, kind, resource_id, days, ends_at)
+			SELECT user_id, kind, id, 3, ends_at FROM "user", (VALUES
 			('ended with its pledge', 1, now() - interval '1 minute'),
 			('removed before the end', 1, now() - interval '1 minute'),
 			('its days still run', 1, now() + interval '1 hour'),

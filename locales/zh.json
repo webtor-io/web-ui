@@ -740,6 +740,7 @@
     },
     "vault.plan.price": "Vault {{.GB}} GB — 每月 ${{.Amount}}",
     "vault.plan.need": "下载到 Vault（我们的云存储）需要订阅。",
+    "vault.plan.cached": "这个种子已缓存，可立即打开。试用下载可以留给其他种子；要长期保存这个种子，需要订阅。",
     "vault.plan.needMore": "继续下载到 Vault（我们的云存储）需要订阅。",
     "vault.plan.compare": "比较套餐",
     "vault.plan.lead": "我们会下载种子并保存在我们这里。即使做种者消失，文件也能立即打开。",

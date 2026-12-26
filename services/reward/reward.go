@@ -82,7 +82,7 @@ type Status struct {
 	Kind      Kind
 	State     State
 	Resources int            // tries the terms give; 0 without terms
-	Used      int            // tries this account and this address took
+	Used      int            // tries this account took
 	Days      int            // the reward's own when there is one, else the terms'
 	MaxGB     int            // the largest torrent; 0: none set, and the Vault then offers nothing
 	Rate      uint64         // Mbit/s, as Days; 0: none set, and a film is then not offered
@@ -211,18 +211,16 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 	st.Resources, st.Days = int(terms.GetResources()), int(terms.GetDays())
 	st.MaxGB, st.Rate = int(terms.GetMaxGb()), terms.GetRate()
 	if u.HasAuth() {
-		rs, err := models.GetKindRewards(ctx, db, u.ID, NormEmail(u.Email), kind)
+		rs, err := models.GetKindRewards(ctx, db, u.ID, kind)
 		if err != nil {
 			return nil, err
 		}
 		st.Used = len(rs)
-		// One of another account with this address counts and is not shown.
-		own := slices.DeleteFunc(rs, func(r models.Reward) bool { return r.UserID != u.ID })
-		if len(own) > 0 {
-			st.latest = &own[len(own)-1]
+		if len(rs) > 0 {
+			st.latest = &rs[len(rs)-1]
 		}
-		if i := slices.IndexFunc(own, func(r models.Reward) bool { return ref.has(&r) }); i >= 0 {
-			st.keep(&own[i])
+		if i := slices.IndexFunc(rs, func(r models.Reward) bool { return ref.has(&r) }); i >= 0 {
+			st.keep(&rs[i])
 			return st, nil
 		}
 	}
@@ -250,13 +248,13 @@ func StateOf(r *models.Reward, now time.Time) State {
 }
 
 // Start writes u's reward for ref in tx, the transaction of what the reward
-// pays for. It locks the address first and counts after, in a statement of its
-// own that sees what the lock waited for: two windows, and two accounts of one
-// mailbox, take no more tries than the terms give. Everything is read in tx: an
-// open transaction must not wait for another connection, or enough of them
-// exhaust the pool. ErrUnavailable when Status is not available, and tx stays
-// usable. A Vault reward's days start when its copy is in, any other's now. ctx
-// is the request's: the next-steps bucket is taken from it.
+// pays for. It locks the account's rewards first and counts after, in a statement
+// of its own that sees what the lock waited for: two windows take no more tries
+// than the terms give. Everything is read in tx: an open transaction must not
+// wait for another connection, or enough of them exhaust the pool.
+// ErrUnavailable when Status is not available, and tx stays usable. A Vault
+// reward's days start when its copy is in, any other's now. ctx is the request's:
+// the next-steps bucket is taken from it.
 func (s *Service) Start(ctx context.Context, tx *pg.Tx, u *auth.User, d *claims.Data, kind Kind, ref Ref) (*models.Reward, error) {
 	if ref == (Ref{}) {
 		return nil, errors.Errorf("reward: %s on nothing", kind)
@@ -264,8 +262,7 @@ func (s *Service) Start(ctx context.Context, tx *pg.Tx, u *auth.User, d *claims.
 	if !u.HasAuth() {
 		return nil, ErrUnavailable
 	}
-	email := NormEmail(u.Email)
-	if err := models.AdvisoryXactLock(ctx, tx, "reward:"+email); err != nil {
+	if err := models.AdvisoryXactLock(ctx, tx, "reward:"+u.ID.String()); err != nil {
 		return nil, err
 	}
 	st, err := s.status(ctx, tx, u, d, kind, ref)
@@ -275,7 +272,7 @@ func (s *Service) Start(ctx context.Context, tx *pg.Tx, u *auth.User, d *claims.
 	if st.State != StateAvailable {
 		return nil, ErrUnavailable
 	}
-	r := &models.Reward{UserID: u.ID, Kind: kind, EmailNorm: email, Days: st.Days}
+	r := &models.Reward{UserID: u.ID, Kind: kind, Days: st.Days}
 	if ref.ResourceID != "" {
 		r.ResourceID = &ref.ResourceID
 	}
@@ -295,22 +292,4 @@ func (s *Service) Start(ctx context.Context, tx *pg.Tx, u *auth.User, d *claims.
 		return nil, err
 	}
 	return r, nil
-}
-
-// NormEmail folds the addresses of one mailbox into one: case, spaces and the
-// +tag for any domain, dots and googlemail.com for Gmail. It is only the key
-// tries are counted by: no mail goes there.
-func NormEmail(email string) string {
-	email = strings.ToLower(strings.TrimSpace(email))
-	local, domain, ok := strings.Cut(email, "@")
-	if !ok {
-		return email
-	}
-	if i := strings.Index(local, "+"); i > 0 {
-		local = local[:i]
-	}
-	if domain == "gmail.com" || domain == "googlemail.com" {
-		local, domain = strings.ReplaceAll(local, ".", ""), "gmail.com"
-	}
-	return local + "@" + domain
 }

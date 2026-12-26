@@ -101,7 +101,7 @@ func (e *rewardFormEnv) form(t *testing.T, u uuid.UUID, id, query, arm string, t
 
 const (
 	// With the time of the pledge there, if any, as the two are written together.
-	takeReward = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at, started_at) VALUES (?0, 1, ?1, ?0::text, 3, ?2,
+	takeReward = `INSERT INTO reward (user_id, kind, resource_id, days, ends_at, started_at) VALUES (?0, 1, ?1, 3, ?2,
 		coalesce((SELECT created_at FROM vault.pledge WHERE user_id = ?0 AND resource_id = ?1), now()))`
 	noPeers = "&surface=no-peers"
 )
@@ -380,6 +380,7 @@ func windowFaces() []windowFace {
 	}
 	id := func(id string) func(*VaultPledgeAddForm) { return func(f *VaultPledgeAddForm) { f.ResourceID = id } }
 	private := func(f *VaultPledgeAddForm) { f.Private = true }
+	vaulted := func(f *VaultPledgeAddForm) { f.Vaulted = true }
 	upload, link := id(pledgeUpload), id("a71016d624820123456789abcdef0123456789ab")
 	return []windowFace{
 		{"try", freeViewer, add(freeForm(vault.ReasonTry, reward.StateAvailable, 11.2))},
@@ -388,6 +389,8 @@ func windowFaces() []windowFace {
 		{"used", freeViewer, add(freeForm(vault.ReasonUsed, reward.StateUsed, 11.2))},
 		{"used, had the trial", formerViewer, add(freeForm(vault.ReasonUsed, reward.StateUsed, 11.2))},
 		{"plan", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateNone, 300))},
+		{"cached", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateAvailable, 2), vaulted)},
+		{"cached, no trial", freeViewer, add(freeForm(vault.ReasonPlan, reward.StateNone, 2), vaulted)},
 		{"room", memberViewer, add(memberForm(181, 250, 34))},
 		{"room, private", memberViewer, add(memberForm(181, 250, 34), private)},
 		{"no room", memberViewer, add(memberForm(12, 250, 34))},
@@ -502,9 +505,12 @@ func TestVaultModalSaysWhy(t *testing.T) {
 		"used":         {[]string{more, planFill + trialURL, trial}, []string{need}},
 		"used, had the trial": {[]string{more, planFill + `/ru/donate"`, "250" + nb + "ГБ в Vault" + nb + "— $5" + nb + "в" + nb + "месяц", planEvent + `donate"`},
 			[]string{"/trial", "бесплатно"}},
-		"plan":            {[]string{need, planFill + `/ru/donate"`, ">Оформить подписку</a>"}, []string{"/trial", "250"}},
-		"own, on its way": {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
-		"own, in":         {[]string{`Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
+		"plan": {[]string{need, planFill + `/ru/donate"`, ">Оформить подписку</a>"}, []string{"/trial", "250"}},
+		"cached": {[]string{"Этот торрент уже в кэше и открывается сразу. Пробная загрузка пригодится для другого, а чтобы хранить этот, нужна подписка.",
+			planFill + trialURL, trial}, []string{need}},
+		"cached, no trial": {[]string{need}, []string{"в кэше"}},
+		"own, on its way":  {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
+		"own, in":          {[]string{`Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
 	} {
 		out := face(t, tpl, "ru", name)
 		off := !strings.HasPrefix(name, "try") && !strings.HasPrefix(name, "own")

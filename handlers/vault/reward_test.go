@@ -242,7 +242,7 @@ func TestRewardPledgeOnACopyThatIsIn(t *testing.T) {
 	hook := logtest.NewGlobal()
 	defer hook.Reset()
 	u, id := e.user(t, nextstep.ArmTreatment), fmt.Sprintf("%040x", 0x4180)
-	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, ?1, ?0::text, 3, now() + interval '1 day')`, u.id, id)
+	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, days, ends_at) VALUES (?0, 1, ?1, 3, now() + interval '1 day')`, u.id, id)
 	if q := e.post(u, id, "&surface=modal"); q.Get("status") != "success" {
 		t.Errorf("%v, want success", q)
 	}
@@ -313,7 +313,7 @@ func TestRewardPledgeClicksAtOnce(t *testing.T) {
 func TestRewardPledgeRefused(t *testing.T) {
 	const (
 		unavailable = "vault.reward.unavailable"
-		spent       = `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, ?1, ?0::text, 3, now() + interval '1 day')`
+		spent       = `INSERT INTO reward (user_id, kind, resource_id, days, ends_at) VALUES (?0, 1, ?1, 3, now() + interval '1 day')`
 		row         = `INSERT INTO vault.resource (resource_id, required_vp, funded_vp, funded, vaulted, name) VALUES (?1, 1, ?2, ?2 = 1, ?2 = 1, 'n')`
 	)
 	e := newRewardEnv(t)
@@ -410,7 +410,7 @@ func TestEmptyVault(t *testing.T) {
 	}
 	had := func(d *claims.Data) { d.Context.HadTrial = true }
 	fresh, spent := e.user(t, "").id, e.user(t, "").id
-	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, ?1, ?0::text, 3, now())`, spent, vaultedHash)
+	e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, days, ends_at) VALUES (?0, 1, ?1, 3, now())`, spent, vaultedHash)
 	today := map[string]string{}
 	for _, tier := range []string{"free", "plan"} {
 		d := can(func(d *claims.Data) { d.Context.Tier.Id = map[string]uint32{"free": 0, "plan": 2}[tier] })

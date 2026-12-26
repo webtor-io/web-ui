@@ -22,7 +22,7 @@ the Vault needs, `models/reward_vault.go`.
 
 ## The table
 
-`reward`, migrations 88 and 89: one row per started reward. The row stays after the
+`reward`, migrations 88 to 90: one row per started reward. The row stays after the
 end, so its try is spent; only a `pending` reward can go back ("The Vault reward").
 Exported to the user (`docs/data_export.md`), deleted with the account.
 
@@ -53,12 +53,11 @@ row stays. Whoever reads them has to expect `NULL`.
 A `stremio` reward has no `resource_id`: a title is played from any torrent. So a ban
 does not touch it, and the banned torrent alone is refused.
 
-`email_norm` is `reward.NormEmail`: trimmed, lowercased, without the `+tag` (when
-something stands before it); for `gmail.com` and `googlemail.com` the dots go too,
-and the domain becomes `gmail.com`. Other domains keep their dots. It is only the
-key tries are counted by: no mail goes there, and it never goes to a log. The
-rows keep the value they were written with, so a change of the rule needs a
-backfill.
+Tries are counted by the account, and by nothing else: no address is kept here
+(migration 90 dropped the one there was) and none is compared. A second address is a
+second account with tries of its own, which is accepted; a guess at who is behind an
+address would refuse a try to somebody who has one. The rows go with a deleted
+account, so its address starts anew.
 
 `nx_bucket` is the next-steps bucket (`docs/analytics.md`) of the browser that
 started the reward, `NULL` without one. `Start` takes it from its `ctx`, so it
@@ -130,10 +129,9 @@ a date would make the reward `used`, spent without a copy.
 `Status(ctx, user, claims, kind, ref)`, in this order:
 
 1. Paid (`claims.Paid`, so also "no claims to read"): `none`, no row is read.
-2. A signed-in account: the rows of the kind that it took, or any account with its
-   normalized address. Its own on this very `ref`: that row's state, days and rate,
-   whatever the gate and the terms say. So the pages that ask read the rows with
-   `REWARDS` unset too: a started reward runs to its end.
+2. A signed-in account: the rows of the kind that it took. One on this very `ref`:
+   that row's state, days and rate, whatever the gate and the terms say. So the pages
+   that ask read the rows with `REWARDS` unset too: a started reward runs to its end.
 3. Not offered: `none`. Offered is the gate open, terms for the kind (a film's with
    a `rate`) and a promo plan with a trial to start.
 4. `available` while fewer rows are there than `Resources`, else `used`.
@@ -141,8 +139,7 @@ a date would make the reward `used`, spent without a copy.
 A guest goes the same way without step 2: `available` is what a new account gets.
 
 `used` with `Reward` set: the try on this content is over. Without: no tries are
-left. A row of another account with the same address is counted and never returned.
-`Ref` is compared whole, both parts. The zero one matches nothing, or it would find a
+left. `Ref` is compared whole, both parts. The zero one matches nothing, or it would find a
 banned row, which has neither.
 
 `Status` does not know the next-steps arm: whoever offers asks it first. What is
@@ -152,9 +149,9 @@ Rows of `reward` are not cached: a start on one pod is seen by the next request
 on any other.
 
 `Start(ctx, tx, user, claims, kind, ref)` writes the row in the caller's transaction.
-It locks the normalized address (`AdvisoryXactLock`), and only then, in a statement of
-its own, reads `Status` again: two windows of an account, and two accounts of one
-mailbox, wait for each other and take no more tries than the terms give.
+It locks the account's rewards (`AdvisoryXactLock`), and only then, in a statement of
+its own, reads `Status` again: two windows wait for each other and take no more tries
+than the terms give.
 `ErrUnavailable` when the reward is not `available`; the transaction stays usable. The
 lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
@@ -336,7 +333,7 @@ The arm is not checked, as with `POST /vault/add`: only the treatment is offered
 to a guest (docs/grace_token.md, "The popup"), and nowhere else.
 
 **Spent once.** The row is written for the file it was asked for and never returned:
-another file of the same torrent is another try. Presses at once wait for the address
+another file of the same torrent is another try. Presses at once wait for each other
 (`Start`), and those that find the row there answer 204 without a second one, though
 the terms may give more tries.
 

@@ -18,9 +18,8 @@ func vaultReward(t *testing.T, db *pg.DB, kind RewardKind, resourceID string, en
 
 func rewardOf(t *testing.T, db *pg.DB, kind RewardKind, resourceID string, days int, endsAt *time.Time) uuid.UUID {
 	t.Helper()
-	email := uuid.NewV4().String() + "@example.com"
-	u := createTestUser(t, db, email)
-	if err := CreateReward(context.Background(), db, &Reward{UserID: u, Kind: kind, ResourceID: &resourceID, EmailNorm: email, Days: days, EndsAt: endsAt}); err != nil {
+	u := createTestUser(t, db, uuid.NewV4().String()+"@example.com")
+	if err := CreateReward(context.Background(), db, &Reward{UserID: u, Kind: kind, ResourceID: &resourceID, Days: days, EndsAt: endsAt}); err != nil {
 		t.Fatal(err)
 	}
 	return u
@@ -199,7 +198,7 @@ func TestGetOverfundedVaultRewardUsers(t *testing.T) {
 	// Two copies over at once: one user, once.
 	both := vaultReward(t, db, RewardVault, "r", &past)
 	other := "other"
-	if err := CreateReward(context.Background(), db, &Reward{UserID: both, Kind: RewardVault, ResourceID: &other, EmailNorm: "both", Days: 3, EndsAt: &past}); err != nil {
+	if err := CreateReward(context.Background(), db, &Reward{UserID: both, Kind: RewardVault, ResourceID: &other, Days: 3, EndsAt: &past}); err != nil {
 		t.Fatal(err)
 	}
 	execSQL(t, db, `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 0)`, both)

@@ -357,7 +357,7 @@ func TestRewardEndingLetters(t *testing.T) {
 			exec(`INSERT INTO "user" (user_id, email) VALUES (?, ?)`, id, to)
 			// One transaction, as a trial copy's are.
 			exec(`INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?0, 'res1', 2, true);
-				INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, 'res1', '', 3, ?1)`, id, c.end)
+				INSERT INTO reward (user_id, kind, resource_id, days, ends_at) VALUES (?0, 1, 'res1', 3, ?1)`, id, c.end)
 			if c.sql != "" {
 				exec(c.sql, id)
 			}

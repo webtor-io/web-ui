@@ -87,7 +87,7 @@ omitted entirely when the user has never used the feature.
 | `vault.balance`       | `vault.GetUserVP`                                                  |
 | `vault.pledges`       | `vault.GetUserPledges`                                             |
 | `vault.transactions`  | `vault.ListUserTxLogs`                                             |
-| `rewards`             | `models.GetUserRewards` (migrations 88, 89): the paid features the account used free for a few days, `{kind, resource_id?, content_id?, started_at, ends_at?, days, rate?, email_norm, nx_bucket?}`, by kind, oldest first, the finished included. `content_id` is the file or the title when the torrent does not say it all; no `ends_at` means its days do not run yet; `days` and `rate` (Mbit/s, for a kind that changes the speed) are the terms it was started on; `email_norm` is the address the tries are counted by; `nx_bucket` is the next-steps bucket of the browser that started it (docs/analytics.md, "Next-steps control group") |
+| `rewards`             | `models.GetUserRewards` (migrations 88 to 90): the paid features the account used free for a few days, `{kind, resource_id?, content_id?, started_at, ends_at?, days, rate?, nx_bucket?}`, by kind, oldest first, the finished included. `content_id` is the file or the title when the torrent does not say it all; no `ends_at` means its days do not run yet; `days` and `rate` (Mbit/s, for a kind that changes the speed) are the terms it was started on; `nx_bucket` is the next-steps bucket of the browser that started it (docs/analytics.md, "Next-steps control group") |
 
 ## Credentials
 

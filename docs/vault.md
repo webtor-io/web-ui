@@ -207,7 +207,7 @@ The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user,
 2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
 3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
 
-The locks are always taken in this order: the balance row, the normalized address (`reward.Service.Start`), the resource. So two pledges of one account, or of two accounts of one mailbox, wait for each other and do not deadlock.
+The locks are always taken in this order: the balance row, the account's rewards (`reward.Service.Start`), the resource. So two pledges of one account wait for each other and do not deadlock.
 
 Any refusal rolls everything back, the reward included. What else differs from a paid pledge:
 - The transfer is queued with `low_priority`
@@ -456,7 +456,7 @@ The pledger's view does not change: the badge "Stored in Vault", Vault's node, t
 | an upload with nothing finished | `vault.uploadEmpty` | — | "Ok" |
 | `Reason` `try` | `vault.reward.lead` + `.terms`: the size and the days of the terms; a private torrent's warning | starts the trial copy: `reward=1`, `surface`, `_csrf` to `POST /vault/add` | the plan button, outlined; "Cancel" |
 | `Space.Fits` | what it does, what it takes and what is free, the bar, a private torrent's warning; small: kept while subscribed (`hasPlans` and on a plan), when it can be removed (an upload's `vault.uploadNotice`) | `POST /vault/add` for points | "Cancel" |
-| `Reason` `too-big`, `used`, `plan` | the trial's limit and the torrent's size; that more, or any, takes a subscription | disabled | the plan button, filled; "Cancel" |
+| `Reason` `too-big`, `used`, `plan` | the trial's limit and the torrent's size; that more, or any, takes a subscription; with a trial left and a finished copy here (`Vaulted`), that the torrent is cached and the trial is for another one (`vault.plan.cached`: the page's own word, not Vault's, whoever keeps the copy) | disabled | the plan button, filled; "Cancel" |
 | no room | `vault.plan.short` with the numbers, the bar; to remove something, a larger plan, or both | disabled | "Compare plans" to `/donate` when a larger plan has room; "Cancel" |
 
 - The plan button is `vault/plan-cta`, surface `vault-window` (`docs/offers.md`). The button of the action says `vault.startInBackground` for a torrent, `vault.storeInVault` for an upload and a link: their bytes are here or a click away, there is nothing to wait for.

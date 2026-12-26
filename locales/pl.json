@@ -785,6 +785,7 @@
     },
     "vault.plan.price": "{{.GB}} GB w Vault — ${{.Amount}} miesięcznie",
     "vault.plan.need": "Aby pobierać do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
+    "vault.plan.cached": "Ten torrent jest już w cache i otwiera się od razu. Zachowaj pobieranie próbne na inny; aby przechować ten, potrzebujesz subskrypcji.",
     "vault.plan.needMore": "Aby pobierać kolejne torrenty do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
     "vault.plan.compare": "Porównaj plany",
     "vault.plan.lead": "Pobierzemy torrent i zachowamy go u siebie. Pliki będą otwierać się od razu, nawet jeśli seederzy znikną.",

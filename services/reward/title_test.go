@@ -46,7 +46,7 @@ func TestTitle(t *testing.T) {
 		name  string
 		d     *claims.Data
 		own   []models.Reward
-		alias []models.Reward // taken by another account with the same address
+		alias []models.Reward // taken by another account of the same mailbox
 		asked map[string]want
 	}{
 		{name: "nothing chosen", asked: map[string]want{"tt1": free}},
@@ -54,7 +54,7 @@ func TestTitle(t *testing.T) {
 		{name: "chosen a while ago", own: []models.Reward{chosen("tt1", 31*time.Minute, day)}, asked: map[string]want{"tt1": here, "tt2": spent}},
 		{name: "its days are over", own: []models.Reward{chosen("tt1", 5*day, -time.Hour)}, asked: map[string]want{"tt1": over, "tt2": spent}},
 		{name: "ended early", own: []models.Reward{chosen("tt1", 10*time.Minute, -time.Minute)}, asked: map[string]want{"tt1": over, "tt2": spent}},
-		{name: "chosen by the mailbox's other account", alias: []models.Reward{chosen("tt1", 10*time.Minute, day)}, asked: map[string]want{"tt1": spent, "tt2": spent}},
+		{name: "chosen by the mailbox's other account", alias: []models.Reward{chosen("tt1", 10*time.Minute, day)}, asked: map[string]want{"tt1": free, "tt2": free}},
 		{name: "one of two chosen", d: titles(2), own: []models.Reward{chosen("tt1", 10*time.Minute, day)},
 			asked: map[string]want{"tt1": here, "tt2": {StateAvailable, true, false, 1, 3, 50}}},
 		// The latest is what moves.
@@ -71,10 +71,10 @@ func TestTitle(t *testing.T) {
 		name := uuid.NewV4().String()
 		u, alias := addUser(t, db, name+"@example.com"), addUser(t, db, name+"+1@example.com")
 		for _, r := range c.own {
-			add(t, db, u, u.Email, r)
+			add(t, db, u, r)
 		}
 		for _, r := range c.alias {
-			add(t, db, alias, alias.Email, r)
+			add(t, db, alias, r)
 		}
 		if c.d == nil {
 			c.d = titles(1)
@@ -132,7 +132,7 @@ func TestTitleOfNoneInParticular(t *testing.T) {
 			u = addUser(t, db, uuid.NewV4().String()+"@example.com")
 		}
 		for _, r := range c.own {
-			add(t, db, u, u.Email, r)
+			add(t, db, u, r)
 		}
 		if c.d == nil {
 			c.d = titles(1)
@@ -216,9 +216,10 @@ func TestChooseTitle(t *testing.T) {
 	choose(two, titles(2), "tt3", TitleChanged)
 	on(two, "tt1", "tt3")
 
+	// An account on another address of the same mailbox has a try of its own.
 	other := addUser(t, db, "a+1@example.com")
-	choose(other, titles(1), "tt1", "")
-	on(other)
+	choose(other, titles(1), "tt1", TitleStarted)
+	on(other, "tt1")
 	plan := addUser(t, db, "plan@example.com")
 	choose(plan, paid, "tt1", "")
 	on(plan)
@@ -252,7 +253,7 @@ func TestChooseTitleUnderARace(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := models.AdvisoryXactLock(ctx, tx, "reward:"+u.Email); err != nil {
+		if err := models.AdvisoryXactLock(ctx, tx, "reward:"+u.ID.String()); err != nil {
 			t.Fatal(err)
 		}
 		got := map[string]int{}

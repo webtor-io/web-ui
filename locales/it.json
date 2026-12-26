@@ -759,6 +759,7 @@
     },
     "vault.plan.price": "{{.GB}} GB in Vault — ${{.Amount}} al mese",
     "vault.plan.need": "Per scaricare in Vault (il nostro spazio cloud) serve un abbonamento.",
+    "vault.plan.cached": "Questo torrent è già in cache e si apre subito. Tieni il download di prova per un altro; per conservare questo serve un abbonamento.",
     "vault.plan.needMore": "Per scaricare altri torrent in Vault (il nostro spazio cloud) serve un abbonamento.",
     "vault.plan.compare": "Confronta i piani",
     "vault.plan.lead": "Scaricheremo il torrent e lo terremo da noi. I file si apriranno subito, anche se i seeder spariscono.",

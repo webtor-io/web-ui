@@ -755,6 +755,7 @@
     },
     "vault.plan.price": "{{.GB}} GB im Vault — ${{.Amount}} pro Monat",
     "vault.plan.need": "Um Torrents in den Vault (unseren Cloud-Speicher) zu laden, brauchst du ein Abo.",
+    "vault.plan.cached": "Dieser Torrent ist bereits zwischengespeichert und öffnet sich sofort. Heb dir den Testdownload für einen anderen auf; um diesen aufzubewahren, brauchst du ein Abo.",
     "vault.plan.needMore": "Um weitere Torrents in den Vault (unseren Cloud-Speicher) zu laden, brauchst du ein Abo.",
     "vault.plan.compare": "Pläne vergleichen",
     "vault.plan.lead": "Wir laden den Torrent herunter und bewahren ihn bei uns auf. Die Dateien öffnen sich sofort, auch wenn die Seeder verschwinden.",
