@@ -35,6 +35,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
     <path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
 </svg>
+{{ else if eq . "clock" }}
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+</svg>
+{{ else if eq . "vault" }}
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
+    <path d="M12 2 2 7l10 5 10-5z" />
+    <path d="m2 17 10 5 10-5M2 12l10 5 10-5" />
+</svg>
 {{ end }}
 {{ end }}
 {{/* What a thing is, as an icon (heroicons outline, as everywhere on the

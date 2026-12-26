@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	uuid "github.com/satori/go.uuid"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 
 	"github.com/webtor-io/web-ui/models"
@@ -345,11 +346,86 @@ func (e *uidsEnv) arrived(t *testing.T, ago time.Duration) {
 	}
 }
 
-// settle runs SettleRewards and checks its counts.
+// settle runs SettleRewards with every account's balance known, and checks its
+// counts.
 func (e *uidsEnv) settle(t *testing.T, when string, dated, settled int) {
 	t.Helper()
-	if d, n, err := e.s.SettleRewards(context.Background()); err != nil || d != dated || n != settled {
+	var ids []uuid.UUID
+	if _, err := e.db.Query(&ids, `SELECT user_id FROM vault.user_vp`); err != nil {
+		t.Fatal(err)
+	}
+	known := map[uuid.UUID]bool{}
+	for _, id := range ids {
+		known[id] = true
+	}
+	if d, n, err := e.s.SettleRewards(context.Background(), known); err != nil || d != dated || n != settled {
 		t.Errorf("%s: dated %d, settled %d, %v; want %d and %d", when, d, n, err, dated, settled)
+	}
+}
+
+// wantReaped checks what the reaper would delete now, on its ordinary periods.
+func (e *uidsEnv) wantReaped(t *testing.T, when string, want ...string) {
+	t.Helper()
+	const day = 24 * time.Hour
+	rs, err := vaultModels.GetExpiredResources(context.Background(), e.db, 7*day, day, 7*day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rs {
+		got = append(got, r.ResourceID)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: %v goes, want %v", when, got, want)
+	}
+}
+
+func (e *uidsEnv) wantNoPledge(t *testing.T, when string, u *auth.User, hash string) {
+	t.Helper()
+	if p, err := vaultModels.GetUserResourcePledge(context.Background(), e.db, u.ID, hash); err != nil || p != nil {
+		t.Errorf("%s: pledge %+v, %v; want none", when, p, err)
+	}
+}
+
+// wantKeptFromNow: the copy has just lost its funding and lives out the expire
+// period.
+func (e *uidsEnv) wantKeptFromNow(t *testing.T, when string) {
+	t.Helper()
+	if r := e.resource(t); !r.Expired || r.ExpiredAt == nil || time.Since(*r.ExpiredAt).Abs() > time.Minute {
+		t.Errorf("%s: expired %v at %v, want the copy kept from now", when, r.Expired, r.ExpiredAt)
+	}
+	e.wantReaped(t, when)
+}
+
+// size makes the resource take this many points.
+func (e *uidsEnv) size(t *testing.T, hash string, vp float64) {
+	t.Helper()
+	if _, err := e.db.Exec(`UPDATE vault.resource SET required_vp = ? WHERE resource_id = ?`, vp, hash); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// secondTry is rewardPledge for an account that had one before.
+func (e *passEnv) secondTry(t *testing.T, u *auth.User, hash string) {
+	t.Helper()
+	r, err := vaultModels.GetResource(context.Background(), e.db, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.s.CreateRewardPledge(context.Background(), u, r, 20, func(tx *pg.Tx) error {
+		return models.CreateReward(context.Background(), tx, &models.Reward{
+			UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3})
+	})
+	if err != nil {
+		t.Fatalf("CreateRewardPledge: %v", err)
+	}
+}
+
+// endOf dates the end of the rewards on hash, this long ago.
+func (e *uidsEnv) endOf(t *testing.T, hash string, ago time.Duration) {
+	t.Helper()
+	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = ? WHERE resource_id = ?`, time.Now().Add(-ago), hash); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -411,6 +487,54 @@ func TestRemovePledgeReturnsAnUnfinishedReward(t *testing.T) {
 	}
 }
 
+// Removed by hand between the end of the days and the next pass, a trial copy
+// goes with that pass all the same. One the points keep, one a plan has left and
+// one somebody else waits for points for are removed as any other.
+func TestRemovingATrialCopyPastItsDays(t *testing.T) {
+	for name, c := range map[string]struct {
+		ends   time.Duration // from now
+		plan   []uint64      // the balances since the end
+		other  bool          // somebody's pledge without its points
+		reaped bool
+	}{
+		"nothing keeps it":      {ends: -time.Hour, reaped: true},
+		"the days still run":    {ends: time.Hour},
+		"the points keep it":    {ends: -time.Hour, plan: []uint64{250}},
+		"a plan has left it":    {ends: -time.Hour, plan: []uint64{250, 0}},
+		"somebody else's waits": {ends: -time.Hour, other: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newFreeEnv(t)
+			if c.other {
+				other := e.user(t)
+				e.pledge(t, other, publicHash)
+				e.defund(t, other)
+			}
+			e.rewardPledge(t, e.u, publicHash)
+			e.arrived(t, 4*24*time.Hour)
+			e.endOf(t, publicHash, -c.ends)
+			for _, points := range c.plan {
+				e.answer(t, points, false)
+				if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+					t.Fatal(err)
+				}
+			}
+			p, err := vaultModels.GetUserResourcePledge(context.Background(), e.db, e.u.ID, publicHash)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if returned, err := e.s.RemovePledge(context.Background(), p); err != nil || returned {
+				t.Fatalf("returned %v, %v; want the reward spent", returned, err)
+			}
+			if c.reaped {
+				e.wantReaped(t, "removed", publicHash)
+			} else {
+				e.wantKeptFromNow(t, "removed")
+			}
+		})
+	}
+}
+
 // A pledge that is gone already is removed once more, by a parallel request or
 // a list read earlier: nothing changes, whatever the account pledged for on the
 // same torrent since.
@@ -457,37 +581,366 @@ func TestRemovePledgeReturnsTheRewardOrNothing(t *testing.T) {
 	}
 }
 
-// Past its end a balance that did not change leaves the reward's pledge funded:
-// only the pass takes it off, and through defundPledge, so that the copy is
-// expired, which is kept, and never a ghost, which is deleted within the hour. A
-// trial on the same account funds the same pledge again.
-func TestRewardEndNeedsThePass(t *testing.T) {
+// Past its end a balance that did not change leaves the trial copy's pledge
+// funded: only the pass ends it. The pledge goes, its points are back in the log,
+// the reward stays spent, and the copy goes with the same run, for as many runs
+// as it takes. It is never a ghost on the way.
+func TestFreeCopyEndsWithItsDays(t *testing.T) {
 	e := newFreeEnv(t)
 	ctx := context.Background()
-	p := e.rewardPledge(t, e.u, publicHash)
+	e.rewardPledge(t, e.u, publicHash)
 	e.arrived(t, 4*24*time.Hour)
 	e.endReward(t)
 	e.update(t, "the balance has not changed", 0, true)
+	e.wantReaped(t, "before the pass")
 
 	e.settle(t, "over", 0, 1)
-	e.wantPledge(t, "over", e.u, publicHash, false)
-	e.wantFunding(t, "over", 0, false)
-	if r := e.resource(t); !r.Vaulted || time.Since(*r.ExpiredAt) > time.Minute {
-		t.Errorf("vaulted %v, expired at %v; want the copy kept from now", r.Vaulted, r.ExpiredAt)
+	if p, r := e.written(t, e.u); p != 0 || r != 1 {
+		t.Errorf("%d pledges, %d rewards; want the reward alone", p, r)
+	}
+	rs, err := models.GetUserRewards(ctx, e.db, e.u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := e.resource(t); !r.Vaulted || !r.Expired || r.ExpiredAt == nil || !r.ExpiredAt.Equal(*rs[0].EndsAt) || r.FundedVP != 0 {
+		t.Errorf("resource %+v; want it expired since %v", r, rs[0].EndsAt)
+	}
+	var sum float64
+	if _, err := e.db.QueryOne(pg.Scan(&sum), `SELECT sum(balance) FROM vault.tx_log`); err != nil || sum != 0 {
+		t.Errorf("tx_log sums to %v, %v; want 0", sum, err)
 	}
 	ghosts, err := vaultModels.GetGhostResources(ctx, e.db)
 	if err != nil || len(ghosts) != 0 {
 		t.Errorf("ghosts %+v, %v", ghosts, err)
 	}
+	e.wantReaped(t, "over", publicHash)
 	e.settle(t, "again", 0, 0)
+	e.wantReaped(t, "again", publicHash)
+
+	if err := e.s.RemoveResource(ctx, publicHash); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.vault.with(http.MethodDelete, "/resource/"+publicHash)); n != 1 {
+		t.Errorf("%d DELETEs, want 1", n)
+	}
+	e.wantReaped(t, "deleted")
+}
+
+// Points that cover the copy keep it once its days are over, whenever the plan
+// began. When the plan ends too, the copy is kept for the expire period as
+// anything a plan paid for, and a plan taken meanwhile funds the same pledge
+// again.
+func TestTrialKeepsTheFreeCopy(t *testing.T) {
+	e := newFreeEnv(t)
+	p := e.rewardPledge(t, e.u, publicHash)
+	e.arrived(t, 4*24*time.Hour)
+	e.endReward(t)
+	e.answer(t, 250, false)
+	e.update(t, "a plan", 250, true)
+	e.settle(t, "a plan", 0, 0)
+	e.wantPledge(t, "a plan", e.u, publicHash, true)
+	e.wantFunding(t, "a plan", 1, true)
+
+	e.answer(t, 0, false)
+	e.update(t, "the plan is over", 0, false)
+	e.settle(t, "the plan is over", 0, 0)
+	e.wantPledge(t, "the plan is over", e.u, publicHash, false)
+	e.wantKeptFromNow(t, "the plan is over")
 
 	e.answer(t, 250, false)
-	e.update(t, "a trial", 250, true)
-	e.wantFunding(t, "a trial", 1, true)
-	if got, err := vaultModels.GetUserResourcePledge(ctx, e.db, e.u.ID, publicHash); err != nil || got.PledgeID != p.PledgeID {
+	e.update(t, "a plan again", 250, true)
+	if got, err := vaultModels.GetUserResourcePledge(context.Background(), e.db, e.u.ID, publicHash); err != nil || got.PledgeID != p.PledgeID {
 		t.Errorf("pledge %+v, %v; want the same one", got, err)
 	}
-	e.settle(t, "a trial", 0, 0)
+}
+
+// A balance that changes between the end of the days and the pass, and holds the
+// copy neither before nor after, does not make it a plan's: the pass ends it, and
+// the pledges the new points do hold are funded at once.
+func TestABalanceThatNeverHeldTheCopyLeavesItToThePass(t *testing.T) {
+	for name, c := range map[string]struct {
+		before, after uint64
+		own           bool // a pledge of 45 from an earlier plan waits for points
+	}{
+		"a plan too small for it":         {before: 0, after: 10},
+		"such a plan is over":             {before: 10, after: 0},
+		"the points go to the older ones": {before: 0, after: 50, own: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newFreeEnv(t)
+			e.size(t, publicHash, 15)
+			e.size(t, privateHash, 45)
+			balance := func(points uint64) {
+				t.Helper()
+				e.answer(t, points, false)
+				if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.own {
+				balance(50)
+				e.pledge(t, e.u, privateHash)
+			}
+			balance(c.before)
+			e.rewardPledge(t, e.u, publicHash)
+			e.arrived(t, 4*24*time.Hour)
+			e.endReward(t)
+
+			balance(c.after)
+			e.wantPledge(t, "before the pass", e.u, publicHash, true)
+			if c.own {
+				e.wantPledge(t, "before the pass", e.u, privateHash, true)
+			}
+			e.settle(t, "the pass", 0, 1)
+			e.wantNoPledge(t, "the pass", e.u, publicHash)
+			e.wantReaped(t, "the pass", publicHash)
+			if c.own {
+				e.wantPledge(t, "the pass", e.u, privateHash, true)
+			}
+		})
+	}
+}
+
+// keptOnAPlan is an account whose trial copy of 15 has been kept on a plan of 50
+// since its days ended a week ago, beside an older pledge of 45 that waits: the
+// points it would fit in now were free only after the plan had shrunk.
+func keptOnAPlan(t *testing.T) (e *passEnv, balance func(points uint64)) {
+	t.Helper()
+	const gone = "00112233445566778899aabbccddeeff00112233"
+	e = newFreeEnv(t)
+	if _, err := vaultModels.CreateResource(context.Background(), e.db, gone, 30, "n"); err != nil {
+		t.Fatal(err)
+	}
+	e.size(t, publicHash, 15)
+	e.size(t, privateHash, 45)
+	balance = func(points uint64) {
+		t.Helper()
+		e.answer(t, points, false)
+		if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.rewardPledge(t, e.u, publicHash)
+	e.arrived(t, 10*24*time.Hour)
+	balance(100)
+	p := e.pledge(t, e.u, gone)
+	e.pledge(t, e.u, privateHash)
+	e.endOf(t, publicHash, 7*24*time.Hour)
+	balance(50)
+	if _, err := e.s.RemovePledge(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	e.wantPledge(t, "kept on a plan", e.u, publicHash, true)
+	e.wantPledge(t, "waits", e.u, privateHash, false)
+	return e, balance
+}
+
+// A trial copy a plan has paid for is the plan's to lose, whatever older pledge
+// waits for points: it lives out the expire period when the balance changes.
+func TestACopyKeptOnAPlanIsNotEndedAtOnce(t *testing.T) {
+	for _, after := range []uint64{0, 10, 55} {
+		t.Run(fmt.Sprintf("50 to %d", after), func(t *testing.T) {
+			e, balance := keptOnAPlan(t)
+			balance(after)
+			e.settle(t, "the pass", 0, 0)
+			e.wantPledge(t, "the pass", e.u, publicHash, false)
+			e.wantPledge(t, "the pass", e.u, privateHash, after == 55)
+			if r := e.resource(t); r.ExpiredAt == nil || time.Since(*r.ExpiredAt).Abs() > time.Minute {
+				t.Errorf("expired at %v, want the copy kept from now", r.ExpiredAt)
+			}
+		})
+	}
+}
+
+// What the letters and the pages say of such a copy is what the pass does: it
+// stays, also when it ends another trial of the account.
+func TestThePassLeavesACopyKeptOnAPlan(t *testing.T) {
+	e, _ := keptOnAPlan(t)
+	const second = "4400112233445566778899aabbccddeeff001122"
+	if _, err := vaultModels.CreateResource(context.Background(), e.db, second, 20, "n"); err != nil {
+		t.Fatal(err)
+	}
+	e.secondTry(t, e.u, second)
+	for when, end := range map[string]time.Duration{"the second runs": -time.Hour, "the second is over": time.Hour} {
+		e.endOf(t, second, end)
+		rs, err := vaultRewards(context.Background(), e.db, e.u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stays, err := RewardStays(context.Background(), e.db, &rs[0]); err != nil || !stays {
+			t.Errorf("%s: stays %v, %v; want true", when, stays, err)
+		}
+	}
+	e.endOf(t, second, -time.Hour)
+	e.settle(t, "the second runs", 0, 0)
+	e.wantPledge(t, "the second runs", e.u, publicHash, true)
+	e.endOf(t, second, time.Hour)
+	e.settle(t, "the second is over", 0, 0)
+	e.wantPledge(t, "the second is over", e.u, publicHash, true)
+
+	e.size(t, second, 40)
+	if _, err := e.db.Exec(`UPDATE vault.pledge SET amount = 40 WHERE resource_id = ?`, second); err != nil {
+		t.Fatal(err)
+	}
+	e.settle(t, "no room for the second", 0, 1)
+	e.wantPledge(t, "no room for the second", e.u, publicHash, true)
+	e.wantPledge(t, "no room for the second", e.u, privateHash, false)
+	e.wantNoPledge(t, "no room for the second", e.u, second)
+}
+
+// beforeQuery runs do once, before the n-th query to come.
+type beforeQuery struct {
+	n  int
+	do func()
+}
+
+func (b *beforeQuery) BeforeQuery(ctx context.Context, _ *pg.QueryEvent) (context.Context, error) {
+	if b.n--; b.n == 0 {
+		b.do()
+	}
+	return ctx, nil
+}
+
+func (b *beforeQuery) AfterQuery(context.Context, *pg.QueryEvent) error { return nil }
+
+// A trial removed by hand while the account's pledges and rewards are being read
+// is not taken for an ordinary pledge, which would come before the copy the
+// points hold.
+func TestATrialRemovedMeanwhileIsNoOrdinaryPledge(t *testing.T) {
+	e := newFreeEnv(t)
+	ctx := context.Background()
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	second, err := vaultModels.GetUserResourcePledge(ctx, e.db, e.u.ID, privateHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.db.AddQueryHook(&beforeQuery{n: 2, do: func() {
+		if back, err := e.s.RemovePledge(ctx, second); err != nil || !back {
+			t.Errorf("removed: the try is back %v, %v", back, err)
+		}
+	}})
+	pledges, rs, err := spendingOrder(ctx, e.db, e.u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pledges {
+		if rewardOf(rs, &p) == nil {
+			t.Errorf("the pledge on %s is no trial's", p.ResourceID)
+		}
+	}
+	e.wantNoPledge(t, "removed", e.u, privateHash)
+}
+
+// A torrent banned while the pass waits for its row costs the account's other
+// copies nothing: they end in the same pass.
+func TestSettleGoesOnWhenATorrentIsBannedMeanwhile(t *testing.T) {
+	e := newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, publicHash, 2*time.Hour) // the first of the two in the pass
+	e.endOf(t, privateHash, time.Hour)
+	tx, err := e.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Close() }()
+	if _, err := tx.Exec(`DELETE FROM vault.pledge WHERE resource_id = ?0; DELETE FROM vault.resource WHERE resource_id = ?0`, publicHash); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.settle(t, "one is banned", 0, 1)
+	}()
+	e.waitsForLock(t, "the pass")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	e.wantNoPledge(t, "one is banned", e.u, privateHash)
+	e.wantReaped(t, "one is banned", privateHash)
+}
+
+// The points of a plan smaller than a trial copy past its days are free at once,
+// before the pass takes the copy away.
+func TestATrialCopyAboutToGoTakesNoPoints(t *testing.T) {
+	e := newFreeEnv(t)
+	e.size(t, publicHash, 15)
+	e.rewardPledge(t, e.u, publicHash)
+	e.endReward(t)
+	check := func(points uint64, free, funded float64) {
+		t.Helper()
+		e.answer(t, points, false)
+		if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+			t.Fatal(err)
+		}
+		st, _, err := e.s.GetUserStats(context.Background(), e.u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if *st.Available != free || st.Funded != funded {
+			t.Errorf("%d points: %v free, %v taken; want %v and %v", points, *st.Available, st.Funded, free, funded)
+		}
+		if err := requireVP(context.Background(), e.db, e.u.ID, free); err != nil {
+			t.Errorf("%d points: %v refused: %v", points, free, err)
+		}
+		if err := requireVP(context.Background(), e.db, e.u.ID, free+1); !errors.Is(err, ErrInsufficientVP) {
+			t.Errorf("%d points: %v, want %v refused", points, err, free+1)
+		}
+	}
+	check(10, 10, 0)
+	check(20, 5, 15) // these hold it
+}
+
+// Only a trial copy waits for the pass: an ordinary pledge funded out of its turn,
+// past an older one still without points, loses them with the balance.
+func TestALoweredBalanceTakesAPledgeOutOfItsTurn(t *testing.T) {
+	e := newPassEnv(t)
+	e.pledge(t, e.u, privateHash)
+	e.defund(t, e.u)
+	e.setTotal(t, e.u, 1)
+	e.pledge(t, e.u, publicHash)
+	e.answer(t, 0, false)
+	e.update(t, "no points", 0, false)
+}
+
+// A balance that is not known to be what the claims give ends no copy: a trial
+// may have begun, and its points not have come. The rest of the pass runs.
+func TestSettleWaitsForAKnownBalance(t *testing.T) {
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	e := newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.arrived(t, 4*24*time.Hour)
+	for when, known := range map[string]map[uuid.UUID]bool{
+		"the claims unread":  nil,
+		"another one's read": {e.user(t).ID: true},
+	} {
+		if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = NULL`); err != nil {
+			t.Fatal(err)
+		}
+		hook.Reset()
+		if dated, settled, err := e.s.SettleRewards(context.Background(), known); err != nil || dated != 1 || settled != 0 {
+			t.Errorf("%s: dated %d, settled %d, %v; want 1 and 0", when, dated, settled, err)
+		}
+		e.wantPledge(t, when, e.u, publicHash, true)
+		e.wantFunding(t, when, 1, true)
+		left := 0
+		for _, en := range hook.AllEntries() {
+			if en.Message == "vault rewards left: balance not known" {
+				left++
+				if en.Data["count"] != 1 {
+					t.Errorf("%s: %v, want count 1", when, en.Data)
+				}
+			}
+		}
+		if left != 1 {
+			t.Errorf("%s: %d lines about those left, want 1", when, left)
+		}
+	}
+	e.settle(t, "known", 0, 1)
+	e.wantNoPledge(t, "known", e.u, publicHash)
 }
 
 // The pass leaves alone the reward that still runs and the copy somebody else
@@ -503,10 +956,71 @@ func TestSettleTakesOnlyWhatIsOver(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.settle(t, "one is over", 0, 1)
-	e.wantPledge(t, "over", e.u, publicHash, false)
+	e.wantNoPledge(t, "over", e.u, publicHash)
 	e.wantPledge(t, "running", running, publicHash, true)
 	e.wantPledge(t, "paid", payer, publicHash, true)
 	e.wantFunding(t, "one is over", 2, true)
+	e.wantReaped(t, "one is over")
+}
+
+// Two tries of one account: the end of one leaves the other's copy.
+func TestSettleEndsOneOfTwoTries(t *testing.T) {
+	e := newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, publicHash, time.Hour)
+	e.endOf(t, privateHash, -time.Hour)
+	e.settle(t, "one is over", 0, 1)
+	e.wantNoPledge(t, "one is over", e.u, publicHash)
+	e.wantPledge(t, "one is over", e.u, privateHash, true)
+	e.wantReaped(t, "one is over", publicHash)
+
+	// One on its way is not the pass's, even without its funding.
+	e = newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, publicHash, time.Hour)
+	if _, err := e.db.Exec(`UPDATE vault.pledge SET funded = false WHERE resource_id = ?`, privateHash); err != nil {
+		t.Fatal(err)
+	}
+	e.settle(t, "one is on its way", 0, 1)
+	e.wantNoPledge(t, "one is on its way", e.u, publicHash)
+	e.wantPledge(t, "one is on its way", e.u, privateHash, false)
+}
+
+// A copy living out the expire period after a plan is not the pass's: only the
+// pledge that lost its funding in it goes.
+func TestSettleEndsOnlyWhatChanged(t *testing.T) {
+	e := newFreeEnv(t)
+	e.rewardPledge(t, e.u, publicHash)
+	e.endOf(t, publicHash, time.Hour)
+	e.answer(t, 250, false)
+	e.update(t, "a plan", 250, true)
+	e.answer(t, 0, false)
+	e.update(t, "the plan is over", 0, false)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, privateHash, time.Hour)
+
+	e.settle(t, "the second is over", 0, 1)
+	e.wantNoPledge(t, "the second is over", e.u, privateHash)
+	e.wantPledge(t, "the second is over", e.u, publicHash, false)
+	e.wantReaped(t, "the second is over", privateHash)
+}
+
+// Somebody's pledge that lost its points keeps the copy for the expire period
+// from the moment nobody pays for it.
+func TestSettleLeavesSomebodysUnfundedPledge(t *testing.T) {
+	e := newFreeEnv(t)
+	other := e.user(t)
+	e.pledge(t, other, publicHash)
+	e.rewardPledge(t, e.u, publicHash)
+	e.defund(t, other)
+	e.wantFunding(t, "the trial pays", 1, true)
+	e.endReward(t)
+	e.settle(t, "over", 0, 1)
+	e.wantNoPledge(t, "over", e.u, publicHash)
+	e.wantPledge(t, "over", other, publicHash, false)
+	e.wantKeptFromNow(t, "over")
 }
 
 // The account whose reward is over leaves the pledgers a private torrent is
@@ -535,20 +1049,133 @@ func TestSettleGoesOnAfterAFailure(t *testing.T) {
 	}
 	e.settle(t, "one refused", 0, 1)
 	e.wantPledge(t, "one refused", stuck, publicHash, true)
-	e.wantPledge(t, "one refused", e.u, privateHash, false)
+	e.wantNoPledge(t, "one refused", e.u, privateHash)
 }
 
-// The points of a trial go to the oldest pledges first, as RewardKeptByTrial
-// says: the reward's stays, the newest that does not fit goes.
-func TestSettleOnATrialGoesByAge(t *testing.T) {
+// The points go to what was saved on them, whichever is older: a trial copy
+// they do not hold as well goes, one they do hold stays.
+func TestSettleKeepsThePaidPledge(t *testing.T) {
+	for _, trialFirst := range []bool{true, false} {
+		for points, stays := range map[uint64]bool{50: false, 60: true} {
+			when := fmt.Sprintf("%d points, the trial first %v", points, trialFirst)
+			e := newFreeEnv(t)
+			e.size(t, publicHash, 15)
+			e.size(t, privateHash, 45)
+			paid := func() {
+				e.answer(t, points, false)
+				if _, err := e.s.UpdateUserVP(context.Background(), e.u); err != nil {
+					t.Fatal(err)
+				}
+				e.pledge(t, e.u, privateHash)
+			}
+			if trialFirst {
+				e.rewardPledge(t, e.u, publicHash)
+				paid()
+			} else {
+				paid()
+				e.rewardPledge(t, e.u, publicHash)
+			}
+			e.endReward(t)
+			if stays {
+				e.settle(t, when, 0, 0)
+				e.wantPledge(t, when, e.u, publicHash, true)
+				e.wantReaped(t, when)
+			} else {
+				e.settle(t, when, 0, 1)
+				e.wantNoPledge(t, when, e.u, publicHash)
+				e.wantReaped(t, when, publicHash)
+			}
+			e.wantPledge(t, when, e.u, privateHash, true)
+		}
+	}
+}
+
+// Of two trial copies the points keep the one whose days ended first, though its
+// pledge is the newer: it has been kept on them since, and the end of the other
+// does not take it away.
+func TestSettleKeepsTheCopyThePointsHold(t *testing.T) {
 	e := newFreeEnv(t)
 	e.rewardPledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, privateHash, 48*time.Hour)
+	e.endOf(t, publicHash, time.Hour)
 	e.setTotal(t, e.u, 1)
-	e.pledge(t, e.u, privateHash)
-	e.endReward(t)
 	e.settle(t, "points for one", 0, 1)
-	e.wantPledge(t, "points for one", e.u, publicHash, true)
-	e.wantPledge(t, "points for one", e.u, privateHash, false)
+	e.wantPledge(t, "points for one", e.u, privateHash, true)
+	e.wantNoPledge(t, "points for one", e.u, publicHash)
+	e.wantReaped(t, "points for one", publicHash)
+}
+
+// The same torrent saved again on points after its trial is an ordinary pledge:
+// it is first in the queue for them, and what it loses it keeps for the expire
+// period.
+func TestSettleTakesAPledgeMadeAfterTheEndForAPaidOne(t *testing.T) {
+	e := newFreeEnv(t)
+	e.reward(t, e.u, publicHash, nil)
+	e.endOf(t, publicHash, 24*time.Hour)
+	e.answer(t, 1, false)
+	e.setTotal(t, e.u, 1)
+	e.pledge(t, e.u, publicHash)
+	e.secondTry(t, e.u, privateHash)
+	e.endOf(t, privateHash, time.Hour)
+	e.settle(t, "points for the paid one", 0, 1)
+	e.wantPledge(t, "points for the paid one", e.u, publicHash, true)
+	e.wantNoPledge(t, "points for the paid one", e.u, privateHash)
+	if err := e.s.RemoveResource(context.Background(), privateHash); err != nil {
+		t.Fatal(err)
+	}
+
+	e.answer(t, 0, false)
+	e.update(t, "no points", 0, false)
+	e.settle(t, "no points", 0, 0)
+	e.wantPledge(t, "no points", e.u, publicHash, false)
+	e.wantKeptFromNow(t, "no points")
+}
+
+// The same while the trial's days still run: the pledge made on points takes
+// them, is shown as the ordinary one it is, and outlives the trial's date.
+func TestATorrentSavedAgainOnPointsIsNoTrial(t *testing.T) {
+	e := newFreeEnv(t)
+	ctx := context.Background()
+	e.size(t, publicHash, 15)
+	e.size(t, privateHash, 45)
+	trial := e.rewardPledge(t, e.u, publicHash)
+	e.arrived(t, time.Hour)
+	e.settle(t, "in", 1, 0)
+	if _, err := e.s.RemovePledge(ctx, trial); err != nil {
+		t.Fatal(err)
+	}
+	e.answer(t, 50, false)
+	if _, err := e.s.UpdateUserVP(ctx, e.u); err != nil {
+		t.Fatal(err)
+	}
+	e.pledge(t, e.u, publicHash)
+
+	st, ps, err := e.s.GetUserStats(ctx, e.u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Funded != 15 || *st.Available != 35 || len(ps) != 1 || ps[0].Reward != nil {
+		t.Errorf("funded %v, available %v, pledges %+v; want 15, 35 and one without a reward", st.Funded, *st.Available, ps)
+	}
+	other, err := vaultModels.GetResource(ctx, e.db, privateHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.CreatePledge(ctx, e.u, other); !errors.Is(err, ErrInsufficientVP) {
+		t.Errorf("45 beside the 15 of 50: %v, want %v", err, ErrInsufficientVP)
+	}
+
+	// The points end with the trial's days: the copy is the plan's.
+	if _, err := e.db.Exec(`UPDATE public.reward SET ends_at = now() - interval '1 minute'`); err != nil {
+		t.Fatal(err)
+	}
+	e.settle(t, "the trial's date", 0, 0)
+	e.wantPledge(t, "the trial's date", e.u, publicHash, true)
+	e.answer(t, 0, false)
+	e.update(t, "the plan is over", 0, false)
+	e.settle(t, "the plan is over", 0, 0)
+	e.wantKeptFromNow(t, "the plan is over")
 }
 
 // Who is overfunded is a snapshot: the balance a trial is raising at that moment
@@ -598,7 +1225,8 @@ func TestSettleDatesWhatWasMissed(t *testing.T) {
 	}
 	e.arrived(t, 30*24*time.Hour)
 	e.settle(t, "arrived long ago", 1, 1)
-	e.wantPledge(t, "arrived long ago", e.u, publicHash, false)
+	e.wantNoPledge(t, "arrived long ago", e.u, publicHash)
+	e.wantReaped(t, "arrived long ago", publicHash)
 }
 
 // A reward that lost its pledge without getting a date goes back: the reaper
@@ -673,16 +1301,19 @@ func TestRewardTorrent(t *testing.T) {
 	}
 }
 
-// What a page shows of the account's reward on a torrent.
-func TestRewardOffer(t *testing.T) {
+// Why a page offers what it does, first answer first.
+func TestRewardReason(t *testing.T) {
 	const id = publicHash
 	const link = "a71016d62482fedcba9876543210fedcba987654"
-	on := func(state reward.State) *reward.Status {
-		return &reward.Status{State: state, MaxGB: 20, Reward: &models.Reward{}}
+	const byte1 = 1. / (1 << 30)
+	st := func(state reward.State) *reward.Status {
+		return &reward.Status{State: state, Resources: 1, MaxGB: 20}
 	}
-	available := &reward.Status{State: reward.StateAvailable, MaxGB: 20}
+	available := st(reward.StateAvailable)
 	mine := &vaultModels.Pledge{}
-	copied := &vaultModels.Resource{Funded: true, Vaulted: true}
+	copied, coming := &vaultModels.Resource{Funded: true, Vaulted: true}, &vaultModels.Resource{Funded: true}
+	noTerms, noLimit := st(reward.StateUsed), st(reward.StateAvailable)
+	noTerms.Resources, noLimit.MaxGB = 0, 0
 	const treatment, control = nextstep.ArmTreatment, nextstep.ArmControl
 	for _, c := range []struct {
 		name string
@@ -691,37 +1322,47 @@ func TestRewardOffer(t *testing.T) {
 		own  *vaultModels.Pledge
 		r    *vaultModels.Resource
 		vp   float64
-		arm  string
-		show bool
+		want Reason
 	}{
-		{"nothing in the Vault", available, id, nil, nil, 1, treatment, true},
-		{"the largest size", available, id, nil, nil, 20, treatment, true},
-		{"larger", available, id, nil, nil, 20 + 1./(1<<30), treatment, false},
-		{"unknown size", available, id, nil, nil, 0, treatment, false},
-		{"somebody's transfer", available, id, nil, &vaultModels.Resource{Funded: true}, 1, treatment, true},
-		{"a finished copy", available, id, nil, copied, 1, treatment, false},
-		{"a pledge of one's own", available, id, mine, nil, 1, treatment, false},
-		{"an upload", available, uploadHash, nil, nil, 1, treatment, false},
-		{"a link", available, link, nil, nil, 1, treatment, false},
-		{"control", available, id, nil, nil, 1, control, false},
-		{"not offered", &reward.Status{State: reward.StateNone, MaxGB: 20}, id, nil, nil, 1, treatment, false},
-		{"no status", nil, id, nil, nil, 1, treatment, false},
-		{"pending here", on(reward.StatePending), id, mine, &vaultModels.Resource{Funded: true}, 1, treatment, true},
-		{"running here", on(reward.StateActive), id, mine, copied, 1, treatment, true},
-		{"running here, control", on(reward.StateActive), id, mine, copied, 1, control, true},
-		{"over here", on(reward.StateUsed), id, mine, copied, 1, treatment, true},
-		{"pending here, its pledge gone", on(reward.StatePending), id, nil, &vaultModels.Resource{}, 1, treatment, false},
-		{"running here, its pledge gone", on(reward.StateActive), id, nil, copied, 1, treatment, false},
-		{"over here, its pledge gone", on(reward.StateUsed), id, nil, nil, 1, treatment, true},
-		{"no tries left", &reward.Status{State: reward.StateUsed, MaxGB: 20}, id, mine, copied, 1, treatment, false},
-		{"had here, on a paid plan now", on(reward.StateNone), id, mine, copied, 1, treatment, false},
+		{"nothing in the Vault", available, id, nil, nil, 1, ReasonTry},
+		{"the largest size", available, id, nil, nil, 20, ReasonTry},
+		{"a byte larger", available, id, nil, nil, 20 + byte1, ReasonTooBig},
+		{"unknown size", available, id, nil, nil, 0, ReasonPlan},
+		{"no size in the terms", noLimit, id, nil, nil, 1, ReasonPlan},
+		{"somebody's transfer", available, id, nil, coming, 1, ReasonTry},
+		{"a finished copy", available, id, nil, copied, 1, ReasonPlan},
+		{"a finished copy, too big", available, id, nil, copied, 21, ReasonTooBig},
+		{"a pledge of one's own, a former member", available, id, mine, nil, 1, ReasonPlan},
+		{"a pledge of one's own, too big", available, id, mine, nil, 21, ReasonPlan},
+		{"an upload", available, uploadHash, nil, nil, 1, ReasonPlan},
+		{"a link", available, link, nil, nil, 1, ReasonPlan},
+		{"REWARDS is off", st(reward.StateNone), id, nil, nil, 1, ReasonPlan},
+		{"the terms are gone", noTerms, id, nil, nil, 1, ReasonPlan},
+		{"not read", nil, id, nil, nil, 1, ReasonPlan},
+
+		{"pending here", st(reward.StatePending), id, mine, coming, 1, ReasonOwn},
+		{"running here", st(reward.StateActive), id, mine, copied, 1, ReasonOwn},
+		{"running here, too big for the terms of today", st(reward.StateActive), id, mine, copied, 21, ReasonOwn},
+		{"over here, not deleted yet", st(reward.StateUsed), id, mine, copied, 1, ReasonUsed},
+		{"pending here, its pledge gone", st(reward.StatePending), id, nil, &vaultModels.Resource{}, 1, ReasonUsed},
+		{"running here, its pledge gone", st(reward.StateActive), id, nil, copied, 1, ReasonUsed},
+		{"on another torrent, or over", st(reward.StateUsed), id, nil, nil, 1, ReasonUsed},
+		{"on another torrent, this one too big", st(reward.StateUsed), id, nil, nil, 21, ReasonUsed},
+
+		{"no torrent in particular", available, "", nil, nil, 0, ReasonTry},
+		{"no torrent in particular, spent", st(reward.StateUsed), "", nil, nil, 0, ReasonUsed},
+		{"no torrent in particular, no size in the terms", noLimit, "", nil, nil, 0, ReasonPlan},
 	} {
-		want := c.st
-		if !c.show {
-			want = nil
+		if got := RewardReason(c.st, c.id, c.own, c.r, c.vp, treatment); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
-		if got := RewardOffer(c.st, c.id, c.own, c.r, c.vp, c.arm); got != want {
-			t.Errorf("%s: %+v, want %+v", c.name, got, want)
+		// Only a trial that is on is said to the control group.
+		want := c.want
+		if want != ReasonOwn {
+			want = ""
+		}
+		if got := RewardReason(c.st, c.id, c.own, c.r, c.vp, control); got != want {
+			t.Errorf("%s, control: %q, want %q", c.name, got, want)
 		}
 	}
 }

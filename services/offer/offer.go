@@ -180,6 +180,26 @@ func (s *Service) FasterOnSale(rateMbps float64) bool {
 	return false
 }
 
+// VaultAbove is the Vault of the smallest plan on sale that holds vp points, in
+// GB; 0 when none does. An unlimited one has no size to name and is not counted.
+func (s *Service) VaultAbove(vp float64) int64 {
+	c := s.Catalog()
+	if c == nil {
+		return 0
+	}
+	var least int64
+	for _, p := range c.Prices {
+		t := c.Tier(p.TierID)
+		if !p.IsAvailable() || t == nil || t.VaultPoints == nil || float64(*t.VaultPoints) < vp {
+			continue
+		}
+		if least == 0 || *t.VaultPoints < least {
+			least = *t.VaultPoints
+		}
+	}
+	return least
+}
+
 // FreeRateMbps is the free tier's speed cap, 0 when there is no cap to state:
 // no catalog, no free tier in it, or a free tier without a limit. Copy that
 // quotes the cap reads it here rather than typing the number into a locale.

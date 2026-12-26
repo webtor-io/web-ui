@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/offer/offertest"
 	"github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 // trialSurface is one job-rendered surface that sells the promo plan, with
@@ -28,11 +30,6 @@ func jobTrialSurfaces() []trialSurface {
 		Lang string
 		Data *SlowDownloadData
 	}
-	type noPeersCtx struct {
-		Lang string
-		Arm  string
-		Data *NoPeersData
-	}
 	return []trialSurface{
 		{offer.FromDownloadNudge, []string{"../../templates/views/action/download_file.html"}, func(lang string) any {
 			return &fileCtx{Lang: lang, Data: &FileDownload{URL: "u", TierName: "free", RateMbps: 5, SizeBytes: 4 << 30}}
@@ -40,8 +37,9 @@ func jobTrialSurfaces() []trialSurface {
 		{offer.FromLimitModal, []string{"../../templates/views/action/errors/slow_download.html", "../../templates/partials/icons.html"}, func(lang string) any {
 			return &slowCtx{Lang: lang, Data: &SlowDownloadData{TierName: "free", MeasuredSpeedMbps: 5, RequiredSpeedMbps: 9, IsRateLimited: true, RateLimitMbps: 5}}
 		}},
-		{offer.FromNoPeers, []string{"../../templates/views/action/errors/no_peers.html"}, func(lang string) any {
-			return &noPeersCtx{Lang: lang, Data: &NoPeersData{TierName: "free", Reason: "dead", ElapsedSec: 60, Resubmit: Resubmit{Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}}
+		// The control group's card; the treatment's: TestNoPeersCardSaysWhy.
+		{offer.FromNoPeers, noPeersFiles, func(lang string) any {
+			return &web.Context{Lang: lang, Arm: nextstep.ArmControl, Data: &NoPeersData{TierName: "free", Reason: "dead", ElapsedSec: 60, Resubmit: Resubmit{Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}}
 		}},
 	}
 }

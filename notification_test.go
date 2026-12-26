@@ -21,7 +21,6 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
-	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/offer"
@@ -242,7 +241,7 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 	}
 
 	resources := []vaultModels.Resource{{ResourceID: "res1", Name: "Sample Movie"}}
-	if err := ns.SendExpiring(addr, adminID, 3, resources, nil); err != nil {
+	if err := ns.SendExpiring(addr, adminID, 3, resources); err != nil {
 		t.Fatalf("send expiring: %v", err)
 	}
 
@@ -270,11 +269,9 @@ func TestExpiringNotificationReachesTheFeedForUndeliverableAddress(t *testing.T)
 	}
 }
 
-// The expiring letter offers the promo plan only to the free account whose copy,
-// its free days over, is in that letter. Everybody else's, and one whose claims
-// or reward cannot be read, is the ordinary letter to the byte.
-func TestExpiringLetterOffersTheTrialOnlyForTheReward(t *testing.T) {
-	const week = 7 * 24 * time.Hour
+// The letter before a trial copy is deleted: to whom, when, and what it offers.
+func TestRewardEndingLetters(t *testing.T) {
+	const day = 24 * time.Hour
 	db := pgtest.Start(t)
 	exec := func(q string, args ...any) {
 		t.Helper()
@@ -282,111 +279,155 @@ func TestExpiringLetterOffersTheTrialOnlyForTheReward(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// res1, the reward's, goes in 7 days, res2 in 3. Both accounts pledged
-	// both; the reward is the first one's.
-	exec(`INSERT INTO vault.resource (resource_id, required_vp, vaulted, vaulted_at, expired, expired_at, name) VALUES
-		('res1', 1, true, now(), true, now() - interval '1 hour', 'Sample One'),
-		('res2', 1, true, now(), true, now() - interval '97 hours', 'Sample Two')`)
-	rewarded, other := uuid.NewV4(), uuid.NewV4()
-	for _, id := range []uuid.UUID{rewarded, other} {
-		exec(`INSERT INTO "user" (user_id, email) VALUES (?, ?)`, id, id.String()+"@example.com")
-		exec(`INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?, 'res1', 1, false), (?, 'res2', 1, false)`, id, id)
-	}
-	exec(`INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?, 1, 'res1', '', 3, now() - interval '1 hour')`, rewarded)
+	exec(`INSERT INTO vault.resource (resource_id, name, required_vp, funded_vp, funded, vaulted, vaulted_at) VALUES
+		('res1', 'Sample <One>', 2, 2, true, true, now()), ('res2', 'Sample Two', 50, 50, true, true, now())`)
+	now := time.Now()
+	hour := now.Truncate(time.Hour)
 
-	var asked []string
-	account := func(tier uint32, former bool, err error) func(*models.User) (*claims.Data, error) {
-		return func(u *models.User) (*claims.Data, error) {
-			asked = append(asked, u.Email)
-			return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: tier}, HadTrial: former}}, err
-		}
-	}
-	trial := &offer.Offer{Tier: "silver", PeriodDays: 30, TrialDays: 7, HasVault: true, VaultPoints: 50}
-	letters := func(days int, d rewardEndDeps) map[uuid.UUID]string {
+	var j *memJournal
+	var mail *recordingMailer
+	run := func(at time.Time, d rewardEndDeps) {
 		t.Helper()
-		asked = nil
-		j := &memJournal{}
-		ns := notification.NewWith(j, &recordingMailer{}, nil, "https://webtor.io", "templates/notification")
-		if err := sendExpiringNotificationsByDays(context.Background(), db, week, ns, days, d); err != nil {
+		ns := notification.NewWith(j, mail, newI18n(), "https://webtor.io", "templates/notification")
+		if err := sendRewardEndings(context.Background(), db, ns, at, d); err != nil {
 			t.Fatal(err)
 		}
-		if len(j.rows) != 2 {
-			t.Fatalf("%d letters, want one per account", len(j.rows))
-		}
-		m := map[uuid.UUID]string{}
-		for _, r := range j.rows {
-			m[*r.UserID] = r.Body
-		}
-		return m
 	}
-	ordinary := map[int]string{
-		7: "<p>email.expiring.heading</p>\n<ul>\n    \n    <li><a href=\"https://webtor.io/res1\">Sample One</a></li>\n    \n</ul>\n",
-		3: "<p>email.expiring.heading</p>\n<ul>\n    \n    <li><a href=\"https://webtor.io/res2\">Sample Two</a></li>\n    \n</ul>\n",
+	promo := &offer.Offer{Tier: "silver", PeriodDays: 30, TrialDays: 7, HasVault: true, VaultPoints: 50, MonthlyUSD: "5"}
+	account := func(tier uint32, former bool, points uint64) rewardEndDeps {
+		return rewardEndDeps{promo: promo, claims: func(*models.User) (*claims.Data, error) {
+			return &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: tier}, HadTrial: former},
+				Claims: &proto.Claims{Vault: &proto.Vault{Points: &points}}}, nil
+		}}
 	}
-	mails := []string{rewarded.String() + "@example.com"}
+	free := account(0, false, 0)
 
+	const (
+		mailed  = "&amp;utm_source=webtor&amp;utm_medium=email&amp;utm_campaign=reward-ending\">"
+		trial   = "<a href=\"https://webtor.io/trial?from=email-reward-end" + mailed
+		donate  = "<a href=\"https://webtor.io/donate?utm_source=webtor&amp;utm_medium=email&amp;utm_campaign=reward-ending\">"
+		vaultAt = "<a href=\"https://webtor.io/vault?utm_source=webtor&amp;utm_medium=email&amp;utm_campaign=reward-ending\">"
+		same    = "<p>On Patreon, use the same email address this letter came to,"
+	)
 	for _, c := range []struct {
-		name  string
-		days  int
-		d     rewardEndDeps
-		asked []string
-		link  string // what the block has, "" for the ordinary letter
+		name   string
+		end    time.Time
+		sql    string // after the account has its trial copy
+		d      rewardEndDeps
+		letter bool
+		has    []string // in this order, once each
+		hasNot []string
 	}{
-		{"free", 7, rewardEndDeps{promo: trial, claims: account(0, false, nil)}, mails, "https://webtor.io/trial?from=email-reward-end&amp;"},
-		{"had a trial", 7, rewardEndDeps{promo: trial, claims: account(0, true, nil)}, mails, "https://webtor.io/donate?"},
-		{"Patreon can be linked", 7, rewardEndDeps{promo: trial, linkPatreon: true, claims: account(0, false, nil)}, mails, "https://webtor.io/profile/patreon/link?"},
-		{"the copy is not in this letter", 3, rewardEndDeps{promo: trial, claims: account(0, false, nil)}, nil, ""},
-		{"paying", 7, rewardEndDeps{promo: trial, claims: account(2, false, nil)}, mails, ""},
-		{"claims not read", 7, rewardEndDeps{promo: trial, claims: account(0, false, errors.New("claims down"))}, mails, ""},
-		{"no trial to start", 7, rewardEndDeps{promo: &offer.Offer{Tier: "silver", HasVault: true, VaultPoints: 50}, claims: account(0, false, nil)}, nil, ""},
-		{"nothing configured", 7, rewardEndDeps{}, nil, ""},
-	} {
-		got := letters(c.days, c.d)
-		if !slices.Equal(asked, c.asked) {
-			t.Errorf("%s: claims asked about %q, want %q", c.name, asked, c.asked)
-		}
-		if got[other] != ordinary[c.days] {
-			t.Errorf("%s: the other account's letter:\n%s\nwant\n%s", c.name, got[other], ordinary[c.days])
-		}
-		block, ok := strings.CutPrefix(got[rewarded], ordinary[c.days])
-		if !ok || (block == "") != (c.link == "") || !strings.Contains(block, c.link) {
-			t.Errorf("%s: want %q after the ordinary letter:\n%s", c.name, c.link, got[rewarded])
-		}
-	}
+		{"free", now.Add(30 * time.Hour), "", free, true,
+			[]string{trial + "50\u00a0GB in Vault\u00a0— 7\u00a0days\u00a0free</a>", same}, []string{"/donate", "/vault?"}},
+		{"had the plan's trial", now.Add(30 * time.Hour), "", account(0, true, 0), true,
+			[]string{donate + "50\u00a0GB in Vault\u00a0— $5\u00a0a\u00a0month</a>", same}, []string{"/trial", "free", "/vault?"}},
+		{"the letter goes to another address", now.Add(30 * time.Hour), `UPDATE "user" SET notification_email = 'other@example.com' WHERE user_id = ?`, free, true,
+			[]string{trial}, []string{same}},
+		{"nothing to sell", now.Add(30 * time.Hour), "", rewardEndDeps{claims: free.claims}, true, nil, []string{"/trial", "/donate", "/vault?", same}},
+		{"claims not read", now.Add(30 * time.Hour), "", rewardEndDeps{promo: promo, claims: func(*models.User) (*claims.Data, error) {
+			return nil, errors.New("claims down")
+		}}, true, nil, []string{"/trial", "/donate", "/vault?", same}},
 
-	// The read of the reward failed: the letter goes, a Warn says why, without
-	// the address.
-	exec(`ALTER TABLE reward RENAME TO away`)
-	hook := logtest.NewGlobal()
-	defer hook.Reset()
-	got := letters(7, rewardEndDeps{promo: trial, claims: account(0, false, nil)})
-	if got[rewarded] != ordinary[7] || got[other] != ordinary[7] {
-		t.Errorf("an unread reward changed the letters: %q", got)
-	}
-	warned := 0
-	for _, e := range hook.AllEntries() {
-		if e.Level == log.WarnLevel && e.Data["user_id"] != nil {
-			warned++
-		}
-		if line, _ := e.String(); strings.Contains(line, "@example.com") {
-			t.Errorf("an address in the log: %s", line)
-		}
-	}
-	if warned != 2 {
-		t.Errorf("%d warnings, want one per account", warned)
+		{"a plan keeps it", now.Add(30 * time.Hour), `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 50)`, account(2, true, 50), false, nil, nil},
+		{"a plan bought today, the claims are behind", now.Add(30 * time.Hour), `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 50)`, free, false, nil, nil},
+		{"the plan's points are taken", now.Add(30 * time.Hour), `INSERT INTO vault.user_vp (user_id, total) VALUES (?0, 50);
+			INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?0, 'res2', 50, true)`, account(2, true, 50), true,
+			[]string{"<p>To keep the copy, free up space in Vault:<br>" + vaultAt + "My Vault</a></p>"}, []string{"/trial", "/donate", same}},
+		{"a plan that would not hold it", now.Add(30 * time.Hour), `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 1)`, account(1, true, 1), true,
+			nil, []string{"/trial", "/donate", "/vault?", same}},
+
+		{"the pledge is removed", now.Add(30 * time.Hour), `DELETE FROM vault.pledge WHERE user_id = ?`, free, false, nil, nil},
+		{"removed, and saved again on points that are gone", now.Add(30 * time.Hour), `UPDATE vault.pledge SET created_at = clock_timestamp() WHERE user_id = ?`, free, false, nil, nil},
+		{"on its way again", now.Add(30 * time.Hour), `UPDATE vault.resource SET vaulted = false WHERE resource_id = 'res1' AND ?::text <> ''`, free, false, nil, nil},
+		{"another kind of reward", now.Add(30 * time.Hour), `UPDATE reward SET kind = 2 WHERE user_id = ?`, free, false, nil, nil},
+		{"in 23 hours", now.Add(23 * time.Hour), "", free, false, nil, nil},
+		{"in 49 hours", now.Add(49 * time.Hour), "", free, false, nil, nil},
+		{"the window opens", hour.Add(day), "", free, false, nil, nil},
+		{"after it opens", hour.Add(day + time.Second), "", free, true, nil, nil},
+		{"the window closes", hour.Add(2 * day), "", free, true, nil, nil},
+		{"after it closes", hour.Add(2*day + time.Second), "", free, false, nil, nil},
+		{"no claims provider", now.Add(30 * time.Hour), "", rewardEndDeps{}, false, nil, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			exec(`DELETE FROM vault.pledge; DELETE FROM reward; UPDATE vault.resource SET vaulted = true`)
+			j, mail = &memJournal{}, &recordingMailer{}
+			id := uuid.NewV4()
+			to := id.String() + "@example.com"
+			exec(`INSERT INTO "user" (user_id, email) VALUES (?, ?)`, id, to)
+			// One transaction, as a trial copy's are.
+			exec(`INSERT INTO vault.pledge (user_id, resource_id, amount, funded) VALUES (?0, 'res1', 2, true);
+				INSERT INTO reward (user_id, kind, resource_id, email_norm, days, ends_at) VALUES (?0, 1, 'res1', '', 3, ?1)`, id, c.end)
+			if c.sql != "" {
+				exec(c.sql, id)
+			}
+			hook := logtest.NewGlobal()
+			defer hook.Reset()
+
+			run(now, c.d)
+			if !c.letter {
+				if len(j.rows) != 0 || len(mail.sent) != 0 {
+					t.Fatalf("a letter: %+v", j.rows[0])
+				}
+				return
+			}
+			if strings.Contains(c.sql, "other@example.com") {
+				to = "other@example.com"
+			}
+			if len(j.rows) != 1 || !slices.Equal(mail.sent, []string{to}) || *j.rows[0].UserID != id || j.rows[0].Key != "reward-ending-res1" ||
+				j.rows[0].Title != "Your trial copy of “Sample <One>” will be deleted soon" {
+				t.Fatalf("entries %+v, mailed to %v; want one letter to %s", j.rows, mail.sent, to)
+			}
+			body := j.rows[0].Body
+			at := 0
+			for _, want := range append([]string{
+				"<p><a href=\"https://webtor.io/res1\">Your trial copy of “Sample &lt;One&gt;” will be deleted soon</a></p>",
+				"<p>It&#39;s kept in Vault until " + c.end.UTC().Format("2006-01-02\u00a015:04\u00a0UTC") + ".",
+			}, c.has...) {
+				i := strings.Index(body[at:], want)
+				if i < 0 || strings.Count(body, want) != 1 {
+					t.Fatalf("want one %s after the rest:\n%s", want, body)
+				}
+				at += i
+			}
+			for _, bad := range append(c.hasNot, "email.", "<no value>", "Silver") {
+				if strings.Contains(body, bad) {
+					t.Errorf("%s in\n%s", bad, body)
+				}
+			}
+			warned := 0
+			for _, e := range hook.AllEntries() {
+				if line, _ := e.String(); strings.Contains(line, "@example.com") {
+					t.Errorf("an address in the log: %s", line)
+				}
+				if e.Level == log.WarnLevel {
+					warned++
+				}
+			}
+			if warned != map[bool]int{true: 1}[c.name == "claims not read"] {
+				t.Errorf("%d warnings", warned)
+			}
+
+			// The job runs again the same day, then the next day at its hour.
+			run(now, c.d)
+			run(now.Add(day), c.d)
+			if len(j.rows) != 1 || len(mail.sent) != 1 {
+				t.Errorf("%d entries, %d letters after the next runs, want one", len(j.rows), len(mail.sent))
+			}
+		})
 	}
 }
 
-// Without a claims provider every account reads as free, so the run has nothing
-// to offer by, whatever the catalog says.
-func TestLettersOfferNothingWithoutAClaimsProvider(t *testing.T) {
+// Without a claims provider every account reads as free, so no letter goes,
+// whatever the catalog says.
+func TestRewardEndDepsNeedAClaimsProvider(t *testing.T) {
 	promo := &offer.Offer{Tier: "silver", TrialDays: 7}
 	for _, host := range []string{"", "claims.invalid"} {
 		app := cli.NewApp()
-		app.Flags = claims.RegisterClientFlags(auth.RegisterFlags(nil))
+		app.Flags = claims.RegisterClientFlags(nil)
 		app.Action = func(c *cli.Context) error {
-			d := newRewardEndDeps(c, &cs.PG{}, claims.New(c, claims.NewClient(c), &cs.PG{}), promo)
-			if on := host != ""; (d.promo == promo) != on || (d.claims != nil) != on || !on && d.linkPatreon {
+			d := newRewardEndDeps(claims.New(c, claims.NewClient(c), &cs.PG{}), promo)
+			if on := host != ""; (d.promo == promo) != on || (d.claims != nil) != on {
 				t.Errorf("claims provider %q: %+v", host, d)
 			}
 			return nil
@@ -397,19 +438,13 @@ func TestLettersOfferNothingWithoutAClaimsProvider(t *testing.T) {
 	}
 }
 
-// The command's flags are registered once each, or it dies at start; the ones
-// that say whether Patreon can be linked are among them.
+// The command's flags are registered once each, or it dies at start.
 func TestNotificationSendFlags(t *testing.T) {
 	cmd := cli.Command{}
 	configureNotificationSend(&cmd)
 	fs := flag.NewFlagSet("send", flag.ContinueOnError)
 	for _, f := range cmd.Flags {
 		f.Apply(fs)
-	}
-	for _, name := range []string{auth.PatreonClientIDFlag, auth.PatreonClientSecretFlag} {
-		if fs.Lookup(name) == nil {
-			t.Errorf("no --%s", name)
-		}
 	}
 }
 

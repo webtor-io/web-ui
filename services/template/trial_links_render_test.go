@@ -195,7 +195,7 @@ func TestPromoBannerStartsTheTrialThroughTrial(t *testing.T) {
 	}
 }
 
-var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"`)
+var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"|vaultCTA\s+\([^)]*\)\s+"([^"]*)"`)
 
 // anchorTags returns the <a …> opening tags of a template's source, each up
 // to the first ">" outside a {{ … }} action.
@@ -226,7 +226,8 @@ func anchorTags(src string) []string {
 
 // Every template, the deployment-provided extend.html included when it is
 // there: a link whose umami target can be "trial" takes its href from
-// trialURL, and every trialURL call names a surface of offer.TrialFroms.
+// trialURL, and every trialURL and vaultCTA call names a surface of
+// offer.TrialFroms.
 // The render tests above and in jobs/scripts, handlers/donate and
 // services/onboarding prove the links per surface; this catches the next
 // surface that forgets the helper, before anyone writes its test.
@@ -246,9 +247,10 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 		}
 		src := string(b)
 		for _, m := range trialURLCallRe.FindAllStringSubmatch(src, -1) {
-			used[m[1]] = true
-			if !known[m[1]] {
-				t.Errorf("%s: trialURL names %q, not a surface of offer.TrialFroms", path, m[1])
+			from := m[1] + m[2]
+			used[from] = true
+			if !known[from] {
+				t.Errorf("%s: %s names %q, not a surface of offer.TrialFroms", path, strings.Fields(m[0])[0], from)
 			}
 		}
 		for _, tag := range anchorTags(src) {
@@ -272,20 +274,18 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The public templates call trialURL for every surface but the six
+	// The public templates call trialURL for every surface but the five
 	// without a literal call: onboarding (a path set in Go,
 	// services/onboarding), the status bar (a link built in Go and carried
 	// over the status SSE, services/statusview), the promo banner, whose
-	// template the deployment provides, the two letters, pass-ending and the
-	// end of a reward (the site's domain and offer.TrialPath,
-	// services/notification), and the end of a reward on the site, whose
-	// partial (partials/reward/end_cta.html) takes the surface as data. The
-	// player's buffering label is both: built in Go for the status's label,
+	// template the deployment provides, and the two letters, pass-ending and
+	// reward-ending (the site's domain and offer.TrialPath,
+	// services/notification). The player's buffering label is both: built in Go for the status's label,
 	// and by trialURL in action/stream_video.html for the lock after the
 	// grace answer.
 	for _, f := range offer.TrialFroms {
 		if f == offer.FromOnboarding || f == offer.FromStatusBar || f == offer.FromPromoBanner || f == offer.FromPassEndingEmail ||
-			f == offer.FromRewardEndVault || f == offer.FromRewardEndEmail {
+			f == offer.FromRewardEndEmail {
 			continue
 		}
 		if !used[f] {

@@ -20,7 +20,7 @@ renders each block by the block's own conditions, as without the arbiter.
 | 1 | `next-step` | the card after a download: an answer to what the person has just done |
 | 2 | `reward` | an offer that comes with the resource's live status |
 | 3 | `release-sub` | the season subscription banner, while it is an offer |
-| 4 | `strip` | the Friends Pass strips and the strip of a free Vault copy that is over (`docs/rewards.md`, "The end of a reward") |
+| 4 | `strip` | the Friends Pass strips |
 | 5 | `onboarding` | the checklist on the home page |
 
 Between two of one kind, the first in the page wins.
@@ -174,6 +174,12 @@ and not an hour after the click. Where the torrent is in the account's library
 already, there is nothing to press and the note only goes. Without storage the
 person presses again. The library button of the control group has no such
 attribute: a plain link to the sign-in.
+
+The no-seeders card's way to a trial copy (`docs/warmup.md`) is the same link with
+`data-save-to="vault"`: the way back opens the Save to Vault window, and the script sends
+that window's trial form. Only that one, and only for this torrent: when the window
+shows anything else, the points form above all, it is left to the person, and the note
+goes.
 
 **The card's form answers into `#library-button`**, like the button's own. A
 redraw of `main` would stop a playing video and make the status block forget that

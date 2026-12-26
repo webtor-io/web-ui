@@ -1,0 +1,194 @@
+{{/* The Save to Vault window in the offer's frame (docs/uikit.html §29), of the
+     next-steps treatment and of the no-seeders card's promise; the control
+     group has add.html and remove.html. What stands where, by the state and
+     vault.RewardReason: docs/vault.md, "Pledge Add Modal". The action goes before
+     the lower row: the first form of the window is the one that starts
+     (lib/saveAtSignIn.js). */}}
+{{ define "vault/pledge-modal/framed" -}}
+<div class="offer-card modal-box bg-w-surface border border-w-line rounded-2xl p-4 max-w-[34rem]">
+    {{- if .Data.VaultPledgeRemoveForm }}
+    {{ template "vault/pledge-modal/card-remove" withContext .Ctx .Data.VaultPledgeRemoveForm }}
+    {{- else }}
+    {{ template "vault/pledge-modal/card" withContext .Ctx .Data.VaultPledgeAddForm }}
+    {{- end }}
+</div>
+{{- end }}
+
+{{ define "vault/pledge-modal/card" }}
+{{- $l := .Ctx.Lang }}{{ $d := .Data }}
+{{- $own := eq $d.Reason "own" }}
+{{- $file := or (uploadOwned $d.ResourceID) $d.Link }}
+{{- $show := "short" }}
+{{- if eq $d.Status "success" }}{{ $show = "saved" }}
+{{- else if eq $d.Status "error" }}{{ $show = "error" }}
+{{- else if $d.Funded }}{{ $show = "saved" }}
+{{- else if $d.UploadEmpty }}{{ $show = "empty" }}
+{{- else if eq $d.Reason "try" }}{{ $show = "try" }}
+{{- else if $d.Space.Fits }}{{ $show = "fits" }}
+{{- else if $d.Reason }}{{ $show = "plan" }}{{ end }}
+<div class="offer-card-in"{{ if eq $show "try" }} data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit"{{ end }}>
+    {{ template "icons" "vault" }}
+    <h3>{{ t $l "vault.keepAvailable" }}</h3>
+    <div class="offer-card-text">
+        {{- if eq $show "saved" }}
+        {{ template "vault/pledge-modal/saved-text" . }}
+        {{- else if eq $show "error" }}
+        <p>{{ t $l "vault.error" }}</p>
+        {{- with $d.ErrKey }}
+        {{- /* A refusal of a private torrent is counted, as add.html's is. */}}
+        <p class="mt-2 text-base-content"{{ if eq . "error.vault_private_no_record" }} data-umami-impression="vault-private-refused-shown" data-umami-impression-code="private_torrent" data-umami-impression-reason="no_record"{{ end }}>{{ t $l . }}</p>
+        {{- if eq . "error.vault_private_no_record" }}{{ "private_refusal.js" | asset }}{{ end }}
+        {{- end }}
+        {{- else if eq $show "empty" }}
+        <p>{{ t $l "vault.uploadEmpty" }}</p>
+        {{- else if eq $show "try" }}
+        <p>{{ t $l "vault.reward.lead" }} {{ tp $l "vault.reward.terms" "GB" $d.Reward.MaxGB "Keep" (tn $l "vault.reward.days" $d.Reward.Days) }}</p>
+        {{- if $d.Private }}
+        <p class="mt-3">{{ t $l "vault.private.warning" }}</p>
+        {{- end }}
+        {{- else if eq $show "fits" }}
+        {{- if $d.Link }}
+        <p>{{ t $l "link.vaultPledge" }}</p>
+        {{- else if not $file }}
+        <p>{{ t $l "vault.plan.lead" }}</p>
+        {{- else if $d.UploadIncomplete }}
+        <p>{{ t $l "vault.uploadIncomplete" }}</p>
+        {{- end }}
+        {{ template "vault/pledge-modal/space" . }}
+        {{- if $d.Private }}
+        <p class="mt-3">{{ t $l "vault.private.warning" }}</p>
+        {{- end }}
+        {{- $keeps := and hasPlans (.Ctx.Claims | isPaid) }}
+        {{- if or $keeps (uploadOwned $d.ResourceID) $d.FreezePeriod }}
+        <p class="mt-3 text-xs">
+            {{- if $keeps }}{{ t $l "vault.plan.keeps" }} {{ end }}
+            {{- if uploadOwned $d.ResourceID }}{{ t $l "vault.uploadNotice" }}
+            {{- else if $d.FreezePeriod }}{{ tp $l "vault.plan.freeze" "Period" (duration $l $d.FreezePeriod) }}{{ end -}}
+        </p>
+        {{- end }}
+        {{- else if eq $show "plan" }}
+        <p>
+            {{- if eq $d.Reason "too-big" }}{{ tp $l "vault.reward.limit" "GB" $d.Reward.MaxGB "Size" $d.Space.Size }} {{ t $l "vault.plan.need" }}
+            {{- else if eq $d.Reason "used" }}{{ t $l "vault.plan.needMore" }}
+            {{- else }}{{ t $l "vault.plan.need" }}{{ end -}}
+        </p>
+        {{- else }}
+        <p>
+            {{- if $file }}{{ t $l "vault.noPoints" }}
+            {{- else }}{{ tp $l "vault.plan.short" "Size" $d.Space.Size "Free" $d.Space.Free "Total" $d.Space.Total }}{{ end -}}
+        </p>
+        {{ template "vault/pledge-modal/space" . }}
+        {{- $my := langPath $l "/vault" }}
+        {{- if and $d.Space.Removable $d.Space.Larger }}
+        <p class="mt-3">{{ tpHTML $l "vault.plan.removeOr" "VaultURL" $my "GB" $d.Space.Larger }}</p>
+        {{- else if $d.Space.Removable }}
+        <p class="mt-3">{{ tpHTML $l "vault.plan.remove" "VaultURL" $my }}</p>
+        {{- else if $d.Space.Larger }}
+        <p class="mt-3">{{ tp $l "vault.plan.larger" "GB" $d.Space.Larger }}</p>
+        {{- end }}
+        {{- end }}
+    </div>
+    {{- if eq $show "try" }}
+    {{- /* In the block that declares the impression: the script counts its parent. */}}
+    {{ "private_refusal.js" | asset }}
+    {{- end }}
+    {{- if or (eq $show "try") (eq $show "fits") }}
+    <form class="offer-card-act" action="{{ langPath $l "/vault/add" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+        <input type="hidden" name="resource_id" value="{{ $d.ResourceID }}" />
+        {{- if eq $show "try" }}
+        <input type="hidden" name="reward" value="1" />
+        <input type="hidden" name="surface" value="{{ $d.RewardSurface }}" />
+        {{- end }}
+        <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
+        <button type="submit" class="btn btn-soft-cyan" {{ if eq $show "try" }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="modal"{{ else }}data-umami-event="vault-store-confirmed"{{ with .Ctx.Data.VaultStored }} data-umami-event-stored="{{ . }}"{{ end }}{{ end }}>{{ if $file }}{{ t $l "vault.storeInVault" }}{{ else }}{{ template "vault/start-label" $l }}{{ end }}</button>
+    </form>
+    {{- else if or (eq $show "plan") (eq $show "short") }}
+    <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>{{ if $file }}{{ t $l "vault.storeInVault" }}{{ else }}{{ template "vault/start-label" $l }}{{ end }}</button></div>
+    {{- end }}
+</div>
+<div class="offer-card-foot">
+    {{- /* Not to a viewer on a plan, whose own trial copy may still be here. */}}
+    {{- if and (or (eq $show "try") (eq $show "plan") (and $own (eq $show "saved"))) (not (.Ctx.Claims | isPaid)) }}
+    {{ template "vault/plan-cta" withContext .Ctx (vaultCTA (hadTrial .Ctx.Claims) "vault-window" $d.Required (ne $show "plan")) }}
+    {{- else if and (eq $show "short") $d.Space.Larger }}
+    <a class="btn btn-ghost border border-w-line offer-card-plan" href="{{ langPath $l "/donate" }}" data-async-target="main" data-umami-event="vault-upgrade-clicked">{{ t $l "vault.plan.compare" }}</a>
+    {{- end }}
+    <form method="dialog">
+        {{- if eq $show "saved" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-confirmed">{{ t $l "vault.gotIt" }}</button>
+        {{- else if eq $show "error" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-error-confirmed">{{ t $l "vault.ok" }}</button>
+        {{- else if eq $show "empty" }}<button class="btn btn-ghost text-w-sub">{{ t $l "vault.ok" }}</button>
+        {{- else }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-cancelled">{{ t $l "vault.cancel" }}</button>{{ end -}}
+    </form>
+    {{- if and (eq $show "saved") (not $d.FrozenFor) (not (uploadOwned $d.ResourceID)) }}
+    <form method="get" action="{{ langPath $l .Ctx.Path }}" data-async-target="#pledge-modal" data-async-push-state="false">
+        <input type="hidden" name="pledge-remove-form" value="true" />
+        <button type="submit" class="btn btn-ghost border border-w-line" data-umami-event="vault-pledge-remove-requested">{{ t $l "vault.removePledge" }}</button>
+    </form>
+    {{- end }}
+</div>
+{{- if eq $show "saved" }}{{ template "vault/pledge-modal/saved-scripts" . }}{{ end }}
+{{ end }}
+
+{{/* What the resource takes of the viewer's Vault: in words, where vault.plan.short
+     has not said it, and the bar, where there is a limit. */}}
+{{ define "vault/pledge-modal/space" }}{{ $l := .Ctx.Lang }}{{ $sp := .Data.Space }}
+{{- if or $sp.Fits (uploadOwned .Data.ResourceID) .Data.Link }}
+<div class="mt-3 flex flex-wrap justify-between gap-x-3">
+    <span class="text-base-content">{{ tp $l "vault.plan.takes" "Size" $sp.Size }}</span>
+    {{- if $sp.Total }}
+    <span>{{ tp $l "vault.plan.free" "Free" $sp.Free "Total" $sp.Total }}</span>
+    {{- end }}
+</div>
+{{- end }}
+{{- if $sp.Total }}
+<div class="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true"><span class="bg-w-muted" style="width:{{ $sp.Used }}%"></span><span class="bg-w-cyan" style="width:{{ $sp.Takes }}%"></span></div>
+{{- end }}
+{{ end }}
+
+{{/* Taking it out of the Vault, in the same frame: the states of remove.html. */}}
+{{ define "vault/pledge-modal/card-remove" }}
+{{- $l := .Ctx.Lang }}{{ $d := .Data }}
+{{- $show := "ask" }}
+{{- if $d.Status }}{{ $show = $d.Status }}
+{{- else if uploadOwned $d.ResourceID }}{{ $show = "upload" }}
+{{- else if $d.FrozenFor }}{{ $show = "frozen" }}{{ end }}
+<div class="offer-card-in">
+    {{ template "icons" "vault" }}
+    <h3>{{ t $l "vault.removeTitle" }}</h3>
+    <div class="offer-card-text">
+        {{- if eq $show "success" }}
+        <p>{{ t $l "vault.removeSuccess" }}</p>
+        {{- else if eq $show "error" }}
+        <p>{{ t $l "vault.removeError" }}</p>
+        {{- with $d.ErrKey }}
+        <p class="mt-2 text-base-content">{{ t $l . }}</p>
+        {{- end }}
+        {{- else if eq $show "upload" }}
+        <p>{{ t $l "vault.uploadNotice" }}</p>
+        {{- else if eq $show "frozen" }}
+        {{ template "vault/pledge-modal/frozen-for" . }}
+        {{- else }}
+        <p>{{ t $l "vault.removeConfirm" }}</p>
+        {{- end }}
+    </div>
+    {{- if eq $show "ask" }}
+    <form class="offer-card-act" action="{{ langPath $l "/vault/remove" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+        <input type="hidden" name="resource_id" value="{{ $d.ResourceID }}" />
+        <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
+        <button type="submit" class="btn btn-soft-cyan" data-umami-event="vault-pledge-remove-confirmed">{{ t $l "vault.removePledge" }}</button>
+    </form>
+    {{- end }}
+</div>
+<div class="offer-card-foot">
+    <form method="dialog">
+        {{- if eq $show "ask" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-remove-cancelled">{{ t $l "vault.cancel" }}</button>
+        {{- else if eq $show "error" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-remove-error-confirmed">{{ t $l "vault.ok" }}</button>
+        {{- else }}<button class="btn btn-ghost text-w-sub"{{ if ne $show "upload" }} data-umami-event="{{ if eq $show "success" }}vault-pledge-remove-success-confirmed{{ else }}vault-pledge-frozen-acknowledged{{ end }}"{{ end }}>{{ t $l "vault.gotIt" }}</button>{{ end -}}
+    </form>
+</div>
+{{- if eq $show "success" }}
+<script>
+    document.querySelector("#pledge-button").reload();
+</script>
+{{- end }}
+{{ end }}

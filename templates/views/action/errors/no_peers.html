@@ -1,5 +1,8 @@
 {{ define "main" }}
 {{ $isFree := eq .Data.TierName "free" }}
+{{/* The next-steps treatment has a card of its own (partials/no_peers/card.html),
+     the control group and an embed (Embed) the one below. */}}
+{{ if or (eq $.Arm "control") .Data.Embed }}
 {{/* Four different situations used to share one screen. Reason (see
      NoPeersError) picks the words: a dead swarm asks for Vault/another
      torrent; a slow swarm says the pace is the swarm's, not the plan's; a
@@ -15,28 +18,15 @@
 {{ $own := and $refused .Data.Own }}
 {{/* A dead swarm is not a speed problem, so a faster plan is not the pitch —
      Vault is: it keeps the torrent and fetches it when a seeder returns. Sold
-     only when the promo plan includes Vault; no catalog, no pitch. The free
-     copy (FreeCopy, docs/rewards.md) takes the pitch's place: offered with a
-     button, or already on its way or in, and then there is nothing to press
-     but "Try again". On a plan FreeCopy is the copy the viewer's points pay
-     for, in the same states: the same button, with nothing said of the free
-     one ($free), and the plain heading: only the window knows whether the
-     points suffice, so the card does not promise to fetch the torrent. */}}
+     only when the promo plan includes Vault; no catalog, no pitch. */}}
 {{ $offer := promoOffer }}
-{{ $copy := .Data.FreeCopy }}
-{{ $offered := and $copy (eq $copy.State "available") }}
-{{ $stored := and $copy (eq $copy.State "active") }}
-{{ $free := and $offered $isFree }}
-{{ $pitch := and $isFree (not $slow) (not $timeout) (not $refused) (not $copy) $offer }}
+{{ $pitch := and $isFree (not $slow) (not $timeout) (not $refused) $offer }}
 {{ if $pitch }}{{ $pitch = $offer.HasVault }}{{ end }}
-{{ $body := or $slow $timeout $refused $pitch $copy (not $isFree) }}
-{{/* The dead swarm's words for the next-steps treatment: nobody has to wait
-     here, Vault keeps trying and writes. Control keeps the card it had. */}}
-{{ $wait := and $body (ne $.Arm "control") (eq .Data.Reason "dead") (ge .Data.VaultTryDays 1) }}
+{{ $body := or $slow $timeout $refused $pitch (not $isFree) }}
 <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
     <div class="flex items-start gap-3 flex-wrap">
         <div class="flex items-start gap-3 flex-1 min-w-[200px]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 {{ if $wait }}text-w-cyan{{ else }}text-w-pinkL{{ end }}">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-pinkL">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
@@ -45,13 +35,12 @@
                 {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutTitle" }}
                 {{- else if $own }}{{ t $.Lang "action.noPeers.own.title" }}
                 {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedTitle" }}
-                {{- else if and $wait (or $pitch $free (and $copy (not $offered))) (not $stored) }}{{ t $.Lang "action.noPeers.wait.title" }}
                 {{- else }}{{ t $.Lang "action.noPeers.title" }}{{ end -}}
             </h3>
         </div>
         {{- if $pitch }}
         <div class="flex flex-col items-center gap-1 shrink-0">
-            <a class="btn btn-sm {{ if $wait }}btn-soft-cyan{{ else }}btn-soft{{ end }}" data-umami-event="donate-no-peers" data-umami-event-tier="{{ .Data.TierName }}" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-target="{{ if $offer.TrialDays }}trial{{ else if $offer.URL }}checkout{{ else }}donate{{ end }}" href="{{ or (trialURL $.Lang "no-peers" $offer) $offer.URL (langPath $.Lang "/donate") }}" target="_blank" rel="noopener">
+            <a class="btn btn-sm btn-soft" data-umami-event="donate-no-peers" data-umami-event-tier="{{ .Data.TierName }}" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-target="{{ if $offer.TrialDays }}trial{{ else if $offer.URL }}checkout{{ else }}donate{{ end }}" href="{{ or (trialURL $.Lang "no-peers" $offer) $offer.URL (langPath $.Lang "/donate") }}" target="_blank" rel="noopener">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
                     <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>
                 </svg>
@@ -59,26 +48,6 @@
             </a>
             {{- if $offer.TrialDays }}
             <span class="text-[11px] text-w-sub leading-tight text-center">{{ tn $.Lang "offer.trialNote" $offer.TrialDays }}</span>
-            {{- end }}
-        </div>
-        {{- end }}
-        {{- /* The window with the terms and the button that starts the copy is
-             the page's (views/resource/get.html #pledge-modal), and would open
-             under a dialog this card is in: the link closes it first. A page
-             rendered before its viewer signed in, in another tab, has no
-             window: the browser follows the link then (async.js leaves a
-             target to it), to the page that opens one. A form that starts it
-             from here would need a CSRF token, and the job's log is read
-             without a session. */}}
-        {{- if $offered }}
-        <div class="flex flex-col items-center gap-1 shrink-0 max-w-full [&_.btn]:h-auto [&_.btn]:min-h-8 [&_.btn]:max-w-full [&_.btn]:py-1 [&_.btn]:whitespace-normal">
-            {{- if $.User | hasAuth }}
-            <a class="btn btn-sm btn-soft-cyan" href="{{ langPath $.Lang (print "/" .Data.ResourceID) }}?pledge-form=true{{ if $free }}&amp;surface=no-peers{{ end }}" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" {{ if $free }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"{{ else }}data-umami-event="vault-clicked" data-umami-event-location="no-peers"{{ end }}>{{ if $free }}{{ t $.Lang "vault.reward.button" }}{{ else }}{{ t $.Lang "vault.keepAvailable" }}{{ end }}</a>
-            {{- else }}
-            <a class="btn btn-sm btn-soft-cyan" href="{{ signInURL $.Lang "vault" (print "/" .Data.ResourceID "?pledge-form=true&surface=no-peers") }}" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ t $.Lang "action.noPeers.wait.freeSignIn" }}</a>
-            {{- end }}
-            {{- if $free }}
-            <span class="text-[11px] text-w-sub leading-tight text-center">{{ tn $.Lang "action.noPeers.wait.freeNote" $copy.Days "GB" $copy.MaxGB }}</span>
             {{- end }}
         </div>
         {{- end }}
@@ -90,11 +59,6 @@
         {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutBody" }}
         {{- else if $own }}{{ t $.Lang "action.noPeers.own.body" }}
         {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedBody" }}
-        {{- else if $free }}{{ tn $.Lang "action.noPeers.wait.free" .Data.VaultTryDays }}
-        {{- else if $stored }}{{ t $.Lang "action.noPeers.wait.ready" }}
-        {{- else if and $copy (not $offered) }}{{ t $.Lang "action.noPeers.wait.kept" }}
-        {{- else if and $wait $pitch }}{{ tn $.Lang "action.noPeers.wait.pitch" .Data.VaultTryDays }}
-        {{- else if $wait }}{{ tn $.Lang "action.noPeers.wait.use" .Data.VaultTryDays }}
         {{- else if $pitch }}{{ t $.Lang "action.noPeers.vaultPitch" }}
         {{- else }}{{ t $.Lang "action.noPeers.vaultUse" }}{{ end -}}
     </p>
@@ -106,32 +70,23 @@
     {{- /* "or try another..." needs something to be an alternative TO: with no
          body sentence above (a free viewer and nothing to sell) it stands on
          its own. */}}
-    <p class="text-xs text-w-muted mt-3">{{ if and $body (not $wait) }}{{ t $.Lang "action.noPeers.altSearch" }}{{ else }}{{ t $.Lang "action.noPeers.altSearchAlone" }}{{ end }}</p>
+    <p class="text-xs text-w-muted mt-3">{{ if $body }}{{ t $.Lang "action.noPeers.altSearch" }}{{ else }}{{ t $.Lang "action.noPeers.altSearchAlone" }}{{ end }}</p>
     {{- end }}
 </div>
 
 <div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
-    {{- /* Beside a main button in the treatment "Got it" is a quiet one: two
-         cyan buttons read as a choice. The transparent border keeps it in
-         dialogs, where style.css hides a borderless ghost one. */}}
-    <button type="button" class="{{ if and $wait (or $pitch $offered) }}btn btn-sm btn-ghost border border-transparent text-w-sub{{ else }}close{{ end }} closeable-close">{{ t $.Lang "action.noPeers.gotIt" }}</button>
+    <button type="button" class="close closeable-close">{{ t $.Lang "action.noPeers.gotIt" }}</button>
     {{- if and .Data.Endpoint (not $refused) }}
     {{/* Same resubmit shape as slow_download.html, without force-slow: a
          retry is a fresh warm-up, and the seeder pod is usually still warm. */}}
     <form action="{{ langPath $.Lang .Data.Endpoint }}" method="post" enctype="multipart/form-data"
           data-async-target="#log-{{ .Data.LogTargetID }}" data-async-push-state="false">
-        <input type="hidden" name="resource-id" value="{{ .Data.ResourceID }}" />
-        <input type="hidden" name="item-id" value="{{ .Data.ItemID }}" />
-        {{- if .Data.ArchiveFormat }}
-        <input type="hidden" name="archive-format" value="{{ .Data.ArchiveFormat }}" />
-        {{- end }}
-        {{- range .Data.SelectedPaths }}
-        <input type="hidden" name="paths" value="{{ . }}" />
-        {{- end }}
-        <button type="submit" class="btn btn-sm {{ if and $wait (or $pitch $offered) }}btn-ghost border border-w-line{{ else }}btn-soft-cyan{{ end }}" data-umami-event="no-peers-retry" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-tier="{{ .Data.TierName }}">{{ t $.Lang "action.noPeers.retry" }}</button>
+        {{ template "no-peers/retry-fields" .Data }}
+        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-tier="{{ .Data.TierName }}">{{ t $.Lang "action.noPeers.retry" }}</button>
     </form>
     {{- end }}
 </div>
+{{- else }}{{ template "no-peers/card" . }}{{ end }}
 <script>
 (function () {
     if (!window.umami) return;
@@ -144,9 +99,9 @@
         bytes: {{ .Data.BytesRaw }},
         elapsed_s: {{ .Data.ElapsedSec }}
     });
-    {{- if $free }}
+    {{- if and $isFree .Data.FreeCopy }}{{ if eq .Data.FreeCopy.Reason "try" }}
     window.umami.track('reward-offered', {kind: 'vault', surface: 'no-peers'});
-    {{- end }}
+    {{- end }}{{ end }}
 })();
 </script>
 {{ end }}

@@ -108,8 +108,9 @@ instance with that provider. The terms are cached there and the claims here, a m
 each, so it takes up to two. `REWARDS` unset does the same for one instance, from its
 restart. Neither touches what is started.
 
-To end the rewards whose days already run as well (the next hourly `vault reap`
-takes the funding off):
+To end the rewards whose days already run as well. **This deletes the copies**: the
+next hourly `vault reap` removes the pledges the balance does not cover and the copies
+nobody else pledges for, and nothing brings them back:
 
 ```sql
 UPDATE public.reward SET ends_at = now() WHERE ends_at > now();
@@ -158,24 +159,42 @@ lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
 An ordinary row of `vault.pledge` with `amount` = `required_vp`; nothing on it
 says "reward": the pledge is the reward's when `reward` has a `vault` row of that
-user with that `resource_id`.
+user with that `resource_id` and with `started_at` equal to the pledge's `created_at`
+(`rewardOf`). The two are written in one transaction and take its time. The same
+torrent saved again on points, once the trial's pledge was removed, is an ordinary
+pledge: it takes points, and the trial's date does not touch it. A row of either table
+added or moved by hand has to keep the two equal.
 
-**Where it can be taken.** One rule for every page, `vault.RewardOffer`: the
-treatment arm, a torrent (`RewardTorrent`: no home-hosted file, no link), no
-pledge of the viewer's on it, no finished copy, a known size of at most `MaxGB`
-GiB (`RewardFits`). Somebody else's unfinished transfer does not matter. On the
-reward's own torrent both arms get its state: while it runs, only over the viewer's
-pledge (one removed while the days run leaves the reward spent and nothing kept),
-and once it is over in any case. An account on a paid plan gets nothing. The pledge
-checks the copy and the size again under the resource's lock
+**Where it can be taken.** One rule for every page, `vault.RewardReason`. It answers
+what a page has to say to this account about this torrent, the first that holds:
+
+| Reason | When |
+|---|---|
+| `own` | the trial copy is of this very torrent, on its way or in, and the viewer's pledge is there: without it the reward is spent and nothing is kept. In either arm |
+| none | the control arm: nothing else is said there |
+| `plan` | not a torrent (`RewardTorrent`: no home-hosted file, no link), no terms, an account on a paid plan |
+| `used` | no tries left, or the try on this torrent is over |
+| `plan` | the account already keeps the torrent (left from a plan), or the terms give no size |
+| `try` | no torrent to look at (`/vault`) |
+| `plan` | the size is not known |
+| `too-big` | over `MaxGB` GiB (`RewardFits`) |
+| `plan` | the copy is finished: there is nothing to fetch |
+| `try` | the rest. Somebody else's unfinished transfer does not matter |
+
+The pledge checks the copy and the size again under the resource's lock
 (`CreateRewardPledge`, `docs/vault.md`).
 
-**Taking it.** The Save to Vault modal (`docs/vault.md`, "The free copy") offers
-it in place of the points form and posts `POST /vault/add` with `reward=1`. The
-no-seeders card (`docs/warmup.md`, "Four no-peers reasons") offers it too, to a
-guest by way of the sign-in, and links to `/<id>?pledge-form=true&surface=no-peers`:
-that form keeps the offer in the control arm too, or says why there is none.
-Its row on `/vault` says what the days are ("The free copy's row" there), by
+**Taking it.** The Save to Vault modal (`docs/vault.md`, "The framed window") offers
+it with its terms and posts `POST /vault/add` with `reward=1`; where it cannot be taken
+the modal says which of the reasons above it is, and that a subscription is the way. The
+no-seeders card (`docs/warmup.md`, "Four no-peers reasons") posts the same itself, and
+the modal opens with the result. For a private torrent it opens the modal first, which
+says what the download does. A guest goes through the sign-in to
+`/<id>?pledge-form=true&surface=no-peers`, where the modal's form is sent for them
+(`docs/next_steps.md`, "Without an account"), not for a private torrent. By that link the
+modal is the treatment's in the control arm too. An empty `/vault` says the terms while a
+trial can be had, or that it is spent (`docs/vault.md`, "GET /vault").
+Its row on `/vault` says what the days are ("The trial copy's row" there), by
 `StateOf`.
 
 **The transfer** runs at the Vault's low priority; a paid pledge on the same
@@ -183,22 +202,28 @@ torrent raises it. A trial the reward's own user starts meanwhile does not.
 
 **Funding.** While the reward runs, `ends_at` `NULL` or ahead, its pledge is
 funded and takes no points: `recalculatePledgeFunding`, `requireVP` and
-`GetUserStats` leave it out (`rewardFunding`, `services/vault/reward.go`),
-whatever `REWARDS` says. Once it is over the pledge is like any other: it needs
-points, or a recalculation defunds it and the copy lives out the expire period.
-Several rewards of an account run side by side, each paying for its own pledge.
-`RewardKeptByTrial` answers, while a reward still runs, whether the points of a
-trial would keep its pledge once none runs: older pledges come first, as in a
-recalculation.
+`GetUserStats` leave it out (`onTrial`, `services/vault/reward.go`),
+whatever `REWARDS` says. Once it is over the pledge needs points; one the balance
+does not hold is about to go and takes none (`heldBy`). Several rewards of
+an account run side by side, each paying for its own pledge.
+
+Points go to the ordinary pledges first, by age, and to those started as a reward
+after them, in the order their days end (`freeLast`): a trial never pushes out a copy
+the account pays for. `RewardStays` answers whether the balance as it is keeps the
+reward's copy once its days are over, by the same order; the letters and the row on
+`/vault` ask it. Only funded pledges count there, as in the pass that ends the copy:
+an ordinary pledge that waits for points takes none.
 
 **The days** run from `vaulted_at`, as many as the row has: `ends_at` is set
 when `resource.vaulted` arrives, or by the next `vault reap`. A date once set
 stays.
 
-**The end.** The hourly `vault reap` takes the funding off a reward that is over
-and whose pledge the balance does not cover; the copy is kept for the expire
-period, and a trial started by then funds the same pledge again. In detail:
-`docs/vault.md`, "Vault reward end (reaper)".
+**The end.** The hourly `vault reap` deletes the pledge of a reward that is over and
+that the balance does not cover, and the copy goes in the same run unless somebody
+else pledges for it: no more days than promised. An account whose claims the run could
+not read is left for the next one. A plan bought by then keeps the pledge, and when
+that plan ends the copy lives out the expire period like the plan's others. In
+detail: `docs/vault.md`, "Vault reward end (reaper)".
 
 **The return.** A reward is spent once its copy is in the Vault. If the pledge is
 removed before that, because the transfer timed out or by the user, who can do so
@@ -207,76 +232,35 @@ the state is `available` again, on any torrent, any number of times. The log say
 `vault reward returned`. A reward that lost its pledge some other way and never got
 a date is returned by the next `vault reap`, with the same line.
 
-**Letters.** The Vault's own letters (`docs/vault.md`, "Triggers"), with a line
-about the free copy for the account whose reward it is:
+**Letters**, to the account whose trial copy it is. The first two are the Vault's own
+(`docs/vault.md`, "Triggers") with one line changed:
 
-| Letter | The line | When |
+| Letter | What it says | When |
 |---|---|---|
-| saved, `vaulted.html` | `email.vaulted.rewardUntil`: until when the copy is free | `ends_at` is ahead (`rewardEnds`, `handlers/event/resource.go`) and `user.tier` is free |
+| saved, `vaulted.html` | `email.vaulted.rewardUntil`: when the copy is deleted | `ends_at` is ahead and the balance does not keep the copy (`rewardEnds`, `handlers/event/resource.go`) |
 | not transferred, `transfer-timeout.html` | `email.transfer_timeout.rewardReturned` instead of "points returned" | the removal of the pledge returned the reward, the account is free by its claims and they have terms for `vault` (`VaultTry`) |
-| about to be deleted, `expiring.html` | `email.expiring.reward`, under the list: the free days are over, the promo plan keeps the copy; with the button and the terms of "The end of a reward" | that copy is in this very letter, `vault.LoadRewardEnd` (below) has something to offer and the account is free by its claims |
-| deleted, `expired.html` | `email.expired.rewardRemoved` instead of "pledge again" | the account took the resource as its reward (`GetVaultRewardsOf`) and is free by its claims |
+| about to be deleted, `reward-ending.html` | when the copy is deleted, and how to keep it (below) | the daily `notification send`, for an end between 24 and 48 hours ahead (`sendRewardEndings`), while the pledge and the copy are there and the balance does not keep it (`RewardStays`) |
 
-What cannot be read makes the letter the ordinary one, with a Warn. A date set
-late, by `vault reap`, sends no letter. `vault reap` does not know `REWARDS`: with
-the flag off and the terms still in the claims the second letter promises a copy
+What cannot be read makes the first two the ordinary letters, with a Warn. A date set
+late, by `vault reap`, sends no "saved" letter. `vault reap` does not know `REWARDS`:
+with the flag off and the terms still in the claims the second letter promises a copy
 that is not offered, so stop the offers with the terms ("The switch").
 
-## The end of a reward
+The third goes once a copy: the key is `reward-ending-<resource_id>`, and the hour the
+window is counted from leaves no gap between two daily runs. A reward of one day never
+gets into the window: its "saved" letter has said the date. Nor does an account that
+lost, inside the last day, the plan that kept its copy: by then the only word of the
+date is the row on `/vault`. Under the date the letter says, by the claims read past
+the caches:
 
-The free days lead to the promo plan's trial. One partial draws the button, its
-terms and a hint, `reward/end-cta` (`templates/partials/reward/end_cta.html`):
-
-```
-{{ template "reward/end-cta" (withContext $ (rewardEnd $.Claims "vault" "reward-end-vault")) }}
-```
-
-`rewardEnd` returns `reward.EndCTA`; the last argument is the surface in
-`/trial?from=` (`offer.TrialFroms`, `docs/offers.md`), and an unknown one fails the
-render.
-
-| | The button | Under it |
+| The account | The letter | Link |
 |---|---|---|
-| The trial is still ahead | "Keep the copy — <plan> free", to `/trial?from=<surface>` | the trial's length, the price a month after it |
-| `EndCTA.Former`: free, and the account had its trial (`claims.HadTrial`) | "Keep the copy — <plan>", to `/donate`: Patreon gives no second trial | the price a month |
+| free | `email.rewardEnding.keep` and the plan button's words (`offer.VaultCTAOf`, `docs/offers.md`), then `email.rewardEnding.sameEmail`: a subscription is found by the account's email address, so not when the letter goes to a separate one for notifications | `/trial?from=email-reward-end`, or `/donate` after a trial |
+| on a plan that would hold the copy, its points taken | `email.rewardEnding.room` | `/vault` |
+| on a plan too small for it, or the claims failed (Warn), or no plan with Vault to sell | nothing more | |
 
-The price is `Offer.MonthlyUSD`, no line without one (an annual promo plan). The
-hint says to use the same email on Patreon, or to link Patreon first where that
-is possible (`EndCTA.LinkPatreon`, set in `serve.go` from `patreonlink.Enabled`).
-Without a promo plan whose trial the checkout can start the partial renders
-nothing. Its events are in `docs/analytics.md`, "Rewards".
-
-The button promises that the copy stays: whoever draws it checks first that the
-trial's points are enough for that copy.
-
-**When the Vault reward's end is offered.** `vault.LoadRewardEnd`
-(`services/vault/reward_end.go`) is the one rule for the strip and the letter:
-the promo plan has a trial the checkout can start, the reward is `used`, its copy
-is in the Vault with a deletion date ahead, and the plan's points would keep that
-copy (`RewardKeptByTrial`). Of several such rewards it is the oldest. The date appears when the next `vault reap` takes the
-funding off, so within an hour after the free days. While somebody else's pledge
-pays for the torrent the copy stays and there is nothing to offer. The gate does
-not matter, nor does the arm: the reward is the account's.
-
-**The strip** (`reward/strip`, `templates/partials/reward/strip.html`): whose copy
-it is, until when it is kept, and the button. It stands on the home page, where the
-promo banner is not rendered with it (both offer the same trial), and on `/vault`
-under the heading, for a free account: `rewardEndStrip $.User $.Claims`
-(`vault.Helper`), one read of `reward` for a page of a free account without one,
-on `/vault` besides the one behind the table (`GetUserStats`). A failed read is a
-Warn and no strip. The × hides it for good in that browser, on both pages
-(`reward-end-vault-dismissed`).
-
-**The letter** is the ordinary one about what is to be deleted (`docs/vault.md`,
-"Triggers"), 7, 3 and 1 days ahead, with a block for this copy. `notification send`
-reads the catalog once for the run and the claims, past the caches, only of the
-accounts that have something to offer. Without the catalog or the claims provider
-no letter has the block; `PATREON_CLIENT_ID` and `PATREON_CLIENT_SECRET` in the
-job's environment decide whether its hint can link Patreon. The links carry
-`utm_campaign=expiring`.
-
-The texts are `reward.end.*`, under the same typographic rules as the Friends
-Pass ones (`docs/i18n.md`, "Numbers and units").
+Without a claims provider no such letter goes. The links carry
+`utm_campaign=reward-ending`.
 
 ## Measuring
 

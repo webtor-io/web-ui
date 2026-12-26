@@ -20,7 +20,6 @@ import (
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -446,8 +445,8 @@ func (s *Service) resourceData(r *vaultModels.Resource) map[string]any {
 	}
 }
 
-// SendVaulted says the copy is in the Vault. rewardEnds is until when it is free
-// for this account, whose Vault reward it is; nil for everybody else.
+// SendVaulted says the copy is in the Vault. rewardEnds is when this account's
+// trial copy is deleted; nil for everybody else.
 func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource, rewardEnds *time.Time) error {
 	lang := s.store.AccountLang(context.Background(), userID)
 	data := s.resourceData(r)
@@ -469,22 +468,7 @@ type expiringResource struct {
 	URL  string
 }
 
-// RewardEndOffer is the expiring letter's block for an account whose free Vault
-// copy, over, is in that letter (docs/rewards.md, «Letters»).
-type RewardEndOffer struct {
-	Name string // the copy's torrent
-	// Promo is the plan that keeps the copy, with a trial the checkout can
-	// start (offer.StartsTrial).
-	Promo *offer.Offer
-	// Former: the account had its trial, so nothing here is free.
-	Former bool
-	// LinkPatreon: Patreon can be linked on this instance.
-	LinkPatreon bool
-}
-
-// SendExpiring lists what is about to be deleted from the Vault. end is nil for
-// a letter without a free copy in it.
-func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources []vaultModels.Resource, end *RewardEndOffer) error {
+func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources []vaultModels.Resource) error {
 	expResources := make([]expiringResource, len(resources))
 	for i, r := range resources {
 		expResources[i] = expiringResource{
@@ -498,9 +482,6 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 		"Resources": expResources,
 		"Domain":    s.domain,
 	}
-	if end != nil {
-		data["End"] = s.rewardEndData(end)
-	}
 	lang := s.store.AccountLang(context.Background(), userID)
 	opts := SendOptions{
 		To:       to,
@@ -512,28 +493,6 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 		Data:     data,
 	}
 	return s.Send(opts)
-}
-
-func (s *Service) rewardEndData(e *RewardEndOffer) map[string]any {
-	const campaign = "expiring"
-	// As in the pass-ending letter: ?from= is what tells the letter from the
-	// strip, the utm does not get past /trial.
-	path := offer.TrialPath(offer.FromRewardEndEmail)
-	if e.Former {
-		path = "/donate"
-	}
-	d := map[string]any{
-		"Name":       e.Name,
-		"Former":     e.Former,
-		"URL":        withUTM(s.domain+path, campaign),
-		"Tier":       offer.DisplayTierName(e.Promo.Tier),
-		"TrialDays":  e.Promo.TrialDays,
-		"MonthlyUSD": e.Promo.MonthlyUSD,
-	}
-	if e.LinkPatreon {
-		d["LinkURL"] = withUTM(s.domain+"/profile/patreon/link", campaign)
-	}
-	return d
 }
 
 // SendTransferTimeout says the copy never came. rewardReturned: it was a Vault
@@ -621,12 +580,9 @@ func (s *Service) SendEmailVerification(to, link, lang string) error {
 	})
 }
 
-// SendExpired says the copy is deleted. reward: it was the account's Vault
-// reward, and there are no points to pledge again with.
-func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource, reward bool) error {
+// SendExpired says the copy is deleted.
+func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error {
 	lang := s.store.AccountLang(context.Background(), userID)
-	data := s.resourceData(r)
-	data["Reward"] = reward
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -634,7 +590,7 @@ func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resour
 		Key:      fmt.Sprintf("expired-%s", r.ResourceID),
 		Title:    s.T(lang, "email.expired.subject", "Name", r.Name),
 		Template: "expired.html",
-		Data:     data,
+		Data:     s.resourceData(r),
 	}
 	return s.Send(opts)
 }

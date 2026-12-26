@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"time"
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
@@ -65,12 +66,28 @@ func GetOverfundedVaultRewardUsers(ctx context.Context, db pg.DBI) ([]uuid.UUID,
 }
 
 // GetVaultRewardsOf returns the vault rewards taken for these resources, the
-// finished included.
+// finished included, whose pledge is still there.
 func GetVaultRewardsOf(ctx context.Context, db pg.DBI, resourceIDs []string) ([]Reward, error) {
 	if len(resourceIDs) == 0 {
 		return nil, nil
 	}
 	var rs []Reward
-	err := db.ModelContext(ctx, &rs).Where("kind = ?", RewardVault).Where("resource_id IN (?)", pg.In(resourceIDs)).Select()
+	_, err := db.QueryContext(ctx, &rs, `
+		SELECT rw.* FROM public.reward rw
+		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id AND p.created_at = rw.started_at
+		WHERE rw.kind = ? AND rw.resource_id IN (?)`, RewardVault, pg.In(resourceIDs))
 	return rs, errors.Wrap(err, "failed to get vault rewards of resources")
+}
+
+// GetVaultRewardsEnding returns the vault rewards whose days end after from and
+// not after to, with their pledge and their copy still there. The pledge is
+// written with the reward: a later one on the torrent is not the trial's.
+func GetVaultRewardsEnding(ctx context.Context, db pg.DBI, from, to time.Time) ([]Reward, error) {
+	var rs []Reward
+	_, err := db.QueryContext(ctx, &rs, `
+		SELECT rw.* FROM public.reward rw
+		JOIN vault.pledge p ON p.user_id = rw.user_id AND p.resource_id = rw.resource_id AND p.created_at = rw.started_at
+		JOIN vault.resource r ON r.resource_id = rw.resource_id AND r.vaulted
+		WHERE rw.kind = ? AND rw.ends_at > ? AND rw.ends_at <= ?`, RewardVault, from, to)
+	return rs, errors.Wrap(err, "failed to get ending vault rewards")
 }

@@ -277,7 +277,7 @@ func (e *uidsEnv) defund(t *testing.T, u *auth.User) []string {
 	total := 0.5
 	var changed []string
 	err := e.db.RunInTransaction(context.Background(), func(tx *pg.Tx) (err error) {
-		changed, err = e.s.recalculatePledgeFunding(context.Background(), tx, u, &total)
+		changed, err = e.s.recalculatePledgeFunding(context.Background(), tx, u, nil, &total)
 		return
 	})
 	if err != nil {

@@ -69,6 +69,9 @@ func offerFuncsWith(t *testing.T, c *payments.Catalog, checkout offer.Checkout) 
 		"uploadOwned":   uploads.Owned,
 		"hasAuth":       (*web.Helper)(nil).HasAuth,
 		"signInURL":     web.SignInURL,
+		"withContext":   (*web.Helper)(nil).WithContext,
+		"hadTrial":      (*web.Helper)(nil).HadTrial,
+		"vaultCTA":      oh.VaultCTA,
 	}
 }
 

@@ -48,17 +48,12 @@ func TestTrialURLKnowsEverySurface(t *testing.T) {
 	}
 }
 
-// The values stay in sent letters and in the counter's history: a renamed one
+// The value stays in sent letters and in the counter's history: a renamed one
 // breaks both.
-func TestRewardEndSurfacesAreListed(t *testing.T) {
-	trial := &Offer{TrialDays: 7, URL: "u"}
-	for from, want := range map[string]string{
-		FromRewardEndVault: "/ru/trial?from=reward-end-vault",
-		FromRewardEndEmail: "/ru/trial?from=email-reward-end",
-	} {
-		if got, err := TrialURL("ru", from, trial); err != nil || got != want {
-			t.Errorf("TrialURL(%q) = %q, %v; want %q", from, got, err, want)
-		}
+func TestRewardEndSurfaceIsListed(t *testing.T) {
+	const want = "/ru/trial?from=email-reward-end"
+	if got, err := TrialURL("ru", FromRewardEndEmail, &Offer{TrialDays: 7, URL: "u"}); err != nil || got != want {
+		t.Errorf("%q, %v; want %q", got, err, want)
 	}
 }
 

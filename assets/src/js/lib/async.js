@@ -217,7 +217,7 @@ async function async(selector, params = {}, scope = null) {
             const options = { noScroll: inPlace, keepJobs: inPlace };
             const targetSelector = this.getAttribute('data-async-target');
             const target = document.querySelector(targetSelector);
-            const layout = target.getAttribute('data-async-layout');
+            const layout = target?.getAttribute('data-async-layout'); // none: asyncFetch falls back to main
             let {url, fetchParams} = params.fetchParams.call(this);
             const push = function(url, fetchParams) {
                 if (!history) return;

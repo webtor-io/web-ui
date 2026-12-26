@@ -13,9 +13,17 @@ const link = (id = ID) => `<a href="/login" data-save-at-sign-in="${id}"><span>A
 const form = (path, id = ID) => `<form method="post" action="/en/lib/${path}"><input type="hidden" name="resource_id" value="${id}"><button type="submit">Go</button></form>`;
 const saved = form('collections/add') + form('remove');
 
+// The no-seeders card's link and the forms the Save to Vault window can come
+// with: the trial's (vault/pledge-modal/card.html), the points one, the "need
+// a plan" window's, which only closes it.
+const vaultLink = `<a href="/login" data-save-at-sign-in="${ID}" data-save-to="vault"><span>Fetch in the background</span></a>`;
+const points = (id = ID) => `<form method="post" action="/vault/add"><input type="hidden" name="resource_id" value="${id}"><button type="submit">Store</button></form>`;
+const trial = (id = ID) => points(id).replace('<button', '<input type="hidden" name="reward" value="1"><button');
+const needPlan = '<form method="dialog"><button>Got it</button></form>';
+
 // The resource page: its storage outlives the sign-in, its library button does not.
 function page(t, { blocked = false } = {}) {
-    const win = new JSDOM('<!doctype html><div id="library-button"></div>', { url: 'https://webtor.example/en/page' }).window;
+    const win = new JSDOM('<!doctype html><div id="library-button"></div><div id="pledge-modal"></div>', { url: 'https://webtor.example/en/page' }).window;
     if (blocked) Object.defineProperty(win, 'localStorage', { get() { throw new Error('SecurityError'); } });
     const calls = [];
     win.umami = { track: (name) => calls.push(name) };
@@ -120,4 +128,57 @@ test('in the library already: the note goes, and a removal stays a removal', asy
     await waits;
     assert.deepEqual([p.posts, p.calls], [[], []]);
     assert.equal(p.win.localStorage.length, 0);
+});
+
+// The guest's press on the no-seeders card, then the page after the sign-in
+// with this window over it. The library button is there as on any page.
+async function vaultBack(p, form, press = true) {
+    const window = p.win.document.getElementById('pledge-modal');
+    window.innerHTML = '';
+    if (press) {
+        p.draw(vaultLink);
+        p.press();
+        assert.deepEqual(p.posts, [], 'the click itself is the link\'s');
+    }
+    const noted = p.win.localStorage.length;
+    p.draw(link());
+    window.innerHTML = form;
+    const clicks = [];
+    window.addEventListener('click', (e) => clicks.push(e));
+    await saveAtSignIn(async (find) => find());
+    assert.deepEqual(clicks, [], 'not a press in the window');
+    return noted;
+}
+
+test('the trial copy asked for without an account: started once, back signed in', async (t) => {
+    const p = page(t);
+    assert.equal(await vaultBack(p, trial()), 1);
+    assert.deepEqual(p.posts, ['/vault/add']);
+    assert.equal(p.win.localStorage.length, 0, 'the note is gone');
+    await vaultBack(p, trial(), false);
+    assert.equal(p.posts.length, 1, 'the page again: not started again');
+    assert.deepEqual(p.calls, [], 'the library\'s event is not the Vault\'s');
+});
+
+test('a window that is not this torrent\'s trial: nothing is sent, and the note goes', async (t) => {
+    for (const [name, form] of [['the points form', points()], ['a plan is needed', needPlan], ['another torrent', trial(OTHER)]]) {
+        await t.test(name, async (t) => {
+            const p = page(t);
+            await vaultBack(p, form);
+            assert.deepEqual(p.posts, []);
+            assert.equal(p.win.localStorage.length, 0);
+        });
+    }
+});
+
+test('no window yet: the note waits for it, for an hour', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
+    for (const [ms, want] of [[HOUR - 1000, 1], [HOUR, 0]]) {
+        const p = page(t);
+        await vaultBack(p, '');
+        assert.deepEqual([p.posts, p.win.localStorage.length], [[], 1]);
+        t.mock.timers.tick(ms);
+        await vaultBack(p, trial(), false);
+        assert.equal(p.posts.length, want, `${ms} ms`);
+    }
 });

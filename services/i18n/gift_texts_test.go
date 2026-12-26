@@ -42,11 +42,11 @@ func TestGiftTermPhrasesRenderInEveryLocale(t *testing.T) {
 	}
 }
 
-// U+00A0 after every number in the Friends Pass texts: the term never breaks.
+// U+00A0 after every number in the texts of isGiftText: the term never breaks.
 // donate.patreon.trial is the main button of the "not new" refusal on /gift.
 // A digit inside a name ("S3 and devices") is not a number.
 func TestGiftTextsKeepNumbersWithTheirWords(t *testing.T) {
-	split := regexp.MustCompile(`(\b\d+|\{\{\.Count\}\}) \p{L}`)
+	split := regexp.MustCompile(`(\b\d+|\{\{\.(Count|GB|Size|Total|Rate)\}\}) \p{L}`)
 	for lang, msgs := range localeFiles(t) {
 		for k, v := range msgs {
 			if (isGiftText(k) || k == "donate.patreon.trial") && split.MatchString(v) {
@@ -82,27 +82,66 @@ func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 }
 
 // Czech "s" turns into "se" before some words, and the plan's name is not known
-// in advance ("s Silver" is wrong), so a noun stands between them. The rewards'
-// texts say "ty", as most of the site does.
+// in advance ("s Silver" is wrong), so a noun stands between them. The texts
+// about a trial copy say "ty", as most of the site does.
 func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
-	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|ete|jte)(\P{L}|$)`)
+	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|[eě]te|[jr]te)(\P{L}|$)`)
 	for k, v := range localeFiles(t)["cs"] {
 		if bare.MatchString(v) {
 			t.Errorf("%s: %q", k, v)
 		}
-		if (strings.HasPrefix(k, "reward.") || strings.HasPrefix(k, "vault.reward.")) && formal.MatchString(v) {
+		if (strings.HasPrefix(k, "vault.reward.") || strings.HasPrefix(k, "vault.plan.") || strings.HasPrefix(k, "vault.start") || strings.HasPrefix(k, "action.noPeers.wait.") || strings.HasPrefix(k, "email.rewardEnding.")) && formal.MatchString(v) {
 			t.Errorf("%s: %q, want the informal address", k, v)
 		}
 	}
 }
 
 // isGiftText: the keys under the rules above — Friends Pass on the site and
-// the letter before a gift ends, and the rewards.
+// the letter before a gift ends, the trial copy, Vault's plan button and the
+// no-seeders card that has them.
 func isGiftText(k string) bool {
-	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "reward.", "vault.reward."} {
+	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "vault.reward.", "vault.plan.", "action.noPeers.wait."} {
 		if strings.HasPrefix(k, p) {
 			return true
 		}
 	}
 	return false
+}
+
+// The texts about a trial copy and the button of the plan that keeps it name no
+// plan, and only the plan's own trial says "free". The second half of the button,
+// the term with "free" or the price with its period, does not break, and the
+// dash does not start a line.
+func TestTrialWords(t *testing.T) {
+	about := regexp.MustCompile(`^(vault\.plan\.|vault\.reward\.|email\.rewardEnding\.|action\.noPeers\.wait\.|(vault\.startInBackground|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
+	free := regexp.MustCompile(`(?i)бесплатн`)
+	tail := regexp.MustCompile(`— [^|]*`)
+	for lang, msgs := range localeFiles(t) {
+		for k, v := range msgs {
+			if !about.MatchString(k) {
+				continue
+			}
+			if strings.Contains(v, "{{.Tier}}") {
+				t.Errorf("%s %s: names the plan: %q", lang, k, v)
+			}
+			if lang == "ru" && free.MatchString(v) != (k == "vault.plan.trial") {
+				t.Errorf("%s %s: %q", lang, k, v)
+			}
+			if k != "vault.plan.trial" && k != "vault.plan.price" {
+				continue
+			}
+			tails := tail.FindAllString(v, -1)
+			if len(tails) == 0 {
+				t.Errorf("%s %s: no second half: %q", lang, k, v)
+			}
+			if strings.Contains(v, " — ") {
+				t.Errorf("%s %s: the dash may start a line: %q", lang, k, v)
+			}
+			for _, s := range tails {
+				if strings.Contains(strings.TrimPrefix(s, "— "), " ") {
+					t.Errorf("%s %s: breaks: %q", lang, k, s)
+				}
+			}
+		}
+	}
 }

@@ -25,24 +25,24 @@ func TestNoPeersModalRenders(t *testing.T) {
 	helper := i18n.NewHelper(i18n.New(locales.FS()))
 	var promo *offer.Offer
 	tpl, err := template.New("no_peers.html").Funcs(template.FuncMap{
-		"t":          helper.T,
-		"tp":         helper.Tp,
-		"tn":         helper.Tn,
-		"langPath":   func(lang, p string) string { return p },
-		"promoOffer": func() *offer.Offer { return promo },
-		"trialURL":   offer.TrialURL,
-		"hasAuth":    (*web.Helper)(nil).HasAuth,
-		"signInURL":  web.SignInURL,
-	}).ParseFiles("../../templates/views/action/errors/no_peers.html")
+		"t":           helper.T,
+		"tp":          helper.Tp,
+		"tn":          helper.Tn,
+		"langPath":    func(lang, p string) string { return p },
+		"promoOffer":  func() *offer.Offer { return promo },
+		"trialURL":    offer.TrialURL,
+		"hasAuth":     (*web.Helper)(nil).HasAuth,
+		"signInURL":   web.SignInURL,
+		"withContext": (*web.Helper)(nil).WithContext,
+		"hadTrial":    (*web.Helper)(nil).HadTrial,
+		"vaultCTA": func(former bool, from string, vp float64, _ bool) *offer.VaultCTA {
+			return offer.VaultCTAOf(promo, former, from, vp)
+		},
+	}).ParseFiles(noPeersFiles...)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
 	trial := &offer.Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, VaultPoints: 250, HasVault: true, TrialDays: 7, URL: "https://checkout.example/trial"}
-	type ctx struct {
-		Lang string
-		Arm  string
-		Data *NoPeersData
-	}
 	base := NoPeersData{TierName: "free", VaultTryDays: 7, Resubmit: Resubmit{Endpoint: "/stream-video", ResourceID: "abc", ItemID: "i1", LogTargetID: "i1"}}
 
 	cases := []struct {
@@ -94,29 +94,10 @@ func TestNoPeersModalRenders(t *testing.T) {
 		{"refused, own key", "", trial, func() NoPeersData { d := base; d.Reason = "refused"; d.Own = true; d.ElapsedSec = 60; return d },
 			[]string{"turned down your request", "approved torrent clients", "your usual torrent client", "your passkey has changed", "no restrictions", `reason: 'refused'`},
 			[]string{"letting us through", "refused our request", "donate-no-peers", "Vault", "no-peers-retry", "another torrent"}},
-		// The next-steps treatment, dead swarm: nobody has to wait here, Vault
-		// keeps trying for as long as it is set to. The offer is the panel's
-		// one filled button, so the retry beside it is outlined.
-		{"dead", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.Reason = "dead"; d.ElapsedSec = 60; return d },
-			[]string{"We&#39;ll grab it when one shows up", "keeps trying for 7\u00a0days", "email you", "btn-sm btn-soft-cyan\" data-umami-event=\"donate-no-peers", `href="/trial?from=no-peers"`, "7 days free · cancel anytime", "Try another torrent", "btn-ghost border border-w-line\" data-umami-event=\"no-peers-retry"},
-			[]string{"no active seeders", "Vault saves the torrent", "or try another", "text-w-pinkL"}},
-		// Vault is theirs, but their copy was not read, so the card has no
-		// button: the heading promises nothing, the words say what to do.
-		{"dead", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.TierName = "silver"; d.Reason = "dead"; return d },
-			[]string{"no active seeders", "Save it to Vault and don&#39;t wait here", "keeps trying for 7\u00a0days"},
-			[]string{"grab it when one", "email you", "donate-no-peers", "days free"}},
-		// Nothing to sell, or no waiting period set: no promise of it.
-		{"dead", nextstep.ArmTreatment, nil, func() NoPeersData { d := base; d.Reason = "dead"; return d },
-			[]string{"no active seeders", "Try another torrent"}, []string{"Vault", "grab it", "text-w-cyan"}},
-		{"dead", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.Reason = "dead"; d.VaultTryDays = 0; return d },
-			[]string{"no active seeders", "Vault saves the torrent"}, []string{"keeps trying", "text-w-cyan"}},
-		// Vault cannot reach a tracker that refuses, and a slow swarm is there.
-		{"refused", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.TierName = "silver"; d.Reason = "refused"; return d },
-			[]string{"private tracker"}, []string{"Vault", "keeps trying", "text-w-cyan"}},
-		{"slow", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.TierName = "silver"; d.Reason = "slow"; d.Peers = 2; return d },
-			[]string{"crawling"}, []string{"Vault", "keeps trying", "text-w-cyan"}},
-		{"timeout", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.TierName = "silver"; d.Reason = "timeout"; return d },
-			[]string{"not enough data"}, []string{"Vault", "keeps trying", "text-w-cyan"}},
+		// The next-steps treatment's card (TestNoPeersCardSaysWhy) with no
+		// waiting period set: no promise of one.
+		{"dead", nextstep.ArmTreatment, trial, func() NoPeersData { d := base; d.TierName = "silver"; d.Reason = "dead"; d.VaultTryDays = 0; return d },
+			[]string{"no active seeders", "Vault — it&#39;ll fetch the file"}, []string{"keeps trying", "days"}},
 	}
 	for _, c := range cases {
 		promo = c.offer
@@ -125,7 +106,7 @@ func TestNoPeersModalRenders(t *testing.T) {
 		if arm == "" {
 			arm = nextstep.ArmControl
 		}
-		out := renderModal(t, tpl, "en", &ctx{Lang: "en", Arm: arm, Data: &d})
+		out := renderModal(t, tpl, "en", &web.Context{Lang: "en", Arm: arm, Data: &d})
 		for _, w := range c.want {
 			if !strings.Contains(out, w) {
 				t.Errorf("%s %s: missing %q:\n%s", c.reason, c.arm, w, out)
@@ -137,7 +118,7 @@ func TestNoPeersModalRenders(t *testing.T) {
 			}
 		}
 		for _, lang := range i18n.SupportedLangs {
-			if o := renderModal(t, tpl, lang, &ctx{Lang: lang, Arm: arm, Data: &d}); strings.Contains(o, "action.noPeers.") || strings.Contains(o, "offer.") {
+			if o := renderModal(t, tpl, lang, &web.Context{Lang: lang, Arm: arm, Data: &d}); strings.Contains(o, "action.noPeers.") || strings.Contains(o, "offer.") {
 				t.Errorf("%s lang=%s: unresolved key", c.reason, lang)
 			}
 		}

@@ -26,90 +26,87 @@ type vaultReads interface {
 	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
 	GetPledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource) (*vaultModels.Pledge, error)
 	GetRequiredVP(ctx context.Context, claims *api.Claims, resourceID string) (float64, error)
+	IsPrivate(ctx context.Context, claims *api.Claims, resourceID string) (bool, error)
 }
 
 // freeCopy is WarmupSettings.FreeCopy for one start. It is read when the card
-// is drawn, a minute after the click. What cannot be read is no copy: the card
-// is then the one without it.
-func (s *Jobs) freeCopy(c *web.Context, resourceID string) func(context.Context) *reward.Status {
+// is drawn, a minute after the click. What cannot be read is nil: the card is
+// then the one that says nothing of a trial.
+func (s *Jobs) freeCopy(c *web.Context, resourceID string) func(context.Context) *vault.Copy {
 	if s.vault == nil || c.Arm == nextstep.ArmControl {
 		return nil
 	}
-	return func(ctx context.Context) *reward.Status {
-		st, err := s.readFreeCopy(ctx, c, resourceID)
+	return func(ctx context.Context) *vault.Copy {
+		// By name, as the card tells them apart: the claims made up without a
+		// provider are named "free".
+		read := s.readFreeCopy
+		if tier := c.Claims.GetContext().GetTier().GetName(); tier != "" && tier != "free" {
+			read = s.readPlanCopy
+		}
+		cp, err := read(ctx, c, resourceID)
 		if err != nil {
 			log.WithError(err).WithField("resource_id", resourceID).Warn("failed to read the vault copy")
 			return nil
 		}
-		return st
+		return cp
 	}
 }
 
-// readReward is the viewer's Vault reward on the torrent, nil when there is
-// nothing to say of it on the card, its over state included.
-func (s *Jobs) readReward(ctx context.Context, c *web.Context, resourceID string) (*reward.Status, error) {
+// readFreeCopy says why a free viewer can or cannot have the trial copy
+// (vault.RewardReason). The size is read whatever the reward says: the plan's
+// button depends on it.
+func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID string) (*vault.Copy, error) {
 	st, err := s.rewards.Status(ctx, c.User, c.Claims, reward.KindVault, reward.Ref{ResourceID: resourceID})
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get reward status")
 	}
-	switch st.State {
-	case reward.StateAvailable, reward.StatePending, reward.StateActive:
-		return st, nil
-	}
-	return nil, nil
-}
-
-// readFreeCopy is vault.RewardOffer for a free viewer. On a plan it is the
-// viewer's own pledge in the same states; available is for the Save to Vault
-// window to go on with, which says whether the points suffice.
-func (s *Jobs) readFreeCopy(ctx context.Context, c *web.Context, resourceID string) (*reward.Status, error) {
-	// By name, as the card tells them apart: the claims made up without a
-	// provider are named "free".
-	tier := c.Claims.GetContext().GetTier().GetName()
-	plan := tier != "" && tier != "free"
-	if plan && (!c.User.HasAuth() || !vault.RewardTorrent(resourceID)) {
-		return nil, nil
-	}
-	st := &reward.Status{State: reward.StateAvailable}
-	if !plan {
-		var err error
-		if st, err = s.readReward(ctx, c, resourceID); st == nil {
-			return nil, err
-		}
-	}
-	r, err := s.vault.GetResource(ctx, resourceID)
+	r, own, err := s.readPledge(ctx, c, resourceID)
 	if err != nil {
 		return nil, err
 	}
-	if r == nil {
-		if plan {
-			return st, nil
-		}
-		if st.State != reward.StateAvailable {
-			return nil, nil // no row, so no pledge: not taken here, or removed
-		}
-		vp, err := s.vault.GetRequiredVP(ctx, c.ApiClaims, resourceID)
-		if err != nil {
-			return nil, err
-		}
-		return vault.RewardOffer(st, resourceID, nil, nil, vp, c.Arm), nil
+	cp := &vault.Copy{Status: st}
+	if r != nil {
+		cp.Required = r.RequiredVP
+	} else if cp.Required, err = s.vault.GetRequiredVP(ctx, c.ApiClaims, resourceID); err != nil {
+		return nil, err
 	}
-	var own *vaultModels.Pledge
-	if c.User.HasAuth() {
-		if own, err = s.vault.GetPledge(ctx, c.User, r); err != nil {
-			return nil, err
+	cp.Reason = vault.RewardReason(st, resourceID, own, r, cp.Required, c.Arm)
+	if cp.Reason == vault.ReasonTry {
+		if cp.Private, err = s.vault.IsPrivate(ctx, c.ApiClaims, resourceID); err != nil {
+			log.WithError(err).WithField("resource_id", resourceID).Warn("failed to read whether the torrent is private")
+			cp.Private = true
 		}
 	}
-	if !plan {
-		return vault.RewardOffer(st, resourceID, own, r, r.RequiredVP, c.Arm), nil
+	return cp, nil
+}
+
+// readPlanCopy is the viewer's own copy, or one to be asked for in the Save to
+// Vault window, which says whether the points suffice.
+func (s *Jobs) readPlanCopy(ctx context.Context, c *web.Context, resourceID string) (*vault.Copy, error) {
+	if !c.User.HasAuth() || !vault.RewardTorrent(resourceID) {
+		return nil, nil
+	}
+	r, own, err := s.readPledge(ctx, c, resourceID)
+	if err != nil {
+		return nil, err
 	}
 	// A pledge that lost its points while nobody fetches the torrent is none,
 	// as to the page's own button.
 	switch {
 	case own != nil && r.Vaulted:
-		st.State = reward.StateActive
+		return &vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StateActive}}, nil
 	case own != nil && r.Loading():
-		st.State = reward.StatePending
+		return &vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StatePending}}, nil
 	}
-	return st, nil
+	return &vault.Copy{Reason: vault.ReasonTry}, nil
+}
+
+// readPledge is the torrent's row and the viewer's pledge on it, nil for none.
+func (s *Jobs) readPledge(ctx context.Context, c *web.Context, resourceID string) (*vaultModels.Resource, *vaultModels.Pledge, error) {
+	r, err := s.vault.GetResource(ctx, resourceID)
+	if err != nil || r == nil || !c.User.HasAuth() {
+		return r, nil, err
+	}
+	own, err := s.vault.GetPledge(ctx, c.User, r)
+	return r, own, err
 }

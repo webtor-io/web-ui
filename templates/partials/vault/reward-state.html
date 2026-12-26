@@ -1,9 +1,8 @@
-{{/* What a free copy's days are, one line: not running yet, until when, or
-     over. Data is reward.Status with a reward. The Save to Vault modal and the
-     row on /vault. The script around it localizes the date (lib/localDate.js). */}}
+{{/* What a trial copy's days are, one line: not running yet, or until when. Data
+     is reward.Status with a reward. The Save to Vault modal and the row on
+     /vault. The script around it localizes the date (lib/localDate.js). */}}
 {{ define "vault/reward-state" }}
 {{- if eq .Data.State "pending" }}{{ t .Ctx.Lang "vault.reward.pending" }}
-{{- else if eq .Data.State "active" }}{{ tpHTML .Ctx.Lang "vault.reward.until" "Date" (localTimeHTML .Data.Reward.EndsAt false) }}
-{{- else }}{{ tpHTML .Ctx.Lang "vault.reward.ended" "Date" (localTimeHTML .Data.Reward.EndsAt false) }}
+{{- else }}{{ tpHTML .Ctx.Lang "vault.reward.until" "Date" (localTimeHTML .Data.Reward.EndsAt false) }}
 {{- end }}
 {{- end }}

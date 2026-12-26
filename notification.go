@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -18,11 +17,9 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/handlers/donate"
-	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/notification"
@@ -70,8 +67,6 @@ func configureNotificationSend(c *cli.Command) {
 	// catalog, the Patreon toggle for the trial's checkout.
 	c.Flags = payments.RegisterFlags(c.Flags)
 	c.Flags = donate.RegisterFlags(c.Flags)
-	// The Patreon OAuth client: whether a letter can offer to link Patreon.
-	c.Flags = auth.RegisterFlags(c.Flags)
 }
 
 func sendExpiringNotifications(c *cli.Context) error {
@@ -111,13 +106,16 @@ func sendExpiringNotifications(c *cli.Context) error {
 	if !offers.Refresh(ctx) {
 		log.Info("letters: no catalog (USE_PAYMENTS, webhook), they go without the speed and the trial")
 	}
-	ends := newRewardEndDeps(c, pg, claimsSvc, offers.Promo())
 
 	for _, days := range []int{7, 3, 1} {
-		err := sendExpiringNotificationsByDays(ctx, db, expirePeriod, ns, days, ends)
+		err := sendExpiringNotificationsByDays(ctx, db, expirePeriod, ns, days)
 		if err != nil {
 			log.WithError(err).WithField("days", days).Error("failed to send expiring notifications")
 		}
+	}
+
+	if err := sendRewardEndings(ctx, db, ns, time.Now(), newRewardEndDeps(claimsSvc, offers.Promo())); err != nil {
+		log.WithError(err).Error("failed to send reward-ending letters")
 	}
 
 	if sent, err := ns.SendOwedWinBacks(ctx); err != nil {
@@ -166,7 +164,7 @@ func expiringRecipients(pledges []vault.Pledge) map[string]string {
 	return userEmails
 }
 
-func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePeriod time.Duration, ns *notification.Service, days int, ends rewardEndDeps) error {
+func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePeriod time.Duration, ns *notification.Service, days int) error {
 	log.WithField("days", days).Info("processing expiring notifications")
 
 	startTime := time.Now().Add(time.Duration(days-1) * 24 * time.Hour)
@@ -246,11 +244,7 @@ func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePerio
 				log.WithError(perr).WithField("user_id", userID).Error("invalid user id for notification")
 				continue
 			}
-			end, rerr := rewardEndOffer(ctx, db, uid, expiring, expirePeriod, ends)
-			if rerr != nil {
-				log.WithError(rerr).WithField("user_id", userID).Warn("expiring letter: the free copy's end was not read, the letter goes without the offer")
-			}
-			err = ns.SendExpiring(email, uid, days, expiring, end)
+			err = ns.SendExpiring(email, uid, days, expiring)
 			if err != nil {
 				log.WithError(err).WithField("email", email).Error("failed to send expiring notification")
 			}
@@ -266,41 +260,68 @@ func fetchClaims(s *claims.Claims) func(u *models.User) (*claims.Data, error) {
 	}
 }
 
-// rewardEndDeps is what the expiring letter offers the promo plan by, the same
-// for the whole run. The zero value offers nothing.
+// rewardEndDeps is what the reward-ending letters go by, the same for the whole
+// run. No claims: no letters.
 type rewardEndDeps struct {
-	promo       *offer.Offer
-	linkPatreon bool
-	claims      func(u *models.User) (*claims.Data, error)
+	promo  *offer.Offer
+	claims func(u *models.User) (*claims.Data, error)
 }
 
-// newRewardEndDeps: without a provider Fetch answers made-up free claims, so
-// there is nothing to offer by.
-func newRewardEndDeps(c *cli.Context, pg *cs.PG, claimsSvc *claims.Claims, promo *offer.Offer) rewardEndDeps {
+// newRewardEndDeps: without a provider Fetch answers made-up free claims.
+func newRewardEndDeps(claimsSvc *claims.Claims, promo *offer.Offer) rewardEndDeps {
 	if !claimsSvc.HasProvider() {
 		return rewardEndDeps{}
 	}
-	return rewardEndDeps{promo: promo, linkPatreon: patreonlink.Enabled(c, pg, claimsSvc), claims: fetchClaims(claimsSvc)}
+	return rewardEndDeps{promo: promo, claims: fetchClaims(claimsSvc)}
 }
 
-// rewardEndOffer is the expiring letter's block for the user's free Vault copy,
-// nil unless that copy is among expiring, its free days are over, the promo
-// plan's trial would keep it, and the user pays for no plan now. The claims are
-// read last, for those few.
-func rewardEndOffer(ctx context.Context, db *pg.DB, userID uuid.UUID, expiring []vault.Resource, expirePeriod time.Duration, d rewardEndDeps) (*notification.RewardEndOffer, error) {
-	end, err := vService.LoadRewardEnd(ctx, db, userID, d.promo, expirePeriod, time.Now())
-	if err != nil || end == nil || !slices.ContainsFunc(expiring, func(r vault.Resource) bool { return r.ResourceID == end.ResourceID }) {
-		return nil, err
+// sendRewardEndings warns the accounts whose trial copy is deleted between a day
+// and two from now. The run is daily, and the hour its window starts from leaves
+// no gap between two runs that start some minutes apart. A copy the account
+// keeps gets no letter (vault.RewardStays). One account's failure is a Warn.
+func sendRewardEndings(ctx context.Context, db *pg.DB, ns *notification.Service, now time.Time, d rewardEndDeps) error {
+	if d.claims == nil {
+		log.Info("reward-ending letters: claims provider is not configured (CLAIMS_PROVIDER_SERVICE_HOST)")
+		return nil
 	}
-	u, err := models.GetUserByID(ctx, db, userID)
+	hour := now.Truncate(time.Hour)
+	rs, err := models.GetVaultRewardsEnding(ctx, db, hour.Add(24*time.Hour), hour.Add(48*time.Hour))
+	if err != nil {
+		return err
+	}
+	for i := range rs {
+		if err := sendRewardEnding(ctx, db, ns, &rs[i], d); err != nil {
+			log.WithError(err).WithField("user_id", rs[i].UserID).Warn("failed to send reward-ending letter")
+		}
+	}
+	return nil
+}
+
+func sendRewardEnding(ctx context.Context, db *pg.DB, ns *notification.Service, r *models.Reward, d rewardEndDeps) error {
+	if stays, err := vService.RewardStays(ctx, db, r); err != nil || stays {
+		return err
+	}
+	res, err := vault.GetResource(ctx, db, *r.ResourceID)
+	if err != nil || res == nil {
+		return err
+	}
+	u, err := models.GetUserByID(ctx, db, r.UserID)
 	if err != nil || u == nil {
-		return nil, err
+		return err
 	}
-	cl, err := d.claims(u)
-	if err != nil || claims.Paid(cl) {
-		return nil, err
+	to := notification.RecipientEmail(u.Email, u.NotificationEmail)
+	l := notification.RewardEndingLetter{ResourceID: res.ResourceID, Name: res.Name, EndsAt: *r.EndsAt, OwnEmail: to == u.Email}
+	// The claims decide only how to keep the copy: unread, the letter still says
+	// when it goes.
+	if cl, err := d.claims(u); err != nil {
+		log.WithError(err).WithField("user_id", u.UserID).Warn("reward-ending letter: failed to read claims, it goes without a way to keep the copy")
+	} else if !claims.Paid(cl) {
+		l.Plan = offer.VaultCTAOf(d.promo, claims.HadTrial(cl), offer.FromRewardEndEmail, res.RequiredVP)
+	} else {
+		points := vService.PointsFromClaims(cl)
+		l.Room = points == nil || *points >= res.RequiredVP
 	}
-	return &notification.RewardEndOffer{Name: end.Name, Promo: d.promo, Former: claims.HadTrial(cl), LinkPatreon: d.linkPatreon}, nil
+	return ns.SendRewardEnding(to, u.UserID, l)
 }
 
 // passEndingLead: a gift ending within this much of a run gets its letter.

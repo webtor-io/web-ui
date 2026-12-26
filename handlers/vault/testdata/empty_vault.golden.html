@@ -1,0 +1,217 @@
+=== free
+
+<section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
+  <div class="max-w-[900px] mx-auto">
+    <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-4">My Vault</h1>
+    <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-10">Saved torrents and your Vault Points balance. Status badges in the table show whether you can claim Vault Points back.</p>
+
+    
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        
+        <div class="bg-base-300/50 border border-w-line rounded-2xl p-6">
+          <h2 class="text-[1.05rem] font-bold tracking-tight mb-3">Torrents</h2>
+          <div class="bg-base-200/50 rounded-xl p-4">
+            <table class="table w-full text-sm">
+              <tbody>
+                <tr>
+                  <td class="text-left font-semibold">Saved</td>
+                  <td class="text-center ">0</td>
+                </tr>
+                
+                <tr>
+                  <td class="text-left font-semibold">Expiring</td>
+                  <td class="text-center ">0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <div class="bg-base-300/50 border border-w-line rounded-2xl p-6">
+          <h2 class="text-[1.05rem] font-bold tracking-tight mb-3">Vault Points</h2>
+          <div class="bg-base-200/50 rounded-xl p-4">
+            <table class="table w-full text-sm">
+              <tbody>
+                <tr>
+                  <td class="text-left font-semibold">Total</td>
+                  <td class="text-center">
+                    <span class="text-xl">&#8734;</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-left font-semibold">Available</td>
+                  <td class="text-center">
+                    <span class="text-xl">&#8734;</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-left font-semibold">Funded</td>
+                  <td class="text-center">0.00</td>
+                </tr>
+                <tr>
+                  <td class="text-left font-semibold">Frozen</td>
+                  <td class="text-center">0.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    
+
+    
+    
+    
+    <div class="group/bulk" data-bulk-confirm="Remove the selected pledges? Their Vault Points return to your balance, and torrents left without enough pledges may be removed from the Vault. This action cannot be undone.">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 group-data-[bulk-on]/bulk:sticky group-data-[bulk-on]/bulk:top-[72px] group-data-[bulk-on]/bulk:z-10 group-data-[bulk-on]/bulk:py-2 group-data-[bulk-on]/bulk:bg-w-bg/90 group-data-[bulk-on]/bulk:backdrop-blur-lg">
+      <h2 class="text-base font-bold tracking-tight">Active torrents</h2>
+      
+    </div>
+
+    
+
+    
+    <div class="bg-base-300/50 border border-w-line rounded-2xl p-6 mb-6">
+      
+        <div class="bg-base-200/50 rounded-xl p-4 flex items-center gap-4 flex-wrap">
+          <div class="flex items-start gap-3 flex-1 min-w-[240px]">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-5 shrink-0 mt-0.5 text-w-pinkL">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+              <path d="M2 17l10 5 10-5"/>
+              <path d="M2 12l10 5 10-5"/>
+            </svg>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-base-content leading-snug">Vault is part of a paid plan</div>
+              <div class="text-xs text-w-muted mt-0.5">Subscribe to get a Vault Points balance and start saving torrents long-term.</div>
+            </div>
+          </div>
+          <a class="btn btn-sm btn-soft shrink-0" data-umami-event="donate-vault" data-umami-event-tier="free" href="/donate" target="_blank">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4">
+              <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+            </svg>
+            Get a plan
+          </a>
+        </div>
+      
+    </div>
+    
+    </div>
+
+    
+    
+
+    
+    <div class="flex items-center justify-between">
+      <a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+      <a href="/profile" class="btn btn-ghost border border-w-line" data-async-target="main">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        Back to Profile
+      </a>
+    </div>
+  </div>
+</section>
+=== on a plan
+
+<section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
+  <div class="max-w-[900px] mx-auto">
+    <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-4">My Vault</h1>
+    <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-10">Saved torrents and your Vault Points balance. Status badges in the table show whether you can claim Vault Points back.</p>
+
+    
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        
+        <div class="bg-base-300/50 border border-w-line rounded-2xl p-6">
+          <h2 class="text-[1.05rem] font-bold tracking-tight mb-3">Torrents</h2>
+          <div class="bg-base-200/50 rounded-xl p-4">
+            <table class="table w-full text-sm">
+              <tbody>
+                <tr>
+                  <td class="text-left font-semibold">Saved</td>
+                  <td class="text-center ">0</td>
+                </tr>
+                
+                <tr>
+                  <td class="text-left font-semibold">Expiring</td>
+                  <td class="text-center ">0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <div class="bg-base-300/50 border border-w-line rounded-2xl p-6">
+          <h2 class="text-[1.05rem] font-bold tracking-tight mb-3">Vault Points</h2>
+          <div class="bg-base-200/50 rounded-xl p-4">
+            <table class="table w-full text-sm">
+              <tbody>
+                <tr>
+                  <td class="text-left font-semibold">Total</td>
+                  <td class="text-center">
+                    <span class="text-xl">&#8734;</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-left font-semibold">Available</td>
+                  <td class="text-center">
+                    <span class="text-xl">&#8734;</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-left font-semibold">Funded</td>
+                  <td class="text-center">0.00</td>
+                </tr>
+                <tr>
+                  <td class="text-left font-semibold">Frozen</td>
+                  <td class="text-center">0.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    
+
+    
+    
+    
+    <div class="group/bulk" data-bulk-confirm="Remove the selected pledges? Their Vault Points return to your balance, and torrents left without enough pledges may be removed from the Vault. This action cannot be undone.">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 group-data-[bulk-on]/bulk:sticky group-data-[bulk-on]/bulk:top-[72px] group-data-[bulk-on]/bulk:z-10 group-data-[bulk-on]/bulk:py-2 group-data-[bulk-on]/bulk:bg-w-bg/90 group-data-[bulk-on]/bulk:backdrop-blur-lg">
+      <h2 class="text-base font-bold tracking-tight">Active torrents</h2>
+      
+    </div>
+
+    
+
+    
+    <div class="bg-base-300/50 border border-w-line rounded-2xl p-6 mb-6">
+      
+        <div class="bg-base-200/50 rounded-xl p-10 text-center">
+          <svg class="w-16 h-16 mx-auto text-w-muted/40 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+          <p class="text-base font-semibold text-w-text mb-2">Your Vault is empty</p>
+          <p class="text-sm text-w-muted max-w-sm mx-auto leading-relaxed mb-6">Open any torrent and tap “Save to Vault” to keep it ready to stream anytime.</p>
+          <a class="btn btn-soft btn-sm px-5" href="/" data-async-target="main" data-umami-event="vault-empty-open-torrent">Open a torrent</a>
+        </div>
+      
+    </div>
+    
+    </div>
+
+    
+    
+
+    
+    <div class="flex items-center justify-between">
+      <a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+      <a href="/profile" class="btn btn-ghost border border-w-line" data-async-target="main">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        Back to Profile
+      </a>
+    </div>
+  </div>
+</section>

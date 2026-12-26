@@ -33,6 +33,10 @@ func pledger(t *testing.T, db *pg.DB, reward bool) uuid.UUID {
 		if err := models.CreateReward(ctx, db, &models.Reward{UserID: id, Kind: models.RewardVault, ResourceID: &hash, EmailNorm: email, Days: 5}); err != nil {
 			t.Fatal(err)
 		}
+		// The two are written together.
+		if _, err := db.Exec(`UPDATE reward SET started_at = (SELECT created_at FROM vault.pledge WHERE user_id = ?0) WHERE user_id = ?0`, id); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return id
 }
@@ -65,16 +69,20 @@ func TestResourceVaultedDatesTheVaultReward(t *testing.T) {
 	}
 }
 
-// Only the letter to the account whose free days have just begun names their
-// end: not the letter to the other pledgers, not to one whose reward is long over
-// and whose copy was fetched again, not to one whose plan pays by now.
+// Only the letter to the account whose trial copy has just come names its end:
+// not the letter to the other pledgers, not to one whose trial is long over and
+// whose copy was fetched again, not to one whose points keep the copy.
 func TestVaultedLetterNamesTheEndOfTheFreeCopy(t *testing.T) {
 	h, db, journal := rewardEnv(t)
 	free, payer, over, upgraded := pledger(t, db, true), pledger(t, db, false), pledger(t, db, true), pledger(t, db, true)
+	again := pledger(t, db, true) // saved again on points, the trial's date still ahead
+	if _, err := db.Exec(`UPDATE vault.pledge SET created_at = created_at + interval '1 second' WHERE user_id = ?`, again); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Exec(`UPDATE reward SET ends_at = now() - interval '1 day' WHERE user_id = ?`, over); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`UPDATE "user" SET tier = 'silver' WHERE user_id = ?`, upgraded); err != nil {
+	if _, err := db.Exec(`INSERT INTO vault.user_vp (user_id, total) VALUES (?, 1)`, upgraded); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.resourceVaulted([]byte(`{"resource_id":"` + rewardHash + `"}`)); err != nil {
@@ -84,14 +92,14 @@ func TestVaultedLetterNamesTheEndOfTheFreeCopy(t *testing.T) {
 	if err != nil || len(rs) != 1 || rs[0].EndsAt == nil {
 		t.Fatalf("rewards %+v, %v; want one with a date", rs, err)
 	}
-	until := "kept until " + rs[0].EndsAt.UTC().Format("2006-01-02")
-	for name, u := range map[string]uuid.UUID{"free": free, "payer": payer, "over": over, "upgraded": upgraded} {
+	until := "Your trial copy is kept until " + rs[0].EndsAt.UTC().Format("2006-01-02")
+	for name, u := range map[string]uuid.UUID{"free": free, "payer": payer, "over": over, "upgraded": upgraded, "again": again} {
 		rows, _ := journal.ListByUser(context.Background(), u, 10)
 		if len(rows) != 1 {
 			t.Errorf("%s: %d letters, want 1", name, len(rows))
 			continue
 		}
-		if got := strings.Contains(rows[0].Body, until); got != (u == free) || !got && strings.Contains(rows[0].Body, "free copy") {
+		if got := strings.Contains(rows[0].Body, until); got != (u == free) || !got && strings.Contains(rows[0].Body, "trial copy") {
 			t.Errorf("%s:\n%s", name, rows[0].Body)
 		}
 	}
@@ -108,7 +116,7 @@ func TestResourceVaultedWithoutTheRewards(t *testing.T) {
 	if err := h.resourceVaulted([]byte(`{"resource_id":"` + rewardHash + `"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if rows, _ := journal.ListByUser(context.Background(), u, 10); len(rows) != 1 || strings.Contains(rows[0].Body, "free copy") {
+	if rows, _ := journal.ListByUser(context.Background(), u, 10); len(rows) != 1 || strings.Contains(rows[0].Body, "trial copy") {
 		t.Errorf("letters %+v, want one without a date", rows)
 	}
 }

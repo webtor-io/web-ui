@@ -95,10 +95,10 @@
             {{ else }}
               {{- template "status/badge" (statusBadge "vault" "vault" (t $.Lang "vault.pledges.saved")) }}
             {{ end }}
-            {{- /* The account's free copy: what its days are. Under the pill,
+            {{- /* The account's trial copy: until when it is kept. Under the pill,
                  as Expiring's time is: on a phone the name's column is too
                  narrow for words. */}}
-            {{- if and .Reward $.Data.IsFree }}
+            {{- if .Reward }}
             <span class="block text-[11px] leading-tight text-w-sub mt-0.5" data-vault-reward>{{ template "vault/reward-state" withContext $ .Reward }}</span>
             {{- end }}
           </td>
@@ -116,7 +116,6 @@
   <div class="max-w-[900px] mx-auto">
     <h1 class="text-[clamp(2rem,4vw,2.8rem)] font-extrabold tracking-tight leading-tight mb-4">{{ t $.Lang "vault.dashboard.title" }}</h1>
     <p class="hidden sm:block text-[1.05rem] text-w-sub leading-relaxed mb-10">{{ t $.Lang "vault.dashboard.subtitle" }}</p>
-    {{- with rewardEndStrip $.User $.Claims }}{{ template "reward/strip" (withContext $ .) }}{{ end }}
 
     {{ if .Data.Stats }}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
@@ -201,6 +200,23 @@
         {{- template "status/badge_sprite" }}
         <div id="vault-pledges" data-async-layout="{{`{{ template "vault/pledges_table" $ }}`}}">
           {{ template "vault/pledges_table" . }}
+        </div>
+      {{ else if or (eq .Data.Reason "try") (eq .Data.Reason "used") }}
+        {{- /* The offer's frame (docs/uikit.html §29). */}}
+        <div class="offer-card">
+          <div class="offer-card-in">
+            {{ template "icons" "vault" }}
+            <h3>{{ t $.Lang "vault.dashboard.emptyTitle" }}</h3>
+            {{- if eq .Data.Reason "try" }}
+            <p class="offer-card-text">{{ t $.Lang "vault.reward.lead" }} {{ tp $.Lang "vault.reward.terms" "GB" .Data.Reward.MaxGB "Keep" (tn $.Lang "vault.reward.days" .Data.Reward.Days) }}</p>
+            <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ langPath $.Lang "/" }}" data-async-target="main" data-umami-event="vault-empty-open-torrent">{{ t $.Lang "vault.dashboard.emptyCTA" }}</a></div>
+            {{- else }}
+            <p class="offer-card-text">{{ t $.Lang "vault.plan.needMore" }}</p>
+            {{- end }}
+          </div>
+          <div class="offer-card-foot">
+            {{ template "vault/plan-cta" withContext $ (vaultCTA (hadTrial $.Claims) "vault-page" 0.0 (eq .Data.Reason "try")) }}
+          </div>
         </div>
       {{ else if .Data.IsFree }}
         <div class="bg-base-200/50 rounded-xl p-4 flex items-center gap-4 flex-wrap">

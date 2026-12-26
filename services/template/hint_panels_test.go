@@ -15,7 +15,6 @@ func TestHintPanelsOneStyle(t *testing.T) {
 	const panel = "rounded-2xl border border-w-cyan/30 bg-w-cyan/5"
 	for _, file := range []string{
 		"partials/gift/strips.html",
-		"partials/reward/strip.html",
 		"partials/resource/release_subscribe_banner.html",
 	} {
 		if !strings.Contains(panelWithoutPink(t, file), panel) {
@@ -28,7 +27,7 @@ func TestHintPanelsOneStyle(t *testing.T) {
 // the cyan of a hint panel, and no pink either. A new one joins the list.
 func TestOfferCardsOneStyle(t *testing.T) {
 	for _, file := range []string{
-		"partials/next_step/download.html",
+		"partials/next_step/download.html", "partials/no_peers/card.html", "partials/vault/pledge-modal/card.html",
 	} {
 		s := panelWithoutPink(t, file)
 		for _, want := range []string{`class="offer-card `, `class="offer-card-in"`} {

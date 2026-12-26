@@ -38,10 +38,9 @@ func GetUserVPsWithPledges(ctx context.Context, db *pg.DB) ([]UserVP, error) {
 }
 
 // GetUserVP returns user vault points
-func GetUserVP(ctx context.Context, db *pg.DB, userID uuid.UUID) (*UserVP, error) {
+func GetUserVP(ctx context.Context, db pg.DBI, userID uuid.UUID) (*UserVP, error) {
 	vp := &UserVP{}
-	err := db.Model(vp).
-		Context(ctx).
+	err := db.ModelContext(ctx, vp).
 		Where("user_id = ?", userID).
 		Select()
 	if err != nil {

@@ -24,11 +24,11 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/nextstep"
-	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 
 	uuid "github.com/satori/go.uuid"
@@ -274,12 +274,10 @@ type WarmupSettings struct {
 	// fetch a torrent nobody seeds, for the no-peers card's words. 0: the
 	// card says nothing about it.
 	VaultTryDays int
-	// FreeCopy is not a warm-up's either: the free Vault copy the no-seeders
-	// card offers its viewer, or the one already taken for this torrent, nil
-	// for neither. On a plan, the copy points pay for in the same states, with
-	// no Days or MaxGB. A nil func where none is offered to anyone: an embed,
-	// the control group, a deployment without Vault.
-	FreeCopy func(context.Context) *reward.Status
+	// FreeCopy is not a warm-up's either: what the no-seeders card says of the
+	// Vault to its viewer, nil when it cannot be read. A nil func where nobody
+	// is told: an embed, the control group, a deployment without Vault.
+	FreeCopy func(context.Context) *vault.Copy
 }
 
 // SlowDownloadData is the slow-download modal's. Its speeds are in the
@@ -1188,7 +1186,10 @@ type NoPeersData struct {
 	VaultTryDays int
 	// FreeCopy: WarmupSettings.FreeCopy's answer, asked only for a dead swarm
 	// and a viewer of the treatment; nil otherwise.
-	FreeCopy *reward.Status
+	FreeCopy *vault.Copy
+	// Embed: the player on another site, which has none of the site's styles
+	// (embed.css), and where no copy can be taken: the control group's card.
+	Embed bool
 	// For "try again".
 	Resubmit
 }
@@ -1826,8 +1827,9 @@ type ErrorWrapperScript struct {
 	archiveFormat string
 	selectedPaths []string
 	purge         bool
-	vaultTryDays  int                                  // WarmupSettings.VaultTryDays
-	freeCopy      func(context.Context) *reward.Status // WarmupSettings.FreeCopy
+	embed         bool                              // NoPeersData.Embed
+	vaultTryDays  int                               // WarmupSettings.VaultTryDays
+	freeCopy      func(context.Context) *vault.Copy // WarmupSettings.FreeCopy
 }
 
 // actionEndpoint maps the internal action id to the public POST route the
@@ -1940,6 +1942,7 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			TierName:     tierName,
 			Reason:       "timeout",
 			VaultTryDays: s.vaultTryDays,
+			Embed:        s.embed,
 			Resubmit:     s.resubmit(),
 		}
 		if isNoPeers {
@@ -2108,6 +2111,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 		archiveFormat: archiveFormat,
 		selectedPaths: selectedPaths,
 		purge:         purge,
+		embed:         dsd != nil,
 		vaultTryDays:  warmup.VaultTryDays,
 		freeCopy:      warmup.FreeCopy,
 		Script: &ActionScript{
