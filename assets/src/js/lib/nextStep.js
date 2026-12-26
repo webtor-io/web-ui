@@ -36,8 +36,8 @@ export function initNextStep(card) {
     const win = doc.defaultView;
     const control = win._nxArm === 'control';
     const steps = [...card.querySelectorAll('[data-step]')];
-    const [watch, where, bye] = ['watch', 'where', 'bye'].map((name) => steps.find((s) => s.dataset.step === name));
-    const main = steps.find((s) => ![watch, where, bye].includes(s));
+    const [watch, where, tv, bye] = ['watch', 'where', 'tv', 'bye'].map((name) => steps.find((s) => s.dataset.step === name));
+    const main = steps.find((s) => ![watch, where, tv, bye].includes(s));
     const quiet = card.querySelector('[data-next-step-quiet]');
     const mainKey = card.dataset.dismissKey;
     let player = null; // the Watch button behind the watch step, once it was shown
@@ -62,18 +62,16 @@ export function initNextStep(card) {
         say(step);
         return true;
     };
-    // The answer to "where will you watch it" picks the step after it: whatever
-    // is not their own player wants the save. "On a TV" is a link, unless there
-    // is nothing to connect.
+    // The answer to "where will you watch it" picks the step after it.
     const answered = (answer) => {
         const save = main?.dataset.step === 'save' && !stepOutdated('save', doc) ? main : null;
-        const next = answer === 'own' ? null : save;
+        const next = { tv: tv ?? save, device: save, here: save }[answer];
         // Nothing to offer, or it was closed for good before.
         if (next && show(next)) return focusOn(next);
         if (show(bye)) byeTimer = win.setTimeout(close, BYE_MS);
     };
     // The button just pressed is out of sight: the focus would be lost with it.
-    const focusOn = (step) => step.querySelector('a, button').focus({ preventScroll: true });
+    const focusOn = (step) => step.querySelector('a, button:not([disabled])').focus({ preventScroll: true });
     const close = () => {
         win.clearTimeout(byeTimer);
         say(null);

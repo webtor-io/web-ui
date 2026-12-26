@@ -27,13 +27,9 @@
                 <h3 class="[&_time]:inline-block [&_time]:whitespace-normal">{{ tpHTML $l "profile.stremio.tryActive" "Date" (localTimeHTML .Reward.EndsAt true) }}</h3>
                 <p class="offer-card-text">{{ tn $l "profile.stremio.tryActiveHow" .ChangeMinutes }}</p>
                 {{- end }}
-                {{- with stremioCTA (hadTrial $.Ctx.Claims) }}
+                {{- with stremioCTA (hadTrial $.Ctx.Claims) "stremio-profile" $over }}
                 <div class="offer-card-foot">
-                    <a class="btn btn-soft-cyan btn-glint{{ if not $over }} btn-line{{ end }} offer-card-plan" href="{{ langPath $l .URL }}" target="_blank" rel="noopener" data-umami-impression="donate-stremio-shown" data-umami-impression-state="{{ $state }}" data-umami-impression-target="{{ .Target }}" data-impression-scope="visit" data-umami-event="donate-stremio" data-umami-event-state="{{ $state }}" data-umami-event-target="{{ .Target }}">
-                        {{- if .TrialDays }}{{ if $over }}{{ tn $l "stremio.try.continue" .TrialDays }}{{ else }}{{ tn $l "stremio.try.any" .TrialDays }}{{ end }}
-                        {{- else if .Amount }}{{ if $over }}{{ tp $l "stremio.try.price" "Amount" .Amount }}{{ else }}{{ tp $l "stremio.try.anyPrice" "Amount" .Amount }}{{ end }}
-                        {{- else }}{{ t $l "onboarding.proCta" }}{{ end -}}
-                    </a>
+                    <a class="btn btn-soft-cyan btn-glint{{ if not $over }} btn-line{{ end }} offer-card-plan" href="{{ langPath $l .URL }}" target="_blank" rel="noopener" data-umami-impression="donate-stremio-shown" data-umami-impression-state="{{ $state }}" data-umami-impression-target="{{ .Target }}" data-impression-scope="visit" data-umami-event="donate-stremio" data-umami-event-state="{{ $state }}" data-umami-event-target="{{ .Target }}">{{ template "offer/stremio-label" withContext $.Ctx . }}</a>
                 </div>
                 {{- end }}
             </div>

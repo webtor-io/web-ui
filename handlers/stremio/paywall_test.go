@@ -17,6 +17,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/sirupsen/logrus/hooks/test"
+	proto "github.com/webtor-io/claims-provider/proto"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
@@ -197,6 +198,27 @@ func TestPaywallFallsBackToEnglish(t *testing.T) {
 	}
 }
 
+// A viewer whose free trial is spent is not invited to another one: their clip
+// says "choose a plan", in their language or in English.
+func TestPaywallOfAFormerTrialist(t *testing.T) {
+	former := &claims.Data{Context: &proto.Context{Tier: &proto.Tier{}, HadTrial: true}}
+	for name, c := range map[string]struct {
+		clips *paywallClips
+		want  string
+	}{
+		"in their language": {clipsIn(t, "en", "ru", "en-plan", "ru-plan"), "https://webtor.io/pub/stremio/paywall-ru-plan.mp4?v="},
+		"in English":        {clipsIn(t, "en", "ru", "en-plan"), "https://webtor.io/pub/stremio/paywall-en-plan.mp4?v="},
+	} {
+		w := resolveWith(t, resolveCase{res: paywalled(), promo: trialPlan, clips: c.clips, accountLang: lang("ru"), userClaims: former})
+		if loc := w.Header().Get("Location"); w.Code != http.StatusFound || !strings.HasPrefix(loc, c.want) {
+			t.Errorf("%s: %d %q, want 302 to %s", name, w.Code, loc, c.want)
+		}
+	}
+	if w := resolveWith(t, resolveCase{res: paywalled(), promo: trialPlan, clips: clipsIn(t, "en"), userClaims: former}); w.Code != http.StatusNotFound {
+		t.Errorf("no such clip: %d %q, want 404 rather than the free trial", w.Code, w.Header().Get("Location"))
+	}
+}
+
 // Stremio probes the next episode's URL with HEAD before binge-playing it;
 // the probe must see the same redirect, or binge drops to source selection.
 func TestPaywallAnswersTheHEADProbe(t *testing.T) {
@@ -327,7 +349,7 @@ func TestClipURLChangesWithTheFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		u, _, ok := p.pick(trialPlan, "en")
+		u, _, ok := p.pick(trialPlan, "en", false)
 		if !ok {
 			t.Fatal("no clip picked")
 		}
@@ -353,7 +375,7 @@ func TestMissingClipsDirectoryIsNoClips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a deployment without clips must start: %v", err)
 	}
-	if _, _, ok := p.pick(trialPlan, "en"); ok {
+	if _, _, ok := p.pick(trialPlan, "en", false); ok {
 		t.Error("picked a clip that does not exist")
 	}
 }

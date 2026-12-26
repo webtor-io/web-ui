@@ -159,7 +159,7 @@
     <h3>{{ t $l "vault.removeTitle" }}</h3>
     <div class="offer-card-text">
         {{- if eq $show "success" }}
-        <p>{{ t $l "vault.removeSuccess" }}</p>
+        <p>{{ t $l (or $d.Removed "vault.removeSuccess") }}</p>
         {{- else if eq $show "error" }}
         <p>{{ t $l "vault.removeError" }}</p>
         {{- with $d.ErrKey }}

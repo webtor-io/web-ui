@@ -42,6 +42,7 @@ func newStremioRenderer(t *testing.T, title *reward.Title, offers *offer.Service
 		"asset":                 func(name string) template.HTML { return template.HTML("<!-- asset " + name + " -->") },
 		"localTimeHTML":         page.LocalTimeHTML,
 		"hadTrial":              page.HadTrial,
+		"withContext":           page.WithContext,
 		"isPaid":                page.IsPaid,
 		"stremioCTA":            offer.NewHelper(offers, nil).StremioCTA,
 		// As reward.Helper: the control group is told nothing.
@@ -51,7 +52,7 @@ func newStremioRenderer(t *testing.T, title *reward.Title, offers *offer.Service
 			}
 			return title
 		},
-	}).ParseFiles("../../templates/partials/profile/stremio.html", "../../templates/partials/profile/stremio_trial.html", "../../templates/partials/icons.html")
+	}).ParseFiles("../../templates/partials/profile/stremio.html", "../../templates/partials/profile/stremio_trial.html", "../../templates/partials/offer/stremio-label.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatal(err)
 	}

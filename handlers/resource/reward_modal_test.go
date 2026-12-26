@@ -23,6 +23,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
@@ -682,6 +683,50 @@ func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 		if got != string(want) {
 			t.Errorf("%s: the modal changed from %s:\n%s", who, golden, got)
 		}
+	}
+}
+
+// A removal says that points came back only where they did: a trial copy took
+// none and is not to be had twice, and one taken out before it arrived leaves
+// the trial. Control's words change for its own trial copy alone.
+func TestRemovalOfATrialCopySaysNoPoints(t *testing.T) {
+	e := newRewardFormEnv(t)
+	tpl, words := vaultModal(t), i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	for n, c := range []struct {
+		name string
+		arm  string
+		tier uint32
+		had  bool // the trial was on this torrent
+		want string
+	}{
+		{"a trial copy", nextstep.ArmTreatment, 0, true, "vault.reward.removed"},
+		{"a trial copy, control", nextstep.ArmControl, 0, true, "vault.reward.removed"},
+		{"before it was in", nextstep.ArmTreatment, 0, false, "toast.removedFromVault"},
+		{"no trial copy, control", nextstep.ArmControl, 0, false, "vault.removeSuccess"},
+		{"on a plan", nextstep.ArmTreatment, 2, false, "vault.removeSuccess"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, id := e.user(), fmt.Sprintf("%040x", 0x6190+n)
+			if c.had {
+				e.exec(takeReward, u, id, time.Now().Add(time.Hour))
+			}
+			gc, _ := gin.CreateTestContext(httptest.NewRecorder())
+			req := httptest.NewRequest(http.MethodGet, "/"+id+"?from=/vault/remove&status=success", nil)
+			d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3, MaxGb: new(uint32(20))})
+			d.Context.Tier.Id = c.tier
+			ctx := context.WithValue(req.Context(), claims.Context{}, d)
+			gc.Request = req.WithContext(nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: c.arm}))
+			f, err := e.h.prepareVaultPledgeRemoveForm(gc, &GetArgs{ID: id, User: &auth.User{ID: u}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, lang := range i18n.SupportedLangs {
+				want := template.HTMLEscapeString(words.T(lang, c.want))
+				if out := renderWindow(t, tpl, lang, c.arm, d, &GetData{VaultPledgeRemoveForm: f}); !strings.Contains(out, want) {
+					t.Errorf("%s: does not say %q:\n%s", lang, want, out)
+				}
+			}
+		})
 	}
 }
 

@@ -775,6 +775,7 @@
     "vault.reward.limit": "Zkušební stažení je do {{.GB}} GB a tento torrent má {{.Size}} GB.",
     "vault.reward.pending": "Zkušební kopie · dny začnou běžet, až ji stáhneme",
     "vault.reward.until": "Zkušební kopie · do {{.Date}}",
+    "vault.reward.removed": "Torrent byl odebrán z Vaultu. K opětovnému uložení potřebuješ předplatné.",
     "vault.reward.unavailable": "Zkušební stažení teď není dostupné.",
     "vault.reward.tooBig": "Tento torrent je na zkušební stažení příliš velký.",
     "vault.plan.trial": {
@@ -2762,6 +2763,7 @@
     "stremio.paywall.title": "Tento stream běží přes servery Webtoru",
     "stremio.paywall.needsPlan": "K tomu potřebujete placený plán Webtor",
     "stremio.paywall.trial": "Začněte zkušební období zdarma",
+    "stremio.paywall.plan": "Vyberte si plán",
     "stremio.paywall.open": "Naskenujte kód nebo otevřete",
     "stremio.paywall.sameAccount": "Na Patreonu použijte stejný e-mail nebo účet Patreon, kterým se přihlašujete do Webtoru, jinak se plán k vašemu účtu nepřiřadí.",
     "stremio.needsPlan": "Ke sledování ve Stremiu přes Webtor potřebuješ předplatné.",
@@ -3050,6 +3052,8 @@
     "nextStep.where.device": "Na telefonu nebo jiném počítači",
     "nextStep.where.here": "Tady, ale později",
     "nextStep.where.own": "Ve vlastním přehrávači",
+    "nextStep.where.tvTitle": "Na televizi stahovat nemusíš",
+    "nextStep.where.tvText": "Přidej doplněk Webtor do Stremia a sleduj svou knihovnu na televizi.",
     "nextStep.where.bye": "Jasně, příjemné sledování!",
     "nextStep.videoEnd.text": "Zůstane to v knihovně: snadno to najdeš a pustíš si znovu.",
     "nextStep.videoEnd.replay": "Přehrát znovu"

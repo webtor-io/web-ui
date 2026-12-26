@@ -750,6 +750,7 @@
     "vault.reward.limit": "Il download di prova arriva a {{.GB}} GB e questo torrent è di {{.Size}} GB.",
     "vault.reward.pending": "Copia di prova · i giorni partono quando è pronta",
     "vault.reward.until": "Copia di prova · fino a: {{.Date}}",
+    "vault.reward.removed": "Il torrent è stato rimosso da Vault. Per salvarlo di nuovo serve un abbonamento.",
     "vault.reward.unavailable": "Il download di prova non è disponibile al momento.",
     "vault.reward.tooBig": "Questo torrent è troppo grande per il download di prova.",
     "vault.plan.trial": {
@@ -2705,6 +2706,7 @@
     "stremio.paywall.title": "Questo stream passa dai server di Webtor",
     "stremio.paywall.needsPlan": "Per guardarlo serve un piano Webtor a pagamento",
     "stremio.paywall.trial": "Inizia la prova gratuita",
+    "stremio.paywall.plan": "Scegli un piano",
     "stremio.paywall.open": "Scansiona il codice o apri",
     "stremio.paywall.sameAccount": "Su Patreon usa la stessa email o lo stesso account Patreon con cui accedi a Webtor, altrimenti il piano non verrà collegato al tuo account.",
     "stremio.needsPlan": "Per guardare in Stremio tramite Webtor serve un abbonamento.",
@@ -2976,6 +2978,8 @@
     "nextStep.where.device": "Sul telefono o su un altro computer",
     "nextStep.where.here": "Qui, ma più tardi",
     "nextStep.where.own": "Nel mio player",
+    "nextStep.where.tvTitle": "Sulla TV non serve scaricare",
+    "nextStep.where.tvText": "Aggiungi l'addon Webtor a Stremio e guarda la tua libreria sulla TV.",
     "nextStep.where.bye": "Capito, buona visione!",
     "nextStep.videoEnd.text": "Resta nella tua libreria: facile da ritrovare e rivedere.",
     "nextStep.videoEnd.replay": "Guarda di nuovo"

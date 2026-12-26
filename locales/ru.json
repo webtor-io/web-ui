@@ -775,6 +775,7 @@
     "vault.reward.limit": "Пробная загрузка — до {{.GB}} ГБ, а в этом торренте {{.Size}} ГБ.",
     "vault.reward.pending": "Пробная копия · срок пойдёт, когда скачаем",
     "vault.reward.until": "Пробная копия · до {{.Date}}",
+    "vault.reward.removed": "Торрент удалён из Vault. Чтобы сохранить его снова, нужна подписка.",
     "vault.reward.unavailable": "Пробная загрузка сейчас недоступна.",
     "vault.reward.tooBig": "Этот торрент слишком большой для пробной загрузки.",
     "vault.plan.trial": {
@@ -2762,6 +2763,7 @@
     "stremio.paywall.title": "Этот поток идёт через серверы Webtor",
     "stremio.paywall.needsPlan": "Для этого нужен платный тариф Webtor",
     "stremio.paywall.trial": "Начните бесплатный пробный период",
+    "stremio.paywall.plan": "Выберите тариф",
     "stremio.paywall.open": "Отсканируйте код или откройте",
     "stremio.paywall.sameAccount": "На Patreon используйте тот же email или аккаунт Patreon, с которым входите в Webtor, — иначе тариф не привяжется к вашему аккаунту.",
     "stremio.needsPlan": "Чтобы смотреть в Stremio через Webtor, нужна подписка.",
@@ -3050,6 +3052,8 @@
     "nextStep.where.device": "На телефоне или другом компьютере",
     "nextStep.where.here": "Здесь, но позже",
     "nextStep.where.own": "В своём плеере",
+    "nextStep.where.tvTitle": "На телевизоре можно без скачивания",
+    "nextStep.where.tvText": "Добавьте аддон Webtor в Stremio и смотрите свою библиотеку на телевизоре.",
     "nextStep.where.bye": "Понятно, приятного просмотра!",
     "nextStep.videoEnd.text": "Останется в библиотеке: легко найти и пересмотреть.",
     "nextStep.videoEnd.replay": "Посмотреть ещё раз"

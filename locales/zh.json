@@ -733,6 +733,7 @@
     "vault.reward.limit": "试用下载最大 {{.GB}} GB，而此种子为 {{.Size}} GB。",
     "vault.reward.pending": "试用副本 · 下载完成后开始计算天数",
     "vault.reward.until": "试用副本 · 保留至 {{.Date}}",
+    "vault.reward.removed": "种子已从 Vault 移除。再次保存需要订阅。",
     "vault.reward.unavailable": "试用下载目前不可用。",
     "vault.reward.tooBig": "此种子太大，无法使用试用下载。",
     "vault.plan.trial": {
@@ -2648,6 +2649,7 @@
     "stremio.paywall.title": "此视频通过 Webtor 服务器播放",
     "stremio.paywall.needsPlan": "观看此视频需要 Webtor 付费套餐",
     "stremio.paywall.trial": "开始免费试用",
+    "stremio.paywall.plan": "选择套餐",
     "stremio.paywall.open": "扫描二维码或打开",
     "stremio.paywall.sameAccount": "请在 Patreon 使用与 Webtor 登录相同的邮箱或 Patreon 账号，否则套餐无法关联到你的账号。",
     "stremio.needsPlan": "在 Stremio 中通过 Webtor 观看需要订阅。",
@@ -2888,6 +2890,8 @@
     "nextStep.where.device": "在手机或另一台电脑上",
     "nextStep.where.here": "就在这里，晚点看",
     "nextStep.where.own": "用自己的播放器",
+    "nextStep.where.tvTitle": "在电视上看无需下载",
+    "nextStep.where.tvText": "把 Webtor 插件添加到 Stremio，就能在电视上观看你的媒体库。",
     "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
     "nextStep.videoEnd.replay": "再看一遍"

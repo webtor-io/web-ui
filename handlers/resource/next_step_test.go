@@ -15,11 +15,13 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/offer/offertest"
 	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/payments"
+	"github.com/webtor-io/web-ui/services/reward"
 )
 
 // The card a download opens (partials/next_step/download.html): the server
@@ -191,53 +193,32 @@ func TestAfterDownloadCard(t *testing.T) {
 	has("watch: the file card", page, `id="download-modal-item-mp4"`, `id="form-stream-item-mp4" action="/ru/stream-video"`, `id="log-item-mp4"`)
 
 	page, card = watch(member, nextstep.ArmTreatment, nil, 0)
-	// "Later" leads to the question, and "On a TV" away from the card.
-	treatment("watch alone", page, card, "watch", "watch", "not-now", "tv", "device", "here", "own", "not-now")
+	// "Later" leads to the question, and "On a TV" to Stremio.
+	treatment("watch alone", page, card, "watch", "watch", "not-now", "tv", "device", "here", "own", "not-now", "open", "not-now")
 	has("watch alone", card, text("nextStep.download.watchTextPlain"), text("nextStep.where.later"), text("nextStep.where.title"),
-		text("nextStep.where.tv"), text("nextStep.where.device"), text("nextStep.where.here"), text("nextStep.where.own"), text("nextStep.where.bye"))
-	hasNot("watch alone", card, "Мбит", `data-step="save"`, `data-step="tv"`)
+		text("nextStep.where.tv"), text("nextStep.where.device"), text("nextStep.where.here"), text("nextStep.where.own"),
+		text("nextStep.where.tvTitle"), text("nextStep.where.tvText"), text("nextStep.where.bye"))
+	hasNot("watch alone", card, "Мбит", `data-step="save"`)
 	steps := func(card string) (keys []string) {
 		for _, m := range regexp.MustCompile(`data-step="([^"]*)"([^>]*)>`).FindAllStringSubmatch(card, -1) {
-			if keys = append(keys, m[1]); slices.Contains([]string{"where", "bye"}, m[1]) {
+			if keys = append(keys, m[1]); slices.Contains([]string{"where", "tv", "bye"}, m[1]) {
 				has("later: "+m[1], m[2], ` hidden`, `data-dismiss-key="next-step-download-`+m[1]+`-dismissed"`)
 			}
 		}
 		return
 	}
-	// "On a TV" is a link to connecting the addon, for whoever has that ahead or
-	// has no plan: a guest signs in on the way, and lands where a member does.
-	// Whoever pays and has the addon answers with a button, and is offered the
-	// save. It looks like the answers next to it either way.
-	for _, c := range []struct {
-		name string
-		u    *auth.User
-		main *onboarding.Step
-		tier uint32
-		link bool
-	}{
-		{"guest", guest, &save, 0, true},
-		{"member", member, &save, 0, true},
-		{"paying, no addon yet", member, &stremio, 2, true},
-		{"paying, with the addon", member, &save, 2, false},
-	} {
-		tier.Id = c.tier
-		_, card = watch(c.u, nextstep.ArmTreatment, c.main, 50)
-		if got := steps(card); !slices.Equal(got, []string{"watch", "where", "bye", string(c.main.Key)}) {
-			t.Errorf("%s: steps %v", c.name, got)
-		}
-		tv := tag(c.name, card, `<[a-z]+ [^>]*data-umami-event-action="tv"[^>]*>`)
-		has(c.name, tv, `data-umami-event="next-step-click"`, `data-umami-event-step="where"`, `data-umami-event-surface="download"`, `data-umami-event-arm="treatment"`)
-		class := `class="btn btn-ghost border border-w-line"`
-		has(c.name, tv, class)
-		has(c.name, tag(c.name, card, `<button [^>]*data-next-step-answer="device"[^>]*>`), class)
-		if c.link {
-			has(c.name, tv, `<a `, `href="/ru/stremio/configure"`)
-			// lib/umami.js holds a plain link until its event is sent.
-			hasNot(c.name, tv, "data-async-target", "target=", "data-next-step-answer")
-		} else {
-			has(c.name, tv, `<button type="button"`, `data-next-step-answer="tv"`)
-			hasNot(c.name, card, "/stremio/configure")
-		}
+	_, card = watch(guest, nextstep.ArmTreatment, &save, 50)
+	if got := steps(card); !slices.Equal(got, []string{"watch", "where", "tv", "bye", "save"}) {
+		t.Errorf("later: steps %v", got)
+	}
+	// A paying member hears of Stremio until it is set up, and of no plan.
+	tier.Id = 2
+	_, card = watch(member, nextstep.ArmTreatment, &stremio, 50)
+	has("later: paying", card, `data-step="tv"`, text("nextStep.where.tvText"))
+	hasNot("later: paying", card, text("stremio.needsPlan"))
+	_, card = watch(member, nextstep.ArmTreatment, &save, 50)
+	if got := steps(card); !slices.Equal(got, []string{"watch", "where", "bye", "save"}) {
+		t.Errorf("later, Stremio set up: steps %v", got)
 	}
 	tier.Id = 0
 
@@ -249,7 +230,7 @@ func TestAfterDownloadCard(t *testing.T) {
 
 	// A view script starts on its parent (lib/av.js): that has to be the card.
 	funcs["asset"] = func(p string) template.HTML { return template.HTML("[asset:" + p + "]") }
-	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html", "../../templates/partials/offer/speed-cta.html", "../../templates/partials/icons.html")
+	alone, err := template.New("download.html").Funcs(funcs).ParseFiles("../../templates/partials/next_step/download.html", "../../templates/partials/offer/speed-cta.html", "../../templates/partials/offer/stremio-label.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -320,6 +301,109 @@ func TestWatchStepPlanButton(t *testing.T) {
 		}
 		if first := regexp.MustCompile(`<(a|button) [^>]*>`).FindString(step); !strings.Contains(first, "data-next-step-watch") {
 			t.Errorf("%s: the focus would go to %s", name, first)
+		}
+	}
+}
+
+// "On a TV" offers what the viewer may do there: connect the addon, with a title
+// to try where one is left, and beside it the plan that plays them all. With
+// nothing left to try the button is there, disabled, and the plan's is filled.
+func TestTVStep(t *testing.T) {
+	const nb = "\u00a0"
+	const (
+		try   = "Попробуйте один" + nb + "фильм или серию без подписки"
+		needs = "Чтобы смотреть в Stremio через Webtor, нужна подписка."
+		any   = "Любые фильмы и серии" + nb + "— "
+		more  = "Продолжить" + nb + "— "
+		days  = "7" + nb + "дней" + nb + "бесплатно"
+		price = "$5" + nb + "в" + nb + "месяц"
+		trial = "/ru/trial?from=download-tv trial "
+	)
+	offers := windowOffers()
+	title := func(state reward.State, left int) *reward.Title {
+		return &reward.Title{Status: &reward.Status{State: state, Resources: left}}
+	}
+	guest, free := &auth.User{}, signedIn
+	stremio, save := &onboarding.Step{Key: onboarding.StepStremio}, &onboarding.Step{Key: onboarding.StepSave}
+	for name, c := range map[string]struct {
+		user   *auth.User
+		claims *claims.Data
+		main   *onboarding.Step
+		title  *reward.Title
+		offers *offer.Service
+		more   string // the line after what the addon is for
+		open   bool   // the action works
+		plan   string // the plan button's address, target and words
+	}{
+		"a guest":                 {guest, freeViewer, save, title(reward.StateAvailable, 1), offers, try, true, trial + any + days},
+		"one to try":              {free, freeViewer, save, title(reward.StateAvailable, 1), offers, try, true, trial + any + days},
+		"one to try, had a trial": {free, formerViewer, save, title(reward.StateAvailable, 1), offers, try, true, "/ru/donate donate " + any + price},
+		"one is chosen":           {free, freeViewer, save, title(reward.StateActive, 0), offers, "", true, trial + any + days},
+		"it is over":              {free, freeViewer, save, title(reward.StateUsed, 0), offers, needs, false, trial + more + days},
+		"over, had a trial":       {free, formerViewer, save, title(reward.StateUsed, 0), offers, needs, false, "/ru/donate donate " + more + price},
+		"none is offered":         {free, freeViewer, save, nil, offers, needs, false, trial + any + days},
+		"none, nothing on sale":   {free, freeViewer, save, nil, nil, needs, true, ""},
+		"on a plan, no addon yet": {free, memberViewer, stremio, nil, offers, "", true, ""},
+		"no claims, no addon yet": {free, nil, stremio, nil, offers, "", true, ""},
+	} {
+		tpl := resourceTemplates(t).Funcs(template.FuncMap{
+			"stremioCTA":   offer.NewHelper(c.offers, nil).StremioCTA,
+			"stremioTitle": func(*auth.User, *claims.Data, string) *reward.Title { return c.title },
+		})
+		for _, lang := range i18n.SupportedLangs {
+			gd := intentPage("", false)
+			gd.NextDownload, gd.Watch = onboarding.NextSteps{Main: c.main}, &WatchOffer{Mbps: 50}
+			ctx := pageContext(lang, gd)
+			ctx.User, ctx.Claims, ctx.Arm, ctx.Path = c.user, c.claims, nextstep.ArmTreatment, "/"+intentHash
+			card := execute(t, tpl, "next_step/download", ctx)
+			_, step, ok := strings.Cut(card, `<div data-step="tv"`)
+			if !ok {
+				t.Fatalf("%s, %s: no step about a TV:\n%s", name, lang, card)
+			}
+			step, _, _ = strings.Cut(step, "<div data-step=")
+			// The status box keeps its own offer down by it.
+			if strings.Contains(step, `data-upsell-surface="download-tv" hidden>`) != (c.plan != "") {
+				t.Errorf("%s, %s: marked as an offer the wrong way:\n%s", name, lang, step)
+			}
+			for _, not := range []string{"<no value>", "stremio.", "nextStep.", "Silver"} {
+				if strings.Contains(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(step, ""), not) {
+					t.Errorf("%s, %s: %q:\n%s", name, lang, not, step)
+				}
+			}
+			open := regexp.MustCompile(`<div class="offer-card-act"><a class="btn btn-soft-cyan" href="[^"]*/stremio/configure"[^>]*data-umami-event-action="open">`).MatchString(step)
+			disabled := regexp.MustCompile(`<div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>`).MatchString(step)
+			if open != c.open || disabled == c.open {
+				t.Errorf("%s, %s: the action works: %v, disabled: %v, want it to work: %v\n%s", name, lang, open, disabled, c.open, step)
+			}
+			if lang != "ru" {
+				continue
+			}
+			lines := regexp.MustCompile(`<p[^>]*>([^<]*)</p>`).FindAllStringSubmatch(step, -1)
+			got := ""
+			if len(lines) == 2 {
+				got = html.UnescapeString(lines[1][1])
+			}
+			if len(lines) == 0 || len(lines) > 2 || got != c.more {
+				t.Errorf("%s: %q, want %q", name, lines, c.more)
+			}
+			plan := ""
+			for _, m := range regexp.MustCompile(`<div class="offer-card-foot">\s*(<a [^>]*offer-card-plan[^>]*>)([^<]*)</a>`).FindAllStringSubmatch(step, -1) {
+				l := offertest.Links(m[1])[0]
+				plan += l.Href + " " + l.Target + " " + html.UnescapeString(m[2])
+				for _, want := range []string{`target="_blank"`, `data-umami-event="next-step-click"`, `data-umami-event-step="tv"`,
+					`data-umami-event-surface="download"`, `data-umami-event-arm="treatment"`, `data-umami-event-action="trial"`} {
+					if !strings.Contains(m[1], want) {
+						t.Errorf("%s: no %s on %s", name, want, m[1])
+					}
+				}
+				// An outline beside a button that works, filled where it does not.
+				if strings.Contains(m[1], "btn-line") != c.open {
+					t.Errorf("%s: outlined or filled the wrong way: %s", name, m[1])
+				}
+			}
+			if plan != c.plan {
+				t.Errorf("%s: the plan %q, want %q", name, plan, c.plan)
+			}
 		}
 	}
 }

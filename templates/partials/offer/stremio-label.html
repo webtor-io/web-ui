@@ -1,0 +1,8 @@
+{{/* What the plan button about Stremio says (offer.StremioCTA): with the plan any
+     title plays there; Over, the one on trial has been watched. Call:
+     withContext $ (stremioCTA ...), not nil. */}}
+{{ define "offer/stremio-label" }}{{ $l := .Ctx.Lang }}{{ with .Data -}}
+{{- if .TrialDays }}{{ if .Over }}{{ tn $l "stremio.try.continue" .TrialDays }}{{ else }}{{ tn $l "stremio.try.any" .TrialDays }}{{ end }}
+{{- else if .Amount }}{{ if .Over }}{{ tp $l "stremio.try.price" "Amount" .Amount }}{{ else }}{{ tp $l "stremio.try.anyPrice" "Amount" .Amount }}{{ end }}
+{{- else }}{{ t $l "onboarding.proCta" }}{{ end -}}
+{{- end }}{{ end }}

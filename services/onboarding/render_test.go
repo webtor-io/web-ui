@@ -245,8 +245,8 @@ func TestRenderLockedStepsShowProBadgeAndQuietPlansLink(t *testing.T) {
 		if strings.Contains(out, `/donate"`) {
 			t.Errorf("lang=%s: with a trial the locked rows must not detour via /donate", lang)
 		}
-		// A real button, because a quiet text link got 0 clicks from 219 free
-		// users — but still not the pink accent, which belongs to the steps
+		// In control a real button: a quiet grey link got 0 clicks from 219 free
+		// users. Still not the pink accent, which belongs to the steps
 		// the user can actually complete.
 		for _, line := range strings.Split(out, "\n") {
 			if !strings.Contains(line, trialHref) {
@@ -380,8 +380,9 @@ func TestChecklistIsAHintPanel(t *testing.T) {
 		if name == "onboarding_checklist" && !strings.Contains(out, "border border-w-cyan/30 bg-w-cyan/5") {
 			t.Errorf("%s: no panel of the shared style", name)
 		}
-		if !strings.Contains(out, "btn-soft-cyan") {
-			t.Errorf("%s: no locked row's button", name)
+		// Every row with somewhere to go ends in the same link, locked or not.
+		if links := strings.Count(out, `mt-2 text-w-cyan hover:underline"`); links != 4 || strings.Contains(out, "btn-xs") {
+			t.Errorf("%s: %d links in the rows, want 4 and no buttons", name, links)
 		}
 		for _, m := range class.FindAllStringSubmatch(out, -1) {
 			for _, c := range strings.Fields(m[1]) {
