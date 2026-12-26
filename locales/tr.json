@@ -747,6 +747,7 @@
     "vault.reward.limit": "Deneme indirmesi en fazla {{.GB}} GB, bu torrent ise {{.Size}} GB.",
     "vault.reward.pending": "Deneme kopyası · günler, kopya hazır olunca başlar",
     "vault.reward.until": "Deneme kopyası · {{.Date}} tarihine kadar",
+    "vault.reward.removed": "Torrent Vault'tan kaldırıldı. Yeniden kaydetmek için abonelik gerekir.",
     "vault.reward.unavailable": "Deneme indirmesi şu anda kullanılamıyor.",
     "vault.reward.tooBig": "Bu torrent deneme indirmesi için çok büyük.",
     "vault.plan.trial": {
@@ -770,6 +771,8 @@
     "vault.private.warning": "Kaydetmek, torrentin tamamını tracker hesabınla indirir ve Webtor tracker'ının hit-and-run kurallarını denetlemez.",
     "vault.removeConfirm": "Bu torrent için taahhüdünü kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.bulkRemoveConfirm": "Seçilen taahhütler kaldırılsın mı? Vault Points bakiyene geri döner ve yeterli taahhüdü kalmayan torrentler Vault'tan kaldırılabilir. Bu işlem geri alınamaz.",
+    "vault.bulkRemoveTrial": "Seçilenler Vault'tan kaldırılsın mı? Kopyaları silinebilir. Bu işlem geri alınamaz.",
+    "vault.removed": "Torrent Vault'tan kaldırıldı.",
     "vault.dashboard.title": "Vault'um",
     "vault.dashboard.subtitle": "Kayıtlı torrentlerin ve Vault Points bakiyen. Tablodaki durum rozetleri Vault Points'i geri alıp alamayacağını gösterir.",
     "vault.dashboard.contentSection": "Torrentler",
@@ -2686,6 +2689,7 @@
     "stremio.paywall.title": "Bu yayın Webtor sunucuları üzerinden oynatılıyor",
     "stremio.paywall.needsPlan": "Bunun için ücretli bir Webtor planı gerekiyor",
     "stremio.paywall.trial": "Ücretsiz denemeyi başlatın",
+    "stremio.paywall.plan": "Bir plan seçin",
     "stremio.paywall.open": "Kodu tarayın veya şu adresi açın",
     "stremio.paywall.sameAccount": "Patreon'da Webtor'a giriş yaptığınız e-postayı veya Patreon hesabını kullanın; aksi hâlde plan hesabınıza bağlanmaz.",
     "stremio.needsPlan": "Stremio'da Webtor üzerinden izlemek için abonelik gerekir.",
@@ -2942,6 +2946,8 @@
     "nextStep.where.device": "Telefonda veya başka bir bilgisayarda",
     "nextStep.where.here": "Burada, ama sonra",
     "nextStep.where.own": "Kendi oynatıcımda",
+    "nextStep.where.tvTitle": "Televizyonda indirmene gerek yok",
+    "nextStep.where.tvText": "Webtor eklentisini Stremio'ya ekle, kütüphaneni televizyonda izle.",
     "nextStep.where.bye": "Tamamdır, iyi seyirler!",
     "nextStep.videoEnd.text": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir.",
     "nextStep.videoEnd.replay": "Tekrar izle"

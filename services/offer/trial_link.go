@@ -39,13 +39,14 @@ const (
 	FromVaultWindow        = "vault-window"         // the plan button of a Save to Vault window (VaultCTA)
 	FromVaultPage          = "vault-page"           // the plan button of the empty /vault (VaultCTA)
 	FromDownloadWatch      = "download-watch"       // the plan button of "Watch while it downloads" (partials/next_step/download.html, SpeedCTA)
+	FromDownloadTV         = "download-tv"          // the plan button of the same card's "On a TV" (partials/next_step/download.html, StremioCTA)
 	FromStremioProfile     = "stremio-profile"      // the plan button beside a title to try in Stremio (partials/profile/stremio_trial.html, StremioCTA)
 )
 
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndEmail, FromVaultWindow, FromVaultPage, FromDownloadWatch, FromStremioProfile,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndEmail, FromVaultWindow, FromVaultPage, FromDownloadWatch, FromDownloadTV, FromStremioProfile,
 }
 
 // Labels for a ?from outside TrialFroms.

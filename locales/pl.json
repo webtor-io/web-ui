@@ -775,6 +775,7 @@
     "vault.reward.limit": "Pobieranie próbne obejmuje torrenty do {{.GB}} GB, a ten ma {{.Size}} GB.",
     "vault.reward.pending": "Kopia próbna · dni liczą się od jej pobrania",
     "vault.reward.until": "Kopia próbna · do {{.Date}}",
+    "vault.reward.removed": "Torrent został usunięty z Vault. Aby zapisać go ponownie, potrzebujesz subskrypcji.",
     "vault.reward.unavailable": "Pobieranie próbne jest teraz niedostępne.",
     "vault.reward.tooBig": "Ten torrent jest za duży na pobieranie próbne.",
     "vault.plan.trial": {
@@ -800,6 +801,8 @@
     "vault.private.warning": "Zapisanie pobiera cały torrent na twoje konto na trackerze, a Webtor nie sprawdza zasad hit-and-run twojego trackera.",
     "vault.removeConfirm": "Czy na pewno chcesz wycofać swoje zobowiązanie wobec tego torrenta? Tej akcji nie można cofnąć.",
     "vault.bulkRemoveConfirm": "Wycofać zaznaczone zobowiązania? Ich Vault Points wrócą na Twoje saldo, a torrenty bez wystarczających zobowiązań mogą zostać usunięte z Vault. Tej akcji nie można cofnąć.",
+    "vault.bulkRemoveTrial": "Usunąć zaznaczone z Vault? Kopie mogą zostać z niego skasowane. Tej akcji nie można cofnąć.",
+    "vault.removed": "Torrent został usunięty z Vault.",
     "vault.dashboard.title": "Mój Vault",
     "vault.dashboard.subtitle": "Zapisane torrenty i Twoje saldo Vault Points. Statusy w tabeli pokazują, czy możesz odzyskać Vault Points.",
     "vault.dashboard.contentSection": "Torrenty",
@@ -2762,6 +2765,7 @@
     "stremio.paywall.title": "Ten strumień jest odtwarzany przez serwery Webtor",
     "stremio.paywall.needsPlan": "Do tego potrzebny jest płatny plan Webtor",
     "stremio.paywall.trial": "Rozpocznij darmowy okres próbny",
+    "stremio.paywall.plan": "Wybierz plan",
     "stremio.paywall.open": "Zeskanuj kod lub otwórz",
     "stremio.paywall.sameAccount": "Na Patreonie użyj tego samego e-maila lub konta Patreon, którym logujesz się do Webtor — inaczej plan nie zostanie powiązany z Twoim kontem.",
     "stremio.needsPlan": "Aby oglądać w Stremio przez Webtor, potrzebujesz subskrypcji.",
@@ -3050,6 +3054,8 @@
     "nextStep.where.device": "Na telefonie lub innym komputerze",
     "nextStep.where.here": "Tutaj, ale później",
     "nextStep.where.own": "We własnym odtwarzaczu",
+    "nextStep.where.tvTitle": "Na telewizorze nie trzeba pobierać",
+    "nextStep.where.tvText": "Dodaj dodatek Webtor do Stremio i oglądaj swoją bibliotekę na telewizorze.",
     "nextStep.where.bye": "Jasne, miłego oglądania!",
     "nextStep.videoEnd.text": "Zostanie w bibliotece: łatwo to znaleźć i obejrzeć ponownie.",
     "nextStep.videoEnd.replay": "Obejrzyj ponownie"

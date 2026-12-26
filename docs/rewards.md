@@ -198,7 +198,8 @@ Who asks `Title` besides the press:
 | the addon's list of streams | the title of the list | the label `[WT trial]` while it `Plays` (`docs/stremio.md`, "Stream pipeline") |
 | the addon's manifest | none in particular | the sentence with the offer, by `Resources` (`docs/stremio.md`, "Manifest text") |
 | `Helper.StremioTitle` (`stremioTitle` in the templates), treatment only | none in particular | the panel in the profile, and one line on the pages about the addon while `Left` is more than 0 (`docs/stremio.md`, "The panel in the profile"). `nil` when there is nothing to say and, with a Warn, when the read failed |
-| the checklist, treatment only | none in particular | the Stremio row, open while `Left` is more than 0 (`docs/onboarding.md`) |
+| the "On a TV" step of the card after a download, by `stremioTitle` | none in particular | the line about the title and whether the action works (`docs/next_steps.md`) |
+| the checklist, treatment only | none in particular | the Stremio row, open while `Left` is more than 0; its Vault row reads the Vault `Status` the same way (`docs/onboarding.md`) |
 
 ## The Vault reward
 

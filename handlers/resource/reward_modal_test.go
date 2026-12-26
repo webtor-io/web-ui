@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
@@ -681,6 +683,50 @@ func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 	for who, got := range map[string]string{"an account": b.String(), "one that can have a trial copy": can.String()} {
 		if got != string(want) {
 			t.Errorf("%s: the modal changed from %s:\n%s", who, golden, got)
+		}
+	}
+}
+
+// The window after a removal says what the removal said (handlers/vault), in the
+// page's language. Any words but the two without points are the points' return,
+// as they were before.
+func TestRemovalOfATrialCopySaysNoPoints(t *testing.T) {
+	tpl, svc := vaultModal(t), i18n.New(os.DirFS("../../locales"))
+	words := i18n.NewHelper(svc)
+	keys := []string{"vault.reward.removed", "vault.removed", "vault.removeSuccess"}
+	for said, want := range map[string]string{
+		"vault.reward.removed":   "vault.reward.removed",
+		"vault.removed":          "vault.removed",
+		"toast.removedFromVault": "vault.removeSuccess",
+		"":                       "vault.removeSuccess",
+	} {
+		for _, lang := range i18n.SupportedLangs {
+			q := url.Values{"from": {"/vault/remove"}, "status": {"success"}}
+			if said != "" {
+				q.Set("message", words.T(lang, said))
+			}
+			gc, _ := gin.CreateTestContext(httptest.NewRecorder())
+			gc.Request = httptest.NewRequest(http.MethodGet, "/"+intentHash+"?"+q.Encode(), nil)
+			gc.Request.Header.Set(i18n.LangHeader, lang)
+			i18n.GinMiddleware(svc)(gc)
+			f, err := (&Handler{vault: &vault.Vault{}}).prepareVaultPledgeRemoveForm(gc, &GetArgs{ID: intentHash})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, arm := range []string{nextstep.ArmTreatment, nextstep.ArmControl} {
+				out := renderWindow(t, tpl, lang, arm, claimstest.Free(), &GetData{VaultPledgeRemoveForm: f})
+				got := ""
+				// The longest first: vault.removed begins vault.reward.removed.
+				for _, k := range keys {
+					if strings.Contains(out, template.HTMLEscapeString(words.T(lang, k))) {
+						got = k
+						break
+					}
+				}
+				if got != want {
+					t.Errorf("%q, %s, %s: says %q, want %q:\n%s", said, lang, arm, got, want, out)
+				}
+			}
 		}
 	}
 }

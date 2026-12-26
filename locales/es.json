@@ -749,6 +749,7 @@
     "vault.reward.limit": "La descarga de prueba admite hasta {{.GB}} GB y este torrent ocupa {{.Size}} GB.",
     "vault.reward.pending": "Copia de prueba · los días cuentan desde que la tengamos",
     "vault.reward.until": "Copia de prueba · hasta el {{.Date}}",
+    "vault.reward.removed": "El torrent se ha eliminado de Vault. Para volver a guardarlo necesitas una suscripción.",
     "vault.reward.unavailable": "La descarga de prueba no está disponible ahora mismo.",
     "vault.reward.tooBig": "Este torrent es demasiado grande para la descarga de prueba.",
     "vault.plan.trial": {
@@ -773,6 +774,8 @@
     "vault.private.warning": "Al guardarlo se descarga el torrent completo con tu cuenta del tracker, y Webtor no comprueba las reglas de hit-and-run de tu tracker.",
     "vault.removeConfirm": "¿Estás seguro de que quieres eliminar tu compromiso para este torrent? Esta acción no se puede deshacer.",
     "vault.bulkRemoveConfirm": "¿Eliminar los compromisos seleccionados? Sus Vault Points vuelven a tu saldo, y los torrents que se queden sin compromisos suficientes pueden ser eliminados del Vault. Esta acción no se puede deshacer.",
+    "vault.bulkRemoveTrial": "¿Quitar lo seleccionado de Vault? Las copias pueden eliminarse de él. Esta acción no se puede deshacer.",
+    "vault.removed": "El torrent se ha eliminado de Vault.",
     "vault.dashboard.title": "Mi Vault",
     "vault.dashboard.subtitle": "Torrents guardados y tu balance de Vault Points. Las insignias de estado de la tabla indican si puedes recuperar tus Vault Points.",
     "vault.dashboard.contentSection": "Torrents",
@@ -2695,6 +2698,7 @@
     "stremio.paywall.title": "Esta transmisión pasa por los servidores de Webtor",
     "stremio.paywall.needsPlan": "Para verla necesitas un plan de pago de Webtor",
     "stremio.paywall.trial": "Empieza una prueba gratis",
+    "stremio.paywall.plan": "Elige un plan",
     "stremio.paywall.open": "Escanea el código o abre",
     "stremio.paywall.sameAccount": "En Patreon, usa el mismo correo o la misma cuenta de Patreon con la que entras en Webtor; si no, el plan no se vinculará a tu cuenta.",
     "stremio.needsPlan": "Para ver en Stremio a través de Webtor necesitas una suscripción.",
@@ -2966,6 +2970,8 @@
     "nextStep.where.device": "En el móvil o en otro ordenador",
     "nextStep.where.here": "Aquí, pero más tarde",
     "nextStep.where.own": "En mi reproductor",
+    "nextStep.where.tvTitle": "En la TV no hace falta descargar",
+    "nextStep.where.tvText": "Añade el addon de Webtor a Stremio y mira tu biblioteca en la TV.",
     "nextStep.where.bye": "Entendido, ¡que lo disfrutes!",
     "nextStep.videoEnd.text": "Se queda en tu biblioteca: fácil de encontrar y de volver a ver.",
     "nextStep.videoEnd.replay": "Ver de nuevo"

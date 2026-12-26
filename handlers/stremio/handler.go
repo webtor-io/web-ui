@@ -419,7 +419,8 @@ func (s *Handler) paywall(c *gin.Context, user *auth.User, hash string, fileIdx 
 	if s.offers != nil {
 		o = s.offers.Promo()
 	}
-	target, lang, ok := s.clips.pick(o, web.GetUserSettings(c).GetLang())
+	hadTrial := claims.HadTrial(claims.GetFromContext(c))
+	target, lang, ok := s.clips.pick(o, web.GetUserSettings(c).GetLang(), hadTrial)
 	if !ok {
 		log.WithField("hash", hash).
 			WithField("file_idx", fileIdx).
@@ -434,6 +435,7 @@ func (s *Handler) paywall(c *gin.Context, user *auth.User, hash string, fileIdx 
 		"user_hash": auth.LogHash(user.ID),
 		"method":    c.Request.Method,
 		"try":       try,
+		"had_trial": hadTrial,
 	}).Info("stremio paywall video")
 	metrics.StremioPaywallVideo(lang, c.Request.Method)
 	c.Redirect(http.StatusFound, target)

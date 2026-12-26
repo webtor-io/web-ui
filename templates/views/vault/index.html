@@ -180,10 +180,11 @@
     {{/* The root of "remove selected" (partials/bulk_select.html), offered
          while at least one pledge can go: out of its freeze, and not an
          upload's. In select mode the title row sticks, so the buttons stay
-         at hand down a long table. */}}
-    {{ $removable := false }}
-    {{ range .Data.Pledges }}{{ if and .Resource (not .IsFrozen) (not (uploadOwned .ResourceID)) }}{{ $removable = true }}{{ end }}{{ end }}
-    <div class="group/bulk" data-bulk-confirm="{{ t $.Lang "vault.bulkRemoveConfirm" }}">
+         at hand down a long table. A trial copy among them took no points, so
+         none are promised back. */}}
+    {{ $removable := false }}{{ $confirm := "vault.bulkRemoveConfirm" }}
+    {{ range .Data.Pledges }}{{ if and .Resource (not .IsFrozen) (not (uploadOwned .ResourceID)) }}{{ $removable = true }}{{ if .Reward }}{{ $confirm = "vault.bulkRemoveTrial" }}{{ end }}{{ end }}{{ end }}
+    <div class="group/bulk" data-bulk-confirm="{{ t $.Lang $confirm }}">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3 group-data-[bulk-on]/bulk:sticky group-data-[bulk-on]/bulk:top-[72px] group-data-[bulk-on]/bulk:z-10 group-data-[bulk-on]/bulk:py-2 group-data-[bulk-on]/bulk:bg-w-bg/90 group-data-[bulk-on]/bulk:backdrop-blur-lg">
       <h2 class="text-base font-bold tracking-tight">{{ t $.Lang "vault.dashboard.pledgesTitle" }}</h2>
       {{ if $removable }}<div class="flex items-center">{{ template "bulk_select/bar" (withContext $ "/vault/remove") }}</div>{{ end }}

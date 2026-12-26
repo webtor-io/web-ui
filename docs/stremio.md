@@ -20,7 +20,7 @@ All under `/stremio` (`handlers/stremio/handler.go`):
 `return-url=/stremio/configure`; authenticated → `302 /profile#stremio`. The
 anchor rides in the Location header — the only way it survives a login
 round-trip — so links that a visitor without an account may follow (the tool-page
-CTA, "On a TV" of the card after a download, `docs/next_steps.md`) point here
+CTA, the "On a TV" step of the card after a download, `docs/next_steps.md`) point here
 instead of at `/profile#stremio`.
 
 A full navigation lands on the block. After a sign-in the way back is an async
@@ -394,6 +394,10 @@ and pressed play. The click now plays a 12-second clip instead:
    the same email or Patreon account you sign in to Webtor with, or the plan
    won't be linked to your account".
 
+Whoever has had the free trial (`claims.HadTrial`) gets a second clip,
+`paywall-<lang>-plan.mp4`: its second screen says "Choose a plan" and leads to
+**webtor.io/donate**, by the QR code too.
+
 The small print is there because of how a tier reaches an account:
 claims-provider looks the membership up by the Patreon ID when the Webtor
 account signed in or was linked through Patreon, and otherwise by email. A
@@ -408,7 +412,7 @@ Not for a title the account may play on a trial ([below](#the-trial-title)).
 backends to Webtor's and the tier does not include it. Before this it was a
 `nil` result, the same as "nothing to play". `resolve` (step 6,
 `handlers/stremio/paywall.go`) then redirects to the clip — `302` to
-`<DOMAIN>/pub/stremio/paywall-<lang>.mp4?v=<digest>` — when all of these hold,
+`<DOMAIN>/pub/stremio/paywall-<lang>[-plan].mp4?v=<digest>` — when all of these hold,
 and answers the old `404` (and logs the old `no URL generated for resolve`)
 otherwise:
 
@@ -417,7 +421,8 @@ otherwise:
   A plan without a startable trial — no clip either: the clip is static and
   says "start a free trial", so it follows the rule `offer.Offer` follows for
   every trial it quotes (docs/offers.md: a trial nobody can start is not
-  offered). Production today: Silver monthly, 7-day trial.
+  offered). Production today: Silver monthly, 7-day trial. The clip without the
+  trial plays on the same condition.
 - **A clip exists** for the account's language (`user_settings.lang`, read
   through `web.GetUserSettings`), or for English, which is the fallback for a
   missing or unrendered language. The clips are listed once at startup
@@ -437,7 +442,7 @@ expired, and whether a `pub/` file is edge-cached at all depends on the
 cookies of whoever fetched it first.
 
 Every redirect logs `stremio paywall video` (Info) with `hash`, `file_idx`,
-`lang` (of the clip), `method`, `try` — where the account stands with the title
+`lang` (of the clip), `method`, `had_trial` (which of the two clips), `try` — where the account stands with the title
 (`used`, `none`, on a `HEAD` also `available`; empty for a token without `cid` or a
 read that failed) — and `user_hash` — `auth.LogHash`, the first 16
 hex of `md5(user_id)`, which SQL can recompute as `left(md5(user_id::text),
@@ -460,7 +465,8 @@ Registered before the resource catch-all (`/:resource_id`, which answers
 `/trial` today with a redirect to the home page and `error.invalid_resource`).
 Not in the sitemap, and `noindex` like every page the sitemap does not list.
 The QR code encodes `https://webtor.io/<lang>/trial?` + `trial.PaywallUTM`
-(no prefix for English).
+(no prefix for English); the `-plan` clip's `/donate` with the same parameters,
+which never passes here: its visits are page views of `/donate` in Umami.
 
 Every visit logs `trial shortlink` (Info) with `target` (`checkout`, `donate`,
 `none`), `lang`, `from` (a surface of `offer.TrialFroms`, `none`, `other` —
@@ -483,8 +489,8 @@ is an ASCII subset) and encodes them with ffmpeg:
 Inter has no Chinese glyphs, so the `zh` clip uses Noto Sans SC, pinned the same
 way, and breaks lines between characters instead of at spaces.
 
-The short way, from the web-ui root — it sets up the venv, renders all eleven
-clips and runs the test that checks them against the locales:
+The short way, from the web-ui root — it sets up the venv, renders both
+clips of every language and runs the test that checks them against the locales:
 
 ```sh
 make paywall-clips
@@ -492,8 +498,10 @@ make paywall-clips ARGS="--lang ru --frames /tmp/paywall-frames"   # one languag
 make paywall-clips FFMPEG="docker run --rm -v $PWD:$PWD -w $PWD jrottenberg/ffmpeg:8-alpine"
 ```
 
-A re-render with unchanged copy is byte-identical (checked 2026-09-23), so an
-unexpected diff in `pub/stremio/` means the copy or the renderer changed. By hand:
+A re-render with unchanged copy is byte-identical with the same ffmpeg build
+(checked 2026-09-23; the arm64 and amd64 variants of one image tag differ by a few
+hundred bytes and not to the eye, 2026-12-26: leave such clips out of the commit), so
+any other diff in `pub/stremio/` means the copy or the renderer changed. By hand:
 
 ```sh
 python3 -m venv /tmp/paywall-venv
@@ -509,16 +517,16 @@ The encode is the subset every Stremio player decodes in hardware — ExoPlayer
 @ level 3.1, 1280×720, yuv420p, BT.709, 25 fps, keyframe every 5 s; a silent
 48 kHz stereo AAC-LC track (some TV players will not start a video without
 audio); `moov` first (`+faststart`); 12 s (4.5 s screen 1, 0.5 s cross-fade,
-7 s screen 2). About 290–340 KB per language, 3.5 MB for all 11; the script
+7 s screen 2). About 290–340 KB a clip, 7.5 MB for all 24; the script
 refuses a file over 600 KB. With the same ffmpeg image the output is
 byte-for-byte reproducible.
 
 Each clip records a SHA-256 of the five texts and the QR link it was drawn
 from (`comment` tag, `webtor-paywall-src:<hex>`).
 `handlers/stremio/paywall_clips_test.go` recomputes it from the locale files
-and `trial.PaywallUTM`, so **a copy edit or a utm change without a re-render
-fails the build**; the same file checks that every locale has a clip and the
-five keys, the container layout (ftyp, moov before mdat), codec, profile,
+and `trial.PaywallUTM`, both variants, so **a copy edit or a utm change without a re-render
+fails the build**; the same file checks that every locale has both clips and their
+keys, the container layout (ftyp, moov before mdat), codec, profile,
 level, size, the audio track and the 10–14 s duration, and the copy rules
 below. The served file (`video/mp4`, byte ranges, `noindex`) is checked in
 `handlers/static/paywall_clip_test.go`.

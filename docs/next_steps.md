@@ -208,14 +208,13 @@ and with which step, the card would have had its chance. The events are in
 `docs/analytics.md`, "Next steps".
 
 **Later.** The way out of the watch step is "I'll watch it later", and it leads to
-a question in the same card, `where`: where will you watch it. The answers are
-`WatchOffer.Answers`, their texts `nextStep.where.<answer>`. `tv` is a link that
-leaves the page, unless there is nothing to connect; the others are buttons that
-look the same, and `lib/nextStep.js` picks what comes after them:
+a question in the same card, `where`: where will you watch it. Each answer is a
+button (`WatchOffer.Answers`, texts `nextStep.where.<answer>`), and
+`lib/nextStep.js` picks what comes after it:
 
 | answer | then |
 |---|---|
-| `tv` | `/stremio/configure`: the Stremio block of the profile, a guest by way of the sign-in (`docs/stremio.md`). For a paying member who has connected the addon it is a button that does what `device` does: what is saved is on the TV already |
+| `tv` | `tv`: a TV needs no download, the Webtor addon in Stremio shows the library there. For a paying member who has connected the addon there is no such step, and the save comes instead: what is saved is on the TV already |
 | `device`, `here` | the main step, where it is a save that still holds and was not closed for good before |
 | `own` | `bye`: a last word, and the card goes by itself after 4 s |
 
@@ -223,14 +222,29 @@ Where there is nothing to offer after an answer, it is `bye` too. "Close" ends
 the question. Since "later" is for good, like any "Not now", the question comes
 once in a browser, unless storage is blocked. The quiet links are out of sight
 on these steps, and the focus goes to the first link or button of the step that
-follows a press. The link of `tv` has no `data-async-target`: `lib/umami.js` holds a
-plain link until its click is sent, a second at most. Its address is one for
-everybody, since a fragment does not outlive a sign-in, and what the addon plays
-without a plan is said where it leads: the title to try, or, while none is
-offered, that a plan is needed (`stremio.needsPlan`, the sign-in page and the
-profile's Stremio block, not in control).
+follows a press, past one that is disabled.
 
-The `watch` step sells a plan to a viewer without one, so it carries
+What the `tv` step offers (`stremioTitle`, `stremioCTA`; `docs/rewards.md`, "A title
+in Stremio"):
+
+| viewer | the line | the action | the plan button |
+|---|---|---|---|
+| no plan, titles left to try | how many (`stremio.try.offer`) | works | outlined: any title |
+| no plan, one is running | until when it is open (`profile.stremio.tryActive`) | works | outlined: any title |
+| no plan, nothing left or offered | a plan is needed (`stremio.needsPlan`) | disabled; works where nothing is on sale | filled: any title |
+| a plan, no addon yet | — | works | none |
+
+The plan button never says "Continue" here, as it does in the profile once a try is
+over: under a download there is nothing to continue. The card's script is
+`app/download_card.js`; the control group's marker keeps `app/after_download.js`.
+
+The action leads to `/stremio/configure`: the Stremio block of the profile, a guest by
+way of the sign-in (`docs/stremio.md`). One address for everybody, since a fragment
+does not outlive a sign-in, and no `data-async-target`: `lib/umami.js` holds a plain
+link until its click is sent, a second at most. The step does not promise the page's
+torrent on the TV: Stremio shows what the library could match.
+
+The `watch` and `tv` steps sell a plan to a viewer without one, so they carry
 `data-upsell-surface`: the status box keeps its own button down meanwhile
 (`docs/transfer_status.md`).
 

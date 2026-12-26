@@ -143,7 +143,7 @@ func TestPromoBannerStartsTheTrialThroughTrial(t *testing.T) {
 	}
 }
 
-var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"|(?:vaultCTA|speedCTA\s+\$\.Lang|speedCTA\s+\$l)\s+\([^)]*\)\s+"([^"]*)"`)
+var trialURLCallRe = regexp.MustCompile(`trialURL\s+\$\.(?:Ctx\.)?Lang\s+"([^"]*)"|(?:vaultCTA|stremioCTA|speedCTA\s+\$\.Lang|speedCTA\s+\$l)\s+\([^)]*\)\s+"([^"]*)"`)
 
 // anchorTags returns the <a …> opening tags of a template's source, each up
 // to the first ">" outside a {{ … }} action.
@@ -174,7 +174,7 @@ func anchorTags(src string) []string {
 
 // Every template, the deployment-provided extend.html included when it is
 // there: a link whose umami target can be "trial" takes its href from
-// trialURL, and every trialURL, vaultCTA and speedCTA call names a
+// trialURL, and every trialURL, vaultCTA, speedCTA and stremioCTA call names a
 // surface of offer.TrialFroms.
 // The render tests above and in jobs/scripts, handlers/donate and
 // services/onboarding prove the links per surface; this catches the next
@@ -222,10 +222,9 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The public templates call trialURL for every surface but the six
+	// The public templates call trialURL for every surface but the five
 	// without a literal call: onboarding (a path set in Go,
-	// services/onboarding), the profile's Stremio panel (the same, by
-	// offer.StremioCTA), the status bar (a link built in Go and carried
+	// services/onboarding), the status bar (a link built in Go and carried
 	// over the status SSE, services/statusview), the promo banner, whose
 	// template the deployment provides, and the two letters, pass-ending and
 	// reward-ending (the site's domain and offer.TrialPath,
@@ -234,7 +233,7 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 	// grace answer.
 	for _, f := range offer.TrialFroms {
 		if f == offer.FromOnboarding || f == offer.FromStatusBar || f == offer.FromPromoBanner || f == offer.FromPassEndingEmail ||
-			f == offer.FromRewardEndEmail || f == offer.FromStremioProfile {
+			f == offer.FromRewardEndEmail {
 			continue
 		}
 		if !used[f] {

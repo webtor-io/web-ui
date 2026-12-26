@@ -34,7 +34,10 @@ type OnboardingStep struct {
 	// DescCount > 0 makes DescKey a message that says the count in words ("one
 	// movie or episode").
 	DescCount int
-	CTAKey    string
+	// TryGB > 0 adds the terms of a trial copy in Vault to the description: the
+	// largest torrent it takes and how many days it is kept.
+	TryGB, TryDays int
+	CTAKey         string
 	// CTACount > 0 makes CTAKey a plural message rendered for that count
 	// (the trial invitation: "Try free for 7 days").
 	CTACount int

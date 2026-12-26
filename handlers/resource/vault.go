@@ -13,6 +13,7 @@ import (
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/uploads"
@@ -115,6 +116,8 @@ type VaultPledgeRemoveForm struct {
 	Status       string
 	ErrKey       string
 	ResourceID   string
+	// Removed is what a success says when it gave no points back; "": it did.
+	Removed string
 }
 
 func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, private bool) (*VaultPledgeAddForm, error) {
@@ -272,6 +275,17 @@ func (s *Handler) prepareVaultButton(ctx context.Context, args *GetArgs) (*Vault
 	return vaultButton, nil
 }
 
+// removedKey is what a removal said when it gave no points back (handlers/vault),
+// known by its words in the redirect; "": it gave them.
+func removedKey(c *gin.Context) string {
+	for _, k := range []string{"vault.reward.removed", "vault.removed"} {
+		if c.Query("message") == i18n.T(c, k) {
+			return k
+		}
+	}
+	return ""
+}
+
 func (s *Handler) prepareVaultPledgeRemoveForm(c *gin.Context, args *GetArgs) (*VaultPledgeRemoveForm, error) {
 	ctx := c.Request.Context()
 
@@ -288,6 +302,7 @@ func (s *Handler) prepareVaultPledgeRemoveForm(c *gin.Context, args *GetArgs) (*
 			form.ErrKey = c.Query("err")
 		} else if status == "success" {
 			form.Status = "success"
+			form.Removed = removedKey(c)
 		}
 		return form, nil
 	}

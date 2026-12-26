@@ -25,7 +25,7 @@ test:
 	@docker info >/dev/null 2>&1 || echo "WARNING: docker is not available -- Postgres-backed tests will FAIL (they t.Fatal on the docker dial, they do not skip). A cached green result from an earlier run with docker up can hide that: re-run with -count=1 after docker state changes."
 	go test -ldflags '$(PROTO_CONFLICT_LDFLAGS)' ./...
 
-# Re-render the Stremio paywall clips (pub/stremio/paywall-<lang>.mp4) from the
+# Re-render the Stremio paywall clips (pub/stremio/paywall-<lang>[-plan].mp4) from the
 # stremio.paywall.* locale keys, then run the test that checks them against the
 # locales (docs/stremio.md, "The paywall clip"). Needs python3 and ffmpeg.
 #   make paywall-clips

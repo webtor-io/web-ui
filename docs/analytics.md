@@ -481,7 +481,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `resource` | a resource page for a guest when resource links need sign-in (`handlers/resource/get.go`) |
 | `magnet` | magnet links for a guest (`handlers/resource/handler.go`, `handlers/ext`) |
 | `gift` | a gift link (`handlers/gift`) |
-| `stremio-configure` | `/stremio/configure` without an account (`handlers/stremio`): from the addon's own "Configure", from the addon's page (`stremio-cta-click`), from "On a TV" of the card after a download (`next-step-click`, `step=where`, `action=tv`). Only the click tells them apart |
+| `stremio-configure` | `/stremio/configure` without an account (`handlers/stremio`): from the addon's own "Configure", from the addon's page (`stremio-cta-click`), from "On a TV" of the card after a download (`next-step-click`, `step=tv`, `action=open`). Only the click tells them apart |
 | `session-ended` | the refresh interstitial found the session gone (`views/auth/login.html`) |
 | `protected` | a browser navigation to a page behind sign-in (`auth.HasAuth`) |
 | `device` | the device confirmation page for a guest (`handlers/device`) |
@@ -555,21 +555,20 @@ at the end of a video sends `next-step-done` of these, and events of its own
 | event | props | when |
 |---|---|---|
 | `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
-| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `open`; an answer on `where`; `trial` on `watch`) | a click in the card (treatment only) |
+| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `open`; an answer on `where`; `trial` on `watch` and `tv`) | a click in the card (treatment only) |
 | `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
 
 `surface` of `-shown` and `-click` is `download`. `step` is `watch`, `save` or
-`stremio`, and in treatment also `where`, which follows a "later" to `watch` (its
-`not-now`): the answers to it are clicks with `action` = `tv`, `device`, `here` or
-`own`, and `not-now` for "Close". Control does not send it: nobody was asked
-there. `tv` mostly leaves the page, for connecting the Stremio addon
-(`docs/next_steps.md`, "Later"): a guest signs in on the way, with
-`from=stremio-configure`. Until 2026-12 it opened a step of its own, `step` = `tv`,
-with a `next-step-shown` and the clicks `open` and `not-now`; the answer itself
-was counted as now. A click with `action` = `watch` presses the page's own
+`stremio`, and in treatment also `where` and `tv`, which follow a "later" to
+`watch` (its `not-now`): the answers to `where` are clicks with `action` = `tv`,
+`device`, `here` or `own`, and `not-now` for "Close". `tv` is the step after the
+answer of that name (`docs/next_steps.md`, "Later"): `open` leaves for connecting
+the Stremio addon, a guest by way of the sign-in with `from=stremio-configure`.
+For a few days of 2026-12 the answer itself led there and the step was not shown.
+Control sends neither: nobody was asked there. A click with `action` = `watch` presses the page's own
 Watch, which sends its `stream` as for any press; whether the video played is
 `stream-start` after it, in both groups. `action` = `trial` is the plan button of
-the same step (docs/offers.md, "Surfaces"), whatever it leads to: that is its
+`watch` and `tv` (docs/offers.md, "Surfaces"), whatever it leads to: that is its
 `target` (`trial`, `checkout`, `donate`). It opens a new tab and the card stays,
 so a visit may have a `watch` or a `not-now` after it. The quiet
 links under the main step have no impression: they send a click, with a `step`
@@ -909,7 +908,7 @@ The branching so far:
 
 | surface | treatment | control |
 |---|---|---|
-| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row; the Stremio row open to a free account with a title to try there | today's checklist: the activation window, no "Hide" |
+| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row; the Stremio and Vault rows open to a free account with a try left there; a link instead of a button on a locked row, to `/donate` for whoever has had the trial | today's checklist: the activation window, no "Hide", a button on a locked row |
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | The profile's Stremio block, the pages about the addon and the sign-in on the way to it (`docs/stremio.md`, "The panel in the profile") | that a title can be tried, and in the profile until when it is open or that the try is over, with the plan button | the earlier pages, nothing is read for them |
@@ -918,7 +917,7 @@ The branching so far:
 | The popup at the end of the free window (`docs/grace_token.md`, "The popup") | the rest of the file to try, or a subscription is needed, the plan button beside either; no close button | the earlier popup |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
-| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: empty markers that send `next-step-shown` |
+| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card, with the "On a TV" step | no card: empty markers that send `next-step-shown` |
 | The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 
 **Analysis.** The main metric is by the bucket from session data (intention to

@@ -2337,9 +2337,9 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Row states</h3>
     <div class="uikit-note mb-4">
       <table class="w-full text-sm">
-        <tr><td class="pr-4 py-1"><strong>done</strong></td><td>check-circle in <code>text-w-cyan</code> (control arm: pink, as before, here and in the links, the dots and the locked button); title <code>text-w-sub</code>; link keeps the cyan accent</td></tr>
+        <tr><td class="pr-4 py-1"><strong>done</strong></td><td>check-circle in <code>text-w-cyan</code> (control arm: pink, as before, here and in the links, the dots and the locked row, a <code>btn btn-xs btn-soft</code> there); title <code>text-w-sub</code>; link keeps the cyan accent</td></tr>
         <tr><td class="pr-4 py-1"><strong>to&nbsp;do</strong></td><td>empty circle in <code>text-w-muted</code>; title <code>text-w-text</code>; link <code>text-w-cyan</code></td></tr>
-        <tr><td class="pr-4 py-1"><strong>locked</strong></td><td>padlock in <code>text-w-muted</code>; title <code>text-w-text</code> + <code>PRO</code> badge; a <code>btn btn-xs btn-soft-cyan</code> to the offer</td></tr>
+        <tr><td class="pr-4 py-1"><strong>locked</strong></td><td>padlock in <code>text-w-muted</code>; title <code>text-w-text</code> + <code>PRO</code> badge; the same cyan link, to the offer (owner, 2026-12-26: every row ends in a link)</td></tr>
       </table>
     </div>
     <p class="desc">
@@ -2762,6 +2762,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
         <tr><td class="pr-4 py-1">Grace popup (player), an offer card (&sect;29)</td><td class="pr-4 py-1">free, after the grace window</td><td class="pr-4 py-1">"All videos at up to 50&nbsp;Mbps&nbsp;&mdash; 7&nbsp;days&nbsp;free" (<code>offer/speed-cta</code>) beside the rest of this file to try, or beside a button that is off; the next-steps control group: "Keep watching at full speed"</td><td class="py-1"><code>donate-grace</code>, <code>grace-continue-slow</code></td></tr>
         <tr><td class="pr-4 py-1">"Watch while it downloads", the card after a download (&sect;29)</td><td class="pr-4 py-1">without a plan, next-steps treatment</td><td class="pr-4 py-1">the same button</td><td class="py-1"><code>next-step-click</code></td></tr>
         <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps; in the next-steps treatment "250&nbsp;GB in Vault &mdash; 7&nbsp;days free" (<code>vault/plan-cta</code>)</td><td class="py-1"><code>donate-no-peers</code></td></tr>
+        <tr><td class="pr-4 py-1">"On a TV", the same card (&sect;29)</td><td class="pr-4 py-1">without a plan, next-steps treatment</td><td class="pr-4 py-1">the button of the profile's Stremio block</td><td class="py-1"><code>next-step-click</code></td></tr>
         <tr><td class="pr-4 py-1">Stremio block of the profile, an offer card (&sect;29)</td><td class="pr-4 py-1">without a plan, a title to try in Stremio or one tried; next-steps treatment</td><td class="pr-4 py-1">"Any movie or episode&nbsp;&mdash; 7&nbsp;days&nbsp;free"; once the try is over "Continue&nbsp;&mdash; 7&nbsp;days&nbsp;free"</td><td class="py-1"><code>donate-stremio</code>, <code>donate-stremio-shown</code> + <code>state</code>, <code>target</code></td></tr>
         <tr><td class="pr-4 py-1">Onboarding locked steps (&sect;18)</td><td class="pr-4 py-1">free, PRO steps</td><td class="pr-4 py-1"><code>offer.trialCta</code> with the plan's trial length</td><td class="py-1"><code>onboarding-pro-*</code></td></tr>
         <tr><td class="pr-4 py-1">/donate tier cards</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">speed and Vault per tier; trial plaque and RECOMMENDED on the promo plan; "then $5/month, cancel anytime"; while the annual sale is live: the regular price per month struck out (<code>&lt;s&gt;</code>, <code>text-base text-w-muted</code>) before the first year's, under it "$27 for the first year on sale" in <code>text-w-pinkL</code> and "then $45/year" muted; the toggle keeps the cyan saving chip and adds a pink one after it (<code>bg-w-pink/10 border-w-pink/30 text-w-pinkL</code>) "extra &minus;40% until 9 January" &mdash; two chips, the sale on top of the saving, never in its place; chips outside the toggle's <code>&lt;label&gt;</code>; monthly mode: a pink <code>&lt;label for="donate-annual"&gt;</code> under the monthly price, "$2.25/mo on sale for the first year, billed yearly &rarr;"</td><td class="py-1"><code>donate-trial-plaque</code>, <code>donate-patreon-join</code>, <code>donate-annual-nudge</code></td></tr>
@@ -3244,10 +3245,10 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
     <h2>27. Next-step card after a download</h2>
     <p class="desc">
       <code>templates/partials/next_step/download.html</code>, on the resource page above the file card, in the frame
-      of an offer card (&sect;29). Top to bottom: watch meanwhile (a video), the question after "later", save, Stremio.
-      Without an account the save is a link to the sign-in and looks the same. The answers are outlined ghosts, all
-      alike, though "On a TV" is a link: none of them is the right one; they wrap in the long languages and stand in
-      a column on a phone. "Close" is the plain ghost.
+      of an offer card (&sect;29). Top to bottom: watch meanwhile (a video), the question after "later", its answer
+      about a TV, save, Stremio. Without an account the save is a link to the sign-in and looks the same. The answers
+      are outlined ghosts, all alike: none of them is the right one; they wrap in the long languages and stand in a
+      column on a phone. "Close" is the plain ghost.
     </p>
     <div class="max-w-[680px] space-y-3">
       <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
@@ -3263,9 +3264,18 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
         <div class="offer-card-in">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
           <h3>So where will you watch it?</h3>
-          <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col"><a class="btn btn-ghost border border-w-line" href="#next-step-download-card">On a TV</a><button type="button" class="btn btn-ghost border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost border border-w-line">In my own player</button></div>
+          <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col"><button type="button" class="btn btn-ghost border border-w-line">On a TV</button><button type="button" class="btn btn-ghost border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost border border-w-line">In my own player</button></div>
         </div>
         <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Close</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>On a TV you don't need to download</h3>
+          <p class="offer-card-text">Add the Webtor addon to Stremio and watch your library on the TV.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Set up Stremio</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#next-step-download-card">Any movie or episode&nbsp;&mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
       </div>
       <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
         <div class="offer-card-in">

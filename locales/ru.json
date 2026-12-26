@@ -775,6 +775,7 @@
     "vault.reward.limit": "Пробная загрузка — до {{.GB}} ГБ, а в этом торренте {{.Size}} ГБ.",
     "vault.reward.pending": "Пробная копия · срок пойдёт, когда скачаем",
     "vault.reward.until": "Пробная копия · до {{.Date}}",
+    "vault.reward.removed": "Торрент удалён из Vault. Чтобы сохранить его снова, нужна подписка.",
     "vault.reward.unavailable": "Пробная загрузка сейчас недоступна.",
     "vault.reward.tooBig": "Этот торрент слишком большой для пробной загрузки.",
     "vault.plan.trial": {
@@ -800,6 +801,8 @@
     "vault.private.warning": "При сохранении весь торрент скачивается под вашим аккаунтом трекера, а правила hit-and-run вашего трекера Webtor не проверяет.",
     "vault.removeConfirm": "Вы уверены, что хотите убрать этот торрент из Vault? Это действие необратимо.",
     "vault.bulkRemoveConfirm": "Забрать выбранные вклады? Очки вернутся на баланс, а торренты, которым не хватит вкладов, могут быть удалены из Vault. Это действие необратимо.",
+    "vault.bulkRemoveTrial": "Убрать выбранное из Vault? Копии могут быть удалены из него. Это действие необратимо.",
+    "vault.removed": "Торрент удалён из Vault.",
     "vault.dashboard.title": "Мой Vault",
     "vault.dashboard.subtitle": "Сохранённые торренты и баланс Vault Points. Статусы в таблице ниже — про возврат Vault Points, а не про состояние торрента.",
     "vault.dashboard.contentSection": "Торренты",
@@ -2762,6 +2765,7 @@
     "stremio.paywall.title": "Этот поток идёт через серверы Webtor",
     "stremio.paywall.needsPlan": "Для этого нужен платный тариф Webtor",
     "stremio.paywall.trial": "Начните бесплатный пробный период",
+    "stremio.paywall.plan": "Выберите тариф",
     "stremio.paywall.open": "Отсканируйте код или откройте",
     "stremio.paywall.sameAccount": "На Patreon используйте тот же email или аккаунт Patreon, с которым входите в Webtor, — иначе тариф не привяжется к вашему аккаунту.",
     "stremio.needsPlan": "Чтобы смотреть в Stremio через Webtor, нужна подписка.",
@@ -3050,6 +3054,8 @@
     "nextStep.where.device": "На телефоне или другом компьютере",
     "nextStep.where.here": "Здесь, но позже",
     "nextStep.where.own": "В своём плеере",
+    "nextStep.where.tvTitle": "На телевизоре можно без скачивания",
+    "nextStep.where.tvText": "Добавьте аддон Webtor в Stremio и смотрите свою библиотеку на телевизоре.",
     "nextStep.where.bye": "Понятно, приятного просмотра!",
     "nextStep.videoEnd.text": "Останется в библиотеке: легко найти и пересмотреть.",
     "nextStep.videoEnd.replay": "Посмотреть ещё раз"
