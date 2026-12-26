@@ -277,6 +277,17 @@
     "profile.stremio.noStremio": "Henüz Stremio yok mu? İndirin.",
     "profile.stremio.regenerate": "Eklenti URL’sini yenile",
     "profile.stremio.regenerateWarning": "URL sızdıysa bunu kullanın. Eski bağlantı hemen çalışmayı bırakır ve eklentiyi her cihaza yeniden kurmanız gerekir.",
+    "profile.stremio.tryHow": {
+        "one": "Stremio'da oynat düğmesine bastığında seçimin kaydedilir. Sonraki {{.Count}} dakika içinde değiştirebilirsin.",
+        "other": "Stremio'da oynat düğmesine bastığında seçimin kaydedilir. Sonraki {{.Count}} dakika içinde değiştirebilirsin."
+    },
+    "profile.stremio.tryActive": "Seçtiğin film veya bölüm {{.Date}} tarihine kadar açık",
+    "profile.stremio.tryActiveHow": {
+        "one": "Açılmıyor mu? Başka bir sürüm aç. İlk {{.Count}} dakika içinde başka bir film veya bölüm seçebilirsin.",
+        "other": "Açılmıyor mu? Başka bir sürüm aç. İlk {{.Count}} dakika içinde başka bir film veya bölüm seçebilirsin."
+    },
+    "profile.stremio.tryUsed": "Deneme izleme hakkını kullandın",
+    "profile.stremio.tryUsedHow": "Stremio'da izlemeye devam etmek için abonelik gerekir.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "WebDAV URL'si oluştur",
     "profile.webdav.copyUrl": "URL'yi kopyala",
@@ -2676,6 +2687,21 @@
     "stremio.paywall.trial": "Ücretsiz denemeyi başlatın",
     "stremio.paywall.open": "Kodu tarayın veya şu adresi açın",
     "stremio.paywall.sameAccount": "Patreon'da Webtor'a giriş yaptığınız e-postayı veya Patreon hesabını kullanın; aksi hâlde plan hesabınıza bağlanmaz.",
+    "stremio.try.offer": {
+        "one": "Abonelik olmadan {{.N}} film veya bölüm izle",
+        "other": "Abonelik olmadan {{.N}} film veya bölüm izle"
+    },
+    "stremio.try.offer.words": "bir, iki, üç, dört, beş",
+    "stremio.try.any": {
+        "one": "Tüm filmler ve bölümler — {{.Count}} gün ücretsiz",
+        "other": "Tüm filmler ve bölümler — {{.Count}} gün ücretsiz"
+    },
+    "stremio.try.continue": {
+        "one": "İzlemeye devam et — {{.Count}} gün ücretsiz",
+        "other": "İzlemeye devam et — {{.Count}} gün ücretsiz"
+    },
+    "stremio.try.anyPrice": "Tüm filmler ve bölümler — ayda ${{.Amount}}",
+    "stremio.try.price": "İzlemeye devam et — ayda ${{.Amount}}",
     "embed.off.title": "Gömülü oynatma kullanılamıyor",
     "embed.off.text": "Site sahipleri bu oynatıcıyı kendi {{.Link}} üzerinden sunabilir.",
     "embed.off.link": "Webtor sunucuları",
@@ -2914,10 +2940,6 @@
     "nextStep.where.device": "Telefonda veya başka bir bilgisayarda",
     "nextStep.where.here": "Burada, ama sonra",
     "nextStep.where.own": "Kendi oynatıcımda",
-    "nextStep.where.tvTitle": "Televizyonda indirmene gerek yok",
-    "nextStep.where.tvText": "Webtor eklentisini Stremio'ya ekle, kütüphaneni televizyonda izle.",
-    "nextStep.where.tvPaid": "Ücretli plan gerekir.",
-    "nextStep.where.tvCta": "Nasıl kurulur",
     "nextStep.where.bye": "Tamamdır, iyi seyirler!",
     "nextStep.videoEnd.text": "Kütüphanede kalır: kolayca bulunur ve yeniden izlenir.",
     "nextStep.videoEnd.replay": "Tekrar izle"

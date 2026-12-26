@@ -277,6 +277,17 @@
     "profile.stremio.noStremio": "Nog geen Stremio? Downloaden.",
     "profile.stremio.regenerate": "Addon-URL opnieuw genereren",
     "profile.stremio.regenerateWarning": "Gebruik dit als de URL is uitgelekt. De oude link werkt direct niet meer en je moet de addon op elk apparaat opnieuw installeren.",
+    "profile.stremio.tryHow": {
+        "one": "Je keuze geldt zodra je in Stremio op afspelen drukt. Daarna heb je nog {{.Count}} minuut om te wisselen.",
+        "other": "Je keuze geldt zodra je in Stremio op afspelen drukt. Daarna heb je nog {{.Count}} minuten om te wisselen."
+    },
+    "profile.stremio.tryActive": "De gekozen film of aflevering is beschikbaar tot {{.Date}}",
+    "profile.stremio.tryActiveHow": {
+        "one": "Start het niet? Open een andere release. Een andere film of aflevering kiezen kan in de eerste minuut.",
+        "other": "Start het niet? Open een andere release. Een andere film of aflevering kiezen kan in de eerste {{.Count}} minuten."
+    },
+    "profile.stremio.tryUsed": "Je hebt je proefkijkbeurt al gebruikt",
+    "profile.stremio.tryUsedHow": "Om verder te kijken in Stremio heb je een abonnement nodig.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "WebDAV URL genereren",
     "profile.webdav.copyUrl": "URL kopiëren",
@@ -2676,6 +2687,21 @@
     "stremio.paywall.trial": "Start een gratis proefperiode",
     "stremio.paywall.open": "Scan de code of open",
     "stremio.paywall.sameAccount": "Gebruik op Patreon hetzelfde e-mailadres of Patreon-account waarmee je bij Webtor inlogt, anders wordt het plan niet aan je account gekoppeld.",
+    "stremio.try.offer": {
+        "one": "Probeer {{.N}} film of aflevering zonder abonnement",
+        "other": "Probeer {{.N}} films of afleveringen zonder abonnement"
+    },
+    "stremio.try.offer.words": "één, twee, drie, vier, vijf",
+    "stremio.try.any": {
+        "one": "Alle films en afleveringen — {{.Count}} dag gratis",
+        "other": "Alle films en afleveringen — {{.Count}} dagen gratis"
+    },
+    "stremio.try.continue": {
+        "one": "Verder kijken — {{.Count}} dag gratis",
+        "other": "Verder kijken — {{.Count}} dagen gratis"
+    },
+    "stremio.try.anyPrice": "Alle films en afleveringen — ${{.Amount}} per maand",
+    "stremio.try.price": "Verder kijken — ${{.Amount}} per maand",
     "embed.off.title": "Ingesloten afspelen is niet beschikbaar",
     "embed.off.text": "Site-eigenaren kunnen deze speler vanaf hun eigen {{.Link}} aanbieden.",
     "embed.off.link": "Webtor-server",
@@ -2914,10 +2940,6 @@
     "nextStep.where.device": "Op een telefoon of een andere computer",
     "nextStep.where.here": "Hier, maar later",
     "nextStep.where.own": "In mijn eigen speler",
-    "nextStep.where.tvTitle": "Op de tv hoef je niet te downloaden",
-    "nextStep.where.tvText": "Voeg de Webtor-addon toe aan Stremio en bekijk je bibliotheek op de tv.",
-    "nextStep.where.tvPaid": "Hiervoor heb je een betaald plan nodig.",
-    "nextStep.where.tvCta": "Zo stel je het in",
     "nextStep.where.bye": "Duidelijk, veel kijkplezier!",
     "nextStep.videoEnd.text": "Het blijft in je bibliotheek: makkelijk terug te vinden en opnieuw te kijken.",
     "nextStep.videoEnd.replay": "Opnieuw bekijken"

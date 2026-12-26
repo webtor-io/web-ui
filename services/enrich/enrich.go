@@ -1507,7 +1507,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			if err != nil {
 				return errors.Wrapf(err, "failed to upsert series metadata for hash %s", hash)
 			}
-			err = models.LinkSeriesToMetadata(ctx, db, ser.SeriesID, metadataID)
+			err = models.LinkSeriesToMetadata(ctx, db, ser, metadataID)
 			if err != nil {
 				return errors.Wrapf(err, "failed to link series %+v with metadata for hash %s", ser, hash)
 			}
@@ -1538,7 +1538,7 @@ func (s *Enricher) movieLink(db *pg.DB, run *resourceRun, m *models.Movie, movie
 		if err != nil {
 			return errors.Wrapf(err, "failed to upsert metadata for movie %+v hash %s", md, m.ResourceID)
 		}
-		err = models.LinkMovieToMetadata(ctx, db, m.MovieID, metadataID)
+		err = models.LinkMovieToMetadata(ctx, db, m, metadataID)
 		if err != nil {
 			return errors.Wrapf(err, "failed to link movie %+v with metadata for hash %s", m, m.ResourceID)
 		}
@@ -1835,7 +1835,7 @@ func (s *Enricher) Enrich(ctx context.Context, hash string, force bool, hintVide
 }
 func (s *Enricher) enrichEpisodes(ctx context.Context, db *pg.DB, ser *models.Series, videoID string, force bool) error {
 	// Reload series with episodes
-	serWithEps, err := models.GetSeriesWithEpisodes(ctx, db, ser.SeriesID)
+	serWithEps, err := models.GetSeriesWithEpisodes(ctx, db, ser)
 	if errors.Is(err, pg.ErrNoRows) {
 		// The judge answered late, and a newer enrichment replaced the row.
 		return nil

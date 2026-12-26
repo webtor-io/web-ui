@@ -117,7 +117,7 @@ Result on the 1/256 sample, main → branch: 15,562 → 10,429 movie rows, 259 �
 
 Result on the 1/256 sample, main → branch: 15,562 → 10,357 movie rows, 259 → 175 files without a row, 16,330 → 3,457 rows sharing a mapped series' (season, episode). 184 resources change type. Three linked series packs leave series, all with garbage seasons on main: the motocross day, the mixed 6-file tokusatsu pack and the clip pack. 16 clip and course packs that main kept series through misread seasons still become films, +1,527 movie rows.
 
-Regression coverage: `services/enrich/title_match_test.go` (single word: `TestSingleWordQuery`, `TestSearchAllMappers_OriginalTitle`, `TestTMDBMap_SingleWordOriginalTitle`; a rejection cached with its id: `TestTMDBMap_RejectedMatchJudgedAgain`; a low-signal rejection stays a miss: `TestTMDBMap_LowSignalRejectionStaysMiss`); every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`); the cleanup listing: `TestListMetadataMatchesOriginalTitle` (`models/match_audit_test.go`).
+Regression coverage: `services/enrich/title_match_test.go` (single word: `TestSingleWordQuery`, `TestSearchAllMappers_OriginalTitle`, `TestTMDBMap_SingleWordOriginalTitle`; a rejection cached with its id: `TestTMDBMap_RejectedMatchJudgedAgain`; a low-signal rejection stays a miss: `TestTMDBMap_LowSignalRejectionStaysMiss`); every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`); the cleanup listing and detach: `TestListMetadataMatchesOriginalTitle`, `TestDetachOnlyTheJudgedLink` (`models/match_audit_test.go`).
 
 ### Repairing already-stored false positives
 
@@ -132,6 +132,8 @@ The code change stops *new* and *cache-hit* FPs but does not detach matches alre
 # a legit match elsewhere)
 ./server enrich cleanup-matches --apply
 ```
+
+Only the link that was judged goes: a row enriched again between the scan and the detach keeps the link it got meanwhile.
 
 In-cluster, mirror the metadata-only backfill pattern:
 
@@ -193,7 +195,7 @@ A found entry can still be another work: a film that shares the folder's title, 
 
 There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the call count at one per row. Only a film of a pack has more chances, up to three titles and a call for each entry they find: [A pack as a whole](#a-pack-as-a-whole). Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
 
-**When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background and writes each link as its answer comes, a series' episodes after it. The calls have 5 minutes in all (each round of the pack analysis has its own 5); one cut off by that is a failed call. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: links are written by row id, and a verdict needs the `media_info` row. `enrich run` waits for the background (`Enricher.Wait`) before it exits.
+**When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background and writes each link as its answer comes, a series' episodes after it. The calls have 5 minutes in all (each round of the pack analysis has its own 5); one cut off by that is a failed call. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: a link is written to the row as it was read, by its id and `created_at`, and a verdict needs the `media_info` row. A newer row of the same file has the same id: the Stremio addon knows a title without metadata by it (`docs/stremio.md`, "The trial title"). `enrich run` waits for the background (`Enricher.Wait`) before it exits.
 
 A picture asked for before a late link is written (the thumbnail, or the brand banner on the share card) stays in the poster service's memory for 5 minutes under a key without the match. A pod that served it in that time also serves it under the new `?v=<match>` URL, and browsers and the edge then keep it there for a day. Accepted: it takes a judge slower than 3 s and both requests on one pod within those minutes, and the picture is the resource's own frame or the banner.
 

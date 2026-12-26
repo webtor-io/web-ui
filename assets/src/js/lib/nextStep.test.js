@@ -342,12 +342,14 @@ test('teardown stops listening', (t) => {
 });
 
 // The watch step in front of the main one, with the question that putting it off
-// leads to, and the file card of a video with its Watch button. tv: false where
-// Stremio is set up. pick: another file is picked, which redraws #file.
-const answers = ['tv', 'device', 'here', 'own'].map((a) => `<button type="button" data-next-step-answer="${a}">${a}</button>`).join('');
+// leads to, and the file card of a video with its Watch button. "On a TV" is a
+// link; tv: false, a button, for a plan with the addon connected. pick: another
+// file is picked, which redraws #file.
+const answers = (tv) => ['tv', 'device', 'here', 'own'].map((a) => (tv && a === 'tv'
+    ? '<a href="/en/stremio/configure" data-umami-event="next-step-click">tv</a>'
+    : `<button type="button" data-next-step-answer="${a}">${a}</button>`)).join('');
 const key = (step) => ` data-dismiss-key="next-step-download-${step}-dismissed"`;
-const question = (arm, tv) => block('where', arm, `<h2>Where?</h2>${answers}${dismiss}`, `${key('where')} hidden`)
-    + (tv ? block('tv', arm, `<h2>On a TV</h2><a href="/en/profile#stremio">How</a>${dismiss}`, `${key('tv')} hidden`) : '')
+const question = (arm, tv) => block('where', arm, `<h2>Where?</h2>${answers(tv)}${dismiss}`, `${key('where')} hidden`)
     + `<div data-step="bye"${key('bye')} hidden><h2>Enjoy</h2></div>`;
 function videoPage(t, { action = '/en/stream-video', log = '', busy = false, tv = true, ...opts } = {}) {
     const p = page(t, opts);
@@ -424,23 +426,23 @@ test('the main step where there is nothing to watch, or it was tried', (t) => {
     assert.deepEqual(p.visible(), []);
 });
 
-test('later: asks where it will be watched, and the answer picks the next step', (t) => {
-    for (const [answer, step] of [['tv', 'tv'], ['device', 'save'], ['here', 'save']]) {
-        const p = videoPage(t);
+test('later: asks where it will be watched, and an answer that needs the torrent leads to the save', (t) => {
+    for (const [answer, tv] of [['tv', false], ['device', true], ['here', true]]) {
+        const p = videoPage(t, { tv });
         p.later();
         assert.deepEqual(p.visible(), ['where']);
-        assert.equal(p.doc.activeElement.dataset.nextStepAnswer, 'tv', 'the pressed button is gone, the focus is not');
+        assert.equal(p.doc.activeElement.textContent, 'tv', 'the pressed button is gone, the focus is not');
         assert.equal(p.card.querySelector('[data-next-step-quiet]').hidden, true, 'one question at a time');
         p.tick();
         assert.equal(p.said(), 'Where?');
         p.answer(answer);
-        assert.deepEqual(p.visible(), [step], answer);
-        assert.ok(p.step(step).contains(p.doc.activeElement), answer);
-        assert.equal(p.card.querySelector('[data-next-step-quiet]').hidden, step !== 'save', answer);
-        assert.deepEqual(p.calls, [shown('watch'), shown('where'), shown(step)], answer);
+        assert.deepEqual(p.visible(), ['save'], answer);
+        assert.ok(p.step('save').contains(p.doc.activeElement), answer);
+        assert.equal(p.card.querySelector('[data-next-step-quiet]').hidden, false, answer);
+        assert.deepEqual(p.calls, [shown('watch'), shown('where'), shown('save')], answer);
         p.tick();
-        assert.deepEqual(p.visible(), [step], 'only the last word goes by itself');
-        p.press(step);
+        assert.deepEqual(p.visible(), ['save'], 'only the last word goes by itself');
+        p.press('save');
         assert.deepEqual([p.visible(), p.thrown], [[], []], answer);
     }
     // A save from there is a save.
@@ -449,6 +451,16 @@ test('later: asks where it will be watched, and the answer picks the next step',
     p.answer('device');
     p.library('/en/lib/remove');
     assert.deepEqual([p.visible(), p.calls.at(-1)], [[], DONE]);
+});
+
+test('"On a TV" as a link is the browser\'s: the card opens no step on it', (t) => {
+    const p = videoPage(t);
+    p.later();
+    p.step('where').querySelector('a').click();
+    assert.equal(p.clicks.at(-1), false, 'the click went its own way');
+    assert.deepEqual([p.visible(), p.thrown], [['where'], []]);
+    assert.deepEqual(p.calls, [shown('watch'), shown('where')]);
+    assert.equal(p.storage.localStorage.getItem('next-step-download-where-dismissed'), null, 'an answer, not a refusal');
 });
 
 test('an answer that needs nothing from us: a word, and the card goes by itself', (t) => {
@@ -467,11 +479,6 @@ test('an answer that needs nothing from us: a word, and the card goes by itself'
         p.tick();
         assert.deepEqual([p.visible(), p.thrown], [[], []], name);
     }
-    // Stremio is set up: what is saved is there, so the save is the answer.
-    const p = videoPage(t, { tv: false });
-    p.later();
-    p.answer('tv');
-    assert.deepEqual(p.visible(), ['save']);
 });
 
 test('the question comes once in a browser, and Close ends it', (t) => {
@@ -486,7 +493,7 @@ test('the question comes once in a browser, and Close ends it', (t) => {
     again.file();
     assert.deepEqual(again.visible(), ['save']);
     // Another file is picked: the question was about the one that is gone.
-    for (const answer of [null, 'tv', 'own']) {
+    for (const answer of [null, 'own']) {
         const other = videoPage(t);
         other.later();
         if (answer) other.answer(answer);

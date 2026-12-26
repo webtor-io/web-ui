@@ -25,7 +25,7 @@
     {{ end }}
     {{ if eq .Data.Instruction "stremio-configure" }}
     <div class="bg-w-cyan/5 border border-w-cyan/20 rounded-xl p-4 mb-6 text-center">
-      <p class="text-sm text-w-sub"><strong class="text-w-cyan">{{ t $.Lang "auth.login.note" }}</strong> {{ t $.Lang "auth.login.stremioNote" }}</p>
+      <p class="text-sm text-w-sub"><strong class="text-w-cyan">{{ t $.Lang "auth.login.note" }}</strong> {{ t $.Lang "auth.login.stremioNote" }}{{ with stremioTitle $.User $.Claims $.Arm }}{{ if .Left }}<span class="block mt-1">{{ tnw $.Lang "stremio.try.offer" .Left }}</span>{{ end }}{{ end }}</p>
     </div>
     {{ end }}
     {{ with .Data.Card }}

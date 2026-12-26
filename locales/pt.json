@@ -277,6 +277,19 @@
     "profile.stremio.noStremio": "Ainda não tem o Stremio? Baixe.",
     "profile.stremio.regenerate": "Gerar nova URL do addon",
     "profile.stremio.regenerateWarning": "Use se a URL vazou. O link antigo para de funcionar imediatamente e você terá que instalar o addon novamente em cada dispositivo.",
+    "profile.stremio.tryHow": {
+        "one": "Sua escolha é registrada quando você dá play no Stremio. Depois disso, você tem {{.Count}} minuto para mudá-la.",
+        "many": "Sua escolha é registrada quando você dá play no Stremio. Depois disso, você tem {{.Count}} minutos para mudá-la.",
+        "other": "Sua escolha é registrada quando você dá play no Stremio. Depois disso, você tem {{.Count}} minutos para mudá-la."
+    },
+    "profile.stremio.tryActive": "O filme ou episódio escolhido está disponível até {{.Date}}",
+    "profile.stremio.tryActiveHow": {
+        "one": "O vídeo não começa? Abra outro lançamento. Você pode escolher outro filme ou episódio no primeiro minuto.",
+        "many": "O vídeo não começa? Abra outro lançamento. Você pode escolher outro filme ou episódio nos primeiros {{.Count}} minutos.",
+        "other": "O vídeo não começa? Abra outro lançamento. Você pode escolher outro filme ou episódio nos primeiros {{.Count}} minutos."
+    },
+    "profile.stremio.tryUsed": "Você já usou seu filme ou episódio de teste",
+    "profile.stremio.tryUsedHow": "Para continuar assistindo no Stremio, você precisa de uma assinatura.",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "Gerar URL WebDAV",
     "profile.webdav.copyUrl": "Copiar URL",
@@ -2693,6 +2706,24 @@
     "stremio.paywall.trial": "Comece um teste grátis",
     "stremio.paywall.open": "Escaneie o código ou abra",
     "stremio.paywall.sameAccount": "No Patreon, use o mesmo e-mail ou a mesma conta do Patreon com que você entra no Webtor — senão o plano não será vinculado à sua conta.",
+    "stremio.try.offer": {
+        "one": "Experimente {{.N}} filme ou episódio sem assinatura",
+        "many": "Experimente {{.N}} filmes ou episódios sem assinatura",
+        "other": "Experimente {{.N}} filmes ou episódios sem assinatura"
+    },
+    "stremio.try.offer.words": "um, dois, três, quatro, cinco",
+    "stremio.try.any": {
+        "one": "Todos os filmes e episódios — {{.Count}} dia grátis",
+        "many": "Todos os filmes e episódios — {{.Count}} dias grátis",
+        "other": "Todos os filmes e episódios — {{.Count}} dias grátis"
+    },
+    "stremio.try.continue": {
+        "one": "Continuar assistindo — {{.Count}} dia grátis",
+        "many": "Continuar assistindo — {{.Count}} dias grátis",
+        "other": "Continuar assistindo — {{.Count}} dias grátis"
+    },
+    "stremio.try.anyPrice": "Todos os filmes e episódios — ${{.Amount}} por mês",
+    "stremio.try.price": "Continuar assistindo — ${{.Amount}} por mês",
     "embed.off.title": "A reprodução incorporada não está disponível",
     "embed.off.text": "Os donos de sites podem servir este player a partir do seu próprio {{.Link}}.",
     "embed.off.link": "servidor Webtor",
@@ -2943,10 +2974,6 @@
     "nextStep.where.device": "No celular ou em outro computador",
     "nextStep.where.here": "Aqui, mas depois",
     "nextStep.where.own": "No meu próprio player",
-    "nextStep.where.tvTitle": "Na TV não precisa baixar",
-    "nextStep.where.tvText": "Adicione o addon do Webtor ao Stremio e assista à sua biblioteca na TV.",
-    "nextStep.where.tvPaid": "Requer um plano pago.",
-    "nextStep.where.tvCta": "Como configurar",
     "nextStep.where.bye": "Entendido, aproveite!",
     "nextStep.videoEnd.text": "Fica na sua biblioteca: fácil de encontrar e assistir de novo.",
     "nextStep.videoEnd.replay": "Assistir de novo"

@@ -17,7 +17,7 @@
         </a>
         <div class="min-w-0 flex-1">
             <div class="text-base font-semibold mb-1">{{ t .Ctx.Lang "tool.stremioCta.title" }}</div>
-            <div class="text-[0.92rem] text-w-sub leading-relaxed">{{ t .Ctx.Lang "tool.stremioCta.text" }}</div>
+            <div class="text-[0.92rem] text-w-sub leading-relaxed">{{ t .Ctx.Lang "tool.stremioCta.text" }}{{ with stremioTitle .Ctx.User .Ctx.Claims .Ctx.Arm }}{{ if .Left }}<div class="mt-1">{{ tnw $.Ctx.Lang "stremio.try.offer" .Left }}</div>{{ end }}{{ end }}</div>
         </div>
     </div>
 </div>

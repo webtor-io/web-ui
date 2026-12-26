@@ -395,7 +395,7 @@ func TestPrivatePosterGoesToItsViewer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := models.LinkMovieToMetadata(ctx, db, m.MovieID, mdID); err != nil {
+		if err := models.LinkMovieToMetadata(ctx, db, m, mdID); err != nil {
 			t.Fatal(err)
 		}
 		f := startRestAPI(t, true)

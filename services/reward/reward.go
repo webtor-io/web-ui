@@ -47,7 +47,7 @@ const (
 )
 
 // Kinds are the kinds this build offers. A kind joins with its surface.
-var Kinds = []Kind{KindVault, KindFilm}
+var Kinds = []Kind{KindVault, KindFilm, KindStremio}
 
 // State is what a reward of a kind is for an account now, on a Ref.
 type State string
@@ -70,11 +70,11 @@ func (f Ref) has(r *models.Reward) bool {
 	return f != Ref{} && f == Ref{deref(r.ResourceID), deref(r.ContentID)}
 }
 
-func deref(p *string) string {
-	if p == nil {
-		return ""
+func deref[T any](p *T) (v T) {
+	if p != nil {
+		v = *p
 	}
-	return *p
+	return v
 }
 
 // Status is an account's reward of a kind on a Ref.
@@ -87,6 +87,13 @@ type Status struct {
 	MaxGB     int            // the largest torrent; 0: none set, and the Vault then offers nothing
 	Rate      uint64         // Mbit/s, as Days; 0: none set, and a film is then not offered
 	Reward    *models.Reward // the account's own on this Ref; nil otherwise
+
+	latest *models.Reward // the account's own of the kind, on any Ref; for Title
+}
+
+// keep makes r what the status is about, on the terms it was started on.
+func (st *Status) keep(r *models.Reward) {
+	st.Reward, st.State, st.Days, st.Rate = r, StateOf(r, time.Now()), r.Days, deref(r.Rate)
 }
 
 // ErrUnavailable: the account cannot start this reward (now, or any more).
@@ -210,12 +217,12 @@ func (s *Service) status(ctx context.Context, db pg.DBI, u *auth.User, d *claims
 		}
 		st.Used = len(rs)
 		// One of another account with this address counts and is not shown.
-		if i := slices.IndexFunc(rs, func(r models.Reward) bool { return r.UserID == u.ID && ref.has(&r) }); i >= 0 {
-			r := &rs[i]
-			st.Reward, st.State, st.Days, st.Rate = r, StateOf(r, time.Now()), r.Days, 0
-			if r.Rate != nil {
-				st.Rate = *r.Rate
-			}
+		own := slices.DeleteFunc(rs, func(r models.Reward) bool { return r.UserID != u.ID })
+		if len(own) > 0 {
+			st.latest = &own[len(own)-1]
+		}
+		if i := slices.IndexFunc(own, func(r models.Reward) bool { return ref.has(&r) }); i >= 0 {
+			st.keep(&own[i])
 			return st, nil
 		}
 	}

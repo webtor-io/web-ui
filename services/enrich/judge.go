@@ -52,8 +52,8 @@ type foundLink struct {
 	path string // the row's file, a series' first episode
 	md   *models.VideoMetadata
 	sure bool // trustSure
-	// write links the row. A row replaced or purged since it was read is
-	// gone by its id, and then nothing is linked.
+	// write links the row. If it was replaced or purged since it was read,
+	// nothing is linked.
 	write func(ctx context.Context) error
 }
 

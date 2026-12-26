@@ -7,7 +7,7 @@ a time. What is tried is the kind:
 |---|---|---|---|
 | 1 | `vault`: a torrent kept in the Vault | the torrent | yes |
 | 2 | `film`: a file played | the torrent and the file | yes |
-| 3 | `stremio`: a title played in Stremio | the title | no |
+| 3 | `stremio`: a movie or an episode played in Stremio | the title, `content_id` alone | yes |
 
 The tables store the number: `reward.kind` here (`models.RewardKind`, the dictionary)
 and `tier_trial.kind`, where the terms are kept. Both follow the enum `TrialKind` of
@@ -16,8 +16,9 @@ reused. Logs, events and the data export say the name (`RewardKind.String`).
 
 `reward.Kinds` lists the kinds this build offers. How many tries, of how many days
 and how large are the terms of the account's tier ("The terms"). `services/reward`
-holds the gate, what an account's reward is now, and the start; the SQL is in
-`models/reward.go` and, for what the Vault needs, `models/reward_vault.go`.
+holds the gate, what an account's reward is now, and the start, and for a title in
+Stremio the choice of it (`title.go`); the SQL is in `models/reward.go` and, for what
+the Vault needs, `models/reward_vault.go`.
 
 ## The table
 
@@ -49,6 +50,9 @@ A torrent that is banned or in the stoplist spends the reward used on it:
 `PurgeResourceByID` clears `resource_id` and `content_id` and ends the reward, the
 row stays. Whoever reads them has to expect `NULL`.
 
+A `stremio` reward has no `resource_id`: a title is played from any torrent. So a ban
+does not touch it, and the banned torrent alone is refused.
+
 `email_norm` is `reward.NormEmail`: trimmed, lowercased, without the `+tag` (when
 something stands before it); for `gmail.com` and `googlemail.com` the dots go too,
 and the domain becomes `gmail.com`. Other domains keep their dots. It is only the
@@ -70,12 +74,13 @@ free, from `Claims.trials` of claims-provider:
 | `resources` | `Resources` | how many tries |
 | `days` | `Days` | the length of each |
 | `max_gb` | `MaxGB` | the largest torrent; none set is 0, and the Vault then offers nothing |
-| `rate` | `Rate` | Mbit/s; none set is 0: the kind does not change the speed, and a film then offers nothing |
+| `rate` | `Rate` | Mbit/s; none set is 0: the kind does not change the speed, and a film then offers nothing; a title in Stremio plays at the tier's own |
 
 A guest's claims have them too. `nil` means the kind is not offered: the tier has no
 terms for it, or the provider is absent, older than the field or could not read it.
 
-A text takes its numbers from `Status`: the tries with `tn` on `Resources`, the days
+A text takes its numbers from `Status`: the tries with `tn` on `Resources`, of a title in
+Stremio in words, with `tnw` (`stremio.try.offer`, `docs/i18n.md`), the days
 from `vault.reward.days` or a plural key like it, the size from `MaxGB`, the speed
 from `Rate`. With `MaxGB` or `Rate` at 0 the phrase that names it is not shown.
 
@@ -155,6 +160,48 @@ lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
 `no-peers`, `grace`); `SurfaceOf` turns any other client-supplied value into `other`.
+
+## A title in Stremio
+
+One movie or one episode of a series, known by the id Stremio asks for its streams
+with: `tt…`, or `tt…:season:episode`. The same title under another catalogue's id is
+another title. It is chosen by a press of play in Stremio, and may be changed within
+`TitleChange`, half an hour from the first press; the days do not start again. Which
+request is such a press, and what it answers: `docs/stremio.md`, "The trial title". The
+next-steps arm is not asked: a player has none.
+
+`Title(ctx, user, claims, contentID)` is `Status` and the `Change` beside it: the
+account's latest try, set when none is left for this title, that one still runs and is
+younger than `TitleChange`. `Days` and `Rate` are then that try's.
+
+| `Title` | A press of play |
+|---|---|
+| `active` | plays (`Plays`) |
+| `available` | plays, and spends a try |
+| `used` with `Change` | plays, and moves the latest try here |
+| `used`, `none` | does not |
+
+A title whose own try is over is never moved to. With `contentID` `""` it answers for no
+title in particular: `available` while a try is left, for that is what a press on another
+title spends; then the account's latest try while it runs, whatever closes the offers;
+else what `Status` says of the zero `Ref`. So where the terms give more than one title,
+the site shows the end date of the last one alone.
+
+`ChooseTitle` is that press: `started`, `changed`, or `open` when the title is the
+account's already, or `ErrUnavailable`. A try that is left is spent before the latest one
+moves. It reads the title again after a refused `Start`: a player asks more than once for
+one press, and what the other request has written is `open`, not a refusal. Of two titles
+pressed at once the last to write stays, on one row (`models.MoveReward`). `nx_bucket`
+stays `NULL`: a player keeps no session, so the bucket of its request is a random one.
+
+Who asks `Title` besides the press:
+
+| Where | About | What for |
+|---|---|---|
+| the addon's list of streams | the title of the list | the label `[WT trial]` while it `Plays` (`docs/stremio.md`, "Stream pipeline") |
+| the addon's manifest | none in particular | the sentence with the offer, by `Resources` (`docs/stremio.md`, "Manifest text") |
+| `Helper.StremioTitle` (`stremioTitle` in the templates), treatment only | none in particular | the panel in the profile, and one line on the pages about the addon while `Left` is more than 0 (`docs/stremio.md`, "The panel in the profile"). `nil` when there is nothing to say and, with a Warn, when the read failed |
+| the checklist, treatment only | none in particular | the Stremio row, open while `Left` is more than 0 (`docs/onboarding.md`) |
 
 ## The Vault reward
 

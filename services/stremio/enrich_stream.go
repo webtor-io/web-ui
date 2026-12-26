@@ -17,6 +17,7 @@ import (
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/link_resolver/common"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/reward"
 )
 
 // EnrichStream wraps another StreamsService to enrich streams with URLs.
@@ -44,6 +45,7 @@ type EnrichStream struct {
 	domain       string
 	token        string
 	secret       string
+	title        *reward.Title // where the account stands with the title; nil: nothing to try
 }
 
 // NewEnrichStream creates a new EnrichStream service
@@ -178,19 +180,23 @@ func (s *EnrichStream) enrichStream(ctx context.Context, stream *StreamItem, con
 	// index would answer for a file we have not picked, but the result
 	// still has to be non-nil, because a nil one means "no backend serves
 	// this" and shows the stream as P2P.
+	//
+	// A title that plays on a trial needs no plan, if a press can tell which
+	// it is. An account on a plan has none.
+	trial := s.title.Plays() && namesTitle(contentID)
 	var (
 		availability *common.CheckAvailabilityResult
 		err          error
 	)
 	if stream.FileIdxUnknown {
-		availability, err = s.linkResolver.CheckTorrentAvailability(ctx, s.cla, stream.InfoHash, true)
+		availability, err = s.linkResolver.CheckTorrentAvailability(ctx, s.cla, stream.InfoHash, !trial)
 	} else {
-		availability, err = s.linkResolver.CheckAvailability(ctx, s.u.ID, s.cla, stream.InfoHash, stream.FileIdx, true)
+		availability, err = s.linkResolver.CheckAvailability(ctx, s.u.ID, s.cla, stream.InfoHash, stream.FileIdx, !trial)
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to check availability")
 	}
-	stream.Name = s.updateStreamName(stream.Name, availability)
+	stream.Name = s.updateStreamName(stream.Name, availability, trial)
 	// Mark the user's own library entries with a ⭐ so they're unmistakable
 	// next to addon results. Library streams are the ones carrying the
 	// webtorio| bingeGroup; addon P2P streams reach this path too (they also
@@ -206,10 +212,19 @@ func (s *EnrichStream) enrichStream(ctx context.Context, stream *StreamItem, con
 	return stream, nil
 }
 
+// maxContentID is the longest title id a resolve token carries, in bytes.
+const maxContentID = 128
+
+// namesTitle: a resolve token carries this title id. One too long to be a
+// title's is left out.
+func namesTitle(contentID string) bool {
+	return contentID != "" && len(contentID) <= maxContentID
+}
+
 // generateRedirectURL builds the /stremio/resolve URL. The JWT carries
 // only the minimum needed to identify the file at click time: the
-// torrent's infohash and the file index inside it. /resolve resolves the
-// idx to a full path against rest-api lazily.
+// torrent's infohash, the file index inside it and the title it was listed
+// for. /resolve resolves the idx to a full path against rest-api lazily.
 func (s *EnrichStream) generateRedirectURL(stream *StreamItem, contentID string) string {
 	// Stremio persists the selected stream (URL included) across app
 	// sessions and probes it on resume and before binge-playing the next
@@ -235,6 +250,11 @@ func (s *EnrichStream) generateRedirectURL(stream *StreamItem, contentID string)
 		clms["s"] = season
 		clms["e"] = episode
 	}
+	// The title the stream was listed for: a trial is of a title, whatever
+	// torrent it plays from.
+	if namesTitle(contentID) {
+		clms["cid"] = contentID
+	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, clms)
 	tokenString, _ := token.SignedString([]byte(s.secret))
 	return fmt.Sprintf("%s/%s/%s/stremio/resolve/%s", s.domain, sv.AccessTokenParamName, s.token, tokenString)
@@ -250,7 +270,10 @@ func episodeFromContentID(contentID string) (int, int, bool) {
 	return *season, *episode, true
 }
 
-func (s *EnrichStream) updateStreamName(name string, availability *common.CheckAvailabilityResult) string {
+// updateStreamName puts what plays the stream on a line of its own. It is read
+// on a TV, in a narrow column: short, and in English whatever the language, as
+// every label here. "WT trial" is Webtor for this one title.
+func (s *EnrichStream) updateStreamName(name string, availability *common.CheckAvailabilityResult, trial bool) string {
 	var prefix string
 	if availability != nil {
 		if availability.Cached {
@@ -258,6 +281,9 @@ func (s *EnrichStream) updateStreamName(name string, availability *common.CheckA
 		}
 		if pn, ok := servicesNames[availability.ServiceType]; ok {
 			prefix += pn
+		}
+		if trial && availability.ServiceType == models.StreamingBackendTypeWebtor {
+			prefix += " trial"
 		}
 	} else {
 		prefix = "P2P"

@@ -240,6 +240,7 @@ func serve(c *cli.Context) error {
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
+		WithHelper(reward.NewHelper(rewards)).
 		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
@@ -489,6 +490,10 @@ func serve(c *cli.Context) error {
 	// navbar shows a progress counter on every page — and after auth, claims
 	// and the user settings, which the resolver reads.
 	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers)
+	onboardingSvc.SetTries(func(ctx context.Context, u *auth.User, d *claims.Data) (int, error) {
+		t, err := rewards.Title(ctx, u, d, "")
+		return t.Left(), err
+	})
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 
 	// Mounted here for the same reason the onboarding middleware above is:
@@ -717,8 +722,9 @@ func serve(c *cli.Context) error {
 	linkResolver := lr.New(cl, pg, sapi, cacheIndex)
 
 	// Setting Stremio (offers: a free viewer's click on a stream only Webtor
-	// can serve plays the paywall clip when a plan with a trial is on sale)
-	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers)
+	// can serve plays the paywall clip when a plan with a trial is on sale;
+	// rewards: unless it is of a title the account tries)
+	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers, rewards, i18nSvc)
 	if err != nil {
 		return err
 	}

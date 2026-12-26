@@ -114,3 +114,50 @@ func TestRewardGoesWithTheAccount(t *testing.T) {
 		t.Errorf("rewards after the account: %+v, %v", got, err)
 	}
 }
+
+// A reward moves to another content while it is young, with nothing else about
+// it changed; one that is older, or gone, does not.
+func TestMoveReward(t *testing.T) {
+	db := startTestPostgres(t)
+	ctx := context.Background()
+	a := createTestUser(t, db, "a@example.com")
+	title, rate, ends := "tt1", uint64(50), time.Now().Add(72*time.Hour)
+	r := &Reward{UserID: a, Kind: RewardStremio, ContentID: &title, EmailNorm: "a@example.com", Days: 3, Rate: &rate, StartedAt: time.Now().Add(-10 * time.Minute), EndsAt: &ends}
+	other := &Reward{UserID: a, Kind: RewardStremio, ContentID: &title, EmailNorm: "a@example.com", Days: 3, StartedAt: time.Now().Add(-time.Hour)}
+	for _, r := range []*Reward{r, other} {
+		if err := CreateReward(ctx, db, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := func() (young, old Reward) {
+		t.Helper()
+		rs, err := GetUserRewards(ctx, db, a)
+		if err != nil || len(rs) != 2 {
+			t.Fatalf("%+v, %v; want two", rs, err)
+		}
+		return rs[1], rs[0]
+	}
+	before, old := rows()
+	for _, c := range []struct {
+		name  string
+		id    uuid.UUID
+		since time.Duration
+		moved bool
+	}{
+		{"too old", r.RewardID, 5 * time.Minute, false},
+		{"gone", uuid.NewV4(), 30 * time.Minute, false},
+		{"young", r.RewardID, 30 * time.Minute, true},
+	} {
+		moved, err := MoveReward(ctx, db, c.id, "tt2", time.Now().Add(-c.since))
+		if err != nil || moved != c.moved {
+			t.Errorf("%s: %v, %v; want %v", c.name, moved, err, c.moved)
+		}
+		want := before
+		if c.moved {
+			want.ContentID = new("tt2")
+		}
+		if got, gotOld := rows(); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(gotOld, old) {
+			t.Errorf("%s: %+v and %+v, want %+v and %+v", c.name, got, gotOld, want, old)
+		}
+	}
+}

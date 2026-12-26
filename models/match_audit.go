@@ -5,17 +5,19 @@ import (
 	"fmt"
 
 	"github.com/go-pg/pg/v10"
+	"github.com/go-pg/pg/v10/types"
 	"github.com/satori/go.uuid"
 )
 
 // MetadataMatchRow is one stored (parsed title → matched result title)
 // link, projected for the fuzzy-match cleanup audit. ID is the movie_id
-// or series_id; ResultTitle is the matched movie_metadata/series_metadata
+// or series_id, MetadataID the metadata row it links to; ResultTitle is the matched movie_metadata/series_metadata
 // title, OriginalTitle its original-language title from tmdb.info ("" when
 // tmdb.info has no row for the video id). The cleanup command evaluates
 // each row against the enrichment guards and detaches the false positives.
 type MetadataMatchRow struct {
 	ID            uuid.UUID `pg:"id"`
+	MetadataID    uuid.UUID `pg:"metadata_id"`
 	ResourceID    string    `pg:"resource_id"`
 	QueryTitle    string    `pg:"query_title"`
 	QueryYear     *int16    `pg:"query_year"`
@@ -52,6 +54,7 @@ func ListMovieMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchRo
 	var rows []MetadataMatchRow
 	err := db.ModelContext(ctx, (*Movie)(nil)).
 		ColumnExpr("movie.movie_id AS id").
+		ColumnExpr("movie.movie_metadata_id AS metadata_id").
 		ColumnExpr("movie.resource_id AS resource_id").
 		ColumnExpr("movie.title AS query_title").
 		ColumnExpr("movie.year AS query_year").
@@ -74,6 +77,7 @@ func ListSeriesMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchR
 	var rows []MetadataMatchRow
 	err := db.ModelContext(ctx, (*Series)(nil)).
 		ColumnExpr("series.series_id AS id").
+		ColumnExpr("series.series_metadata_id AS metadata_id").
 		ColumnExpr("series.resource_id AS resource_id").
 		ColumnExpr("series.title AS query_title").
 		ColumnExpr("series.year AS query_year").
@@ -89,19 +93,30 @@ func ListSeriesMetadataMatches(ctx context.Context, db *pg.DB) ([]MetadataMatchR
 	return rows, nil
 }
 
-// DetachMovieMetadata nulls movie_metadata_id for the given movie ids,
-// un-enriching those resources (poster falls back to thumbnail). The
+// matchedLinks lists the rows' links for (row id, metadata id) IN (?).
+func matchedLinks(rows []MetadataMatchRow) types.ValueAppender {
+	links := make([]interface{}, len(rows))
+	for i, r := range rows {
+		links[i] = []uuid.UUID{r.ID, r.MetadataID}
+	}
+	return pg.InMulti(links...)
+}
+
+// DetachMovieMetadata nulls movie_metadata_id of the given movie rows,
+// un-enriching those resources (poster falls back to thumbnail). A row
+// enriched again since it was listed keeps its movie_id, so only the link
+// that was judged goes, not another one written meanwhile. The
 // shared movie_metadata rows are left intact — they are keyed by
 // video_id and may still back a legitimate match elsewhere. Returns the
 // number of rows updated.
-func DetachMovieMetadata(ctx context.Context, db *pg.DB, ids []uuid.UUID) (int, error) {
-	if len(ids) == 0 {
+func DetachMovieMetadata(ctx context.Context, db *pg.DB, rows []MetadataMatchRow) (int, error) {
+	if len(rows) == 0 {
 		return 0, nil
 	}
 	res, err := db.ModelContext(ctx, (*Movie)(nil)).
 		Set("movie_metadata_id = NULL").
 		Set("updated_at = now()").
-		Where("movie_id IN (?)", pg.In(ids)).
+		Where("(movie_id, movie_metadata_id) IN (?)", matchedLinks(rows)).
 		Update()
 	if err != nil {
 		return 0, err
@@ -109,16 +124,16 @@ func DetachMovieMetadata(ctx context.Context, db *pg.DB, ids []uuid.UUID) (int, 
 	return res.RowsAffected(), nil
 }
 
-// DetachSeriesMetadata nulls series_metadata_id for the given series ids.
+// DetachSeriesMetadata nulls series_metadata_id of the given series rows.
 // See DetachMovieMetadata.
-func DetachSeriesMetadata(ctx context.Context, db *pg.DB, ids []uuid.UUID) (int, error) {
-	if len(ids) == 0 {
+func DetachSeriesMetadata(ctx context.Context, db *pg.DB, rows []MetadataMatchRow) (int, error) {
+	if len(rows) == 0 {
 		return 0, nil
 	}
 	res, err := db.ModelContext(ctx, (*Series)(nil)).
 		Set("series_metadata_id = NULL").
 		Set("updated_at = now()").
-		Where("series_id IN (?)", pg.In(ids)).
+		Where("(series_id, series_metadata_id) IN (?)", matchedLinks(rows)).
 		Update()
 	if err != nil {
 		return 0, err

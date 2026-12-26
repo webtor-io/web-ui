@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/go-pg/pg/v10"
 	"github.com/webtor-io/web-ui/models/pgtest"
 )
 
@@ -57,6 +58,50 @@ func TestListMetadataMatchesOriginalTitle(t *testing.T) {
 	for title, o := range want {
 		if got[title] != o {
 			t.Errorf("%q: original title %q, want %q", title, got[title], o)
+		}
+	}
+}
+
+// The scan takes minutes, and a row enriched again meanwhile keeps its id: the
+// link it got then was never judged and stays.
+func TestDetachOnlyTheJudgedLink(t *testing.T) {
+	db := pgtest.Start(t)
+	ctx := context.Background()
+	for _, q := range []string{
+		`INSERT INTO media_info (resource_id, status) VALUES ('0e9000803', 0)`,
+		`INSERT INTO movie_metadata (video_id, title) VALUES ('tt9000803', 'Wrong'), ('tt9000804', 'Right')`,
+		`INSERT INTO series_metadata (video_id, title) VALUES ('tt9000803', 'Wrong'), ('tt9000804', 'Right')`,
+		`INSERT INTO movie (resource_id, title, movie_metadata_id)
+			SELECT '0e9000803', t, movie_metadata_id FROM movie_metadata, unnest(ARRAY['Stays', 'Changes']) AS t WHERE video_id = 'tt9000803'`,
+		`INSERT INTO series (resource_id, title, series_metadata_id)
+			SELECT '0e9000803', t, series_metadata_id FROM series_metadata, unnest(ARRAY['Stays', 'Changes']) AS t WHERE video_id = 'tt9000803'`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		table  string
+		list   func(context.Context, *pg.DB) ([]MetadataMatchRow, error)
+		detach func(context.Context, *pg.DB, []MetadataMatchRow) (int, error)
+	}{
+		{"movie", ListMovieMetadataMatches, DetachMovieMetadata},
+		{"series", ListSeriesMetadataMatches, DetachSeriesMetadata},
+	} {
+		judged, err := c.list(ctx, db)
+		if err != nil || len(judged) != 2 {
+			t.Fatalf("%s: %d matches, %v; want 2", c.table, len(judged), err)
+		}
+		relink := `UPDATE ` + c.table + ` SET ` + c.table + `_metadata_id =
+			(SELECT ` + c.table + `_metadata_id FROM ` + c.table + `_metadata WHERE video_id = 'tt9000804') WHERE title = 'Changes'`
+		if _, err := db.Exec(relink); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := c.detach(ctx, db, judged); err != nil || n != 1 {
+			t.Errorf("%s: %d detached, %v; want 1", c.table, n, err)
+		}
+		if left, err := c.list(ctx, db); err != nil || len(left) != 1 || left[0].QueryTitle != "Changes" {
+			t.Errorf("%s: %+v left, %v; want the new link of Changes", c.table, left, err)
 		}
 	}
 }

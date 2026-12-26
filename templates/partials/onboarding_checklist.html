@@ -1,6 +1,6 @@
 {{ define "onboarding_checklist" }}
 {{/* Activation checklist; the two paid-tier steps render locked for free
-     users. The service returns nil once every step the user can act on is done.
+     users, the Stremio one unless they have a title to try there. The service returns nil once every step the user can act on is done.
      The control arm sees it in the first two weeks of an account only and has
      no way to hide it. In treatment there is no such window: the card and the
      modal carry a "Hide" form to POST /onboarding/visibility, which the toggle
@@ -113,7 +113,7 @@
                     {{/* text-w-sub, not text-w-muted: at 12px the latter measures
                          ~3.6:1 on the card and ~3.3:1 in the modal, under AA — and
                          this is the copy telling the user what to do. */}}
-                    <div class="text-xs text-w-sub leading-relaxed mt-1">{{ t $.Ctx.Lang .DescKey }}</div>
+                    <div class="text-xs text-w-sub leading-relaxed mt-1">{{ if .DescCount }}{{ tnw $.Ctx.Lang .DescKey .DescCount }}{{ else }}{{ t $.Ctx.Lang .DescKey }}{{ end }}</div>
                     {{ if .Path }}
                     {{ if .Locked }}
                     {{/* A button, not a text link: the same shape the Vault upsell uses

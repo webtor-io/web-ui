@@ -222,9 +222,10 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The public templates call trialURL for every surface but the five
+	// The public templates call trialURL for every surface but the six
 	// without a literal call: onboarding (a path set in Go,
-	// services/onboarding), the status bar (a link built in Go and carried
+	// services/onboarding), the profile's Stremio panel (the same, by
+	// offer.StremioCTA), the status bar (a link built in Go and carried
 	// over the status SSE, services/statusview), the promo banner, whose
 	// template the deployment provides, and the two letters, pass-ending and
 	// reward-ending (the site's domain and offer.TrialPath,
@@ -233,7 +234,7 @@ func TestTrialTargetsTakeTheirLinkFromTrialURL(t *testing.T) {
 	// grace answer.
 	for _, f := range offer.TrialFroms {
 		if f == offer.FromOnboarding || f == offer.FromStatusBar || f == offer.FromPromoBanner || f == offer.FromPassEndingEmail ||
-			f == offer.FromRewardEndEmail {
+			f == offer.FromRewardEndEmail || f == offer.FromStremioProfile {
 			continue
 		}
 		if !used[f] {

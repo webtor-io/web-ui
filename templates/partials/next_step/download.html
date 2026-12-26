@@ -41,14 +41,21 @@
         </div>
     </div>
     {{- /* What "later" leads to: where the video will be watched. Two answers
-         lead to the save step below, "On a TV" to Stremio, unless it is set up. */}}
+         lead to the save step below. "On a TV" is a link to connecting the
+         Stremio addon, and leads to the save only where a plan and the addon
+         are there already. No data-async-target on it: lib/umami.js holds a
+         plain link until the event is sent. */}}
     <div data-step="where" data-umami-impression="next-step-shown" data-umami-impression-step="where" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-where-dismissed" hidden>
         <div class="offer-card-in">
             {{ template "icons" "tv" }}
             <h2>{{ t $.Lang "nextStep.where.title" }}</h2>
             <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col">
                 {{- range $answer := .Answers }}
+                {{- if and (eq $answer "tv") (or (not ($.Claims | isPaid)) ($.Data.NextDownload.Has "stremio")) }}
+                <a class="btn btn-ghost border border-w-line" href="{{ langPath $.Lang "/stremio/configure" }}" data-umami-event="next-step-click" data-umami-event-step="where" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="tv">{{ t $.Lang "nextStep.where.tv" }}</a>
+                {{- else }}
                 <button type="button" class="btn btn-ghost border border-w-line" data-next-step-answer="{{ $answer }}" data-umami-event="next-step-click" data-umami-event-step="where" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="{{ $answer }}">{{ t $.Lang (print "nextStep.where." $answer) }}</button>
+                {{- end }}
                 {{- end }}
             </div>
         </div>
@@ -56,19 +63,6 @@
             <button type="button" class="btn btn-ghost text-w-sub" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="where" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "resource.close" }}</button>
         </div>
     </div>
-    {{- if or (not ($.Claims | isPaid)) ($.Data.NextDownload.Has "stremio") }}
-    <div data-step="tv" data-umami-impression="next-step-shown" data-umami-impression-step="tv" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-tv-dismissed" hidden>
-        <div class="offer-card-in">
-            {{ template "icons" "tv" }}
-            <h2>{{ t $.Lang "nextStep.where.tvTitle" }}</h2>
-            <p class="offer-card-text">{{ t $.Lang "nextStep.where.tvText" }}{{ if not ($.Claims | isPaid) }} {{ t $.Lang "nextStep.where.tvPaid" }}{{ end }}</p>
-            <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ if $.User | hasAuth }}{{ langPath $.Lang "/profile" }}#stremio{{ else }}{{ langPath $.Lang "/webtor-stremio-addon" }}{{ end }}" data-umami-event="next-step-click" data-umami-event-step="tv" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="open">{{ t $.Lang "nextStep.where.tvCta" }}</a></div>
-        </div>
-        <div class="offer-card-foot">
-            <button type="button" class="btn btn-ghost text-w-sub" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="tv" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.download.notNow" }}</button>
-        </div>
-    </div>
-    {{- end }}
     {{- /* The answer that needs nothing from us: it goes by itself. */}}
     <div data-step="bye" data-dismiss-key="next-step-download-bye-dismissed" hidden>
         <div class="offer-card-in">

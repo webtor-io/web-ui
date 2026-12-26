@@ -208,24 +208,25 @@ and with which step, the card would have had its chance. The events are in
 `docs/analytics.md`, "Next steps".
 
 **Later.** The way out of the watch step is "I'll watch it later", and it leads to
-a question in the same card, `where`: where will you watch it. Each answer is a
-button (`WatchOffer.Answers`, texts `nextStep.where.<answer>`), and
-`lib/nextStep.js` picks what comes after it:
+a question in the same card, `where`: where will you watch it. The answers are
+`WatchOffer.Answers`, their texts `nextStep.where.<answer>`. `tv` is a link that
+leaves the page, unless there is nothing to connect; the others are buttons that
+look the same, and `lib/nextStep.js` picks what comes after them:
 
 | answer | then |
 |---|---|
-| `tv` | `tv`: a TV needs no download, the Webtor addon in Stremio shows the library there. For a paying member who has set it up there is no such step, and the save comes instead |
+| `tv` | `/stremio/configure`: the Stremio block of the profile, a guest by way of the sign-in (`docs/stremio.md`). For a paying member who has connected the addon it is a button that does what `device` does: what is saved is on the TV already |
 | `device`, `here` | the main step, where it is a save that still holds and was not closed for good before |
 | `own` | `bye`: a last word, and the card goes by itself after 4 s |
 
 Where there is nothing to offer after an answer, it is `bye` too. "Close" ends
 the question. Since "later" is for good, like any "Not now", the question comes
 once in a browser, unless storage is blocked. The quiet links are out of sight
-on these steps, and the focus goes to the first button of the step that follows a
-press. `tv` leads a member to `/profile#stremio` and a visitor without an account
-to the addon's page; that it takes a paid plan is said to whoever has none. It
-does not promise the page's torrent on the TV: Stremio shows what the library
-could match.
+on these steps, and the focus goes to the first link or button of the step that
+follows a press. The link of `tv` has no `data-async-target`: `lib/umami.js` holds a
+plain link until its click is sent, a second at most. Its address is one for
+everybody, since a fragment does not outlive a sign-in, and what the addon plays
+without a plan is said where it leads.
 
 ## At the end of a video
 

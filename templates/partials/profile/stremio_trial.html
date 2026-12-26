@@ -1,0 +1,39 @@
+{{/* What the Stremio block says of a title to try without a subscription
+     (reward.Title, of none in particular): how many may be chosen, until when
+     the chosen one is open, or that the try is over. In the frame of an offer
+     card (docs/uikit.html §29), kept on a phone too: the block around it has a
+     button of its own. Not a byte for nil, and called on the line of the text
+     before it: the control group's block is what it was.
+
+     The date keeps to one line and breaks inside only where it is wider than the
+     whole title: on the narrowest phones in some languages.
+
+     The plan button (offer.StremioCTA, nothing for nil) is an outline while
+     there is a title to choose or to watch, filled once there is none. */}}
+{{ define "profile/stremio_trial" }}{{ with stremioTitle .Ctx.User .Ctx.Claims .Ctx.Arm }}
+        {{- $l := $.Ctx.Lang }}{{ $state := .State }}{{ $over := eq .State "used" }}
+        <div class="offer-card mb-5">
+            <div class="offer-card-in rounded-xl border border-w-line bg-white/[.02] p-4">
+                {{ template "icons" "watch" }}
+                {{- if .Left }}
+                <h3>{{ tnw $l "stremio.try.offer" .Left }}</h3>
+                <p class="offer-card-text">{{ tn $l "profile.stremio.tryHow" .ChangeMinutes }}</p>
+                {{- else if $over }}
+                <h3>{{ t $l "profile.stremio.tryUsed" }}</h3>
+                <p class="offer-card-text">{{ t $l "profile.stremio.tryUsedHow" }}</p>
+                {{- else }}
+                <h3 class="[&_time]:inline-block [&_time]:whitespace-normal">{{ tpHTML $l "profile.stremio.tryActive" "Date" (localTimeHTML .Reward.EndsAt true) }}</h3>
+                <p class="offer-card-text">{{ tn $l "profile.stremio.tryActiveHow" .ChangeMinutes }}</p>
+                {{- end }}
+                {{- with stremioCTA (hadTrial $.Ctx.Claims) }}
+                <div class="offer-card-foot">
+                    <a class="btn btn-soft-cyan btn-glint{{ if not $over }} btn-line{{ end }} offer-card-plan" href="{{ langPath $l .URL }}" target="_blank" rel="noopener" data-umami-impression="donate-stremio-shown" data-umami-impression-state="{{ $state }}" data-umami-impression-target="{{ .Target }}" data-impression-scope="visit" data-umami-event="donate-stremio" data-umami-event-state="{{ $state }}" data-umami-event-target="{{ .Target }}">
+                        {{- if .TrialDays }}{{ if $over }}{{ tn $l "stremio.try.continue" .TrialDays }}{{ else }}{{ tn $l "stremio.try.any" .TrialDays }}{{ end }}
+                        {{- else if .Amount }}{{ if $over }}{{ tp $l "stremio.try.price" "Amount" .Amount }}{{ else }}{{ tp $l "stremio.try.anyPrice" "Amount" .Amount }}{{ end }}
+                        {{- else }}{{ t $l "onboarding.proCta" }}{{ end -}}
+                    </a>
+                </div>
+                {{- end }}
+            </div>
+        </div>
+{{- end }}{{ end }}

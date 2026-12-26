@@ -277,6 +277,15 @@
     "profile.stremio.noStremio": "还没有 Stremio？前往下载。",
     "profile.stremio.regenerate": "重新生成插件地址",
     "profile.stremio.regenerateWarning": "地址泄露时可使用此功能。旧链接将立即失效，需要在每台设备上重新安装插件。",
+    "profile.stremio.tryHow": {
+        "other": "在 Stremio 中点击播放即确定选择，之后 {{.Count}} 分钟内可以更换。"
+    },
+    "profile.stremio.tryActive": "你选择的电影或剧集可观看至 {{.Date}}",
+    "profile.stremio.tryActiveHow": {
+        "other": "无法播放？换一个资源试试。最初 {{.Count}} 分钟内可以改选其他电影或剧集。"
+    },
+    "profile.stremio.tryUsed": "试用观看机会已用完",
+    "profile.stremio.tryUsedHow": "继续在 Stremio 中观看需要订阅。",
     "profile.webdav.title": "WebDAV",
     "profile.webdav.generate": "生成 WebDAV 地址",
     "profile.webdav.copyUrl": "复制地址",
@@ -2640,6 +2649,18 @@
     "stremio.paywall.trial": "开始免费试用",
     "stremio.paywall.open": "扫描二维码或打开",
     "stremio.paywall.sameAccount": "请在 Patreon 使用与 Webtor 登录相同的邮箱或 Patreon 账号，否则套餐无法关联到你的账号。",
+    "stremio.try.offer": {
+        "other": "无需订阅，即可观看{{.N}}部电影或{{.N}}集剧集"
+    },
+    "stremio.try.offer.words": "一, 两, 三, 四, 五",
+    "stremio.try.any": {
+        "other": "所有电影和剧集 — 免费 {{.Count}} 天"
+    },
+    "stremio.try.continue": {
+        "other": "继续观看 — 免费 {{.Count}} 天"
+    },
+    "stremio.try.anyPrice": "所有电影和剧集 — 每月 ${{.Amount}}",
+    "stremio.try.price": "继续观看 — 每月 ${{.Amount}}",
     "embed.off.title": "嵌入播放不可用",
     "embed.off.text": "网站所有者可使用自己的 {{.Link}} 提供此播放器。",
     "embed.off.link": "Webtor 服务器",
@@ -2865,10 +2886,6 @@
     "nextStep.where.device": "在手机或另一台电脑上",
     "nextStep.where.here": "就在这里，晚点看",
     "nextStep.where.own": "用自己的播放器",
-    "nextStep.where.tvTitle": "在电视上看无需下载",
-    "nextStep.where.tvText": "把 Webtor 插件添加到 Stremio，就能在电视上观看你的媒体库。",
-    "nextStep.where.tvPaid": "需要付费套餐。",
-    "nextStep.where.tvCta": "如何设置",
     "nextStep.where.bye": "好的，祝你观看愉快！",
     "nextStep.videoEnd.text": "它会保留在媒体库中，方便查找和重看。",
     "nextStep.videoEnd.replay": "再看一遍"
