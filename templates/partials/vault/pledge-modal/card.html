@@ -70,6 +70,8 @@
         <p>
             {{- if eq $d.Reason "too-big" }}{{ tp $l "vault.reward.limit" "GB" $d.Reward.MaxGB "Size" $d.Space.Size }} {{ t $l "vault.plan.need" }}
             {{- else if eq $d.Reason "used" }}{{ t $l "vault.plan.needMore" }}
+            {{- /* The trial is still there, only not needed here. Terms without a size take no torrent. */}}
+            {{- else if and $d.Vaulted (not $file) $d.Reward $d.Reward.MaxGB (eq $d.Reward.State "available") }}{{ t $l "vault.plan.cached" }}
             {{- else }}{{ t $l "vault.plan.need" }}{{ end -}}
         </p>
         {{- else }}

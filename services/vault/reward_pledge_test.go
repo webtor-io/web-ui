@@ -36,7 +36,7 @@ func startReward(u *auth.User, hash string) func(*pg.Tx) error {
 			return reward.ErrUnavailable
 		}
 		return models.CreateReward(context.Background(), tx, &models.Reward{
-			UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3})
+			UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, Days: 3})
 	}
 }
 
@@ -414,7 +414,7 @@ func (e *passEnv) secondTry(t *testing.T, u *auth.User, hash string) {
 	}
 	_, err = e.s.CreateRewardPledge(context.Background(), u, r, 20, func(tx *pg.Tx) error {
 		return models.CreateReward(context.Background(), tx, &models.Reward{
-			UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, EmailNorm: u.ID.String(), Days: 3})
+			UserID: u.ID, Kind: reward.KindVault, ResourceID: &hash, Days: 3})
 	})
 	if err != nil {
 		t.Fatalf("CreateRewardPledge: %v", err)

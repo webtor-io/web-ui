@@ -21,8 +21,8 @@ func TestStremioTitleHelper(t *testing.T) {
 	h := NewHelper(newOpen(t, db))
 	const day = 24 * time.Hour
 	fresh, running, spent := addUser(t, db, "fresh@example.com"), addUser(t, db, "running@example.com"), addUser(t, db, "spent@example.com")
-	add(t, db, running, running.Email, chosen("tt1", 10*time.Minute, day))
-	add(t, db, spent, spent.Email, chosen("tt1", 5*day, -time.Hour))
+	add(t, db, running, chosen("tt1", 10*time.Minute, day))
+	add(t, db, spent, chosen("tt1", 5*day, -time.Hour))
 	state := func(u *auth.User, d *claims.Data, arm string) State {
 		if got := h.StremioTitle(u, d, arm); got != nil {
 			return got.State

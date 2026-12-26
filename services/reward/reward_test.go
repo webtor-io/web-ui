@@ -149,10 +149,10 @@ func newOpen(t *testing.T, db *pg.DB) *Service {
 	return newService(t, open, pgtest.CS(t, db), promo(7), true)
 }
 
-// add writes a reward of u's under the address.
-func add(t *testing.T, db *pg.DB, u *auth.User, email string, r models.Reward) {
+// add writes a reward of u's.
+func add(t *testing.T, db *pg.DB, u *auth.User, r models.Reward) {
 	t.Helper()
-	r.UserID, r.EmailNorm = u.ID, NormEmail(email)
+	r.UserID = u.ID
 	if r.Days == 0 {
 		r.Days = 3
 	}
@@ -170,25 +170,6 @@ func start(ctx context.Context, s *Service, db *pg.DB, u *auth.User, d *claims.D
 		return err
 	})
 	return r, err
-}
-
-func TestNormEmail(t *testing.T) {
-	for in, want := range map[string]string{
-		" Foo.Bar+news@Gmail.COM ":       "foobar@gmail.com",
-		"f.o.o@googlemail.com":           "foo@gmail.com",
-		"A.B+c@example.com":              "a.b@example.com",
-		"a.b+c+d@example.com":            "a.b@example.com",
-		"X.Y+z@privaterelay.appleid.com": "x.y@privaterelay.appleid.com",
-		"a.b@gmail.com.example.com":      "a.b@gmail.com.example.com",
-		// Nothing before the tag: not one mailbox for all of them.
-		"+x@example.com": "+x@example.com",
-		"+x@gmail.com":   "+x@gmail.com",
-		"no-at+sign":     "no-at+sign",
-	} {
-		if got := NormEmail(in); got != want {
-			t.Errorf("NormEmail(%q) = %q, want %q", in, got, want)
-		}
-	}
 }
 
 func TestSurfaceOf(t *testing.T) {
@@ -267,7 +248,7 @@ func TestStatus(t *testing.T) {
 		guest   bool
 		claims  *claims.Data
 		own     *models.Reward
-		alias   *models.Reward // taken by another account with the same address
+		alias   *models.Reward // taken by another account of the same mailbox
 		want    want
 	}{
 		{name: "free", want: want{state: StateAvailable}},
@@ -282,7 +263,7 @@ func TestStatus(t *testing.T) {
 		{name: "no Vault", noVault: true, want: none},
 		{name: "no trial", offers: promo(0), want: none},
 		{name: "catalog not loaded", offers: unloaded(7), want: none},
-		{name: "its mailbox took it on another account, here", alias: on(testResource, in(time.Hour)), want: want{state: StateUsed, used: 1}},
+		{name: "another account of its mailbox took it, here", alias: on(testResource, in(time.Hour)), want: want{state: StateAvailable}},
 		{name: "running on another torrent", own: on(otherResource, in(time.Hour)), want: want{state: StateUsed, used: 1}},
 		{name: "pending", own: on(testResource, nil), want: want{state: StatePending, used: 1, reward: true}},
 		{name: "active", own: on(testResource, in(time.Hour)), want: want{state: StateActive, used: 1, reward: true}},
@@ -292,10 +273,10 @@ func TestStatus(t *testing.T) {
 			db := pgtest.Start(t)
 			u, other := addUser(t, db, "a.b+x@googlemail.com"), addUser(t, db, "ab@gmail.com")
 			if c.own != nil {
-				add(t, db, u, u.Email, *c.own)
+				add(t, db, u, *c.own)
 			}
 			if c.alias != nil {
-				add(t, db, other, other.Email, *c.alias)
+				add(t, db, other, *c.alias)
 			}
 			args, offers, d := c.args, c.offers, c.claims
 			if args == nil {
@@ -336,7 +317,7 @@ func TestStatusKeepsTheStartedTerms(t *testing.T) {
 	p := pgtest.CS(t, db)
 	u := addUser(t, db, "a@example.com")
 	id, rate := testResource, uint64(40)
-	add(t, db, u, u.Email, models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: in(time.Hour), Days: 5, Rate: &rate})
+	add(t, db, u, models.Reward{Kind: KindVault, ResourceID: &id, EndsAt: in(time.Hour), Days: 5, Rate: &rate})
 	for name, c := range map[string]struct {
 		args   []string
 		offers *offer.Service
@@ -413,8 +394,7 @@ func TestFilmNeedsARate(t *testing.T) {
 	}
 }
 
-// Tries are counted by the account and its address, whoever took them, a kind
-// apart from another.
+// Tries are counted by the account, a kind apart from another.
 func TestStatusCountsTries(t *testing.T) {
 	db := pgtest.Start(t)
 	s := newOpen(t, db)
@@ -436,15 +416,15 @@ func TestStatusCountsTries(t *testing.T) {
 		{"one", []models.Reward{vault(one)}, nil, StateAvailable, 1},
 		{"one of another kind", []models.Reward{vault(one), film}, nil, StateAvailable, 1},
 		{"two", []models.Reward{vault(one), vault(two)}, nil, StateUsed, 2},
-		{"one and an alias's", []models.Reward{vault(one)}, []models.Reward{vault(two)}, StateUsed, 2},
+		{"one, and one of another account of the mailbox", []models.Reward{vault(one)}, []models.Reward{vault(two)}, StateAvailable, 1},
 	} {
 		name := string(rune('a' + n))
 		u, alias := addUser(t, db, name+"@example.com"), addUser(t, db, name+"+1@example.com")
 		for _, r := range c.own {
-			add(t, db, u, u.Email, r)
+			add(t, db, u, r)
 		}
 		for _, r := range c.alias {
-			add(t, db, alias, alias.Email, r)
+			add(t, db, alias, r)
 		}
 		st, err := s.Status(context.Background(), u, twice, KindVault, here)
 		if err != nil {
@@ -464,9 +444,9 @@ func TestStatusIsAboutThisContent(t *testing.T) {
 	s := newOpen(t, db)
 	u, banned := addUser(t, db, "a@example.com"), addUser(t, db, "b@example.com")
 	id, file, title := testResource, "file", "title"
-	add(t, db, u, u.Email, models.Reward{Kind: KindFilm, ResourceID: &id, ContentID: &file, EndsAt: in(time.Hour)})
-	add(t, db, u, u.Email, models.Reward{Kind: KindStremio, ContentID: &title, EndsAt: in(time.Hour)})
-	add(t, db, banned, banned.Email, models.Reward{Kind: KindFilm, EndsAt: in(-time.Hour)})
+	add(t, db, u, models.Reward{Kind: KindFilm, ResourceID: &id, ContentID: &file, EndsAt: in(time.Hour)})
+	add(t, db, u, models.Reward{Kind: KindStremio, ContentID: &title, EndsAt: in(time.Hour)})
+	add(t, db, banned, models.Reward{Kind: KindFilm, EndsAt: in(-time.Hour)})
 	d := claimstest.Free(terms(KindFilm, 1), terms(KindStremio, 1))
 	for _, c := range []struct {
 		name  string
@@ -581,7 +561,7 @@ func TestStart(t *testing.T) {
 		}
 		got := rs[0]
 		if got.Kind != KindVault || got.ResourceID == nil || *got.ResourceID != testResource || got.ContentID != nil || got.EndsAt != nil ||
-			got.Days != 3 || got.Rate != nil || got.EmailNorm != NormEmail(c.email) || time.Since(got.StartedAt).Abs() > time.Minute {
+			got.Days != 3 || got.Rate != nil || time.Since(got.StartedAt).Abs() > time.Minute {
 			t.Errorf("%s: %+v", c.email, got)
 		}
 		if (got.NxBucket == nil) != (c.want == nil) || c.want != nil && *got.NxBucket != *c.want {
@@ -622,11 +602,6 @@ func TestStartRefuses(t *testing.T) {
 	db := pgtest.Start(t)
 	s := newOpen(t, db)
 	ctx := context.Background()
-	for _, email := range []string{"ab@gmail.com", "a.b+1@example.com"} {
-		if _, err := start(ctx, s, db, addUser(t, db, email), free, KindVault, here); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, c := range []struct {
 		name    string
 		u       *auth.User
@@ -634,8 +609,6 @@ func TestStartRefuses(t *testing.T) {
 		ref     Ref
 		unavail bool
 	}{
-		{"an address that took it", addUser(t, db, "a.b+1@gmail.com"), free, here, true},
-		{"an address that took it, not Gmail", addUser(t, db, "a.b+2@example.com"), free, here, true},
 		{"paid", addUser(t, db, "paid@example.com"), paid, here, true},
 		{"no claims", addUser(t, db, "nil@example.com"), nil, here, true},
 		{"no terms", addUser(t, db, "terms@example.com"), noTerms, here, true},
@@ -688,22 +661,26 @@ func TestStartStaysInTheTransaction(t *testing.T) {
 	}
 }
 
-// Two accounts of one mailbox at once: the second waits for the first, sees its
-// row and is refused, and its transaction goes on.
-func TestStartIsOncePerMailboxUnderARace(t *testing.T) {
+// Two windows of one account at once: the second waits for the first, sees its
+// row and is refused, and its transaction goes on. Another account does not wait,
+// and has a try of its own, on an address of the same mailbox too.
+func TestStartIsOncePerAccountUnderARace(t *testing.T) {
 	db := pgtest.Start(t)
 	s := newOpen(t, db)
-	one, two := addUser(t, db, "a+1@example.com"), addUser(t, db, "a+2@example.com")
+	u, other := addUser(t, db, "a+1@example.com"), addUser(t, db, "a+2@example.com")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	second := make(chan error, 1)
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		if _, err := s.Start(ctx, tx, one, free, KindVault, here); err != nil {
+		if _, err := s.Start(ctx, tx, u, free, KindVault, here); err != nil {
 			return err
+		}
+		if _, err := start(ctx, s, db, other, free, KindVault, here); err != nil {
+			return errors.Wrap(err, "the other account")
 		}
 		go func() {
 			second <- db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-				if _, err := s.Start(ctx, tx, two, free, KindVault, here); !errors.Is(err, ErrUnavailable) {
+				if _, err := s.Start(ctx, tx, u, free, KindVault, here); !errors.Is(err, ErrUnavailable) {
 					return errors.Errorf("the second start: %v, want ErrUnavailable", err)
 				}
 				_, err := tx.Exec(`SELECT 1`)
@@ -724,8 +701,8 @@ func TestStartIsOncePerMailboxUnderARace(t *testing.T) {
 	if err := <-second; err != nil {
 		t.Error(err)
 	}
-	if a, b := rewardsOf(t, db, one), rewardsOf(t, db, two); len(a) != 1 || len(b) != 0 {
-		t.Errorf("rows %+v and %+v, want the first's one", a, b)
+	if a, b := rewardsOf(t, db, u), rewardsOf(t, db, other); len(a) != 1 || len(b) != 1 {
+		t.Errorf("rows %+v and %+v, want one each", a, b)
 	}
 }
 

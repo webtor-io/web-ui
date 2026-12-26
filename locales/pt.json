@@ -759,6 +759,7 @@
     },
     "vault.plan.price": "{{.GB}} GB no Vault — ${{.Amount}} por mês",
     "vault.plan.need": "Para baixar no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
+    "vault.plan.cached": "Este torrent já está em cache e abre na hora. Guarde o download de teste para outro; para manter este salvo, você precisa de uma assinatura.",
     "vault.plan.needMore": "Para baixar mais torrents no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
     "vault.plan.compare": "Comparar planos",
     "vault.plan.lead": "Vamos baixar o torrent e guardá-lo com a gente. Os arquivos vão abrir na hora, mesmo que os seeders sumam.",

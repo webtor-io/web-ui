@@ -49,8 +49,7 @@ type Reward struct {
 	StartedAt  time.Time  `pg:"started_at,default:now()"`
 	EndsAt     *time.Time `pg:"ends_at"` // nil: started, its days do not run yet
 	Days       int        `pg:"days"`
-	Rate       *uint64    `pg:"rate"` // Mbit/s; nil: the kind does not change the speed
-	EmailNorm  string     `pg:"email_norm"`
+	Rate       *uint64    `pg:"rate"`      // Mbit/s; nil: the kind does not change the speed
 	NxBucket   *int       `pg:"nx_bucket"` // nil: the browser had no next-steps bucket
 }
 
@@ -69,15 +68,11 @@ func GetUserRewards(ctx context.Context, db pg.DBI, userID uuid.UUID) ([]Reward,
 	return rs, errors.Wrap(err, "failed to get user rewards")
 }
 
-// GetKindRewards returns the rewards of the kind this account took, and any
-// account with this normalized address: one that is both is there once.
-func GetKindRewards(ctx context.Context, db pg.DBI, userID uuid.UUID, emailNorm string, kind RewardKind) ([]Reward, error) {
+// GetKindRewards returns the rewards of the kind this account took, oldest
+// first.
+func GetKindRewards(ctx context.Context, db pg.DBI, userID uuid.UUID, kind RewardKind) ([]Reward, error) {
 	var rs []Reward
-	err := db.ModelContext(ctx, &rs).
-		Where("kind = ?", kind).
-		Where("user_id = ? OR email_norm = ?", userID, emailNorm).
-		Order("started_at").
-		Select()
+	err := db.ModelContext(ctx, &rs).Where("user_id = ?", userID).Where("kind = ?", kind).Order("started_at").Select()
 	return rs, errors.Wrap(err, "failed to get rewards of a kind")
 }
 

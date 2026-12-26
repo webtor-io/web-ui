@@ -140,6 +140,11 @@ func TestRewardTermsGiveUpOnALock(t *testing.T) {
 	giveUpOnALock(t, 89, "SELECT 1 FROM reward LIMIT 1")
 }
 
+// Migration 90 drops a column of it, and gives up the same way.
+func TestRewardPerAccountGivesUpOnALock(t *testing.T) {
+	giveUpOnALock(t, 90, "SELECT 1 FROM reward LIMIT 1")
+}
+
 // Migration 89 moves the days of the kind onto the rewards started on it, turns
 // the kind into its number and lets an account have more than one. Its down puts
 // the kind back, by name and switched off,
@@ -227,6 +232,50 @@ func TestRewardKeepsItsDays(t *testing.T) {
 	}
 	run("up", "89")
 	want("up again", rows, kept)
+}
+
+// Migration 90 takes the address off the rewards and leaves the rest of the row;
+// the down gives the column back, filled, so that 89 and its own down still work.
+func TestRewardPerAccount(t *testing.T) {
+	db := pgtest.Empty(t)
+	col := migrations.NewCollection()
+	PopulateTorrentSizeBytes(col, nil)
+	PopulateUserTiers(col, nil)
+	if err := col.DiscoverSQLMigrations("."); err != nil {
+		t.Fatal(err)
+	}
+	run := func(a ...string) {
+		t.Helper()
+		if _, _, err := col.Run(db, a...); err != nil {
+			t.Fatalf("%v: %v", a, err)
+		}
+	}
+	row := func(when, q, want string) {
+		t.Helper()
+		var got string
+		if _, err := db.QueryOne(pg.Scan(&got), `SELECT `+q+` FROM reward`); err != nil || got != want {
+			t.Errorf("%s: %q, %v; want %q", when, got, err, want)
+		}
+	}
+	const kept = `kind || ':' || content_id || ':' || days || ':' || rate`
+	run("init")
+	run("up", "89")
+	if _, err := db.Exec(`WITH u AS (INSERT INTO "user" (email) VALUES ('A.b+1@example.com') RETURNING user_id)
+		INSERT INTO reward (user_id, kind, content_id, email_norm, days, rate) SELECT user_id, 3, 'tt1', 'a.b@example.com', 3, 50 FROM u`); err != nil {
+		t.Fatal(err)
+	}
+	run("up", "90")
+	row("up", kept, "3:tt1:3:50")
+	if _, err := db.Exec(`SELECT email_norm FROM reward`); err == nil {
+		t.Error("the address is still there")
+	}
+	run("down")
+	row("down", kept+` || ':' || email_norm`, "3:tt1:3:50:a.b+1@example.com")
+	if _, err := db.Exec(`UPDATE reward SET email_norm = NULL`); err == nil {
+		t.Error("after down, a reward without an address")
+	}
+	run("up", "90")
+	row("up again", kept, "3:tt1:3:50")
 }
 
 // Migration 84 types the stored localized rows from tmdb.info and drops the

@@ -927,6 +927,7 @@
     "@vault.plan.price": "The same button for somebody who already had that trial: the plan's Vault and its price a month in USD, nothing free",
     "@vault.plan.need": "Beside a button that does not work, above the plan button",
     "vault.plan.need": "You need a subscription to fetch torrents to Vault (our cloud storage).",
+    "vault.plan.cached": "This torrent is already cached and opens right away. Save the trial download for another one; to keep this one, you need a subscription.",
     "@vault.plan.needMore": "The same for somebody whose trial was already taken: another torrent needs a subscription",
     "vault.plan.needMore": "You need a subscription to fetch more torrents to Vault (our cloud storage).",
     "vault.plan.compare": "Compare plans",

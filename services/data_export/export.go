@@ -329,7 +329,6 @@ type RewardItem struct {
 	EndsAt     *time.Time `json:"ends_at,omitempty"`
 	Days       int        `json:"days"`
 	Rate       *uint64    `json:"rate,omitempty"` // Mbit/s
-	EmailNorm  string     `json:"email_norm"`
 	NxBucket   *int       `json:"nx_bucket,omitempty"`
 }
 
@@ -872,7 +871,6 @@ func (e *Export) fillRewards(ctx context.Context, db *pg.DB, uID uuid.UUID) erro
 			EndsAt:     r.EndsAt,
 			Days:       r.Days,
 			Rate:       r.Rate,
-			EmailNorm:  r.EmailNorm,
 			NxBucket:   r.NxBucket,
 		})
 	}

@@ -785,6 +785,7 @@
     },
     "vault.plan.price": "{{.GB}} GB ve Vaultu — ${{.Amount}} měsíčně",
     "vault.plan.need": "Ke stahování do Vaultu (našeho cloudového úložiště) potřebuješ předplatné.",
+    "vault.plan.cached": "Tento torrent už je v keši a otevře se hned. Zkušební stažení si nech na jiný; k uložení tohoto potřebuješ předplatné.",
     "vault.plan.needMore": "Ke stahování dalších torrentů do Vaultu (našeho cloudového úložiště) potřebuješ předplatné.",
     "vault.plan.compare": "Porovnat tarify",
     "vault.plan.lead": "Stáhneme torrent a uložíme ho u nás. Soubory se otevřou hned, i když seedeři zmizí.",

@@ -209,7 +209,7 @@ func TestFilmPressesAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Close() }()
-	if err := models.AdvisoryXactLock(ctx, tx, "reward:"+u.id.String()+"@example.com"); err != nil {
+	if err := models.AdvisoryXactLock(ctx, tx, "reward:"+u.id.String()); err != nil {
 		t.Fatal(err)
 	}
 	const presses = 3
@@ -222,7 +222,7 @@ func TestFilmPressesAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("%d of %d presses wait for the address", n, presses)
+			t.Fatalf("%d of %d presses wait for the lock", n, presses)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -245,8 +245,8 @@ func TestFilmStartSpendsNothingElse(t *testing.T) {
 	hook := logtest.NewGlobal()
 	defer hook.Reset()
 	spent := func(t *testing.T, u filmUser, file, ends string) filmUser {
-		if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, content_id, email_norm, days, rate, ends_at)
-			VALUES (?0, 2, ?1, ?2, ?0::text || '@example.com', 4, 40, now() + ?3::interval)`, u.id, filmTorrent, file, ends); err != nil {
+		if _, err := e.db.Exec(`INSERT INTO reward (user_id, kind, resource_id, content_id, days, rate, ends_at)
+			VALUES (?0, 2, ?1, ?2, 4, 40, now() + ?3::interval)`, u.id, filmTorrent, file, ends); err != nil {
 			t.Fatal(err)
 		}
 		return u

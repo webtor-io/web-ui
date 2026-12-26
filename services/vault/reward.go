@@ -208,7 +208,7 @@ const (
 // particular), nil when it was not read. own is the viewer's pledge there, r the
 // resource's row, nil without one, requiredVP the size, 0 when unknown. A trial
 // that is on is said in either arm. A finished copy of somebody else's leaves
-// nothing to fetch, and the viewer is not told of it.
+// nothing to fetch: the window says the torrent is cached, never whose copy it is.
 func RewardReason(st *reward.Status, id string, own *vaultModels.Pledge, r *vaultModels.Resource, requiredVP float64, arm string) Reason {
 	switch {
 	case own != nil && st != nil && (st.State == reward.StatePending || st.State == reward.StateActive):
