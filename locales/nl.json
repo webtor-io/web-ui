@@ -2688,6 +2688,7 @@
     "stremio.paywall.trial": "Start een gratis proefperiode",
     "stremio.paywall.open": "Scan de code of open",
     "stremio.paywall.sameAccount": "Gebruik op Patreon hetzelfde e-mailadres of Patreon-account waarmee je bij Webtor inlogt, anders wordt het plan niet aan je account gekoppeld.",
+    "stremio.needsPlan": "Om in Stremio via Webtor te kijken heb je een abonnement nodig.",
     "stremio.try.offer": {
         "one": "Probeer {{.N}} film of aflevering zonder abonnement",
         "other": "Probeer {{.N}} films of afleveringen zonder abonnement"

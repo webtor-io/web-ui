@@ -311,6 +311,10 @@ func TestWatchStepPlanButton(t *testing.T) {
 			continue
 		}
 		step := strings.Split(card, "<div data-step=")[1]
+		// The status box keeps its own offer down by it, and only on this step.
+		if n := strings.Count(card, `data-upsell-surface="download-watch"`); n != 1 || !strings.Contains(step, "data-upsell-surface") {
+			t.Errorf("%s: the watch step is not marked as an offer (%d)", name, n)
+		}
 		if !strings.HasPrefix(step, `"watch"`) || !regexp.MustCompile(`<div class="offer-card-foot">\s*<a class="[^"]*offer-card-plan"`).MatchString(step) {
 			t.Errorf("%s: not first under the watch step:\n%s", name, step)
 		}

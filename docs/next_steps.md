@@ -226,7 +226,13 @@ on these steps, and the focus goes to the first link or button of the step that
 follows a press. The link of `tv` has no `data-async-target`: `lib/umami.js` holds a
 plain link until its click is sent, a second at most. Its address is one for
 everybody, since a fragment does not outlive a sign-in, and what the addon plays
-without a plan is said where it leads.
+without a plan is said where it leads: the title to try, or, while none is
+offered, that a plan is needed (`stremio.needsPlan`, the sign-in page and the
+profile's Stremio block, not in control).
+
+The `watch` step sells a plan to a viewer without one, so it carries
+`data-upsell-surface`: the status box keeps its own button down meanwhile
+(`docs/transfer_status.md`).
 
 ## At the end of a video
 

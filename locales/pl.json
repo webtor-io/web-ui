@@ -2764,6 +2764,7 @@
     "stremio.paywall.trial": "Rozpocznij darmowy okres próbny",
     "stremio.paywall.open": "Zeskanuj kod lub otwórz",
     "stremio.paywall.sameAccount": "Na Patreonie użyj tego samego e-maila lub konta Patreon, którym logujesz się do Webtor — inaczej plan nie zostanie powiązany z Twoim kontem.",
+    "stremio.needsPlan": "Aby oglądać w Stremio przez Webtor, potrzebujesz subskrypcji.",
     "stremio.try.offer": {
         "one": "Obejrzyj {{.N}} film lub odcinek bez subskrypcji",
         "few": "Obejrzyj {{.N}} filmy lub odcinki bez subskrypcji",

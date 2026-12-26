@@ -93,7 +93,8 @@ says what there is of a title to try ([below](#the-trial-title)):
 | a try is left (`Left`) | how many movies or episodes, in words, and that the choice is made by pressing play in Stremio and may be changed for `ChangeMinutes` |
 | `active`: none is left, the latest one runs | until when the chosen one is open; another release if it does not play |
 | `used` | that the try is over and a subscription is needed |
-| `nil`: on a plan, nothing is offered, the read failed, the next-steps control group | no panel, not a byte |
+| `nil`, a viewer without a plan: nothing is offered, or the read failed | no panel, one line: to watch in Stremio through Webtor, a plan is needed (`stremio.needsPlan`; the sign-in page says it too) |
+| `nil`: on a plan, the next-steps control group | no panel, not a byte |
 
 It never names the title: the row has only its id. Its one button sells the plan
 (`offer.StremioCTA`, `docs/offers.md`); there is none to take the try, which is done in

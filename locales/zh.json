@@ -2650,6 +2650,7 @@
     "stremio.paywall.trial": "开始免费试用",
     "stremio.paywall.open": "扫描二维码或打开",
     "stremio.paywall.sameAccount": "请在 Patreon 使用与 Webtor 登录相同的邮箱或 Patreon 账号，否则套餐无法关联到你的账号。",
+    "stremio.needsPlan": "在 Stremio 中通过 Webtor 观看需要订阅。",
     "stremio.try.offer": {
         "other": "无需订阅，即可观看{{.N}}部电影或{{.N}}集剧集"
     },

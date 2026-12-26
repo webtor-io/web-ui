@@ -42,6 +42,7 @@ func newStremioRenderer(t *testing.T, title *reward.Title, offers *offer.Service
 		"asset":                 func(name string) template.HTML { return template.HTML("<!-- asset " + name + " -->") },
 		"localTimeHTML":         page.LocalTimeHTML,
 		"hadTrial":              page.HadTrial,
+		"isPaid":                page.IsPaid,
 		"stremioCTA":            offer.NewHelper(offers, nil).StremioCTA,
 		// As reward.Helper: the control group is told nothing.
 		"stremioTitle": func(_ *auth.User, _ *claims.Data, arm string) *reward.Title {
@@ -122,30 +123,41 @@ func TestStremioBlockTokenLeadsWithDeepLink(t *testing.T) {
 
 // The block without a word about a trial title, in both its states: what the
 // control group and an account on a plan see, byte for byte as it was before
-// there was one. The golden is not recorded again.
+// there was one. The golden is not recorded again. A viewer without a plan, with
+// no title to try, is told that one is needed, and nothing else changes.
 func TestStremioBlockWithoutATrialIsUnchanged(t *testing.T) {
 	const golden = "testdata/stremio_block.golden.html"
 	want, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
+	member := claimstest.Free()
+	member.Context.Tier.Id = 2
+	needsPlan := regexp.MustCompile(`\n        <p class="text-sm text-w-sub leading-relaxed mb-5">(To watch in Stremio through Webtor, you need a subscription\.|Чтобы смотреть в Stremio через Webtor, нужна подписка\.)</p>`)
 	for name, c := range map[string]struct {
-		title *reward.Title
-		arm   string
+		title  *reward.Title
+		arm    string
+		claims *claims.Data
+		notes  int
 	}{
-		"nothing to say": {nil, nextstep.ArmTreatment},
-		"control":        {titleTo(reward.StateAvailable, 1), nextstep.ArmControl},
+		"on a plan":        {nil, nextstep.ArmTreatment, member, 0},
+		"nothing to try":   {nil, nextstep.ArmTreatment, claimstest.Free(), 4},
+		"control":          {titleTo(reward.StateAvailable, 1), nextstep.ArmControl, claimstest.Free(), 0},
+		"control, nothing": {nil, nextstep.ArmControl, claimstest.Free(), 0},
 	} {
 		tmpl := newStremioRenderer(t, c.title, trialPlans())
 		var got strings.Builder
 		for _, lang := range []string{"en", "ru"} {
 			for _, token := range []string{"", "/s/abc/manifest.json"} {
-				ctx := &web.Context{Lang: lang, User: &auth.User{}, Claims: claimstest.Free(), Arm: c.arm}
+				ctx := &web.Context{Lang: lang, User: &auth.User{}, Claims: c.claims, Arm: c.arm}
 				got.WriteString("=== " + lang + ", addon URL: " + token + "\n" + renderStremioFor(t, tmpl, token, ctx))
 			}
 		}
-		if got.String() != string(want) {
-			t.Errorf("%s: the block changed from %s:\n%s", name, golden, got.String())
+		if n := len(needsPlan.FindAllString(got.String(), -1)); n != c.notes {
+			t.Errorf("%s: %d notes that a plan is needed, want %d", name, n, c.notes)
+		}
+		if out := needsPlan.ReplaceAllString(got.String(), ""); out != string(want) {
+			t.Errorf("%s: the block changed from %s:\n%s", name, golden, out)
 		}
 	}
 }

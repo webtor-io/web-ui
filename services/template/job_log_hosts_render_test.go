@@ -24,6 +24,7 @@ func TestJobLogHostsRenderTheStage(t *testing.T) {
 		"useSuperTokens": func() bool { return true },
 		"has":            (&web.Helper{}).Has,
 		"tnw":            func(string, string, int) string { return "" },
+		"isPaid":         func(any) bool { return true },
 		"stremioTitle":   func(...any) *reward.Title { return nil },
 	}
 	type actionData struct{ Job interface{} }

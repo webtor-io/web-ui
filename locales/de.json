@@ -2688,6 +2688,7 @@
     "stremio.paywall.trial": "Starte eine kostenlose Testphase",
     "stremio.paywall.open": "Scanne den Code oder öffne",
     "stremio.paywall.sameAccount": "Nutze bei Patreon dieselbe E-Mail-Adresse oder dasselbe Patreon-Konto, mit dem du dich bei Webtor anmeldest – sonst wird der Plan nicht mit deinem Konto verknüpft.",
+    "stremio.needsPlan": "Um in Stremio über Webtor zu schauen, brauchst du ein Abo.",
     "stremio.try.offer": {
         "one": "Teste {{.N}} Film oder eine Folge ohne Abo",
         "other": "Teste {{.N}} Filme oder Folgen ohne Abo"

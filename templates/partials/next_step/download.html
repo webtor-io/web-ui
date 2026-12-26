@@ -26,7 +26,7 @@
          to watch yet. Its button presses the file card's own Watch
          (lib/nextStep.js). */}}
     {{- with $.Data.Watch }}
-    <div data-step="watch" data-umami-impression="next-step-shown" data-umami-impression-step="watch" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-watch-dismissed">
+    <div data-step="watch" data-umami-impression="next-step-shown" data-umami-impression-step="watch" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-watch-dismissed"{{ if not ($.Claims | isPaid) }} data-upsell-surface="download-watch"{{ end }}>
         <div class="offer-card-in">
             {{ template "icons" "watch" }}
             <h2>{{ t $.Lang "nextStep.download.watchTitle" }}</h2>
