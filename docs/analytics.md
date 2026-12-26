@@ -472,6 +472,7 @@ from a failed sign-in is `retry`: it adds `from` only and sends no
 | `release-sub` | the release-subscribe banner (`partials/resource/release_subscribe_banner.html`) |
 | `demo-end` | the end-of-demo card (`partials/file.html`); a film's card there is `library` |
 | `private` | the private torrent refusal (`partials/private/refusal.html`) |
+| `film` | the popup at the end of the free window, for a guest who may try the file (`partials/action/grace_popup.html`) |
 | `subtitles` | "my subtitles" for a guest (`partials/action/user_subtitles.html`) |
 | `library` | add to library (`partials/library/button.html`), `/lib` without an account (`handlers/library`), the card after a download (`partials/next_step/download.html`), a film's end card (`partials/file.html`) |
 | `vault` | save to Vault (`partials/vault/button.html`, `partials/resource/status.html`, `handlers/vault`), the trial copy on the no-seeders card (`partials/no_peers/card.html`) |
@@ -554,7 +555,7 @@ at the end of a video sends `next-step-done` of these, and events of its own
 | event | props | when |
 |---|---|---|
 | `next-step-shown` | `step`, `surface`, `arm` | a step comes into sight, each step once per visit. In control: a download was started where the card would stand |
-| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `open`; an answer on `where`) | a click in the card (treatment only) |
+| `next-step-click` | `step`, `surface`, `arm`, `action` (`watch`, `save`, `not-now`, `open`; an answer on `where`; `trial` on `watch`) | a click in the card (treatment only) |
 | `next-step-done` | `step` = `save`, `surface` (`download`, `video-end`), `arm` | the page's torrent got into the library while a card stood on its save step, once per card; a save that failed sends nothing (treatment only) |
 
 `surface` of `-shown` and `-click` is `download`. `step` is `watch`, `save` or
@@ -563,7 +564,10 @@ at the end of a video sends `next-step-done` of these, and events of its own
 `device`, `here` or `own`, and `not-now` for "Close". Control sends neither
 step: nobody was asked there. A click with `action` = `watch` presses the page's own
 Watch, which sends its `stream` as for any press; whether the video played is
-`stream-start` after it, in both groups. The quiet
+`stream-start` after it, in both groups. `action` = `trial` is the plan button of
+the same step (docs/offers.md, "Surfaces"), whatever it leads to: that is its
+`target` (`trial`, `checkout`, `donate`). It opens a new tab and the card stays,
+so a visit may have a `watch` or a `not-now` after it. The quiet
 links under the main step have no impression: they send a click, with a `step`
 of their own.
 
@@ -670,7 +674,8 @@ What it does not count:
 
 ### Rewards
 
-The trial copy offered (`docs/rewards.md`, "The Vault reward"). The letter before it is
+What is offered to try (`docs/rewards.md`): a copy in Vault, and the file being watched
+at full speed to its end (`film`). The letter before a copy is
 deleted has no event: a click there is a `trial shortlink` log line with
 `from=email-reward-end` (`docs/offers.md`), or `/donate` or `/vault` with
 `utm_campaign=reward-ending`.
@@ -678,7 +683,9 @@ deleted has no event: a click there is a `trial shortlink` log line with
 | event | props | when |
 |---|---|---|
 | `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit; it does for a guest back from the sign-in too, though the copy then starts by itself, with no click. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled |
-| `reward-offer-click` | the same | `modal`: its button, which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
+| `reward-offer-click` | the same (a film's are below) | `modal`: its button, which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
+| `reward-offered` | `kind` (`film`), `surface` (`grace`) | the popup at the end of the free window comes up with a try of the file, a guest's included; once a player, beside its `grace-soft-cta-shown`. Not where it says that a subscription is needed |
+| `reward-offer-click` | `kind` (`film`), `surface` (`grace`) | the button of the popup at the end of the free window that gives the rest of the file its speed; a guest's leads to the sign-in (`from=film`). The plan button beside it is `donate-grace` (`docs/grace_token.md`, "Metrics") |
 | `donate-vault` | `surface` (`vault-window`, `vault-page`), `target` (`trial`, `donate`) | the plan button of the Save to Vault window and of an empty My Vault (`docs/offers.md`, "Surfaces"). Without `surface`, with `tier=free`: the upsell card of an empty My Vault as it was, of the control group and of a deployment without trials |
 
 The window's other buttons keep the events they had: `vault-store-confirmed`,
@@ -899,6 +906,7 @@ The branching so far:
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | `/login` texts for `from=library` and `from=vault` (`handlers/auth`) | the new library note and the new third Vault feature | the earlier texts |
 | The no-seeders card (`docs/warmup.md`, "Two cards") | a card of its own: a trial copy started in one press, or what stands in the way, and the plan button | the earlier card |
+| The popup at the end of the free window (`docs/grace_token.md`, "The popup") | the rest of the file to try, or a subscription is needed, the plan button beside either; no close button | the earlier popup |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
 | The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: empty markers that send `next-step-shown` |

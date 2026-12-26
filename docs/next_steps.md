@@ -153,6 +153,10 @@ which the download goes on. A paid plan and a link's page have no such window an
 get the text without a speed. After the window the video and an unfinished
 download share the plan's rate.
 
+Under it, for a viewer without a plan, the plan button for every video: the one of
+the popup at the end of the window (`partials/offer/speed-cta.html`,
+docs/offers.md), an outline here, and with nothing on sale no button.
+
 **A save.** For a member the step is the library button's own form, and once the
 save went through the card closes. "Went through" means that the library button
 has its "remove" form (`lib/libraryAdd.js`). The "add" form being gone proves

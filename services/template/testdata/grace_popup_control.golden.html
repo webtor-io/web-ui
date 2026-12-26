@@ -1,0 +1,1386 @@
+=== view, signed in false
+
+
+
+
+<div class="relative">
+    <video class="player"
+           crossorigin="anonymous"
+           preload=""
+           data-resource-id="res"
+           
+           
+           
+           data-path="movie.mkv"
+           data-resource-title="Movie"
+           data-share-url="https://example.com/res?file=movie.mkv"
+           
+           
+           
+           
+           
+           
+           data-grace-duration-sec="1200" data-status-over-cap
+           data-cap-card-rate="5 Mbps" data-cap-card-sub="Without a subscription — up to 5 Mbps"
+           data-cap-card-title="The video loads slower than it plays"
+           data-cap-card-cta="Watch without the speed cap"
+           data-cap-card-url="/trial?from=player-label"
+           data-cap-card-target="trial" data-cap-card-note="7 days free · cancel anytime"
+           data-cap-card-auth="anon" data-cap-card-tier="free"
+           controls
+           
+           
+           autoplay
+           playsinline
+           data-settings="{}">
+        
+        
+        
+        
+        
+    </video>
+    
+    
+    
+    <dialog class="modal" id="subtitles" data-resource-id="res" data-item-id="item" data-preferred-lang="" data-subtitles-off="true">
+        
+        
+        
+        <div class="modal-box w-full sm:w-11/12 max-w-5xl">
+
+            
+            <div class="mb-5">
+                <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Audio</h3>
+                </div>
+                <div id="audio-tracks" class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Audio">
+                    
+                    
+                    <button type="button" role="radio" aria-checked="true"
+                            data-id="1" data-mp-id="" data-srclang="" data-provider="" data-label="Audio #1"
+                            data-lang="und" data-lang-name="" data-lang-flag=""
+                            data-default="true" 
+                            class="audio track-chip track-chip-active">
+                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span class="font-mono text-xs text-w-muted">UND</span>
+                        <span class="text-w-muted font-normal max-w-[9rem] sm:max-w-[14rem] truncate" title="Audio #1">Audio #1</span>
+                    </button>
+                    
+                </div>
+            </div>
+
+            
+            
+            <div class="pt-5 border-t border-w-line">
+                
+                <div class="flex items-center gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Subtitles</h3>
+                    <label class="flex items-center cursor-pointer shrink-0">
+                        <span class="sr-only">Subtitles</span>
+                        <input type="checkbox" id="subtitles-toggle" class="toggle toggle-soft">
+                    </label>
+                    
+                    <div id="subtitle-delay" class="ml-auto flex items-center gap-1.5 text-xs text-w-sub"
+                         data-embedded-hint="Built-in subtitles are timed with the film and cannot be shifted">
+                        <span class="hidden sm:inline">Delay</span>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="earlier"
+                                aria-label="Subtitles earlier" title="Subtitles earlier (g)">&minus;</button>
+                        <output id="subtitle-delay-value" class="min-w-[4.25rem] text-center tabular-nums text-base-content" aria-live="polite"></output>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="later"
+                                aria-label="Subtitles later" title="Subtitles later (h)">+</button>
+                        
+                        <button type="button" class="btn btn-xs btn-ghost px-1.5 text-w-muted" disabled data-sub-delay="reset"
+                                aria-label="Reset the delay" title="Reset the delay">&times;</button>
+                    </div>
+                </div>
+
+                
+                <div id="subtitle-langs" class="flex items-start gap-2 mb-3" role="group" aria-label="Subtitles: on/off and language">
+                    <div class="lang-row flex flex-wrap items-center gap-1.5 picker-off">
+                    
+                    
+                    <button type="button" id="subtitle-lang-more" class="lang-chip text-w-muted"
+                            aria-expanded="false" title="More languages" aria-label="More languages" hidden><span class="more-count">+0</span></button>
+                    
+                    <template id="lang-chip-template">
+                        <button type="button" class="lang lang-chip" data-lang="" aria-pressed="false">
+                            <span class="chip-flag"></span> <span class="lang-name"></span>
+                            <span class="lang-count text-w-muted font-normal">0</span>
+                            <span class="lang-dot w-1.5 h-1.5 rounded-full bg-w-cyan" aria-hidden="true" hidden></span>
+                        </button>
+                    </template>
+                    </div>
+                </div>
+
+                
+                
+                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-x-1.5 gap-y-3 mb-3">
+                <div id="subtitle-tracks" class="flex flex-wrap gap-1.5 sm:min-w-0 sm:max-w-full picker-off" role="radiogroup" aria-label="Subtitles">
+                    
+                    <button type="button" id="subtitle-none" class="subtitle" hidden aria-hidden="true" tabindex="-1"
+                            data-id="none" data-provider="" data-srclang="" data-kind="subtitles" data-rank="9" data-lang="und"
+                            data-default="true" ></button>
+                    
+                    
+                </div>
+
+                
+                
+                </div>
+
+                
+                <p id="subtitle-load-error" class="text-sm text-error mb-3" role="alert" hidden></p>
+
+                
+                
+                
+                
+                <p id="subtitle-hint" class="text-xs text-w-muted mb-3" hidden>No subtitles in  yet — turn on the AI translation.</p>
+
+                <div id="translate-cta" class="mb-3 p-3 rounded-xl bg-base-200/60 border border-w-line max-w-md" hidden>
+                    <div class="text-sm">AI subtitles in your language are part of the supporter plan.</div>
+                    <a href="/donate" target="_blank" class="btn btn-sm btn-soft mt-2" data-umami-event="donate-subtitle-translate" data-umami-event-tier="anon">Unlock AI subtitles</a>
+                </div>
+
+                <p class="text-[0.7rem] text-w-muted">
+                    <span class="font-mono">EM</span> Embedded in the video ·
+                    <span class="font-mono">IN</span> Included in the torrent ·
+                    <span class="font-mono">OS</span> OpenSubtitles ·
+                    <span class="font-mono">MY</span> My Subtitles ·
+                    <span class="font-mono">AI</span> AI translation
+                </p>
+            </div>
+
+            
+            <div class="modal-action flex-col items-stretch gap-3 sm:flex-row sm:items-center mt-5 pt-4 border-t border-w-line">
+                
+                <form method="dialog" class="w-full sm:w-auto sm:ml-auto"><button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content w-full sm:w-auto">Close</button></form>
+            </div>
+        </div>
+        
+        <form method="dialog" class="modal-backdrop"><button tabindex="-1" aria-hidden="true">close</button></form>
+    </dialog>
+    
+    
+    
+    
+    
+    <dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Keep watching at full speed</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 days free · cancel anytime</span>
+            </div>
+        </div>
+    </dialog>
+    
+</div>
+
+player.css
+action/stream.js
+
+=== view, signed in true
+
+
+
+
+<div class="relative">
+    <video class="player"
+           crossorigin="anonymous"
+           preload=""
+           data-resource-id="res"
+           
+           
+           
+           data-path="movie.mkv"
+           data-resource-title="Movie"
+           data-share-url="https://example.com/res?file=movie.mkv"
+           
+           
+           
+           
+           
+           
+           data-grace-duration-sec="1200" data-status-over-cap
+           data-cap-card-rate="5 Mbps" data-cap-card-sub="Without a subscription — up to 5 Mbps"
+           data-cap-card-title="The video loads slower than it plays"
+           data-cap-card-cta="Watch without the speed cap"
+           data-cap-card-url="/trial?from=player-label"
+           data-cap-card-target="trial" data-cap-card-note="7 days free · cancel anytime"
+           data-cap-card-auth="user" data-cap-card-tier="free"
+           controls
+           
+           
+           autoplay
+           playsinline
+           data-settings="{}">
+        
+        
+        
+        
+        
+    </video>
+    
+    
+    
+    <dialog class="modal" id="subtitles" data-resource-id="res" data-item-id="item" data-preferred-lang="" data-subtitles-off="true">
+        
+        
+        
+        <div class="modal-box w-full sm:w-11/12 max-w-5xl">
+
+            
+            <div class="mb-5">
+                <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Audio</h3>
+                </div>
+                <div id="audio-tracks" class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Audio">
+                    
+                    
+                    <button type="button" role="radio" aria-checked="true"
+                            data-id="1" data-mp-id="" data-srclang="" data-provider="" data-label="Audio #1"
+                            data-lang="und" data-lang-name="" data-lang-flag=""
+                            data-default="true" 
+                            class="audio track-chip track-chip-active">
+                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span class="font-mono text-xs text-w-muted">UND</span>
+                        <span class="text-w-muted font-normal max-w-[9rem] sm:max-w-[14rem] truncate" title="Audio #1">Audio #1</span>
+                    </button>
+                    
+                </div>
+            </div>
+
+            
+            
+            <div class="pt-5 border-t border-w-line">
+                
+                <div class="flex items-center gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Subtitles</h3>
+                    <label class="flex items-center cursor-pointer shrink-0">
+                        <span class="sr-only">Subtitles</span>
+                        <input type="checkbox" id="subtitles-toggle" class="toggle toggle-soft">
+                    </label>
+                    
+                    <div id="subtitle-delay" class="ml-auto flex items-center gap-1.5 text-xs text-w-sub"
+                         data-embedded-hint="Built-in subtitles are timed with the film and cannot be shifted">
+                        <span class="hidden sm:inline">Delay</span>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="earlier"
+                                aria-label="Subtitles earlier" title="Subtitles earlier (g)">&minus;</button>
+                        <output id="subtitle-delay-value" class="min-w-[4.25rem] text-center tabular-nums text-base-content" aria-live="polite"></output>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="later"
+                                aria-label="Subtitles later" title="Subtitles later (h)">+</button>
+                        
+                        <button type="button" class="btn btn-xs btn-ghost px-1.5 text-w-muted" disabled data-sub-delay="reset"
+                                aria-label="Reset the delay" title="Reset the delay">&times;</button>
+                    </div>
+                </div>
+
+                
+                <div id="subtitle-langs" class="flex items-start gap-2 mb-3" role="group" aria-label="Subtitles: on/off and language">
+                    <div class="lang-row flex flex-wrap items-center gap-1.5 picker-off">
+                    
+                    
+                    <button type="button" id="subtitle-lang-more" class="lang-chip text-w-muted"
+                            aria-expanded="false" title="More languages" aria-label="More languages" hidden><span class="more-count">+0</span></button>
+                    
+                    <template id="lang-chip-template">
+                        <button type="button" class="lang lang-chip" data-lang="" aria-pressed="false">
+                            <span class="chip-flag"></span> <span class="lang-name"></span>
+                            <span class="lang-count text-w-muted font-normal">0</span>
+                            <span class="lang-dot w-1.5 h-1.5 rounded-full bg-w-cyan" aria-hidden="true" hidden></span>
+                        </button>
+                    </template>
+                    </div>
+                </div>
+
+                
+                
+                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-x-1.5 gap-y-3 mb-3">
+                <div id="subtitle-tracks" class="flex flex-wrap gap-1.5 sm:min-w-0 sm:max-w-full picker-off" role="radiogroup" aria-label="Subtitles">
+                    
+                    <button type="button" id="subtitle-none" class="subtitle" hidden aria-hidden="true" tabindex="-1"
+                            data-id="none" data-provider="" data-srclang="" data-kind="subtitles" data-rank="9" data-lang="und"
+                            data-default="true" ></button>
+                    
+                    
+                </div>
+
+                
+                
+                </div>
+
+                
+                <p id="subtitle-load-error" class="text-sm text-error mb-3" role="alert" hidden></p>
+
+                
+                
+                
+                
+                <p id="subtitle-hint" class="text-xs text-w-muted mb-3" hidden>No subtitles in  yet — turn on the AI translation.</p>
+
+                <div id="translate-cta" class="mb-3 p-3 rounded-xl bg-base-200/60 border border-w-line max-w-md" hidden>
+                    <div class="text-sm">AI subtitles in your language are part of the supporter plan.</div>
+                    <a href="/donate" target="_blank" class="btn btn-sm btn-soft mt-2" data-umami-event="donate-subtitle-translate" data-umami-event-tier="free">Unlock AI subtitles</a>
+                </div>
+
+                <p class="text-[0.7rem] text-w-muted">
+                    <span class="font-mono">EM</span> Embedded in the video ·
+                    <span class="font-mono">IN</span> Included in the torrent ·
+                    <span class="font-mono">OS</span> OpenSubtitles ·
+                    <span class="font-mono">MY</span> My Subtitles ·
+                    <span class="font-mono">AI</span> AI translation
+                </p>
+            </div>
+
+            
+            <div class="modal-action flex-col items-stretch gap-3 sm:flex-row sm:items-center mt-5 pt-4 border-t border-w-line">
+                
+                <form method="dialog" class="w-full sm:w-auto sm:ml-auto"><button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content w-full sm:w-auto">Close</button></form>
+            </div>
+        </div>
+        
+        <form method="dialog" class="modal-backdrop"><button tabindex="-1" aria-hidden="true">close</button></form>
+    </dialog>
+    
+    
+    
+    
+    
+    <dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="free">
+                    Continue at 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="free"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Keep watching at full speed</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 days free · cancel anytime</span>
+            </div>
+        </div>
+    </dialog>
+    
+</div>
+
+player.css
+action/stream.js
+
+=== popup, a guest, en
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Keep watching at full speed</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 days free · cancel anytime</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, cs
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Zavřít">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Bezplatná ukázka končí</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Sledovali jste 20 minut v plné rychlosti. Vylepšete svůj plán pro pokračování bez omezení.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Pokračovat rychlostí 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/cs/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Sledovat dál v plné rychlosti</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 dní zdarma · kdykoli zrušíte</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, de
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Schließen">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Kostenlose Vorschau endet</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Du hast 20 Minuten in voller Geschwindigkeit gesehen. Upgrade deinen Plan, um ohne Drosselung weiterzusehen.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Mit 5 Mbps fortfahren
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/de/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Mit voller Geschwindigkeit weitersehen</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 Tage gratis · jederzeit kündbar</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, es
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Cerrar">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">La vista previa gratuita está terminando</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Has visto 20 minutos a velocidad completa. Mejora tu plan para seguir sin limitaciones.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continuar a 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/es/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Seguir viendo a toda velocidad</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 días gratis · cancela cuando quieras</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, fr
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Fermer">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">L&#39;aperçu gratuit se termine</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Vous avez regardé 20 minutes à pleine vitesse. Améliorez votre offre pour continuer sans limitation.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continuer à 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/fr/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Continuer à pleine vitesse</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 jours gratuits · résiliable à tout moment</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, it
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Chiudi">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">L&#39;anteprima gratuita sta finendo</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Hai guardato 20 minuti a piena velocità. Aggiorna il tuo piano per continuare senza limiti.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continua a 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/it/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Continua a piena velocità</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 giorni gratis · disdici quando vuoi</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, nl
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Sluiten">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Gratis preview loopt af</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Je hebt 20 minuten op volle snelheid gekeken. Upgrade je plan om zonder beperkingen verder te kijken.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Doorgaan op 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/nl/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Verder kijken op volle snelheid</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 dagen gratis · altijd opzegbaar</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, pl
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Zamknij">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Bezpłatny pokaz dobiega końca</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Obejrzałeś 20 minut w pełnej prędkości. Ulepsz plan, aby kontynuować bez ograniczeń.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Kontynuuj z 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/pl/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Oglądaj dalej z pełną prędkością</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 dni za darmo · anulujesz kiedy chcesz</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, pt
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Fechar">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">A prévia gratuita está acabando</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Você assistiu 20 minutos em velocidade total. Faça upgrade para continuar sem limites.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continuar a 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/pt/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Continuar assistindo em velocidade total</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 dias grátis · cancele quando quiser</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, ru
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Закрыть">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Бесплатный показ заканчивается</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Вы посмотрели 20 минут на полной скорости. Улучшите тариф, чтобы продолжать без ограничений.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Смотреть на 5 Мбит/с
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/ru/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Смотреть дальше на полной скорости</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 дней бесплатно · отмена в любой момент</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, tr
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Kapat">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Ücretsiz önizleme bitiyor</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Tam hızda 20 dakika izlediniz. Sınırlama olmadan izlemeye devam etmek için planınızı yükseltin.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    5 Mbps ile devam et
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/tr/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Tam hızda izlemeye devam et</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 gün ücretsiz · istediğin zaman iptal</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, zh
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="关闭">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">免费预览即将结束</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">你已全速观看 20 分钟，升级后可继续不限速观看。</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    以 5 Mbps 继续
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/zh/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">继续全速观看</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">免费 7 天 · 随时取消</span>
+            </div>
+        </div>
+    </dialog>
+=== popup, no trial to start, en
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="https://checkout.example/silver" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="checkout">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Keep watching at full speed</span>
+                </a>
+            </div>
+        </div>
+    </dialog>
+=== popup, no checkout, en
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at 5 Mbps
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/donate" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="donate">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Keep watching at full speed</span>
+                </a>
+            </div>
+        </div>
+    </dialog>
+=== popup, the plan's speed not known, en
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at slow speed
+                </button>
+                <a class="btn btn-soft w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug" href="/trial?from=grace" target="_blank" rel="noopener"
+                   data-umami-event="donate-grace" data-umami-event-tier="anon"
+                   data-umami-event-target="trial">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-balance">Keep watching at full speed</span>
+                </a>
+                <span class="-mt-0.5 text-[11px] leading-tight text-w-sub">7 days free · cancel anytime</span>
+            </div>
+        </div>
+    </dialog>
+=== nothing on sale
+=== view, signed in false
+
+
+
+
+<div class="relative">
+    <video class="player"
+           crossorigin="anonymous"
+           preload=""
+           data-resource-id="res"
+           
+           
+           
+           data-path="movie.mkv"
+           data-resource-title="Movie"
+           data-share-url="https://example.com/res?file=movie.mkv"
+           
+           
+           
+           
+           
+           
+           data-grace-duration-sec="1200" data-status-over-cap
+           controls
+           
+           
+           autoplay
+           playsinline
+           data-settings="{}">
+        
+        
+        
+        
+        
+    </video>
+    
+    
+    
+    <dialog class="modal" id="subtitles" data-resource-id="res" data-item-id="item" data-preferred-lang="" data-subtitles-off="true">
+        
+        
+        
+        <div class="modal-box w-full sm:w-11/12 max-w-5xl">
+
+            
+            <div class="mb-5">
+                <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Audio</h3>
+                </div>
+                <div id="audio-tracks" class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Audio">
+                    
+                    
+                    <button type="button" role="radio" aria-checked="true"
+                            data-id="1" data-mp-id="" data-srclang="" data-provider="" data-label="Audio #1"
+                            data-lang="und" data-lang-name="" data-lang-flag=""
+                            data-default="true" 
+                            class="audio track-chip track-chip-active">
+                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span class="font-mono text-xs text-w-muted">UND</span>
+                        <span class="text-w-muted font-normal max-w-[9rem] sm:max-w-[14rem] truncate" title="Audio #1">Audio #1</span>
+                    </button>
+                    
+                </div>
+            </div>
+
+            
+            
+            <div class="pt-5 border-t border-w-line">
+                
+                <div class="flex items-center gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Subtitles</h3>
+                    <label class="flex items-center cursor-pointer shrink-0">
+                        <span class="sr-only">Subtitles</span>
+                        <input type="checkbox" id="subtitles-toggle" class="toggle toggle-soft">
+                    </label>
+                    
+                    <div id="subtitle-delay" class="ml-auto flex items-center gap-1.5 text-xs text-w-sub"
+                         data-embedded-hint="Built-in subtitles are timed with the film and cannot be shifted">
+                        <span class="hidden sm:inline">Delay</span>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="earlier"
+                                aria-label="Subtitles earlier" title="Subtitles earlier (g)">&minus;</button>
+                        <output id="subtitle-delay-value" class="min-w-[4.25rem] text-center tabular-nums text-base-content" aria-live="polite"></output>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="later"
+                                aria-label="Subtitles later" title="Subtitles later (h)">+</button>
+                        
+                        <button type="button" class="btn btn-xs btn-ghost px-1.5 text-w-muted" disabled data-sub-delay="reset"
+                                aria-label="Reset the delay" title="Reset the delay">&times;</button>
+                    </div>
+                </div>
+
+                
+                <div id="subtitle-langs" class="flex items-start gap-2 mb-3" role="group" aria-label="Subtitles: on/off and language">
+                    <div class="lang-row flex flex-wrap items-center gap-1.5 picker-off">
+                    
+                    
+                    <button type="button" id="subtitle-lang-more" class="lang-chip text-w-muted"
+                            aria-expanded="false" title="More languages" aria-label="More languages" hidden><span class="more-count">+0</span></button>
+                    
+                    <template id="lang-chip-template">
+                        <button type="button" class="lang lang-chip" data-lang="" aria-pressed="false">
+                            <span class="chip-flag"></span> <span class="lang-name"></span>
+                            <span class="lang-count text-w-muted font-normal">0</span>
+                            <span class="lang-dot w-1.5 h-1.5 rounded-full bg-w-cyan" aria-hidden="true" hidden></span>
+                        </button>
+                    </template>
+                    </div>
+                </div>
+
+                
+                
+                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-x-1.5 gap-y-3 mb-3">
+                <div id="subtitle-tracks" class="flex flex-wrap gap-1.5 sm:min-w-0 sm:max-w-full picker-off" role="radiogroup" aria-label="Subtitles">
+                    
+                    <button type="button" id="subtitle-none" class="subtitle" hidden aria-hidden="true" tabindex="-1"
+                            data-id="none" data-provider="" data-srclang="" data-kind="subtitles" data-rank="9" data-lang="und"
+                            data-default="true" ></button>
+                    
+                    
+                </div>
+
+                
+                
+                </div>
+
+                
+                <p id="subtitle-load-error" class="text-sm text-error mb-3" role="alert" hidden></p>
+
+                
+                
+                
+                
+                <p id="subtitle-hint" class="text-xs text-w-muted mb-3" hidden>No subtitles in  yet — turn on the AI translation.</p>
+
+                <div id="translate-cta" class="mb-3 p-3 rounded-xl bg-base-200/60 border border-w-line max-w-md" hidden>
+                    <div class="text-sm">AI subtitles in your language are part of the supporter plan.</div>
+                    <a href="/donate" target="_blank" class="btn btn-sm btn-soft mt-2" data-umami-event="donate-subtitle-translate" data-umami-event-tier="anon">Unlock AI subtitles</a>
+                </div>
+
+                <p class="text-[0.7rem] text-w-muted">
+                    <span class="font-mono">EM</span> Embedded in the video ·
+                    <span class="font-mono">IN</span> Included in the torrent ·
+                    <span class="font-mono">OS</span> OpenSubtitles ·
+                    <span class="font-mono">MY</span> My Subtitles ·
+                    <span class="font-mono">AI</span> AI translation
+                </p>
+            </div>
+
+            
+            <div class="modal-action flex-col items-stretch gap-3 sm:flex-row sm:items-center mt-5 pt-4 border-t border-w-line">
+                
+                <form method="dialog" class="w-full sm:w-auto sm:ml-auto"><button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content w-full sm:w-auto">Close</button></form>
+            </div>
+        </div>
+        
+        <form method="dialog" class="modal-backdrop"><button tabindex="-1" aria-hidden="true">close</button></form>
+    </dialog>
+    
+    
+    
+    
+    
+    <dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+    
+</div>
+
+player.css
+action/stream.js
+
+=== view, signed in true
+
+
+
+
+<div class="relative">
+    <video class="player"
+           crossorigin="anonymous"
+           preload=""
+           data-resource-id="res"
+           
+           
+           
+           data-path="movie.mkv"
+           data-resource-title="Movie"
+           data-share-url="https://example.com/res?file=movie.mkv"
+           
+           
+           
+           
+           
+           
+           data-grace-duration-sec="1200" data-status-over-cap
+           controls
+           
+           
+           autoplay
+           playsinline
+           data-settings="{}">
+        
+        
+        
+        
+        
+    </video>
+    
+    
+    
+    <dialog class="modal" id="subtitles" data-resource-id="res" data-item-id="item" data-preferred-lang="" data-subtitles-off="true">
+        
+        
+        
+        <div class="modal-box w-full sm:w-11/12 max-w-5xl">
+
+            
+            <div class="mb-5">
+                <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Audio</h3>
+                </div>
+                <div id="audio-tracks" class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Audio">
+                    
+                    
+                    <button type="button" role="radio" aria-checked="true"
+                            data-id="1" data-mp-id="" data-srclang="" data-provider="" data-label="Audio #1"
+                            data-lang="und" data-lang-name="" data-lang-flag=""
+                            data-default="true" 
+                            class="audio track-chip track-chip-active">
+                        <svg class="chip-check w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span class="font-mono text-xs text-w-muted">UND</span>
+                        <span class="text-w-muted font-normal max-w-[9rem] sm:max-w-[14rem] truncate" title="Audio #1">Audio #1</span>
+                    </button>
+                    
+                </div>
+            </div>
+
+            
+            
+            <div class="pt-5 border-t border-w-line">
+                
+                <div class="flex items-center gap-3 mb-2">
+                    <h3 class="font-bold text-lg">Subtitles</h3>
+                    <label class="flex items-center cursor-pointer shrink-0">
+                        <span class="sr-only">Subtitles</span>
+                        <input type="checkbox" id="subtitles-toggle" class="toggle toggle-soft">
+                    </label>
+                    
+                    <div id="subtitle-delay" class="ml-auto flex items-center gap-1.5 text-xs text-w-sub"
+                         data-embedded-hint="Built-in subtitles are timed with the film and cannot be shifted">
+                        <span class="hidden sm:inline">Delay</span>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="earlier"
+                                aria-label="Subtitles earlier" title="Subtitles earlier (g)">&minus;</button>
+                        <output id="subtitle-delay-value" class="min-w-[4.25rem] text-center tabular-nums text-base-content" aria-live="polite"></output>
+                        <button type="button" class="btn btn-xs btn-ghost border border-w-line px-2" data-sub-delay="later"
+                                aria-label="Subtitles later" title="Subtitles later (h)">+</button>
+                        
+                        <button type="button" class="btn btn-xs btn-ghost px-1.5 text-w-muted" disabled data-sub-delay="reset"
+                                aria-label="Reset the delay" title="Reset the delay">&times;</button>
+                    </div>
+                </div>
+
+                
+                <div id="subtitle-langs" class="flex items-start gap-2 mb-3" role="group" aria-label="Subtitles: on/off and language">
+                    <div class="lang-row flex flex-wrap items-center gap-1.5 picker-off">
+                    
+                    
+                    <button type="button" id="subtitle-lang-more" class="lang-chip text-w-muted"
+                            aria-expanded="false" title="More languages" aria-label="More languages" hidden><span class="more-count">+0</span></button>
+                    
+                    <template id="lang-chip-template">
+                        <button type="button" class="lang lang-chip" data-lang="" aria-pressed="false">
+                            <span class="chip-flag"></span> <span class="lang-name"></span>
+                            <span class="lang-count text-w-muted font-normal">0</span>
+                            <span class="lang-dot w-1.5 h-1.5 rounded-full bg-w-cyan" aria-hidden="true" hidden></span>
+                        </button>
+                    </template>
+                    </div>
+                </div>
+
+                
+                
+                <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-x-1.5 gap-y-3 mb-3">
+                <div id="subtitle-tracks" class="flex flex-wrap gap-1.5 sm:min-w-0 sm:max-w-full picker-off" role="radiogroup" aria-label="Subtitles">
+                    
+                    <button type="button" id="subtitle-none" class="subtitle" hidden aria-hidden="true" tabindex="-1"
+                            data-id="none" data-provider="" data-srclang="" data-kind="subtitles" data-rank="9" data-lang="und"
+                            data-default="true" ></button>
+                    
+                    
+                </div>
+
+                
+                
+                </div>
+
+                
+                <p id="subtitle-load-error" class="text-sm text-error mb-3" role="alert" hidden></p>
+
+                
+                
+                
+                
+                <p id="subtitle-hint" class="text-xs text-w-muted mb-3" hidden>No subtitles in  yet — turn on the AI translation.</p>
+
+                <div id="translate-cta" class="mb-3 p-3 rounded-xl bg-base-200/60 border border-w-line max-w-md" hidden>
+                    <div class="text-sm">AI subtitles in your language are part of the supporter plan.</div>
+                    <a href="/donate" target="_blank" class="btn btn-sm btn-soft mt-2" data-umami-event="donate-subtitle-translate" data-umami-event-tier="free">Unlock AI subtitles</a>
+                </div>
+
+                <p class="text-[0.7rem] text-w-muted">
+                    <span class="font-mono">EM</span> Embedded in the video ·
+                    <span class="font-mono">IN</span> Included in the torrent ·
+                    <span class="font-mono">OS</span> OpenSubtitles ·
+                    <span class="font-mono">MY</span> My Subtitles ·
+                    <span class="font-mono">AI</span> AI translation
+                </p>
+            </div>
+
+            
+            <div class="modal-action flex-col items-stretch gap-3 sm:flex-row sm:items-center mt-5 pt-4 border-t border-w-line">
+                
+                <form method="dialog" class="w-full sm:w-auto sm:ml-auto"><button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content w-full sm:w-auto">Close</button></form>
+            </div>
+        </div>
+        
+        <form method="dialog" class="modal-backdrop"><button tabindex="-1" aria-hidden="true">close</button></form>
+    </dialog>
+    
+    
+    
+    
+    
+    <dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="free">
+                    Continue at 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+    
+</div>
+
+player.css
+action/stream.js
+
+=== popup, a guest, en
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Free preview is ending</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">You&#39;ve watched 20 minutes at full speed. Upgrade to keep watching without throttling.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continue at 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, cs
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Zavřít">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Bezplatná ukázka končí</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Sledovali jste 20 minut v plné rychlosti. Vylepšete svůj plán pro pokračování bez omezení.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Pokračovat rychlostí 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, de
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Schließen">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Kostenlose Vorschau endet</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Du hast 20 Minuten in voller Geschwindigkeit gesehen. Upgrade deinen Plan, um ohne Drosselung weiterzusehen.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Mit 5 Mbps fortfahren
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, es
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Cerrar">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">La vista previa gratuita está terminando</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Has visto 20 minutos a velocidad completa. Mejora tu plan para seguir sin limitaciones.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continuar a 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, fr
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Fermer">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">L&#39;aperçu gratuit se termine</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Vous avez regardé 20 minutes à pleine vitesse. Améliorez votre offre pour continuer sans limitation.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continuer à 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, it
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Chiudi">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">L&#39;anteprima gratuita sta finendo</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Hai guardato 20 minuti a piena velocità. Aggiorna il tuo piano per continuare senza limiti.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continua a 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, nl
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Sluiten">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Gratis preview loopt af</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Je hebt 20 minuten op volle snelheid gekeken. Upgrade je plan om zonder beperkingen verder te kijken.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Doorgaan op 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, pl
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Zamknij">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Bezpłatny pokaz dobiega końca</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Obejrzałeś 20 minut w pełnej prędkości. Ulepsz plan, aby kontynuować bez ograniczeń.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Kontynuuj z 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, pt
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Fechar">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">A prévia gratuita está acabando</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Você assistiu 20 minutos em velocidade total. Faça upgrade para continuar sem limites.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Continuar a 5 Mbps
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, ru
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Закрыть">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Бесплатный показ заканчивается</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Вы посмотрели 20 минут на полной скорости. Улучшите тариф, чтобы продолжать без ограничений.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    Смотреть на 5 Мбит/с
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, tr
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="Kapat">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">Ücretsiz önizleme bitiyor</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">Tam hızda 20 dakika izlediniz. Sınırlama olmadan izlemeye devam etmek için planınızı yükseltin.</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    5 Mbps ile devam et
+                </button>
+            </div>
+        </div>
+    </dialog>
+=== popup, a guest, zh
+<dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
+            <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="关闭">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h4 id="grace-cta-title" class="font-semibold text-base sm:text-lg leading-snug text-base-content px-7">免费预览即将结束</h4>
+            <p class="mt-1.5 text-sm leading-relaxed text-w-sub">你已全速观看 20 分钟，升级后可继续不限速观看。</p>
+            <div class="mt-5 flex flex-col items-stretch gap-2">
+                <button type="button" class="grace-cta-continue btn btn-ghost w-full h-auto min-h-11 py-2 px-3 text-[13px] sm:text-sm leading-snug border border-w-line text-w-sub hover:text-base-content hover:border-w-line"
+                        data-umami-event="grace-continue-slow" data-umami-event-tier="anon">
+                    以 5 Mbps 继续
+                </button>
+            </div>
+        </div>
+    </dialog>

@@ -63,6 +63,39 @@ Grace JWT claims:
 }
 ```
 
+## The window of one start
+
+`Jobs.graceFor` (`jobs/film.go`) settles it for every start; the shared settings
+stay as they are.
+
+| The start | `duration_sec` | Rate of the grace token |
+|---|---|---|
+| a video whose `film` reward is running on this very file (`docs/rewards.md`, "The film reward") | `scripts.WholeFilmSec`, 2147483647: longer than any file | the reward's own `rate` |
+| any other of a free viewer | `GRACE_DURATION_SEC` | `GRACE_RATE` |
+
+Neither thp nor the player knows a whole film from an ordinary window: the movie
+time never reaches its end, so every segment is fast, no popup comes up, and the
+page takes the player to be inside the window to the last frame.
+
+The start only reads the reward (`reward.Service.Status`, bounded by
+`vaultKeyTimeout`), it never begins one: `POST /stream-video/film` does. It is read for a free viewer's
+`stream-video` while the window is on, one query for an account and none for a
+guest. In the control group a guest is not asked about, and of an account's reward
+only a running one counts. A read that failed is a Warn and the ordinary window.
+
+What was read goes to the page as `StreamContent.Film`. `StreamContent.FilmOffer`
+is the reward the popup may offer: one still `available`, on a file known to need
+more than the plan's speed (`StatusOverCap`). A file the plan's speed is enough
+for, and one of unknown bitrate, would gain nothing by it.
+`StreamContent.GraceMinutes` is the ordinary window in whole minutes, 0 for the
+whole film.
+
+What decided is in the job's id (`GraceSettings.Key`, beside `scripts.VaultKey`): the
+arm, whose popup it is, and the reward's state, or `unknown` for a read that failed.
+So a start after the reward began, or after a read that failed, is never answered
+with the stored player of the start before it, and needs no `purge=true` for that.
+Every other start keeps the id it had.
+
 ## Session (2026-09-26)
 
 The grace token carries the primary token's `sessionID` and `domain`, named
@@ -173,16 +206,40 @@ Issues grace tokens for free-tier users (anon + authenticated `role=free|nobody`
 Files:
 - `services/api/api.go` — `secret` field on `Api`; `Rules []Rule` field on the outgoing `Claims` struct
 - `services/api/grace.go` — `Rule`, `GraceClaims`, `NewGraceClaims` (the grace claims with the primary's `sessionID` and `domain`), `SignClaims` (signs an arbitrary `jwt.Claims` payload; used to mint the inner grace token)
-- `jobs/jobs.go` — three CLI flags (`GRACE_RULES_ENABLED`, `GRACE_DURATION_SEC`, `GRACE_RATE`) wired into `GraceSettings`
-- `jobs/scripts/grace.go` — `GraceSettings`, `isFreeTier(c)`, `applyGraceRules(sc, hash, c)`: signs the inner grace token (bound to the viewer's session and domain) and sets `c.ApiClaims.Rules` BEFORE the export call, plus surfaces `GraceDurationSec`/`GraceFreeRateMbps` for the template/JS
+- `jobs/jobs.go` — `GRACE_RULES_ENABLED` (`common.GraceRulesEnabledFlag`: the try of a film reads it too), `GRACE_DURATION_SEC` and `GRACE_RATE` wired into `GraceSettings`
+- `jobs/film.go` — `graceFor`: the window of one start (above)
+- `jobs/scripts/grace.go` — `GraceSettings`, `WholeFilmSec`, `IsFreeTier(c)`, `applyGraceRules(sc, hash, c)`: signs the inner grace token (bound to the viewer's session and domain) and sets `c.ApiClaims.Rules` BEFORE the export call, plus surfaces `GraceDurationSec`/`GraceFreeRateMbps` for the template/JS
 - `jobs/scripts/action.go`:
-  - `StreamContent` — `GraceDurationSec`, `GraceFreeRateMbps` fields surfaced to template/JS
+  - `StreamContent` — `GraceDurationSec`, `GraceFreeRateMbps`, `Film` fields surfaced to template/JS
   - `streamContent` — `applyGraceRules` invoked once at the top, before any rest-api call
   - Step 3 bandwidth check — cached/rate-limit branch gated on `!graceMode`
-- `templates/views/action/stream_video.html` + `stream_audio.html` — `data-grace-duration-sec` attribute on player tag; on the video page, with a grace window, outside an embed and with something faster on sale, the buffering label's card for the answered popup as `data-cap-card-*` (`StreamContent.CapCard`, docs/player.md "Buffering label"); `#grace-cta` popup on video page — a native `<dialog class="modal">` opened with `showModal()` like the player's captions and embed dialogs (2026-09-26): the top layer, so nothing clips it (the absolutely placed card before it was cut by the player's rounded `overflow:hidden` frame), centred on the screen, shown over a fullscreen player without leaving fullscreen; Esc is the close (the answer "dismiss"), focus starts on "continue at N Mbps" (title + body + the promo plan's CTA — `offer.keepFullSpeed` with `offer.trialNote` under it, rendered only when there is a catalog to sell from — + `Continue at <rate> Mbps` secondary + dismiss X). An embed has no grace window and so no popup: its stream job runs with `GraceSettings{}` (`jobs/scripts/embed.go`)
+- `templates/views/action/stream_video.html` + `stream_audio.html` — `data-grace-duration-sec` attribute on player tag; on the video page, with a grace window, outside an embed and with something faster on sale, the buffering label's card for the answered popup as `data-cap-card-*` (`StreamContent.CapCard`, docs/player.md "Buffering label"); `#grace-cta` popup on video page — a native `<dialog class="modal">` opened with `showModal()` like the player's captions and embed dialogs (2026-09-26): the top layer, so nothing clips it (the absolutely placed card before it was cut by the player's rounded `overflow:hidden` frame), centred on the screen, shown over a fullscreen player without leaving fullscreen; Esc is the close (the answer "dismiss"), focus starts on the card itself. What it says: "The popup" below. An embed has no grace window and so no popup: its stream job runs with `GraceSettings{}` (`jobs/scripts/embed.go`)
 - `templates/views/action/errors/slow_download.html` — simplified: rate-limited branch removed, BT-slow only. Since 2026-09-26 the BT-slow check never reads the swarm's speed as the cap (`buildSlowDownloadData`): a free viewer under grace no longer gets "you have ~5 Mbps" and a trial button upfront when the swarm is what falls short — 674 such modals a week before, 4 trial clicks from them. The popup at the end of the grace window stays the stream's first offer, always.
 - `assets/src/js/lib/player/Player.jsx` — `useEffect` toggles `#grace-cta` visibility when `state.currentTime` (movie-time, includes seek offset) crosses `graceDurationSec`; wires dismiss + continue-slow handlers with Umami. **The popup stops the film** until the viewer answers it (`player/grace-hold.js`, see "The popup holds the film" below). It also marks the `<video>` for the resource page's transfer status (`lib/playerActivity.js`): `data-grace-cta-shown` once the popup is up, `data-grace-cta-hold` while it holds playback, `data-grace-cta-answered="continue|dismiss"` when the viewer answers it (the trial link is no answer: it opens a new tab and the popup stays). See "The popup and the transfer status's plan box" below
-- `locales/{11 langs}.json` — `action.grace.{title,body,continue,continueWithRate,dismiss}` keys
+- `locales/*.json` — `reward.film.*`, `grace.plan.*` and `action.grace.{continue,continueWithRate}`; the popup as it was: `action.grace.{title,body,dismiss}`
+
+### The popup
+
+`#grace-cta` in `action/stream_video.html`, drawn while the start has an ordinary
+window (`StreamContent.GraceMinutes`): not for a whole film. It says one of:
+
+| Who | Title | Action | Plan button under it |
+|---|---|---|---|
+| an account with a try of this file (`StreamContent.FilmOffer`) | watch the rest at full speed | "Watch the rest at full speed", `.film-start` | an outline |
+| a guest with one | the same | "Sign in and watch the rest", `.film-sign-in`: to the sign-in in this tab and back to this file, playing | an outline |
+| anyone else: the try is spent, there are no terms, the file does not need the speed or its bitrate is not known | the trial minutes are over | "Watch at full speed", disabled; the text says a subscription is needed | filled |
+
+They are drawn by `partials/action/grace_popup.html` in the offer card's frame
+(docs/uikit.html §29), the same in shape: an action, and under it the plan button
+(`partials/offer/speed-cta.html`, docs/offers.md) and "Continue at N Mbps". There is
+no close button: that answer is the close. Esc still is one ("dismiss"). The minutes
+come from the window, the speed of the try from its terms, the plan's from the
+catalog. Nothing on sale: a try is offered without a plan button.
+
+The popup as it was, with its close button and `offer.keepFullSpeed`, stays for the
+control group (docs/analytics.md, "Next-steps control group"), and for everybody where
+there is neither a try nor a plan on sale: a card saying that a subscription is needed
+would have nowhere to send. `TestGracePopupControlIsUnchanged` holds it to the byte.
 
 ### The popup holds the film
 
@@ -195,9 +252,10 @@ Player.jsx:
 - **Up** — a playing film is paused (fullscreen is left first, as before: the popup lives outside the fullscreen element). hls.js keeps filling the buffer at the cap meanwhile — intended: the answered film then plays from a longer buffer.
 - **Anything else that starts it behind the popup** — the element's own `autoplay` when a session seek's new run becomes playable (hls.js reloads the element and the reload re-arms it; seen in Chrome on 2026-09-26, paused back in the same millisecond), the subtitle catch-up letting go, the embed's `player_play`, a local seek with `play` — is paused back on its `play` event and counted as playback wanted.
 - **A session seek past the window** puts the popup up as it starts (the timeline shows the target at once). The seek has paused the film itself; before it starts the new run it asks the hold (`session-seek.js` `holdPlayback`) and, held, loads the run without playing it and lets go at `canplay` — paused under the popup, seeking unlocked. A refused seek does not restart the old run behind it either. A seek that lands paused never asks.
-- **The answer** — "Continue at N Mbps" or the close: the film goes on **only if the popup held playback**. A viewer who had paused before it came up, or a seek that lands paused, stays paused. **Play while the popup is up** (space/`k`, the big button, a click on the picture, the headset's play) **is the answer "continue"**: the popup closes, the element is marked `continue`, and the film plays whoever paused it — Play that did nothing would read as a broken player. Not blocked.
+- **The answer** — "Continue at N Mbps" or the close (the ×, in the control group's popup alone, or Esc): the film goes on **only if the popup held playback**. A viewer who had paused before it came up, or a seek that lands paused, stays paused. **Play while the popup is up** (space/`k`, the big button, a click on the picture, the headset's play) **is the answer "continue"**: the popup closes, the element is marked `continue`, and the film plays whoever paused it — Play that did nothing would read as a broken player. Not blocked.
 - **The trial link** — no answer: a new tab, the popup stays, nothing resumes behind it.
-- **The player's other keys** stop at the popup (2026-10-03): the arrows moved the film under it — back into the window too — `f`, `m`, the subtitle delay and the speed keys acted behind a modal. Only Play (space, `k`: the answer "continue") and Next (`n`) reach under it, and a key on one of the popup's own buttons is that button's (space on the close is the close, not "continue").
+- **The try's button** (`.film-start`, `.film-sign-in`) — no answer either: the popup stays, the film held, until the new player with the whole-film window takes both away, or the browser leaves for the sign-in. A failure is a line under the button, and the popup's other ways out work all the while. How the restart and the return from the sign-in go: docs/player.md, "Full speed from the popup".
+- **The player's other keys** stop at the popup (2026-10-03): the arrows moved the film under it — back into the window too — `f`, `m`, the subtitle delay and the speed keys acted behind a modal. Only Play (space, `k`: the answer "continue") and Next (`n`) reach under it, and a key on one of the popup's own buttons is that button's (space on "Continue at N Mbps" is its press, not Play's).
 - **The player goes** (the next file, a teardown) **or the viewer presses Next** while the popup is up — the hold is dropped without resuming: an answer given while the next file loads does not start the one being left. The next file is a new element with its own window.
 - **The transfer status** does not read the popup's pause as the viewer's: while it holds playback the element carries `data-grace-cta-hold`, and `lib/playerActivity.js` counts it as playing — the viewer stays on the chain (`phase` `playing`) and the verdict keeps no minute (docs/transfer_status.md "Your speed and the plan limit"). Paused by the viewer before the popup came up — no mark, the ordinary pause rules.
 
@@ -247,7 +305,7 @@ Web-ui flags (CLI / env):
 | Flag | Env | Default | Notes |
 |---|---|---|---|
 | `--grace-rules-enabled` | `GRACE_RULES_ENABLED` | false | Master kill switch |
-| `--grace-duration-sec` | `GRACE_DURATION_SEC` | 1200 | Grace window in movie-time seconds |
+| `--grace-duration-sec` | `GRACE_DURATION_SEC` | 1200 | Grace window in movie-time seconds; a film being tried has its own ("The window of one start") |
 | `--grace-rate` | `GRACE_RATE` | `50M` | Token rate inside grace |
 
 THP picks up the rules automatically — no flag, behaviour is gated by presence of rules in the claim. With flag OFF in web-ui, no rules ever reach THP and the rewriter short-circuits on `findGraceRule == nil`.
@@ -270,6 +328,8 @@ Kill switch: flip flag OFF. No DB migration, instant rollback.
 | Event | Source | When |
 |---|---|---|
 | `grace-soft-cta-shown` | client (Player.jsx) | First time `state.currentTime` ≥ `graceDurationSec` — `paused: true` when the popup stopped a playing film (since 2026-09-26; `false` for a film already paused — by the viewer, or by a session seek through hls.js, whose held run shows on the click); `fs`: the fullscreen it found — `none`, `element` (the page's, the popup is drawn over it), `native` (the iPhone's system player, left for the popup and re-entered on the answer, since 2026-10-29) |
-| `grace-soft-cta-click` | client | Dismiss X or "Continue at slow speed" — `action: dismiss\|continue`; `via: button\|play` (Play while the popup is up counts as `continue`); `paused` — the popup held playback and this answer resumed it |
-| `donate-grace` | client (popup link) | promo-plan CTA click — `tier: free\|anon`, `target: trial\|checkout\|donate` |
+| `grace-soft-cta-click` | client | The close or "Continue at N Mbps" — `action: dismiss\|continue`; the close is Esc alone where the popup has no × (everybody but the control group), so compare the groups by both answers together; `via: button\|play` (Play while the popup is up counts as `continue`); `paused` — the popup held playback and this answer resumed it |
+| `donate-grace` | client (popup link) | promo-plan CTA click — `tier: free\|anon`, `target: trial\|checkout\|donate`; outside the control group a viewer who has had the trial goes to `donate` |
+| `reward-offered` | client (Player.jsx) | `kind: film`, `surface: grace` — the popup came up with a try of this file, once a player (docs/analytics.md, "Rewards") |
+| `reward-offer-click` | client (popup button) | `kind: film`, `surface: grace` — "Watch the rest at full speed", or a guest's sign-in (docs/analytics.md, "Rewards") |
 | `slow-download-shown` | client (existing) | After Sprint 2 only fires for BT-slow — interpret accordingly. `measured_mbps`/`required_mbps` are in 2^20-bit megabits since 2026-09-29 (10^6 before: 4.6% higher for the same stream; `docs/warmup.md`, "Units") |

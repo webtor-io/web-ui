@@ -460,7 +460,7 @@
         <form method="dialog" class="modal-backdrop"><button tabindex="-1" aria-hidden="true">close</button></form>
     </dialog>
     {{ end }}
-    {{ if .GraceDurationSec }}
+    {{ if .GraceMinutes }}
     {{/* data-upsell-surface: one offer on screen at a time -- the resource
          status keeps its plan box's button down while this is up
          (lib/transferStatus.js upsellElsewhere). */}}
@@ -475,8 +475,13 @@
          (Player.jsx maps `cancel` to the answer "dismiss"); focus starts on
          the card itself (no ring on a button the viewer did not reach by
          keyboard; Tab reaches both answers). No backdrop
-         form: a click beside it is not an answer. */}}
+         form: a click beside it is not an answer.
+
+         Nothing for the whole file being tried: its window has no end. */}}
     <dialog class="modal" id="grace-cta" data-upsell-surface="grace" aria-labelledby="grace-cta-title">
+        {{- if and (ne $.Arm "control") (or .FilmOffer promoOffer) }}
+        {{ template "grace/offer" $ }}
+        {{- else }}
         <div class="modal-box relative w-[calc(100%-2rem)] max-w-[27rem] rounded-2xl border border-w-line/60 bg-w-card shadow-2xl px-4 py-5 sm:px-6 sm:py-6 text-center outline-none" tabindex="-1" autofocus>
             <button type="button" class="grace-cta-close absolute top-1.5 right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-lg text-w-muted hover:text-base-content hover:bg-white/5" aria-label="{{ t $.Lang "action.grace.dismiss" }}">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-4 h-4" aria-hidden="true">
@@ -508,6 +513,7 @@
                 {{- end }}
             </div>
         </div>
+        {{- end }}
     </dialog>
     {{ end }}
 </div>

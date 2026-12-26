@@ -855,6 +855,24 @@
     "action.grace.continue": "以较低速度继续",
     "action.grace.continueWithRate": "以 {{.Rate}} Mbps 继续",
     "action.grace.dismiss": "关闭",
+    "reward.film.title": "全速看完这个视频",
+    "reward.film.windowOver": {
+        "other": "{{.Count}} 分钟的全速试看已结束。"
+    },
+    "reward.film.guest": "登录后，剩余部分最高可达 {{.Rate}} Mbps。",
+    "reward.film.member": "视频剩余部分可以切换到最高 {{.Rate}} Mbps。",
+    "reward.film.signIn": "登录并看完",
+    "reward.film.start": "全速看完",
+    "reward.film.failed": "无法切换到全速，请重试。",
+    "grace.plan.title": {
+        "other": "{{.Count}} 分钟试看已结束"
+    },
+    "grace.plan.need": "继续全速观看需要订阅。",
+    "grace.plan.watch": "全速观看",
+    "grace.plan.trial": {
+        "other": "所有视频最高 {{.Rate}} Mbps — 免费 {{.Count}} 天"
+    },
+    "grace.plan.price": "所有视频最高 {{.Rate}} Mbps — 每月 ${{.Amount}}",
     "action.stream.audio": "音轨",
     "action.stream.subtitles": "字幕",
     "action.stream.subtitleDelay": "延迟",

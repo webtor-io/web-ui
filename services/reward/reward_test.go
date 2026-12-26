@@ -2,6 +2,7 @@ package reward
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
+	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
@@ -32,7 +34,12 @@ const (
 )
 
 // open are the flags of an instance where nothing closes the gate.
-var open = []string{"--rewards", "--claims-provider-host", "cp"}
+var open = []string{"--rewards", "--grace-rules-enabled", "--claims-provider-host", "cp"}
+
+// without is open less one flag.
+func without(flag string) []string {
+	return slices.DeleteFunc(slices.Clone(open), func(a string) bool { return a == flag })
+}
 
 // terms are what the claims of a free account say of the kind: vault up to 20
 // GB, film at 50 Mbit/s, both for 3 days.
@@ -71,11 +78,11 @@ func TestKindsAreTheTermsKinds(t *testing.T) {
 // for these flags cleared.
 func withContext(t *testing.T, args []string, f func(c *cli.Context)) {
 	t.Helper()
-	for _, e := range []string{"REWARDS", "CLAIMS_PROVIDER_SERVICE_HOST", "OVERRIDE_USER_EMAIL"} {
+	for _, e := range []string{"REWARDS", "GRACE_RULES_ENABLED", "CLAIMS_PROVIDER_SERVICE_HOST", "OVERRIDE_USER_EMAIL"} {
 		t.Setenv(e, "")
 	}
 	app := cli.NewApp()
-	app.Flags = RegisterFlags(claims.RegisterClientFlags(auth.RegisterFlags(nil)))
+	app.Flags = RegisterFlags(common.RegisterFlags(claims.RegisterClientFlags(auth.RegisterFlags(nil))))
 	app.Action = func(c *cli.Context) error {
 		f(c)
 		return nil
@@ -136,12 +143,10 @@ func rewardsOf(t *testing.T, db *pg.DB, u *auth.User) []models.Reward {
 	return rs
 }
 
-// newOpen is a service nothing closes, film's surface included.
+// newOpen is a service nothing closes.
 func newOpen(t *testing.T, db *pg.DB) *Service {
 	t.Helper()
-	s := newService(t, open, pgtest.CS(t, db), promo(7), true)
-	s.open[KindFilm] = true
-	return s
+	return newService(t, open, pgtest.CS(t, db), promo(7), true)
 }
 
 // add writes a reward of u's under the address.
@@ -187,7 +192,7 @@ func TestNormEmail(t *testing.T) {
 }
 
 func TestSurfaceOf(t *testing.T) {
-	for in, want := range map[string]string{"modal": "modal", "no-peers": "no-peers", "": "other", "profile": "other", "Modal": "other"} {
+	for in, want := range map[string]string{"modal": "modal", "no-peers": "no-peers", "grace": "grace", "": "other", "profile": "other", "Modal": "other"} {
 		if got := SurfaceOf(in); got != want {
 			t.Errorf("SurfaceOf(%q) = %q, want %q", in, got, want)
 		}
@@ -198,6 +203,7 @@ func TestSurfaceOf(t *testing.T) {
 func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 	const catalog = "no catalog client (USE_PAYMENTS, WEBHOOK_SERVICE_HOST)"
 	const shared = "per-user accounts (OVERRIDE_USER_EMAIL is set)"
+	const all = "REWARDS, " + catalog + ", no database, no claims provider, " + shared
 	for _, c := range []struct {
 		name    string
 		args    []string
@@ -206,16 +212,17 @@ func TestNewSaysWhichRewardsAreOn(t *testing.T) {
 		noVault bool
 		on, off string
 	}{
-		{name: "open", args: open, on: "vault"},
-		{name: "no flag", args: open[1:], off: "vault: REWARDS"},
-		{name: "no vault", args: open, noVault: true, off: "vault: no Vault"},
-		{name: "no catalog", args: open, noOffer: true, off: "vault: " + catalog},
-		{name: "no database", args: open, noDB: true, off: "vault: no database"},
-		{name: "no claims", args: open[:1], off: "vault: no claims provider"},
-		{name: "one account", args: append([]string{"--override-user-email", "x@example.com"}, open...), off: "vault: " + shared},
+		{name: "open", args: open, on: "vault, film"},
+		{name: "no flag", args: without("--rewards"), off: "vault: REWARDS; film: REWARDS"},
+		{name: "no vault", args: open, noVault: true, on: "film", off: "vault: no Vault"},
+		{name: "no window", args: without("--grace-rules-enabled"), on: "vault", off: "film: GRACE_RULES_ENABLED"},
+		{name: "no catalog", args: open, noOffer: true, off: "vault: " + catalog + "; film: " + catalog},
+		{name: "no database", args: open, noDB: true, off: "vault: no database; film: no database"},
+		{name: "no claims", args: open[:2], off: "vault: no claims provider; film: no claims provider"},
+		{name: "one account", args: append([]string{"--override-user-email", "x@example.com"}, open...), off: "vault: " + shared + "; film: " + shared},
 		// Nothing there: no gap hides another.
 		{name: "nothing", args: []string{"--override-user-email", "x@example.com"}, noOffer: true, noDB: true, noVault: true,
-			off: "vault: REWARDS, " + catalog + ", no database, no claims provider, " + shared + ", no Vault"},
+			off: "vault: " + all + ", no Vault; film: " + all + ", GRACE_RULES_ENABLED"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := &cs.PG{}
@@ -270,8 +277,8 @@ func TestStatus(t *testing.T) {
 		{name: "no claims", claims: &claims.Data{}, want: want{state: StateNone, noTerms: true}},
 		{name: "no terms", claims: noTerms, want: want{state: StateNone, noTerms: true}},
 		{name: "a guest, no terms", guest: true, claims: noTerms, want: want{state: StateNone, noTerms: true}},
-		{name: "no flag", args: open[1:], want: none},
-		{name: "a guest, no flag", guest: true, args: open[1:], want: none},
+		{name: "no flag", args: without("--rewards"), want: none},
+		{name: "a guest, no flag", guest: true, args: without("--rewards"), want: none},
 		{name: "no Vault", noVault: true, want: none},
 		{name: "no trial", offers: promo(0), want: none},
 		{name: "catalog not loaded", offers: unloaded(7), want: none},
@@ -337,7 +344,7 @@ func TestStatusKeepsTheStartedTerms(t *testing.T) {
 	}{
 		"other terms":                 {open, promo(7), free},
 		"no terms":                    {open, promo(7), noTerms},
-		"no terms, no flag, no trial": {open[1:], promo(0), noTerms},
+		"no terms, no flag, no trial": {without("--rewards"), promo(0), noTerms},
 		"no terms, no catalog at all": {open, nil, noTerms},
 	} {
 		s := newService(t, c.args, p, c.offers, true)
@@ -348,6 +355,61 @@ func TestStatusKeepsTheStartedTerms(t *testing.T) {
 		if st.State != StateActive || st.Days != 5 || st.Rate != 40 || st.Reward == nil {
 			t.Errorf("%s: %+v, want active for 5 days at 40", name, st)
 		}
+	}
+}
+
+// A film is played fast by the free window alone: without the window its try would
+// be spent on nothing, so it is neither offered nor started. A copy in the Vault
+// has nothing to do with the window.
+func TestFilmNeedsTheWindow(t *testing.T) {
+	db := pgtest.Start(t)
+	d := claimstest.Free(terms(KindVault, 1), terms(KindFilm, 1))
+	file := Ref{testResource, "file"}
+	for _, c := range []struct {
+		name        string
+		args        []string
+		film, vault State
+	}{
+		{"no window", without("--grace-rules-enabled"), StateNone, StateAvailable},
+		{"the window", open, StateAvailable, StateAvailable},
+	} {
+		s := newService(t, c.args, pgtest.CS(t, db), promo(7), true)
+		u := addUser(t, db, strings.ReplaceAll(c.name, " ", "")+"@example.com")
+		for kind, want := range map[Kind]State{KindFilm: c.film, KindVault: c.vault} {
+			ref := here
+			if kind == KindFilm {
+				ref = file
+			}
+			if st, err := s.Status(context.Background(), u, d, kind, ref); err != nil || st.State != want {
+				t.Errorf("%s: %s is %+v, %v; want %s", c.name, kind, st, err, want)
+			}
+		}
+		_, err := start(context.Background(), s, db, u, d, KindFilm, file)
+		if want := c.film == StateAvailable; (err == nil) != want || err != nil && !errors.Is(err, ErrUnavailable) || (len(rewardsOf(t, db, u)) == 1) != want {
+			t.Errorf("%s: a start gives %v, rows %+v", c.name, err, rewardsOf(t, db, u))
+		}
+	}
+}
+
+// Terms that name no speed have nothing to play a film at.
+func TestFilmNeedsARate(t *testing.T) {
+	db := pgtest.Start(t)
+	s := newOpen(t, db)
+	u := addUser(t, db, "a@example.com")
+	file := Ref{testResource, "file"}
+	noRate := terms(KindFilm, 1)
+	noRate.Rate = nil
+	d := claimstest.Free(noRate)
+	for name, who := range map[string]*auth.User{"account": u, "guest": {}} {
+		if st, err := s.Status(context.Background(), who, d, KindFilm, file); err != nil || st.State != StateNone {
+			t.Errorf("%s: %+v, %v; want none", name, st, err)
+		}
+	}
+	if _, err := start(context.Background(), s, db, u, d, KindFilm, file); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("a start: %v, want ErrUnavailable", err)
+	}
+	if rs := rewardsOf(t, db, u); len(rs) != 0 {
+		t.Errorf("rows %+v, want none", rs)
 	}
 }
 

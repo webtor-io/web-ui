@@ -883,6 +883,30 @@
     "action.grace.continue": "Continua a velocità ridotta",
     "action.grace.continueWithRate": "Continua a {{.Rate}} Mbps",
     "action.grace.dismiss": "Chiudi",
+    "reward.film.title": "Guarda il resto di questo video a piena velocità",
+    "reward.film.windowOver": {
+        "one": "Il tuo {{.Count}} minuto di prova a piena velocità è finito.",
+        "many": "I tuoi {{.Count}} minuti di prova a piena velocità sono finiti.",
+        "other": "I tuoi {{.Count}} minuti di prova a piena velocità sono finiti."
+    },
+    "reward.film.guest": "Accedi per guardare il resto con velocità fino a {{.Rate}} Mbps.",
+    "reward.film.member": "Puoi guardare il resto del video con velocità fino a {{.Rate}} Mbps.",
+    "reward.film.signIn": "Accedi e guarda il resto",
+    "reward.film.start": "Guarda il resto a piena velocità",
+    "reward.film.failed": "Impossibile attivare la piena velocità. Riprova.",
+    "grace.plan.title": {
+        "one": "Il tuo {{.Count}} minuto di prova è finito",
+        "many": "I tuoi {{.Count}} minuti di prova sono finiti",
+        "other": "I tuoi {{.Count}} minuti di prova sono finiti"
+    },
+    "grace.plan.need": "Per continuare a guardare a piena velocità serve un abbonamento.",
+    "grace.plan.watch": "Guarda a piena velocità",
+    "grace.plan.trial": {
+        "one": "Tutti i video fino a {{.Rate}} Mbps — {{.Count}} giorno gratis",
+        "many": "Tutti i video fino a {{.Rate}} Mbps — {{.Count}} giorni gratis",
+        "other": "Tutti i video fino a {{.Rate}} Mbps — {{.Count}} giorni gratis"
+    },
+    "grace.plan.price": "Tutti i video fino a {{.Rate}} Mbps — ${{.Amount}} al mese",
     "action.stream.audio": "Audio",
     "action.stream.subtitles": "Sottotitoli",
     "action.stream.subtitleDelay": "Ritardo",

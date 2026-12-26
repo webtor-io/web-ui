@@ -102,7 +102,7 @@ func TestStreamVideoRenders(t *testing.T) {
 	// (not the case below), but html/template's escaper walks every branch
 	// of the parse tree up front, so the named template must exist for
 	// *parsing* to succeed regardless of which branch runs.
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -376,7 +376,7 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -774,7 +774,7 @@ func TestStreamVideoRendersMySubtitlesTab(t *testing.T) {
 	// while covering nothing. An element, not an HTML comment: html/template
 	// strips comments from its output, so a comment marker would never show
 	// up however well the branch ran.
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<span data-stub="my-subtitles"></span>{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<span data-stub="my-subtitles"></span>{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -906,6 +906,7 @@ func TestStreamVideoRendersUploadChipsInsideTheTrackRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse templates: %v", err)
 	}
+	template.Must(tpl.Parse(`{{ define "grace/offer" }}{{ end }}`))
 
 	userSubs := []models.UserSubtitleTrack{
 		{ID: "us-1", Label: "movie.pt.srt", OriginalName: "movie.pt.srt", SrcLang: "pt", Src: "https://x.test/movie.vtt", Format: "srt", Size: 1024, DeleteURL: "/user-subtitle/delete/1"},
@@ -1036,7 +1037,7 @@ func TestStreamVideoSubtitlesToggleFollowsTheDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -1170,6 +1171,7 @@ func TestStreamVideoRendersASuggestedUpload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse templates: %v", err)
 	}
+	template.Must(tpl.Parse(`{{ define "grace/offer" }}{{ end }}`))
 
 	// Japanese audio, English preference, one English upload and one English
 	// sidecar: the ladder prefers the upload (rank 0 beats rank 2), and the
@@ -1296,7 +1298,7 @@ func TestStreamVideoRendersTheTranslationOffer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -1489,7 +1491,7 @@ func TestStreamVideoOfferAndRestoreAreTwoChips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -1636,7 +1638,7 @@ func TestStreamVideoRendersASavedTranslationAsPlaying(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
@@ -1760,7 +1762,7 @@ func TestStreamVideoRendersEnglishBesideTheOffer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 

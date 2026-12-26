@@ -58,8 +58,9 @@ import { createDeadPlayerWatch, DEAD_EVENT, REVIVED_EVENT, startVerdict } from '
 import { loopGivesUp } from './fragment-loop.js';
 import { createVodGuard, isVodStream, composeGuards } from './vod-guard.js';
 import {
-    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart, itemOf,
+    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, safeLocalStorage, takeNote, writeNote, SIGN_IN_TTL_MS, restartStream, clearPurgeMarks, markNextStart, itemOf,
 } from './stream-restart.js';
+import { filmPopup, startFilm } from './film-try.js';
 
 let _currentPlayer = null;
 
@@ -168,7 +169,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     const restartNoteRef = useRef(undefined);
     const autoplayHeldRef = useRef(false);
     if (restartNoteRef.current === undefined) {
-        restartNoteRef.current = restartState || takeNote(safeSessionStorage(), resourceID, path);
+        // In localStorage: a guest back from the sign-in the popup sent them to.
+        restartNoteRef.current = restartState || takeNote(safeSessionStorage(), resourceID, path) || takeNote(safeLocalStorage(), resourceID, path);
         if (restartNoteRef.current && restartNoteRef.current.grace && graceDurationSec) {
             graceShownRef.current = true;
             videoEl.dataset.graceCtaShown = '';
@@ -445,6 +447,17 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (sessionSeekingRef.current || graceHoldRef.current.isActive()) return false;
         return !!v.paused || (v.readyState || 0) < 3;
     };
+    // Where the viewer is in the film. During a session seek that is where it
+    // goes, as the timeline shows it (seekPosRef, below): the element and the
+    // offset are the old run's until the POST answers, and the element's time is
+    // nobody's until the new run plays. Under the grace popup too: the seek
+    // that brought it may have failed, and the element never moved.
+    const placeNow = () => (sessionSeekingRef.current || graceHoldRef.current.isActive() ? seekPosRef.current.currentTime
+        : ((videoRef.current && videoRef.current.currentTime) || 0) + seekOffsetRef.current);
+    // Whether the film plays for the viewer. A session seek stops the old run
+    // itself: until it is over, what it was going to do (handleSeek).
+    const seekPlaysRef = useRef(false);
+    const playsNow = () => (sessionSeekingRef.current ? seekPlaysRef.current : !videoRef.current?.paused);
     if (!recoverPolicyRef.current) {
         recoverPolicyRef.current = createRecoveryPolicy({
             storage: safeSessionStorage(),
@@ -481,7 +494,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             },
             position: () => {
                 const v = videoRef.current;
-                return { at: ((v && v.currentTime) || 0) + seekOffsetRef.current, play: !!v && !v.paused };
+                return { at: placeNow(), play: !!v && playsNow() };
             },
             restart: (pos) => recoverLate.current.restart(pos),
             stopLoad: () => {
@@ -914,6 +927,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 });
             }
             if (sessionSeekerRef.current) {
+                seekPlaysRef.current = play || !videoEl.paused;
                 sessionSeekerRef.current.seek(time, { play });
             }
         } else {
@@ -1112,6 +1126,11 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         const fs = videoEl.webkitDisplayingFullscreen ? 'native'
             : (document.fullscreenElement || document.webkitFullscreenElement) ? 'element' : 'none';
         if (fs === 'native') videoEl.webkitExitFullscreen();
+        // A player that starts past the window (back from the sign-in) has the
+        // popup due before its first frame, while the page still keeps the
+        // player hidden (app/action.js): modal and unseen, it would hold the
+        // whole page. Shown for it, as for the recovery card.
+        window.dispatchEvent(new CustomEvent('player_show'));
         if (modal) {
             if (!el.open) el.showModal();
         } else {
@@ -1133,6 +1152,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         const hide = (action, via = 'button') => {
             if (graceAnswerRef.current !== hide) return;
             graceAnswerRef.current = null;
+            // Answered here after all: no place to bring back from the sign-in.
+            takeNote(safeLocalStorage(), resourceID, path);
             // The viewer's answer, on the element: they have just been told
             // of the cap, so the transfer status sells the way out again
             // only once they hit it -- this player's first real stall
@@ -1167,14 +1188,40 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (closeBtn) closeBtn.addEventListener('click', () => hide('dismiss'), { once: true });
         const contBtn = el.querySelector('.grace-cta-continue');
         if (contBtn) contBtn.addEventListener('click', () => hide('continue'), { once: true });
-        // Esc closes a modal dialog on its own; here it is the close button:
-        // the answer "dismiss", and the film goes on.
+        // Esc closes a modal dialog on its own; here it is the answer
+        // "dismiss", with a close button in the popup or without one, and the
+        // film goes on.
         if (modal) {
             el.addEventListener('cancel', (e) => {
                 e.preventDefault();
                 hide('dismiss');
             }, { once: true });
         }
+        // Full speed for the rest of this file (film-try.js), where the popup
+        // offers it. Neither button is an answer: the popup and the hold stay,
+        // and the three ways out above work meanwhile.
+        const itemID = itemOf(videoEl, trackContainer, document);
+        const film = filmPopup(el, {
+            // The film stands here until they are back: the place, and the
+            // file to ask full speed for (startFilmAtReturn). The link goes on
+            // by itself.
+            onSignIn: () => writeNote(safeLocalStorage(), { resourceID, path, at: state.currentTime, play: true, film: itemID }, Date.now(), SIGN_IN_TTL_MS),
+            // The stream again, in the background and past the job cache: the
+            // new player takes the popup away with this one. Answered while it
+            // starts, the film plays or stands as the viewer has it. Next has
+            // disposed of the restart (goNext): nothing starts then.
+            onStart: async () => {
+                if (!await startFilm({ resourceID, itemID })) { film.failed(); return; }
+                await restartLate.current.start({
+                    position: { play: graceAnswerRef.current === hide || playsNow() },
+                    onFailed: film.failed,
+                });
+                // Failed: the player is its own again, with what its stream
+                // has reported meanwhile.
+                recoverPolicyRef.current.released();
+            },
+        });
+        if (film && window.umami) window.umami.track('reward-offered', { kind: 'film', surface: 'grace' });
     }, [state.currentTime, graceDurationSec]);
 
     // Keyboard shortcuts
@@ -1701,8 +1748,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     const restartStateNow = () => {
         const video = videoRef.current;
         return {
-            at: (video?.currentTime || 0) + seekOffsetRef.current,
-            play: !video?.paused,
+            at: placeNow(),
+            play: playsNow(),
             settled: resumeReady && (resumeAnsweredRef.current || !(isVideo && resumePosition > 0)),
             grace: videoEl.dataset.graceCtaAnswered || '',
             media: { volume: videoEl.volume, muted: videoEl.muted, rate: videoEl.playbackRate },
@@ -1735,7 +1782,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     restartLate.current.visible = visibleRestart;
     restartLate.current.start = (opts = {}) => {
         setRecoverCard(null);
-        backgroundRestartRef.current.start(opts);
+        return backgroundRestartRef.current.start(opts);
     };
     recoverLate.current.restart = (position) => restartLate.current.start({
         position,

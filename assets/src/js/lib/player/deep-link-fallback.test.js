@@ -56,3 +56,29 @@ test('a deep link with a fallback\'s reason restarts the file with why and witho
     w.document.querySelector('[data-save-at-sign-in]').click();
     assert.equal(JSON.parse(w.localStorage.getItem('save-at-sign-in')).id, 'other');
 });
+
+// The way back from the sign-in the grace popup sent a guest to
+// (film-try.js): full speed is asked for first, and the start waits for the
+// answer, whatever it is -- its token is what has the speed.
+test('back from the sign-in: the file starts once the try is answered, refused or not', async () => {
+    const [, init] = w.av[0];
+    const form = w.document.querySelector('form.stream-video');
+    let sent = 0;
+    form.addEventListener('submit', () => sent++);
+    for (const status of [204, 500]) {
+        w.location.hash = 'action=stream';
+        w.localStorage.setItem('wt-stream-restart', JSON.stringify({ resourceID: 'r', path: 'ep2.mkv', at: 1200, play: true, grace: '', until: Date.now() + 60000, film: 'ep2' }));
+        let answer;
+        const posts = [];
+        w.fetch = (url) => { posts.push(url); return new Promise((r) => { answer = r; }); };
+        sent = 0;
+        const running = init.call(w.document.getElementById('host'));
+        for (let i = 0; i < 200 && !posts.length; i++) await new Promise((r) => nodeSetTimeout(r, 5));
+        await new Promise((r) => nodeSetTimeout(r, 20));
+        assert.deepEqual([posts, sent], [['/stream-video/film'], 0], `${status}: asked, not started yet`);
+        answer(new Response(null, { status }));
+        await running;
+        assert.equal(sent, 1, `${status}: started`);
+        assert.equal(JSON.parse(w.localStorage.getItem('wt-stream-restart')).at, 1200, 'the place waits for the player');
+    }
+});

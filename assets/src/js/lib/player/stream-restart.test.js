@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import {
-    AUTO_RESTART_EVERY_MS, BUDGET_KEY, NOTE_KEY, NOTE_TTL_MS, PURGE_MARK,
+    AUTO_RESTART_EVERY_MS, BUDGET_KEY, NOTE_KEY, NOTE_TTL_MS, SIGN_IN_TTL_MS, PURGE_MARK,
     canAutoRestart, recordRestart, writeNote, takeNote, restartURL, restartStream, clearPurgeMarks, markNextStart,
     createRecoveryPolicy, fileKey,
 } from './stream-restart.js';
@@ -62,6 +62,21 @@ test('note: the next player of the same file takes it once, fresh', () => {
     assert.equal(takeNote(s, 'res1', 'a.mkv', NOTE_TTL_MS + 1), null, 'stale');
     assert.equal(s.getItem(NOTE_KEY), null, 'and gone');
     assert.equal(takeNote(null, 'res1', 'a.mkv'), null);
+});
+
+// Written in another tab's time: over a sign-in, an hour, with the file full
+// speed is asked for. A restart's own is what it was.
+test('note: one over a sign-in lives an hour and names the file; a restart\'s keeps its ten minutes', () => {
+    const s = page().localStorage;
+    const min = 60 * 1000;
+    const away = { resourceID: 'res1', path: 'a.mkv', at: 1200, play: true, film: 'item' };
+    writeNote(s, away, 0, SIGN_IN_TTL_MS);
+    assert.equal(JSON.parse(s.getItem(NOTE_KEY)).film, 'item');
+    assert.deepEqual(takeNote(s, 'res1', 'a.mkv', 59 * min), { at: 1200, play: true, grace: '' });
+    writeNote(s, away, 0, SIGN_IN_TTL_MS);
+    assert.equal(takeNote(s, 'res1', 'a.mkv', 61 * min), null);
+    writeNote(s, { resourceID: 'res1', path: 'a.mkv', at: 60, play: false }, 0);
+    assert.equal(s.getItem(NOTE_KEY), `{"resourceID":"res1","path":"a.mkv","at":60,"play":false,"grace":"","until":${NOTE_TTL_MS}}`);
 });
 
 // The grace popup's answer rides along: the restarted player does not ask
@@ -628,6 +643,48 @@ test('policy: a restart that waited for the grace popup goes to the seek\'s targ
 });
 
 // ---- one owner of what the viewer sees ---------------------------------------
+
+// The other restart may give the player back (the grace popup's full speed over a
+// living film, background-restart.js onFailed): what was reported meanwhile is
+// this one's again then, and hls.js will not report it twice.
+test('policy: reported while blocked, and the player given back -> judged then, once', () => {
+    const reports = {
+        'the session gone': [(p) => p.sessionGone('404', 404), 1, 0],
+        'gave up': [(p) => p.giveUp(500), 0, 1],
+        'a media error': [(p) => p.mediaGiveUp(), 0, 1],
+    };
+    for (const [name, [report, restarts, cards]] of Object.entries(reports)) {
+        const block = { on: true };
+        const x = policy({ storage: page().sessionStorage, block });
+        report(x.p);
+        x.p.released();
+        assert.deepEqual([x.restarts.length, x.cards.length], [0, 0], `${name}: still blocked`);
+        block.on = false;
+        x.p.released();
+        x.p.released();
+        assert.deepEqual([x.restarts.length, x.cards.length], [restarts, cards], name);
+    }
+    // The film loads again after all: nothing is left of the report.
+    const block = { on: true };
+    const x = policy({ storage: page().sessionStorage, block });
+    x.p.giveUp(500);
+    x.p.resumed();
+    block.on = false;
+    x.p.released();
+    assert.deepEqual([x.restarts, x.cards], [[], []]);
+});
+
+test('policy: a card waiting for the buffer that runs out while blocked comes once the player is given back', () => {
+    const block = { on: false }, el = { buffered: true };
+    const x = policy({ storage: page().sessionStorage, block, el });
+    x.p.giveUp(500);
+    block.on = true;
+    x.starve();
+    assert.deepEqual(x.cards, []);
+    block.on = false;
+    x.p.released();
+    assert.deepEqual(x.cards, [{ reason: 'network', status: 500 }]);
+});
 
 test('policy: blocked (a guard\'s restart, player-dead\'s verdict) -> no restart, no card', () => {
     const storage = page().sessionStorage;

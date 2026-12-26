@@ -875,6 +875,27 @@
     "action.grace.continue": "Mit langsamer Geschwindigkeit fortfahren",
     "action.grace.continueWithRate": "Mit {{.Rate}} Mbps fortfahren",
     "action.grace.dismiss": "Schließen",
+    "reward.film.title": "Schau dieses Video mit voller Geschwindigkeit zu Ende",
+    "reward.film.windowOver": {
+        "one": "Deine {{.Count}} Probeminute mit voller Geschwindigkeit ist vorbei.",
+        "other": "Deine {{.Count}} Probeminuten mit voller Geschwindigkeit sind vorbei."
+    },
+    "reward.film.guest": "Melde dich an, und der Rest läuft mit bis zu {{.Rate}} Mbps.",
+    "reward.film.member": "Du kannst den Rest des Videos mit bis zu {{.Rate}} Mbps ansehen.",
+    "reward.film.signIn": "Anmelden und zu Ende schauen",
+    "reward.film.start": "Mit voller Geschwindigkeit zu Ende schauen",
+    "reward.film.failed": "Die volle Geschwindigkeit ließ sich nicht einschalten. Versuche es noch einmal.",
+    "grace.plan.title": {
+        "one": "Deine {{.Count}} Probeminute ist vorbei",
+        "other": "Deine {{.Count}} Probeminuten sind vorbei"
+    },
+    "grace.plan.need": "Um mit voller Geschwindigkeit weiterzusehen, brauchst du ein Abo.",
+    "grace.plan.watch": "Mit voller Geschwindigkeit ansehen",
+    "grace.plan.trial": {
+        "one": "Alle Videos mit bis zu {{.Rate}} Mbps — {{.Count}} Tag gratis",
+        "other": "Alle Videos mit bis zu {{.Rate}} Mbps — {{.Count}} Tage gratis"
+    },
+    "grace.plan.price": "Alle Videos mit bis zu {{.Rate}} Mbps — ${{.Amount}} pro Monat",
     "action.stream.audio": "Audio",
     "action.stream.subtitles": "Untertitel",
     "action.stream.subtitleDelay": "Versatz",

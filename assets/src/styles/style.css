@@ -2681,6 +2681,12 @@ input:-webkit-autofill:focus {
     font-size: 0.8125rem;
   }
 }
+/* Touch: a finger's size whatever the width -- a phone held sideways is wide. */
+@media (pointer: coarse) {
+  .offer-card .btn {
+    min-height: 2.75rem;
+  }
+}
 
 /* A cyan button that gives way to the card's own one: an outline until hover. */
 .btn-line:not(:hover) {

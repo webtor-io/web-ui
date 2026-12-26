@@ -69,12 +69,12 @@ value would be a series kept for the life of the process.
   (`offer.TrialFroms`: `promo-banner`, `download-nudge`, `limit-modal`,
   `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`,
   `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`,
-  `email-reward-end`, `vault-window`, `vault-page`) keep
+  `email-reward-end`, `vault-window`, `vault-page`, `download-watch`) keep
   their name, a visit without the parameter is `none`, anything else `other`. Both are bounded inside
   `metrics.TrialShortlink`, which takes the raw query values — at most
-  3 × 3 × 17 = 153 series. `arm` is bounded in the same function
+  3 × 3 × 18 = 162 series. `arm` is bounded in the same function
   (`control`, anything else `treatment`), so the limit is
-  3 × 3 × 17 × 2 = 306 series. A new surface is a new
+  3 × 3 × 18 × 2 = 324 series. A new surface is a new
   entry in `offer.TrialFroms`, never a value passed through.
 - `rejected` is a torrent-store stoplist block, or rest-api's refusal of a
   private torrent (403 or 422 with a code) — working as intended, so an

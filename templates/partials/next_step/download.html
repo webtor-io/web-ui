@@ -34,6 +34,9 @@
             <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" data-next-step-watch data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="watch">{{ t $.Lang "resource.stream" }}</button></div>
         </div>
         <div class="offer-card-foot">
+            {{- if not ($.Claims | isPaid) }}
+            {{ template "offer/speed-cta" withContext $ (speedCTA $.Lang (hadTrial $.Claims) "download-watch" true) }}
+            {{- end }}
             <button type="button" class="btn btn-ghost text-w-sub" data-hint-dismiss data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Arm }}" data-umami-event-action="not-now">{{ t $.Lang "nextStep.where.later" }}</button>
         </div>
     </div>

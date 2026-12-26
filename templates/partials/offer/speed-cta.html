@@ -1,0 +1,15 @@
+{{/* The plan button of an offer card about the video being watched
+     (docs/uikit.html §29): the promo plan's speed on every video, and its trial
+     or its price (offer.SpeedCTA, nothing for nil). First in .offer-card-foot;
+     an outline while the card's own button works. Not drawn for a viewer on a
+     plan. The popup at the end of the free window keeps its event, the card
+     after a download its step's. Call: withContext $ (speedCTA ...). */}}
+{{ define "offer/speed-cta" }}
+{{- with .Data -}}
+<a class="btn btn-soft-cyan btn-glint{{ if .Line }} btn-line{{ end }} offer-card-plan" href="{{ .URL }}" target="_blank" rel="noopener" {{ if eq .From "grace" }}data-umami-event="donate-grace" data-umami-event-tier="{{ if $.Ctx.User | hasAuth }}free{{ else }}anon{{ end }}"{{ else }}data-umami-event="next-step-click" data-umami-event-step="watch" data-umami-event-surface="download" data-umami-event-arm="{{ $.Ctx.Arm }}" data-umami-event-action="trial"{{ end }} data-umami-event-target="{{ .Target }}">
+    {{- if not .Mbps }}{{ t $.Ctx.Lang "vault.dashboard.upsellCTA" }}
+    {{- else if .TrialDays }}{{ tn $.Ctx.Lang "grace.plan.trial" .TrialDays "Rate" .Mbps }}
+    {{- else }}{{ tp $.Ctx.Lang "grace.plan.price" "Rate" .Mbps "Amount" .Amount }}{{ end -}}
+</a>
+{{- end -}}
+{{ end }}

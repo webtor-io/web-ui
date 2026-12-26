@@ -6,7 +6,7 @@ a time. What is tried is the kind:
 | Number | Kind | On what (`reward.Ref`) | Offered |
 |---|---|---|---|
 | 1 | `vault`: a torrent kept in the Vault | the torrent | yes |
-| 2 | `film`: a file played | the torrent and the file | no |
+| 2 | `film`: a file played | the torrent and the file | yes |
 | 3 | `stremio`: a title played in Stremio | the title | no |
 
 The tables store the number: `reward.kind` here (`models.RewardKind`, the dictionary)
@@ -70,7 +70,7 @@ free, from `Claims.trials` of claims-provider:
 | `resources` | `Resources` | how many tries |
 | `days` | `Days` | the length of each |
 | `max_gb` | `MaxGB` | the largest torrent; none set is 0, and the Vault then offers nothing |
-| `rate` | `Rate` | Mbit/s; none set is 0: the kind does not change the speed |
+| `rate` | `Rate` | Mbit/s; none set is 0: the kind does not change the speed, and a film then offers nothing |
 
 A guest's claims have them too. `nil` means the kind is not offered: the tier has no
 terms for it, or the provider is absent, older than the field or could not read it.
@@ -92,6 +92,7 @@ and the starts, never what is started: that runs to its `ends_at`.
 | A tier provider | `CLAIMS_PROVIDER_SERVICE_HOST` | `no claims provider` |
 | An account per user | `OVERRIDE_USER_EMAIL` empty | `per-user accounts (OVERRIDE_USER_EMAIL is set)` |
 | Vault, for `vault` | `vault.Configured` | `no Vault` |
+| The free window, for `film` | `GRACE_RULES_ENABLED` (`docs/grace_token.md`) | `GRACE_RULES_ENABLED` |
 
 What the log says:
 
@@ -128,8 +129,8 @@ a date would make the reward `used`, spent without a copy.
    normalized address. Its own on this very `ref`: that row's state, days and rate,
    whatever the gate and the terms say. So the pages that ask read the rows with
    `REWARDS` unset too: a started reward runs to its end.
-3. Not offered: `none`. Offered is the gate open, terms for the kind and a promo
-   plan with a trial to start.
+3. Not offered: `none`. Offered is the gate open, terms for the kind (a film's with
+   a `rate`) and a promo plan with a trial to start.
 4. `available` while fewer rows are there than `Resources`, else `used`.
 
 A guest goes the same way without step 2: `available` is what a new account gets.
@@ -153,7 +154,7 @@ mailbox, wait for each other and take no more tries than the terms give.
 lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
-`no-peers`); `SurfaceOf` turns any other client-supplied value into `other`.
+`no-peers`, `grace`); `SurfaceOf` turns any other client-supplied value into `other`.
 
 ## The Vault reward
 
@@ -261,6 +262,39 @@ the caches:
 
 Without a claims provider no such letter goes. The links carry
 `utm_campaign=reward-ending`.
+
+## The film reward
+
+One file of a torrent plays at the reward's own `rate` to its end, any number of
+times, until `ends_at`: `days` from the start, set at once, since there is nothing to
+fetch. How a stream gets that speed: `docs/grace_token.md`, "The window of one start".
+
+**Taking it.** `POST /stream-video/film`, form `resource-id` and `item-id`, is the only
+place that writes the row (`handlers/action/film.go`). Starting a stream never does:
+it reads the state. The page asks first and then starts the stream again, whatever the
+answer: that start shows what is true.
+
+| Answer, always without a body | When |
+|---|---|
+| 204 | the reward is started, one `reward started` in the log (`kind`, `surface` = `grace`, `user_id`). Or it already runs on this file: a double press, a second tab. Or the account is on a plan (`claims.Paid`, so also "no claims to read"): no row, its own speed is there |
+| 400 | an id that is not 40 lower-case hex digits, which no start would ever ask about. Or the CSRF check of every page's POST, with the current token in the answer |
+| 401 | a guest |
+| 404 | no Postgres |
+| 409 | not to be had: no tries left, the days on this file are over, no terms, the gate is closed |
+| 500 | the start failed; nothing is spent |
+
+The arm is not checked, as with `POST /vault/add`: only the treatment is offered it.
+
+**Where it is offered.** In the popup at the end of the free window, to an account and
+to a guest (docs/grace_token.md, "The popup"), and nowhere else.
+
+**Spent once.** The row is written for the file it was asked for and never returned:
+another file of the same torrent is another try. Presses at once wait for the address
+(`Start`), and those that find the row there answer 204 without a second one, though
+the terms may give more tries.
+
+**The end.** After `ends_at` the next start of the file has the ordinary window. A
+stream started before it plays on until its token expires.
 
 ## Measuring
 

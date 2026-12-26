@@ -65,10 +65,19 @@ export function createBackgroundRestart({ video, root, getStage, getAspectRatio,
     let lastFallback = null;
     let fixedPlace = null;
 
-    const start = async ({ position, fixedPosition = false, fallback = lastFallback } = {}) => {
-        if (disposed || busy) return;
+    // onFailed: a start whose failure is its caller's to tell, over a player
+    // that is alive (the grace popup's full speed): no card, and the player is
+    // its own again. Told at once while another start is on its way.
+    const start = async ({ position, fixedPosition = false, fallback = lastFallback, onFailed } = {}) => {
+        if (disposed) return;
+        if (busy) { onFailed?.(); return; }
         engaged = true;
         failed = false;
+        const fail = () => {
+            if (onFailed) { engaged = false; onFailed(); return; }
+            failed = true;
+            onFailure();
+        };
         lastFallback = fallback;
         if (fixedPosition) fixedPlace = position.at;
         if (fixedPlace !== null) {
@@ -88,6 +97,9 @@ export function createBackgroundRestart({ video, root, getStage, getAspectRatio,
             // listener attaches; only a new state change alters intent.
             if (paused === video.paused) return;
             paused = video.paused;
+            // Nor is a seek begun meanwhile a pause of the viewer's: it stops
+            // the old run itself (session-seek.js setIsSeeking).
+            if (paused && 'transferSeeking' in video.dataset) return;
             play = !paused;
         };
         video.addEventListener('play', changed);
@@ -111,8 +123,10 @@ export function createBackgroundRestart({ video, root, getStage, getAspectRatio,
             if (signal.aborted || !getStage()?.isConnected) return;
             if (!render?.querySelector('.player')) {
                 if (render) visibleRequired = true;
-                if (visibleRequired) visible(stateNow(), fallback);
-                else { failed = true; onFailure(); }
+                // The visible start shows what the job said, and takes the
+                // player away: not one that is alive (onFailed).
+                if (visibleRequired && !onFailed) visible(stateNow(), fallback);
+                else fail();
                 return;
             }
             // The old buffer may have played for minutes while the job ran.
@@ -128,7 +142,7 @@ export function createBackgroundRestart({ video, root, getStage, getAspectRatio,
                 // A mount failure can leave the old player gone. Use the
                 // visible path there; a fetch failure leaves it intact.
                 if (!video.isConnected) visible(mountingState || stateNow(), fallback);
-                else { failed = true; onFailure(); }
+                else fail();
             }
         } finally {
             video.removeEventListener('play', changed);

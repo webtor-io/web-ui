@@ -619,6 +619,7 @@ func serve(c *cli.Context) error {
 
 	// Setting ActionHandler
 	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs, links)
+	wa.RegisterFilm(r, pg, rewards)
 
 	// Setting release subscriptions. One service, two surfaces: the profile
 	// lists them, the Discover app and the resource banner create them.

@@ -83,14 +83,14 @@ func TestItalianPutsNoArticleBeforeANumber(t *testing.T) {
 
 // Czech "s" turns into "se" before some words, and the plan's name is not known
 // in advance ("s Silver" is wrong), so a noun stands between them. The texts
-// about a trial copy say "ty", as most of the site does.
+// about a trial copy or of a film's try say "ty", as most of the site does.
 func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
-	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|[eě]te|[jr]te)(\P{L}|$)`)
+	bare, formal := regexp.MustCompile(`(?i)(^|\P{L})[sz] \{\{\.Tier\}\}`), regexp.MustCompile(`\p{L}+(íte|áte|[eě]te|[jrs]te)(\P{L}|$)`)
 	for k, v := range localeFiles(t)["cs"] {
 		if bare.MatchString(v) {
 			t.Errorf("%s: %q", k, v)
 		}
-		if (strings.HasPrefix(k, "vault.reward.") || strings.HasPrefix(k, "vault.plan.") || strings.HasPrefix(k, "vault.start") || strings.HasPrefix(k, "action.noPeers.wait.") || strings.HasPrefix(k, "email.rewardEnding.")) && formal.MatchString(v) {
+		if (strings.HasPrefix(k, "vault.reward.") || strings.HasPrefix(k, "vault.plan.") || strings.HasPrefix(k, "vault.start") || strings.HasPrefix(k, "action.noPeers.wait.") || strings.HasPrefix(k, "email.rewardEnding.") || strings.HasPrefix(k, "reward.film.") || strings.HasPrefix(k, "grace.plan.")) && formal.MatchString(v) {
 			t.Errorf("%s: %q, want the informal address", k, v)
 		}
 	}
@@ -98,9 +98,9 @@ func TestCzechFitsAnyPlanAndSaysTy(t *testing.T) {
 
 // isGiftText: the keys under the rules above — Friends Pass on the site and
 // the letter before a gift ends, the trial copy, Vault's plan button and the
-// no-seeders card that has them.
+// no-seeders card that has them, the popup at the end of the free window.
 func isGiftText(k string) bool {
-	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "vault.reward.", "vault.plan.", "action.noPeers.wait."} {
+	for _, p := range []string{"gift.", "profile.gift.", "email.passEnding.", "vault.reward.", "vault.plan.", "action.noPeers.wait.", "reward.film.", "grace.plan."} {
 		if strings.HasPrefix(k, p) {
 			return true
 		}
@@ -108,13 +108,15 @@ func isGiftText(k string) bool {
 	return false
 }
 
-// The texts about a trial copy and the button of the plan that keeps it name no
-// plan, and only the plan's own trial says "free". The second half of the button,
-// the term with "free" or the price with its period, does not break, and the
-// dash does not start a line.
+// The texts about a trial copy and a film's try, and the plan buttons beside
+// them, name no plan, and only the plan's own trial says "free". The second half
+// of a plan button, the term with "free" or the price with its period, does not
+// break, and the dash does not start a line. A speed does not break after its
+// slash: a button gives it no room. No number is written into a text.
 func TestTrialWords(t *testing.T) {
-	about := regexp.MustCompile(`^(vault\.plan\.|vault\.reward\.|email\.rewardEnding\.|action\.noPeers\.wait\.|(vault\.startInBackground|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
+	about := regexp.MustCompile(`^(vault\.plan\.|vault\.reward\.|email\.rewardEnding\.|action\.noPeers\.wait\.|reward\.film\.|grace\.plan\.|(vault\.startInBackground|email\.vaulted\.rewardUntil|email\.transfer_timeout\.rewardReturned)$)`)
 	free := regexp.MustCompile(`(?i)бесплатн`)
+	button := regexp.MustCompile(`^(vault|grace)\.plan\.(trial|price)$`)
 	tail := regexp.MustCompile(`— [^|]*`)
 	for lang, msgs := range localeFiles(t) {
 		for k, v := range msgs {
@@ -124,10 +126,16 @@ func TestTrialWords(t *testing.T) {
 			if strings.Contains(v, "{{.Tier}}") {
 				t.Errorf("%s %s: names the plan: %q", lang, k, v)
 			}
-			if lang == "ru" && free.MatchString(v) != (k == "vault.plan.trial") {
+			if lang == "ru" && free.MatchString(v) != strings.HasSuffix(k, ".plan.trial") {
 				t.Errorf("%s %s: %q", lang, k, v)
 			}
-			if k != "vault.plan.trial" && k != "vault.plan.price" {
+			if strings.ContainsAny(v, "0123456789") {
+				t.Errorf("%s %s: a number written into the text: %q", lang, k, v)
+			}
+			if strings.Contains(v, "Мбит/с") {
+				t.Errorf("%s %s: no U+2060 after the slash: %q", lang, k, v)
+			}
+			if !button.MatchString(k) {
 				continue
 			}
 			tails := tail.FindAllString(v, -1)
