@@ -801,6 +801,8 @@
     "vault.private.warning": "Uložení stáhne celý torrent pod tvým účtem na trackeru a Webtor nekontroluje pravidla hit-and-run tvého trackeru.",
     "vault.removeConfirm": "Jsi si jistý, že chceš odebrat svůj závazek pro tento torrent? Tuto akci nelze vrátit.",
     "vault.bulkRemoveConfirm": "Odebrat vybrané závazky? Jejich Vault Points se vrátí na tvůj zůstatek a torrenty, kterým nezbude dost závazků, mohou být z Vaultu odebrány. Tuto akci nelze vrátit.",
+    "vault.bulkRemoveTrial": "Odebrat vybrané z Vaultu? Kopie z něj mohou být smazány. Tuto akci nelze vrátit.",
+    "vault.removed": "Torrent byl odebrán z Vaultu.",
     "vault.dashboard.title": "Můj Vault",
     "vault.dashboard.subtitle": "Uložené torrenty a tvůj zůstatek Vault Points. Stavové štítky v tabulce ukazují, jestli můžeš Vault Points získat zpět.",
     "vault.dashboard.contentSection": "Torrenty",

@@ -771,6 +771,8 @@
     "vault.private.warning": "Kaydetmek, torrentin tamamını tracker hesabınla indirir ve Webtor tracker'ının hit-and-run kurallarını denetlemez.",
     "vault.removeConfirm": "Bu torrent için taahhüdünü kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.bulkRemoveConfirm": "Seçilen taahhütler kaldırılsın mı? Vault Points bakiyene geri döner ve yeterli taahhüdü kalmayan torrentler Vault'tan kaldırılabilir. Bu işlem geri alınamaz.",
+    "vault.bulkRemoveTrial": "Seçilenler Vault'tan kaldırılsın mı? Kopyaları silinebilir. Bu işlem geri alınamaz.",
+    "vault.removed": "Torrent Vault'tan kaldırıldı.",
     "vault.dashboard.title": "Vault'um",
     "vault.dashboard.subtitle": "Kayıtlı torrentlerin ve Vault Points bakiyen. Tablodaki durum rozetleri Vault Points'i geri alıp alamayacağını gösterir.",
     "vault.dashboard.contentSection": "Torrentler",

@@ -87,7 +87,7 @@ membership provider. Change both together.
     `/donate`; a plan without one gets the plain `onboarding.proCta`. In the
     profile and in the card after a download; its words are `partials/offer/stremio-label.html`: "Any movie or episode — …" (`stremio.try.any`,
     `.anyPrice`) while there is a title to choose or to watch, "Continue — …"
-    (`stremio.try.continue`, `.price`) once there is none.
+    (`stremio.try.continue`, `.price`) once there is none (`over`, in the profile alone).
   - `Helper` — `promoOffer`, `hasPlans`, `freeRateMbps`, `downloadPitch`, `speedUp`,
     `vaultCTA`, `speedCTA`, `stremioCTA` for templates.
   - The catalog is refreshed in the background (`Start()`), and a failed refresh keeps

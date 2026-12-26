@@ -908,7 +908,7 @@ The branching so far:
 
 | surface | treatment | control |
 |---|---|---|
-| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row; the Stremio row open to a free account with a title to try there | today's checklist: the activation window, no "Hide" |
+| Onboarding checklist | no activation window; "Hide"; the "What's next" title and mobile menu row; the Stremio and Vault rows open to a free account with a try left there; a link instead of a button on a locked row, to `/donate` for whoever has had the trial | today's checklist: the activation window, no "Hide", a button on a locked row |
 | Profile toggle and `POST /onboarding/visibility` | both work (no toggle once every step is done) | the toggle is not rendered, the route answers 404 |
 | "Add to library" without an account, a link to the sign-in in both (`docs/next_steps.md`, "Without an account") | back and signed in, the torrent is saved by itself (`data-save-at-sign-in`) | back and signed in, they press again |
 | The profile's Stremio block, the pages about the addon and the sign-in on the way to it (`docs/stremio.md`, "The panel in the profile") | that a title can be tried, and in the profile until when it is open or that the try is over, with the plan button | the earlier pages, nothing is read for them |
@@ -917,7 +917,7 @@ The branching so far:
 | The popup at the end of the free window (`docs/grace_token.md`, "The popup") | the rest of the file to try, or a subscription is needed, the plan button beside either; no close button | the earlier popup |
 | Sign-in links of Vault: "Save to Vault" and the status hint (where Vault is configured) | back to the page with `?pledge-form=true`, so the pledge form is open | back to the page alone |
 | One hint per page (`ONE_HINT`, `docs/next_steps.md`, "One hint per page") | the season banner, the Friends Pass strips and the checklist may be hidden behind a stronger hint, so `release-sub-seen`, the strips' `gift-*-shown` and `onboarding-shown` fall there | each shows by its own conditions |
-| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card | no card: empty markers that send `next-step-shown` |
+| The card after a download (`NEXT_STEP_DOWNLOAD`, `docs/next_steps.md`) | the card, with the "On a TV" step | no card: empty markers that send `next-step-shown` |
 | The card at the end of a video (`NEXT_STEP_VIDEO_END`, `docs/next_steps.md`) | the card | no card and no marker: `video-end` counts the ends in both |
 
 **Analysis.** The main metric is by the bucket from session data (intention to

@@ -64,22 +64,23 @@
          one is on sale. The link takes a guest through the sign-in; no
          data-async-target on it: lib/umami.js holds a plain link until the
          event is sent. */}}
-    {{- $left := 0 }}{{ $state := "" }}{{ $plan := false }}
+    {{- $try := false }}{{ $plan := false }}
     {{- if $free }}
-    {{- with stremioTitle $.User $.Claims $.Arm }}{{ $left = .Left }}{{ $state = .State }}{{ end }}
-    {{- $plan = stremioCTA (hadTrial $.Claims) "download-tv" (eq $state "used") }}
+    {{- with stremioTitle $.User $.Claims $.Arm }}{{ if ne .State "used" }}{{ $try = . }}{{ end }}{{ end }}
+    {{- $plan = stremioCTA (hadTrial $.Claims) "download-tv" false }}
     {{- end }}
-    {{- $needs := and $free (not $left) (ne $state "active") }}
+    {{- $needs := and $free (not $try) }}
     <div data-step="tv" data-umami-impression="next-step-shown" data-umami-impression-step="tv" data-umami-impression-surface="download" data-umami-impression-arm="{{ $.Arm }}" data-impression-scope="visit" data-dismiss-key="next-step-download-tv-dismissed"{{ if $plan }} data-upsell-surface="download-tv"{{ end }} hidden>
         <div class="offer-card-in">
             {{ template "icons" "tv" }}
             <h2>{{ t $.Lang "nextStep.where.tvTitle" }}</h2>
             <div class="offer-card-text">
                 <p>{{ t $.Lang "nextStep.where.tvText" }}</p>
-                {{- if $left }}
-                <p class="mt-1 text-base-content">{{ tnw $.Lang "stremio.try.offer" $left }}</p>
-                {{- else if $needs }}
-                <p class="mt-1">{{ t $.Lang "stremio.needsPlan" }}</p>
+                {{- if $needs }}
+                <p class="mt-2">{{ t $.Lang "stremio.needsPlan" }}</p>
+                {{- end }}
+                {{- with $try }}
+                <p class="mt-2 text-base-content [&_time]:inline-block [&_time]:whitespace-normal">{{ if .Left }}{{ tnw $.Lang "stremio.try.offer" .Left }}{{ else }}{{ tpHTML $.Lang "profile.stremio.tryActive" "Date" (localTimeHTML .Reward.EndsAt true) }}{{ end }}</p>
                 {{- end }}
             </div>
             <div class="offer-card-act">
@@ -146,7 +147,7 @@
         {{- end }}
     </div>
     {{- end }}
-    {{ "after_download.js" | asset }}
+    {{ "download_card.js" | asset }}
 </div>
 {{- end }}
 {{- end }}

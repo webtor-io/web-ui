@@ -380,6 +380,25 @@ func (s *Vault) settleRewardUser(ctx context.Context, userID uuid.UUID) (changed
 	return changed, nil
 }
 
+// TrialOf is the trial that holds p instead of points, or nil: taking p out gives
+// none back. It is so for an account that has bought a plan meanwhile, too.
+func (s *Vault) TrialOf(ctx context.Context, p *vaultModels.Pledge) (*models.Reward, error) {
+	db := s.pg.Get()
+	if db == nil {
+		return nil, errors.New("database connection is not available")
+	}
+	rs, err := vaultRewards(ctx, db, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if !onTrial(rs, p) {
+		if end, err := overdue(ctx, db, p); err != nil || end == nil {
+			return nil, err
+		}
+	}
+	return rewardOf(rs, p), nil
+}
+
 // overdue is when the days of the trial copy p holds ended, if they have and
 // nothing but the next pass is left to end it. nil for any other pledge.
 func overdue(ctx context.Context, db pg.DBI, p *vaultModels.Pledge) (*time.Time, error) {

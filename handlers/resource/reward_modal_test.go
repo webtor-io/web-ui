@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -686,47 +687,47 @@ func TestVaultModalWithoutRewardIsUnchanged(t *testing.T) {
 	}
 }
 
-// A removal says that points came back only where they did: a trial copy took
-// none and is not to be had twice, and one taken out before it arrived leaves
-// the trial. Control's words change for its own trial copy alone.
+// The window after a removal says what the removal said (handlers/vault), in the
+// page's language. Any words but the two without points are the points' return,
+// as they were before.
 func TestRemovalOfATrialCopySaysNoPoints(t *testing.T) {
-	e := newRewardFormEnv(t)
-	tpl, words := vaultModal(t), i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
-	for n, c := range []struct {
-		name string
-		arm  string
-		tier uint32
-		had  bool // the trial was on this torrent
-		want string
-	}{
-		{"a trial copy", nextstep.ArmTreatment, 0, true, "vault.reward.removed"},
-		{"a trial copy, control", nextstep.ArmControl, 0, true, "vault.reward.removed"},
-		{"before it was in", nextstep.ArmTreatment, 0, false, "toast.removedFromVault"},
-		{"no trial copy, control", nextstep.ArmControl, 0, false, "vault.removeSuccess"},
-		{"on a plan", nextstep.ArmTreatment, 2, false, "vault.removeSuccess"},
+	tpl, svc := vaultModal(t), i18n.New(os.DirFS("../../locales"))
+	words := i18n.NewHelper(svc)
+	keys := []string{"vault.reward.removed", "vault.removed", "vault.removeSuccess"}
+	for said, want := range map[string]string{
+		"vault.reward.removed":   "vault.reward.removed",
+		"vault.removed":          "vault.removed",
+		"toast.removedFromVault": "vault.removeSuccess",
+		"":                       "vault.removeSuccess",
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			u, id := e.user(), fmt.Sprintf("%040x", 0x6190+n)
-			if c.had {
-				e.exec(takeReward, u, id, time.Now().Add(time.Hour))
+		for _, lang := range i18n.SupportedLangs {
+			q := url.Values{"from": {"/vault/remove"}, "status": {"success"}}
+			if said != "" {
+				q.Set("message", words.T(lang, said))
 			}
 			gc, _ := gin.CreateTestContext(httptest.NewRecorder())
-			req := httptest.NewRequest(http.MethodGet, "/"+id+"?from=/vault/remove&status=success", nil)
-			d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3, MaxGb: new(uint32(20))})
-			d.Context.Tier.Id = c.tier
-			ctx := context.WithValue(req.Context(), claims.Context{}, d)
-			gc.Request = req.WithContext(nextstep.WithAssignment(ctx, nextstep.Assignment{Bucket: 3, Arm: c.arm}))
-			f, err := e.h.prepareVaultPledgeRemoveForm(gc, &GetArgs{ID: id, User: &auth.User{ID: u}})
+			gc.Request = httptest.NewRequest(http.MethodGet, "/"+intentHash+"?"+q.Encode(), nil)
+			gc.Request.Header.Set(i18n.LangHeader, lang)
+			i18n.GinMiddleware(svc)(gc)
+			f, err := (&Handler{vault: &vault.Vault{}}).prepareVaultPledgeRemoveForm(gc, &GetArgs{ID: intentHash})
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, lang := range i18n.SupportedLangs {
-				want := template.HTMLEscapeString(words.T(lang, c.want))
-				if out := renderWindow(t, tpl, lang, c.arm, d, &GetData{VaultPledgeRemoveForm: f}); !strings.Contains(out, want) {
-					t.Errorf("%s: does not say %q:\n%s", lang, want, out)
+			for _, arm := range []string{nextstep.ArmTreatment, nextstep.ArmControl} {
+				out := renderWindow(t, tpl, lang, arm, claimstest.Free(), &GetData{VaultPledgeRemoveForm: f})
+				got := ""
+				// The longest first: vault.removed begins vault.reward.removed.
+				for _, k := range keys {
+					if strings.Contains(out, template.HTMLEscapeString(words.T(lang, k))) {
+						got = k
+						break
+					}
+				}
+				if got != want {
+					t.Errorf("%q, %s, %s: says %q, want %q:\n%s", said, lang, arm, got, want, out)
 				}
 			}
-		})
+		}
 	}
 }
 

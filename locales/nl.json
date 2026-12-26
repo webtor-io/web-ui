@@ -771,6 +771,8 @@
     "vault.private.warning": "Opslaan downloadt de hele torrent onder je trackeraccount, en Webtor controleert de hit-and-run-regels van je tracker niet.",
     "vault.removeConfirm": "Weet je zeker dat je je toezegging voor deze torrent wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "vault.bulkRemoveConfirm": "Geselecteerde toezeggingen verwijderen? Hun Vault Points gaan terug naar je saldo, en torrents zonder voldoende toezeggingen kunnen uit de Vault worden verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
+    "vault.bulkRemoveTrial": "Selectie uit Vault verwijderen? De kopieën kunnen daaruit worden gewist. Deze actie kan niet ongedaan worden gemaakt.",
+    "vault.removed": "De torrent is uit Vault verwijderd.",
     "vault.dashboard.title": "Mijn Vault",
     "vault.dashboard.subtitle": "Opgeslagen torrents en je Vault Points-saldo. De status-badges in de tabel geven aan of je Vault Points kunt terugvragen.",
     "vault.dashboard.contentSection": "Torrents",

@@ -251,6 +251,53 @@ func TestRewardPledgeOnACopyThatIsIn(t *testing.T) {
 	}
 }
 
+// What a removal says. The points are back only where they were taken: a trial
+// copy took none, whatever its owner has bought since and though its days may be
+// over. A torrent that was on trial once and is held on points now is an ordinary
+// one.
+func TestRemovalSaysWhetherThePointsAreBack(t *testing.T) {
+	e := newRewardEnv(t)
+	ahead, behind := time.Now().Add(24*time.Hour), time.Now().Add(-time.Minute)
+	for n, c := range []struct {
+		name   string
+		paid   bool
+		trial  bool // the pledge is the trial's
+		had    bool // a trial on this torrent before the pledge
+		stored bool
+		ends   *time.Time
+		want   string
+	}{
+		{name: "on points", stored: true, want: removedOnPoints},
+		{name: "on points, a plan", paid: true, stored: true, want: removedOnPoints},
+		{name: "a trial copy", trial: true, stored: true, ends: &ahead, want: removedTrial},
+		{name: "a trial copy, a plan since", paid: true, trial: true, stored: true, ends: &ahead, want: removedNoPoints},
+		{name: "on its way", trial: true, want: removedNoPoints},
+		{name: "on its way, a plan since", paid: true, trial: true, want: removedNoPoints},
+		{name: "its days are over", trial: true, stored: true, ends: &behind, want: removedTrial},
+		{name: "saved again on points", paid: true, had: true, stored: true, ends: &ahead, want: removedOnPoints},
+	} {
+		u, id := e.user(t, nextstep.ArmTreatment), fmt.Sprintf("%040x", 0x4150+n)
+		e.exec(t, `INSERT INTO vault.user_vp (user_id, total) VALUES (?, 0)`, u.id)
+		e.exec(t, `INSERT INTO vault.resource (resource_id, required_vp, funded_vp, funded, vaulted, name) VALUES (?, 1, 1, true, ?, 'n')`, id, c.stored)
+		e.exec(t, `INSERT INTO vault.pledge (resource_id, user_id, amount, funded, frozen_at) VALUES (?, ?, 1, true, now() - interval '2 days')`, id, u.id)
+		if c.trial || c.had {
+			before := 0
+			if c.had {
+				before = 1
+			}
+			e.exec(t, `INSERT INTO reward (user_id, kind, resource_id, days, ends_at, started_at)
+				SELECT user_id, 1, resource_id, 3, ?, created_at - ? * interval '1 hour' FROM vault.pledge WHERE user_id = ?`, c.ends, before, u.id)
+		}
+		said, err := e.h.deletePledges(context.Background(), []string{id}, &auth.User{ID: u.id}, c.paid)
+		if err != nil || said != c.want {
+			t.Errorf("%s: %q, %v; want %q", c.name, said, err, c.want)
+		}
+		if n := e.count(t, `SELECT count(*) FROM vault.pledge WHERE user_id = ?`, u.id); n != 0 {
+			t.Errorf("%s: the pledge is there", c.name)
+		}
+	}
+}
+
 // Any other value of the field is an ordinary pledge: it asks for points.
 func TestOnlyRewardOneIsAReward(t *testing.T) {
 	e := newRewardEnv(t)

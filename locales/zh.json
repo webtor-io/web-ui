@@ -756,6 +756,8 @@
     "vault.private.warning": "保存会以你的 Tracker 账号下载整个种子，Webtor 不会检查你的 Tracker 的 hit-and-run 规则。",
     "vault.removeConfirm": "确定撤回对此种子的存储承诺？此操作无法撤销。",
     "vault.bulkRemoveConfirm": "撤回所选存储承诺？Vault 积分将退回余额，失去足够积分支持的种子可能从 Vault 中移除。此操作无法撤销。",
+    "vault.bulkRemoveTrial": "将所选内容从 Vault 移除？其副本可能会被删除。此操作无法撤销。",
+    "vault.removed": "种子已从 Vault 移除。",
     "vault.dashboard.title": "我的 Vault",
     "vault.dashboard.subtitle": "已保存的种子和 Vault 积分余额。表格中的状态标记会显示是否可以取回积分。",
     "vault.dashboard.contentSection": "种子",

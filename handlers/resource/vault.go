@@ -13,6 +13,7 @@ import (
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/uploads"
@@ -274,19 +275,13 @@ func (s *Handler) prepareVaultButton(ctx context.Context, args *GetArgs) (*Vault
 	return vaultButton, nil
 }
 
-// removedKey says a removal that gave no points back. A trial copy took none and
-// is not to be had twice; one taken out before it was in has left its trial to
-// the account, which the window offers again.
-func (s *Handler) removedKey(ctx context.Context, u *auth.User, d *claims.Data, id string) string {
-	st, err := s.rewards.Status(ctx, u, d, reward.KindVault, reward.Ref{ResourceID: id})
-	switch {
-	case err != nil:
-		log.WithError(err).Warn("failed to read the vault reward")
-		return "toast.removedFromVault"
-	case st.Reward != nil:
-		return "vault.reward.removed"
-	case st.State == reward.StateAvailable && nextstep.FromContext(ctx).Arm != nextstep.ArmControl:
-		return "toast.removedFromVault"
+// removedKey is what a removal said when it gave no points back (handlers/vault),
+// known by its words in the redirect; "": it gave them.
+func removedKey(c *gin.Context) string {
+	for _, k := range []string{"vault.reward.removed", "vault.removed"} {
+		if c.Query("message") == i18n.T(c, k) {
+			return k
+		}
 	}
 	return ""
 }
@@ -307,7 +302,7 @@ func (s *Handler) prepareVaultPledgeRemoveForm(c *gin.Context, args *GetArgs) (*
 			form.ErrKey = c.Query("err")
 		} else if status == "success" {
 			form.Status = "success"
-			form.Removed = s.removedKey(ctx, args.User, claims.GetFromContext(c), args.ID)
+			form.Removed = removedKey(c)
 		}
 		return form, nil
 	}

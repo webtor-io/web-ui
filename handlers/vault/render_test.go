@@ -576,6 +576,10 @@ func TestVaultRowSaysTheReward(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := page.String()
+		// "Remove selected" promises points back only where all took some.
+		if back := strings.Contains(out, "Очки вернутся"); back != (c.r == nil) {
+			t.Errorf("%s: the question about the selected ones promises points: %v", name, back)
+		}
 		if c.want == "" {
 			if strings.Contains(out, mark) {
 				t.Errorf("%s: the page says a free copy", name)

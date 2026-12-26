@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	proto "github.com/webtor-io/claims-provider/proto"
 	ra "github.com/webtor-io/rest-api/services"
@@ -240,7 +241,8 @@ func TestAfterDownloadCard(t *testing.T) {
 		ctx := pageContext("ru", gd)
 		ctx.Arm = arm
 		out := execute(t, alone, "next_step/download", ctx)
-		if !regexp.MustCompile(`\[asset:after_download\.js\]\s*</div>\s*$`).MatchString(out) {
+		script := map[string]string{nextstep.ArmTreatment: "download_card", nextstep.ArmControl: "after_download"}[arm]
+		if !regexp.MustCompile(`\[asset:` + script + `\.js\]\s*</div>\s*$`).MatchString(out) {
 			t.Errorf("%s: the script is not the card's last child:\n%s", arm, out)
 		}
 	}
@@ -314,14 +316,17 @@ func TestTVStep(t *testing.T) {
 		try   = "Попробуйте один" + nb + "фильм или серию без подписки"
 		needs = "Чтобы смотреть в Stremio через Webtor, нужна подписка."
 		any   = "Любые фильмы и серии" + nb + "— "
-		more  = "Продолжить" + nb + "— "
 		days  = "7" + nb + "дней" + nb + "бесплатно"
 		price = "$5" + nb + "в" + nb + "месяц"
 		trial = "/ru/trial?from=download-tv trial "
 	)
 	offers := windowOffers()
 	title := func(state reward.State, left int) *reward.Title {
-		return &reward.Title{Status: &reward.Status{State: state, Resources: left}}
+		st := &reward.Status{State: state, Resources: left}
+		if state == reward.StateActive {
+			st.Reward = &models.Reward{EndsAt: new(time.Date(2026, 12, 28, 11, 20, 0, 0, time.UTC))}
+		}
+		return &reward.Title{Status: st}
 	}
 	guest, free := &auth.User{}, signedIn
 	stremio, save := &onboarding.Step{Key: onboarding.StepStremio}, &onboarding.Step{Key: onboarding.StepSave}
@@ -338,9 +343,9 @@ func TestTVStep(t *testing.T) {
 		"a guest":                 {guest, freeViewer, save, title(reward.StateAvailable, 1), offers, try, true, trial + any + days},
 		"one to try":              {free, freeViewer, save, title(reward.StateAvailable, 1), offers, try, true, trial + any + days},
 		"one to try, had a trial": {free, formerViewer, save, title(reward.StateAvailable, 1), offers, try, true, "/ru/donate donate " + any + price},
-		"one is chosen":           {free, freeViewer, save, title(reward.StateActive, 0), offers, "", true, trial + any + days},
-		"it is over":              {free, freeViewer, save, title(reward.StateUsed, 0), offers, needs, false, trial + more + days},
-		"over, had a trial":       {free, formerViewer, save, title(reward.StateUsed, 0), offers, needs, false, "/ru/donate donate " + more + price},
+		"one is chosen":           {free, freeViewer, save, title(reward.StateActive, 0), offers, `Выбранный фильм или серия открыты до <time datetime="2026-12-28T11:20:00Z" data-localize-date="datetime" class="whitespace-nowrap">2026-12-28 11:20 UTC</time>`, true, trial + any + days},
+		"it is over":              {free, freeViewer, save, title(reward.StateUsed, 0), offers, needs, false, trial + any + days},
+		"over, had a trial":       {free, formerViewer, save, title(reward.StateUsed, 0), offers, needs, false, "/ru/donate donate " + any + price},
 		"none is offered":         {free, freeViewer, save, nil, offers, needs, false, trial + any + days},
 		"none, nothing on sale":   {free, freeViewer, save, nil, nil, needs, true, ""},
 		"on a plan, no addon yet": {free, memberViewer, stremio, nil, offers, "", true, ""},
@@ -378,7 +383,7 @@ func TestTVStep(t *testing.T) {
 			if lang != "ru" {
 				continue
 			}
-			lines := regexp.MustCompile(`<p[^>]*>([^<]*)</p>`).FindAllStringSubmatch(step, -1)
+			lines := regexp.MustCompile(`<p[^>]*>(.*?)</p>`).FindAllStringSubmatch(step, -1)
 			got := ""
 			if len(lines) == 2 {
 				got = html.UnescapeString(lines[1][1])

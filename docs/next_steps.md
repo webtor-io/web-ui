@@ -230,9 +230,13 @@ in Stremio"):
 | viewer | the line | the action | the plan button |
 |---|---|---|---|
 | no plan, titles left to try | how many (`stremio.try.offer`) | works | outlined: any title |
-| no plan, one is running | — | works | outlined: any title |
-| no plan, nothing left or offered | a plan is needed (`stremio.needsPlan`) | disabled; works where nothing is on sale | filled: "Continue" once a try is over, any title before |
+| no plan, one is running | until when it is open (`profile.stremio.tryActive`) | works | outlined: any title |
+| no plan, nothing left or offered | a plan is needed (`stremio.needsPlan`) | disabled; works where nothing is on sale | filled: any title |
 | a plan, no addon yet | — | works | none |
+
+The plan button never says "Continue" here, as it does in the profile once a try is
+over: under a download there is nothing to continue. The card's script is
+`app/download_card.js`; the control group's marker keeps `app/after_download.js`.
 
 The action leads to `/stremio/configure`: the Stremio block of the profile, a guest by
 way of the sign-in (`docs/stremio.md`). One address for everybody, since a fragment

@@ -775,6 +775,8 @@
     "vault.private.warning": "L'enregistrement télécharge tout le torrent sous votre compte du tracker, et Webtor ne vérifie pas les règles de hit-and-run de votre tracker.",
     "vault.removeConfirm": "Êtes-vous sûr de vouloir retirer votre engagement sur ce torrent ? Cette action est irréversible.",
     "vault.bulkRemoveConfirm": "Retirer les engagements sélectionnés ? Leurs Vault Points reviennent sur votre solde, et les torrents qui n'ont plus assez d'engagements peuvent être retirés du Vault. Cette action est irréversible.",
+    "vault.bulkRemoveTrial": "Retirer la sélection de Vault ? Les copies peuvent en être supprimées. Cette action est irréversible.",
+    "vault.removed": "Le torrent a été retiré de Vault.",
     "vault.dashboard.title": "Mon Vault",
     "vault.dashboard.subtitle": "Torrents sauvegardés et votre solde de Vault Points. Les badges de statut dans le tableau indiquent si vous pouvez récupérer vos Vault Points.",
     "vault.dashboard.contentSection": "Torrents",

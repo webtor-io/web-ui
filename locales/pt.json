@@ -775,6 +775,8 @@
     "vault.private.warning": "Salvar baixa o torrent inteiro pela sua conta do tracker, e o Webtor não verifica as regras de hit-and-run do seu tracker.",
     "vault.removeConfirm": "Tem certeza que quer remover seu compromisso com este torrent? Essa ação não pode ser desfeita.",
     "vault.bulkRemoveConfirm": "Remover os compromissos selecionados? Os Vault Points voltam para o seu saldo, e torrents que ficarem sem compromissos suficientes podem ser removidos do Vault. Essa ação não pode ser desfeita.",
+    "vault.bulkRemoveTrial": "Remover os itens selecionados do Vault? As cópias podem ser excluídas dele. Essa ação não pode ser desfeita.",
+    "vault.removed": "O torrent foi removido do Vault.",
     "vault.dashboard.title": "Meu Vault",
     "vault.dashboard.subtitle": "Torrents salvos e seu saldo de Vault Points. Os selos de status na tabela mostram se você pode recuperar seus Vault Points.",
     "vault.dashboard.contentSection": "Torrents",
