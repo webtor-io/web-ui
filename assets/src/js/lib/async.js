@@ -73,6 +73,11 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
     }
     if (!fetchParams) fetchParams = {};
     if (!fetchParams.headers) fetchParams.headers = {};
+    // What comes back is put into the page and its scripts run, so it comes
+    // from this site only: the browser refuses another one's address, and a
+    // redirect to one, before anything is sent there. As with no network,
+    // the page stays as it is.
+    fetchParams.mode = 'same-origin';
     fetchParams.headers = Object.assign(fetchParams.headers, {
         'X-Requested-With': 'XMLHttpRequest',
         'X-Layout': layout,
