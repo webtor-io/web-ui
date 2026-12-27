@@ -36,10 +36,7 @@ func TestPrecisionEPy_BorrowedKeys(t *testing.T) {
 			meta["episode"] = float64(5) // as read back from the stored JSON
 		}
 		vc := &models.VideoContent{Title: "Quiet Ferry", Metadata: meta}
-		folder, _, err := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
-		if err != nil {
-			t.Fatal(err)
-		}
+		folder, _ := en.mapMetadata(ctx, vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if (folder != nil) == episode {
 			t.Errorf("episode %v: folder title took %+v", episode, folder)
 		}

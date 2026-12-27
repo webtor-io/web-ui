@@ -615,27 +615,58 @@ func TestEnrichPackInBackground(t *testing.T) {
 	}
 }
 
-// A mapper's error on a film its name does not find is a miss: the analysis
-// looks for that film, the names after it are searched, and the resource ends
-// Done, for the daily refresh takes no Error row. A private pack, which the AI
-// does not read, ends in Error as before.
-func TestEnrichPackMapperError(t *testing.T) {
+// A mapper's error on a film its name does not find is a miss: the names after
+// it are searched, and the resource ends Done, for the daily refresh takes no
+// Error row. In a pack the AI reads the analysis looks for that film; a
+// private one it does not read.
+func TestEnrichMapperError(t *testing.T) {
 	const id, privateID = "00000000000000000000000000000000000006f1", "aa000000000000000000000000000000000006f1"
 	files := []string{"/Harbour Collection/Ferry 2001.mkv", "/Harbour Collection/Lamps of Gullhaven 2003.mkv", "/Harbour Collection/Saltmarrow Tide 2004.mkv"}
 	ai := &judgeAI{answer: says("right"), pack: func(string) (string, error) {
 		return `{"works":[{"files":"1","type":"movie","name_in_files":"Ferry","title":"Quiet Ferry"}],"skip":"2-3"}`, nil
 	}}
 	enrich, e := judgeFixture(t, map[string][]string{id: files, privateID: files}, ai, packMapper(),
-		&fakeMapper{name: omdbName, mapErr: errors.New("omdb error: Request limit reached!")})
-	if got, want := enrich(id, ""), map[string]string{files[0]: ferryID, files[1]: lampsID, files[2]: tideID}; !reflect.DeepEqual(got, want) {
-		t.Errorf("linked %v, want %v", got, want)
+		&fakeMapper{name: kpuName, mapErr: errors.New("unexpected status code: 503")})
+	for id, ferry := range map[string]string{id: ferryID, privateID: ""} {
+		if got, want := enrich(id, ""), map[string]string{files[0]: ferry, files[1]: lampsID, files[2]: tideID}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: linked %v, want %v", id, got, want)
+		}
+		var status models.MediaInfoStatus
+		if _, err := e.pg.Get().QueryOne(pg.Scan(&status), `SELECT status FROM media_info WHERE resource_id = ?`, id); err != nil || status != models.MediaInfoStatusDone {
+			t.Errorf("%s ended in status %v, %v; want Done", id, status, err)
+		}
 	}
-	if err := e.Enrich(context.Background(), privateID, false, ""); err != nil {
-		t.Fatal(err)
+}
+
+// A pack without episode numbers is searched as a series when a name in it
+// has a season; without one it is a course, clips or a disc. Scenes are not
+// searched even so.
+func TestEnrichUnnumberedSeries(t *testing.T) {
+	const compilation, scenes = models.MediaInfoMediaTypeSeriesCompilation, models.MediaInfoMediaTypeSeriesSplitScenes
+	cases := []struct {
+		files []string
+		mt    models.MediaInfoMediaType
+		want  string
+	}{
+		{[]string{"/Saltmarrow.Tide.S04E00.Low.Lantern.1080p.mkv"}, compilation, tideID},
+		{[]string{"/Saltmarrow Tide 1080p/Season 4/Low Lantern.mkv", "/Saltmarrow Tide 1080p/Season 4/High Lantern.mkv"}, compilation, tideID},
+		{[]string{"/Saltmarrow Tide/a/Saltmarrow Tide WEB-DL 1080p.mkv", "/Saltmarrow Tide/b/Saltmarrow Tide WEB-DL 1080p.mkv", "/Saltmarrow Tide/c/Saltmarrow Tide WEB-DL 1080p.mkv"}, compilation, ""},
+		{[]string{"/Saltmarrow Tide Season 4 1080p/Scene01.mkv", "/Saltmarrow Tide Season 4 1080p/Scene02.mkv"}, scenes, ""},
 	}
-	var status models.MediaInfoStatus
-	if _, err := e.pg.Get().QueryOne(pg.Scan(&status), `SELECT status FROM media_info WHERE resource_id = ?`, privateID); err != nil || status != models.MediaInfoStatusError {
-		t.Errorf("the private pack ended in status %v, %v", status, err)
+	id := func(i int) string { return fmt.Sprintf("%040x", 0x6f20+i) }
+	files := map[string][]string{}
+	for i, c := range cases {
+		files[id(i)] = c.files
+	}
+	enrich, e := judgeFixture(t, files, &judgeAI{answer: says("right")}, packMapper())
+	for i, c := range cases {
+		if got := enrich(id(i), ""); len(got) != 1 || got["series"] != c.want {
+			t.Errorf("%v: linked %v, want the series to %q", c.files, got, c.want)
+		}
+		var mt models.MediaInfoMediaType
+		if _, err := e.pg.Get().QueryOne(pg.Scan(&mt), `SELECT media_type FROM media_info WHERE resource_id = ?`, id(i)); err != nil || mt != c.mt {
+			t.Errorf("%v: media type %v, %v; want %v", c.files, mt, err, c.mt)
+		}
 	}
 }
 
