@@ -842,6 +842,7 @@ func TestFansubEpisodeNumbers(t *testing.T) {
 		{"The Salt Road 2014 1080p BluRay AV1 Opus 5.1 [981].mkv", "The Salt Road", 0},
 		{"The Salt Road (1937) [01].mkv", "The Salt Road", 0},
 		{"The Salt Road [01] (1937) BDRip.avi", "The Salt Road", 0},
+		{"Saltmarrow [01]футбол.avi", "Saltmarrow", 1},
 		{"Saltmarrow (2024) 3 [01].mkv", "Saltmarrow", 1},
 		{"[Grp] Saltmarrow - 1086 [720].mkv", "Saltmarrow", 1086},
 		// Four digits after " - " before a bracket; a trailing group is

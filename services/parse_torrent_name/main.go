@@ -1197,8 +1197,8 @@ func filmNumber(input string, m *Match, matches Matches) bool {
 		if t.FieldType == FieldTypeResolution {
 			height = false
 		}
-		between := input[min(t.End, m.End):max(t.Start, m.Start)]
-		if t.FieldType == FieldTypeYear && strings.Trim(between, "() ") == "" {
+		// Spans may overlap: a sport or adult word's takes the "]" before it.
+		if lo, hi := min(t.End, m.End), max(t.Start, m.Start); t.FieldType == FieldTypeYear && lo <= hi && strings.Trim(input[lo:hi], "() ") == "" {
 			return true
 		}
 		if t.End > m.Start {
