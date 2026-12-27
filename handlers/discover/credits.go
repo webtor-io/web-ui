@@ -58,7 +58,7 @@ func (h *Handler) credits(c *gin.Context) {
 	// Localize first (a no-op in English): a modal opened before the grid's
 	// /discover/localize finished shares its call (locCache), so the row
 	// with names is stored before Credits reads it. Result and error unused.
-	// Bounded like availability: the TMDB client has no timeout of its own,
+	// Bounded like availability: the TMDB client waits much longer,
 	// and a cold id waits on a synchronous details call here.
 	lctx, cancel := context.WithTimeout(ctx, availabilityTimeout)
 	_, _, _ = h.en.LocalizeByID(lctx, req.ID, ct, lang)

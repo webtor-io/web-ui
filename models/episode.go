@@ -34,8 +34,9 @@ type Episode struct {
 // GetFirstEpisodePathForSeries returns one representative episode filename
 // for a series — enrichment judges the series by it and feeds Claude its
 // root folder (Series rows themselves don't carry a path). Returns
-// "" when the series has no episodes with a non-null path. The path decides
-// between episodes without numbers: the judge's verdict is kept by it.
+// "" when the series has no episodes with a non-null path. Files of one number,
+// or without any, go in the torrent's order: the judge's verdict is kept by the
+// path, so it must not change between runs.
 func GetFirstEpisodePathForSeries(ctx context.Context, db *pg.DB, seriesID uuid.UUID) (string, error) {
 	var ep Episode
 	err := db.Model(&ep).
@@ -43,7 +44,7 @@ func GetFirstEpisodePathForSeries(ctx context.Context, db *pg.DB, seriesID uuid.
 		Column("path").
 		Where("series_id = ?", seriesID).
 		Where("path IS NOT NULL").
-		OrderExpr("season ASC NULLS LAST, episode ASC NULLS LAST, path ASC").
+		OrderExpr("season ASC NULLS LAST, episode ASC NULLS LAST, file_idx ASC NULLS LAST, path ASC").
 		Limit(1).
 		Select()
 	if errors.Is(err, pg.ErrNoRows) {

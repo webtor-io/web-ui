@@ -37,7 +37,7 @@ const (
 
 	judgeMaxPlotLen     = 200 // characters
 	judgeMaxOtherTitles = 30
-	otherTitlesTimeout  = 5 * time.Second // the mapper's client has none
+	otherTitlesTimeout  = 5 * time.Second // the mapper's client waits longer
 )
 
 // digitsRe takes a frame size whole: "1920x1080" has no year.

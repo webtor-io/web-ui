@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"net/http"
 	"sync"
 	"time"
@@ -10,14 +9,18 @@ import (
 )
 
 const (
-	outageTries = 3
-	outagePause = time.Minute
+	outageTries   = 3
+	outageSilence = 10 * time.Second
+	outagePause   = time.Minute
 )
 
 // outageGuard fails the requests to a metadata provider at once for a minute
-// after three in a row got no answer. Every title of a pack is asked about, each
-// request may take the client's whole timeout, and the visitor waits for all of
-// them. The mappers answer from their stored queries before they get here.
+// after three in a row waited outageSilence or longer in vain. Every title of a
+// pack is asked about, each request may take the client's whole timeout, and the
+// visitor waits for all of them. A failure at once holds nobody, and one lost
+// connection fails all its requests; a caller with a shorter deadline says
+// nothing of the provider. The mappers answer from their stored queries before
+// they get here.
 type outageGuard struct {
 	next  http.RoundTripper // nil is the default transport
 	mu    sync.Mutex
@@ -41,9 +44,10 @@ func (g *outageGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 	if next == nil {
 		next = http.DefaultTransport
 	}
+	start := time.Now()
 	resp, err := next.RoundTrip(req)
-	if errors.Is(req.Context().Err(), context.Canceled) { // the caller left
-		return resp, err
+	if err != nil && time.Since(start) < outageSilence {
+		return nil, err
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
