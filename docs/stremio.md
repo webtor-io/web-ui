@@ -14,7 +14,7 @@ All under `/stremio` (`handlers/stremio/handler.go`):
 | `GET /catalog/:type/*id` | The user's library as a Stremio catalog |
 | `GET /meta/:type/*id` | Series/movie meta. For series, `videos[]` is built from the library torrent's episodes (`Library.makeVideos`). The manifest declares no `idPrefixes`, so Stremio asks us about other addons' IDs too (`tmdb:series:12345`, `mx:…`): an ID we do not hold answers `null`, never an error — `parseLibraryID` takes season/episode only from a numeric tail, the rest is the series ID |
 | `GET\|HEAD /resolve/*data` | Playback redirect. The JWT in the path carries `{hash, idx, cid, exp}`, without `idx` when the source named no file (then `s` and `e`, the episode, for a series); `cid` is the title it was listed for (72h TTL — Stremio persists stream URLs across sessions and probes them on next-day resume/binge; 12h made those probes 401); resolves to a backend URL via `LinkResolver` and `302`s to it. A free account on a stream only Webtor could serve gets the [paywall clip](#the-paywall-clip) instead, unless it is of a title the account [tries](#the-trial-title). A private torrent Webtor has not stored is a `404` with the warning `private torrent without a tracker, nothing to resolve`: the stream's magnet is the bare infohash, and rest-api refuses a private torrent's magnet without a tracker (`api.ErrPrivateMagnet`, its 422) |
-| `GET /stream/:type/*id` | Streams for a movie/episode (the pipeline below) |
+| `GET /stream/:type/*id` | Streams for a movie/episode (the pipeline below). `429` with `Retry-After` past the account's limit ("The limit on stream lists") |
 
 `GET /configure` (Stremio's standard config entry): anonymous → login with
 `return-url=/stremio/configure`; authenticated → `302 /profile#stremio`. The
@@ -350,6 +350,40 @@ The Tin Lamp Society · S05E14 [2012 BluRay 1080p]
   language token, so most flags are missing. The planned fix is to extract
   languages into `md` at enrich time and read from there — see
   `project_stremio_library_languages_in_md` memo.
+
+### The limit on stream lists
+
+One `/stream` is a request to every addon and indexer of the account, and they
+all see the few addresses web-ui goes out from. The public addons limit by
+address, so one account can use up what everybody has.
+
+On 2026-12-25…27 a script walked episodes with one token: up to 310 thousand
+lists a day, where everybody together asks for 5 to 12 thousand. Torrentio
+answered `429` from six to eight minutes into it, at 11–14 requests a minute;
+in the hours with about 140 it had answered none. No harm to the other viewers
+was measured (67–73% of their lists were empty during the burst, 63–85%
+before it), the samples being small.
+
+So an account has **60 lists in a row, then 3 a minute** (`streamRPS`,
+`streamBurst` in `handlers/stremio/handler.go`), counted in redis
+(`rl:stremio-stream`) for all replicas, by user and not by token. Past it the
+answer is `429` with `Retry-After`: an empty list would read as "no streams".
+The catalog, meta and playback are not limited. Without redis each replica
+counts for itself (`libapi.RateLimiter`).
+
+The numbers come from 68 ordinary hours of ingress logs (from 2026-12-22 00:00Z,
+9,323 requests, 679 tokens):
+
+| per token, within | 10 s | 60 s | 10 min | 1 h | 24 h |
+|---|---|---|---|---|---|
+| p99 | 5 | 11 | 20 | 35 | 78 |
+| max | 11 | 20 | 68 | 99 | 390 |
+| the limit allows | 60 | 63 | 90 | 240 | 4,380 |
+
+Replayed over those hours the limit refuses nobody; 1 a minute with the same
+burst would have refused one viewer 9 times. The nearest to it is ten minutes:
+68 of 90. Refusals are `webui_http_requests_total` with the route and
+`status="429"`; there is no log line per refusal.
 
 ## Binge-watching (auto-play next episode) — the non-obvious contract
 
