@@ -869,12 +869,16 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 	return &merged, episodeFolder, nil
 }
 
-var spanishMarkRe = regexp.MustCompile(`(?i)\[cap\.?\s?[0-9]{3}`)
+var spanishMarkRe = regexp.MustCompile(`(?i)\[cap\.?\s?[0-9]{3}[^\]]*\]`)
 
-// onlySpanishMark reports a name whose season is in its "[Cap.201]" and not in
-// a "Temporada 2" or "Temp.2" as well.
+// onlySpanishMark reports a name that has no season but in its "[Cap.201]": no
+// "Temporada 2" or "2x01" beside it.
 func onlySpanishMark(name string) bool {
-	return spanishMarkRe.MatchString(name) && !strings.Contains(strings.ToLower(name), "temp")
+	if !spanishMarkRe.MatchString(name) {
+		return false
+	}
+	ti, err := ptn.Parse(&ptn.TorrentInfo{}, spanishMarkRe.ReplaceAllString(name, ""))
+	return err == nil && ti.Season == 0
 }
 
 // seasonZeroRe is an explicit season-0 marker: "S00E01", "S0E3", "S00 E01",

@@ -707,7 +707,10 @@ func TestParseItem_RootExtendsFileTitle(t *testing.T) {
 		{"/Saltmarrow/Episode 18 - Kites and Kettles.mkv", "Saltmarrow"},
 		// So does one before a "[Cap.201]", which has a season.
 		{"/Saltmarrow - Temporada 2 [HDTV]/Low Lantern [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Saltmarrow - Temporada 2 [HDTV]/La tempestad [HDTV][Cap.201].avi", "Saltmarrow"},
 		{"/Old Downloads/Saltmarrow - Temporada 2 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow - Temp.2 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow 2x01 [HDTV][Cap.201].avi", "Saltmarrow"},
 		{"/Harbour Shows/Saltmarrow S02E01.avi", "Saltmarrow"},
 		// A film's number read as an episode: the root is the film.
 		{"/Saltmarrow 17 (2025) [1080p]/Saltmarrow.17.2025.1080p.BluRay.mkv", "Saltmarrow 17"},
