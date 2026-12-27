@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
-	"net/url"
 	"path"
 	"reflect"
 	"regexp"
@@ -2160,10 +2159,6 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 	for i, m := range s.mappers {
 		md, err := m.Map(ctx, vc, t, f)
 		if err != nil {
-			// A failed request's text holds its URL, and the URL the API key.
-			if ue := (*url.Error)(nil); errors.As(err, &ue) {
-				err = ue.Err
-			}
 			log.WithError(err).WithField("mapper", m.GetName()).Warn("mapper failed, continuing to next")
 			if firstErr == nil {
 				firstErr = errors.Wrapf(err, "got \"%v\" mapper error", m.GetName())

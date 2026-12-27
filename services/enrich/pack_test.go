@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -637,7 +636,7 @@ func TestEnrichMapperError(t *testing.T) {
 	ai := &judgeAI{answer: says("right"), pack: func(string) (string, error) {
 		return `{"works":[{"files":"1","type":"movie","name_in_files":"Ferry","title":"Quiet Ferry"}],"skip":"2-3"}`, nil
 	}}
-	kpu := &downMapper{err: &url.Error{Op: "Get", URL: "https://example.com/?apikey=hush", Err: errors.New("no route")}}
+	kpu := &downMapper{err: errors.New("no route")}
 	enrich, e := judgeFixture(t, map[string][]string{id: files, privateID: files, linkedID: {"/Quiet Ferry 2001 WEB-DL/Brine Flats.mkv"}}, ai, kpu, packMapper())
 	db := e.pg.Get()
 	state := func(id string) string {
