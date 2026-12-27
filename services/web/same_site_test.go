@@ -89,6 +89,7 @@ func TestRedirectsStayOnThisSite(t *testing.T) {
 		`/\example.org/x`:                "/",
 		`\/example.org/x`:                "/",
 		"/\t/example.org/x":              "/",
+		" //example.org/x":               "/", // net/http drops the space
 	} {
 		resp := get("/raw?to=" + url.QueryEscape(loc))
 		_ = resp.Body.Close()
