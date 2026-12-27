@@ -134,4 +134,11 @@ func TestLayoutFragmentFailingIsStill500(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Body.String() != `<template data-async-fragment="main">[ok]</template>` {
 		t.Errorf("a fragment the view has: %d %q", rec.Code, rec.Body.String())
 	}
+	// Whatever answers under the page's URL to a script must not be what the
+	// browser restores a tab from.
+	for name, layout := range map[string]string{"a fragment": "ok", "a failure": "main", "a missing one": "nothing"} {
+		if got := xhr(tm, "page", map[string]string{"X-Layout": `{{ template "` + layout + `" . }}`}).Header().Get("Cache-Control"); got != "private, no-store" {
+			t.Errorf("%s: Cache-Control %q, want private, no-store", name, got)
+		}
+	}
 }
