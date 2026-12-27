@@ -64,6 +64,18 @@ func wantsJSON(c *gin.Context) bool {
 	return strings.Contains(c.GetHeader("Accept"), "application/json")
 }
 
+// RefuseTooMany turns a visitor away from a route that takes forms. The page's
+// own scripts get TooManyRequests and leave the page as it is: a redirect would
+// replace the card a retry was pressed in, or reload a page that shows no
+// ?err=. A browser's own navigation gets the redirect.
+func RefuseTooMany(c *gin.Context, retryAfter time.Duration, serr *UserError) {
+	if wantsJSON(c) || c.GetHeader("X-Requested-With") == "XMLHttpRequest" {
+		TooManyRequests(c, retryAfter, ClassifyError(serr))
+		return
+	}
+	RedirectWithError(c, serr)
+}
+
 func RedirectWithErrorAndPath(c *gin.Context, path string, serr error) {
 	errKey := ClassifyError(serr)
 	args := ErrArgsOf(serr)
@@ -126,8 +138,9 @@ func RedirectWithError(c *gin.Context, serr error) {
 }
 
 // TooManyRequests answers a script's call that a limiter turned away: 429, when
-// to come back, and the text of key as "error", which the page's toasts show.
+// to come back, and the text of key as "error", for the script to show.
 func TooManyRequests(c *gin.Context, retryAfter time.Duration, key string) {
+	log.WithField("error_key", key).WithField("path", c.FullPath()).Warn("too many requests")
 	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
 	c.JSON(http.StatusTooManyRequests, gin.H{"error": i18n.T(c, key)})
 }

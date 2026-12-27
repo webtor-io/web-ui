@@ -14,6 +14,7 @@
 //   #<kind>-empty-state  .delete-<kind>  .refresh-<kind>  data-<kind>-id
 
 import DragDrop from '../dragAndDrop';
+import { langPath } from '../i18n';
 import { t, tf } from './i18n';
 
 export function initListEditor({ kind, plural, i18nPrefix, umamiDeleteEvent, refreshUrl, onRefreshed }) {
@@ -77,7 +78,7 @@ export function initListEditor({ kind, plural, i18nPrefix, umamiDeleteEvent, ref
         button.disabled = true;
         button.classList.add('animate-spin');
         try {
-            const res = await fetch(refreshUrl(id), {
+            const res = await fetch(langPath(refreshUrl(id)), {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',

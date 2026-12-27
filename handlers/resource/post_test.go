@@ -265,6 +265,36 @@ func TestLoadFormLimiter(t *testing.T) {
 	}
 	refused("a magnet", post(magnet, script))
 	refused("a magnet link", send(http.MethodGet, "/"+magnet, "", script))
+
+	// The page's own scripts get the text and keep the page: lib/async.js
+	// (a .torrent file here), and Discover, which asks for JSON.
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("resource", "a.torrent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fw.Write([]byte("d4:infoe"))
+	_ = mw.Close()
+	for name, req := range map[string]*http.Request{
+		"a .torrent file": httptest.NewRequest(http.MethodPost, "/", &body),
+		"Discover":        httptest.NewRequest(http.MethodPost, "/", strings.NewReader("resource="+linkHash)),
+	} {
+		req.RemoteAddr = "10.0.0.1:1"
+		req.Header.Set("X-Forwarded-For", script)
+		if name == "Discover" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Accept", "application/json")
+		} else {
+			req.Header.Set("Content-Type", mw.FormDataContentType())
+			req.Header.Set("X-Requested-With", "XMLHttpRequest")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "10" || !strings.Contains(w.Body.String(), `"error"`) {
+			t.Errorf("%s past the burst: %d, Retry-After %q, body %s; want 429, 10 and an error", name, w.Code, w.Header().Get("Retry-After"), w.Body)
+		}
+	}
 	if w := post("https://example.org/t/1", script); w.Code != http.StatusAccepted {
 		t.Errorf("a web link of the same visitor: status %d (Location %q)", w.Code, w.Header().Get("Location"))
 	}

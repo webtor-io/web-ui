@@ -189,8 +189,8 @@ func (s *Handler) post(c *gin.Context) {
 		limiter, refusal = s.linkLimiter, web.NewUserError("link.rate", errLinkRate)
 	}
 	if limiter != nil {
-		if _, ok := limiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {
-			web.RedirectWithError(c, refusal)
+		if retryAfter, ok := limiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {
+			web.RefuseTooMany(c, retryAfter, refusal)
 			return
 		}
 	}

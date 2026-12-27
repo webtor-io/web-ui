@@ -112,6 +112,21 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
         }
         return res;
     }
+    // 429 in JSON: a limiter turned this visitor away (web.RefuseTooMany). A
+    // form keeps the page, a playing video and what was typed in it, and says
+    // why; its file pickers are emptied, or the same file picked again would
+    // fire no change. A GET (/magnet:) is loaded as a document, which the
+    // server answers with the home page and the reason.
+    if (res.status === 429 && (res.headers.get('Content-Type') || '').includes('application/json')) {
+        if (options?.background) return res;
+        if ((fetchParams.method || 'GET').toUpperCase() === 'GET') {
+            navigate(url);
+        } else {
+            this?.querySelectorAll?.('input[type=file]').forEach((i) => { i.value = ''; });
+            window.toast?.error(JSON.parse(text).error, 6000);
+        }
+        return res;
+    }
     // 406: the page at this URL has no fragment by the name this block asked
     // for (services/template HTML) -- the block is another page's: a status
     // renewal that fired while a click was already taking the tab elsewhere,

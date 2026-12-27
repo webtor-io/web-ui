@@ -37,7 +37,7 @@ const { bindAsync } = await import('./async.js');
 bindAsync({
     async fetch(f, url) {
         fetched++;
-        const res = new Response(answer.body ?? 'Not Acceptable', { status: answer.status ?? 406 });
+        const res = new Response(answer.body ?? 'Not Acceptable', { status: answer.status ?? 406, headers: answer.headers });
         Object.defineProperty(res, 'url', { value: answer.url || new URL(url, window.location.href).href });
         Object.defineProperty(res, 'redirected', { value: !!answer.redirected });
         return res;
@@ -88,6 +88,26 @@ test('a POST redirected to a page without the fragment loads that page', async (
     untouched();
     assert.equal(fetched - before.fetched, 1, 'the POST went once');
     assert.equal(navigations - before.navigations, 1, 'the page it was redirected to, as a document');
+});
+
+test('a form turned away by a limiter keeps the page and says why; a GET is loaded as a document', async () => {
+    const said = [];
+    window.toast = { error: (m) => said.push(m) };
+    answer = { status: 429, body: '{"error":"Wait a minute."}', headers: { 'Content-Type': 'application/json; charset=utf-8' } };
+    const before = navigations;
+    document.getElementById('post').requestSubmit();
+    await settle();
+    untouched();
+    assert.deepEqual(said, ['Wait a minute.']);
+    await document.getElementById('status').reload();
+    untouched();
+    assert.equal(navigations, before, 'neither takes the tab away');
+    document.getElementById('login').click();
+    await settle();
+    untouched();
+    assert.equal(navigations - before, 1, 'the server answers the document with the reason');
+    assert.equal(said.length, 1, 'said once');
+    delete window.toast;
 });
 
 test('an error without fragments leaves the navbar as it was', async () => {

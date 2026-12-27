@@ -2739,7 +2739,7 @@
     "link.platform": "Bu, bir video hizmetine giden bağlantı. Webtor bu sitedeki videoları açmaz.",
     "link.own": "Bu bağlantı zaten Webtor'daki bir dosyaya gidiyor. İzlemek için geldiği torrentin sayfasını açın.",
     "link.signed": "Bu bağlantıda bir erişim anahtarı veya imza var. Webtor bu tür bağlantıları açmaz: başkasının özel erişimini açmış olurdu.",
-    "link.rate": "Art arda çok fazla bağlantı. Bir dakika bekle; magnet bağlantıları yine açılır.",
+    "link.rate": "Art arda çok fazla bağlantı. Bir dakika bekle; magnet bağlantıları açılmaya devam ediyor.",
     "link.busy": "Site veya hizmetimiz şu anda meşgul. Bir dakika sonra tekrar dene.",
     "link.door": "Bağlantılar bu sunucuda kapalı.",
     "link.norange": "Site dosyayı parçalar halinde sunmuyor ya da boyutunu ve sürümünü bildirmiyor, bu yüzden akışla izlenemez.",
