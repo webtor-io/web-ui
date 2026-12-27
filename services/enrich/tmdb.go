@@ -330,6 +330,19 @@ func (s *TMDB) GetTmdbID(ctx context.Context, videoID string, ct models.ContentT
 	return 0, ct, nil
 }
 
+// OtherTitles implements OtherTitlesProvider.
+func (s *TMDB) OtherTitles(ctx context.Context, videoID string, ct models.ContentType) ([]string, error) {
+	id, ct, err := s.GetTmdbID(ctx, videoID, ct)
+	if err != nil || id == 0 {
+		return nil, err
+	}
+	t := tmdb.TmdbTypeMovie
+	if ct == models.ContentTypeSeries {
+		t = tmdb.TmdbTypeTV
+	}
+	return s.api.GetAlternativeTitles(ctx, id, t)
+}
+
 func (s *TMDB) MapByID(ctx context.Context, videoID string, ct models.ContentType, force bool) (*models.VideoMetadata, error) {
 	db := s.pg.Get()
 	if db == nil {

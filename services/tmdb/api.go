@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/pkg/errors"
@@ -262,6 +263,27 @@ func (api *Api) GetExternalIDs(ctx context.Context, tmdbID int, tmdbType TmdbTyp
 	}
 
 	return raw, nil
+}
+
+// GetAlternativeTitles returns the titles an entry has in other countries, as
+// TMDB lists them. It has none for an entry it does not know.
+func (api *Api) GetAlternativeTitles(ctx context.Context, tmdbID int, tmdbType TmdbType) ([]string, error) {
+	raw, err := api.doRequest(ctx, fmt.Sprintf("%s/3/%s/%d/alternative_titles", api.url, tmdbType, tmdbID))
+	if err != nil {
+		return nil, errors.Wrap(err, "tmdb get alternative titles")
+	}
+	list, _ := raw["titles"].([]any) // a movie's
+	if tmdbType == TmdbTypeTV {
+		list, _ = raw["results"].([]any)
+	}
+	var titles []string
+	for _, v := range list {
+		m, _ := v.(map[string]any)
+		if t, _ := m["title"].(string); t != "" && !slices.Contains(titles, t) {
+			titles = append(titles, t)
+		}
+	}
+	return titles, nil
 }
 
 func (api *Api) FindByExternalID(ctx context.Context, externalID string, source string) (*FindByExternalIDResponse, error) {

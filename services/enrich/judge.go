@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,12 +29,16 @@ import (
 const (
 	// maxJudgeCalls bounds the calls of one enrichment, all rounds of them,
 	// judgeWorkers at a time: at the default 30 s timeout the worst resource
-	// takes 4 minutes, inside judgeDeadline.
+	// takes 4 minutes, inside judgeDeadline. The second looks (judgeAgain) are
+	// not counted: each follows a call that did answer.
 	maxJudgeCalls = 64
 	judgeWorkers  = 8
 
-	judgeMaxPlotLen = 200 // characters
+	judgeMaxPlotLen     = 200 // characters
+	judgeMaxOtherTitles = 30
 )
+
+var digitsRe = regexp.MustCompile(`[0-9]+`)
 
 // judgeWait is how long Enrich waits for the judge and the pack analysis
 // before it leaves them to the background, judgeDeadline how long the calls
@@ -181,7 +187,10 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 // without an earlier one is asked about again by the next enrichment.
 func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink) error {
 	defer logPanic("ai_enrich: judge")
-	v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md)
+	v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, nil)
+	if err == nil && v != aem.VerdictRight && namesYear(l.key().Path, l.md.Year) {
+		v = s.judgeAgain(ctx, l, v)
+	}
 	// judgeDeadline is the calls': a link whose call it cut off is written.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
@@ -201,6 +210,40 @@ func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l
 	return errors.Wrap(serr, "failed to store a verdict")
 }
 
+// judgeAgain asks about a link the judge refused once more, now with the
+// titles the entry has in other countries: the file may have one of those.
+// Without them, or without an answer, the first verdict stays.
+func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) aem.Verdict {
+	for _, m := range s.mappers {
+		p, ok := m.(OtherTitlesProvider)
+		if !ok {
+			continue
+		}
+		titles, err := p.OtherTitles(ctx, l.md.VideoID, l.ct)
+		if err == nil && len(titles) == 0 {
+			continue
+		}
+		v := first
+		if err == nil {
+			v, err = s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, titles)
+		}
+		if err != nil {
+			log.WithError(err).WithField("video_id", l.md.VideoID).Warn("ai_enrich: no second look at a refused link")
+			return first
+		}
+		return v
+	}
+	return first
+}
+
+// namesYear tells whether the path has the year, give or take one.
+func namesYear(path string, year *int16) bool {
+	return year != nil && slices.ContainsFunc(digitsRe.FindAllString(path, -1), func(s string) bool {
+		n, err := strconv.Atoi(s)
+		return err == nil && n >= int(*year)-1 && n <= int(*year)+1
+	})
+}
+
 // logPanic is deferred by the background work: no gin above it, a panic
 // there would take the process down.
 func logPanic(what string) {
@@ -214,8 +257,9 @@ func logPanic(what string) {
 func (s *Enricher) Wait() { s.background.Wait() }
 
 // JudgeLink asks whether md is the film in the file, or the series the
-// episode belongs to.
-func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata) (aem.Verdict, error) {
+// episode belongs to. otherTitles are the entry's in other countries, if
+// they are to be told.
+func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata, otherTitles []string) (aem.Verdict, error) {
 	kind := "film"
 	if ct == models.ContentTypeSeries {
 		kind = "series"
@@ -235,8 +279,12 @@ func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.C
 	if plot == "" {
 		plot = "none"
 	}
+	others := ""
+	if len(otherTitles) > 0 {
+		others = "Other titles: " + strings.Join(otherTitles[:min(len(otherTitles), judgeMaxOtherTitles)], "; ") + "\n"
+	}
 	raw, err := r.call(ctx, judgeSystemPrompt,
-		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\nPlot: %s", lineBreaks.Replace(filePath), kind, title, year, plot),
+		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\n%sPlot: %s", lineBreaks.Replace(filePath), kind, title, year, others, plot),
 		ac.Tool{
 			Name:        "report",
 			Description: "Report the verdict.",

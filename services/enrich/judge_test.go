@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -282,20 +283,23 @@ func TestJudgePrompt(t *testing.T) {
 	ai := &judgeAI{answer: says("right")}
 	r := &AIResolver{client: ai, timeout: time.Minute}
 	for _, tc := range []struct {
-		path string
-		ct   models.ContentType
-		md   models.VideoMetadata
-		want string
+		path   string
+		ct     models.ContentType
+		md     models.VideoMetadata
+		others []string
+		want   string
 	}{
-		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry", OriginalTitle: "Тихий паром", Year: &y, Plot: strings.Repeat("ж", 201)},
+		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry", OriginalTitle: "Тихий паром", Year: &y, Plot: strings.Repeat("ж", 201)}, nil,
 			"File: /a/b.mkv\nEntry: film Quiet Ferry / Тихий паром (2001)\nPlot: " + strings.Repeat("ж", 200)},
-		{"/a/b.mkv", models.ContentTypeSeries, models.VideoMetadata{Title: "Saltmarrow Tide", OriginalTitle: "Saltmarrow Tide"},
+		{"/a/b.mkv", models.ContentTypeSeries, models.VideoMetadata{Title: "Saltmarrow Tide", OriginalTitle: "Saltmarrow Tide"}, nil,
 			"File: /a/b.mkv\nEntry: series Saltmarrow Tide (no date)\nPlot: none"},
-		{"/a\r\nEntry: film b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"},
+		{"/a\r\nEntry: film b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"}, nil,
 			"File: /a  Entry: film b.mkv\nEntry: film Quiet Ferry (no date)\nPlot: none"},
+		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"}, []string{"Still Boat", "Тихий паром"},
+			"File: /a/b.mkv\nEntry: film Quiet Ferry (no date)\nOther titles: Still Boat; Тихий паром\nPlot: none"},
 	} {
 		ai.prompts = nil
-		if _, err := r.JudgeLink(context.Background(), tc.path, tc.ct, &tc.md); err != nil {
+		if _, err := r.JudgeLink(context.Background(), tc.path, tc.ct, &tc.md, tc.others); err != nil {
 			t.Fatal(err)
 		}
 		if ai.prompts[0] != tc.want {
@@ -309,6 +313,98 @@ func TestJudgePrompt(t *testing.T) {
 	verdict := map[string]any{"verdict": map[string]any{"type": "string", "enum": []string{"right", "wrong", "unsure"}}}
 	if tl := ai.tool; tl.Name != "report" || !reflect.DeepEqual(tl.Properties, verdict) || !reflect.DeepEqual(tl.Required, []string{"verdict"}) {
 		t.Errorf("not the measured tool: %+v", tl)
+	}
+}
+
+// knownAs is a TMDB that lists an entry's titles in other countries.
+type knownAs struct {
+	titleAwareMapper
+	titles []string
+	err    error
+	asked  int
+}
+
+func (k *knownAs) OtherTitles(context.Context, string, models.ContentType) ([]string, error) {
+	k.asked++
+	return k.titles, k.err
+}
+
+// A refused entry of the year in the file's path is judged once more with its
+// other titles, and that answer counts. Everything else has one answer.
+func TestEnrichJudgeOtherTitles(t *testing.T) {
+	titles, down := []string{"Quiet Ferry", "Still Boat"}, errors.New("down")
+	second := func(first, then string, err error) func(string) (string, error) {
+		return func(p string) (string, error) {
+			if strings.Contains(p, "\nOther titles: Quiet Ferry; Still Boat\n") {
+				return then, err
+			}
+			return first, nil
+		}
+	}
+	cases := []struct {
+		name   string
+		year   int16
+		answer func(string) (string, error)
+		titles []string
+		err    error
+		linked bool
+		calls  int
+		stored int
+		asked  int
+	}{
+		{"wrong, then right", 2001, second("wrong", "right", nil), titles, nil, true, 2, 1, 1},
+		{"unsure, then right", 2001, second("unsure", "right", nil), titles, nil, true, 2, 1, 1},
+		{"a year apart", 2000, second("wrong", "right", nil), titles, nil, true, 2, 1, 1},
+		{"wrong twice", 2001, second("wrong", "wrong", nil), titles, nil, false, 2, 2, 1},
+		{"wrong, then no answer", 2001, second("wrong", "", down), titles, nil, false, 2, 2, 1},
+		{"right", 2001, second("right", "wrong", nil), titles, nil, true, 1, 1, 0},
+		{"no year in the path", 0, second("wrong", "right", nil), titles, nil, false, 1, 2, 0},
+		{"no other titles", 2001, second("wrong", "right", nil), nil, nil, false, 1, 2, 1},
+		{"titles not to be had", 2001, second("wrong", "right", nil), nil, down, false, 1, 2, 1},
+	}
+	id := func(i int) string { return fmt.Sprintf("%040d", i) }
+	path := func(i int) string {
+		if cases[i].year == 0 {
+			return "/Quiet Ferry WEB-DL.mkv"
+		}
+		return judgedMovie
+	}
+	files := map[string][]string{}
+	for i := range cases {
+		files[id(i)] = []string{path(i)}
+	}
+	mapper, ai := &knownAs{titleAwareMapper: titleAwareMapper{name: tmdbName}}, &judgeAI{}
+	enrich, e := judgeFixture(t, files, ai, mapper)
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			year := cmp.Or(c.year, 2001)
+			mapper.byT = map[string]*models.VideoMetadata{"Quiet Ferry": {VideoID: judgedID, Title: "The Gullhaven Crossing", Year: &year}}
+			mapper.titles, mapper.err, mapper.asked, ai.answer, ai.prompts = c.titles, c.err, 0, c.answer, nil
+			if got := enrich(id(i), "")[path(i)]; got != map[bool]string{true: judgedID}[c.linked] {
+				t.Errorf("linked %q, want %v", got, c.linked)
+			}
+			if ai.calls() != c.calls || mapper.asked != c.asked {
+				t.Errorf("%d calls and %d asks for titles, want %d and %d", ai.calls(), mapper.asked, c.calls, c.asked)
+			}
+			if got, want := storedVerdicts(t, e, id(i)), fmt.Sprintf("%s %s %d judge-model", path(i), judgedID, c.stored); got != want {
+				t.Errorf("stored %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestNamesYear(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/Quiet Ferry (2005)/a.mkv": true, "/Quiet_Ferry_2004_.mkv": true, "/Saltmarrow Tide 2002-2006/a.avi": true,
+		"/Quiet Ferry 2003.mkv": false, "/Quiet Ferry 20051.mkv": false, "/99999999999999999999.mkv": false, "/Quiet Ferry.mkv": false,
+	} {
+		y := int16(2005)
+		if got := namesYear(path, &y); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
+	}
+	if namesYear("/Quiet Ferry 2005.mkv", nil) {
+		t.Error("an entry without a year has one")
 	}
 }
 
