@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -726,8 +727,35 @@ func GetLibraryMovieListFiltered(ctx context.Context, db *pg.DB, uID uuid.UUID, 
 // GetLibrarySeriesList is the series counterpart to GetLibraryMovieList.
 // Filtering considers only series-level series_status (manual declaration
 // or auto_all_episodes); per-episode rows are not included in the filter.
+//
+// A series whose files carry no episode numbers comes without its metadata: the
+// Stremio library, the only caller, would list it under the show's id, whose
+// episodes are asked for by number, and none of the files has one.
 func GetLibrarySeriesList(ctx context.Context, db *pg.DB, uID uuid.UUID, sort SortType, watchedFilter string) ([]*Series, error) {
-	return GetLibrarySeriesListFiltered(ctx, db, uID, sort, LibraryFilter{Watched: watchedFilter})
+	list, err := GetLibrarySeriesListFiltered(ctx, db, uID, sort, LibraryFilter{Watched: watchedFilter})
+	if err != nil || len(list) == 0 {
+		return list, err
+	}
+	ids := make([]uuid.UUID, len(list))
+	for i, s := range list {
+		ids[i] = s.SeriesID
+	}
+	var numbered []uuid.UUID
+	err = db.Model((*Episode)(nil)).
+		Context(ctx).
+		ColumnExpr("DISTINCT series_id").
+		Where("series_id IN (?)", pg.In(ids)).
+		Where("episode IS NOT NULL").
+		Select(&numbered)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to fetch numbered series")
+	}
+	for _, s := range list {
+		if !slices.Contains(numbered, s.SeriesID) {
+			s.SeriesMetadata = nil
+		}
+	}
+	return list, nil
 }
 
 // GetLibrarySeriesListFiltered is GetLibrarySeriesList with every filter of

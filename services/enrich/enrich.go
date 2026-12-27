@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"net/url"
 	"path"
 	"reflect"
 	"regexp"
@@ -729,8 +730,8 @@ var siblingNumberRe = regexp.MustCompile(`^(.*?\S)\s+([0-9]{1,3})(?:\s|$)`)
 // over one (mostly numbered lesson folders).
 //
 // Known miss, accepted: "<Title>.S02E05.1080p/" over an obfuscated main
-// file and a Promo.mp4 loses episode 5 on both, and the pack becomes an
-// unmapped compilation. On that sample no shared folder carrying both a
+// file and a Promo.mp4 loses episode 5 on both, and the pack becomes a
+// compilation, searched by its season. On that sample no shared folder carrying both a
 // season and an episode passed its episode to a file at all (0 of 3,193
 // resources); keeping it there would give every generic file of a range
 // folder ("<Title>.S01E01-10/video1.mkv", ...) episode 1 again. See
@@ -1133,6 +1134,9 @@ type resourceRun struct {
 	// judge's calls add to it at the same time.
 	mu       sync.Mutex
 	unprobed []string
+	// searchErr is the first mapper error on a row that ended without a match,
+	// for media_info.error.
+	searchErr error
 }
 
 // unlinked are the movie rows without a link yet.
@@ -1437,7 +1441,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		run.pack = filmPack(torrentInfos)
 	}
 	// Deferred: when a later row's failed write fails the resource, the rows
-	// mapped before it keep their links.
+	// mapped before it are still judged and linked.
 	defer s.judgeLinks(ctx, db, hash, run)
 	if run.noSearch {
 		log.WithFields(log.Fields{"hash": hash, "adult": rm.IsAdult, "sport": rm.IsSport, "course": course}).
@@ -1482,11 +1486,8 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		return nil, errors.Wrapf(err, "failed to get series for hash %s", hash)
 	}
 
-	// A pack without episode numbers is a series when a file or a folder names
-	// a season ("<Show>.S02E00", "<Show> Season 4/01 <title>"); the rest are
-	// courses, clips, discs and film collections. Scenes are not searched.
-	searched := mt != models.MediaInfoMediaTypeSeriesSplitScenes && (mt != models.MediaInfoMediaTypeSeriesCompilation ||
-		slices.ContainsFunc(torrentInfos, func(ti *TorrentInfo) bool { return ti.Season != 0 }))
+	searched := mt != models.MediaInfoMediaTypeSeriesSplitScenes &&
+		(mt != models.MediaInfoMediaTypeSeriesCompilation || namesSeason(torrentInfos))
 	for _, ser := range seriesSlice {
 		var md *models.VideoMetadata
 		var seriesPath string
@@ -1498,7 +1499,8 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 				return nil, errors.Wrapf(err, "failed to get episode path of series %v hash %s", ser.SeriesID, hash)
 			}
 			vc := ser.VideoContent
-			if seriesUntitled {
+			// makeCompilationTorrentInfo names a pack by its root, "Movies" too.
+			if seriesUntitled || isContainerFolderName(ser.Title, true) {
 				vc = searchedUntitled(vc)
 			}
 			md, trust = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, run)
@@ -1534,7 +1536,34 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		log.WithFields(log.Fields{"hash": hash, "rows": run.noSigns}).
 			Info("no title search: the paths have no sign of a film or series release")
 	}
-	return &mt, nil
+	return &mt, run.searchErr
+}
+
+var (
+	sceneFileRe = regexp.MustCompile(`(?:^|/)[sS][0-9]{1,2}[\s._-]+(?:[A-DF-Za-df-z]|[eE][^0-9])[^/]*$`)
+	sceneSiteRe = regexp.MustCompile(`_s[0-9]{2}_[A-Z]`)
+)
+
+// numbersScene reports whether the file's "SNN" is a scene's, a disc's or a
+// clip's: "S01 <name>.mp4", and "<Site>_s01_<Name>_1080p.mp4" without a release
+// source, the names of one adult network that its parser pattern leaves out.
+// The title search would send the names to the AI.
+func numbersScene(ti *TorrentInfo) bool {
+	return ti.Scene != 0 || sceneFileRe.MatchString(ti.PathStr) || ti.Quality == "" && sceneSiteRe.MatchString(ti.PathStr)
+}
+
+// namesSeason reports whether a pack without episode numbers is a series:
+// most of its files have a season, their own or a folder's ("<Show>.S02E00",
+// "<Show> Season 4/01 <title>"). The rest are courses, clips, discs and film
+// collections, some with one odd file that reads as a season.
+func namesSeason(infos []*TorrentInfo) bool {
+	n := 0
+	for _, ti := range infos {
+		if ti.Season != 0 && !numbersScene(ti) {
+			n++
+		}
+	}
+	return 2*n > len(infos)
 }
 
 // movieLink is the link of a movie row to the entry found for it.
@@ -1813,27 +1842,31 @@ func (s *Enricher) Enrich(ctx context.Context, hash string, force bool, hintVide
 	log.Infof("start processing media info %+v", mi)
 
 	mt, err := s.enrichMediaInfo(ctx, db, hash, force, hintVideoID)
-	if err != nil {
+	mi.Error = nil // an earlier run's
+	if err != nil && !errors.Is(err, api.ErrForbidden) {
+		errStr := err.Error()
+		mi.Error = &errStr
+	}
+	switch {
+	case mt != nil:
+		// The rows are written; an error beside a type is only a mapper's
+		// (resourceRun.searchErr).
+		mi.Status = int16(models.MediaInfoStatusDone)
+		mtInt16 := int16(*mt)
+		mi.MediaType = &mtInt16
+	case errors.Is(err, api.ErrForbidden):
 		// rest-api answers a banned or stoplisted hash with a 403, which the
 		// client reads as api.ErrForbidden and drops the body: the
 		// "PermissionDenied" text matched here before never arrives with it,
 		// and such rows landed as Error (2026-12-20). A ban is a decision, not
 		// a failure: Warn, as services/job logs it.
-		if errors.Is(err, api.ErrForbidden) {
-			mi.Status = int16(models.MediaInfoStatusForbidden)
-			log.WithError(err).Warn("failed to enrich media info")
-		} else {
-			errStr := err.Error()
-			mi.Error = &errStr
-			mi.Status = int16(models.MediaInfoStatusError)
-			log.WithError(err).Error("failed to enrich media info")
-		}
-	} else if mt == nil {
+		mi.Status = int16(models.MediaInfoStatusForbidden)
+		log.WithError(err).Warn("failed to enrich media info")
+	case err != nil:
+		mi.Status = int16(models.MediaInfoStatusError)
+		log.WithError(err).Error("failed to enrich media info")
+	default:
 		mi.Status = int16(models.MediaInfoStatusNoMedia)
-	} else {
-		mi.Status = int16(models.MediaInfoStatusDone)
-		mtInt16 := int16(*mt)
-		mi.MediaType = &mtInt16
 	}
 	err = models.UpdateMediaInfo(ctx, db, mi)
 	if err != nil {
@@ -1940,10 +1973,13 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 // error it left the rows after this one unsearched and the resource in Error,
 // which nothing but `enrich run --force-error` takes again: 14,042 resources
 // by 2026-12-27, 56 of them from Kinopoisk's 502-504 the day before. As a
-// miss the resource ends Done and the daily refresh asks again.
+// miss the resource ends Done with the failure in media_info.error
+// (resourceRun.searchErr): the next load of the torrent a day or more later
+// asks again, an upload that was kept excepted, and --force-error takes it too
+// when it is in a library.
 //
 // The matchTrust says what the match still needs.
-func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, filePath string, run *resourceRun) (*models.VideoMetadata, matchTrust) {
+func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, filePath string, run *resourceRun) (found *models.VideoMetadata, _ matchTrust) {
 	if hintVideoID != "" {
 		if md := s.lookupByHint(ctx, hintVideoID, t, f); md != nil {
 			return md, trustSure
@@ -1956,7 +1992,12 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 		run.noSigns++
 		return nil, trustWeak
 	}
-	md, sure, _ := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
+	md, sure, err := s.searchAllMappers(ctx, vc, t, f, &fileKey{})
+	defer func() {
+		if found == nil && run.searchErr == nil {
+			run.searchErr = err
+		}
+	}()
 	if md != nil {
 		// A series row is the whole torrent, which its root folder names; a
 		// movie is one file, and parseItem gives a numbered or untitled one
@@ -2119,6 +2160,10 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 	for i, m := range s.mappers {
 		md, err := m.Map(ctx, vc, t, f)
 		if err != nil {
+			// A failed request's text holds its URL, and the URL the API key.
+			if ue := (*url.Error)(nil); errors.As(err, &ue) {
+				err = ue.Err
+			}
 			log.WithError(err).WithField("mapper", m.GetName()).Warn("mapper failed, continuing to next")
 			if firstErr == nil {
 				firstErr = errors.Wrapf(err, "got \"%v\" mapper error", m.GetName())

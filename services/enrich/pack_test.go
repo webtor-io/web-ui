@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -615,32 +616,101 @@ func TestEnrichPackInBackground(t *testing.T) {
 	}
 }
 
+// downMapper fails as an http client does, its URL with the key in the text.
+type downMapper struct{ err error }
+
+func (*downMapper) GetName() string { return kpuName }
+
+func (m *downMapper) Map(context.Context, *models.VideoContent, models.ContentType, bool) (*models.VideoMetadata, error) {
+	return nil, m.err
+}
+
 // A mapper's error on a film its name does not find is a miss: the names after
 // it are searched, and the resource ends Done, for the daily refresh takes no
 // Error row. In a pack the AI reads the analysis looks for that film; a
-// private one it does not read.
+// private one it does not read. The error stays in media_info, for
+// --force-error, until a run without one; a film its folder names all the same
+// leaves none.
 func TestEnrichMapperError(t *testing.T) {
-	const id, privateID = "00000000000000000000000000000000000006f1", "aa000000000000000000000000000000000006f1"
+	const id, privateID, linkedID = "00000000000000000000000000000000000006f1", "aa000000000000000000000000000000000006f1", "00000000000000000000000000000000000006f3"
 	files := []string{"/Harbour Collection/Ferry 2001.mkv", "/Harbour Collection/Lamps of Gullhaven 2003.mkv", "/Harbour Collection/Saltmarrow Tide 2004.mkv"}
 	ai := &judgeAI{answer: says("right"), pack: func(string) (string, error) {
 		return `{"works":[{"files":"1","type":"movie","name_in_files":"Ferry","title":"Quiet Ferry"}],"skip":"2-3"}`, nil
 	}}
-	enrich, e := judgeFixture(t, map[string][]string{id: files, privateID: files}, ai, packMapper(),
-		&fakeMapper{name: kpuName, mapErr: errors.New("unexpected status code: 503")})
+	kpu := &downMapper{err: &url.Error{Op: "Get", URL: "https://example.com/?apikey=hush", Err: errors.New("no route")}}
+	enrich, e := judgeFixture(t, map[string][]string{id: files, privateID: files, linkedID: {"/Quiet Ferry 2001 WEB-DL/Brine Flats.mkv"}}, ai, kpu, packMapper())
+	db := e.pg.Get()
+	state := func(id string) string {
+		t.Helper()
+		var status models.MediaInfoStatus
+		var failure string
+		if _, err := db.QueryOne(pg.Scan(&status, &failure), `SELECT status, coalesce(error, '') FROM media_info WHERE resource_id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(status, " ", failure)
+	}
+	const failed = `1 got "` + kpuName + `" mapper error: no route`
 	for id, ferry := range map[string]string{id: ferryID, privateID: ""} {
 		if got, want := enrich(id, ""), map[string]string{files[0]: ferry, files[1]: lampsID, files[2]: tideID}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: linked %v, want %v", id, got, want)
 		}
-		var status models.MediaInfoStatus
-		if _, err := e.pg.Get().QueryOne(pg.Scan(&status), `SELECT status FROM media_info WHERE resource_id = ?`, id); err != nil || status != models.MediaInfoStatusDone {
-			t.Errorf("%s ended in status %v, %v; want Done", id, status, err)
+		if got := state(id); got != failed {
+			t.Errorf("%s ended as %q, want %q", id, got, failed)
 		}
+	}
+
+	if got := enrich(linkedID, ""); countLinked(got) != 1 || state(linkedID) != "1 " {
+		t.Errorf("a film found by its folder: %v, %q; want it linked and no error", got, state(linkedID))
+	}
+
+	if _, err := db.Exec(`INSERT INTO torrent_resource (resource_id, name, file_count, size_bytes) VALUES (?, 'a', 1, 1)`, id); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := models.GetErrorResources(context.Background(), db); err != nil || len(got) != 1 {
+		t.Errorf("--force-error takes %d resources, %v; want the one with the error", len(got), err)
+	}
+	kpu.err = nil
+	if _, err := db.Exec(`ALTER TABLE media_info DISABLE TRIGGER USER; UPDATE media_info SET updated_at = now() - interval '25 hours' WHERE resource_id = ?; ALTER TABLE media_info ENABLE TRIGGER USER`, id); err != nil {
+		t.Fatal(err)
+	}
+	enrich(id, "")
+	if got := state(id); got != "1 " {
+		t.Errorf("after a run with the mapper up: %q, want no error", got)
 	}
 }
 
-// A pack without episode numbers is searched as a series when a name in it
-// has a season; without one it is a course, clips or a disc. Scenes are not
-// searched even so.
+// surelyLamps matches like noYear, and "Lamps of Gullhaven" with its year,
+// which is sure.
+type surelyLamps struct{ noYear }
+
+func (m surelyLamps) Map(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool) (*models.VideoMetadata, error) {
+	if vc.Title == "Lamps of Gullhaven" {
+		return &models.VideoMetadata{VideoID: lampsID, Title: vc.Title, Year: vc.Year}, nil
+	}
+	return m.noYear.Map(ctx, vc, t, f)
+}
+
+// A failed write of a sure link fails the resource, and the doubtful row
+// before it is still judged and linked.
+func TestEnrichJudgeBeforeAWriteError(t *testing.T) {
+	const id = "00000000000000000000000000000000000006f4"
+	files := []string{"/a/Quiet Ferry 2001.mkv", "/b/Lamps of Gullhaven 2003.mkv"}
+	_, e := judgeFixture(t, map[string][]string{id: files}, &judgeAI{answer: says("right")}, surelyLamps{})
+	db := e.pg.Get()
+	if _, err := db.Exec(`INSERT INTO media_info (resource_id, status) VALUES (?, 0); ALTER TABLE movie_metadata ADD CHECK (video_id <> ?)`, id, lampsID); err != nil {
+		t.Fatal(err)
+	}
+	if mt, err := e.enrichMediaInfo(context.Background(), db, id, false, ""); err == nil || mt != nil {
+		t.Errorf("type %v, error %v; want the failed write alone", mt, err)
+	}
+	if got := linkedRows(t, db, id); got[files[0]] != judgedID || got[files[1]] != "" {
+		t.Errorf("linked %v, want the first alone", got)
+	}
+}
+
+// A pack without episode numbers is searched as a series when most of its files
+// have a season; without one it is a course, clips or a disc. Scenes are not
+// searched even so, nor is a folder of films with one odd file.
 func TestEnrichUnnumberedSeries(t *testing.T) {
 	const compilation, scenes = models.MediaInfoMediaTypeSeriesCompilation, models.MediaInfoMediaTypeSeriesSplitScenes
 	cases := []struct {
@@ -652,13 +722,23 @@ func TestEnrichUnnumberedSeries(t *testing.T) {
 		{[]string{"/Saltmarrow Tide 1080p/Season 4/Low Lantern.mkv", "/Saltmarrow Tide 1080p/Season 4/High Lantern.mkv"}, compilation, tideID},
 		{[]string{"/Saltmarrow Tide/a/Saltmarrow Tide WEB-DL 1080p.mkv", "/Saltmarrow Tide/b/Saltmarrow Tide WEB-DL 1080p.mkv", "/Saltmarrow Tide/c/Saltmarrow Tide WEB-DL 1080p.mkv"}, compilation, ""},
 		{[]string{"/Saltmarrow Tide Season 4 1080p/Scene01.mkv", "/Saltmarrow Tide Season 4 1080p/Scene02.mkv"}, scenes, ""},
+		{[]string{"/Saltmarrow Tide 1080p/Season 1/Scene01.mkv", "/Saltmarrow Tide 1080p/Season 2/Scene01.mkv"}, compilation, ""},
+		{[]string{"/Saltmarrow Tide 1080p/S01 Anna Quill.mp4", "/Saltmarrow Tide 1080p/S02 Cara Lantern.mp4"}, compilation, ""},
+		{[]string{"/Saltmarrow Tide/SaltmarrowTide_s01_AnnaQuill_1080p.mp4"}, compilation, ""},
+		{[]string{"/Saltmarrow Tide/Low Lantern 2001.mkv", "/Saltmarrow Tide/High Lantern 2004.mkv", "/Saltmarrow Tide/Extras/Saltmarrow Tide Season 4.mkv"}, compilation, ""},
+		{[]string{"/Videos/Saltmarrow Tide 1080p/Season 4/Low Lantern.mkv"}, compilation, ""},
+		{[]string{"/Saltmarrow Tide 1080p/S1 (1).avi", "/Saltmarrow Tide 1080p/S1 (2).avi"}, compilation, tideID},
+		{[]string{"/Saltmarrow Tide 1080p/S1 E5 The Ford.mkv", "/Saltmarrow Tide 1080p/S1 E6 The Mill.mkv"}, compilation, tideID},
+		{[]string{"/Saltmarrow_Tide_s02_BluRay_1080p/The_Ford.mkv"}, compilation, tideID},
 	}
 	id := func(i int) string { return fmt.Sprintf("%040x", 0x6f20+i) }
 	files := map[string][]string{}
 	for i, c := range cases {
 		files[id(i)] = c.files
 	}
-	enrich, e := judgeFixture(t, files, &judgeAI{answer: says("right")}, packMapper())
+	m := packMapper()
+	m.byT["Videos"] = &models.VideoMetadata{VideoID: lampsID, Title: "Videos"}
+	enrich, e := judgeFixture(t, files, &judgeAI{answer: says("right")}, m)
 	for i, c := range cases {
 		if got := enrich(id(i), ""); len(got) != 1 || got["series"] != c.want {
 			t.Errorf("%v: linked %v, want the series to %q", c.files, got, c.want)

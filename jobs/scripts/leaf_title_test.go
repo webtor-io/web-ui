@@ -29,3 +29,12 @@ func TestResourceLeafTitleNamesTheEpisode(t *testing.T) {
 		t.Fatalf("an episode row without a number adds nothing: got %q", got)
 	}
 }
+
+func TestUnnumberedFile(t *testing.T) {
+	eps := []*models.Episode{{Path: new("/a.mkv"), Season: new(int16(4))}, {Path: new("/01.mkv"), Episode: new(int16(1))}, {}}
+	for path, want := range map[string]bool{"/a.mkv": true, "/01.mkv": false, "/extra.mkv": false} {
+		if unnumberedFile(eps, path) != want {
+			t.Errorf("%s: want %v", path, want)
+		}
+	}
+}

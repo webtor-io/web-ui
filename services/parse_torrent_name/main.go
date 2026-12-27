@@ -2,6 +2,7 @@ package parsetorrentname
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -568,7 +569,7 @@ var fieldParsers = FieldParsers{
 	// Allows both space- and dot-separated filenames; requires a Unicode
 	// letter (\p{L}) after the dash so any digit-NN-dash-NN combos (e.g.
 	// "11.10.WS") can't false-fire.
-	{FieldTypeEpisode, NewRegexpMatcher(
+	{FieldTypeEpisode, &episodeGuard{NewRegexpMatcher(
 		`(-\s+([0-9]{1,3})(?:[^0-9]|$))`,
 		`(?i)([ex]([0-9]{2,3})(?:[^0-9]|$))`,
 		`(\.([0-9]{2,3})\.(?:19|20)[0-9]{2}\b)`,
@@ -664,13 +665,15 @@ var fieldParsers = FieldParsers{
 		`^[\[【][^\]】]*[\]】][^#]*(#([0-9]{1,3}))(?:[^0-9]|$)`,
 		// "第01話", "第01话", "第01集", "第85回".
 		`(第\s*([0-9]{1,4})\s*[話话集回])`,
-		// "[Grp][<Show>][01][DVDRip]...", "<Show>_[01]_[Grp]_[WEBRip]...".
-		`[\]\s]\s*(\[([0-9]{2,3})(?:v[0-9])?\])`,
+		// "[Grp][<Show>][01][DVDRip]...", then "<Show>_[01]_[Grp]_[WEBRip]...",
+		// which episodeGuard refuses where the number is a film's.
+		`\]\s*(\[([0-9]{2,3})(?:v[0-9])?\])`,
+		`\s(\[([0-9]{2,3})(?:v[0-9])?\])`,
 		// "[Grp] <Show> - 1086 [1080p]": four digits, beyond the cap above,
 		// after " - " and before a bracket; a year there is Year's already,
 		// and "<Title> ... - 1046" at the end is a release group.
 		`(-\s+([0-9]{4}))\s*[\[(]`,
-	), nil},
+	)}, nil},
 	{FieldTypeRegion, NewRegexpMatcher(`(?i)\b(R([0-9]))\b`), nil},
 	{FieldTypeLanguage, NewRegexpMatcher(`(?i)\b((rus\.eng|ita\.eng))\b`), nil},
 	{FieldTypeSBS, NewRegexpMatcher(`(?i)\b(((?:Half-)?SBS))\b`), nil},
@@ -830,7 +833,7 @@ var adultMatcher = NewRegexpMatcher(
 	// would send the name to the title search and the AI. 55 torrents of the
 	// 25 days before 2026-12-27, no series among them. Two names at least,
 	// and none in capitals like the "_WEBRip_" of a series.
-	`^(([A-Z][A-Za-z0-9-]+) s[0-9]{2} (?:[A-Z][a-z]+[A-Za-z]* )+[A-Z][a-z]+(?:[A-Z][a-z]*)+[0-9]? (?:[0-9]{3,4}p|[48]k)(?: x264)?\.[a-z0-9]{2,4})$`,
+	`^(([A-Z][A-Za-z0-9-]+) s[0-9]{2} (?:[A-Z][a-z]+[A-Za-z]* )+[A-Z][a-z]+(?:[A-Z][a-z]*)+[0-9]? (?:[0-9]{3,4}p|[48]k)(?: [xh]26[45])?\.[a-z0-9]{2,4})$`,
 	// SOD STARS-NNN JAV series. Hyphen REQUIRED and 3-4 digits — the bare
 	// `stars` prefix was pruned from javPrefixAlternation ("Dallas Stars
 	// 28" collision); the hyphenated catalog form has no such clashes.
@@ -1161,6 +1164,52 @@ func (g *seasonWordGuard) Match(ftype FieldType, input string, matches Matches) 
 		}
 	}
 	return nil, nil
+}
+
+// episodeGuard refuses "<text> [NN]" where the number is not an episode's:
+// after a release tag it is the group's ("<Film> 2014 1080p BluRay [981]", 13
+// films of 42,345 torrents), after the year a film's place in a collection,
+// and "[720]" in a name without a resolution is one. After a "]" the number
+// stays an episode ("[Grp][1080p][<Show>][05]"). The next arms are tried.
+//
+// Known miss: "<Show> (2004) [01] [Grp]" loses its episode to the year. Neither
+// it nor the collection was in those torrents.
+type episodeGuard struct{ *RegexpMatcher }
+
+var bareBracketRe = regexp.MustCompile(`^\[([0-9]{2,3})(?:v[0-9])?\]$`)
+
+func (g *episodeGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
+	for _, re := range g.reArr {
+		if m := g.matchRe(ftype, re, input, matches); m != nil && !filmNumber(input, m, matches) {
+			return m, nil
+		}
+	}
+	return nil, nil
+}
+
+func filmNumber(input string, m *Match, matches Matches) bool {
+	before := strings.TrimRight(input[:m.Start], " ")
+	if !bareBracketRe.MatchString(m.Raw) || strings.HasSuffix(before, "]") {
+		return false
+	}
+	height := slices.Contains([]string{"240", "360", "480", "540", "576", "720"}, m.Content)
+	for _, t := range matches {
+		if t.FieldType == FieldTypeResolution {
+			height = false
+		}
+		if t.End > m.Start {
+			continue
+		}
+		switch t.FieldType {
+		case FieldTypeResolution, FieldTypeQuality, FieldTypeCodec, FieldTypeAudio:
+			return true
+		case FieldTypeYear:
+			if strings.Trim(input[t.End:m.Start], ") ") == "" {
+				return true
+			}
+		}
+	}
+	return height
 }
 
 func startsAt(re *regexp.Regexp, input string, start int) bool {

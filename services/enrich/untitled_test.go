@@ -77,6 +77,8 @@ func TestEnrichUntitledRow(t *testing.T) {
 		{"hint, short stand-in", "0e210e210e210e210e210e210e210e210e210e21", []string{"/E01.mkv"}, false, "E01", "tt9000402"},
 		{"hint, short series root", "0e220e220e220e220e220e220e220e220e220e22",
 			[]string{"/S01/E01.mkv", "/S01/E02.mkv", "/S01/E03.mkv"}, true, "S01", "tt9000403"},
+		{"hint, series under a container folder", "0e240e240e240e240e240e240e240e240e240e24",
+			[]string{"/Videos/S01E01.mkv", "/Videos/S01E02.mkv", "/Videos/S01E03.mkv"}, true, "Videos", "tt9000405"},
 		// Control: a titled row is still judged by its title.
 		{"titled, hint", "0e230e230e230e230e230e230e230e230e230e23", []string{"/Saltmarrow.2019.mkv"}, false, "Saltmarrow", "tt9000404"},
 	}
