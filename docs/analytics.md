@@ -565,7 +565,10 @@ at the end of a video sends `next-step-done` of these, and events of its own
 answer of that name (`docs/next_steps.md`, "Later"): `open` leaves for connecting
 the Stremio addon, a guest by way of the sign-in with `from=stremio-configure`.
 For a few days of 2026-12 the answer itself led there and the step was not shown.
-Control sends neither: nobody was asked there. A click with `action` = `watch` presses the page's own
+Control sends neither: nobody was asked there.
+Until the end of 2026-12 an archive with the page's video in it was counted, in
+both groups, as the main step and not as `watch`.
+A click with `action` = `watch` presses the page's own
 Watch, which sends its `stream` as for any press; whether the video played is
 `stream-start` after it, in both groups. `action` = `trial` is the plan button of
 `watch` and `tv` (docs/offers.md, "Surfaces"), whatever it leads to: that is its

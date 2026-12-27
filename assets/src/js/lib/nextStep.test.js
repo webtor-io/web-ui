@@ -349,7 +349,7 @@ const key = (step) => ` data-dismiss-key="next-step-download-${step}-dismissed"`
 const question = (arm, tv) => block('where', arm, `<h2>Where?</h2>${answers}${dismiss}`, `${key('where')} hidden`)
     + (tv ? block('tv', arm, `<h2>On a TV</h2><a href="/en/stremio/configure">How</a>${dismiss}`, `${key('tv')} hidden`) : '')
     + `<div data-step="bye"${key('bye')} hidden><h2>Enjoy</h2></div>`;
-function videoPage(t, { action = '/en/stream-video', log = '', busy = false, tv = true, ...opts } = {}) {
+function videoPage(t, { action = '/en/stream-video', log = '', busy = false, tv = true, path = '/Show/e1.mkv', dir = '/Show', ticked = [], ...opts } = {}) {
     const p = page(t, opts);
     p.stop();
     const arm = opts.arm ?? 'treatment';
@@ -360,10 +360,14 @@ function videoPage(t, { action = '/en/stream-video', log = '', busy = false, tv 
     const pressed = [];
     const pick = (id) => {
         p.doc.getElementById('file').innerHTML = `
-            <form class="stream" id="form-stream-${id}" action="${action}"${busy ? ' data-busy="1"' : ''}><button type="submit"><span>Watch</span></button></form>
-            <div id="log-${id}">${log}</div>
-            <dialog id="download-modal-${id}"><a data-transfer-download download href="/dl">Start download</a></dialog>
-            <dialog id="download-progress"><a data-transfer-download download href="/tar">Archive</a></dialog>`;
+            <div data-file-path="${path}">
+                <form class="stream" id="form-stream-${id}" action="${action}"${busy ? ' data-busy="1"' : ''}><button type="submit"><span>Watch</span></button></form>
+                <div id="log-${id}">${log}</div>
+                <dialog id="download-modal-${id}"><a data-transfer-download download href="/dl">Start download</a></dialog>
+            </div>
+            <div class="js-list-card" data-dir="${dir}">${['tar', 'zip'].map(() => `<form class="js-archive-form">${ticked.map((f) => `<input type="hidden" name="paths" value="${f}">`).join('')}</form>`).join('')}</div>
+            <dialog id="progress-modal-dir"><a data-transfer-download download href="/tar">Archive</a></dialog>
+            <p id="row"><a data-transfer-download download href="/other">Another file</a></p>`;
         p.doc.querySelector('form.stream button').addEventListener('click', (e) => { e.preventDefault(); pressed.push(id); });
         p.async('file');
     };
@@ -373,7 +377,7 @@ function videoPage(t, { action = '/en/stream-video', log = '', busy = false, tv 
     const answer = (a) => p.doc.querySelector(`[data-next-step-answer="${a}"]`).click();
     // The video is put off: the question is up.
     const later = () => { link('[id^="download-modal-"]'); p.press('watch'); };
-    return { ...p, pressed, pick, answer, later, file: () => link('[id^="download-modal-"]'), archive: () => link('#download-progress') };
+    return { ...p, pressed, pick, answer, later, file: () => link('[id^="download-modal-"]'), archive: () => link('#progress-modal-dir'), row: () => link('#row') };
 }
 
 test('a video that downloads is offered to watch, by the page\'s own button', (t) => {
@@ -409,9 +413,9 @@ test('the main step where there is nothing to watch, or it was tried', (t) => {
         assert.deepEqual(p.visible(), ['save'], name);
         assert.deepEqual(p.calls, [shown('save')], name);
     }
-    const archive = videoPage(t);
-    archive.archive();
-    assert.deepEqual(archive.visible(), ['save']);
+    const row = videoPage(t);
+    row.row();
+    assert.deepEqual(row.visible(), ['save'], 'a link that is in neither dialog');
     // The main step's refusal is not the watch step's.
     const p = videoPage(t, { dismissed: ['next-step-download-save-dismissed'] });
     p.file();
@@ -422,6 +426,41 @@ test('the main step where there is nothing to watch, or it was tried', (t) => {
     assert.ok(Number(p.storage.localStorage.getItem('next-step-download-watch-dismissed')) > 0);
     p.file();
     assert.deepEqual(p.visible(), []);
+});
+
+test('an archive: the page\'s video is offered where the archive has it', (t) => {
+    for (const [name, opts, step] of [
+        ['its folder', {}, 'watch'],
+        ['the whole torrent', { dir: '/' }, 'watch'],
+        ['a folder above', { path: '/Show/S1/e1.mkv' }, 'watch'],
+        ['ticked', { ticked: ['/Show/e1.mkv', '/Show/e2.mkv'] }, 'watch'],
+        ['its folder ticked', { path: '/Show/S1/e1.mkv', ticked: ['/Show/S1'] }, 'watch'],
+        ['another one ticked', { ticked: ['/Show/e2.mkv'] }, 'save'],
+        ['the listing is of another folder', { dir: '/Extras' }, 'save'],
+        ['a folder whose name begins the same', { path: '/Show 2/e1.mkv' }, 'save'],
+        ['audio', { action: '/en/stream-audio' }, 'save'],
+        ['watched already', { log: '<div>x</div>' }, 'save'],
+        ['starting', { busy: true }, 'save'],
+        ['refused', { dismissed: ['next-step-download-watch-dismissed'] }, 'save'],
+    ]) {
+        const p = videoPage(t, opts);
+        p.archive();
+        assert.deepEqual(p.visible(), [step], name);
+        assert.deepEqual(p.calls, [shown(step)], name);
+    }
+    const p = videoPage(t);
+    p.archive();
+    p.step('watch').querySelector('[data-next-step-watch]').click();
+    assert.deepEqual([p.pressed, p.visible()], [['one'], []]);
+});
+
+test('an archive, on the page as the server renders it', (t) => {
+    const p = videoPage(t);
+    p.doc.getElementById('file').innerHTML = readFileSync(new URL('./__fixtures__/tool-intent-multi.html', import.meta.url), 'utf8');
+    const dialog = p.doc.querySelector('dialog[id^="progress-modal-"]');
+    dialog.innerHTML = '<a data-transfer-download download href="/tar">Archive</a>';
+    dialog.querySelector('a').click();
+    assert.deepEqual(p.visible(), ['watch']);
 });
 
 test('later: asks where it will be watched, and the answer picks the next step', (t) => {
@@ -526,7 +565,7 @@ test('the question comes once in a browser, and Close ends it', (t) => {
 
 test('a card with the watch step alone', (t) => {
     const p = videoPage(t, { noMain: true });
-    p.archive();
+    p.row();
     assert.deepEqual(p.visible(), []);
     p.file();
     assert.deepEqual(p.visible(), ['watch']);

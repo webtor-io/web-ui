@@ -16,17 +16,30 @@ const SAY_MS = 500;
 // How long the last word stays, after an answer that needs nothing from us.
 const BYE_MS = 4000;
 
-// The page's Watch button for the video that this download link is of, if nobody
-// has pressed it yet: whatever a press brings, a player or a refusal, is in the
-// file card's log. null for an archive, any other file, and a link that is not
-// in the file card's dialog (partials/file.html).
+// Whether the archive of the page's listing (partials/list.html) has the page's
+// file in it: of the entries ticked there (app/resource/select.js), or, with
+// none, of the whole folder. The listing may have moved on to another folder
+// than the file's.
+function archived(path, doc) {
+    const list = doc.querySelector('.js-list-card');
+    const ticked = [...list?.querySelectorAll('.js-archive-form input[name="paths"]') ?? []].map((i) => i.value);
+    const taken = ticked.length ? ticked : [list?.dataset.dir];
+    return taken.some((p) => p && (path === p || path.startsWith(p.replace(/\/?$/, '/'))));
+}
+
+// The page's Watch button for the video that this download link is of, or that
+// is in the archive it is of, if nobody has pressed it yet: whatever a press
+// brings, a player or a refusal, is in the file card's log. null for any other
+// file, and for a link that is in neither dialog (partials/file.html, list.html).
 function watchButton(link) {
-    const id = link.closest('dialog')?.id.match(/^download-modal-(.+)$/)?.[1];
-    if (!id) return null;
+    const [, of, id] = link.closest('dialog')?.id.match(/^(download|progress)-modal-(.+)$/) ?? [];
+    if (!of) return null;
     const doc = link.ownerDocument;
-    const form = doc.getElementById(`form-stream-${id}`);
-    if (!form?.getAttribute('action').endsWith('/stream-video') || form.dataset.busy) return null;
-    if (doc.getElementById(`log-${id}`)?.childElementCount) return null;
+    const card = doc.querySelector('[data-file-path]');
+    const form = of === 'download' ? doc.getElementById(`form-stream-${id}`)
+        : card && archived(card.dataset.filePath, doc) && card.querySelector('form[id^="form-stream-"]');
+    if (!form || !form.getAttribute('action').endsWith('/stream-video') || form.dataset.busy) return null;
+    if (doc.getElementById(form.id.replace('form-stream-', 'log-'))?.childElementCount) return null;
     return form.querySelector('button[type="submit"]');
 }
 
