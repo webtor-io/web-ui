@@ -92,9 +92,9 @@ func TestMapMetadata_Trust(t *testing.T) {
 		// The AI's candidate, for a row nothing else resolves.
 		run := &resourceRun{budget: resourceAIBudget{locked: []TitleCandidate{{Title: "Quiet Ferry"}}}}
 		en := &Enricher{mappers: tc.mappers, aiResolver: &AIResolver{}}
-		got, trust, err := en.mapMetadata(context.Background(), row.VideoContent, tc.ct, false, tc.hint, tc.path, run)
-		if err != nil || got == nil || trust != tc.want {
-			t.Errorf("%s: %+v, trust %v, %v; want %v", tc.name, got, trust, err, tc.want)
+		got, trust := en.mapMetadata(context.Background(), row.VideoContent, tc.ct, false, tc.hint, tc.path, run)
+		if got == nil || trust != tc.want {
+			t.Errorf("%s: %+v, trust %v; want %v", tc.name, got, trust, tc.want)
 		}
 	}
 }
@@ -827,36 +827,4 @@ func TestEnrichJudgePanicAndOutage(t *testing.T) {
 	}
 	enrich(writeID, "")
 	failure("failed to upsert metadata")
-}
-
-// failOn answers like noYear until the title it fails on.
-type failOn struct {
-	noYear
-	title string
-}
-
-func (m failOn) Map(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool) (*models.VideoMetadata, error) {
-	if vc.Title == m.title {
-		return nil, errors.New("tmdb is down")
-	}
-	return m.noYear.Map(ctx, vc, t, f)
-}
-
-// A mapper error fails the resource, and the rows mapped before it are
-// still judged and linked. Mostly files without a film sign: in a pack the AI
-// reads as a whole the error is a miss (TestEnrichPackMapperError).
-func TestEnrichJudgeBeforeAMapperError(t *testing.T) {
-	const id = "00000000000000000000000000000000000000f1"
-	files := []string{"/Quiet Ferry 2001.mkv", "/Lamps of Gullhaven 2003.mkv", "/Brine Flats Walk 2004.mkv"}
-	ai := &judgeAI{answer: says("right")}
-	_, e := judgeFixture(t, map[string][]string{id: append(files, partlySigned(0, 8)...)}, ai, failOn{title: "Brine Flats Walk"})
-	if _, err := e.pg.Get().Exec(`INSERT INTO media_info (resource_id, status) VALUES (?, 0)`, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.enrichMediaInfo(context.Background(), e.pg.Get(), id, false, ""); err == nil {
-		t.Error("the mapper's error is lost")
-	}
-	if got := linkedRows(t, e.pg.Get(), id); countLinked(got) != 2 || got[files[2]] != "" {
-		t.Errorf("linked %v, want the first two", got)
-	}
 }

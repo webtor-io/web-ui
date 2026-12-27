@@ -82,6 +82,8 @@ func GetAllResources(ctx context.Context, db *pg.DB) ([]*TorrentResource, error)
 	return resources, nil
 }
 
+// GetErrorResources returns the library's resources whose enrichment failed or
+// died, or finished without a match while a provider was down (media_info.error).
 func GetErrorResources(ctx context.Context, db *pg.DB) ([]*TorrentResource, error) {
 	var resources []*TorrentResource
 
@@ -92,6 +94,7 @@ func GetErrorResources(ctx context.Context, db *pg.DB) ([]*TorrentResource, erro
 			int16(MediaInfoStatusProcessing),
 			int16(MediaInfoStatusError),
 		})).
+		WhereOr("media_info.error IS NOT NULL").
 		Select()
 
 	if err != nil {

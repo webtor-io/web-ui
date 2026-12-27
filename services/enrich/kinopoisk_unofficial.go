@@ -84,12 +84,12 @@ func (s *KinopoiskUnofficial) makeVideoMetadata(mi *km.Info) *models.VideoMetada
 }
 
 // quotaMiss turns a spent KPU quota into a miss with a Warn (2026-12-20). As
-// an error it ended the resource in Error, retried only by hand; as a miss the
-// resource ends Done and is enriched again on its first visit a day or more
-// later, which finds KPU answering only if that day's quota is not spent yet. It
-// returns before any cache write: the title went unanswered, it was not found
-// absent, and a NULL kp_id row in kinopoisk_unofficial.query would keep it
-// from being searched again until --force.
+// an error it would mark in media_info.error every title no mapper has on a day
+// the quota is out. The resource is enriched again on its first visit a day or
+// more later, which finds KPU answering only if that day's quota is not spent
+// yet. It returns before any cache write: the title went unanswered, it was not
+// found absent, and a NULL kp_id row in kinopoisk_unofficial.query would keep
+// it from being searched again until --force.
 func quotaMiss(err error, l *log.Entry) bool {
 	if !errors.Is(err, ku.ErrQuota) {
 		return false

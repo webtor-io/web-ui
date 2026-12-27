@@ -263,6 +263,31 @@ func TestAdultStudios20261223(t *testing.T) {
 	}
 }
 
+// The file names of one network's sites, their "s01" no season.
+func TestAdultNetworkFileNames(t *testing.T) {
+	for name, adult := range map[string]bool{
+		"LowTideWalk_s01_AnnaQuill_BenWharf_1080p.mp4":             true,
+		"LowTideWalk2_s03_Anna_BenWharf_CaraLantern3_720p.mp4":     true,
+		"LowTideWalk_s01_AnnaQuill_BenWharf_2160p_x264.mp4":        true,
+		"LowTideWalk_s01_AnnaQuill_BenWharf_720p_h264.mp4":         true,
+		"SaltMarrow_s01_e02_LowTide_1080p.mp4":                     false,
+		"SaltMarrow_s01_1080p.mp4":                                 false,
+		"SaltMarrow_s01_BluRay_1080p.mkv":                          false,
+		"SaltMarrow_s01_AniLibria_WEBRip_1080p.mkv":                false,
+		"SaltMarrow_s01_Rus_Eng_1080p.mkv":                         false,
+		"SaltMarrow.s01.LowTide.HighTide.1080p.mkv":                false,
+		"SaltMarrow_s01_LowTide_HighTide_WEB-DL_1080p-LANTERN.mkv": false,
+	} {
+		ti, err := Parse(&TorrentInfo{}, name)
+		if err != nil {
+			t.Fatalf("%q: %v", name, err)
+		}
+		if ti.Adult != adult {
+			t.Errorf("%q: Adult = %v, want %v", name, ti.Adult, adult)
+		}
+	}
+}
+
 func TestAdultSiteDirectory(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -715,6 +740,18 @@ func TestSeasonMarkers(t *testing.T) {
 		// "épisode", and the "[Cap.202]" of Spanish packs.
 		{"Saltmarrow saison 10 épisode 07.mp4", "Saltmarrow", 10, 7},
 		{"Saltmarrow - Temporada 2 [HDTV 720p][Cap.202][AC3 5.1].mkv", "Saltmarrow", 2, 2},
+		// Without the season word the mark gives the season too: its last
+		// two digits are the episode. Without a bracket it is a word.
+		{"Saltmarrow [HDTV 720p][Cap.103]", "Saltmarrow", 1, 3},
+		{"Saltmarrow [HDTV 1080p][Cap.1708](grp.com).mkv", "Saltmarrow", 17, 8},
+		{"Saltmarrow [HDTV][Cap202]", "Saltmarrow", 2, 2},
+		{"Saltmarrow [HDTV 720p][Cap.101_108]", "Saltmarrow", 1, 0},
+		{"Saltmarrow - Temp.5 [HDTV][Cap.515][Spanish].avi", "Saltmarrow", 5, 15},
+		{"Saltmarrow - Room Temp 72.mkv", "Saltmarrow - Room Temp 72", 0, 0},
+		{"Saltmarrow [HDTV 720p][Cap.12]", "Saltmarrow", 0, 0},
+		{"The.Saltmarrow.Cap.2010.720p.mkv", "The Saltmarrow Cap", 0, 0},
+		{"The Saltmarrow Cap 103 720p.mkv", "The Saltmarrow Cap", 0, 103},
+		{"Saltmarrow Room Temp.72 1080p.mkv", "Saltmarrow Room Temp 72", 0, 0},
 		// The word in other languages.
 		{"Saltmarrow kausi 01 Low Tide", "Saltmarrow", 1, 0},
 		{"Staffel 14", "", 14, 0},
@@ -794,6 +831,22 @@ func TestFansubEpisodeNumbers(t *testing.T) {
 		{"[Grp] Saltmarrow 第03話 (BD 1920x1080).mkv", "Saltmarrow", 3},
 		// "[Grp][<Show>][NN][...]".
 		{"[Grp][Saltmarrow][04][DVDRip][640x480][4DBF77A1].mp4", "", 4},
+		// "<Show>_[NN]_[Grp]_[...]", the name in front of the number.
+		{"Saltmarrow_[01]_[Grp]_[WEBRip_1080p].mkv", "Saltmarrow", 1},
+		{"Saltmarrow_Low_Tide_[278]_[ru_jp]_[Grp].mkv", "Saltmarrow Low Tide", 278},
+		{"[Grp][1080p][Saltmarrow] [05].mkv", "", 5},
+		{"[Grp] Saltmarrow [720] [05].mkv", "Saltmarrow", 5},
+		{"Saltmarrow_[240]_[Grp]_[WEBRip_720p].mkv", "Saltmarrow", 240},
+		// Not a release group's number, a film's place in a collection or a
+		// frame height; a later arm reads the episode.
+		{"The Salt Road 2014 1080p BluRay AV1 Opus 5.1 [981].mkv", "The Salt Road", 0},
+		{"The Salt Road (1937) [01].mkv", "The Salt Road", 0},
+		{"The Salt Road [01] (1937) BDRip.avi", "The Salt Road", 0},
+		{"The Salt Road [01] [1937].avi", "The Salt Road", 0},
+		{"The Salt Road (1937) - [01].avi", "The Salt Road", 0},
+		{"Saltmarrow [01]футбол.avi", "Saltmarrow", 1},
+		{"Saltmarrow (2024) 3 [01].mkv", "Saltmarrow", 1},
+		{"[Grp] Saltmarrow - 1086 [720].mkv", "Saltmarrow", 1086},
 		// Four digits after " - " before a bracket; a trailing group is
 		// no episode.
 		{"[Grp] Saltmarrow - 1086 [1080p][6AC1FAC7].mp4", "Saltmarrow", 1086},

@@ -71,10 +71,7 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 			},
 		},
 	}
-	md, _, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", filmPath, &resourceRun{})
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
+	md, _ := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", filmPath, &resourceRun{})
 	if md == nil {
 		t.Fatal("expected metadata resolved via path-title candidate; got nil")
 	}
@@ -102,10 +99,7 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 			"path_titles": []interface{}{"D", "Drama"},
 		},
 	}
-	md, _, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
+	md, _ := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if md == nil || md.VideoID != "tt9999999" {
 		t.Fatalf("expected resolution via 'Drama' (>=3 chars); got %+v", md)
 	}
@@ -139,10 +133,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		md, _, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
-		if err != nil {
-			t.Fatal(err)
-		}
+		md, _ := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if md != nil {
 			t.Errorf("%s resolved to %q via the folder name", p, md.Title)
 		}
@@ -195,10 +186,7 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 			"path_titles": []interface{}{"Some Other", "Meridian 13"},
 		},
 	}
-	md, _, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
+	md, _ := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if md == nil || md.Title != "Meridian 13" {
 		t.Fatalf("expected Meridian 13 from primary search; got %+v", md)
 	}
@@ -717,6 +705,13 @@ func TestParseItem_RootExtendsFileTitle(t *testing.T) {
 		{"/Saltmarrow - TV + SP/[Grp] Saltmarrow - 05 [1080p].mkv", "Saltmarrow"},
 		// The episode title still gives way to the root.
 		{"/Saltmarrow/Episode 18 - Kites and Kettles.mkv", "Saltmarrow"},
+		// So does one before a "[Cap.201]", which has a season.
+		{"/Saltmarrow - Temporada 2 [HDTV]/Low Lantern [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Saltmarrow - Temporada 2 [HDTV]/La tempestad [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow - Temporada 2 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow - Temp.2 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow 2x01 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Harbour Shows/Saltmarrow S02E01.avi", "Saltmarrow"},
 		// A film's number read as an episode: the root is the film.
 		{"/Saltmarrow 17 (2025) [1080p]/Saltmarrow.17.2025.1080p.BluRay.mkv", "Saltmarrow 17"},
 	} {

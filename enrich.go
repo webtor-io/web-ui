@@ -44,7 +44,7 @@ func configureEnrich(c *cli.Command) {
 		},
 		cli.BoolFlag{
 			Name:  "force-error",
-			Usage: "force error enrichment",
+			Usage: "enrich again the resources whose last run failed or met a failing metadata provider",
 		},
 		cli.BoolFlag{
 			Name:  "metadata-only",

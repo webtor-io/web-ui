@@ -180,6 +180,8 @@ func GetSeriesByID(ctx context.Context, db *pg.DB, uID uuid.UUID, seriesID strin
 	return &s, nil
 }
 
+// GetSeriesByVideoID returns the user's series of a show, for its episodes by
+// number: a pack without a numbered one is not among them (GetLibrarySeriesList).
 func GetSeriesByVideoID(ctx context.Context, db *pg.DB, uID uuid.UUID, videoID string) ([]*Series, error) {
 	var list []*Series
 
@@ -191,6 +193,7 @@ func GetSeriesByVideoID(ctx context.Context, db *pg.DB, uID uuid.UUID, videoID s
 		JoinOn("series.resource_id = l.resource_id").
 		Where("l.user_id = ?", uID).
 		Where("smd.video_id = ?", videoID).
+		Where("EXISTS (SELECT 1 FROM episode AS e WHERE e.series_id = series.series_id AND e.episode IS NOT NULL)").
 		Relation("SeriesMetadata").
 		Relation("Episodes.EpisodeMetadata")
 

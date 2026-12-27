@@ -2,6 +2,7 @@ package parsetorrentname
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -524,6 +525,13 @@ var fieldParsers = FieldParsers{
 		// The number in front of the word: "2 сезон", "1. Sezon", "4 Season";
 		// not the end of a range ("1-15.season").
 		`(?i)(?:^|[^\p{L}\p{N}-])(([0-9]{1,2})(?:\.\s?|\s)(?:season|`+seasonWordAlternation+`))(?:[^\p{L}]|$)`,
+		// "<Show> - Temp.5 [HDTV][Cap.515]": the Spanish word cut short.
+		`(?i) - (temp\.([0-9]{1,2})) `,
+		// "[Cap.509]", "[Cap.1708]": season 5 episode 09, season 17 episode
+		// 08 in names of Spanish releases, the folder's "[Cap.101_108]"
+		// too. Last: a "Temporada 5" beside it leaves the Title only
+		// through its own arm.
+		`(?i)\[cap\.?\s?(([0-9]{1,2}))[0-9]{2}[\]\s-]`,
 	)}, ordinalTransformer},
 	{FieldTypeScene, NewRegexpMatcher(`(?i)(^S([0-9]{2}))`, `(?i)(Scene([0-9]{2}))`), nil},
 	// Anime release-segment kind tag — runs BEFORE Episode so the Kind
@@ -561,7 +569,7 @@ var fieldParsers = FieldParsers{
 	// Allows both space- and dot-separated filenames; requires a Unicode
 	// letter (\p{L}) after the dash so any digit-NN-dash-NN combos (e.g.
 	// "11.10.WS") can't false-fire.
-	{FieldTypeEpisode, NewRegexpMatcher(
+	{FieldTypeEpisode, &episodeGuard{NewRegexpMatcher(
 		`(-\s+([0-9]{1,3})(?:[^0-9]|$))`,
 		`(?i)([ex]([0-9]{2,3})(?:[^0-9]|$))`,
 		`(\.([0-9]{2,3})\.(?:19|20)[0-9]{2}\b)`,
@@ -570,9 +578,8 @@ var fieldParsers = FieldParsers{
 		// Dock 1" consumes the full "ep 07 " span (leaving title clean)
 		// instead of bottom-up "07 - E" leaving "ep" attached to title.
 		`(?i)((?:episode|épisode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
-		// "[Cap.509]": season 5 episode 09 in names of Spanish packs;
-		// the season comes from their "Temporada 5". 36 names of the
-		// replay corpora (2026-12-21) carry one, each a series episode.
+		// "[Cap.509]": season 5 episode 09 in names of Spanish releases;
+		// the Season arms read the 5.
 		`(?i)\[cap\.?\s?[0-9]{1,2}(([0-9]{2}))\]`,
 		`(?i)(?:[0-9](?:st|nd|rd|th)|`+ordinalAlternation+`)[\s.]+season[\s.]+(([0-9]{1,3}))(?:[^0-9]|$)`,
 		// Outer capture deliberately STOPS at the trailing dash —
@@ -658,13 +665,15 @@ var fieldParsers = FieldParsers{
 		`^[\[【][^\]】]*[\]】][^#]*(#([0-9]{1,3}))(?:[^0-9]|$)`,
 		// "第01話", "第01话", "第01集", "第85回".
 		`(第\s*([0-9]{1,4})\s*[話话集回])`,
-		// "[Grp][<Show>][01][DVDRip]...".
+		// "[Grp][<Show>][01][DVDRip]...", then "<Show>_[01]_[Grp]_[WEBRip]...",
+		// which episodeGuard refuses where the number is a film's.
 		`\]\s*(\[([0-9]{2,3})(?:v[0-9])?\])`,
+		`\s(\[([0-9]{2,3})(?:v[0-9])?\])`,
 		// "[Grp] <Show> - 1086 [1080p]": four digits, beyond the cap above,
 		// after " - " and before a bracket; a year there is Year's already,
 		// and "<Title> ... - 1046" at the end is a release group.
 		`(-\s+([0-9]{4}))\s*[\[(]`,
-	), nil},
+	)}, nil},
 	{FieldTypeRegion, NewRegexpMatcher(`(?i)\b(R([0-9]))\b`), nil},
 	{FieldTypeLanguage, NewRegexpMatcher(`(?i)\b((rus\.eng|ita\.eng))\b`), nil},
 	{FieldTypeSBS, NewRegexpMatcher(`(?i)\b(((?:Half-)?SBS))\b`), nil},
@@ -819,6 +828,12 @@ var adultMatcher = NewRegexpMatcher(
 	`(?i)(([\[【]\s*(?:thz\.la|thzu\.cc|52iv|mitaocang|psk\.la|4k2|mm3456)[a-z0-9.]*\s*[\]】]))`,
 	// CN adult-forum hostnames that appear unbracketed.
 	`(?i)\b((hhb-www\.[a-z0-9.]+|youivtv\.com))\b`,
+	// "<SceneTitle>_s01_<PerformerName>_<PerformerName>_1080p.mp4": the file
+	// names of one network's sites, "s01" the scene; read as season 1 it
+	// would send the name to the title search and the AI. 55 torrents of the
+	// 25 days before 2026-12-27, no series among them. Two names at least,
+	// and none in capitals like the "_WEBRip_" of a series.
+	`^(([A-Z][A-Za-z0-9-]+) s[0-9]{2} (?:[A-Z][a-z]+[A-Za-z]* )+[A-Z][a-z]+(?:[A-Z][a-z]*)+[0-9]? (?:[0-9]{3,4}p|[48]k)(?: [xh]26[45])?\.[a-z0-9]{2,4})$`,
 	// SOD STARS-NNN JAV series. Hyphen REQUIRED and 3-4 digits — the bare
 	// `stars` prefix was pruned from javPrefixAlternation ("Dallas Stars
 	// 28" collision); the hyphenated catalog form has no such clashes.
@@ -1149,6 +1164,52 @@ func (g *seasonWordGuard) Match(ftype FieldType, input string, matches Matches) 
 		}
 	}
 	return nil, nil
+}
+
+// episodeGuard refuses "<text> [NN]" where the number is not an episode's:
+// after a release tag it is the group's ("<Film> 2014 1080p BluRay [981]", 13
+// films of 42,345 torrents), beside the year a film's place in a collection,
+// and "[720]" in a name without a resolution is one. After a "]" the number
+// stays an episode ("[Grp][1080p][<Show>][05]"). The next arms are tried.
+//
+// Known miss: "<Show> (2004) [01] [Grp]" loses its episode to the year. Neither
+// it nor the collection was in those torrents, the year on either side.
+type episodeGuard struct{ *RegexpMatcher }
+
+var bareBracketRe = regexp.MustCompile(`^\[([0-9]{2,3})(?:v[0-9])?\]$`)
+
+func (g *episodeGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
+	for _, re := range g.reArr {
+		if m := g.matchRe(ftype, re, input, matches); m != nil && !filmNumber(input, m, matches) {
+			return m, nil
+		}
+	}
+	return nil, nil
+}
+
+func filmNumber(input string, m *Match, matches Matches) bool {
+	before := strings.TrimRight(input[:m.Start], " ")
+	if !bareBracketRe.MatchString(m.Raw) || strings.HasSuffix(before, "]") {
+		return false
+	}
+	height := slices.Contains([]string{"240", "360", "480", "540", "576", "720"}, m.Content)
+	for _, t := range matches {
+		if t.FieldType == FieldTypeResolution {
+			height = false
+		}
+		// Spans may overlap: a sport or adult word's takes the "]" before it.
+		if lo, hi := min(t.End, m.End), max(t.Start, m.Start); t.FieldType == FieldTypeYear && lo <= hi && strings.Trim(input[lo:hi], "()[]-, ") == "" {
+			return true
+		}
+		if t.End > m.Start {
+			continue
+		}
+		switch t.FieldType {
+		case FieldTypeResolution, FieldTypeQuality, FieldTypeCodec, FieldTypeAudio:
+			return true
+		}
+	}
+	return height
 }
 
 func startsAt(re *regexp.Regexp, input string, start int) bool {

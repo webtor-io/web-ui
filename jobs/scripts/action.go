@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -425,6 +426,14 @@ func resourceLeafTitle(md *models.VideoMetadata, ref *models.VideoRef, r *ra.Res
 	return ""
 }
 
+// unnumberedFile reports whether the file's episode row has no episode number:
+// only the file's own name tells it from the other files of the pack.
+func unnumberedFile(eps []*models.Episode, path string) bool {
+	return slices.ContainsFunc(eps, func(e *models.Episode) bool {
+		return e.Episode == nil && e.Path != nil && *e.Path == path
+	})
+}
+
 // episodeTag is "S01E02" for an episode, "" for anything else. The compact
 // form on purpose: it is the same in every locale, and the title bar of a
 // phone-width player has room for little more.
@@ -720,6 +729,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	var enrichedMD *models.VideoMetadata
 	var enrichedCT models.ContentType
 	var titleRef *models.VideoRef
+	var unnumbered bool
 	if s.enricher != nil {
 		emdCtx, emdCancel := context.WithTimeout(ctx, 5*time.Second)
 		enrichedMD, enrichedCT, _ = s.enricher.GetEnrichedResourceForPath(emdCtx, resourceID, exportResponse.Source.PathStr)
@@ -731,10 +741,18 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 		// lock screen and in the share text (owner, 2026-09-20).
 		if enrichedMD != nil && enrichedCT == models.ContentTypeSeries {
 			titleRef, _ = s.enricher.ResolveVideoRef(emdCtx, resourceID, exportResponse.Source.PathStr)
+			if titleRef == nil {
+				eps, _ := s.enricher.SiblingEpisodes(emdCtx, resourceID, exportResponse.Source.PathStr)
+				unnumbered = unnumberedFile(eps, exportResponse.Source.PathStr)
+			}
 		}
 		emdCancel()
 	}
-	sc.Title = resourceLeafTitle(enrichedMD, titleRef, sc.Resource, sc.Item)
+	titleMD := enrichedMD
+	if unnumbered {
+		titleMD = nil
+	}
+	sc.Title = resourceLeafTitle(titleMD, titleRef, sc.Resource, sc.Item)
 
 	// Subtitle-ladder inputs. The feature flag and the embed widget are the
 	// master switch (subtitleOptsFor): with either in force the render must
