@@ -185,8 +185,9 @@ async function async(selector, params = {}, scope = null) {
         el.addEventListener(params.event, async function(e) {
             // A link opened in a new tab, downloaded, or already cancelled is
             // the browser's: not held, not stopped (lib/leftToBrowser.js).
-            // A form's submit is taken whatever the keys.
-            if (e.type === 'click' && leftToBrowser(e, this)) return;
+            // A form's submit is taken whatever the keys, unless cancelled:
+            // onsubmit="return confirm(...)" answered with "no".
+            if (e.type === 'click' ? leftToBrowser(e, this) : e.defaultPrevented) return;
             e.preventDefault();
             e.stopPropagation();
             // A job-start button that is already working swallows the second

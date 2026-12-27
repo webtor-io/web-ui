@@ -81,10 +81,8 @@ av(function () {
         else sel.delete(b.value);
         sync();
     });
-    // A click on the button, not the form's submit: lib/async.js takes the
-    // submit event and does not look at defaultPrevented, so a "no" there
-    // would still send the form. The event is sent here, after the "yes":
-    // a data-umami-event would count every press, the declined ones too.
+    // The event is sent here, after the "yes": a data-umami-event would count
+    // every press, the declined ones too.
     submit.addEventListener('click', (e) => {
         if (!sel.size || !confirm(root.dataset.bulkConfirm)) {
             e.preventDefault();
