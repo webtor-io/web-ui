@@ -107,6 +107,20 @@ test('a form turned away by a limiter keeps the page and says why; a GET is load
     untouched();
     assert.equal(navigations - before, 1, 'the server answers the document with the reason');
     assert.equal(said.length, 1, 'said once');
+    // Under an open dialog a toast is not seen: a line by the form, one
+    // however often it is pressed.
+    const form = document.getElementById('post');
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    form.before(dialog);
+    dialog.append(form);
+    for (let i = 0; i < 2; i++) {
+        form.requestSubmit();
+        await settle();
+    }
+    assert.deepEqual([...dialog.querySelectorAll('[role=alert]')].map((el) => el.textContent), ['Wait a minute.']);
+    assert.equal(said.length, 1, 'no toast under the dialog');
+    dialog.replaceWith(form);
     delete window.toast;
 });
 

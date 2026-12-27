@@ -27,6 +27,24 @@ function navigate(href) {
     window.location.assign(u.href);
 }
 
+// A toast, or a line under the form inside a modal dialog (Discover's load
+// cards): the dialog and its backdrop are painted over every toast.
+function sayRefused(form, text) {
+    if (!form?.closest?.('dialog[open]')) {
+        window.toast?.error(text, 6000);
+        return;
+    }
+    let line = form.nextElementSibling;
+    if (!line?.matches('[data-refused]')) {
+        line = document.createElement('p');
+        line.className = 'text-sm text-error mt-3';
+        line.setAttribute('role', 'alert');
+        line.setAttribute('data-refused', '');
+        form.after(line);
+    }
+    line.textContent = text;
+}
+
 async function asyncFetch(url, targetSelector, fetchParams, params, options) {
     let target;
     if (typeof targetSelector === 'string' || targetSelector instanceof String) {
@@ -123,7 +141,7 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
             navigate(url);
         } else {
             this?.querySelectorAll?.('input[type=file]').forEach((i) => { i.value = ''; });
-            window.toast?.error(JSON.parse(text).error, 6000);
+            sayRefused(this, JSON.parse(text).error);
         }
         return res;
     }
