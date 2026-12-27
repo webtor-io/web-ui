@@ -50,12 +50,27 @@ When no poster is available, the template renders a gradient fallback.
 - `handlers/index/handler.go` — fetches `ContinueWatching` for homepage
 - `handlers/resource/post.go` — has `ContinueWatching` field (nil) to prevent template error
 - `templates/partials/continue_watching.html` — ribbon template with horizontal scroll
-- `handlers/watch/handler.go` — REST endpoints for position tracking
+- `handlers/watch_history/handler.go` — endpoints for position tracking and removal
 
 ### Position Tracking Endpoints
 
 - `GET /watch/position?resource-id=X&path=Y` — fetch saved position: `200 {position, duration, watched}`, `200 {}` when nothing is saved (a 404 until 2026-12: a red line in every first watch's console), `204` without an account
 - `PUT /watch/position` — save position (JSON body: `resource_id`, `path`, `position`, `duration`)
+
+### Removing a card
+
+The cross on a card posts `resource_id` to `POST /watch/remove` (signed-in only)
+after a `confirm()`: the saved position goes with the card and there is no undo.
+
+- `DeleteWatchHistory` deletes **every row of the resource**, not the file on the
+  card: with one watched episode left, the second pass of `GetRecentlyWatched`
+  would offer the next one and the card would be back.
+- The marks by title (`movie_status`, `episode_status`, `series_status`) stay, so
+  the library still shows what was watched. Playing the resource again brings
+  the card back.
+- The form is beside the card's link, not in it. The answer is swapped into
+  `#continue-watching` (`templates/views/index.html`), which is on the page even
+  when the ribbon is empty, so removing the last card works.
 
 ## Player Resume Flow
 
