@@ -364,6 +364,15 @@ func TestLinksRequireSignIn_LinkAddOpens(t *testing.T) {
 	if w := do(r, http.MethodGet, "/"+linkHash+"?own="+tok, "", ru); w.Header().Get("Location") != "/ru/"+linkHash {
 		t.Errorf("ru: Location %q, want /ru/%s", w.Header().Get("Location"), linkHash)
 	}
+	// An address that url.URL writes anew as "//host/…" is not followed: the
+	// token leaves the URL on this site.
+	r.UseRawPath = true // as web.New sets it
+	if w := do(r, http.MethodGet, "/%2Fexample.org%2F"+linkHash+"%7C?own=x", "", nil); w.Header().Get("Location") != "/%2Fexample.org%2F"+linkHash+"%7C" {
+		t.Errorf("encoded path: Location %q", w.Header().Get("Location"))
+	}
+	if w := do(r, http.MethodGet, "/%2Fexample.org%2F"+linkHash+"|?own=x", "", nil); w.Header().Get("Location") != "/" {
+		t.Errorf("rewritten path: Location %q, want /", w.Header().Get("Location"))
+	}
 }
 
 // Signed in by the time the link's page opens: the page opens anyway, and

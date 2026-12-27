@@ -141,11 +141,14 @@ func RedirectWithError(c *gin.Context, serr error) {
 // redirect that follows its action; "" when the form came without a script.
 // The page's address is anyone's to write in a link: at webtor.io//host/x its
 // path is "//host/x", and a redirect there sends the script to that host, whose
-// answer it puts into the page. Such an address becomes the home page.
+// answer it puts into the page. Such an address becomes the home page. It is
+// checked as it came and as the redirects write it anew: url.URL turns
+// "/%2Fhost/a|b" into "//host/a%7Cb".
 func ReturnURL(c *gin.Context) string {
-	u := c.GetHeader("X-Return-Url")
-	if u == "" || auth.IsSafeReturnPath(u) {
-		return u
+	ret := c.GetHeader("X-Return-Url")
+	u, err := url.Parse(ret)
+	if ret == "" || auth.IsSafeReturnPath(ret) && (err != nil || auth.IsSafeReturnPath(u.String())) {
+		return ret
 	}
 	return i18n.LangPath(i18n.GetLang(c), "/")
 }

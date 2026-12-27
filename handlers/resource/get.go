@@ -697,6 +697,9 @@ func (s *Handler) get(c *gin.Context) {
 		}
 		q.Del(session.OwnAddParam)
 		loc := i18n.LangPath(i18n.GetLang(c), c.Request.URL.EscapedPath())
+		if !auth.IsSafeReturnPath(loc) { // see web.ReturnURL
+			loc = i18n.LangPath(i18n.GetLang(c), "/")
+		}
 		if len(q) > 0 {
 			loc += "?" + q.Encode()
 		}

@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/webtor-io/web-ui/services/i18n"
 )
 
 // The redirect after a form follows the address of the page the form was on,
@@ -32,6 +34,9 @@ func TestReturnURLStaysOnThisSite(t *testing.T) {
 			`/\example.org/x`:       "/",
 			"https://example.org/x": "/",
 			"example.org":           "/",
+			// Written anew by url.URL, its path starts with "//".
+			"/%2Fexample.org/a|b": "/",
+			"/lib/a|b":            "/lib/a|b",
 		} {
 			req := httptest.NewRequest(http.MethodPost, "/lib/add", nil)
 			req.Header.Set("X-Return-Url", ret)
@@ -45,5 +50,16 @@ func TestReturnURLStaysOnThisSite(t *testing.T) {
 				t.Errorf("%s, %q: went to %s, want %s", name, ret, to, path)
 			}
 		}
+	}
+	r := gin.New()
+	r.Use(i18n.GinMiddleware(i18n.New(os.DirFS("../../locales"))))
+	r.GET("/", func(c *gin.Context) { c.String(http.StatusOK, ReturnURL(c)) })
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set(i18n.LangHeader, "ru")
+	req.Header.Set("X-Return-Url", "//example.org/x")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if got := w.Body.String(); got != "/ru/" {
+		t.Errorf("ru: %q, want the Russian home page", got)
 	}
 }
