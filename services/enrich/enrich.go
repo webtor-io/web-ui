@@ -121,6 +121,13 @@ type ReviewsProvider interface {
 	Reviews(ctx context.Context, videoID string) ([]Review, error)
 }
 
+// OtherTitlesProvider is an optional capability of a MetadataMapper: the
+// titles an entry has in other countries, none for an id it does not know.
+// Today only TMDB.
+type OtherTitlesProvider interface {
+	OtherTitles(ctx context.Context, videoID string, ct models.ContentType) ([]string, error)
+}
+
 // Credits is the people line under a title: directors, creators (series)
 // and the top-billed cast. Names are in the requested language where the
 // upstream API has them in it, its English ones otherwise, person by person.

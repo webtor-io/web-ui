@@ -43,8 +43,9 @@ link(row, entry)                      every row mapMetadata found an entry for
 
 judgeLinks                            once all rows are mapped, 8 calls at a time
   → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
+                         ── wrong / unsure, the entry's year in the file name ─→ asked once more with the entry's other titles, after all the first answers
                          ── wrong / unsure ─→ verdict stored, no link
-                         ── call failed ─→ link written, no verdict (a stored one decides)
+                         ── call failed ─→ link written, no verdict (a stored one decides); the second one's ─→ no link
   → Enrich returns when all, analysePack too, are settled or after 3 s, the rest goes on in the background
 
 analysePack                           a public pack of films, 30% of its files with film signs, some row still without a link
@@ -52,7 +53,7 @@ analysePack                           a public pack of films, 30% of its files w
   → AIResolver.AnalysePack(file list) ── answer ─→ stored
                                       ── call failed ─→ nothing stored, nothing linked (a stored one is used)
   → each such row in a film of the answer: name in the files, original title, title through the same mappers
-        → hit ─→ link, as every weak match: a stored verdict or the judge, within the same 64 calls
+        → hit ─→ link, as every weak match: a stored verdict or the judge, within the same 64 links
         → miss, or the entry refused ─→ the next title
 
 probeLinks                            web server only, once both are done: files of the weak links written
@@ -193,15 +194,30 @@ A found entry can still be another work: a film that shares the folder's title, 
 | `right` | written | yes |
 | `wrong`, `unsure` | none: the row stays without metadata | yes |
 | no answer (timeout, provider error, spent credit, a word that is none of the three) | written, as without a judge | no: the next enrichment asks again |
+| refused, then no answer to the second look | none, as refused | no: the next enrichment asks again |
 | no answer under `--force`, with a verdict stored earlier | what that verdict says | the earlier one stays |
 
-There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the call count at one per row. Only a film of a pack has more chances, up to three titles and a call for each entry they find: [A pack as a whole](#a-pack-as-a-whole). Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
+**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused although the file's own name has the entry's year is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. Without such titles the first one is. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
+
+The titles are not given at once, and not without the year. Two samples, `claude-haiku-5-5`: 449 labelled links of all kinds (364 right, 73 wrong), of which the first call keeps 344 right and writes 10 wrong; and 135 links prod's judge had refused on 23–27 December with the entry's year, give or take one, in the path (57 right, 69 wrong, 9 unclear, labelled before the run), of which the first call now writes 5.
+
+| | 449 links: right, wrong written | 135 refused: right, wrong, unclear written |
+|---|---|---|
+| no other titles | 344, 10 | 5, 0, 0 |
+| other titles in the first call | 346 (8 more, 6 others lost), 9 | 33, 9, 5 |
+| a second look, the year in the path, give or take one | 351, 10 | 35, 9, 5 |
+| a second look, the same year in the path | 350, 10 | 34, 6, 5 |
+| **a second look, the same year in the file name** | **350, 10** | **32, 4, 5** |
+
+So of what the second look brings back about one in eight is wrong, more than among the judge's other links: the rule was chosen for the fewest wrong ones, on these same samples. On the fresh links a year apart was another work three times of four; a year in the folder alone lets in the extras of its film.
+
+There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the calls at one or two per row. Only a film of a pack has more chances, up to three titles and those calls for each entry they find: [A pack as a whole](#a-pack-as-a-whole). Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, TMDB's other titles, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
 
 **When.** The calls of one resource run 8 at a time after all its rows are mapped. `Enrich` waits for them at most 3 s and returns with the resource `Done`; the rest goes on in the background and writes each link as its answer comes, a series' episodes after it. The calls have 5 minutes in all (each round of the pack analysis has its own 5); one cut off by that is a failed call. A pod that stops in between loses the open answers, and those rows stay without a link until the next enrichment. An answer for a row a newer enrichment has replaced, or for a purged resource, changes nothing: a link is written to the row as it was read, by its id and `created_at`, and a verdict needs the `media_info` row. A newer row of the same file has the same id: the Stremio addon knows a title without metadata by it (`docs/stremio.md`, "The trial title"). `enrich run` waits for the background (`Enricher.Wait`) before it exits.
 
 A picture asked for before a late link is written (the thumbnail, or the brand banner on the share card) stays in the poster service's memory for 5 minutes under a key without the match. A pod that served it in that time also serves it under the new `?v=<match>` URL, and browsers and the edge then keep it there for a day. Accepted: it takes a judge slower than 3 s and both requests on one pod within those minutes, and the picture is the resource's own frame or the banner.
 
-**Bound.** At most 64 calls per enrichment, those about the pack analysis' finds included. Rows beyond that get no link and a Warn says how many (one a round, when the pack analysis goes on); the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about 64 again, and beyond them the stored verdicts decide.
+**Bound.** At most 64 links per enrichment, those about the pack analysis' finds included, with a second look or not. Rows beyond that get no link and a Warn says how many (one a round, when the pack analysis goes on); the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about 64 again, and beyond them the stored verdicts decide.
 
 **Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it: the AI model, or `duration` for [the length check](#the-length-check). A judge's stored verdict is used without a call; `--force` asks again and falls back to it. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
 
@@ -217,7 +233,7 @@ In a pack of films the folder has the collection's name and the files a number, 
 
 **What is sent.** The files' paths, numbered from 1 and grouped by folder: the first 300, fewer when the list reaches 60,000 bytes, with line breaks in names turned into spaces. The call has its own limits, 16,000 tokens and 2 minutes, instead of the resolver's. An answer cut off by the token limit is a failed call; a field of an unexpected type costs that field alone.
 
-**What is used.** Of the works the model reports, the films. A row whose file is in one is searched by the name as the files write it, the original title and the title, in that order, with the year when it comes from the name or from certain knowledge. They are AI candidates (`runCandidates`), under the same precision rules, and what they find is a weak match: a stored verdict or the judge decides, then [the length check](#the-length-check). The titles are searched one a round, and the judge answers between the rounds: a film that has its link is done, one whose entry was refused goes on to its next title. The judge is not asked twice about an entry in one enrichment. Series and skipped files get nothing: on series the same scheme was wrong 19 times, so they are not covered. The model's own doubt (`sure`) is stored and not used.
+**What is used.** Of the works the model reports, the films. A row whose file is in one is searched by the name as the files write it, the original title and the title, in that order, with the year when it comes from the name or from certain knowledge. They are AI candidates (`runCandidates`), under the same precision rules, and what they find is a weak match: a stored verdict or the judge decides, then [the length check](#the-length-check). The titles are searched one a round, and the judge answers between the rounds: a film that has its link is done, one whose entry was refused goes on to its next title. The judge is not asked about an entry again in a later round of one enrichment. Series and skipped files get nothing: on series the same scheme was wrong 19 times, so they are not covered. The model's own doubt (`sure`) is stored and not used.
 
 **Storage.** `ai_enrich.pack` (migration 86), one row per resource: `works`, films and series both, with their files by path, and `model`. No works is an answer too. A stored answer is used without a call, so the daily refresh has the same links at once; `--force` asks again and falls back to it. A failed call stores and links nothing, and the next enrichment asks again. The row goes with `media_info`, as the verdicts do.
 

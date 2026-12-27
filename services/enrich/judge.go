@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -27,12 +30,18 @@ import (
 const (
 	// maxJudgeCalls bounds the calls of one enrichment, all rounds of them,
 	// judgeWorkers at a time: at the default 30 s timeout the worst resource
-	// takes 4 minutes, inside judgeDeadline.
+	// takes 4 minutes, inside judgeDeadline. The second looks (judgeAgain) are
+	// not counted, they take what is left of that.
 	maxJudgeCalls = 64
 	judgeWorkers  = 8
 
-	judgeMaxPlotLen = 200 // characters
+	judgeMaxPlotLen     = 200 // characters
+	judgeMaxOtherTitles = 30
+	otherTitlesTimeout  = 5 * time.Second // the mapper's client has none
 )
+
+// digitsRe takes a frame size whole: "1920x1080" has no year.
+var digitsRe = regexp.MustCompile(`[0-9]+(?:[xX×][0-9]+)?`)
 
 // judgeWait is how long Enrich waits for the judge and the pack analysis
 // before it leaves them to the background, judgeDeadline how long the calls
@@ -165,23 +174,57 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 	// Not the caller's context: a web run's ends with its job.
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
-	var g errgroup.Group
-	g.SetLimit(judgeWorkers)
-	for _, l := range found {
-		g.Go(func() error { return s.judgeLink(ctx, db, run, l) })
+	// The second looks come after all the first ones: a link judgeDeadline
+	// leaves without an answer is written, one without a second look is not.
+	var mu sync.Mutex
+	type refused struct {
+		foundLink
+		first aem.Verdict
+	}
+	var again []refused
+	err := eachLink(found, func(l foundLink) error {
+		v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, nil)
+		if err == nil && v != aem.VerdictRight && namesYear(l.key().Path, l.md.Year) {
+			mu.Lock()
+			defer mu.Unlock()
+			again = append(again, refused{l, v})
+			return nil
+		}
+		return s.settle(ctx, db, run, l, v, err)
+	})
+	if err2 := eachLink(again, func(l refused) error {
+		v, err := s.judgeAgain(ctx, l.foundLink, l.first)
+		if _, stored := run.verdicts()[l.key()]; err != nil && !stored {
+			return err // refused once, it is not written
+		}
+		return s.settle(ctx, db, run, l.foundLink, v, err)
+	}); err == nil {
+		err = err2
 	}
 	// The first error stands for all: a provider or a database that is
 	// down fails every link the same way.
-	if err := g.Wait(); err != nil {
+	if err != nil {
 		log.WithError(err).WithField("hash", hash).Warn("ai_enrich: judging failed for some links")
 	}
 }
 
-// judgeLink judges one link. A failed call stores no verdict, so a link
-// without an earlier one is asked about again by the next enrichment.
-func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink) error {
-	defer logPanic("ai_enrich: judge")
-	v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md)
+// eachLink runs judge for the links, judgeWorkers at a time.
+func eachLink[L any](links []L, judge func(L) error) error {
+	var g errgroup.Group
+	g.SetLimit(judgeWorkers)
+	for _, l := range links {
+		g.Go(func() error {
+			defer logPanic("ai_enrich: judge")
+			return judge(l)
+		})
+	}
+	return g.Wait()
+}
+
+// settle does what the judge's answer v says, or err, a failed call's. That
+// stores no verdict, so a link without an earlier one is asked about again by
+// the next enrichment.
+func (s *Enricher) settle(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink, v aem.Verdict, err error) error {
 	// judgeDeadline is the calls': a link whose call it cut off is written.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
@@ -201,6 +244,35 @@ func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l
 	return errors.Wrap(serr, "failed to store a verdict")
 }
 
+// judgeAgain asks about a refused link once more, now with the titles the
+// entry has in other countries: the file may have one of those. Without such
+// titles the first answer stands.
+func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) (aem.Verdict, error) {
+	for _, m := range s.mappers {
+		p, ok := m.(OtherTitlesProvider)
+		if !ok {
+			continue
+		}
+		tctx, cancel := context.WithTimeout(ctx, otherTitlesTimeout)
+		titles, err := p.OtherTitles(tctx, l.md.VideoID, l.ct)
+		cancel()
+		if err != nil {
+			return 0, errors.Wrap(err, "other titles")
+		}
+		if len(titles) > 0 {
+			return s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, titles)
+		}
+	}
+	return first, nil
+}
+
+// namesYear tells whether the file's own name has the year: its folder's says
+// nothing of an extra or of a film in a collection, and a year apart is often
+// the next part of a franchise.
+func namesYear(file string, year *int16) bool {
+	return year != nil && slices.Contains(digitsRe.FindAllString(path.Base(file), -1), yearKey(year))
+}
+
 // logPanic is deferred by the background work: no gin above it, a panic
 // there would take the process down.
 func logPanic(what string) {
@@ -214,8 +286,9 @@ func logPanic(what string) {
 func (s *Enricher) Wait() { s.background.Wait() }
 
 // JudgeLink asks whether md is the film in the file, or the series the
-// episode belongs to.
-func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata) (aem.Verdict, error) {
+// episode belongs to. otherTitles are the entry's in other countries, if
+// they are to be told.
+func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata, otherTitles []string) (aem.Verdict, error) {
 	kind := "film"
 	if ct == models.ContentTypeSeries {
 		kind = "series"
@@ -235,8 +308,12 @@ func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.C
 	if plot == "" {
 		plot = "none"
 	}
+	others := ""
+	if len(otherTitles) > 0 {
+		others = "Other titles: " + strings.Join(otherTitles[:min(len(otherTitles), judgeMaxOtherTitles)], "; ") + "\n"
+	}
 	raw, err := r.call(ctx, judgeSystemPrompt,
-		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\nPlot: %s", lineBreaks.Replace(filePath), kind, title, year, plot),
+		fmt.Sprintf("File: %s\nEntry: %s %s (%s)\n%sPlot: %s", lineBreaks.Replace(filePath), kind, title, year, others, plot),
 		ac.Tool{
 			Name:        "report",
 			Description: "Report the verdict.",
