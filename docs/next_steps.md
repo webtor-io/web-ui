@@ -135,8 +135,11 @@ whether to show it is decided at the click (`watchButton` in `lib/nextStep.js`),
 since picking another file redraws the file card and not this one. It is shown
 when all of this holds, and the main step otherwise:
 
-- the link is of the page's file, a video: not of an archive, nor of a list's
-  row;
+- the page's file is a video, and the link is of it or of an archive that has it:
+  the archive of a folder the file is in, or of ticked entries with the file or
+  its folder among them (`archived`: the file card's `data-file-path` against the
+  listing's `data-dir` and its ticked `paths`). The listing may stand on another
+  folder than the file's;
 - nobody has pressed Watch for it: the file card's log is empty. A player that
   is there needs no offer, and after a refusal the same offer would be refused
   again;

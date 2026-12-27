@@ -2,8 +2,9 @@
 {{ with .Data }}
 {{- $end := .EndKind }}
 {{- /* group/card: the stream button reads its player's state from here
-     (partials/button.html, lib/streamToggle.js). */}}
-<div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3"{{ with $end }} data-end-kind="{{ . }}"{{ end }}>
+     (partials/button.html, lib/streamToggle.js). data-file-path: whether an
+     archive of the listing has this file (lib/nextStep.js). */}}
+<div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3" data-file-path="{{ .Item.PathStr }}"{{ with $end }} data-end-kind="{{ . }}"{{ end }}>
     {{- /* A clip's one file is the clip: the page's title (its h1), not the
          name the platform made of the post's caption, cut mid-word with an
          ellipsis on the extension (audit m8, 2026-12-11). */}}
