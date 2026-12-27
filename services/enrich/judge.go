@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"regexp"
 	"runtime/debug"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -265,12 +265,11 @@ func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdic
 	return first, nil
 }
 
-// namesYear tells whether the path has the year, give or take one.
-func namesYear(path string, year *int16) bool {
-	return year != nil && slices.ContainsFunc(digitsRe.FindAllString(path, -1), func(s string) bool {
-		n, err := strconv.Atoi(s)
-		return err == nil && n >= int(*year)-1 && n <= int(*year)+1
-	})
+// namesYear tells whether the file's own name has the year: its folder's says
+// nothing of an extra or of a film in a collection, and a year apart is often
+// the next part of a franchise.
+func namesYear(file string, year *int16) bool {
+	return year != nil && slices.Contains(digitsRe.FindAllString(path.Base(file), -1), yearKey(year))
 }
 
 // logPanic is deferred by the background work: no gin above it, a panic

@@ -43,7 +43,7 @@ link(row, entry)                      every row mapMetadata found an entry for
 
 judgeLinks                            once all rows are mapped, 8 calls at a time
   → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
-                         ── wrong / unsure, the entry's year in the path ─→ asked once more with the entry's other titles, after all the first answers
+                         ── wrong / unsure, the entry's year in the file name ─→ asked once more with the entry's other titles, after all the first answers
                          ── wrong / unsure ─→ verdict stored, no link
                          ── call failed ─→ link written, no verdict (a stored one decides)
   → Enrich returns when all, analysePack too, are settled or after 3 s, the rest goes on in the background
@@ -197,16 +197,19 @@ A found entry can still be another work: a film that shares the folder's title, 
 | refused, then no answer to the second look | none, as refused | no: the next enrichment asks again |
 | no answer under `--force`, with a verdict stored earlier | what that verdict says | the earlier one stays |
 
-**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused with the entry's year in the path, give or take one, is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. Without such titles the first one is. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
+**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused although the file's own name has the entry's year is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. Without such titles the first one is. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
 
-The titles are not given at once, and not without the year. On 449 labelled links (364 right, 73 wrong), `claude-haiku-5-5`:
+The titles are not given at once, and not without the year. Two samples, `claude-haiku-5-5`: 449 labelled links of all kinds (364 right, 73 wrong), of which the first call keeps 344 right and writes 10 wrong; and 135 links prod's judge had refused on 23–27 December with the entry's year in the path (57 right, 69 wrong, 9 unclear, labelled before the run), of which the first call now writes 5.
 
-| | right links kept | wrong links written |
+| | 449 links: right, wrong written | 135 refused: right, wrong, unclear written |
 |---|---|---|
-| no other titles | 344 | 10 |
-| other titles in the first call | 346: 8 more, 6 others lost | 9 |
-| a second look, whatever the year | 352 | 12 |
-| a second look, the year in the path | 351 | 10 |
+| no other titles | 344, 10 | 5, 0, 0 |
+| other titles in the first call | 346 (8 more, 6 others lost), 9 | 33, 9, 5 |
+| a second look, the year in the path, give or take one | 351, 10 | 35, 9, 5 |
+| a second look, the same year in the path | 350, 10 | 34, 6, 5 |
+| **a second look, the same year in the file name** | **350, 10** | **32, 4, 5** |
+
+So of what the second look brings back about one in eight is wrong, more than among the judge's other links: the rule was chosen for the fewest wrong ones, on these same samples. A year apart was the next film of a franchise three times of four; a year in the folder alone lets in the extras of its film.
 
 There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the calls at one or two per row. Only a film of a pack has more chances, up to three titles and those calls for each entry they find: [A pack as a whole](#a-pack-as-a-whole). Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
 

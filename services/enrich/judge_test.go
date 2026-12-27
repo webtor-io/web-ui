@@ -388,7 +388,7 @@ func TestEnrichJudgeOtherTitlesForce(t *testing.T) {
 	}
 }
 
-// A refused entry of the year in the file's path is judged once more with its
+// A refused entry of the year in the file's name is judged once more with its
 // other titles, and that answer counts. Everything else has one answer.
 func TestEnrichJudgeOtherTitles(t *testing.T) {
 	titles, down := []string{"Quiet Ferry", "Still Boat"}, errors.New("down")
@@ -413,18 +413,18 @@ func TestEnrichJudgeOtherTitles(t *testing.T) {
 	}{
 		{"wrong, then right", 2001, second("wrong", "right", nil), titles, nil, true, 2, 1, 1},
 		{"unsure, then right", 2001, second("unsure", "right", nil), titles, nil, true, 2, 1, 1},
-		{"a year apart", 2000, second("wrong", "right", nil), titles, nil, true, 2, 1, 1},
+		{"a year apart", 2000, second("wrong", "right", nil), titles, nil, false, 1, 2, 0},
 		{"wrong twice", 2001, second("wrong", "wrong", nil), titles, nil, false, 2, 2, 1},
 		{"wrong, then no answer", 2001, second("wrong", "", down), titles, nil, false, 2, 0, 1},
 		{"right", 2001, second("right", "wrong", nil), titles, nil, true, 1, 1, 0},
-		{"no year in the path", 0, second("wrong", "right", nil), titles, nil, false, 1, 2, 0},
+		{"the year is the folder's", 0, second("wrong", "right", nil), titles, nil, false, 1, 2, 0},
 		{"no other titles", 2001, second("wrong", "right", nil), nil, nil, false, 1, 2, 1},
 		{"titles not to be had", 2001, second("wrong", "right", nil), nil, down, false, 1, 0, 1},
 	}
 	id := func(i int) string { return fmt.Sprintf("%040d", i) }
 	path := func(i int) string {
 		if cases[i].year == 0 {
-			return "/Quiet Ferry WEB-DL.mkv"
+			return "/Quiet Ferry 2001/Quiet Ferry WEB-DL.mkv"
 		}
 		return judgedMovie
 	}
@@ -459,8 +459,8 @@ func TestEnrichJudgeOtherTitles(t *testing.T) {
 
 func TestNamesYear(t *testing.T) {
 	for path, want := range map[string]bool{
-		"/Quiet Ferry (2005)/a.mkv": true, "/Quiet_Ferry_2004_.mkv": true, "/Saltmarrow Tide 2002-2006/a.avi": true,
-		"/Quiet Ferry 2003.mkv": false, "/Quiet Ferry 20051.mkv": false, "/99999999999999999999.mkv": false, "/Quiet Ferry.mkv": false,
+		"/Quiet Ferry (2005).mkv": true, "/a/Quiet_Ferry_2005_.mkv": true, "/Saltmarrow Tide 2005-2007.avi": true,
+		"/Quiet Ferry (2005)/a.mkv": false, "/Quiet Ferry 2004.mkv": false, "/Quiet Ferry 20051.mkv": false, "/Quiet Ferry.mkv": false,
 	} {
 		y := int16(2005)
 		if got := namesYear(path, &y); got != want {
