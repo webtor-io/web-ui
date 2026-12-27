@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
@@ -30,6 +31,8 @@ func configureRecommendations(f []cli.Flag) []cli.Flag {
 func makeEnricher(c *cli.Context, cl *http.Client, pg *cs.PG, sapi *api.Api, aiCl ac.Client) *enr.Enricher {
 	var mdMappers []enr.MetadataMapper
 	var epMappers []enr.EpisodeMapper
+
+	cl = &http.Client{Transport: &outageGuard{next: cl.Transport}, Timeout: 20 * time.Second}
 
 	// Setting TMDB API (first priority)
 	tmdbApi := tmdb.New(c, cl)

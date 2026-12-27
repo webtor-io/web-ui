@@ -747,6 +747,11 @@ func TestEnrichUnnumberedSeries(t *testing.T) {
 			t.Errorf("%v: media type %v, %v; want %v", c.files, mt, err, c.mt)
 		}
 	}
+	// Written second: the verdict's file must not depend on the row order.
+	var judged string
+	if _, err := e.pg.Get().QueryOne(pg.Scan(&judged), `SELECT path FROM ai_enrich.verdict WHERE resource_id = ?`, id(1)); err != nil || judged != cases[1].files[1] {
+		t.Errorf("judged by %q, %v; want the first file by name", judged, err)
+	}
 }
 
 // A film the pack analysis found is a weak link: the file's length has the

@@ -708,6 +708,7 @@ func TestParseItem_RootExtendsFileTitle(t *testing.T) {
 		// So does one before a "[Cap.201]", which has a season.
 		{"/Saltmarrow - Temporada 2 [HDTV]/Low Lantern [HDTV][Cap.201].avi", "Saltmarrow"},
 		{"/Saltmarrow - Temporada 2 [HDTV]/La tempestad [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Saltmarrow - Temporada 2 [HDTV]/Low_Lantern_[HDTV][Cap_201].avi", "Saltmarrow"},
 		{"/Old Downloads/Saltmarrow - Temporada 2 [HDTV][Cap.201].avi", "Saltmarrow"},
 		{"/Old Downloads/Saltmarrow - Temp.2 [HDTV][Cap.201].avi", "Saltmarrow"},
 		{"/Old Downloads/Saltmarrow 2x01 [HDTV][Cap.201].avi", "Saltmarrow"},
