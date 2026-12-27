@@ -735,7 +735,7 @@ func serve(c *cli.Context) error {
 	// Setting Stremio (offers: a free viewer's click on a stream only Webtor
 	// can serve plays the paywall clip when a plan with a trial is on sale;
 	// rewards: unless it is of a title the account tries)
-	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers, rewards, i18nSvc)
+	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers, rewards, i18nSvc, redis.Get())
 	if err != nil {
 		return err
 	}

@@ -235,6 +235,27 @@ test('no seeders: the trial copy\'s form, with the window on the page and withou
     }
 });
 
+// The profile's forms that replace a token ask first, in their own onsubmit.
+// Until 2026-12-27 a "no" was not heard: the form was sent, and the address
+// the viewer had installed stopped working.
+test('a form whose own onsubmit says no is not sent', async (t) => {
+    for (const name of ['api', 's3', 'stremio', 'webdav']) {
+        const src = readFileSync(new URL(`../../../../templates/partials/profile/${name}.html`, import.meta.url), 'utf8');
+        const form = src.match(/<form [^>]*?onsubmit="return confirm\({{.*?}}\)"/s)[0]
+            .replace(/{{ langPath \S+ "(.*?)" }}/, '$1').replace(/confirm\({{.*?}}\)/s, 'window.answer');
+        for (const [answer, asked] of [[false, 0], [true, 1]]) {
+            await t.test(`${name}: ${answer ? 'yes' : 'no'}`, async () => {
+                const p = await page(MAIN(`${form}><button type="submit">Regenerate</button></form>`), { runScripts: 'dangerously' });
+                p.w.answer = answer;
+                p.doc.querySelector('main form button').click();
+                await settle();
+                assert.equal(p.asked.length, asked, 'requests');
+                assert.equal(p.nav.count, 0, 'no document load');
+            });
+        }
+    }
+});
+
 // A click the browser carries out itself -- a new tab or window (Cmd, Ctrl,
 // Shift, the middle button), a download (Alt, the attribute), another frame
 // (target), one a listener before already cancelled -- is not taken: nothing

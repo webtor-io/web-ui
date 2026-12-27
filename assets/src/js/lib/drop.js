@@ -223,8 +223,7 @@ const HOLD = '#pledge-button button[type="submit"], #pledge-modal form[action$="
 // holdVaultButton keeps "Save to Vault" from sealing an upload that is still
 // being written, in this tab or in another one of this browser: a pledge
 // closes the upload for writing. Once per window, on the document, so the
-// re-rendered pledge button stays covered. A click is cancelled rather than
-// the submit: the async form handler does not look at defaultPrevented.
+// re-rendered pledge button stays covered.
 export function holdVaultButton(doc = document) {
     if (window.__uploadVaultGuard) return;
     window.__uploadVaultGuard = true;

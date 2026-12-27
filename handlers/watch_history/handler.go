@@ -1,14 +1,19 @@
 package watch_history
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/pkg/errors"
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/user_video_status"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 type Handler struct {
@@ -36,6 +41,32 @@ func RegisterHandler(r *gin.Engine, pg *cs.PG, videoStatus *user_video_status.Se
 	h := &Handler{pg: pg, videoStatus: videoStatus}
 	r.PUT("/watch/position", h.updatePosition)
 	r.GET("/watch/position", h.getPosition)
+	r.POST("/watch/remove", auth.HasAuth, h.remove)
+}
+
+// remove takes a card off Continue watching (partials/continue_watching.html).
+func (h *Handler) remove(c *gin.Context) {
+	// A browser without JS sends no X-Return-Url; the ribbon is on the home page.
+	if c.GetHeader("X-Return-Url") == "" {
+		c.Request.Header.Set("X-Return-Url", i18n.LangPath(i18n.GetLang(c), "/"))
+	}
+	err := h.removeResource(c.Request.Context(), auth.GetUserFromContext(c).ID, c.PostForm("resource_id"))
+	if err != nil {
+		web.RedirectWithError(c, errors.Wrap(err, "failed to remove from continue watching"))
+		return
+	}
+	web.RedirectWithSuccessAndMessage(c, "toast.removedFromContinueWatching")
+}
+
+func (h *Handler) removeResource(ctx context.Context, userID uuid.UUID, resourceID string) error {
+	if resourceID == "" {
+		return errors.New("no resource id")
+	}
+	db := h.pg.Get()
+	if db == nil {
+		return errors.New("no db")
+	}
+	return models.DeleteWatchHistory(ctx, db, userID, resourceID)
 }
 
 func (h *Handler) updatePosition(c *gin.Context) {
