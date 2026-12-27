@@ -1327,7 +1327,8 @@ body:has(form[data-busy="true"][action*="/stream-"]:not([data-keep-hint])) .tx[d
   opacity: 0;
   transition: background-color 0.15s, color 0.15s, opacity 0.15s;
 }
-.group:hover .w-card-badge-ghost {
+.group:hover .w-card-badge-ghost,
+.w-card-badge-ghost:focus-visible {
   opacity: 1;
 }
 .w-card-badge-ghost:hover {

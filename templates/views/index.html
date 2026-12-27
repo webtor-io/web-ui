@@ -335,7 +335,10 @@
          every magnet/search/upload submit. Same reason as "Job" and "Args"
          above. */}}
     {{ if has . "Onboarding" }}{{ template "onboarding_checklist" (withContext $ .Onboarding) }}{{ end }}
-    {{ template "continue_watching" (withContext $ .ContinueWatching) }}
+    {{/* The element stays when the last card is removed: the answer is swapped into it. */}}
+    <div id="continue-watching" class="contents" data-async-layout="{{`{{ with .Data }}{{ template "continue_watching" (withContext $ .ContinueWatching) }}{{ end }}`}}">
+        {{ template "continue_watching" (withContext $ .ContinueWatching) }}
+    </div>
     {{ template "discover" (withContext $ .Tool) }}
 
     <div class="mt-6 w-full max-w-[680px]">
