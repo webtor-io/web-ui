@@ -1,5 +1,7 @@
 import { init as initI18n, t, tf } from '../../lib/auth/i18n';
 import { describeAuthError, failureKey } from '../../lib/auth/errors';
+import { moveEntry } from '../../lib/historySeed';
+import { langPath } from '../../lib/i18n';
 
 export async function processAuth(el, name, descriptionKey, action) {
     await initI18n();
@@ -12,10 +14,18 @@ export async function processAuth(el, name, descriptionKey, action) {
         const res = await supertokens[action](window._CSRF);
         if (!res || res.status === 'OK') {
             e.done(t(`auth.progress.${name}Successful`));
+            // Before the address changes: the navbar asks for itself at it.
             window.dispatchEvent(new CustomEvent('auth'));
+            // A sign-in page's address holds a code that works once. Left in
+            // the history, Back ran the page again: the code was refused, and
+            // a signed-in viewer read that the sign-in had failed. So the page
+            // they go on to takes its entry, and home does if they stay here.
             const r = el.querySelector('a#return-url');
             if (r) {
+                if (moveEntry(r.href, true)) r.setAttribute('data-async-push-state', 'false');
                 r.click();
+            } else if (name !== 'logout') {
+                moveEntry(langPath('/'), false);
             }
         } else {
             e.error(t(failureKey(name, res.status)));

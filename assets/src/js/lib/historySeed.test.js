@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { seedInitialEntry, dropOwnToken } from './historySeed.js';
+import { seedInitialEntry, dropOwnToken, moveEntry } from './historySeed.js';
 
 function page(html, url = 'https://webtor.io/ru/?x=1#action=stream') {
     const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url });
@@ -56,4 +56,41 @@ test('an address without the token is left alone', () => {
     assert.equal(dropOwnToken(w), false);
     assert.equal(w.location.href, 'https://webtor.io/ru/0123456789abcdef0123456789abcdef01234567?own2=x#a');
     assert.deepEqual(w.history.state, { mine: true });
+});
+
+test('a moved entry opens the new address on Back and on a reload', () => {
+    const w = page('<main data-async-layout="x"></main>', 'https://webtor.io/auth/callback/google?code=once&state=s');
+    seedInitialEntry(w, w.document);
+    assert.equal(moveEntry('/ru/lib/?sort=name#top', true, w), true);
+    assert.equal(w.location.href, 'https://webtor.io/ru/lib/?sort=name#top');
+    assert.equal(w.history.state.url, '/ru/lib/?sort=name#top', 'Back re-fetches the new address');
+    assert.equal(w.history.state.layout, 'x', 'the rest of the entry as it was');
+    assert.equal(w.history.length, 1, 'replaced, not pushed');
+});
+
+test('an entry nobody described yet stays so, for seedInitialEntry', () => {
+    const w = page('<main data-async-layout="x"></main>', 'https://webtor.io/auth/verify?preAuthSessionId=p#code');
+    assert.equal(moveEntry('/', false, w), true);
+    assert.equal(w.history.state, null);
+    assert.equal(seedInitialEntry(w, w.document), true);
+    assert.equal(w.history.state.url, '/');
+});
+
+test('only a visit goes through the hook on replaceState that counts pages', () => {
+    const w = page('<main data-async-layout="x"></main>');
+    const seen = [];
+    const orig = w.history.replaceState;
+    w.history.replaceState = (...args) => { seen.push(args[2]); return orig.apply(w.history, args); };
+    moveEntry('/', false, w);
+    assert.deepEqual(seen, []);
+    assert.equal(w.location.pathname, '/');
+    moveEntry('/lib/', true, w);
+    assert.deepEqual(seen, ['https://webtor.io/lib/']);
+});
+
+test('an address of another site is refused and the entry stays', () => {
+    const w = page('<main data-async-layout="x"></main>');
+    const before = w.location.href;
+    assert.equal(moveEntry('https://example.org/', true, w), false);
+    assert.equal(w.location.href, before);
 });

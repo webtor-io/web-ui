@@ -66,3 +66,22 @@ export function dropOwnToken(win = window) {
         return false; // sandboxed iframe: history is not ours to write
     }
 }
+
+// moveEntry gives the entry the tab stands on another address: what Back and
+// a reload open from then on. For a page that must not run twice, as a
+// sign-in's, whose address holds a code that works once. visit says that the
+// viewer goes to href now, a page of its own to Umami; without it the entry
+// moves past Umami's hook on history.replaceState (lib/umami.js), which
+// would count a page nobody saw. Returns whether it moved.
+export function moveEntry(href, visit, win = window) {
+    try {
+        const u = new URL(href, win.location.href);
+        const {state} = win.history;
+        const {replaceState} = visit ? win.history : win.History.prototype;
+        // No state yet: left so, seedInitialEntry describes it.
+        replaceState.call(win.history, state && { ...state, url: u.pathname + u.search + u.hash }, '', u.href);
+        return true;
+    } catch (e) {
+        return false; // sandboxed iframe: history is not ours to write
+    }
+}
