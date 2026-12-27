@@ -134,7 +134,20 @@ func ErrArgsFromQuery(q url.Values) *ErrArgs {
 }
 
 func RedirectWithError(c *gin.Context, serr error) {
-	RedirectWithErrorAndPath(c, c.GetHeader("X-Return-Url"), serr)
+	RedirectWithErrorAndPath(c, ReturnURL(c), serr)
+}
+
+// ReturnURL is the page a form was on (X-Return-Url, lib/async.js), for the
+// redirect that follows its action; "" when the form came without a script.
+// The page's address is anyone's to write in a link: at webtor.io//host/x its
+// path is "//host/x", and a redirect there sends the script to that host, whose
+// answer it puts into the page. Such an address becomes the home page.
+func ReturnURL(c *gin.Context) string {
+	u := c.GetHeader("X-Return-Url")
+	if u == "" || auth.IsSafeReturnPath(u) {
+		return u
+	}
+	return i18n.LangPath(i18n.GetLang(c), "/")
 }
 
 // TooManyRequests answers a script's call that a limiter turned away: 429, when
@@ -166,10 +179,11 @@ func RedirectWithStepDone(c *gin.Context, message string, step bool) {
 		c.JSON(http.StatusOK, resp)
 		return
 	}
-	u, err := url.Parse(c.GetHeader("X-Return-Url"))
+	ret := ReturnURL(c)
+	u, err := url.Parse(ret)
 	if err != nil || u == nil {
 		// if return url is invalid, attempt a plain redirect without query mutation
-		c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))
+		c.Redirect(http.StatusFound, ret)
 		return
 	}
 	q := u.Query()
