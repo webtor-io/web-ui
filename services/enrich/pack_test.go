@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-pg/pg/v10"
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 
@@ -747,11 +748,22 @@ func TestEnrichUnnumberedSeries(t *testing.T) {
 			t.Errorf("%v: media type %v, %v; want %v", c.files, mt, err, c.mt)
 		}
 	}
-	// Written second: the verdict's file must not depend on the row order.
-	var judged string
-	if _, err := e.pg.Get().QueryOne(pg.Scan(&judged), `SELECT path FROM ai_enrich.verdict WHERE resource_id = ?`, id(1)); err != nil || judged != cases[1].files[1] {
-		t.Errorf("judged by %q, %v; want the first file by name", judged, err)
+	// The torrent's first file, neither the first by name nor the first written.
+	first := func(want string) {
+		t.Helper()
+		var seriesID uuid.UUID
+		if _, err := e.pg.Get().QueryOne(pg.Scan(&seriesID), `SELECT series_id FROM series WHERE resource_id = ?`, id(1)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := models.GetFirstEpisodePathForSeries(context.Background(), e.pg.Get(), seriesID); err != nil || got != want {
+			t.Errorf("judged by %q, %v; want %q", got, err, want)
+		}
 	}
+	first(cases[1].files[0])
+	if _, err := e.pg.Get().Exec(`UPDATE episode SET file_idx = 100 WHERE path = ?`, cases[1].files[0]); err != nil {
+		t.Fatal(err)
+	}
+	first(cases[1].files[1])
 }
 
 // A film the pack analysis found is a weak link: the file's length has the
