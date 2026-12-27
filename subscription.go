@@ -89,7 +89,10 @@ func pollSubscriptions(c *cli.Context) error {
 	// cannot supply — see Builder.BuildPollStreamsService.
 	torznabCl := torznab.New(c)
 	torznabTitles := torznab.NewCinemetaTitles(torznabCl.HTTP(), c.String(torznab.UserAgentFlag))
-	sb := stremios.NewBuilder(c, pg, stremios.NewClient(c), sapi, requestURLMapper, torznabCl, torznabTitles)
+	// Redirects stay refused here, unlike on the site: an addon that moved
+	// failed every poll since, and the first poll to reach it again would mail
+	// its whole back catalogue as new releases (docs/release_subscriptions.md).
+	sb := stremios.NewBuilder(c, pg, stremios.RefuseRedirects(stremios.NewClient(c)), sapi, requestURLMapper, torznabCl, torznabTitles)
 
 	// The enricher answers one question here: is this series still in
 	// production. That is what decides whether a season subscription has a

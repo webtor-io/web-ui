@@ -228,6 +228,22 @@ refresh-snapshot) cuts its errors the same way. So does a redirect whose
 `Location` does not parse: net/http quotes that Location in its error before
 `CheckRedirect` can refuse it, and the text is replaced (`hostOnly`).
 
+**An addon that moved is followed** (`followRedirect` in
+`services/stremio/client.go`), as Stremio follows it: up to 3 hops, http(s)
+only, never from https to http, and without the `Referer`, which would tell the
+new host the old URL with the user's configuration. The dialer's check for
+private addresses (`services/egress`) runs on every hop. A hop not taken is an
+ordinary failure, `addon returned status 301`.
+
+From 2026-08-29 to 2026-12 no redirect was followed. On 2026-12-27
+`torrentio.stremio.ru`, enabled for 1,708 users, answered with a `301` to its new
+host, and 752 accounts had only addons that answer with a redirect. Discover asks the addons
+from the browser and is not helped by this: that `301` has no
+`Access-Control-Allow-Origin`.
+
+The release-subscription poller still refuses redirects (`RefuseRedirects`,
+docs/release_subscriptions.md).
+
 **Language detection falls back to the script.** `ExtractLanguages` matches
 explicit tags first (`rus`, `рус`, `ukr`, …); when a title carries none, a
 Cyrillic title counts as Russian, or Ukrainian if it has letters Russian does

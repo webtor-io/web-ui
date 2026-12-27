@@ -313,7 +313,7 @@ func TestAddonStream_LogsHostOnly(t *testing.T) {
 
 // A redirect to a Location that does not parse: net/http quotes that
 // Location in its error, and here it carries the addon's configuration. The
-// client refuses redirects as NewClient's does; the parse comes first anyway.
+// client refuses redirects as the poller's does; the parse comes first anyway.
 func TestAddonStream_BadRedirectHostOnly(t *testing.T) {
 	const secret = "debrid-key"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
