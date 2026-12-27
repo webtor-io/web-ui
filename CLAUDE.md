@@ -116,7 +116,7 @@ Rules:
 - Use `data-async` attributes for progressive enhancement.
 - Use `data-async-target` and `data-async-push-state="false"` for partial page updates.
 - A link's click with Cmd/Ctrl/Shift/Alt, the middle button, a `target` other than `_self`, `download`, or one already cancelled stays the browser's (new tab, download): neither `lib/async.js` nor Umami's hold of a tracked link takes it (`lib/leftToBrowser.js`, one rule for both). Anything else that takes over a link's click checks it too. A form's submit that is already cancelled (`onsubmit="return confirm(...)"`) is not sent either.
-- After a form, handlers answer with `web.RedirectWithSuccess*` / `web.RedirectWithError`; a redirect of their own goes to `web.ReturnURL(c)`, never to the raw `X-Return-Url` header: the page's address is anyone's to write in a link, and a path like `//host/x` leads to another site.
+- After a form, handlers answer with `web.RedirectWithSuccess*` / `web.RedirectWithError`; a redirect of their own goes to `web.ReturnURL(c)`, never to the raw `X-Return-Url` header: the page's address is anyone's to write in a link, and a path like `//host/x` leads to another site. Two nets under that: `web.sameSiteRedirects` (the server's outermost handler) sends any redirect whose path a browser would open on another site to the home page, with a warning in the log, and `lib/async.js` fetches with `mode: 'same-origin'`. Neither checks a redirect to a full `https://` address: where that address comes from is its handler's to check.
 - Templates in `templates/partials/`, registered via TemplateManager before `tm.Init()`.
 - **Good examples**: Stremio (`templates/partials/profile/stremio.html`), WebDAV, Embed domains.
 

@@ -77,7 +77,7 @@ func (s *Web) Serve() error {
 	if h == nil {
 		h = s.r
 	}
-	srv := &http.Server{Handler: h}
+	srv := &http.Server{Handler: sameSiteRedirects(h)}
 	drain := make(chan struct{})
 	srv.RegisterOnShutdown(func() { close(drain) })
 	srv.BaseContext = func(net.Listener) context.Context { return WithDrain(context.Background(), drain) }

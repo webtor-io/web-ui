@@ -33,10 +33,12 @@ const STATUS = document.getElementById('status').innerHTML;
 let answer = {};
 let fetched = 0;
 let updated = [];
+let modes = [];
 const { bindAsync } = await import('./async.js');
 bindAsync({
-    async fetch(f, url) {
+    async fetch(f, url, params) {
         fetched++;
+        modes.push(params.mode);
         const res = new Response(answer.body ?? 'Not Acceptable', { status: answer.status ?? 406, headers: answer.headers });
         Object.defineProperty(res, 'url', { value: answer.url || new URL(url, window.location.href).href });
         Object.defineProperty(res, 'redirected', { value: !!answer.redirected });
@@ -122,6 +124,22 @@ test('a form turned away by a limiter keeps the page and says why; a GET is load
     assert.equal(said.length, 1, 'no toast under the dialog');
     dialog.replaceWith(form);
     delete window.toast;
+});
+
+// The answer goes into the page with its scripts: with mode same-origin the
+// browser asks nobody else for it, a redirect to another site included.
+test('every request for the page is held to this site', async () => {
+    answer = {};
+    modes = [];
+    document.getElementById('login').click();
+    await settle();
+    document.getElementById('post').requestSubmit();
+    await settle();
+    await document.getElementById('status').reload();
+    window.dispatchEvent(new window.PopStateEvent('popstate', { state: { context: 'links', url: '//example.org/x', targetSelector: 'main', layout: 'x' } }));
+    await settle();
+    untouched();
+    assert.deepEqual(modes, ['same-origin', 'same-origin', 'same-origin', 'same-origin'], 'a link, a form, a reload of a block, Back');
 });
 
 test('an error without fragments leaves the navbar as it was', async () => {
