@@ -215,7 +215,11 @@ func TestRollbackOfAClosedRequest(t *testing.T) {
 	e := newUIDsEnv(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	e.vault.onPut = cancel
+	e.vault.onPut = func() {
+		cancel()
+		// No answer: one that outran the cancel would let the pledge through.
+		panic(http.ErrAbortHandler)
+	}
 	if _, err := e.s.CreatePledge(ctx, e.user(t), e.resource(t)); err == nil {
 		t.Fatal("the pledge went through")
 	}
