@@ -713,7 +713,7 @@ func serve(c *cli.Context) error {
 	caps := transcodercaps.New(c)
 	caps.Start()
 	defer caps.Close()
-	discover.RegisterHandler(r, tm, pg, en, sb, recSvc != nil, cacheIndex, caps)
+	discover.RegisterHandler(r, tm, pg, en, sb, recSvc != nil, cacheIndex, caps, redis.Get())
 
 	// Setting Discover Watchlist
 	discover_watchlist.RegisterHandler(r, pg, en)
@@ -741,13 +741,13 @@ func serve(c *cli.Context) error {
 	}
 
 	// Setting Handler
-	err = stremio_addon_url.RegisterHandler(c, av, r, pg)
+	err = stremio_addon_url.RegisterHandler(c, av, r, pg, redis.Get())
 	if err != nil {
 		return err
 	}
 
 	// Setting Torznab Indexers
-	err = torznab_indexer.RegisterHandler(c, torznabValidator, r, pg)
+	err = torznab_indexer.RegisterHandler(c, torznabValidator, r, pg, redis.Get())
 	if err != nil {
 		return err
 	}

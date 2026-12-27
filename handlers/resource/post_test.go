@@ -225,3 +225,50 @@ func TestBindArgs_LinkVersion(t *testing.T) {
 		t.Error("LINKS off: Link is true")
 	}
 }
+
+// loadBurst torrents in a row, then the form refuses: one bucket per visitor
+// for magnets, infohashes, .torrent files and magnet links in the address,
+// another for web links, another for the next visitor.
+func TestLoadFormLimiter(t *testing.T) {
+	r := linksRouterPG(t, false, nil, &cs.PG{}, "--"+common.LinksFlag)
+	// The ingress is a private peer that names the visitor on the right.
+	send := func(method, target, form, visitor string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, strings.NewReader(form))
+		req.RemoteAddr = "10.0.0.1:1"
+		req.Header.Set("X-Forwarded-For", "203.0.113.99, "+visitor)
+		if form != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	post := func(q, visitor string) *httptest.ResponseRecorder {
+		return send(http.MethodPost, "/", "resource="+url.QueryEscape(q), visitor)
+	}
+	const script, viewer = "198.51.100.1", "198.51.100.2"
+	refused := func(what string, w *httptest.ResponseRecorder) {
+		t.Helper()
+		if w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "err=error.load_rate") {
+			t.Errorf("%s past the burst: status %d Location %q, want err=error.load_rate", what, w.Code, w.Header().Get("Location"))
+		}
+	}
+	magnet := "magnet:?xt=urn:btih:" + linkHash
+	for i := range loadBurst {
+		q := magnet
+		if i%2 == 1 {
+			q = linkHash
+		}
+		if w := post(q, script); w.Code != http.StatusAccepted {
+			t.Fatalf("torrent %d of the burst: status %d (Location %q)", i+1, w.Code, w.Header().Get("Location"))
+		}
+	}
+	refused("a magnet", post(magnet, script))
+	refused("a magnet link", send(http.MethodGet, "/"+magnet, "", script))
+	if w := post("https://example.org/t/1", script); w.Code != http.StatusAccepted {
+		t.Errorf("a web link of the same visitor: status %d (Location %q)", w.Code, w.Header().Get("Location"))
+	}
+	if w := post(magnet, viewer); w.Code != http.StatusAccepted {
+		t.Errorf("another visitor: status %d (Location %q)", w.Code, w.Header().Get("Location"))
+	}
+}

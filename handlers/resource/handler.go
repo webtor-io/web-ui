@@ -58,6 +58,9 @@ type Handler struct {
 	// linkLimiter is the form's links per visitor (api.VisitorKey), nil
 	// without LINKS; the same numbers as rest-api's own limiter.
 	linkLimiter *libapi.RateLimiter
+	// loadLimiter is the form's magnets, infohashes and .torrent files per
+	// visitor (api.VisitorKey); nil only in a Handler built by a test.
+	loadLimiter *libapi.RateLimiter
 	// demos are the demo menu's examples (DEMO_EXAMPLES) and DEMO_MAGNET's
 	// torrent: the page of an example's infohash shows no ads and the
 	// example's credit, for anyone (get.go, common.DemoOf).
@@ -69,6 +72,19 @@ type Handler struct {
 	// rewards offers the free copy in the Save to Vault modal (vault.go).
 	rewards *reward.Service
 }
+
+// How often one visitor may load a torrent through the form or a magnet link:
+// loadBurst in a row, then loadRPS. A load needs no sign-in and no captcha,
+// and one of a torrent not seen before searches the swarm and matches its
+// files to titles: quotas and a paid model that everybody shares. The numbers
+// leave people alone (docs/user_errors.md, "Limits per visitor"): the busiest
+// session of 12 sampled hours opened 6 torrents in a minute and 26 in an
+// hour, the busiest account of a month added 171 in an hour, and several
+// people may stand behind one address.
+const (
+	loadRPS   = 6.0 / 60
+	loadBurst = 60
+)
 
 func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher, offers *offer.Service, pics uploads.PictureEraser, links session.ResourceLinks, demos []common.DemoExample, rdb redis.UniversalClient, ob *onboarding.Service, ns *nextstep.Switches, rw *reward.Service) {
 	secret := c.String(common.SessionSecretFlag)
@@ -90,6 +106,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		ob:             ob,
 		ns:             ns,
 		rewards:        rw,
+		loadLimiter:    libapi.NewRateLimiterWith(loadRPS, loadBurst).WithRedis(rdb, "rl:load"),
 	}
 	if m := c.String(common.DemoMagnetFlag); m != "" {
 		// After the menu's: an example of the same torrent keeps its credit.

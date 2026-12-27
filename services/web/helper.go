@@ -8,6 +8,7 @@ import (
 	h "github.com/dustin/go-humanize"
 	"github.com/webtor-io/web-ui/helpers"
 	"html/template"
+	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -122,6 +123,13 @@ func ErrArgsFromQuery(q url.Values) *ErrArgs {
 
 func RedirectWithError(c *gin.Context, serr error) {
 	RedirectWithErrorAndPath(c, c.GetHeader("X-Return-Url"), serr)
+}
+
+// TooManyRequests answers a script's call that a limiter turned away: 429, when
+// to come back, and the text of key as "error", which the page's toasts show.
+func TooManyRequests(c *gin.Context, retryAfter time.Duration, key string) {
+	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
+	c.JSON(http.StatusTooManyRequests, gin.H{"error": i18n.T(c, key)})
 }
 
 func RedirectWithSuccess(c *gin.Context) {

@@ -86,7 +86,7 @@ keeps the indexer's own message.
 | POST | `/torznab/indexer/delete/:id` | session | Delete one |
 | POST | `/torznab/indexer/update` | session | Enable/disable + reorder (list form) |
 | POST | `/torznab/indexer/:id/refresh-caps` | session (JSON) | Re-probe `t=caps` |
-| POST | `/discover/torznab/streams` | session (JSON) | Discover's server-side stream fetch |
+| POST | `/discover/torznab/streams` | session (JSON) | Discover's server-side stream fetch; 60 in a row, then 3 a minute per account (`docs/user_errors.md`, "Limits per visitor") |
 
 Free tier is capped at 3 indexers — the same allowance as Stremio addon
 URLs (`handlers/torznab_indexer/handler.go` `freeTierLimit`), so users have

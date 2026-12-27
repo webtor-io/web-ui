@@ -12,6 +12,16 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/stremio"
+	"github.com/webtor-io/web-ui/services/web"
+)
+
+// How often one account may search its indexers: searchBurst in a row, then
+// searchRPS. The numbers are those of the stream lists (handlers/stremio,
+// streamRPS): the same question, asked of the same kind of source from the few
+// addresses this service has.
+const (
+	searchRPS   = 3.0 / 60
+	searchBurst = 60
 )
 
 type torznabStreamsRequest struct {
@@ -65,6 +75,10 @@ func (h *Handler) torznabStreams(c *gin.Context) {
 	}
 
 	u := auth.GetUserFromContext(c)
+	if retryAfter, ok := h.searches.Take(u.ID.String()); !ok {
+		web.TooManyRequests(c, retryAfter, "error.source_rate")
+		return
+	}
 	resp, err := torznabStreamsFor(c.Request.Context(), h.sb, h.pg.Get(), u, contentType, contentID)
 	if err != nil {
 		log.WithError(err).Error("failed to fetch torznab streams")

@@ -10,11 +10,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	"github.com/redis/go-redis/v9"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/transcodercaps"
@@ -119,15 +121,18 @@ type Handler struct {
 	// caps answers whether the transcoder passes HEVC through; see
 	// indexData.Passthrough.
 	caps capabilityReader
+	// searches is spent by torznabStreams, per account.
+	searches *libapi.RateLimiter
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, en *enrich.Enricher, sb *stremio.Builder, aiEnabled bool, index *cache_index.CacheIndex, caps *transcodercaps.Service) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, en *enrich.Enricher, sb *stremio.Builder, aiEnabled bool, index *cache_index.CacheIndex, caps *transcodercaps.Service, rdb redis.UniversalClient) {
 	h := &Handler{
 		tb:        tm.MustRegisterViews("discover/*").WithLayout("main"),
 		pg:        pg,
 		en:        en,
 		sb:        sb,
 		aiEnabled: aiEnabled,
+		searches:  libapi.NewRateLimiterWith(searchRPS, searchBurst).WithRedis(rdb, "rl:torznab"),
 	}
 	if index != nil {
 		h.ci = index
