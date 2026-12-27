@@ -2,14 +2,17 @@ package stremio
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/pkg/errors"
+	"github.com/redis/go-redis/v9"
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -21,6 +24,7 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	sv "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/libapi"
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	co "github.com/webtor-io/web-ui/services/link_resolver/common"
 	"github.com/webtor-io/web-ui/services/metrics"
@@ -29,6 +33,21 @@ import (
 	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/web"
+)
+
+// How often one account may ask for a stream list: streamBurst in a row, then
+// streamRPS. One list is a request to every addon and indexer of the account,
+// all from the few addresses this service has, and the public addons limit by
+// address: in 2026-12 Torrentio answered 429 within ten minutes of a script
+// asking 11-14 times a minute. The numbers are from a replay of 68 ordinary
+// hours (679 tokens): nobody is refused, the busiest viewer asked 20 times in
+// a minute, 68 in ten, 99 in an hour (docs/stremio.md, "The limit on stream
+// lists").
+const (
+	streamRPS   = 3.0 / 60
+	streamBurst = 60
+	// streamLimitPrefix is the limiter's own namespace in redis.
+	streamLimitPrefix = "rl:stremio-stream"
 )
 
 type Handler struct {
@@ -45,6 +64,9 @@ type Handler struct {
 	clips  *paywallClips
 	titles titles
 	tr     *i18n.Helper
+	// streamLimiter is spent by /stream, per account: a new token or alias is
+	// no new budget.
+	streamLimiter *libapi.RateLimiter
 }
 
 // resolver is what /resolve needs from the LinkResolver.
@@ -54,7 +76,7 @@ type resolver interface {
 	PickPrimaryFileIdx(ctx context.Context, apiClaims *api.Claims, hash string) (int, error)
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *stremio.Builder, pg *cs.PG, lr *lr.LinkResolver, offers *offer.Service, rewards *reward.Service, i18nSvc *i18n.Service) error {
+func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *stremio.Builder, pg *cs.PG, lr *lr.LinkResolver, offers *offer.Service, rewards *reward.Service, i18nSvc *i18n.Service, rdb redis.UniversalClient) error {
 	clips, err := loadPaywallClips(paywallDir, c.String(sv.DomainFlag))
 	if err != nil {
 		return err
@@ -71,6 +93,8 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *strem
 		clips:  clips,
 		titles: rewards,
 		tr:     i18n.NewHelper(i18nSvc),
+
+		streamLimiter: libapi.NewRateLimiterWith(streamRPS, streamBurst).WithRedis(rdb, streamLimitPrefix),
 	}
 
 	gr := r.Group("/stremio")
@@ -88,7 +112,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *strem
 	grapi := gra.Group("")
 	grapi.Use(at.HasScope("stremio:read"))
 	grapi.GET("/catalog/:type/*id", h.catalog)
-	grapi.GET("/stream/:type/*id", h.stream)
+	grapi.GET("/stream/:type/*id", h.limitStream, h.stream)
 	grapi.GET("/meta/:type/*id", h.meta)
 	// Stremio validates a binge stream's playback URL with a HEAD request
 	// before auto-playing the next episode (see stremio-core player binge
@@ -173,6 +197,17 @@ func (s *Handler) meta(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// limitStream answers 429 to an account that asks for stream lists faster than
+// a viewer can. Not an empty list: Stremio would show it as "no streams", and
+// a script would take it for an answer. The refusals are the 429s of the route
+// in webui_http_requests_total.
+func (s *Handler) limitStream(c *gin.Context) {
+	if retryAfter, ok := s.streamLimiter.Take(auth.GetUserFromContext(c).ID.String()); !ok {
+		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
+		c.AbortWithStatus(http.StatusTooManyRequests)
+	}
 }
 
 func (s *Handler) stream(c *gin.Context) {
