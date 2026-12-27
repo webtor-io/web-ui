@@ -499,6 +499,9 @@ type GinContext interface {
 func (s *Template[K]) HTML(code int, ctx K) {
 	c := ctx.GetGinContext()
 	if c.GetHeader("X-Requested-With") == "XMLHttpRequest" {
+		// The page has the same URL: a stored fragment is what the browser
+		// would show for it, a white tab, when it restores one or goes back.
+		c.Header("Cache-Control", "private, no-store")
 		var buf bytes.Buffer
 		if c.GetHeader("X-Layout") != "" {
 			mainTpl := s.tm.Build(s.name).WithLayoutBody(c.GetHeader("X-Layout"))

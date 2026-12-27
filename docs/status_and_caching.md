@@ -106,6 +106,26 @@ request; the document load that follows fails on it with 500. A tab still
 running the script from before the change swaps the 406 body in, as it
 swapped the 500 one.
 
+## A fragment is never stored: `private, no-store`
+
+An async request goes to the URL of the page itself and gets
+`<template data-async-fragment>` blocks for it: a click, a status block
+renewing itself. Without a `Cache-Control` the browser kept that answer under
+the page's URL. Chrome takes a tab it discarded to save memory, and a step
+back, from its cache without asking the server, so it showed the blocks as the
+page: no text and no styles, a white tab until a reload (2026-12, reproduced
+with `chrome://discards`). A torrent page did it with nobody clicking, its
+status block being renewed when the tab is returned to after an hour.
+
+`services/template` `HTML()` therefore sends `private, no-store` with every
+answer to `X-Requested-With: XMLHttpRequest`, the 406 and 500 above included.
+The restored tab then loads the page anew. The header is the server's and not
+`cache: 'no-store'` in `lib/async.js`, so that tabs still running an older
+script are covered too.
+
+To reproduce: the browser discards no tab with DevTools attached, and
+Playwright's request interception turns the cache off.
+
 ## `/assets`: Cache-Control from the hash
 
 `web.Helper.Asset` renders `/assets/<file>?<md5 of the file>` (release mode).
