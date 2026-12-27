@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-pg/pg/v10"
@@ -30,12 +31,13 @@ const (
 	// maxJudgeCalls bounds the calls of one enrichment, all rounds of them,
 	// judgeWorkers at a time: at the default 30 s timeout the worst resource
 	// takes 4 minutes, inside judgeDeadline. The second looks (judgeAgain) are
-	// not counted: each follows a call that did answer.
+	// not counted, they take what is left of that.
 	maxJudgeCalls = 64
 	judgeWorkers  = 8
 
 	judgeMaxPlotLen     = 200 // characters
 	judgeMaxOtherTitles = 30
+	otherTitlesTimeout  = 5 * time.Second // the mapper's client has none
 )
 
 var digitsRe = regexp.MustCompile(`[0-9]+`)
@@ -171,26 +173,57 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 	// Not the caller's context: a web run's ends with its job.
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
-	var g errgroup.Group
-	g.SetLimit(judgeWorkers)
-	for _, l := range found {
-		g.Go(func() error { return s.judgeLink(ctx, db, run, l) })
+	// The second looks come after all the first ones: a link judgeDeadline
+	// leaves without an answer is written, one without a second look is not.
+	var mu sync.Mutex
+	type refused struct {
+		foundLink
+		first aem.Verdict
+	}
+	var again []refused
+	err := eachLink(found, func(l foundLink) error {
+		v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, nil)
+		if err == nil && v != aem.VerdictRight && namesYear(l.key().Path, l.md.Year) {
+			mu.Lock()
+			defer mu.Unlock()
+			again = append(again, refused{l, v})
+			return nil
+		}
+		return s.settle(ctx, db, run, l, v, err)
+	})
+	if err2 := eachLink(again, func(l refused) error {
+		v, err := s.judgeAgain(ctx, l.foundLink, l.first)
+		if _, stored := run.verdicts()[l.key()]; err != nil && !stored {
+			return err // refused once, it is not written
+		}
+		return s.settle(ctx, db, run, l.foundLink, v, err)
+	}); err == nil {
+		err = err2
 	}
 	// The first error stands for all: a provider or a database that is
 	// down fails every link the same way.
-	if err := g.Wait(); err != nil {
+	if err != nil {
 		log.WithError(err).WithField("hash", hash).Warn("ai_enrich: judging failed for some links")
 	}
 }
 
-// judgeLink judges one link. A failed call stores no verdict, so a link
-// without an earlier one is asked about again by the next enrichment.
-func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink) error {
-	defer logPanic("ai_enrich: judge")
-	v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, nil)
-	if err == nil && v != aem.VerdictRight && namesYear(l.key().Path, l.md.Year) {
-		v = s.judgeAgain(ctx, l, v)
+// eachLink runs judge for the links, judgeWorkers at a time.
+func eachLink[L any](links []L, judge func(L) error) error {
+	var g errgroup.Group
+	g.SetLimit(judgeWorkers)
+	for _, l := range links {
+		g.Go(func() error {
+			defer logPanic("ai_enrich: judge")
+			return judge(l)
+		})
 	}
+	return g.Wait()
+}
+
+// settle does what the judge's answer v says, or err, a failed call's. That
+// stores no verdict, so a link without an earlier one is asked about again by
+// the next enrichment.
+func (s *Enricher) settle(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink, v aem.Verdict, err error) error {
 	// judgeDeadline is the calls': a link whose call it cut off is written.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
@@ -210,30 +243,26 @@ func (s *Enricher) judgeLink(ctx context.Context, db *pg.DB, run *resourceRun, l
 	return errors.Wrap(serr, "failed to store a verdict")
 }
 
-// judgeAgain asks about a link the judge refused once more, now with the
-// titles the entry has in other countries: the file may have one of those.
-// Without them, or without an answer, the first verdict stays.
-func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) aem.Verdict {
+// judgeAgain asks about a refused link once more, now with the titles the
+// entry has in other countries: the file may have one of those. Without such
+// titles the first answer stands.
+func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) (aem.Verdict, error) {
 	for _, m := range s.mappers {
 		p, ok := m.(OtherTitlesProvider)
 		if !ok {
 			continue
 		}
-		titles, err := p.OtherTitles(ctx, l.md.VideoID, l.ct)
-		if err == nil && len(titles) == 0 {
-			continue
-		}
-		v := first
-		if err == nil {
-			v, err = s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, titles)
-		}
+		tctx, cancel := context.WithTimeout(ctx, otherTitlesTimeout)
+		titles, err := p.OtherTitles(tctx, l.md.VideoID, l.ct)
+		cancel()
 		if err != nil {
-			log.WithError(err).WithField("video_id", l.md.VideoID).Warn("ai_enrich: no second look at a refused link")
-			return first
+			return 0, errors.Wrap(err, "other titles")
 		}
-		return v
+		if len(titles) > 0 {
+			return s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, titles)
+		}
 	}
-	return first
+	return first, nil
 }
 
 // namesYear tells whether the path has the year, give or take one.

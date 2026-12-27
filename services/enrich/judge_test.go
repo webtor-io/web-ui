@@ -119,7 +119,10 @@ type judgeAI struct {
 
 func (*judgeAI) Provider() ac.Provider { return ac.Anthropic }
 
-func (c *judgeAI) CallTool(_ context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
+func (c *judgeAI) CallTool(ctx context.Context, r ac.Request, tool ac.Tool) (ac.ToolResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return ac.ToolResponse{}, err
+	}
 	p := r.Messages[0].Content
 	if tool.Name == "report_works" {
 		c.mu.Lock()
@@ -297,6 +300,8 @@ func TestJudgePrompt(t *testing.T) {
 			"File: /a  Entry: film b.mkv\nEntry: film Quiet Ferry (no date)\nPlot: none"},
 		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"}, []string{"Still Boat", "Тихий паром"},
 			"File: /a/b.mkv\nEntry: film Quiet Ferry (no date)\nOther titles: Still Boat; Тихий паром\nPlot: none"},
+		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"}, strings.Split(strings.Repeat("b", judgeMaxOtherTitles+1), ""),
+			"File: /a/b.mkv\nEntry: film Quiet Ferry (no date)\nOther titles: b" + strings.Repeat("; b", judgeMaxOtherTitles-1) + "\nPlot: none"},
 	} {
 		ai.prompts = nil
 		if _, err := r.JudgeLink(context.Background(), tc.path, tc.ct, &tc.md, tc.others); err != nil {
@@ -321,12 +326,66 @@ type knownAs struct {
 	titleAwareMapper
 	titles []string
 	err    error
-	asked  int
+	hang   bool
+	asked  atomic.Int32
 }
 
-func (k *knownAs) OtherTitles(context.Context, string, models.ContentType) ([]string, error) {
-	k.asked++
+func (k *knownAs) OtherTitles(ctx context.Context, _ string, _ models.ContentType) ([]string, error) {
+	k.asked.Add(1)
+	if at, ok := ctx.Deadline(); !ok || time.Until(at) > otherTitlesTimeout {
+		return nil, errors.New("a request without a limit of its own")
+	}
+	if k.hang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	return k.titles, k.err
+}
+
+// The second looks do not take the first ones' time: with a TMDB that hangs
+// and the deadline gone every link has its first answer, and none is written.
+func TestEnrichJudgeOtherTitlesHang(t *testing.T) {
+	const id = "00000000000000000000000000000000000000b7"
+	was := judgeDeadline
+	judgeDeadline = 300 * time.Millisecond
+	t.Cleanup(func() { judgeDeadline = was })
+	y := int16(2001)
+	mapper := &knownAs{titleAwareMapper: titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{}}, hang: true}
+	var files []string
+	for i := range 2*judgeWorkers + 1 {
+		title := "Quiet Wharf" + string(rune('a'+i))
+		files = append(files, "/"+title+" 2001 WEB-DL.mkv")
+		mapper.byT[title] = &models.VideoMetadata{VideoID: fmt.Sprintf("tt90009%02d", i), Title: "The Gullhaven Crossing", Year: &y}
+	}
+	enrich, e := judgeFixture(t, map[string][]string{id: files}, &judgeAI{answer: says("wrong")}, mapper)
+	enrich(id, "")
+	e.Wait()
+	if got := linkedRows(t, e.pg.Get(), id); countLinked(got) != 0 {
+		t.Errorf("%d of %d refused links written", countLinked(got), len(files))
+	}
+	if got := storedVerdicts(t, e, id); got != "" {
+		t.Errorf("stored %q, want nothing: the next enrichment asks again", got)
+	}
+}
+
+// Under force a second look that fails leaves the earlier verdict and its link.
+func TestEnrichJudgeOtherTitlesForce(t *testing.T) {
+	const id = "00000000000000000000000000000000000000b8"
+	y := int16(2001)
+	mapper := &knownAs{titles: []string{"Still Boat"}, titleAwareMapper: titleAwareMapper{name: tmdbName,
+		byT: map[string]*models.VideoMetadata{"Quiet Ferry": {VideoID: judgedID, Title: "The Gullhaven Crossing", Year: &y}}}}
+	ai := &judgeAI{answer: func(p string) (string, error) {
+		return map[bool]string{true: "right", false: "wrong"}[strings.Contains(p, "Other titles:")], nil
+	}}
+	enrich, e := judgeFixture(t, map[string][]string{id: {judgedMovie}}, ai, mapper)
+	want := judgedMovie + " " + judgedID + " 1 judge-model"
+	if got := enrich(id, ""); got[judgedMovie] != judgedID || storedVerdicts(t, e, id) != want {
+		t.Fatalf("linked %v, stored %q", got, storedVerdicts(t, e, id))
+	}
+	mapper.err = errors.New("down")
+	if got := again(t, e, id, true); got[judgedMovie] != judgedID || storedVerdicts(t, e, id) != want {
+		t.Errorf("forced: linked %v, stored %q; want the link and %q", got, storedVerdicts(t, e, id), want)
+	}
 }
 
 // A refused entry of the year in the file's path is judged once more with its
@@ -350,17 +409,17 @@ func TestEnrichJudgeOtherTitles(t *testing.T) {
 		linked bool
 		calls  int
 		stored int
-		asked  int
+		asked  int32
 	}{
 		{"wrong, then right", 2001, second("wrong", "right", nil), titles, nil, true, 2, 1, 1},
 		{"unsure, then right", 2001, second("unsure", "right", nil), titles, nil, true, 2, 1, 1},
 		{"a year apart", 2000, second("wrong", "right", nil), titles, nil, true, 2, 1, 1},
 		{"wrong twice", 2001, second("wrong", "wrong", nil), titles, nil, false, 2, 2, 1},
-		{"wrong, then no answer", 2001, second("wrong", "", down), titles, nil, false, 2, 2, 1},
+		{"wrong, then no answer", 2001, second("wrong", "", down), titles, nil, false, 2, 0, 1},
 		{"right", 2001, second("right", "wrong", nil), titles, nil, true, 1, 1, 0},
 		{"no year in the path", 0, second("wrong", "right", nil), titles, nil, false, 1, 2, 0},
 		{"no other titles", 2001, second("wrong", "right", nil), nil, nil, false, 1, 2, 1},
-		{"titles not to be had", 2001, second("wrong", "right", nil), nil, down, false, 1, 2, 1},
+		{"titles not to be had", 2001, second("wrong", "right", nil), nil, down, false, 1, 0, 1},
 	}
 	id := func(i int) string { return fmt.Sprintf("%040d", i) }
 	path := func(i int) string {
@@ -379,14 +438,19 @@ func TestEnrichJudgeOtherTitles(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			year := cmp.Or(c.year, 2001)
 			mapper.byT = map[string]*models.VideoMetadata{"Quiet Ferry": {VideoID: judgedID, Title: "The Gullhaven Crossing", Year: &year}}
-			mapper.titles, mapper.err, mapper.asked, ai.answer, ai.prompts = c.titles, c.err, 0, c.answer, nil
+			mapper.titles, mapper.err, ai.answer, ai.prompts = c.titles, c.err, c.answer, nil
+			mapper.asked.Store(0)
 			if got := enrich(id(i), "")[path(i)]; got != map[bool]string{true: judgedID}[c.linked] {
 				t.Errorf("linked %q, want %v", got, c.linked)
 			}
-			if ai.calls() != c.calls || mapper.asked != c.asked {
-				t.Errorf("%d calls and %d asks for titles, want %d and %d", ai.calls(), mapper.asked, c.calls, c.asked)
+			if ai.calls() != c.calls || mapper.asked.Load() != c.asked {
+				t.Errorf("%d calls and %d asks for titles, want %d and %d", ai.calls(), mapper.asked.Load(), c.calls, c.asked)
 			}
-			if got, want := storedVerdicts(t, e, id(i)), fmt.Sprintf("%s %s %d judge-model", path(i), judgedID, c.stored); got != want {
+			want := ""
+			if c.stored != 0 {
+				want = fmt.Sprintf("%s %s %d judge-model", path(i), judgedID, c.stored)
+			}
+			if got := storedVerdicts(t, e, id(i)); got != want {
 				t.Errorf("stored %q, want %q", got, want)
 			}
 		})
