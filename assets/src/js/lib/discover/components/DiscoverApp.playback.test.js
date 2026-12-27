@@ -67,8 +67,11 @@ const routes = {
     [`https://v3-cinemeta.strem.io/meta/movie/${FILM}.json`]: { meta: { id: FILM, type: 'movie', name: 'Movie' } },
     [`${ADDON}/stream/movie/${FILM}.json`]: { streams: RELEASES },
 };
+const LIMITED = 'Too many requests in a row.';
+let limited = false;
 globalThis.fetch = async (url) => {
     const u = String(url);
+    if (limited && (u === '/' || u === '/discover/torznab/streams')) return respond({ error: LIMITED }, 429);
     return u in routes ? respond(routes[u]) : respond({}, 404);
 };
 
@@ -105,5 +108,21 @@ test('Discover hands the browser\'s answer to the stream modal: HEVC off where t
     assert.equal(hevc().checked, false, 'a browser that decodes no HEVC: the switch is off');
     const titles = [...root.querySelectorAll('.cursor-pointer.flex.items-center.gap-3 .text-xs.text-w-sub')].map((el) => el.textContent);
     assert.deepEqual(titles, ['Movie.2023.1080p.WEB-DL.x264-GRP'], 'the HEVC release is hidden');
+    render(null, root);
+});
+
+test('a limit of ours is told in the server\'s words, not as an indexer that is down or a torrent that failed', async () => {
+    const root = document.getElementById('root');
+    limited = true;
+    w._indexers = [{ name: 'Jackett' }];
+    w.history.replaceState(null, '', `/discover?type=movie&id=${FILM}`);
+    render(h(DiscoverApp, { addonUrls: [ADDON], addonSeeds: [], hasCustomAddons: true }), root);
+    const release = () => root.querySelector('.cursor-pointer.flex.items-center.gap-3');
+    await until(() => release(), 'the list of releases');
+    assert.ok(root.textContent.includes(LIMITED), 'the banner over the list');
+    assert.ok(!root.textContent.includes('discover.streamsPartialFailureOne'), 'the indexer is not blamed');
+    release().click();
+    await until(() => !release() && root.textContent.includes(LIMITED), 'the refused torrent');
+    assert.ok(!root.textContent.includes('discover.resourcePrepError'));
     render(null, root);
 });

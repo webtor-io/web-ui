@@ -48,7 +48,12 @@ export async function fetchTorznabStreams(type, id, { signal } = {}) {
             body: JSON.stringify({ type, id }),
             signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`Indexer search failed with ${res.status}`);
+        if (!res.ok) {
+            const err = new Error(`Indexer search failed with ${res.status}`);
+            // Our own limit, not the indexer's silence: the server's words.
+            if (res.status === 429) err.notice = (await res.json().catch(() => ({}))).error;
+            throw err;
+        }
         const data = await res.json();
         // An indexer's name is learned from its first search — the human name
         // ("Tracker.example") lives in the results, not in the capabilities

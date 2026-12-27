@@ -780,7 +780,7 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
         // the title genuinely has no streams or their Torrentio is down.
         const onlyFailure = failed[0];
         const headline = failed.length === 1
-            ? tf('discover.streamsFailedOne', onlyFailure.name || onlyFailure.host)
+            ? onlyFailure.notice || tf('discover.streamsFailedOne', onlyFailure.name || onlyFailure.host)
             : tf('discover.streamsFailedMany', failed.length);
         streamsContent = (
             <div class="text-center py-4">
@@ -788,7 +788,7 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
                 </svg>
                 <p class="text-sm text-w-text mb-1">{headline}</p>
-                <p class="text-xs text-w-muted mb-4">{t('discover.streamsFailedBody')}</p>
+                {!(failed.length === 1 && onlyFailure.notice) && <p class="text-xs text-w-muted mb-4">{t('discover.streamsFailedBody')}</p>}
                 {failed.length > 1 && (
                     <ul class="text-xs text-w-sub mb-4 inline-block text-left">
                         {failed.map(f => (
@@ -840,7 +840,7 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
                     </svg>
                     <span class="text-xs text-yellow-100/85 flex-1 min-w-0">
                         {failed.length === 1
-                            ? tf('discover.streamsPartialFailureOne', failed[0].name || failed[0].host)
+                            ? failed[0].notice || tf('discover.streamsPartialFailureOne', failed[0].name || failed[0].host)
                             : tf('discover.streamsPartialFailureMany', failed.length)}
                     </span>
                     <button
