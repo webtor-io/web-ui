@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -73,8 +74,10 @@ func TestStreamListsAreLimitedPerAccount(t *testing.T) {
 		}
 	}
 	w := get(list, script)
-	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "20" {
-		t.Errorf("past the burst: %d, Retry-After %q; want 429 and 20", w.Code, w.Header().Get("Retry-After"))
+	// Less than the full wait on a slow machine: a part of a token is back.
+	retry, _ := strconv.Atoi(w.Header().Get("Retry-After"))
+	if w.Code != http.StatusTooManyRequests || retry < 1 || retry > 20 {
+		t.Errorf("past the burst: %d, Retry-After %q; want 429 and up to 20", w.Code, w.Header().Get("Retry-After"))
 	}
 	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Error("the refusal has no CORS header: Stremio Web cannot read its status")

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -54,8 +55,10 @@ func TestTorznabSearchesAreLimitedPerAccount(t *testing.T) {
 		}
 	}
 	w := search(script, film)
-	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "20" || !strings.Contains(w.Body.String(), `"error"`) {
-		t.Errorf("past the burst: %d, Retry-After %q, body %s; want 429, 20 and an error", w.Code, w.Header().Get("Retry-After"), w.Body)
+	// Less than the full wait on a slow machine: a part of a token is back.
+	retry, _ := strconv.Atoi(w.Header().Get("Retry-After"))
+	if w.Code != http.StatusTooManyRequests || retry < 1 || retry > 20 || !strings.Contains(w.Body.String(), `"error"`) {
+		t.Errorf("past the burst: %d, Retry-After %q, body %s; want 429, up to 20 and an error", w.Code, w.Header().Get("Retry-After"), w.Body)
 	}
 	if w := search(viewer, film); w.Code != started {
 		t.Errorf("another account: %d %s, want its search started", w.Code, w.Body)

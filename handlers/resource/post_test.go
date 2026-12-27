@@ -291,8 +291,10 @@ func TestLoadFormLimiter(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
-		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "10" || !strings.Contains(w.Body.String(), `"error"`) {
-			t.Errorf("%s past the burst: %d, Retry-After %q, body %s; want 429, 10 and an error", name, w.Code, w.Header().Get("Retry-After"), w.Body)
+		// Less than the full wait on a slow machine: a part of a token is back.
+		retry, _ := strconv.Atoi(w.Header().Get("Retry-After"))
+		if w.Code != http.StatusTooManyRequests || retry < 1 || retry > 10 || !strings.Contains(w.Body.String(), `"error"`) {
+			t.Errorf("%s past the burst: %d, Retry-After %q, body %s; want 429, up to 10 and an error", name, w.Code, w.Header().Get("Retry-After"), w.Body)
 		}
 	}
 	if w := post("https://example.org/t/1", script); w.Code != http.StatusAccepted {

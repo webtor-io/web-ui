@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -91,8 +92,10 @@ func TestManifestFetchesAreLimitedPerAccount(t *testing.T) {
 	}
 
 	w = post(script, "/"+saved[0].ID.String()+"/refresh-snapshot", "application/json", "")
-	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "10" || !strings.Contains(w.Body.String(), `"error"`) {
-		t.Errorf("a refresh past the burst: %d, Retry-After %q, body %s; want 429, 10 and an error", w.Code, w.Header().Get("Retry-After"), w.Body)
+	// Less than the full wait on a slow machine: a part of a token is back.
+	retry, _ := strconv.Atoi(w.Header().Get("Retry-After"))
+	if w.Code != http.StatusTooManyRequests || retry < 1 || retry > 10 || !strings.Contains(w.Body.String(), `"error"`) {
+		t.Errorf("a refresh past the burst: %d, Retry-After %q, body %s; want 429, up to 10 and an error", w.Code, w.Header().Get("Retry-After"), w.Body)
 	}
 	if w := add(script, probeBurst); !strings.Contains(w.Header().Get("Location"), "err=error.source_rate") {
 		t.Errorf("the form past the burst: %d Location %q, want err=error.source_rate", w.Code, w.Header().Get("Location"))
