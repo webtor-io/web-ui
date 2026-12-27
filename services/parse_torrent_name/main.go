@@ -1168,12 +1168,12 @@ func (g *seasonWordGuard) Match(ftype FieldType, input string, matches Matches) 
 
 // episodeGuard refuses "<text> [NN]" where the number is not an episode's:
 // after a release tag it is the group's ("<Film> 2014 1080p BluRay [981]", 13
-// films of 42,345 torrents), after the year a film's place in a collection,
+// films of 42,345 torrents), beside the year a film's place in a collection,
 // and "[720]" in a name without a resolution is one. After a "]" the number
 // stays an episode ("[Grp][1080p][<Show>][05]"). The next arms are tried.
 //
 // Known miss: "<Show> (2004) [01] [Grp]" loses its episode to the year. Neither
-// it nor the collection was in those torrents.
+// it nor the collection was in those torrents, the year on either side.
 type episodeGuard struct{ *RegexpMatcher }
 
 var bareBracketRe = regexp.MustCompile(`^\[([0-9]{2,3})(?:v[0-9])?\]$`)
@@ -1197,16 +1197,16 @@ func filmNumber(input string, m *Match, matches Matches) bool {
 		if t.FieldType == FieldTypeResolution {
 			height = false
 		}
+		between := input[min(t.End, m.End):max(t.Start, m.Start)]
+		if t.FieldType == FieldTypeYear && strings.Trim(between, "() ") == "" {
+			return true
+		}
 		if t.End > m.Start {
 			continue
 		}
 		switch t.FieldType {
 		case FieldTypeResolution, FieldTypeQuality, FieldTypeCodec, FieldTypeAudio:
 			return true
-		case FieldTypeYear:
-			if strings.Trim(input[t.End:m.Start], ") ") == "" {
-				return true
-			}
 		}
 	}
 	return height

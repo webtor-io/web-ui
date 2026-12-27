@@ -7,6 +7,7 @@ import (
 
 	uuid "github.com/satori/go.uuid"
 
+	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
 )
@@ -40,5 +41,13 @@ func TestLibraryCatalogUnnumberedSeries(t *testing.T) {
 	}
 	if len(ids) != 2 || ids["Saltmarrow Tide"] != "tt-numbered" || !strings.HasPrefix(ids["saltmarrow"], idPrefix) {
 		t.Errorf("catalog %v", ids)
+	}
+
+	// Two packs of one show: its page is the numbered one's.
+	if _, err := db.Exec(`UPDATE series SET series_metadata_id = (SELECT series_metadata_id FROM series_metadata WHERE video_id = 'tt-numbered')`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := models.GetSeriesByVideoID(context.Background(), db, u, "tt-numbered"); err != nil || len(got) != 1 || got[0].ResourceID != "numbered" {
+		t.Errorf("packs of the show: %v, %v", got, err)
 	}
 }

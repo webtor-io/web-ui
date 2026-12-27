@@ -852,8 +852,10 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 	// override to "Show Name" instead of switching it off. Only leading
 	// containers are skipped: skipping every untitled folder would move
 	// "/Season 2/Disc 1/Show Name - 05.mkv" from "Show Name" to "Disc 1".
+	// A file with a season of its own names its show; "[Cap.201]" alone does
+	// not tell that, it stands behind an episode's name as well.
 	root := segments[rootIdx]
-	if len(segments) > 1 && file.Episode > 0 && file.Season == 0 &&
+	if len(segments) > 1 && file.Episode > 0 && (file.Season == 0 || onlySpanishMark(rawParts[len(rawParts)-1])) &&
 		root.Title != "" && root.Title != file.Title &&
 		!rootRepeatsFileTitle(root.Title, file.Title, rawParts[rootIdx]) &&
 		!rootExtendsFileTitle(root.Title, file.Title, file.Episode) {
@@ -865,6 +867,14 @@ func parseItem(item *ra.ListItem) (ti *ptn.TorrentInfo, episodeFolder string, er
 		}
 	}
 	return &merged, episodeFolder, nil
+}
+
+var spanishMarkRe = regexp.MustCompile(`(?i)\[cap\.?\s?[0-9]{3}`)
+
+// onlySpanishMark reports a name whose season is in its "[Cap.201]" and not in
+// a "Temporada 2" or "Temp.2" as well.
+func onlySpanishMark(name string) bool {
+	return spanishMarkRe.MatchString(name) && !strings.Contains(strings.ToLower(name), "temp")
 }
 
 // seasonZeroRe is an explicit season-0 marker: "S00E01", "S0E3", "S00 E01",
