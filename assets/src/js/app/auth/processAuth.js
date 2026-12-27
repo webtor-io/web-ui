@@ -4,6 +4,7 @@ import { moveEntry } from '../../lib/historySeed';
 import { langPath } from '../../lib/i18n';
 
 export async function processAuth(el, name, descriptionKey, action) {
+    const here = window.location.href;
     await initI18n();
     const initProgressLog = (await import('../../lib/progressLog')).initProgressLog;
     const pl = initProgressLog(el.querySelector('.progress-alert'));
@@ -20,11 +21,13 @@ export async function processAuth(el, name, descriptionKey, action) {
             // the history, Back ran the page again: the code was refused, and
             // a signed-in viewer read that the sign-in had failed. So the page
             // they go on to takes its entry, and home does if they stay here.
+            // Gone elsewhere meanwhile, the entry is that other page's.
             const r = el.querySelector('a#return-url');
-            if (r) {
+            const stayed = window.location.href === here;
+            if (stayed && r) {
                 if (moveEntry(r.href, true)) r.setAttribute('data-async-push-state', 'false');
                 r.click();
-            } else if (name !== 'logout') {
+            } else if (stayed && name !== 'logout') {
                 moveEntry(langPath('/'), false);
             }
         } else {

@@ -78,8 +78,9 @@ export function moveEntry(href, visit, win = window) {
         const u = new URL(href, win.location.href);
         const {state} = win.history;
         const {replaceState} = visit ? win.history : win.History.prototype;
-        // No state yet: left so, seedInitialEntry describes it.
-        replaceState.call(win.history, state && { ...state, url: u.pathname + u.search + u.hash }, '', u.href);
+        // No state yet: left so, seedInitialEntry describes it. The url whole:
+        // the path of /.//host/x is //host/x, which Back would fetch from host.
+        replaceState.call(win.history, state && { ...state, url: u.href }, '', u.href);
         return true;
     } catch (e) {
         return false; // sandboxed iframe: history is not ours to write

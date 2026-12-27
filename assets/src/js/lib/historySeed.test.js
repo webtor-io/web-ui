@@ -63,7 +63,7 @@ test('a moved entry opens the new address on Back and on a reload', () => {
     seedInitialEntry(w, w.document);
     assert.equal(moveEntry('/ru/lib/?sort=name#top', true, w), true);
     assert.equal(w.location.href, 'https://webtor.io/ru/lib/?sort=name#top');
-    assert.equal(w.history.state.url, '/ru/lib/?sort=name#top', 'Back re-fetches the new address');
+    assert.equal(w.history.state.url, 'https://webtor.io/ru/lib/?sort=name#top', 'Back re-fetches the new address');
     assert.equal(w.history.state.layout, 'x', 'the rest of the entry as it was');
     assert.equal(w.history.length, 1, 'replaced, not pushed');
 });
@@ -93,4 +93,14 @@ test('an address of another site is refused and the entry stays', () => {
     const before = w.location.href;
     assert.equal(moveEntry('https://example.org/', true, w), false);
     assert.equal(w.location.href, before);
+});
+
+// return-url comes from a link anybody can make: /login?return-url=/.//host/x.
+test('Back from a moved entry never fetches another site', () => {
+    for (const href of ['/.//example.org/x', '/a/..//example.org/x', '/%2e//example.org/x', '/./\\\\example.org/x']) {
+        const w = page('<main data-async-layout="x"></main>');
+        seedInitialEntry(w, w.document);
+        moveEntry(href, true, w);
+        assert.equal(new URL(w.history.state.url, w.location.href).origin, 'https://webtor.io', href);
+    }
 });

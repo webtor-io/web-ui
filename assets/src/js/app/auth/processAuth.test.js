@@ -10,7 +10,7 @@ import { JSDOM } from 'jsdom';
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 2)); };
 globalThis.requestAnimationFrame = (cb) => setTimeout(cb, 0);
 globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
-globalThis.__SUPPORTED_LOCALES__ = ['en']; // webpack's DefinePlugin, for lib/i18n.js
+globalThis.__SUPPORTED_LOCALES__ = ['en', 'ru']; // webpack's DefinePlugin, for lib/i18n.js
 
 const ORIGIN = 'https://example.org';
 const CALLBACK = '/auth/callback/google?code=once&state=s';
@@ -21,8 +21,9 @@ const form = (returnURL) => `<form class="progress-alert hidden closeable"><div 
         : '<a data-async-target="main" id="library" class="close closeable-close" href="/lib/">Library</a>'}</div></form>`;
 
 const codes = []; // sign-ins sent
-globalThis.sendCode = async () => { codes.push(at()); return { status: 'OK' }; };
-const STUB = 'data:text/javascript,export const handleCallback = () => globalThis.sendCode()';
+let answer = async () => ({ status: 'OK' });
+globalThis.sendCode = () => { codes.push(at()); return answer(); };
+const STUB = 'data:text/javascript,export const handleCallback = () => globalThis.sendCode(), logout = handleCallback';
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, next) =>
     s.endsWith('/lib/supertokens') ? { url: '${STUB}', shortCircuit: true } : next(s, c);`));
 
@@ -47,6 +48,7 @@ globalThis.fetch = async (url, o) => {
 (await import('../../lib/umami.js')).init(w, { website_id: 'w', host_url: 'https://umami.example.org' });
 
 const { processAuth } = await import('./processAuth.js');
+const signOut = () => processAuth(w.document.querySelector('main'), 'logout', 'auth.progress.loggingOut', 'logout');
 const signIn = () => processAuth(w.document.querySelector('main'), 'callback', 'auth.progress.checkingAuthCode', 'handleCallback');
 const asked = []; // main asked for
 (await import('../../lib/async.js')).bindAsync({
@@ -70,6 +72,12 @@ const go = async (href) => {
     a.click();
     await settle();
 };
+// The sign-in page as the browser opens it at address.
+const open = (returnURL, address = CALLBACK) => {
+    w.document.querySelector('main').innerHTML = form(returnURL);
+    w.history.replaceState({ ...w.history.state, url: address }, '', address);
+    codes.length = 0;
+};
 const back = async () => { w.history.back(); await settle(); };
 
 test('the page the viewer goes on to takes the place of the sign-in page', async () => {
@@ -87,14 +95,12 @@ test('the page the viewer goes on to takes the place of the sign-in page', async
     await go('/discover');
     await back();
     assert.equal(at(), '/lib/?sort=name');
-    assert.equal(asked.at(-1), '/lib/?sort=name');
+    assert.equal(asked.at(-1), ORIGIN + '/lib/?sort=name');
     assert.equal(codes.length, 1, 'the code is not sent again');
 });
 
 test('with nowhere to go on to, Back opens the home page', async () => {
-    w.document.querySelector('main').innerHTML = form('');
-    w.history.replaceState({ ...w.history.state, url: CALLBACK }, '', CALLBACK);
-    codes.length = 0;
+    open('');
     await signIn();
     await settle();
     assert.equal(codes.length, 1);
@@ -105,6 +111,46 @@ test('with nowhere to go on to, Back opens the home page', async () => {
     await go('/lib/');
     await back();
     assert.equal(at(), '/');
-    assert.equal(asked.at(-1), '/');
+    assert.equal(asked.at(-1), ORIGIN + '/');
     assert.equal(codes.length, 1);
+});
+
+test('home is the home page of the viewer\'s language', async () => {
+    open('');
+    w.document.documentElement.lang = 'ru';
+    await signIn();
+    w.document.documentElement.lang = 'en';
+    assert.equal(at(), '/ru/');
+});
+
+test('a viewer who left before the answer keeps the address of the page they are on', async () => {
+    for (const returnURL of ['/lib/', '']) {
+        open(returnURL);
+        let done;
+        answer = () => new Promise((r) => { done = r; });
+        const signingIn = signIn();
+        await settle();
+        await go('/discover');
+        done({ status: 'OK' });
+        await signingIn;
+        await settle();
+        answer = async () => ({ status: 'OK' });
+        assert.equal(codes.length, 1);
+        assert.equal(at(), '/discover');
+        assert.equal(w.history.state.url, '/discover');
+    }
+});
+
+test('a refused sign-in and a sign-out keep their address', async () => {
+    open('/lib/');
+    answer = async () => ({ status: 'NO_EMAIL_GIVEN_BY_PROVIDER' });
+    await signIn();
+    assert.equal(at(), CALLBACK);
+    answer = async () => { throw new Error('refused'); };
+    await signIn();
+    assert.equal(at(), CALLBACK);
+    answer = async () => ({ status: 'OK' });
+    open('', '/logout');
+    await signOut();
+    assert.equal(at(), '/logout');
 });
