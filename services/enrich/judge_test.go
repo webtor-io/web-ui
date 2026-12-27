@@ -467,6 +467,9 @@ func TestNamesYear(t *testing.T) {
 			t.Errorf("%s: %v", path, got)
 		}
 	}
+	if y := int16(1920); namesYear("/Quiet Ferry 1920x1080.mkv", &y) || namesYear("/Quiet Ferry 1080x1920.mkv", &y) || !namesYear("/Quiet Ferry 1920 1920x1080.mkv", &y) {
+		t.Error("a frame size is no year")
+	}
 	if namesYear("/Quiet Ferry 2005.mkv", nil) {
 		t.Error("an entry without a year has one")
 	}

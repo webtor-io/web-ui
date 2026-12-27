@@ -40,7 +40,8 @@ const (
 	otherTitlesTimeout  = 5 * time.Second // the mapper's client has none
 )
 
-var digitsRe = regexp.MustCompile(`[0-9]+`)
+// digitsRe takes a frame size whole: "1920x1080" has no year.
+var digitsRe = regexp.MustCompile(`[0-9]+(?:[xX×][0-9]+)?`)
 
 // judgeWait is how long Enrich waits for the judge and the pack analysis
 // before it leaves them to the background, judgeDeadline how long the calls
