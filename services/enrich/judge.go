@@ -44,6 +44,10 @@ const (
 // digitsRe takes a frame size whole: "1920x1080" has no year.
 var digitsRe = regexp.MustCompile(`[0-9]+(?:[xX×][0-9]+)?`)
 
+// clipDateRe is a day, a month and a year, as the names of clips have them.
+// No spaces: "DD5.1 2001" is no date.
+var clipDateRe = regexp.MustCompile(`[0-9]{1,2}[._-][0-9]{1,2}[._-](?:19|20)[0-9]{2}`)
+
 // judgeWait is how long Enrich waits for the judge and the pack analysis
 // before it leaves them to the background, judgeDeadline how long the calls
 // of one round may take in all. Vars for the tests.
@@ -131,19 +135,21 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 // now. Nothing else remembers it: the rows are written anew.
 type earlierLink struct {
 	foundLink
-	id **uuid.UUID
+	id     **uuid.UUID
+	byYear bool // nothing but the year speaks for it
 }
 
 // keepEarlier notes the link a row had, l, in case the row ends up without one
-// (offerEarlier). vc is the row as it was searched. Left out are an entry the
-// rules of the search refuse for the row, and one whose title is not in the
-// path or is a single word: of the links a refresh of 200 old torrents dropped
-// (2026-12-28), this keeps 18 right and none wrong, and leaves out 20 and 68.
+// (offerEarlier). vc is the row as it was searched. An entry is offered if its
+// title, two words or more, is in the path and the rules of the search do not
+// refuse it for the row; or if its year is in the path: the title may be a
+// translation there, or without its subtitle.
 //
 // A file without film signs is not searched, so that the names of unmarked
-// adult clips stay here: the judge does not see it either. Its link stays if
-// the file is titled as the entry, a readable title (12 of the 18), and a
-// film's goes to the length check.
+// adult clips stay here: the judge does not see it either, nor for the year
+// alone a name with no title to read or with that year in a date. The link of a file
+// without signs stays if the file is titled as the entry, a readable title,
+// and a film's goes to the length check. Numbers: docs/ai_enrichment.md.
 func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uuid.UUID) {
 	if l.md == nil || r.noSearch {
 		return
@@ -155,12 +161,13 @@ func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uui
 	c := newMatchCase(vc, l.md, "", l.ct, *borrowedKey(vc))
 	c.key.borrowed = !c.namesQuery()
 	l.sure = !hasFilmSigns(l.path)
-	if len(titleTokens(l.md.Title)) < 2 || !in(l.path) || precisionRule(c) != "" ||
+	byYear := len(titleTokens(l.md.Title)) < 2 || !in(l.path) || precisionRule(c) != "" ||
 		l.sure && (!c.namesQuery() || !readableMovieTitle(l.md.Title)) ||
-		!in(path.Base(l.path)) && slices.ContainsFunc(extractPathTitles(vc), func(pt string) bool { return in(pt) && r.folders.rejects(l.path, pt, l.md) }) {
+		!in(path.Base(l.path)) && slices.ContainsFunc(extractPathTitles(vc), func(pt string) bool { return in(pt) && r.folders.rejects(l.path, pt, l.md) })
+	if byYear && (l.sure || isGarbageTitle(vc.Title) || !hasYear(clipDateRe.ReplaceAllString(l.path, ""), l.md.Year)) {
 		return
 	}
-	r.earlier = append(r.earlier, earlierLink{l, id})
+	r.earlier = append(r.earlier, earlierLink{l, id, byYear})
 }
 
 // offerEarlier puts the earlier links up for the rows still without one, once
@@ -171,8 +178,22 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 	defer logPanic("enrich: earlier links")
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
+	// The year's come last, not to take the calls of the others.
+	slices.SortStableFunc(run.earlier, func(a, b earlierLink) int {
+		switch {
+		case a.byYear == b.byYear:
+			return 0
+		case b.byYear:
+			return -1
+		}
+		return 1
+	})
 	for _, l := range run.earlier {
 		if *l.id != nil || slices.Contains(run.asked, l.key()) {
+			continue
+		}
+		// The year alone is no reason to keep it where the judge is never asked.
+		if l.byYear && run.verdicts()[l.key()].Verdict != aem.VerdictRight && (s.aiResolver == nil || !run.public()) {
 			continue
 		}
 		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title}).
@@ -345,8 +366,10 @@ func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdic
 // namesYear tells whether the file's own name has the year: its folder's says
 // nothing of an extra or of a film in a collection, and a year apart is often
 // the next part of a franchise.
-func namesYear(file string, year *int16) bool {
-	return year != nil && slices.Contains(digitsRe.FindAllString(path.Base(file), -1), yearKey(year))
+func namesYear(file string, year *int16) bool { return hasYear(path.Base(file), year) }
+
+func hasYear(s string, year *int16) bool {
+	return year != nil && slices.Contains(digitsRe.FindAllString(s, -1), yearKey(year))
 }
 
 // logPanic is deferred by the background work: no gin above it, a panic

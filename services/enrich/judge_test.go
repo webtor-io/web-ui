@@ -855,12 +855,14 @@ func earlierMapper() *titleAwareMapper {
 }
 
 // A refresh that finds nothing goes back to the link the row had, if the
-// entry's title is in the path: a file with film signs through the judge, one
-// without them on its own name.
+// entry's title or its year is in the path: a file with film signs through the
+// judge, one without them on its own name. For the year alone the judge has to
+// be there.
 func TestEnrichEarlierLink(t *testing.T) {
 	const (
 		film   = "/Quiet Ferry Extended Cut WEB-DL.mkv"
 		clip   = "/[Grp] Quiet Ferry (1080p).mkv" // no film signs
+		other  = "/Stille Fähre 2001.mkv"
 		failed = "failed"
 	)
 	cases := []struct {
@@ -873,13 +875,24 @@ func TestEnrichEarlierLink(t *testing.T) {
 		{film, ferryID, failed, true, 1},
 		{"series", tideID, "right", true, 1},
 		{"series", tideID, "wrong", false, 1},
-		{"/Stille Fähre 2001.mkv", ferryID, "right", false, 0},       // another title
+		{"/Stille Fähre WEB-DL.mkv", ferryID, "right", false, 0},     // another title
 		{"/Quiet Ferryman WEB-DL.mkv", ferryID, "right", false, 0},   // whole words
 		{"/Lamps 2001.mkv", lampsID, "right", false, 0},              // one word
 		{"/Quiet Ferry XXX WEB-DL.mkv", ferryID, "right", false, 0},  // adult
 		{"/Quiet Ferry 1987 DVDRip.mkv", ferryID, "right", false, 0}, // rule Y
 		{"/Quiet Ferry - 05 WEB-DL.mkv", ferryID, "right", true, 1},  // the title is its own: no rule EPy
+		// The entry's year.
+		{other, ferryID, "right", true, 1},
+		{other, ferryID, "wrong", false, 1},
+		{other, ferryID, failed, true, 1},
+		{"/Stille Fähre (2001)/Interview.mkv", ferryID, "right", true, 1},
+		{"/Quiet Ferry (2001)/Interview 1987.mkv", ferryID, "right", true, 1}, // rule Y
+		{"/Stille Fähre 2002.mkv", ferryID, "right", false, 0},
+		{"/26 08 2001 WEBDL 1080p.mp4", ferryID, "right", false, 0}, // no title to read
+		{"/AnnaQuill_26.08.2001_WEBDL_1080p.mp4", ferryID, "right", false, 0},
+		{"/Stille Fähre DD5.1 2001 WEB-DL.mkv", ferryID, "right", true, 1},
 		// No film signs: not a word to the AI.
+		{"/Stille Fähre 2001-08-22 1080p.mp4", ferryID, "right", false, 0},
 		{clip, ferryID, "wrong", true, 0},
 		{"/Quiet Ferry 23.08.22 1080p.mp4", ferryID, "wrong", false, 0},
 		{"/Quiet Ferry/Anna Quill.mp4", ferryID, "wrong", false, 0},
@@ -894,8 +907,8 @@ func TestEnrichEarlierLink(t *testing.T) {
 			files[id(i)] = seriesFiles()
 		}
 	}
-	const private = "aa000000000000000000000000000000000000e8"
-	files[private] = []string{film}
+	const private, privateYear = "aa000000000000000000000000000000000000e8", "aa000000000000000000000000000000000000f2"
+	files[private], files[privateYear] = []string{film}, []string{other}
 	ai := &judgeAI{}
 	enrich, e := judgeFixture(t, files, ai, earlierMapper())
 	for i, c := range cases {
@@ -925,13 +938,15 @@ func TestEnrichEarlierLink(t *testing.T) {
 			t.Errorf("%s: %d calls to the AI, want none", c.path, ai.calls())
 		}
 	}
-	// Without a judge the link stays, but not one the search's rules refuse.
+	// Without a judge the link stays, but not one the search's rules refuse or
+	// one for its year alone, unless the judge said "right" before.
 	enrich(private, ferryID)
-	if got := again(t, e, private, false); got[film] != ferryID {
-		t.Errorf("private: %v, want the link kept", got)
+	enrich(privateYear, ferryID)
+	if got, year := again(t, e, private, false), again(t, e, privateYear, false); got[film] != ferryID || year[other] != "" {
+		t.Errorf("private: %v and %v, want the first link kept", got, year)
 	}
 	e.aiResolver = nil
-	for i, want := range map[int]string{0: ferryID, 9: ""} {
+	for i, want := range map[int]string{0: ferryID, 9: "", 11: ferryID, 12: "", 13: ""} {
 		if _, err := e.enrichMediaInfo(context.Background(), e.pg.Get(), id(i), false, ferryID); err != nil {
 			t.Fatal(err)
 		}
@@ -1082,5 +1097,22 @@ func TestEnrichEarlierLinkCap(t *testing.T) {
 	}
 	if ai.judgeCalls() != maxJudgeCalls+over {
 		t.Errorf("%d calls, want %d", ai.judgeCalls(), maxJudgeCalls+over)
+	}
+}
+
+// The links for the year alone are the last to take the judge's calls.
+func TestEnrichEarlierLinkCapYear(t *testing.T) {
+	const id, titled = "00000000000000000000000000000000000000f3", "/Harbour Shorts/Zz Quiet Ferry WEB-DL.mkv"
+	var pack []string
+	for i := range maxJudgeCalls {
+		pack = append(pack, fmt.Sprintf("/Harbour Shorts/Stille Fähre %c%c 2001 WEB-DL.mkv", 'a'+i/26, 'a'+i%26))
+	}
+	enrich, e := judgeFixture(t, map[string][]string{id: append(pack, titled)}, &judgeAI{answer: says("wrong")}, earlierMapper())
+	e.Known = map[string]string{id: ferryID}
+	if got := enrich(id, ""); countLinked(got) != maxJudgeCalls+1 {
+		t.Fatalf("%d linked by the hint, want %d", countLinked(got), maxJudgeCalls+1)
+	}
+	if got := again(t, e, id, false); got[titled] != "" || countLinked(got) != 1 {
+		t.Errorf("%d linked, %s to %q; want one and not this", countLinked(got), titled, got[titled])
 	}
 }
