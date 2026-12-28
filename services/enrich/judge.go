@@ -44,6 +44,10 @@ const (
 // digitsRe takes a frame size whole: "1920x1080" has no year.
 var digitsRe = regexp.MustCompile(`[0-9]+(?:[xX×][0-9]+)?`)
 
+// clipDateRe is a day, a month and a year, as the names of clips have them.
+// No spaces: "DD5.1 2001" is no date.
+var clipDateRe = regexp.MustCompile(`[0-9]{1,2}[._-][0-9]{1,2}[._-](?:19|20)[0-9]{2}`)
+
 // judgeWait is how long Enrich waits for the judge and the pack analysis
 // before it leaves them to the background, judgeDeadline how long the calls
 // of one round may take in all. Vars for the tests.
@@ -143,7 +147,7 @@ type earlierLink struct {
 //
 // A file without film signs is not searched, so that the names of unmarked
 // adult clips stay here: the judge does not see it either, nor for the year
-// alone a name with no title to read, "26.08.2025_...". The link of a file
+// alone a name with no title to read or with that year in a date. The link of a file
 // without signs stays if the file is titled as the entry, a readable title,
 // and a film's goes to the length check. Numbers: docs/ai_enrichment.md.
 func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uuid.UUID) {
@@ -160,7 +164,7 @@ func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uui
 	byYear := len(titleTokens(l.md.Title)) < 2 || !in(l.path) || precisionRule(c) != "" ||
 		l.sure && (!c.namesQuery() || !readableMovieTitle(l.md.Title)) ||
 		!in(path.Base(l.path)) && slices.ContainsFunc(extractPathTitles(vc), func(pt string) bool { return in(pt) && r.folders.rejects(l.path, pt, l.md) })
-	if byYear && (l.sure || isGarbageTitle(vc.Title) || !hasYear(l.path, l.md.Year)) {
+	if byYear && (l.sure || isGarbageTitle(vc.Title) || !hasYear(clipDateRe.ReplaceAllString(l.path, ""), l.md.Year)) {
 		return
 	}
 	r.earlier = append(r.earlier, earlierLink{l, id, byYear})
@@ -174,6 +178,16 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 	defer logPanic("enrich: earlier links")
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
+	// The year's come last, not to take the calls of the others.
+	slices.SortStableFunc(run.earlier, func(a, b earlierLink) int {
+		switch {
+		case a.byYear == b.byYear:
+			return 0
+		case b.byYear:
+			return -1
+		}
+		return 1
+	})
 	for _, l := range run.earlier {
 		if *l.id != nil || slices.Contains(run.asked, l.key()) {
 			continue

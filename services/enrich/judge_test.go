@@ -888,7 +888,9 @@ func TestEnrichEarlierLink(t *testing.T) {
 		{"/Stille Fähre (2001)/Interview.mkv", ferryID, "right", true, 1},
 		{"/Quiet Ferry (2001)/Interview 1987.mkv", ferryID, "right", true, 1}, // rule Y
 		{"/Stille Fähre 2002.mkv", ferryID, "right", false, 0},
-		{"/26.08.2001_WEBDL_1080p.mp4", ferryID, "right", false, 0}, // no title to read
+		{"/26 08 2001 WEBDL 1080p.mp4", ferryID, "right", false, 0}, // no title to read
+		{"/AnnaQuill_26.08.2001_WEBDL_1080p.mp4", ferryID, "right", false, 0},
+		{"/Stille Fähre DD5.1 2001 WEB-DL.mkv", ferryID, "right", true, 1},
 		// No film signs: not a word to the AI.
 		{"/Stille Fähre 2001-08-22 1080p.mp4", ferryID, "right", false, 0},
 		{clip, ferryID, "wrong", true, 0},
@@ -1095,5 +1097,22 @@ func TestEnrichEarlierLinkCap(t *testing.T) {
 	}
 	if ai.judgeCalls() != maxJudgeCalls+over {
 		t.Errorf("%d calls, want %d", ai.judgeCalls(), maxJudgeCalls+over)
+	}
+}
+
+// The links for the year alone are the last to take the judge's calls.
+func TestEnrichEarlierLinkCapYear(t *testing.T) {
+	const id, titled = "00000000000000000000000000000000000000f3", "/Harbour Shorts/Zz Quiet Ferry WEB-DL.mkv"
+	var pack []string
+	for i := range maxJudgeCalls {
+		pack = append(pack, fmt.Sprintf("/Harbour Shorts/Stille Fähre %c%c 2001 WEB-DL.mkv", 'a'+i/26, 'a'+i%26))
+	}
+	enrich, e := judgeFixture(t, map[string][]string{id: append(pack, titled)}, &judgeAI{answer: says("wrong")}, earlierMapper())
+	e.Known = map[string]string{id: ferryID}
+	if got := enrich(id, ""); countLinked(got) != maxJudgeCalls+1 {
+		t.Fatalf("%d linked by the hint, want %d", countLinked(got), maxJudgeCalls+1)
+	}
+	if got := again(t, e, id, false); got[titled] != "" || countLinked(got) != 1 {
+		t.Errorf("%d linked, %s to %q; want one and not this", countLinked(got), titled, got[titled])
 	}
 }
