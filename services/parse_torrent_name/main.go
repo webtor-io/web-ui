@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // adultStudioRe is a compiled anchored form of adultStudioAlternation,
@@ -415,9 +416,13 @@ var fieldParsers = FieldParsers{
 	// neither TMDB nor OMDB indexes (the show is filed under its premiere
 	// year). Group 2 captures the FIRST year in the range; group 1 captures
 	// the whole "YYYY-YYYY" segment so it gets stripped from the title.
+	//
+	// The year ends at 2029: a later one is a number in a title ("Gullhaven
+	// 2049"), a site ("2048.cc") or a clock time, and no film is out yet.
+	// ponytail: the bound moves by hand, at the end of the decade.
 	{FieldTypeYear, NewRegexpMatcherLast(
-		`\b((19\d{2}|20\d{2})\s*[-–—]\s*(?:19\d{2}|20\d{2}))\b`,
-		`\b(((?:19[0-9]|20[0-9])[0-9]))\b`,
+		`\b((19\d{2}|20[0-2]\d)\s*[-–—]\s*(?:19\d{2}|20\d{2}))\b`,
+		`\b(((?:19[0-9]|20[0-2])[0-9]))\b`,
 	), nil},
 	// First alternative captures season ranges like "S01-S12" so they
 	// get stripped from the title — otherwise long-running series leak
@@ -670,7 +675,8 @@ var fieldParsers = FieldParsers{
 		`\]\s*(\[([0-9]{2,3})(?:v[0-9])?\])`,
 		`\s(\[([0-9]{2,3})(?:v[0-9])?\])`,
 		// "[Grp] <Show> - 1086 [1080p]": four digits, beyond the cap above,
-		// after " - " and before a bracket; a year there is Year's already,
+		// after " - " and before a bracket; a year there is Year's already
+		// or, past 2029, a film's (episodeGuard),
 		// and "<Title> ... - 1046" at the end is a release group.
 		`(-\s+([0-9]{4}))\s*[\[(]`,
 	)}, nil},
@@ -1170,13 +1176,19 @@ func (g *seasonWordGuard) Match(ftype FieldType, input string, matches Matches) 
 // after a release tag it is the group's ("<Film> 2014 1080p BluRay [981]", 13
 // films of 42,345 torrents), beside the year a film's place in a collection,
 // and "[720]" in a name without a resolution is one. After a "]" the number
-// stays an episode ("[Grp][1080p][<Show>][05]"). The next arms are tried.
+// stays an episode ("[Grp][1080p][<Show>][05]"). Nor is the 265 of a second
+// codec tag ("[HEVC x265]") one, but in "1x265", or a year to come beside a
+// dash ("<Film> 2049 - Extended"), but at the start. The next arms are tried.
 //
 // Known miss: "<Show> (2004) [01] [Grp]" loses its episode to the year. Neither
 // it nor the collection was in those torrents, the year on either side.
 type episodeGuard struct{ *RegexpMatcher }
 
-var bareBracketRe = regexp.MustCompile(`^\[([0-9]{2,3})(?:v[0-9])?\]$`)
+var (
+	bareBracketRe = regexp.MustCompile(`^\[([0-9]{2,3})(?:v[0-9])?\]$`)
+	codecRe       = regexp.MustCompile(`^[xX]26[45]`)
+	yearToComeRe  = regexp.MustCompile(`^(?:-\s+20[3-9][0-9]|20[3-9][0-9][\s.]+-)$`)
+)
 
 func (g *episodeGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
 	for _, re := range g.reArr {
@@ -1188,6 +1200,9 @@ func (g *episodeGuard) Match(ftype FieldType, input string, matches Matches) (*M
 }
 
 func filmNumber(input string, m *Match, matches Matches) bool {
+	if m.Start > 0 && (yearToComeRe.MatchString(m.Raw) || codecRe.MatchString(m.Raw) && !unicode.IsDigit(rune(input[m.Start-1]))) {
+		return true
+	}
 	before := strings.TrimRight(input[:m.Start], " ")
 	if !bareBracketRe.MatchString(m.Raw) || strings.HasSuffix(before, "]") {
 		return false

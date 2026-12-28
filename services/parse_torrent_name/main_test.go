@@ -782,6 +782,9 @@ func TestSeasonMarkers(t *testing.T) {
 		{"Saltmarrow DDP Atmos 5 1 English - GRP.mkv", "Saltmarrow", 0, 0},
 		{"Saltm4r1e5 Low Tide.mp4", "Saltm4r1e5 Low Tide", 0, 0},
 		{"Low Tide 65EKA4.mp4", "Low Tide 65EKA4", 0, 0},
+		// Nor the 265 of a second codec tag.
+		{"[Grp] Saltmarrow - 1086 [1080p][HEVC 10bit x265][AAC].mkv", "Saltmarrow", 0, 1086},
+		{"Saltmarrow 1x265 Low Tide.mkv", "Saltmarrow", 1, 265},
 		// The marker forms beside them.
 		{"Saltmarrow S04X01 Low Tide.mp4", "Saltmarrow", 4, 1},
 		{"Saltmarrow S02EP01.mkv", "Saltmarrow", 2, 1},
@@ -862,6 +865,31 @@ func TestFansubEpisodeNumbers(t *testing.T) {
 		if ti.Title != c.title || ti.Season != 0 || ti.Episode != c.episode {
 			t.Errorf("%q: Title, Season, Episode = %q, %d, %d, want %q, 0, %d",
 				c.name, ti.Title, ti.Season, ti.Episode, c.title, c.episode)
+		}
+	}
+}
+
+// A number past 2029 belongs to the title, a site or a clock, not to the year.
+func TestYearBound(t *testing.T) {
+	for _, c := range []struct {
+		name, title string
+		year        int
+	}{
+		{"Saltmarrow Tide 2049.HDRip.XviD.avi", "Saltmarrow Tide 2049", 0},
+		{"Saltmarrow.Tide.2049.2017.1080p.BluRay.mkv", "Saltmarrow Tide 2049", 2017},
+		{"Saltmarrow.Tide.2029.1080p.BluRay.mkv", "Saltmarrow Tide", 2029},
+		{"2048.cc-11.mp4", "2048 cc-11", 0},
+		{"Saltmarrow Tide 2049 - 2017 BDRip.mkv", "Saltmarrow Tide 2049", 2017},
+		// Nor is it an episode.
+		{"Saltmarrow Tide 2049 - Extended.mkv", "Saltmarrow Tide 2049", 0},
+		{"Saltmarrow Tide - 2049 [1080p].mkv", "Saltmarrow Tide - 2049", 0},
+	} {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Title != c.title || ti.Year != c.year || ti.Episode != 0 {
+			t.Errorf("%q: %q, %d, episode %d; want %q, %d", c.name, ti.Title, ti.Year, ti.Episode, c.title, c.year)
 		}
 	}
 }

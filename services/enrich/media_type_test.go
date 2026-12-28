@@ -356,6 +356,12 @@ func TestGetMediaType_MarkedSingleEpisode(t *testing.T) {
 		{"/[Grp] Saltmarrow - 76 (1080p) [9E3EE516].mkv", models.MediaInfoMediaTypeSeriesSingleSeason},
 		{"/Saltmarrow/Saltmarrow EP07.mp4", models.MediaInfoMediaTypeSeriesSingleSeason},
 		{"/[Grp] Saltmarrow Movie - Episode of Ash - 02 [1080p][3E33395B].mkv", models.MediaInfoMediaTypeMovieSingle},
+		{"/[Grp] Saltmarrow Tide - 19.mkv", models.MediaInfoMediaTypeSeriesSingleSeason},
+		{"/[Grp.org] Saltmarrow Tide [TV-1] - 07v2 END [1080p].mp4", models.MediaInfoMediaTypeSeriesSingleSeason},
+		{"/[Grp] Saltmarrow - 1086 (AT-X 1280x720 x264 AAC).mp4", models.MediaInfoMediaTypeSeriesSingleSeason},
+		{"/[Grp] Saltmarrow Movie - 02 [1080p].mkv", models.MediaInfoMediaTypeMovieSingle},
+		{"/[Grp] Saltmarrow Tide - 2 [1080p].mkv", models.MediaInfoMediaTypeMovieSingle},
+		{"/[Site] Anna Quill - 19 year-old (06.03.2021).mp4", models.MediaInfoMediaTypeMovieSingle},
 		// No mark: an episode alone is still a film's leaked number.
 		{"/Saltmarrow - 76 (1080p).mkv", models.MediaInfoMediaTypeMovieSingle},
 	} {

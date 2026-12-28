@@ -828,3 +828,259 @@ func TestEnrichJudgePanicAndOutage(t *testing.T) {
 	enrich(writeID, "")
 	failure("failed to upsert metadata")
 }
+
+// judgeCalls counts the calls that are the judge's, not the fallback's.
+func (c *judgeAI) judgeCalls() (n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, p := range c.prompts {
+		if strings.Contains(p, "\nEntry: ") {
+			n++
+		}
+	}
+	return
+}
+
+const sceneID = "tt9000962"
+
+// earlierMapper knows the entries by id only: a hint links them and leaves no
+// verdict, as the links older than the judge have none, and a refresh without
+// it finds nothing.
+func earlierMapper() *titleAwareMapper {
+	return &titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{}, byID: map[string]*models.VideoMetadata{
+		ferryID: {VideoID: ferryID, Title: "Quiet Ferry", Year: new(int16(2001))},
+		tideID:  {VideoID: tideID, Title: "Saltmarrow: Tide"},
+		lampsID: {VideoID: lampsID, Title: "Lamps"},
+		sceneID: {VideoID: sceneID, Title: "Scene 1"}}}
+}
+
+// A refresh that finds nothing goes back to the link the row had, if the
+// entry's title is in the path: a file with film signs through the judge, one
+// without them on its own name.
+func TestEnrichEarlierLink(t *testing.T) {
+	const (
+		film   = "/Quiet Ferry Extended Cut WEB-DL.mkv"
+		clip   = "/[Grp] Quiet Ferry (1080p).mkv" // no film signs
+		failed = "failed"
+	)
+	cases := []struct {
+		path, hint, says string
+		kept             bool
+		calls            int
+	}{
+		{film, ferryID, "right", true, 1},
+		{film, ferryID, "wrong", false, 1},
+		{film, ferryID, failed, true, 1},
+		{"series", tideID, "right", true, 1},
+		{"series", tideID, "wrong", false, 1},
+		{"/Stille Fähre 2001.mkv", ferryID, "right", false, 0},       // another title
+		{"/Quiet Ferryman WEB-DL.mkv", ferryID, "right", false, 0},   // whole words
+		{"/Lamps 2001.mkv", lampsID, "right", false, 0},              // one word
+		{"/Quiet Ferry XXX WEB-DL.mkv", ferryID, "right", false, 0},  // adult
+		{"/Quiet Ferry 1987 DVDRip.mkv", ferryID, "right", false, 0}, // rule Y
+		{"/Quiet Ferry - 05 WEB-DL.mkv", ferryID, "right", true, 1},  // the title is its own: no rule EPy
+		// No film signs: not a word to the AI.
+		{clip, ferryID, "wrong", true, 0},
+		{"/Quiet Ferry 23.08.22 1080p.mp4", ferryID, "wrong", false, 0},
+		{"/Quiet Ferry/Anna Quill.mp4", ferryID, "wrong", false, 0},
+		{"/3. Quiet Ferry - (2) Cooldown.mp4", ferryID, "wrong", false, 0}, // the film's title in another
+		{"/2040 scene 1.avi", sceneID, "wrong", false, 0},                  // no title
+	}
+	id := func(i int) string { return fmt.Sprintf("%040x", 0xe100+i) }
+	files := map[string][]string{}
+	for i, c := range cases {
+		files[id(i)] = []string{c.path}
+		if c.path == "series" {
+			files[id(i)] = seriesFiles()
+		}
+	}
+	const private = "aa000000000000000000000000000000000000e8"
+	files[private] = []string{film}
+	ai := &judgeAI{}
+	enrich, e := judgeFixture(t, files, ai, earlierMapper())
+	for i, c := range cases {
+		ai.prompts = nil
+		if got := enrich(id(i), c.hint); got[c.path] != c.hint || ai.calls() != 0 {
+			t.Fatalf("%s by hint: %v after %d calls", c.path, got, ai.calls())
+		}
+		ai.answer = says(c.says)
+		if c.says == failed {
+			ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
+		}
+		want := ""
+		if c.kept {
+			want = c.hint
+		}
+		// The second refresh: a verdict is stored, a failed call is made again.
+		for n := 1; n <= 2; n++ {
+			calls := c.calls
+			if c.says == failed {
+				calls *= n
+			}
+			if got := again(t, e, id(i), false); got[c.path] != want || ai.judgeCalls() != calls {
+				t.Errorf("%s, the judge says %s, refresh %d: %v after %d calls; want %q after %d", c.path, c.says, n, got, ai.judgeCalls(), want, calls)
+			}
+		}
+		if !hasFilmSigns(files[id(i)][0]) && ai.calls() != 0 {
+			t.Errorf("%s: %d calls to the AI, want none", c.path, ai.calls())
+		}
+	}
+	// Without a judge the link stays, but not one the search's rules refuse.
+	enrich(private, ferryID)
+	if got := again(t, e, private, false); got[film] != ferryID {
+		t.Errorf("private: %v, want the link kept", got)
+	}
+	e.aiResolver = nil
+	for i, want := range map[int]string{0: ferryID, 9: ""} {
+		if _, err := e.enrichMediaInfo(context.Background(), e.pg.Get(), id(i), false, ferryID); err != nil {
+			t.Fatal(err)
+		}
+		if got := again(t, e, id(i), false); got[cases[i].path] != want {
+			t.Errorf("%s without an AI resolver: %v, want %q", cases[i].path, got, want)
+		}
+	}
+}
+
+// The judge refuses what the search found: the row goes back to the other
+// entry it had, but not to the same one.
+func TestEnrichEarlierLinkAfterRefusal(t *testing.T) {
+	const (
+		id, file         = "00000000000000000000000000000000000000e9", "/Quiet Ferry Harbour Version WEB-DL.mkv"
+		sameID, sameFile = "00000000000000000000000000000000000000ee", "/Quiet Ferry WEB-DL.mkv"
+		harbour          = "tt9000960"
+	)
+	m := earlierMapper()
+	m.byT["Quiet Ferry Harbour Version"] = &models.VideoMetadata{VideoID: harbour, Title: "Harbour Version"}
+	m.byT["Quiet Ferry"] = m.byID[ferryID]
+	ai := &judgeAI{answer: func(p string) (string, error) {
+		if strings.Contains(p, "Harbour") && strings.Contains(p, "Entry: film Quiet Ferry (") {
+			return "right", nil
+		}
+		return "wrong", nil
+	}}
+	enrich, e := judgeFixture(t, map[string][]string{id: {file}, sameID: {sameFile}}, ai, m)
+	for _, c := range []struct {
+		id, file, want string
+		calls          int
+	}{{id, file, ferryID, 2}, {sameID, sameFile, "", 1}} {
+		if got := enrich(c.id, ferryID); got[c.file] != ferryID {
+			t.Fatalf("%s by the hint: %v", c.file, got)
+		}
+		ai.prompts = nil
+		for n := 1; n <= 2; n++ {
+			if got := again(t, e, c.id, false); got[c.file] != c.want || ai.judgeCalls() != c.calls {
+				t.Errorf("%s, refresh %d: %v after %d calls, want %q after %d", c.file, n, got, ai.judgeCalls(), c.want, c.calls)
+			}
+		}
+	}
+}
+
+// A film of a pack gets back its own link, not a neighbour's, and none the
+// search refuses: to the film a folder of films (the section-folder rule) or of
+// an episode (rule EPy) is named after.
+func TestEnrichEarlierLinkPack(t *testing.T) {
+	const packID, folderID, showID = "00000000000000000000000000000000000000ea", "00000000000000000000000000000000000000eb", "00000000000000000000000000000000000000ed"
+	pack := []string{"/Harbour Shorts/Quiet Ferry WEB-DL.mkv", "/Harbour Shorts/Quiet Ferry Making Of WEB-DL.mkv"}
+	var folder []string
+	for _, w := range []string{"Quiet Ferry", "Low Lantern", "High Lantern", "Old Mill"} {
+		folder = append(folder, "/Quiet Ferry Collection/"+w+" WEB-DL.mkv")
+	}
+	show := []string{"/Harbour Archive/Quiet Ferry/Episode 5/Low Lantern.mkv", "/Harbour Archive/Quiet Ferry/High Lantern WEB-DL.mkv"}
+	enrich, e := judgeFixture(t, map[string][]string{packID: pack, folderID: folder, showID: show}, &judgeAI{}, earlierMapper())
+	e.aiResolver = nil
+	e.Known = map[string]string{packID: ferryID, folderID: ferryID, showID: ferryID}
+	if n, m, k := countLinked(enrich(packID, "")), countLinked(enrich(folderID, "")), countLinked(enrich(showID, "")); n != 2 || m != 4 || k != 2 {
+		t.Fatalf("by the hint %d, %d and %d linked, want 2, 4 and 2", n, m, k)
+	}
+	if _, err := e.pg.Get().Exec(`UPDATE movie SET movie_metadata_id = NULL WHERE path = ?`, pack[1]); err != nil {
+		t.Fatal(err)
+	}
+	e.Known = nil
+	if got := again(t, e, packID, false); got[pack[0]] != ferryID || got[pack[1]] != "" {
+		t.Errorf("the pack: %v, want only the first file linked", got)
+	}
+	if got := again(t, e, folderID, false); got[folder[0]] != ferryID || countLinked(got) != 1 {
+		t.Errorf("the folder of films: %v, want only its namesake linked", got)
+	}
+	if got := again(t, e, showID, false); got[show[0]] != "" || got[show[1]] != ferryID {
+		t.Errorf("the folder of an episode: %v, want only the other file linked", got)
+	}
+}
+
+// The earlier links come after the pack analysis: they take none of its calls
+// and no row it finds a film for.
+func TestEnrichEarlierLinkAfterPack(t *testing.T) {
+	const id, earlier = "00000000000000000000000000000000000000ec", "tt9000961"
+	files := []string{"/Harbour Collection/Old Ferry 2001.mkv", "/Harbour Collection/Lamps 2003.mkv", "/Harbour Collection/Old Ferry Tide 2004.mkv"}
+	m := packMapper()
+	m.byID = map[string]*models.VideoMetadata{earlier: {VideoID: earlier, Title: "Old Ferry"}}
+	ai := &judgeAI{answer: says("right"), pack: packAnswer}
+	enrich, e := judgeFixture(t, map[string][]string{id: files}, ai, m)
+	e.Known = map[string]string{id: earlier}
+	if got := enrich(id, ""); countLinked(got) != 3 {
+		t.Fatalf("by the hint: %v", got)
+	}
+	// The answer has films for the first two files, the third is a series.
+	if got := again(t, e, id, false); got[files[0]] != ferryID || got[files[1]] != lampsID || got[files[2]] != earlier {
+		t.Errorf("%v, want the films of the pack analysis and the third file's earlier link", got)
+	}
+	if ai.judgeCalls() != 3 {
+		t.Errorf("%d calls to the judge, want one a file", ai.judgeCalls())
+	}
+}
+
+// Going back to an earlier link does not bring back the entry as it was before
+// another file of the torrent found it anew, and a link the database refuses
+// takes none of the others with it.
+func TestEnrichEarlierLinkWrites(t *testing.T) {
+	const id = "00000000000000000000000000000000000000ef"
+	files := []string{"/Harbour Shorts/Quiet Ferry 2001 WEB-DL.mkv", "/Harbour Shorts/Quiet Ferry Making Of WEB-DL.mkv", "/Harbour Shorts/Quiet Ferry Trailer WEB-DL.mkv"}
+	m := earlierMapper()
+	enrich, e := judgeFixture(t, map[string][]string{id: files}, &judgeAI{}, m)
+	e.aiResolver = nil
+	e.Known = map[string]string{id: ferryID}
+	if got := enrich(id, ""); countLinked(got) != 3 {
+		t.Fatalf("by the hint: %v", got)
+	}
+	e.Known = nil
+	m.byT["Quiet Ferry"] = &models.VideoMetadata{VideoID: ferryID, Title: "Quiet Ferry", Year: new(int16(2001)), Plot: "new"}
+	if _, err := e.pg.Get().Exec(`CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
+		CREATE TRIGGER refuse BEFORE UPDATE ON movie FOR EACH ROW WHEN (NEW.path LIKE '%Making Of%') EXECUTE FUNCTION refuse()`); err != nil {
+		t.Fatal(err)
+	}
+	if got := again(t, e, id, false); got[files[0]] != ferryID || got[files[1]] != "" || got[files[2]] != ferryID {
+		t.Errorf("%v, want all linked but the refused one", got)
+	}
+	entry, err := models.GetMovieMetadataByVideoID(context.Background(), e.pg.Get(), ferryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Plot != "new" {
+		t.Errorf("the entry's plot is %q, want the new one", entry.Plot)
+	}
+}
+
+// Past the judge's cap an earlier link stays unjudged: dropped, it would not
+// be found again.
+func TestEnrichEarlierLinkCap(t *testing.T) {
+	const id = "00000000000000000000000000000000000000f1"
+	const over = 2
+	var pack []string
+	for i := range maxJudgeCalls + over {
+		pack = append(pack, fmt.Sprintf("/Harbour Shorts/Quiet Ferry %c%c WEB-DL.mkv", 'a'+i/26, 'a'+i%26))
+	}
+	ai := &judgeAI{answer: says("wrong")}
+	enrich, e := judgeFixture(t, map[string][]string{id: pack}, ai, earlierMapper())
+	e.Known = map[string]string{id: ferryID}
+	if got := enrich(id, ""); countLinked(got) != maxJudgeCalls+over {
+		t.Fatalf("%d rows, %d linked by the hint, want %d", len(got), countLinked(got), maxJudgeCalls+over)
+	}
+	for i, want := range []int{over, 0} {
+		if got := again(t, e, id, false); countLinked(got) != want {
+			t.Errorf("refresh %d: %d linked, want %d", i+1, countLinked(got), want)
+		}
+	}
+	if ai.judgeCalls() != maxJudgeCalls+over {
+		t.Errorf("%d calls, want %d", ai.judgeCalls(), maxJudgeCalls+over)
+	}
+}

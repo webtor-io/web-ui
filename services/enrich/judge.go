@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/errgroup"
 
@@ -80,7 +81,7 @@ func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) erro
 	}
 	// public asks rest-api, so it comes after the stored verdict: a refresh
 	// with every verdict stored asks nobody, but for the length probe of a
-	// weak link (write). A stored one past the cap is force's: it would only
+	// weak link (write) and an earlier link (judgeLinks). A stored one past the cap is force's: it would only
 	// be dropped there.
 	if stored && (!run.force || len(run.asked)+len(run.doubtful) >= maxJudgeCalls) || !run.public() {
 		return l.unanswered(ctx, run)
@@ -126,17 +127,89 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 	return l.write(ctx)
 }
 
+// earlierLink is the link a row had before this enrichment, id the one it has
+// now. Nothing else remembers it: the rows are written anew.
+type earlierLink struct {
+	foundLink
+	id **uuid.UUID
+}
+
+// keepEarlier notes the link a row had, l, in case the row ends up without one
+// (offerEarlier). vc is the row as it was searched. Left out are an entry the
+// rules of the search refuse for the row, and one whose title is not in the
+// path or is a single word: of the links a refresh of 200 old torrents dropped
+// (2026-12-28), this keeps 18 right and none wrong, and leaves out 20 and 68.
+//
+// A file without film signs is not searched, so that the names of unmarked
+// adult clips stay here: the judge does not see it either. Its link stays if
+// the file is titled as the entry, a readable title (12 of the 18), and a
+// film's goes to the length check.
+func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uuid.UUID) {
+	if l.md == nil || r.noSearch {
+		return
+	}
+	in := func(where string) bool {
+		words := func(s string) string { return " " + strings.Join(titleTokens(s), " ") + " " }
+		return strings.Contains(words(where), words(l.md.Title))
+	}
+	c := newMatchCase(vc, l.md, "", l.ct, *borrowedKey(vc))
+	c.key.borrowed = !c.namesQuery()
+	l.sure = !hasFilmSigns(l.path)
+	if len(titleTokens(l.md.Title)) < 2 || !in(l.path) || precisionRule(c) != "" ||
+		l.sure && (!c.namesQuery() || !readableMovieTitle(l.md.Title)) ||
+		!in(path.Base(l.path)) && slices.ContainsFunc(extractPathTitles(vc), func(pt string) bool { return in(pt) && r.folders.rejects(l.path, pt, l.md) }) {
+		return
+	}
+	r.earlier = append(r.earlier, earlierLink{l, id})
+}
+
+// offerEarlier puts the earlier links up for the rows still without one, once
+// the search, the judge and the pack analysis are through. A link the judge
+// has no call left for stays: the next enrichment would not find it either.
+// It returns the last error, and the other rows' links are written all the same.
+func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
+	defer logPanic("enrich: earlier links")
+	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
+	defer cancel()
+	for _, l := range run.earlier {
+		if *l.id != nil || slices.Contains(run.asked, l.key()) {
+			continue
+		}
+		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title}).
+			Info("enrich: nothing better found, back to the earlier link")
+		// The entry is written with the link, and another file of the torrent
+		// may have brought it up to date since it was read.
+		if l.ct == models.ContentTypeMovie {
+			if m, err := models.GetMovieMetadataByVideoID(ctx, db, l.md.VideoID); err == nil && m != nil {
+				*l.md = *m.VideoMetadata
+			}
+		}
+		offer := func() error { return s.link(ctx, run, l.foundLink) }
+		if len(run.asked)+len(run.doubtful) >= maxJudgeCalls {
+			offer = func() error { return l.unanswered(ctx, run) }
+		}
+		if err := offer(); err != nil {
+			failed = err
+		}
+	}
+	return failed
+}
+
 // judgeLinks asks the judge about the run's doubtful links, then has a pack's
 // films left without a link looked for by the pack analysis, which judges what
-// it finds. It returns once all are settled, judgeWait has passed or ctx is
-// done; what is left goes on in the background, and so do the length probes
-// after it (probeLinks). Wait waits for all of it.
+// it finds, and last offers the rows without a link the one they had. It
+// returns once all are settled, judgeWait has passed or ctx is done; what is
+// left goes on in the background, and so do the length probes after it
+// (probeLinks). Wait waits for all of it.
 func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *resourceRun) {
 	pack := run.pack != nil && len(run.unlinked()) > 0 && run.public()
-	if pack {
-		run.verdicts() // read once, and the background may outlive the caller's context
+	run.earlier = slices.DeleteFunc(run.earlier, func(l earlierLink) bool { return *l.id != nil })
+	if pack || len(run.earlier) > 0 {
+		// Both are read once, and the background may outlive the caller's context.
+		run.verdicts()
+		run.public()
 	}
-	if len(run.doubtful) == 0 && len(run.unprobed) == 0 && !pack {
+	if len(run.doubtful) == 0 && len(run.unprobed) == 0 && len(run.earlier) == 0 && !pack {
 		return
 	}
 	done := make(chan struct{})
@@ -144,11 +217,14 @@ func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *
 		defer s.probeLinks(hash, run)
 		defer close(done)
 		s.judgeRound(db, hash, run)
-		if !pack {
-			return
+		if pack {
+			if err := s.analysePack(db, hash, run); err != nil {
+				log.WithError(err).WithField("resource_id", hash).Warn("ai_enrich: pack analysis failed")
+			}
+			s.judgeRound(db, hash, run)
 		}
-		if err := s.analysePack(db, hash, run); err != nil {
-			log.WithError(err).WithField("resource_id", hash).Warn("ai_enrich: pack analysis failed")
+		if err := s.offerEarlier(db, run); err != nil {
+			log.WithError(err).WithField("resource_id", hash).Warn("enrich: an earlier link was not written")
 		}
 		s.judgeRound(db, hash, run)
 	})

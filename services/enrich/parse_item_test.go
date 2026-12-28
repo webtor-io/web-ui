@@ -294,9 +294,9 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 		},
 		{
 			name:           "tilde-prefixed container folder",
-			path:           "/x/~Videos/clip 2030.mp4",
+			path:           "/x/~Videos/clip 2020.mp4",
 			wantTitle:      "clip",
-			wantYear:       2030,
+			wantYear:       2020,
 			wantPathTitles: []string{"x", "clip"},
 		},
 		{
@@ -362,9 +362,9 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// A folder with its own year or season names a work of
 			// that title, not bonus material.
 			name:           "extras folder with its own year",
-			path:           "/Extras (2031)/Season 1/Episode 01.mkv",
+			path:           "/Extras (2021)/Season 1/Episode 01.mkv",
 			wantTitle:      "Extras",
-			wantYear:       2031,
+			wantYear:       2021,
 			wantEpisode:    1,
 			wantPathTitles: []string{"Extras"},
 		},
