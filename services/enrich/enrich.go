@@ -1212,10 +1212,11 @@ func hasFilmSigns(filePath string) bool {
 	return signs
 }
 
-// titleNumberRe is a year to come after a word, "Gullhaven 2049": a film's
-// title, if it is in the name as written and as parsed. "IMG_2070" is so only
-// as parsed; a frame size, "2048x1080", and a site, "www.2048.cc", as written.
-var titleNumberRe = regexp.MustCompile(`\p{L}{2,}[\s.]+20[3-9][0-9]\b`)
+// titleNumberRe is a year after a word. With no year parsed it is one to come,
+// "Gullhaven 2049": a film's title, if it is in the name as written and as
+// parsed. "IMG_2070" is so only as parsed; a frame size, "2048x1080", and a
+// site, "www.2048.cc", as written.
+var titleNumberRe = regexp.MustCompile(`\p{L}{2,}[\s.]+20[0-9]{2}\b`)
 
 // newResourceMetadata aggregates the per-item ptn outputs into a
 // single classification + snapshot row for the resource. is_adult /

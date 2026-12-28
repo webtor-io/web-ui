@@ -68,6 +68,7 @@ type Matcher interface {
 type RegexpMatcher struct {
 	reArr []*regexp.Regexp
 	last  bool
+	skip  func(content string) bool // a match with such a content is none
 }
 
 func (s *RegexpMatcher) matchRe(ftype FieldType, re *regexp.Regexp, input string, matches Matches) *Match {
@@ -93,7 +94,7 @@ func (s *RegexpMatcher) matchRe(ftype FieldType, re *regexp.Regexp, input string
 			continue
 		}
 		content := strings.TrimSpace(strings.Trim(input[cStart:cEnd], "."))
-		if content == "" {
+		if content == "" || s.skip != nil && s.skip(content) {
 			continue
 		}
 		mms = append(mms, &Match{

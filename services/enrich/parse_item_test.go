@@ -121,7 +121,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 	for _, p := range []string{
 		"/user/Videos/311972403792060416.mp4",
 		"/x/~Videos/311972403792060416.mp4",
-		"/Videos/2028.mp4",
+		"/Videos/2018.mp4",
 		"/user/Videos/Videos 1/001_2018-09-12.mp4",
 		"/Some Archive/Videos/Extra/Topic/1.mp4",
 	} {
@@ -303,9 +303,9 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// The folder was the only title: no title beats a wrong one
 			// (the folder used to gap-fill the primary Title).
 			name:      "container folder is the only title source",
-			path:      "/Videos/2028.mp4",
+			path:      "/Videos/2018.mp4",
 			wantTitle: "",
-			wantYear:  2028,
+			wantYear:  2018,
 		},
 		{
 			// A container ROOT must not switch the series-shape override
