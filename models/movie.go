@@ -137,6 +137,40 @@ func DeleteMediaByResourceID(ctx context.Context, db *pg.DB, resourceID string) 
 	return ReplaceSeriesForResource(ctx, db, resourceID, nil)
 }
 
+// GetLinkedEntries returns the entries the resource's rows are linked to: the
+// films' by file path, and the series'.
+func GetLinkedEntries(ctx context.Context, db *pg.DB, resourceID string) (films map[string]*VideoMetadata, series *VideoMetadata, err error) {
+	var movies []*Movie
+	err = db.ModelContext(ctx, &movies).
+		Relation("MovieMetadata").
+		Where("movie.resource_id = ?", resourceID).
+		Where("movie.movie_metadata_id IS NOT NULL").
+		Select()
+	if err != nil {
+		return nil, nil, err
+	}
+	films = map[string]*VideoMetadata{}
+	for _, m := range movies {
+		if m.Path != nil {
+			films[*m.Path] = m.GetMetadata()
+		}
+	}
+	var linked []*Series
+	err = db.ModelContext(ctx, &linked).
+		Relation("SeriesMetadata").
+		Where("series.resource_id = ?", resourceID).
+		Where("series.series_metadata_id IS NOT NULL").
+		Limit(1).
+		Select()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, s := range linked {
+		series = s.GetMetadata()
+	}
+	return films, series, nil
+}
+
 func GetMoviesByResourceID(ctx context.Context, db *pg.DB, resourceID string) ([]*Movie, error) {
 	var movies []*Movie
 

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 )
 
 var updateGoldenFiles = flag.Bool("update", false, "update golden files in testdata/")
@@ -782,6 +783,9 @@ func TestSeasonMarkers(t *testing.T) {
 		{"Saltmarrow DDP Atmos 5 1 English - GRP.mkv", "Saltmarrow", 0, 0},
 		{"Saltm4r1e5 Low Tide.mp4", "Saltm4r1e5 Low Tide", 0, 0},
 		{"Low Tide 65EKA4.mp4", "Low Tide 65EKA4", 0, 0},
+		// Nor the 265 of a second codec tag.
+		{"[Grp] Saltmarrow - 1086 [1080p][HEVC 10bit x265][AAC].mkv", "Saltmarrow", 0, 1086},
+		{"Saltmarrow 1x265 Low Tide.mkv", "Saltmarrow", 1, 265},
 		// The marker forms beside them.
 		{"Saltmarrow S04X01 Low Tide.mp4", "Saltmarrow", 4, 1},
 		{"Saltmarrow S02EP01.mkv", "Saltmarrow", 2, 1},
@@ -862,6 +866,65 @@ func TestFansubEpisodeNumbers(t *testing.T) {
 		if ti.Title != c.title || ti.Season != 0 || ti.Episode != c.episode {
 			t.Errorf("%q: Title, Season, Episode = %q, %d, %d, want %q, 0, %d",
 				c.name, ti.Title, ti.Season, ti.Episode, c.title, c.episode)
+		}
+	}
+}
+
+// A year to come belongs to the title, a site or a clock, not to the year.
+func TestYearBound(t *testing.T) {
+	setYear(t, 2028)
+	for _, c := range []struct {
+		name, title string
+		year        int
+	}{
+		{"Saltmarrow Tide 2049.HDRip.XviD.avi", "Saltmarrow Tide 2049", 0},
+		{"Saltmarrow.Tide.2049.2017.1080p.BluRay.mkv", "Saltmarrow Tide 2049", 2017},
+		{"Saltmarrow.Tide.2029.1080p.BluRay.mkv", "Saltmarrow Tide", 2029},
+		{"2048.cc-11.mp4", "2048 cc-11", 0},
+		{"Saltmarrow Tide 2049 - 2017 BDRip.mkv", "Saltmarrow Tide 2049", 2017},
+		// Nor is it an episode.
+		{"Saltmarrow Tide 2049 - Extended.mkv", "Saltmarrow Tide 2049", 0},
+		{"Saltmarrow Tide - 2049 [1080p].mkv", "Saltmarrow Tide - 2049", 0},
+		{"Saltmarrow Tide 2012 - Extended 2014.mkv", "Saltmarrow Tide 2012", 2014},
+	} {
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Title != c.title || ti.Year != c.year || ti.Episode != 0 {
+			t.Errorf("%q: %q, %d, episode %d; want %q, %d", c.name, ti.Title, ti.Year, ti.Episode, c.title, c.year)
+		}
+	}
+}
+
+func setYear(t *testing.T, y int) {
+	now = func() time.Time { return time.Date(y, time.June, 1, 0, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { now = time.Now })
+}
+
+// The bound goes with the calendar: a year is one from the year before it.
+func TestYearBoundMoves(t *testing.T) {
+	for _, c := range []struct {
+		clock       int
+		name, title string
+		year        int
+	}{
+		{2026, "Saltmarrow.Tide.2027.1080p.BluRay.mkv", "Saltmarrow Tide", 2027},
+		{2026, "Saltmarrow.Tide.2028.1080p.BluRay.mkv", "Saltmarrow Tide 2028", 0},
+		{2028, "Saltmarrow.Tide.2030.1080p.BluRay.mkv", "Saltmarrow Tide 2030", 0},
+		{2029, "Saltmarrow.Tide.2030.1080p.BluRay.mkv", "Saltmarrow Tide", 2030},
+		{2035, "Saltmarrow.Tide.2034.1080p.BluRay.mkv", "Saltmarrow Tide", 2034},
+		{2035, "Saltmarrow Tide 2049 - Extended.mkv", "Saltmarrow Tide 2049", 0},
+		{2035, "Saltmarrow Tide S01-S03 2031-2034.mkv", "Saltmarrow Tide", 2031},
+		{2050, "Saltmarrow Tide 2049 - Extended.mkv", "Saltmarrow Tide", 2049},
+	} {
+		setYear(t, c.clock)
+		ti, err := Parse(&TorrentInfo{}, c.name)
+		if err != nil {
+			t.Fatalf("%q: %v", c.name, err)
+		}
+		if ti.Title != c.title || ti.Year != c.year || ti.Episode != 0 {
+			t.Errorf("in %d %q: %q, %d, episode %d; want %q, %d", c.clock, c.name, ti.Title, ti.Year, ti.Episode, c.title, c.year)
 		}
 	}
 }

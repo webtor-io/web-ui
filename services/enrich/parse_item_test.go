@@ -121,7 +121,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 	for _, p := range []string{
 		"/user/Videos/311972403792060416.mp4",
 		"/x/~Videos/311972403792060416.mp4",
-		"/Videos/2028.mp4",
+		"/Videos/2018.mp4",
 		"/user/Videos/Videos 1/001_2018-09-12.mp4",
 		"/Some Archive/Videos/Extra/Topic/1.mp4",
 	} {
@@ -294,18 +294,18 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 		},
 		{
 			name:           "tilde-prefixed container folder",
-			path:           "/x/~Videos/clip 2030.mp4",
+			path:           "/x/~Videos/clip 2020.mp4",
 			wantTitle:      "clip",
-			wantYear:       2030,
+			wantYear:       2020,
 			wantPathTitles: []string{"x", "clip"},
 		},
 		{
 			// The folder was the only title: no title beats a wrong one
 			// (the folder used to gap-fill the primary Title).
 			name:      "container folder is the only title source",
-			path:      "/Videos/2028.mp4",
+			path:      "/Videos/2018.mp4",
 			wantTitle: "",
-			wantYear:  2028,
+			wantYear:  2018,
 		},
 		{
 			// A container ROOT must not switch the series-shape override
@@ -362,9 +362,9 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// A folder with its own year or season names a work of
 			// that title, not bonus material.
 			name:           "extras folder with its own year",
-			path:           "/Extras (2031)/Season 1/Episode 01.mkv",
+			path:           "/Extras (2021)/Season 1/Episode 01.mkv",
 			wantTitle:      "Extras",
-			wantYear:       2031,
+			wantYear:       2021,
 			wantEpisode:    1,
 			wantPathTitles: []string{"Extras"},
 		},

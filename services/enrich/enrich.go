@@ -1134,8 +1134,9 @@ type resourceRun struct {
 	// folders needs every movie of the resource, so it is built once.
 	folders sectionFolders
 	budget  resourceAIBudget
-	// public is asked right before the first AI call or length probe and
-	// looks the resource up at most once. See isPublic.
+	// public is asked right before the first AI call or length probe, or for an
+	// earlier link (judgeLinks), and looks the resource up at most once. See
+	// isPublic.
 	public func() bool
 	// force: ask the judge again about links with a stored verdict.
 	force bool
@@ -1145,6 +1146,7 @@ type resourceRun struct {
 	// asked those it was asked about.
 	doubtful []foundLink
 	asked    []aem.LinkKey
+	earlier  []earlierLink // for offerEarlier
 	items    []ra.ListItem
 	movies   []*models.Movie // the resource's film rows
 	// pack are the pack's files when the AI is to read them as a whole
@@ -1186,9 +1188,10 @@ func isPublic(hash string, lookup func() (*api.Resource, error)) bool {
 
 // hasFilmSigns reports whether a file's path looks like a film or series
 // release: some segment, parsed on its own, has a year, a season, an
-// episode or a release source (BDRip, WEB-DL), and none has a scene date
-// ("23.08.22", a dated clip). A resolution or a codec is no sign: any clip
-// has one. Numbers in docs/ai_enrichment.md, "What is searched at all".
+// episode, a release source (BDRip, WEB-DL) or a year to come after a word
+// (titleNumberRe), and none has a scene date ("23.08.22", a dated clip). A resolution or a
+// codec is no sign: any clip has one. Numbers in docs/ai_enrichment.md, "What
+// is searched at all".
 func hasFilmSigns(filePath string) bool {
 	// The parser reads the ".ts" of any stream recording as a telesync.
 	if ext := path.Ext(filePath); strings.EqualFold(ext, ".ts") {
@@ -1203,10 +1206,17 @@ func hasFilmSigns(filePath string) bool {
 		if ti.Date != "" {
 			return false
 		}
-		signs = signs || ti.Year != 0 || ti.Season != 0 || ti.Episode != 0 || ti.Quality != ""
+		signs = signs || ti.Year != 0 || ti.Season != 0 || ti.Episode != 0 || ti.Quality != "" ||
+			titleNumberRe.MatchString(part) && titleNumberRe.MatchString(ti.Title)
 	}
 	return signs
 }
+
+// titleNumberRe is a year after a word. With no year parsed it is one to come,
+// "Gullhaven 2049": a film's title, if it is in the name as written and as
+// parsed. "IMG_2070" is so only as parsed; a frame size, "2048x1080", and a
+// site, "www.2048.cc", as written.
+var titleNumberRe = regexp.MustCompile(`\p{L}{2,}[\s.]+20[0-9]{2}\b`)
 
 // newResourceMetadata aggregates the per-item ptn outputs into a
 // single classification + snapshot row for the resource. is_adult /
@@ -1422,6 +1432,11 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		markUntitled(series.VideoContent)
 	}
 
+	earlierFilms, earlierSeries, err := models.GetLinkedEntries(ctx, db, hash)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to get the earlier links for hash %s", hash)
+	}
+
 	err = models.ReplaceMoviesForResource(ctx, db, hash, movies)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to replace movie for hash %s", hash)
@@ -1491,6 +1506,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			vc = searchedUntitled(vc)
 		}
 		md, trust := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, run)
+		run.keepEarlier(vc, s.movieLink(db, run, m, moviePath, earlierFilms[moviePath], trustWeak), &m.MovieMetadataID)
 		if md == nil {
 			log.Warnf("no metadata for %v", m.VideoContent)
 			continue
@@ -1524,31 +1540,14 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 				vc = searchedUntitled(vc)
 			}
 			md, trust = s.mapMetadata(ctx, vc, ser.GetContentType(), force, hintVideoID, seriesPath, run)
+			run.keepEarlier(vc, s.seriesLink(db, run, ser, seriesPath, earlierSeries, trustWeak), &ser.SeriesMetadataID)
 		}
 		if md == nil {
 			log.Warnf("no metadata for %v", ser.VideoContent)
 			continue
 		}
 		log.Infof("processing series %+v", md)
-		write := func(ctx context.Context) error {
-			metadataID, err := models.UpsertSeriesMetadata(ctx, db, md)
-			if err != nil {
-				return errors.Wrapf(err, "failed to upsert series metadata for hash %s", hash)
-			}
-			err = models.LinkSeriesToMetadata(ctx, db, ser, metadataID)
-			if err != nil {
-				return errors.Wrapf(err, "failed to link series %+v with metadata for hash %s", ser, hash)
-			}
-			// Enrich episodes with metadata
-			if len(s.episodeMappers) > 0 {
-				err = s.enrichEpisodes(ctx, db, ser, md.VideoID, force)
-				if err != nil {
-					log.WithError(err).Warnf("failed to enrich episodes for series %v hash %s", md.VideoID, hash)
-				}
-			}
-			return nil
-		}
-		if err := s.link(ctx, run, foundLink{ser.VideoContent, ser.GetContentType(), seriesPath, md, trust == trustSure, write}); err != nil {
+		if err := s.link(ctx, run, s.seriesLink(db, run, ser, seriesPath, md, trust)); err != nil {
 			return nil, err
 		}
 	}
@@ -1602,6 +1601,28 @@ func (s *Enricher) movieLink(db *pg.DB, run *resourceRun, m *models.Movie, movie
 			run.mu.Lock()
 			defer run.mu.Unlock()
 			run.unprobed = append(run.unprobed, moviePath)
+		}
+		return nil
+	}}
+}
+
+// seriesLink is movieLink for a series, whose episodes are enriched with it.
+func (s *Enricher) seriesLink(db *pg.DB, run *resourceRun, ser *models.Series, seriesPath string, md *models.VideoMetadata, trust matchTrust) foundLink {
+	return foundLink{ser.VideoContent, ser.GetContentType(), seriesPath, md, trust == trustSure, func(ctx context.Context) error {
+		metadataID, err := models.UpsertSeriesMetadata(ctx, db, md)
+		if err != nil {
+			return errors.Wrapf(err, "failed to upsert series metadata for hash %s", ser.ResourceID)
+		}
+		err = models.LinkSeriesToMetadata(ctx, db, ser, metadataID)
+		if err != nil {
+			return errors.Wrapf(err, "failed to link series %+v with metadata for hash %s", ser, ser.ResourceID)
+		}
+		ser.SeriesMetadataID = &metadataID
+		if len(s.episodeMappers) > 0 {
+			err = s.enrichEpisodes(ctx, db, ser, md.VideoID, run.force)
+			if err != nil {
+				log.WithError(err).Warnf("failed to enrich episodes for series %v hash %s", md.VideoID, ser.ResourceID)
+			}
 		}
 		return nil
 	}}
@@ -2084,8 +2105,8 @@ type matchTrust int
 
 const (
 	// trustWeak: the judge, and for a movie the file's length (probeLinks).
-	// A folder's title or an AI candidate found the entry, or the search had
-	// no year.
+	// A folder's title or an AI candidate found the entry, the search had no
+	// year, or the row had the entry before (offerEarlier).
 	trustWeak matchTrust = iota
 	// trustOwn: the judge.
 	trustOwn
@@ -2471,8 +2492,8 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 
 // markedEpisodes reports whether every file is an episode by its own
 // name: it has an episode number, and either a fansub CRC32 tag
-// ("[9E3EE516]") or an episode word ("EP07", "Episode 4"), and no film
-// word in its title. Such a file used to reach SeriesSingle through a
+// ("[9E3EE516]"), the fansub form ("[Grp] <Show> - 76 [1080p].mkv") or an
+// episode word ("EP07", "Episode 4"), and no film word in its title. Such a file used to reach SeriesSingle through a
 // season misread from the CRC or a "5 EP" seam; without it a single
 // "<Show> - 76 (1080p) [CRC].mkv" or "<Show> EP07.mp4" became a film.
 // "<Film> Movie - Episode of <X> - 02" stays one.
@@ -2481,7 +2502,7 @@ func markedEpisodes(infos []*TorrentInfo) bool {
 		if info.Episode == 0 || info.ListItem == nil || filmWordRe.MatchString(info.Title) {
 			return false
 		}
-		if name := path.Base(info.PathStr); !crcTagRe.MatchString(name) && !episodeWordRe.MatchString(name) {
+		if name := path.Base(info.PathStr); !crcTagRe.MatchString(name) && !fansubNameRe.MatchString(name) && !episodeWordRe.MatchString(name) {
 			return false
 		}
 	}
@@ -2490,6 +2511,7 @@ func markedEpisodes(infos []*TorrentInfo) bool {
 
 var (
 	crcTagRe      = regexp.MustCompile(`[\[(][0-9A-Fa-f]{8}[\])]`)
+	fansubNameRe  = regexp.MustCompile(`^\[[^\]]+\].* - [0-9]{2,4}(?:v[0-9])?(?: (?:END|FINAL|RAW))?(?: ?[\[(].*)?\.[^.]+$`)
 	episodeWordRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:ep|episode)[\s._-]?[0-9]`)
 	filmWordRe    = regexp.MustCompile(`(?i)\b(?:movie|film|gekijouban)\b|劇場版`)
 )

@@ -17,24 +17,31 @@ import (
 
 func TestHasFilmSigns(t *testing.T) {
 	for p, want := range map[string]bool{
-		"/Quiet Ferry (2001).mkv":                         true, // year in the file
-		"/Quiet Ferry (2001)/feature.mkv":                 true, // year only in the folder
-		"/Saltmarrow Tide S01E02.mkv":                     true,
-		"/Saltmarrow Tide/Season 1/Low Water.mkv":         true, // season word
-		"/Saltmarrow Tide/Episode 5/Low Water.mkv":        true,
-		"/Quiet Ferry BDRip.avi":                          true, // release source only
-		"/Quiet.Ferry.WEB-DL.mkv":                         true,
-		"/Quiet.Ferry.TS.avi":                             true,  // a telesync
-		"/Quiet Ferry.ts":                                 false, // an MPEG-TS file is none
-		"/Quiet Ferry.TS":                                 false,
-		"/Quiet Ferry 2001.ts":                            true,
-		"/Quiet Ferry.mkv":                                false,
-		"/Harbour Archive/Quiet Ferry.mkv":                false,
-		"/Quiet Ferry 1080p x264.mkv":                     false, // resolution and codec
-		"/Quiet.Ferry.23.08.22.1080p.mp4":                 false, // dated: the date gives a year too
-		"/Quiet.Ferry.23.08.22/Low Water 2023.mp4":        false, // the date in another segment
-		"/Low Water 2023 WEB-DL/Quiet.Ferry.23.08.22.mp4": false,
-		"": false,
+		"/Quiet Ferry (2001).mkv":                           true, // year in the file
+		"/Quiet Ferry (2001)/feature.mkv":                   true, // year only in the folder
+		"/Saltmarrow Tide S01E02.mkv":                       true,
+		"/Saltmarrow Tide/Season 1/Low Water.mkv":           true, // season word
+		"/Saltmarrow Tide/Episode 5/Low Water.mkv":          true,
+		"/Quiet Ferry BDRip.avi":                            true, // release source only
+		"/Quiet.Ferry.WEB-DL.mkv":                           true,
+		"/Quiet.Ferry.TS.avi":                               true,  // a telesync
+		"/Quiet Ferry.ts":                                   false, // an MPEG-TS file is none
+		"/Quiet Ferry.TS":                                   false,
+		"/Quiet Ferry 2001.ts":                              true,
+		"/Quiet Ferry.mkv":                                  false,
+		"/Harbour Archive/Quiet Ferry.mkv":                  false,
+		"/Quiet Ferry 1080p x264.mkv":                       false, // resolution and codec
+		"/Quiet.Ferry.23.08.22.1080p.mp4":                   false, // dated: the date gives a year too
+		"/Quiet.Ferry.23.08.22/Low Water 2023.mp4":          false, // the date in another segment
+		"/Low Water 2023 WEB-DL/Quiet.Ferry.23.08.22.mp4":   false,
+		"/Quiet Ferry 2049/Quiet.Ferry.2049.Open.Matte.mkv": true,  // a year to come is the title's
+		"/2048.cc-11.mp4":                                   false, // a site
+		"/www.2048.cc Quiet Ferry.mp4":                      false,
+		"/Quiet Ferry 2048x1080.mp4":                        false, // a frame size
+		"/Quiet Ferry 2070k views.mp4":                      false,
+		"/Quiet Ferry 2048p.mp4":                            false,
+		"/IMG_2070.MOV":                                     false,
+		"":                                                  false,
 	} {
 		if got := hasFilmSigns(p); got != want {
 			t.Errorf("hasFilmSigns(%q) = %v, want %v", p, got, want)
