@@ -119,6 +119,24 @@ func TestErase(t *testing.T) {
 	keysEqual(t, store, "thumbs")
 	keysEqual(t, store, "renders", foreign)
 
+	// A png named .jpg, stored for the torrent under its name's extension and
+	// for the upload under its own: whoever goes last takes both objects.
+	t.Run("one content under two extensions", func(t *testing.T) {
+		s3, store := thumbtest.Start(t)
+		s := thumbtest.Service(t, s3, pgCS, a)
+		eraseFixture(t, db, store)
+		store.Put("thumbs", eraseH2+".png", []byte("x"))
+		if _, err := db.Exec(`UPDATE thumbnail SET format = 'png' WHERE resource_id = ? AND hash = ?`, eraseU, eraseH2); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []string{eraseT, eraseU} {
+			if err := s.Erase(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keysEqual(t, store, "thumbs")
+	})
+
 	t.Run("storage fails", func(t *testing.T) {
 		s3, store := thumbtest.Start(t)
 		s := thumbtest.Service(t, s3, pgCS, a)

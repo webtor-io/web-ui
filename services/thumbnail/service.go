@@ -209,7 +209,7 @@ func (s *Service) Erase(ctx context.Context, resourceID string) error {
 		return errors.Wrap(err, "failed to erase thumbnail")
 	}
 	for _, c := range contents {
-		if err := s.eraseContent(ctx, db, resourceID, c.Hash, c.Format); err != nil {
+		if err := s.eraseContent(ctx, db, resourceID, c.Hash); err != nil {
 			return errors.Wrap(err, "failed to erase thumbnail")
 		}
 	}
@@ -221,7 +221,7 @@ func (s *Service) Erase(ctx context.Context, resourceID string) error {
 // the lock store() takes for the hash. The resource may have no such row left
 // (a purge took it): the content goes all the same. A storage failure rolls
 // the rows back, so a retry finds the objects by them.
-func (s *Service) eraseContent(ctx context.Context, db *pg.DB, resourceID, hash, format string) error {
+func (s *Service) eraseContent(ctx context.Context, db *pg.DB, resourceID, hash string) error {
 	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		if err := models.AdvisoryXactLock(ctx, tx, hash); err != nil {
 			return err
@@ -233,8 +233,12 @@ func (s *Service) eraseContent(ctx context.Context, db *pg.DB, resourceID, hash,
 		if err != nil || n > 0 {
 			return err
 		}
-		if err := s.deleteObject(ctx, s.bucket, s.objectKey(hash, format)); err != nil {
-			return err
+		// Under every extension: until 2026-12-29 it was the file name's, so
+		// one content can be there twice, and the last row names one of them.
+		for ext := range supportedImageExts {
+			if err := s.deleteObject(ctx, s.bucket, s.objectKey(hash, ext)); err != nil {
+				return err
+			}
 		}
 		return s.deleteRenders(ctx, hash)
 	})
@@ -325,7 +329,7 @@ func (s *Service) Generate(ctx context.Context, claims *api.Claims, resourceID s
 	// By the hash of what was written, not by the resource's rows: a purge may
 	// have taken the row already, and the blob would be left with no row to
 	// find it by.
-	if eerr := s.eraseContent(cctx, s.pg.Get(), resourceID, t.Hash, t.Format); eerr != nil {
+	if eerr := s.eraseContent(cctx, s.pg.Get(), resourceID, t.Hash); eerr != nil {
 		log.WithError(eerr).WithField("resource_id", resourceID).Warn("failed to take back the picture of a deleted upload")
 	}
 	return nil, errors.Wrap(ErrNoSource, "the upload is gone")
@@ -637,7 +641,8 @@ var decodeSlot = make(chan struct{}, 1)
 // checkImage decodes a picture that came from outside, so that what cannot be
 // served is not stored: until 2026-12-29 a file was taken by its extension,
 // and one that did not decode failed every poster request of its resource. It
-// returns the format of the bytes, whatever the file's name says. The size is
+// returns the format of the bytes, whatever the file's name says, and takes
+// those of supportedImageExts only: a bmp named .jpg is refused. The size is
 // checked before the pixels are read, and a decoder's panic is an error: the
 // caller is a goroutine nothing recovers.
 func checkImage(ctx context.Context, data []byte, maxPixels int) (cfg image.Config, format string, err error) {
