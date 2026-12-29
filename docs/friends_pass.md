@@ -329,8 +329,9 @@ uploads open once there is room.
 
 ### The strips
 
-`partials/gift/strips.html` (`gift/strips`), on the home page (in the hero
-column, above the promo banner) and in the profile (above the tier card) —
+`partials/gift/strips.html` (`gift/strips` on the home page, in the hero
+column above the promo banner; `gift/strips-profile` in the profile, above
+the tier card; the Vault line differs, see «Vault at the gift's end») —
 not on every page: the navbar is fixed and each page has its own top padding,
 and a layer above `<main>` is not redrawn by async navigation. The home page
 is the plain one only: `views/index.html` also renders the tool pages
@@ -402,7 +403,8 @@ no line anywhere.
   line sits under the gift's end and only when the recipient does not pay
   (`Paying` false): "deleted unless you subscribe" is not true of a
   subscriber, and the end strip and the letter skip payers too.
-- **End strip** (Ending and Ended, not the announce): `giftVaultSaved $.User`
+- **End strip** (Ended everywhere, Ending on the home page only, not the
+  announce): `giftVaultSaved $.Ctx.User`
   (`(*gift.Helper).GiftVaultSaved`), the last line of the strip's text, a
   `<span class="block">` inside the title's `<p>`: the strip is
   `flex-wrap`, and a block of its own would stand between the text and the
@@ -418,6 +420,14 @@ no line anywhere.
   template function, and one without a result would panic `Funcs` at start.
   After the reap (`VAULT_RESOURCE_EXPIRE_PERIOD` past the end) the pledges
   are gone and so is the line.
+  In the profile the ending strip goes without the line and does not read
+  it (owner, 21.12): the tier card right below says it for the same
+  non-paying recipient for as long as the gift lasts, and the strip can be
+  dismissed while the card cannot. Once the gift has ended the card has no
+  gift block, so the ended strip keeps the line there too. The page is the
+  entry: `gift/strips` (home) and `gift/strips-profile` (profile) both render
+  `gift/strips-on` with `withContext $ "home"|"profile"` (pinned by
+  `TestStripEntryPerPage`).
 
 The Vault page's legend for "Expiring" (`vault.pledges.expiringDesc`) says
 the plan ended or went down, not that a subscription expired: a recipient
