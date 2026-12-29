@@ -103,6 +103,12 @@ const (
 	// container's CPU, for a preview shown a few hundred pixels wide.
 	maxFramePixels = 4096 * 2160
 
+	// maxImagePixels: a torrent's own picture over it is not taken. Not
+	// maxFramePixels: 7.5% of the stored covers are over that (a 3000x3000
+	// album cover is), 0.3% over this (2026-12-29). Decoded, it is up to
+	// 160 MB at 4 bytes a pixel.
+	maxImagePixels = 40_000_000
+
 	// downloadHTTPTimeout bounds the image-file pull. THP export URL
 	// is on-cluster and posters are small, but a cold torrent can take
 	// a while to start serving — 15 s avoids a premature failover to
@@ -607,16 +613,43 @@ func (s *Service) generateFromImageFile(ctx context.Context, db *pg.DB, claims *
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to fetch image bytes")
 	}
-	format := strings.ToLower(strings.TrimPrefix(filepath.Ext(item.Name), "."))
+	cfg, format, err := checkImage(data, maxImagePixels)
+	if err != nil {
+		return nil, errors.Wrap(err, "the image file")
+	}
+	return s.store(ctx, db, resourceID, item.PathStr, 0,
+		models.ThumbnailSourceImageFile, data, format, cfg.Width, cfg.Height)
+}
+
+// checkImage decodes a picture that came from outside, so that what cannot be
+// served is not stored: until 2026-12-29 a file was taken by its extension,
+// and one that did not decode failed every poster request of its resource. It
+// returns the format of the bytes, whatever the file's name says. The size is
+// checked before the pixels are read, and a decoder's panic is an error: the
+// caller is a goroutine nothing recovers.
+func checkImage(data []byte, maxPixels int) (cfg image.Config, format string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.Errorf("the decoder panicked: %v", r)
+		}
+	}()
+	cfg, format, err = image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return cfg, "", errors.Wrap(err, "not an image")
+	}
 	if format == "jpeg" {
 		format = "jpg"
 	}
 	if _, ok := supportedImageExts[format]; !ok {
-		return nil, errors.Errorf("unsupported image extension %q", format)
+		return cfg, "", errors.Errorf("unsupported format %s", format)
 	}
-	w, h := decodeDimensions(data)
-	return s.store(ctx, db, resourceID, item.PathStr, 0,
-		models.ThumbnailSourceImageFile, data, format, w, h)
+	if px := cfg.Width * cfg.Height; px > maxPixels {
+		return cfg, "", errors.Errorf("%d px, over %d", px, maxPixels)
+	}
+	if _, _, err = image.Decode(bytes.NewReader(data)); err != nil {
+		return cfg, "", errors.Wrap(err, "does not decode")
+	}
+	return cfg, format, nil
 }
 
 // generateFromClipPoster stores a clip's post's picture, one try: thp answers
@@ -632,22 +665,12 @@ func (s *Service) generateFromClipPoster(ctx context.Context, db *pg.DB, resourc
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the post's picture")
 	}
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	cfg, format, err := checkImage(data, maxFramePixels)
 	if err != nil {
-		return nil, errors.Wrap(err, "the post's picture is not an image")
+		return nil, errors.Wrap(err, "the post's picture")
 	}
-	switch format {
-	case "jpeg":
-		format = "jpg"
-	case "png", "webp":
-	default:
-		return nil, errors.Errorf("the post's picture is %s", format)
-	}
-	if px := cfg.Width * cfg.Height; px > maxFramePixels {
-		return nil, errors.Errorf("the post's picture of %d px, over %d", px, maxFramePixels)
-	}
-	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
-		return nil, errors.Wrap(err, "the post's picture does not decode")
+	if format == "gif" {
+		return nil, errors.New("the post's picture is a gif")
 	}
 	return s.store(ctx, db, resourceID, item.PathStr, 0,
 		models.ThumbnailSourceClipPoster, data, format, cfg.Width, cfg.Height)

@@ -46,6 +46,9 @@ func TestPosterHeaders(t *testing.T) {
 		hv   = "0123456789abcdef0123456789abcdef01234563" // unknown to rest-api, nothing about it here
 		hn   = "0123456789abcdef0123456789abcdef01234564" // public, nothing about it here
 		hpn  = "0123456789abcdef0123456789abcdef01234565" // private, nothing about it here
+		hb   = "0123456789abcdef0123456789abcdef01234566" // banned: rest-api refuses it to web-ui too
+		hx   = "0123456789abcdef0123456789abcdef01234567" // public, its stored picture does not decode
+		hm   = "0123456789abcdef0123456789abcdef01234568" // public, its stored picture cannot be read
 		uidA = "76543210fedcba9876543210fedcba9876543210" // holds a record of hp
 		uidB = "89abcdef0123456789abcdef0123456789abcdef" // holds none
 	)
@@ -55,14 +58,17 @@ func TestPosterHeaders(t *testing.T) {
 	s3, store := thumbtest.Start(t)
 	ctx := context.Background()
 
-	for i, h := range []string{hp, hq, hu} {
+	for i, h := range []string{hp, hq, hu, hb, hx, hm} {
 		img := image.NewGray(image.Rect(0, 0, 8, 8))
 		for j := range img.Pix {
-			img.Pix[j] = uint8(i * 64)
+			img.Pix[j] = uint8(i * 40)
 		}
 		var body bytes.Buffer
 		if err := jpeg.Encode(&body, img, nil); err != nil {
 			t.Fatal(err)
+		}
+		if h == hx {
+			body.Truncate(body.Len() / 2)
 		}
 		sum := sha1.Sum(body.Bytes())
 		sha := hex.EncodeToString(sum[:])
@@ -73,7 +79,9 @@ func TestPosterHeaders(t *testing.T) {
 			SourceKind: models.ThumbnailSourceImageFile, Hash: sha, Format: "jpg", Size: int64(body.Len())}); err != nil {
 			t.Fatal(err)
 		}
-		store.Put("thumbs", sha+".jpg", body.Bytes())
+		if h != hm {
+			store.Put("thumbs", sha+".jpg", body.Bytes())
+		}
 	}
 
 	// The artwork of the title hu is matched to.
@@ -98,7 +106,7 @@ func TestPosterHeaders(t *testing.T) {
 	}
 
 	// rest-api: web-ui's own reads and the holder get hp; anyone gets hq; hu
-	// and hv it does not have.
+	// and hv it does not have; hb it refuses to everyone.
 	rest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimPrefix(r.URL.Path, "/resource/")
 		var (
@@ -111,10 +119,13 @@ func TestPosterHeaders(t *testing.T) {
 			uid, _ = mc["uid"].(string)
 		}
 		switch {
+		case id == hb:
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"error":"access is forbidden"}`)
 		case id == hu || id == hv:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"error":"not found"}`)
-		case id == hq || id == hn || internal || uid == uidA:
+		case id == hq || id == hn || id == hx || id == hm || internal || uid == uidA:
 			_, _ = fmt.Fprintf(w, `{"id":%q,"private":%t}`, id, id == hp || id == hpn)
 		case uid == "":
 			w.WriteHeader(http.StatusForbidden)
@@ -181,6 +192,14 @@ func TestPosterHeaders(t *testing.T) {
 		{"unknown, artwork", withArt, "/lib/poster/" + hu + "/300.jpg", &api.Claims{}, false, "", http.StatusOK, private, "kept"},
 		{"unknown, artwork, etag", withArt, "/lib/poster/" + hu + "/300.jpg", &api.Claims{}, false, "unknown, artwork", http.StatusNotModified, private, "kept"},
 		{"unknown, banner", h, "/lib/poster/" + hv + "/og.jpg", &api.Claims{}, false, "", http.StatusOK, public, "dropped"},
+		// A ban is a decision, not an outage: no 500, no picture and no
+		// banner, and nothing the edge would keep once the ban is lifted.
+		{"banned", h, "/lib/poster/" + hb + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, "kept"},
+		{"banned, og", h, "/lib/poster/" + hb + "/og.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, "kept"},
+		{"banned, raw", h, "/lib/poster/raw/" + hb + "/300.jpg", &api.Claims{Uid: uidA}, true, "", http.StatusNotFound, private, "kept"},
+		{"does not decode", h, "/lib/poster/" + hx + "/300.jpg", &api.Claims{}, false, "", http.StatusNotFound, private, "kept"},
+		{"does not decode, og", h, "/lib/poster/" + hx + "/og.jpg", &api.Claims{}, false, "", http.StatusOK, public, "dropped"},
+		{"cannot be read", h, "/lib/poster/" + hm + "/300.jpg", &api.Claims{}, false, "", http.StatusInternalServerError, private, ""},
 		{"bad file", h, "/lib/poster/" + hq + "/x.png", &api.Claims{}, false, "", http.StatusInternalServerError, private, ""},
 		{"rest-api down", restDown, "/lib/poster/" + hq + "/300.jpg", &api.Claims{}, false, "", http.StatusInternalServerError, private, ""},
 		{"raw, anonymous", h, "/lib/poster/raw/" + hq + "/300.jpg", &api.Claims{}, false, "", http.StatusUnauthorized, private, ""},

@@ -166,9 +166,16 @@ func (s *Service) admit(ctx context.Context, viewer *api.Claims, resourceID stri
 // and the handler keeps it out of every cache. A resource rest-api does not
 // know gets no frame of its own, and its picture is marked Unknown: served to
 // everyone, cached by no one — but an upload rest-api does not know has no
-// source at all. A failed lookup is an error, never the default.
+// source at all. A resource rest-api refuses to web-ui itself is ErrNotFound
+// in every mode. A failed lookup is an error, never the default.
 func (s *Service) miss(ctx context.Context, resourceID string, mode Mode) (*Result, error) {
 	r, err := s.api.LookupResource(ctx, api.InternalClaims(), resourceID)
+	if errors.Is(err, api.ErrForbidden) {
+		// Banned or stoplisted: rest-api's decision, not an outage. No
+		// picture of it for anyone, the brand banner included, and not the
+		// public 404 -- a ban can be lifted.
+		return nil, errors.Wrapf(ErrNotFound, "resource_id=%s: refused", resourceID)
+	}
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to look up resource")
 	}
