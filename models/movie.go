@@ -219,6 +219,8 @@ func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID
 // Resolution order:
 //
 //   - a row whose path equals pathStr — the file is enriched, use it;
+//   - otherwise the only row of the unpacked disc the file is a stream of
+//     (DiscOf);
 //   - otherwise, if the resource has exactly one movie row, use it: a
 //     single-film torrent's path column may be empty (rows written
 //     before the column existed) or stale (renamed file), and the one
@@ -247,6 +249,19 @@ func pickMovieRow(movies []*Movie, pathStr string) *Movie {
 	for _, m := range movies {
 		if m.Path != nil && *m.Path == pathStr {
 			return m
+		}
+	}
+	if disc := DiscOf(pathStr); disc != "" {
+		var of []*Movie
+		for _, m := range movies {
+			if m.Path != nil && DiscOf(*m.Path) == disc {
+				of = append(of, m)
+			}
+		}
+		// Several are the streams' of before discFiles, one of them linked to
+		// "Video".
+		if len(of) == 1 {
+			return of[0]
 		}
 	}
 	if len(movies) == 1 {

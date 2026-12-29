@@ -44,8 +44,13 @@ const (
 )
 
 // filmPack returns the paths of a pack's files when at least 30% of them look
-// like a film's, nil when fewer do.
+// like a film's, nil when fewer do. A disc without a film sign is left out, its
+// name does not go to the AI (mapMetadata).
 func filmPack(infos []*TorrentInfo) []string {
+	infos = slices.DeleteFunc(slices.Clone(infos), func(ti *TorrentInfo) bool {
+		_, disc := discFolder(ti.PathStr)
+		return disc && !hasFilmSigns(ti.PathStr)
+	})
 	files, signs := make([]string, len(infos)), 0
 	for i, ti := range infos {
 		files[i] = ti.PathStr
@@ -54,7 +59,7 @@ func filmPack(infos []*TorrentInfo) []string {
 			signs++
 		}
 	}
-	if 10*signs < 3*len(files) {
+	if signs == 0 || 10*signs < 3*len(files) {
 		return nil
 	}
 	return files

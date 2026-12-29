@@ -54,6 +54,17 @@ func ResolveVideoFromResourcePath(ctx context.Context, db *pg.DB, resourceID str
 		return nil, errors.Wrap(err, "failed to resolve movie video_id")
 	}
 
+	// A stream of an unpacked disc is the film's without a row of its own.
+	if DiscOf(path) != "" {
+		m, err := GetMovieWithMetadataByResourceIDAndPath(ctx, db, resourceID, path)
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to resolve a disc's movie video_id")
+		}
+		if m != nil && m.MovieMetadata != nil && m.MovieMetadata.VideoID != "" {
+			return &VideoRef{Kind: VideoRefKindMovie, VideoID: m.MovieMetadata.VideoID}, nil
+		}
+	}
+
 	// Try episode.
 	var ep struct {
 		VideoID string `pg:"video_id"`
