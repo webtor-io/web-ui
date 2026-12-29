@@ -388,6 +388,21 @@ func (s *Handler) resolve(c *gin.Context) {
 		c.AbortWithStatus(http.StatusForbidden)
 		return
 	}
+	if errors.Is(err, co.ErrNoMetadata) {
+		// Nobody has the torrent: nothing to play and nothing broken.
+		log.WithError(err).
+			WithField("hash", hash).
+			WithField("file_idx", fileIdx).
+			Warn("magnet without metadata, nothing to resolve")
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, context.Canceled) && c.Request.Context().Err() != nil {
+		// The player left: nobody to answer. web.ErrorHandler records it
+		// as 499.
+		_ = c.Error(err)
+		return
+	}
 	if err != nil {
 		log.WithError(err).
 			WithField("hash", hash).

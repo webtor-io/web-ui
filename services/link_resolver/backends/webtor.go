@@ -12,13 +12,17 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/services/api"
+	co "github.com/webtor-io/web-ui/services/link_resolver/common"
 )
 
 // Webtor implements Backend interface for Webtor
 type Webtor struct {
 	api      *api.Api
 	storeMap *lazymap.LazyMap[*ra.ResourceResponse]
-	bgMap    *lazymap.LazyMap[*ra.ResourceResponse]
+	// storeTimeout is how long a magnet's metadata is waited for. The site's
+	// first try is a minute too: 99.8% of the magnets that resolve at all do
+	// so within it (19,177 in the week to 2026-12-29).
+	storeTimeout time.Duration
 }
 
 // NewWebtor creates a new Webtor backend
@@ -28,19 +32,25 @@ func NewWebtor(apiService *api.Api) *Webtor {
 		storeMap: lazymap.New[*ra.ResourceResponse](&lazymap.Config{
 			Expire:      5 * time.Minute,
 			ErrorExpire: 10 * time.Second,
+			// A dead magnet holds its slot for all of storeTimeout, whoever
+			// left: at the default 10, ten of them a minute kept every live
+			// one waiting. rest-api takes as many at once.
+			Concurrency: 100,
 		}),
-		bgMap: lazymap.New[*ra.ResourceResponse](&lazymap.Config{
-			Expire:      5 * time.Minute,
-			ErrorExpire: 10 * time.Second,
-		}),
+		storeTimeout: time.Minute,
 	}
 }
 
 // EnsureResource registers the bare (hash-only) magnet with rest-api when
 // it isn't already aware of the resource. Idempotent — concurrent calls
-// for the same hash coalesce into a single StoreResource. If the inline
-// call hits the request deadline, a background goroutine retries with a
-// longer budget so the resource still ends up registered for next time.
+// for the same hash coalesce into a single StoreResource.
+//
+// The store belongs to none of its callers: it runs to its own storeTimeout,
+// and each caller waits for it as long as its own ctx lasts. It used to run on
+// the first caller's ctx. A player that opens two connections for one link and
+// drops one then failed the other with "context canceled" (every one of 81
+// such 500s sampled over 24-27.12.2026), and one that gives up after 10 s and
+// asks again started the same magnet from zero each time.
 //
 // Stremio addons (Torrentio etc.) typically only ship the infohash, so a
 // hash-only magnet is what we have. rest-api uses DHT (and any trackers
@@ -54,33 +64,26 @@ func (s *Webtor) EnsureResource(ctx context.Context, apiClaims *api.Claims, hash
 		return nil
 	}
 	magnet := fmt.Sprintf("magnet:?xt=urn:btih:%s", hash)
-	_, err = s.storeMap.Get(hash, func() (*ra.ResourceResponse, error) {
-		return s.api.StoreResource(ctx, apiClaims, []byte(magnet))
-	})
-	if err != nil {
-		// The bare magnet of a private torrent is refused until someone
-		// stores its .torrent (or a magnet with its tracker). Said even to a
-		// caller whose deadline ran out while it waited on another one's
-		// store of this hash -- a background store would only be refused
-		// again.
-		if errors.Is(err, api.ErrPrivateMagnet) {
-			return errors.Wrap(err, "failed to store resource")
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			go s.backgroundStore(apiClaims, hash, magnet)
-			return nil
-		}
-		return errors.Wrap(err, "failed to store resource")
+	stored := make(chan error, 1)
+	go func() {
+		_, err := s.storeMap.Get(hash, func() (*ra.ResourceResponse, error) {
+			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.storeTimeout)
+			defer cancel()
+			r, err := s.api.StoreResource(sctx, apiClaims, []byte(magnet))
+			// Both: a dial timeout is a DeadlineExceeded too, and it is ours.
+			if sctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
+				return nil, errors.Wrap(co.ErrNoMetadata, err.Error())
+			}
+			return r, err
+		})
+		stored <- err
+	}()
+	select {
+	case err = <-stored:
+	case <-ctx.Done():
+		err = ctx.Err()
 	}
-	return nil
-}
-
-func (s *Webtor) backgroundStore(apiClaims *api.Claims, hash, magnet string) {
-	bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	_, _ = s.bgMap.Get(hash, func() (*ra.ResourceResponse, error) {
-		return s.api.StoreResource(bgCtx, apiClaims, []byte(magnet))
-	})
+	return errors.Wrap(err, "failed to store resource")
 }
 
 // getExportItem asks rest-api for the export descriptor of the file at the

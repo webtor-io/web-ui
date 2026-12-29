@@ -124,6 +124,7 @@ type resolveCase struct {
 	user       *models.User // nil: an account of its own
 	apiClaims  *api.Claims
 	userClaims *claims.Data
+	gone       bool // the player closed the connection
 }
 
 // resolveWith mounts resolve the way RegisterHandler does, behind a
@@ -133,6 +134,9 @@ func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	h := &Handler{secret: testSecret, res: rc.res, offers: fakePromo{rc.promo}, clips: rc.clips, titles: rc.titles}
 	r := gin.New()
+	if rc.gone {
+		r.Use(web.ErrorHandler(nil)) // no page to render for a client that left
+	}
 	r.Use(func(c *gin.Context) {
 		web.SetUserSettings(c, &models.UserSettings{Lang: rc.accountLang})
 		c.Next()
@@ -156,6 +160,11 @@ func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	ctx := context.WithValue(req.Context(), auth.UserContext{}, user)
 	ctx = context.WithValue(ctx, api.ClaimsContext{}, rc.apiClaims)
 	ctx = context.WithValue(ctx, claims.Context{}, rc.userClaims)
+	if rc.gone {
+		var leave context.CancelFunc
+		ctx, leave = context.WithCancel(ctx)
+		leave()
+	}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req.WithContext(ctx))
 	return w
@@ -311,6 +320,37 @@ func TestNonPaywallOutcomesAreUnchanged(t *testing.T) {
 			t.Errorf("status = %d, want 302 to the clip", w.Code)
 		}
 	})
+}
+
+// What a resolve that failed for no fault of ours is recorded as: a player
+// that left is 499, a magnet nobody has is 404, neither is an error line. A
+// cancellation with the player still there is ours: the 500 of before.
+func TestResolveFailuresThatAreNotOurs(t *testing.T) {
+	canceled := errors.Wrap(errors.Wrap(context.Canceled, "failed to ensure resource"), "failed to generate webtor link")
+	for _, c := range []struct {
+		name  string
+		err   error
+		gone  bool
+		code  int
+		level logrus.Level
+	}{
+		{"the player left", canceled, true, web.StatusClientClosedRequest, logrus.InfoLevel},
+		{"no metadata", errors.Wrap(co.ErrNoMetadata, "failed to ensure resource"), false, http.StatusNotFound, logrus.WarnLevel},
+		{"canceled with the player there", canceled, false, http.StatusInternalServerError, logrus.ErrorLevel},
+		{"a failure and the player left", errors.New("rest-api down"), true, http.StatusInternalServerError, logrus.ErrorLevel},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hook := test.NewGlobal()
+			defer hook.Reset()
+			w := resolveWith(t, resolveCase{res: &fakeResolver{err: c.err}, promo: trialPlan, clips: clipsIn(t, "en"), gone: c.gone})
+			if w.Code != c.code {
+				t.Errorf("status = %d, want %d", w.Code, c.code)
+			}
+			if e := hook.LastEntry(); e == nil || e.Level != c.level {
+				t.Errorf("last entry %v, want level %s", e, c.level)
+			}
+		})
+	}
 }
 
 // rest-api's refusal of a private torrent is a decision about this user, not
