@@ -3,9 +3,13 @@ package backends
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -99,6 +103,67 @@ func TestEnsureResourceOutlivesItsFirstCaller(t *testing.T) {
 		t.Errorf("%d stores, %d abandoned; want one that nobody cut", n, a)
 	}
 }
+
+// Dead magnets whose callers are gone do not keep a live one waiting: each
+// holds its slot until storeTimeout.
+func TestEnsureResourceIsNotQueuedBehindDeadMagnets(t *testing.T) {
+	const live = "0123456789abcdef0123456789abcdef0123456a"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), live) {
+			_, _ = w.Write([]byte(`{"id":"` + live + `"}`))
+			return
+		}
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second): // srv.Close waits for handlers
+		}
+	}))
+	t.Cleanup(srv.Close)
+	s := NewWebtor(newTestAPI(t, srv))
+	s.storeTimeout = 3 * time.Second
+	ctx, leave := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer leave()
+	var wg sync.WaitGroup
+	for i := range 30 {
+		wg.Go(func() { _ = s.EnsureResource(ctx, &api.Claims{}, fmt.Sprintf("%040x", i)) })
+	}
+	wg.Wait()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.EnsureResource(ctx, &api.Claims{}, live); err != nil {
+		t.Errorf("a live magnet behind 30 dead ones: %v", err)
+	}
+}
+
+// rest-api that cannot be reached is our failure, not a magnet without
+// metadata, although a dial timeout is a context.DeadlineExceeded as well.
+func TestEnsureResourceTellsADialTimeoutApart(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef0123456b"
+	f := startSlowRestAPI(t, hash)
+	cl := f.srv.Client()
+	next := cl.Transport
+	cl.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodPost {
+			_, err := net.DialTimeout("tcp", r.URL.Host, 1)
+			return nil, err
+		}
+		return next.RoundTrip(r)
+	})
+	s := NewWebtor(newTestAPI(t, f.srv))
+	err := s.EnsureResource(context.Background(), &api.Claims{}, hash)
+	if err == nil || errors.Is(err, co.ErrNoMetadata) {
+		t.Errorf("err = %v, want the dial error as it is", err)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // A magnet nobody has the metadata of is given up after storeTimeout, for
 // good this time: the caller learns why, and rest-api is not left working.

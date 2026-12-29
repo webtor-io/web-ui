@@ -32,6 +32,10 @@ func NewWebtor(apiService *api.Api) *Webtor {
 		storeMap: lazymap.New[*ra.ResourceResponse](&lazymap.Config{
 			Expire:      5 * time.Minute,
 			ErrorExpire: 10 * time.Second,
+			// A dead magnet holds its slot for all of storeTimeout, whoever
+			// left: at the default 10, ten of them a minute kept every live
+			// one waiting. rest-api takes as many at once.
+			Concurrency: 100,
 		}),
 		storeTimeout: time.Minute,
 	}
@@ -66,7 +70,8 @@ func (s *Webtor) EnsureResource(ctx context.Context, apiClaims *api.Claims, hash
 			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.storeTimeout)
 			defer cancel()
 			r, err := s.api.StoreResource(sctx, apiClaims, []byte(magnet))
-			if errors.Is(err, context.DeadlineExceeded) {
+			// Both: a dial timeout is a DeadlineExceeded too, and it is ours.
+			if sctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
 				return nil, errors.Wrap(co.ErrNoMetadata, err.Error())
 			}
 			return r, err
