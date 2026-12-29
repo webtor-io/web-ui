@@ -9,6 +9,7 @@ import (
 var (
 	PosterURL       = posterURL
 	ClipFrameOffset = clipFrameOffset
+	CheckImage      = checkImage
 )
 
 const (

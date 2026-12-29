@@ -8,6 +8,7 @@ import (
 	"image"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
@@ -16,12 +17,63 @@ import (
 	"github.com/webtor-io/web-ui/services/thumbnail/thumbtest"
 )
 
-const panicMagic = "\x00THUMBNAIL-DECODE-PANIC\x00"
+const (
+	panicMagic = "\x00THUMBNAIL-DECODE-PANIC\x00"
+	slowMagic  = "\x00THUMBNAIL-DECODE-SLOW\x00"
+)
+
+// slowDecodes gets a value when a slowMagic picture starts to decode; the
+// decoder returns once it can put one into slowDone.
+var slowDecodes, slowDone = make(chan struct{}, 8), make(chan struct{})
 
 func init() {
 	image.RegisterFormat("decode-panic", panicMagic,
 		func(io.Reader) (image.Image, error) { panic("crafted image") },
 		func(io.Reader) (image.Config, error) { panic("crafted image") })
+	image.RegisterFormat("png", slowMagic,
+		func(io.Reader) (image.Image, error) {
+			slowDecodes <- struct{}{}
+			slowDone <- struct{}{}
+			return image.NewGray(image.Rect(0, 0, 1, 1)), nil
+		},
+		func(io.Reader) (image.Config, error) { return image.Config{Width: 1, Height: 1}, nil })
+}
+
+// One picture is decoded at a time, whatever number of torrents bring one:
+// the next waits for its turn, no longer than its own ctx.
+func TestImagesDecodeOneAtATime(t *testing.T) {
+	check := func(ctx context.Context) chan error {
+		ch := make(chan error, 1)
+		go func() {
+			_, _, err := thumbnail.CheckImage(ctx, []byte(slowMagic), 1)
+			ch <- err
+		}()
+		return ch
+	}
+	first := check(context.Background())
+	<-slowDecodes
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	impatient, second := check(ctx), check(context.Background())
+	select {
+	case err := <-impatient:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("the one whose time ran out: %v, want its deadline", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the one whose time ran out decodes beside the first")
+	}
+	select {
+	case <-slowDecodes:
+		t.Error("two pictures decode at once")
+	case <-time.After(100 * time.Millisecond):
+	}
+	for _, ch := range []chan error{first, second} {
+		<-slowDone
+		if err := <-ch; err != nil {
+			t.Error(err)
+		}
+	}
 }
 
 // A torrent's own picture is stored only if it can be served: the bytes

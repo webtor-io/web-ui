@@ -105,8 +105,10 @@ const (
 
 	// maxImagePixels: a torrent's own picture over it is not taken. Not
 	// maxFramePixels: 7.5% of the stored covers are over that (a 3000x3000
-	// album cover is), 0.3% over this (2026-12-29). Decoded, it is up to
-	// 160 MB at 4 bytes a pixel.
+	// album cover is), 0.3% over this (2026-12-29). Decoding one takes 160 MB
+	// as an 8-bit PNG and up to 800 as a progressive JPEG, whose coefficients
+	// are kept at 4 bytes a pixel for each of up to 4 components: hence
+	// decodeSlot.
 	maxImagePixels = 40_000_000
 
 	// downloadHTTPTimeout bounds the image-file pull. THP export URL
@@ -613,7 +615,7 @@ func (s *Service) generateFromImageFile(ctx context.Context, db *pg.DB, claims *
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to fetch image bytes")
 	}
-	cfg, format, err := checkImage(data, maxImagePixels)
+	cfg, format, err := checkImage(ctx, data, maxImagePixels)
 	if err != nil {
 		return nil, errors.Wrap(err, "the image file")
 	}
@@ -621,13 +623,18 @@ func (s *Service) generateFromImageFile(ctx context.Context, db *pg.DB, claims *
 		models.ThumbnailSourceImageFile, data, format, cfg.Width, cfg.Height)
 }
 
+// decodeSlot lets one checkImage decode at a time in the pod: a thumbnail is
+// made for every torrent that is played, and any of them can bring a picture
+// at the limit.
+var decodeSlot = make(chan struct{}, 1)
+
 // checkImage decodes a picture that came from outside, so that what cannot be
 // served is not stored: until 2026-12-29 a file was taken by its extension,
 // and one that did not decode failed every poster request of its resource. It
 // returns the format of the bytes, whatever the file's name says. The size is
 // checked before the pixels are read, and a decoder's panic is an error: the
 // caller is a goroutine nothing recovers.
-func checkImage(data []byte, maxPixels int) (cfg image.Config, format string, err error) {
+func checkImage(ctx context.Context, data []byte, maxPixels int) (cfg image.Config, format string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = errors.Errorf("the decoder panicked: %v", r)
@@ -645,6 +652,12 @@ func checkImage(data []byte, maxPixels int) (cfg image.Config, format string, er
 	}
 	if px := cfg.Width * cfg.Height; px > maxPixels {
 		return cfg, "", errors.Errorf("%d px, over %d", px, maxPixels)
+	}
+	select {
+	case decodeSlot <- struct{}{}:
+		defer func() { <-decodeSlot }()
+	case <-ctx.Done():
+		return cfg, "", ctx.Err()
 	}
 	if _, _, err = image.Decode(bytes.NewReader(data)); err != nil {
 		return cfg, "", errors.Wrap(err, "does not decode")
@@ -665,7 +678,7 @@ func (s *Service) generateFromClipPoster(ctx context.Context, db *pg.DB, resourc
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the post's picture")
 	}
-	cfg, format, err := checkImage(data, maxFramePixels)
+	cfg, format, err := checkImage(ctx, data, maxFramePixels)
 	if err != nil {
 		return nil, errors.Wrap(err, "the post's picture")
 	}
