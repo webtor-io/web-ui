@@ -140,6 +140,13 @@ func posterSource(kind SourceKind, videoID, posterURL string, cl *http.Client) *
 			if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
 				return nil, errors.Wrapf(ErrNotFound, "poster source answered %d", resp.StatusCode)
 			}
+			// TMDB answers 403 for a picture it has taken down, at every size, and 404 for a name
+			// it never had (2026-12-29). A warning, because a provider that refuses us altogether
+			// looks the same here and must not pass for films without artwork.
+			if resp.StatusCode == http.StatusForbidden {
+				log.WithFields(log.Fields{"host": req.URL.Host, "video_id": videoID}).Warn("poster source refused the picture")
+				return nil, errors.Wrapf(ErrNotFound, "poster source answered %d", resp.StatusCode)
+			}
 			if resp.StatusCode != http.StatusOK {
 				return nil, errors.Errorf("poster source answered %d", resp.StatusCode)
 			}

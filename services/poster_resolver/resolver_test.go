@@ -24,7 +24,7 @@ func pngBytes(t *testing.T) []byte {
 // A provider's placeholder URL that answers 404 with an HTML page used to be
 // decoded as an image and surface as a 500 ("image: unknown format").
 func TestPosterSourceGoneIsNotFound(t *testing.T) {
-	for _, code := range []int{http.StatusNotFound, http.StatusGone} {
+	for _, code := range []int{http.StatusNotFound, http.StatusGone, http.StatusForbidden} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(code)
