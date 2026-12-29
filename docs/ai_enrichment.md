@@ -147,6 +147,8 @@ Regression coverage: `services/enrich/title_match_test.go` (single word: `TestSi
 An unpacked disc is one work cut into streams: `/<Film> 2001/BDMV/STREAM/00001.m2ts`, `/<Film> 2001/VIDEO_TS/VTS_01_1.VOB`, or a DVD's `VTS_…` files without their folder. Neither its files nor its own folders name anything (`services/enrich/disc.go`, 2026-12-29). A file with a year or an episode in its own name is not such a stream.
 
 - **The title** comes from the folder above the disc (`discFolder`). A folder that only numbers or describes the disc is passed over up to the root: `Disc 2`, `DVD1`, `Vol.1`, `BDROM`, `Bonus`, `1080p`. The adult, sport, course and sample flags are still read from the whole path.
+- **What tells the disc is cut off the title** (`discTitle`): "DVD5 by …", "BDRemux HDCLUB", "Blu-Ray", "Disc 1" behind the name, "DVD 1 -" in front of it. In the replay below 219 torrents of 1,645 had such a word in a title, now 24 (files beside the discs, mostly). It is not the parser's business: among all torrents, 24,358 sampled, under 0.5% have one.
+- **Folders of one title, year, season and episode side by side are one work**: "<Film> Disc 1", "<Film> Disc 2".
 - **A film has one row** (`discFiles`), for the largest title of its first disc, a bonus disc aside. A DVD's `VTS_01_1`, `VTS_01_2`, … are one title, and the first has the row; `VTS_01_0` is a menu. A stream without a row is the film's when the disc, or the torrent, has one row only (`models.DiscOf`, `pickMovieRow`). A re-enrichment offers the judge the best card any of the streams had (`earlierOf`).
 - **A series has a row for each file of its discs' main titles**, those at least half as large as the disc's largest: "Continue watching" goes from one to the next. They have a number only when the disc's folder has one and there is one such file.
 - **A numbered folder with a year** (`/<Box>/02. <Film> (1986)`) is a film of a box, not an episode (`boxedFilm`).
@@ -154,13 +156,13 @@ An unpacked disc is one work cut into streams: `/<Film> 2001/BDMV/STREAM/00001.m
 
 Before, every stream was a file with a title of its own. In prod 4,428 torrents hold a disc: 1,504 were linked to a film called "Video" and 158 to one called "Stream", after the disc's own folders, and 182 library rows drew 5,856 film cards, up to 602 for one torrent. A disc of over a hundred streams was no film at all (`titlesWithoutYears`), a trilogy of remuxes, each a `00000.m2ts`, was one title over many files, and a Blu-ray without a year in its name had no film sign, so an enrichment took the right cards of such torrents away.
 
-Replayed on the file lists of 1,677 of them (every readable one stored as another type than MovieMultiple, and a random part of the rest), base → rule: torrents offered `VIDEO`, `STREAM` or `BDMV` as a title 1,260 → 1; not searched 312 → 33 of the 1,645 that are not adult, 7 of them searched before; movie rows 26,815 → 5,898; the adult flag of none changed. 225 of the searched have no film sign of their own and so no AI resolver.
+Replayed on the file lists of 1,677 of them (every readable one stored as another type than MovieMultiple, and a random part of the rest), base → rule: torrents offered `VIDEO`, `STREAM` or `BDMV` as a title 1,260 → 1; not searched 312 → 26 of the 1,645 that are not adult, one of them searched before; movie rows 26,815 → 5,801; the adult flag of none changed. 227 of the searched have no film sign of their own and so no AI resolver.
 
-Known cost, each in at most 6 of the 1,677:
+Known cost: a series on several discs without a season in the names is taken for a film, about 2% of the torrents, and the judge refuses the series' entry for it. And, each in at most 6 of the 1,677:
 
-- Three or more discs in differently named folders that parse to one title (`<Film> 1.of.3`, `<Film> 2.of.3`, …) are a compilation and are not searched. So is a box of films numbered without years.
+- A compilation's title comes from the root folder and is not cut.
 - Two discs of one title and different years ("Slack Tide (1978)", "Slack Tide (2018)", an artist's concerts) share a row.
-- Numbered clips beside a film's disc make a series of it.
+- Numbered clips beside a film's disc make a series of it, and so do the numbers of a box of films without years.
 - A season's disc loses the rows of episodes less than half as long as its longest.
 
 In the Stremio library a DVD without a card plays only its first part (one with a card always had one stream, `DedupStream`). Stored rows change only when a resource is enriched again.

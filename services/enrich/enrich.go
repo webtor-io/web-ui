@@ -643,7 +643,7 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 	boxedFilm := false
 	if dir, ok := discFolder(item.PathStr); ok {
 		file := ti
-		ti, episodeFolder, err = parseItem(&ra.ListItem{PathStr: dir})
+		ti, episodeFolder, err = parseItem(&ra.ListItem{PathStr: gluedYearRe.ReplaceAllString(dir, "$1 BD")})
 		if err != nil {
 			return nil, err
 		}
@@ -659,6 +659,10 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 		}
 		if boxedFilm {
 			ti.Title, episodeFolder = own.Title, ""
+		}
+		ti.Title = discTitle(ti.Title)
+		for i, t := range ti.PathTitles {
+			ti.PathTitles[i] = discTitle(t)
 		}
 	}
 
